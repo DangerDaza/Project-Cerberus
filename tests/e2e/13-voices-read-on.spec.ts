@@ -86,6 +86,7 @@ test("a new reply is not read by itself until that is switched on in Settings, a
   await section(page).getByLabel("By itself, read at most").selectOption("50000");
   await expect(state(page)).toContainText("New replies are read by themselves.");
   // It is saved, not only shown.
+  await expect.poll(async () => (await json<VoicesView>(await request.get("/api/voices"))).job).toMatchObject({ auto: true, autoLimit: 50000 });
   await page.reload();
   await expect(section(page).getByRole("checkbox", { name: /Read new replies by themselves/ })).toBeChecked();
   await expect(section(page).getByLabel("By itself, read at most")).toHaveValue("50000");

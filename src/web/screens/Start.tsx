@@ -7,7 +7,7 @@ import { useState, type FormEvent } from "react";
 import { seedCount, SEED_LIMITS, type SeedKept, type SeedSuggestions } from "../../shared/seeds.ts";
 import type { WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
-import { useApp, useSettingsHref } from "../App.tsx";
+import { useApp, href } from "../App.tsx";
 import { Button, Field, Notice } from "../ui.tsx";
 
 type Kind = keyof SeedSuggestions;
@@ -35,7 +35,7 @@ function keptLine(k: SeedKept): string {
 
 export function Start({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDetail) => void }) {
   const { app } = useApp();
-  const settings = useSettingsHref();
+  const settings = href.settings();
   const [line, setLine] = useState(world.premise.trim().slice(0, SEED_LIMITS.line));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +47,7 @@ export function Start({ world, onChange }: { world: WorldDetail; onChange: (w: W
     return (
       <section className="section" data-start="off">
         <p className="muted">
-          This is switched off. Switch it on in <a href={settings}>Settings</a>, under Material to start a world from.
+          This is switched off. Switch it on in <a href={settings}>Settings</a>, under Fill in a world.
         </p>
       </section>
     );

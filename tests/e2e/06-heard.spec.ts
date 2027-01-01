@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import type { HeardLine } from "../../src/shared/rules.ts";
 import type { PlayState, PromptView, WorldDetail } from "../../src/shared/types.ts";
-import { json, openElse, openStory, say, yesTakeAway } from "./helpers.ts";
+import { chapter, json, openElse, openStory, say, yesTakeAway } from "./helpers.ts";
 
 // What people are saying, and what your character has heard. The stand-in
 // reads "NAME passes on what she heard." as NAME telling the talk she was
@@ -24,7 +24,7 @@ test("write a rumour, hear it in the story, and read the one who told it", async
 
   // Written on the world's page: what is said, what is really so, who has heard it.
   await page.goto(`/#/world/${worldId}`);
-  await page.getByRole("link", { name: "What people are saying" }).click();
+  await chapter(page, "What people are saying");
   await expect(page.getByText("Nothing is going round yet.")).toBeVisible();
   await page.getByRole("button", { name: "Add a rumour" }).click();
   const dialog = page.getByRole("dialog", { name: "A new rumour" });
@@ -72,7 +72,7 @@ test("write a rumour, hear it in the story, and read the one who told it", async
 
   // The world's page shows that it reached your character, from whom, and in which words.
   await page.goto(`/#/world/${worldId}`);
-  await page.getByRole("link", { name: "What people are saying" }).click();
+  await chapter(page, "What people are saying");
   await expect(page.locator(".rumour")).toContainText("Your character heard it from Sarah in A quiet night: “Sarah passes on what she heard.”");
 });
 
@@ -98,7 +98,7 @@ test("change a rumour and take it away", async ({ page, request }) => {
     }),
   );
   await page.goto(`/#/world/${worldId}`);
-  await page.getByRole("link", { name: "What people are saying" }).click();
+  await chapter(page, "What people are saying");
   const card = page.locator(".rumour");
   await expect(card).toContainText("Started by Walter Brask");
   await expect(card).toContainText("The first telling is simply true.");

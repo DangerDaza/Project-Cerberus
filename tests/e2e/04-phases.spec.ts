@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { PlayState, PromptView, WorldDetail } from "../../src/shared/types.ts";
-import { json, openElse, openStory, sayFrom, undoFrom, who, yesTakeAway } from "./helpers.ts";
+import { chapter, json, openElse, openStory, sayFrom, undoFrom, who, yesTakeAway } from "./helpers.ts";
 
 // Phases on the page "Who is here" and on a person's page. The stand-in note-taker
 // moves someone on when the player writes "NAME reaches a turning point."
@@ -99,7 +99,7 @@ test("move someone on by hand, change your mind, and Undo takes back a move the 
 test("phases can be written on a person's page, and a phase with nothing to do is refused in plain words", async ({ page, request }) => {
   const { worldId } = await openStory(page, request);
   await page.goto(`/#/world/${worldId}`);
-  await page.getByRole("link", { name: "People", exact: true }).click();
+  await chapter(page, "People");
   await page.getByRole("button", { name: /Walter Brask/ }).click();
   const person = page.getByRole("dialog", { name: "Walter Brask", exact: true });
   await expect(person).toContainText("None. They stay who this page says they are for the whole story.");

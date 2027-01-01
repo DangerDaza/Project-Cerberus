@@ -8,7 +8,7 @@ test.beforeEach(({ page }) => pastTheGate(page));
 
 const PHONE = { width: 390, height: 844 };
 
-test("on a phone, Stories, People, Places and the rest stand above every page of a world", async ({ page, request }) => {
+test("on a phone, Stories, the Atlas, People, Places and the rest stand above every page of a world", async ({ page, request }) => {
   await page.setViewportSize(PHONE);
   const { worldId } = await openStory(page, request);
   for (const [at, heading] of [
@@ -26,17 +26,18 @@ test("on a phone, Stories, People, Places and the rest stand above every page of
     await page.goto(`/#/world/${worldId}${at}`);
     await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
     const near = page.getByRole("navigation", { name: "Go to" });
-    await expect(near.getByRole("link")).toHaveText(["Stories", "People", "Places", "The web", "All pages"]);
+    await expect(near.getByRole("link")).toHaveText(["Stories", "Atlas", "People", "Places", "More"]);
     for (const link of await near.getByRole("link").all()) await expect(link).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   }
   await page.getByRole("link", { name: "People", exact: true }).click();
   await expect(page.getByRole("heading", { name: "People", level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: "People", exact: true })).toHaveAttribute("aria-current", "page");
-  await page.getByRole("link", { name: "All pages" }).click();
+  await page.getByRole("link", { name: "More", exact: true }).click();
   // The list is the page now, so the row over it would only say it twice.
   await expect(page.getByRole("navigation", { name: "Go to" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Knives and chance" })).toBeVisible();
+  await page.getByRole("link", { name: "Atlas", exact: true }).click();
+  await expect(page.getByRole("link", { name: /^Knives and chance/ }).filter({ visible: true }).first()).toBeVisible();
 });
 
 for (const [name, size] of [["a phone", PHONE], ["a computer", { width: 1440, height: 900 }]] as const) {
@@ -44,10 +45,12 @@ for (const [name, size] of [["a phone", PHONE], ["a computer", { width: 1440, he
     await page.setViewportSize(size);
     const { worldId, storyId } = await openStory(page, request);
     await page.getByRole("link", { name: /everything else/i }).first().click();
-    await elseList(page).getByRole("link", { name: /^People/ }).click();
+    const atlas = elseList(page).getByRole("link", { name: /^Atlas/ });
+    if ((await atlas.getAttribute("aria-current")) !== "page") await atlas.click();
+    await page.locator('.atlas [data-chapter="people"]').click();
     await expect(page.getByRole("heading", { name: "People", level: 1 })).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`#/world/${worldId}/people$`));
-    await page.getByRole("link", { name: "Back to the story" }).click();
+    await expect(page).toHaveURL(new RegExp(`#/world/${worldId}/story/${storyId}/people$`));
+    await page.getByRole("link", { name: /^The story$|back to the story$/ }).filter({ visible: true }).first().click();
     await expect(composer(page)).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/story/${storyId}$`));
   });

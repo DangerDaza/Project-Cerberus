@@ -5,7 +5,7 @@
 // in full, that question alone took longer than everything else a letter does.
 
 import { expect, test, type Page } from "@playwright/test";
-import { composer, openStory, who } from "./helpers.ts";
+import { composer, openStory } from "./helpers.ts";
 
 const asked = (page: Page): Promise<number> => page.evaluate(() => (window as unknown as { askedForDialog: number }).askedForDialog);
 
@@ -40,6 +40,6 @@ test("a letter typed on the line never searches the page for an open dialog, and
 
   // Tab from the line is still everything else.
   await page.keyboard.press("Tab");
-  await expect(who(page)).toBeVisible();
+  await expect(page.locator(".atlas")).toBeVisible();
   expect(await asked(page)).toBe(2);
 });

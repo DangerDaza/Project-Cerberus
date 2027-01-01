@@ -218,15 +218,22 @@ export function NewWorld({ onClose, onMade, plain }: { onClose: () => void; onMa
   const [style, setStyle] = useState("");
   const [mode, setMode] = useState<RulebookMode>("off");
   const [ready, setReady] = useState(false);
+  const { app } = useApp();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The world it is set like to begin with: the one Settings is showing, which is the one played last.
+  const [worlds, setWorlds] = useState<WorldSummary[]>([]);
+  const [like, setLike] = useState(app.settingsOf ?? "");
+  useEffect(() => {
+    void api.worlds().then((w) => setWorlds(w.worlds), () => undefined);
+  }, []);
   const made = onMade ?? ((world: WorldDetail): void => go(href.world(world.id)));
 
   async function create(): Promise<void> {
     setBusy(true);
     setError(null);
     try {
-      const world = await api.createWorld({ name, premise, style });
+      const world = await api.createWorld({ name, premise, style, ...(like ? { settingsFrom: like } : {}) });
       // The world is made either way. Should this not go through, its Rule book page has the same choice.
       if (mode !== "off") await api.setWorldRulebook(world.id, { mode }).catch(() => {});
       made(world);
@@ -294,6 +301,18 @@ export function NewWorld({ onClose, onMade, plain }: { onClose: () => void; onMa
             <option value="light">By the rule book, light: only checks</option>
           </select>
         </Field>
+        {worlds.length > 0 && (
+          <Field label="Settings to start with" hint="The AI that writes, memory, the two heads and the extras. Each world has its own, and you can change them later.">
+            <select value={worlds.some((w) => w.id === like) ? like : ""} onChange={(e) => setLike(e.target.value)} data-new-world-settings>
+              <option value="">As Cerberus starts out</option>
+              {worlds.map((w) => (
+                <option key={w.id} value={w.id}>
+                  The same as {w.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
         {!plain && (
           <p className="fine">
             Three worlds come with Cerberus: a quiet street, a toll town under a mountain pass, and a station half way up a

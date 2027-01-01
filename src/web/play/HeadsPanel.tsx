@@ -1,4 +1,4 @@
-// The heads, as the play screen shows them: how tense the story has been and
+// What the heads are at in one story, as Settings shows it: how tense the story has been and
 // how well it goes, where each head's count stands, what each head was handed the
 // last time it looked, what it made of that, what code threw out and why, how
 // the dice fell, and the one thing the narrator was told.
@@ -9,8 +9,8 @@
 import { useState } from "react";
 import { BEAT_LABEL, HEAD_LABEL, TUNING_LIMITS, type EarnedKnife, type HeadEvent, type GoingMark, type HeadIdea, type HeadName, type HeadVerdict, type HeadsNow, type HeadsTuning } from "../../shared/rules.ts";
 import type { PlayState } from "../../shared/types.ts";
-import { api, messageOf } from "../api.ts";
-import { href, useApp } from "../App.tsx";
+import { api } from "../api.ts";
+import { href } from "../App.tsx";
 import { cx } from "../lib.ts";
 import { Button, Fold, Notice } from "../ui.tsx";
 
@@ -244,7 +244,7 @@ function Earned({ earned, onAnswer }: { earned: EarnedKnife[]; onAnswer: (id: nu
   );
 }
 
-function Tune({ tuning, onChange }: { tuning: HeadsTuning; onChange: (change: Partial<HeadsTuning>) => void }) {
+export function Tune({ tuning, onChange }: { tuning: HeadsTuning; onChange: (change: Partial<HeadsTuning>) => void }) {
   const [draft, setDraft] = useState(tuning);
   const all = Object.keys(TUNING_LIMITS) as (keyof typeof TUNING_LIMITS)[];
   const slider = (key: (typeof all)[number]) => {
@@ -276,7 +276,7 @@ function Tune({ tuning, onChange }: { tuning: HeadsTuning; onChange: (change: Pa
           {all.filter((key) => TUNING_LIMITS[key].head === head).map(slider)}
         </div>
       ))}
-      <p className="fine">These are starting points. A change counts from the story as it stands, for every story on this PC.</p>
+      <p className="fine">These are starting points. A change counts from the story as it stands, for every story in this world.</p>
     </details>
   );
 }
@@ -284,16 +284,18 @@ function Tune({ tuning, onChange }: { tuning: HeadsTuning; onChange: (change: Pa
 export function HeadsPanel({
   worldId,
   storyId,
+  title,
   heads,
   act,
 }: {
   worldId: string;
   storyId: number;
+  /** What the story is called. */
+  title: string;
   heads: HeadsNow;
   /** Runs a request that answers with the story as it now stands. */
   act: (request: () => Promise<PlayState>) => Promise<boolean>;
 }) {
-  const { setApp } = useApp();
   const [hidden, setHidden] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem(HIDE_KEY) === "yes";
@@ -301,7 +303,6 @@ export function HeadsPanel({
       return false;
     }
   });
-  const [error, setError] = useState<string | null>(null);
 
   function hide(next: boolean): void {
     setHidden(next);
@@ -312,39 +313,13 @@ export function HeadsPanel({
     }
   }
 
-  function tune(change: Partial<HeadsTuning>): void {
-    setError(null);
-    api
-      .setTuning(change)
-      .then((app) => {
-        setApp(app);
-        return act(() => api.story(worldId, storyId));
-      })
-      .catch((err: unknown) => setError(messageOf(err)));
-  }
-
-  const on = heads.tuning.on;
   return (
     <section className="side-section heads" aria-labelledby="heads-head">
       <div className="side-head">
-        <h3 id="heads-head">The heads</h3>
-        <label className="check head-switch">
-          <input type="checkbox" checked={on} onChange={(e) => tune({ on: e.target.checked })} />
-          <span>{on ? "Awake" : "Asleep"}</span>
-        </label>
+        <h4 id="heads-head">In {title}</h4>
       </div>
 
-      {error && <Notice>{error}</Notice>}
-
-      {!on ? (
-        <div className="asleep">
-          <div className="asleep-heads">
-            <span className="asleep-head">Evil</span>
-            <span className="asleep-head">Chaos</span>
-          </div>
-          <p>Both are asleep. The narrator works alone, so what you read is the plain AI.</p>
-        </div>
-      ) : hidden ? (
+      {hidden ? (
         <div className="asleep">
           <p>Both heads are awake. What they are doing is hidden, so the story can surprise you.</p>
           <Button onClick={() => hide(false)}>Show what the heads are doing</Button>
@@ -393,11 +368,9 @@ export function HeadsPanel({
           {heads.material.low && (
             <Notice kind="info">
               The heads are running low on things to work from. A head with nothing left makes something up, and what it makes up is more alike from one time to the next. Evil has {plural(heads.material.evil.fresh, "piece", "pieces")} it has not used, and Chaos has{" "}
-              {plural(heads.material.chaos.fresh, "chance card", "chance cards")}. <a href={href.world(worldId, "material")}>Write more under Knives and chance</a>, on the world's own pages.
+              {plural(heads.material.chaos.fresh, "chance card", "chance cards")}. <a href={href.world(worldId, "material")}>Write more under Knives and chance</a>, in the Atlas.
             </Notice>
           )}
-
-          <Tune key={JSON.stringify(heads.tuning)} tuning={heads.tuning} onChange={tune} />
 
           <p>
             <Button onClick={() => hide(true)}>Hide what the heads are doing</Button>

@@ -94,7 +94,7 @@ export function bugReport(r: ReportInput): string {
       `A mystery: ${yes(s.truth)}`,
       `Word of you: ${yes(s.word)}`,
       `Days of their own: ${yes(s.days)}`,
-      `Material to start from: ${yes(s.seeds)}`,
+      `Filling in a world: ${yes(s.seeds)}`,
       `The telling you left: ${yes(s.keepTellings)}`,
       `Where you left off: ${yes(s.leftOff)}`,
       `The prompt log: ${yes(r.logging)}`,

@@ -13,6 +13,17 @@ import {
 } from "../../shared/aioptions.ts";
 import { THINKING_DEFAULTS, type ThinkingSettings } from "../../shared/thinking.ts";
 
+/** What is set in the world something is being done for, or null when that is no world. Only the running app says which. */
+interface OfWorld {
+  thinking: () => ThinkingSettings;
+  options: (job: AiJobId) => unknown;
+}
+let ofWorld: () => OfWorld | null = () => null;
+
+export function useAiSettingsOfWorld(source: () => OfWorld | null): void {
+  ofWorld = source;
+}
+
 let thinking: ThinkingSettings = THINKING_DEFAULTS;
 
 /** How thinking is told from a reply. Like the switches, only the running app changes it. */
@@ -21,7 +32,7 @@ export function useThinking(next: ThinkingSettings): void {
 }
 
 export function thinkingNow(): ThinkingSettings {
-  return thinking;
+  return ofWorld()?.thinking() ?? thinking;
 }
 
 let inForce: ReadonlyMap<string, AiOptions> = new Map();
@@ -36,5 +47,8 @@ export function useAiOptions(byJob: Record<string, unknown>): void {
 
 /** A job's switches, or nothing when none is set. */
 export function aiOptions(job: AiJobId): AiOptions | undefined {
-  return inForce.get(job);
+  const own = ofWorld();
+  if (!own) return inForce.get(job);
+  const options = cleanAiOptions(own.options(job));
+  return hasAiOptions(options) ? options : undefined;
 }

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { DaysView } from "../../src/shared/days.ts";
 import type { Person } from "../../src/shared/types.ts";
-import { backToStory, elseList, elseWord, finished, json, openElse, openStory, say, throwAway } from "./helpers.ts";
+import { chapter, backToStory, elseList, elseWord, finished, json, openElse, openStory, say, throwAway } from "./helpers.ts";
 
 // Days of their own: where people usually are at an hour. Off until switched on in Settings.
 
@@ -31,7 +31,7 @@ test("a day written by hand is what the story's page, the narrator and the next 
 
   // By hand, on the world's page.
   await page.goto(`/#/world/${worldId}`);
-  await page.getByRole("link", { name: "Their days" }).click();
+  await chapter(page, "Their days");
   await expect(person(page, "Old Ferris")).toContainText("No day written.");
   await page.getByRole("button", { name: "Write a day for Old Ferris" }).click();
   await row(page, 0).getByLabel("Where").fill("Hollin's corner shop");

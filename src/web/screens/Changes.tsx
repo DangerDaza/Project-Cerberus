@@ -194,7 +194,7 @@ export function Changes({
         )}
 
         <p className="fine">
-          The people, places and plots of {view.world.name} are on <a href={href.world(view.world.id)}>the world's own pages</a>. Going there leaves the story, which is kept.
+          The people, places and plots of {view.world.name} are in <a href={href.world(view.world.id, "atlas")}>the Atlas</a>.
         </p>
       </main>
 
