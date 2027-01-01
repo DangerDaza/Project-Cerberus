@@ -5436,6 +5436,29 @@ All rules at the end gained nothing clear and had three to four times as many
 tokens read in full. The story was short: it does not show what a long one,
 where the rules would stand much further off, would do.
 
+**LS1. Tags are tried with a long story behind them by `npm run long-test`.** 2027-01-01.
+Every tag gets two lines: a chance to do what it says, or a push towards what
+it rules out. Each line is put to the same moment of the same story and then
+undone. About 400 everyday messages lie before it, put together by code from
+pieces. They are one scene still going and the limits on how much story is
+sent are off, because in play the narrator would be given less of them.
+
+**LS2. A line that is not kept is tried again, long and short.** 2027-01-01.
+A miss with the long story says nothing yet about the length. The same line
+with only the last twenty messages behind it does. Trying only the misses
+again costs a third of trying everything twice.
+
+**LS3. The run stops itself before $4.75.** 2027-01-01.
+Judges are counted in, by the public prices. It also stops when the service
+does not re-read the story at its lower price.
+
+**LS4. Every tag held.** 2027-01-01.
+One run with Opus 5.6: 36 of 36 lines kept, with 401 of 401 messages in every
+request (about 58,000 tokens). The four judges agreed on all of them. It cost
+$2.27, judges included. Nothing was missed, so the short story was never
+needed. Not tried: other narrators, and the same lines with no tags, which
+would show how much people would have done anyway.
+
 ## What the first real preset comparison showed
 
 One run of `npm run preset-test` with a real AI, 25 December: one short story
