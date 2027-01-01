@@ -72,6 +72,11 @@ export interface RulebookSetting {
    * switched off, and then for everybody in it.
    */
   shotsFree?: true;
+  /**
+   * Whether enemies go by the plain rules for a turn, and do not weigh what they could do. There only in a world where
+   * their thinking was switched off.
+   */
+  foesPlain?: true;
 }
 
 export const RULEBOOK_OFF: RulebookSetting = { mode: "off", narratorAsks: true, ownMayDie: false, partyActs: true };

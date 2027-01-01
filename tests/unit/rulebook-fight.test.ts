@@ -306,7 +306,8 @@ describe("a fight in a story", () => {
   const knife: Attack = { name: "Knife", reach: "either", span: "reach 5 ft. or range 20/60 ft.", bonus: 4, damage: [{ count: 1, sides: 4, plus: 2, kind: "Piercing" }], rider: "" };
   /** Sam (+1 to Initiative) and Walter (no sheet) stand against Sarah (+3). */
   const ready = async (more: Record<string, unknown> = {}): Promise<number> => {
-    setSetting(t.world, { mode: "full" });
+    // Enemies go by the plain rules for a turn here, which are what these tests are about (docs/rulebook.md R210).
+    setSetting(t.world, { mode: "full", foesPlain: true });
     setSheet(t.world, sam(), { vitals: vitals(24, 15, 1), attacks: [sword] });
     setSheet(t.world, sarah(), { vitals: vitals(11, 13, 3, more), attacks: [knife] });
     return startStory(t, ["Sarah", "Walter Brask"]);
