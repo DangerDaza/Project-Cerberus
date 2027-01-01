@@ -315,9 +315,9 @@ test("one of the book's conditions changes a roll, and the narrator is never tol
   await openElse(page, "Who is here");
   const castRow = page.locator(".cast-item", { hasText: "Sarah" });
   await castRow.hover();
-  await castRow.getByRole("button", { name: "Give Sarah a condition" }).click();
-  const dialog = page.getByRole("dialog", { name: "Give Sarah a condition" });
-  await told(dialog, "Condition", "book:Poisoned").check();
+  await castRow.getByRole("button", { name: "Give Sarah a tag or condition" }).click();
+  const dialog = page.getByRole("dialog", { name: "Give Sarah a tag or condition" });
+  await told(dialog, "Tag or condition", "book:Poisoned").check();
   await expect(dialog).toContainText("Disadvantage on ability checks.");
   await dialog.getByRole("button", { name: "Give it" }).click();
   await expect(dialog).toBeHidden();
@@ -326,9 +326,9 @@ test("one of the book's conditions changes a roll, and the narrator is never tol
   // Your own character is offered only the book's conditions of the body.
   const mine = page.locator(".cast-item", { hasText: "Sam Calloway" });
   await mine.hover();
-  await mine.getByRole("button", { name: "Give Sam Calloway a condition" }).click();
-  const own = page.getByRole("dialog", { name: "Give Sam Calloway a condition" });
-  const offered = await own.getByRole("radiogroup", { name: "Condition" }).getByRole("radio").evaluateAll((all) => all.map((r) => r.getAttribute("aria-label")));
+  await mine.getByRole("button", { name: "Give Sam Calloway a tag or condition" }).click();
+  const own = page.getByRole("dialog", { name: "Give Sam Calloway a tag or condition" });
+  const offered = await own.getByRole("radiogroup", { name: "Tag or condition" }).getByRole("radio").evaluateAll((all) => all.map((r) => r.getAttribute("aria-label")));
   expect(offered).toContain("Poisoned");
   expect(offered).not.toContain("Charmed");
   expect(offered).not.toContain("Frightened");

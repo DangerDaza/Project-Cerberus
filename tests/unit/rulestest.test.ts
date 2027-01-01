@@ -67,13 +67,13 @@ describe("the three places", () => {
       labels[at] = [holding("You are the narrator of an interactive story"), holding(presetText(preset).split("\n")[0]!), holding("Nobody says her name"), holding("Accept an apology")];
       if (at === "end") {
         const order = parts.map((p) => p.label);
-        expect(order.slice(-4)).toEqual(["The narrator's rules", "Notes on style", "Conditions", "For this reply only"]);
+        expect(order.slice(-4)).toEqual(["The narrator's rules", "Notes on style", "Tags and conditions", "For this reply only"]);
       }
     }
     expect(labels).toEqual({
-      start: ["The narrator's rules", "The world", "The world", "Conditions"],
-      beside: ["The narrator's rules", "The world", "Conditions", "Conditions"],
-      end: ["The narrator's rules", "Notes on style", "Conditions", "Conditions"],
+      start: ["The narrator's rules", "The world", "The world", "Tags and conditions"],
+      beside: ["The narrator's rules", "The world", "Tags and conditions", "Tags and conditions"],
+      end: ["The narrator's rules", "Notes on style", "Tags and conditions", "Tags and conditions"],
     });
   });
 });
