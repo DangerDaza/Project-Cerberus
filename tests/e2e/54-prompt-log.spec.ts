@@ -24,7 +24,7 @@ test("the length of a reply is two sliders that never cross, and stays as set", 
   await page.goto("/#/settings/narrator");
   await atRest(page);
   const least = page.getByRole("slider", { name: /at least/ });
-  const most = page.getByRole("slider", { name: /at most/ });
+  const most = page.getByRole("slider", { name: /^and at most/ });
   await expect(least).toHaveValue("120");
   await expect(most).toHaveValue("220");
   const saved = page.waitForResponse((r) => r.url().endsWith("/api/narrator") && r.request().method() === "PUT");

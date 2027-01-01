@@ -8,9 +8,14 @@
 export const CHAT_LOOKS = ["rows", "cards", "words"] as const;
 export type ChatLook = (typeof CHAT_LOOKS)[number];
 
+/** What the page calls each of them. */
+export const CHAT_LOOK_NAMES: Record<ChatLook, string> = { rows: "Doom Scroll, in rows", cards: "Doom Scroll, in cards", words: "Only the words" };
+
 /** What moves behind a story. "none" is the page's own plain ground. */
 export const SCENES = ["none", "dungeon"] as const;
 export type SceneName = (typeof SCENES)[number];
+/** What the page calls each of them. */
+export const SCENE_NAMES: Record<SceneName, string> = { none: "Nothing", dungeon: "Dungeon" };
 
 export interface StoryLook {
   chat: ChatLook;

@@ -1,7 +1,7 @@
 // Settings: how a story is drawn, and whether who is in the scene stands beside it.
 
 import { useState } from "react";
-import type { ChatLook, SceneName, StoryLook } from "../../shared/storylook.ts";
+import { CHAT_LOOK_NAMES, SCENE_NAMES, type ChatLook, type SceneName, type StoryLook } from "../../shared/storylook.ts";
 import { api, messageOf } from "../api.ts";
 import { useApp } from "../App.tsx";
 import { Notice, ToldPick, type ToldOption } from "../ui.tsx";
@@ -9,22 +9,22 @@ import { Notice, ToldPick, type ToldOption } from "../ui.tsx";
 const LOOKS: readonly ToldOption<ChatLook>[] = [
   {
     id: "rows",
-    name: "Doom Scroll, in rows",
+    name: CHAT_LOOK_NAMES.rows,
     about: "Everyone's words and the edge of their row are in their own colour, with their picture in colour. The buttons stand under the newest reply, and the box you write in stays at the bottom.",
   },
-  { id: "cards", name: "Doom Scroll, in cards", about: "The same, with each person's words on a card of their own." },
+  { id: "cards", name: CHAT_LOOK_NAMES.cards, about: "The same, with each person's words on a card of their own." },
   {
     id: "words",
-    name: "Only the words",
+    name: CHAT_LOOK_NAMES.words,
     about: "No colour but Evil's red and Chaos's blue, pictures as the theme has them, and older lines dimmer. There is no box: you write on the story's next line, and the buttons are under it.",
   },
 ];
 
 const BEHIND: readonly ToldOption<SceneName>[] = [
-  { id: "none", name: "Nothing", about: "The theme's own plain ground." },
+  { id: "none", name: SCENE_NAMES.none, about: "The theme's own plain ground." },
   {
     id: "dungeon",
-    name: "Dungeon",
+    name: SCENE_NAMES.dungeon,
     about: "A stone hall with burning torches, in pixel art. The words stand on a dark panel that it shows through. With less motion (Comfort) the fire stands still.",
   },
 ];

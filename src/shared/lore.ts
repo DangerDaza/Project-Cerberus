@@ -61,7 +61,7 @@ export const DEFAULT_GROUP_WEIGHT = 100;
 
 /** Everything about an entry that can be set. */
 export interface LoreFields {
-  /** For finding it again. Never sent to an AI. (SillyTavern: the memo.) */
+  /** For finding it again. The narrator is never sent it; Sibyl reads it, to know one entry from another. (SillyTavern: the memo.) */
   title: string;
   /** What the narrator is told. */
   content: string;
