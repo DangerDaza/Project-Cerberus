@@ -578,6 +578,29 @@ export function missing(left: TurnLeft, mine: boolean, costs: readonly Cost[]): 
   return "";
 }
 
+/**
+ * What of a turn could each pay for a Dash or a Disengage action, in the order it is taken (docs/rulebook.md R203). Each
+ * of the two takes one of them for itself. `quick`: a Rogue's Cunning Action or a Monk's own, which take either as a
+ * Bonus Action. Haste's action is for both of them too, and is kept for last.
+ */
+export const hurriesOf = (left: Pick<TurnLeft, "actions" | "bonus" | "haste">, quick: boolean): Cost[] => [...(quick && left.bonus ? (["bonus"] as const) : []), ...Array.from({ length: Math.max(0, left.actions) }, () => "action" as const), ...(left.haste ? (["haste"] as const) : [])];
+
+/**
+ * What running and slipping away take of a turn together, one thing each. Null when it does not hold them. `ways`: from
+ * `hurriesOf`. `sprint`: Expeditious Retreat, whose Bonus Action is for the run alone.
+ */
+export function hurryCosts(ways: readonly Cost[], how: { dash?: boolean; slips?: boolean }, sprint: boolean): Cost[] | null {
+  const from = [...ways];
+  const costs: Cost[] = [...(how.slips ? from.splice(0, 1) : []), ...(how.dash ? (sprint ? (["bonus"] as const) : from.splice(0, 1)) : [])];
+  return costs.length < (how.slips ? 1 : 0) + (how.dash ? 1 : 0) ? null : costs;
+}
+
+/** Why a turn does not hold what was told in one breath, when each of them alone it would: each takes an action. */
+export function hurryWhy(told: readonly string[]): string {
+  const all = told.length < 2 ? (told[0] ?? "") : `${told.slice(0, -1).join(", ")} and ${told.at(-1)}`;
+  return `${all.charAt(0).toUpperCase()}${all.slice(1)} take an action each, and the turn does not hold that many.`;
+}
+
 /** A casting time of a minute or longer, which no turn holds. */
 export const isLong = (castingTime: string): boolean => /\b(?:minutes?|hours?)\b/i.test(castingTime.split(",")[0]!);
 

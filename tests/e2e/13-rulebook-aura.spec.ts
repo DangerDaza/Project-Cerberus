@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type APIResponse, type Page } from "@playwright/test";
 import type { DiceRoll, PlayState } from "../../src/shared/types.ts";
-import { finished, json, openStory } from "./helpers.ts";
+import { finished, json, openStory, storyWord } from "./helpers.ts";
 
 // A Paladin's Aura of Protection for the allies who stand in it (docs/rulebook.md R95). Under the Paladin's
 // Features the player ticks who stands in the aura; from then on the app adds the Paladin's bonus to every saving
@@ -134,7 +134,7 @@ test("on a phone the aura's ticks are pressed with a thumb, and nothing runs off
   const page = await context.newPage();
   await begin(page, request, 18);
   await afresh(page);
-  await page.getByRole("button", { name: "Features", exact: true }).tap();
+  await (await storyWord(page, "Features")).tap();
   const name = uses(page).locator('[data-action="aura"] .use-name');
   await name.scrollIntoViewIfNeeded();
   expect((await name.boundingBox())!.height).toBeGreaterThanOrEqual(44);

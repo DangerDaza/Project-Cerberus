@@ -756,6 +756,43 @@ dialog.modal::backdrop {
   gap: 10px var(--words);
 }
 
+/* A sheet from the bottom: as tall as what is in it, with the page still there above it. */
+dialog.modal.modal-sheet {
+  inset: auto 0 0;
+  height: auto;
+  max-height: 85dvh;
+  border-top: var(--rule) solid var(--edge);
+}
+
+dialog.modal.modal-sheet::backdrop {
+  background: color-mix(in srgb, var(--ground) 65%, transparent);
+}
+
+.modal-sheet.modal-sheet .modal-box {
+  gap: 14px;
+  padding: 14px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+}
+
+/* What the word More opens on a phone: everything else that can be done next, by what it is about. */
+.more-part h3 {
+  margin: 0 0 8px;
+  font-size: var(--small);
+  color: var(--k3);
+}
+
+.more-acts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(140px * var(--text-scale)), 1fr));
+  gap: 8px;
+}
+
+.more-acts .btn.btn {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: var(--rule) solid var(--edge);
+  text-align: left;
+}
+
 /* ---- the page every screen but the story sits on ----------------------------- */
 
 .frame {
@@ -3684,8 +3721,8 @@ select.tension-mark-fixed {
 }
 
 /*
- * The way past the list of pages, for whoever finds their way by keyboard
- * (Settings, Comfort). It is the first thing Tab reaches, and is out of sight
+ * The way past the list of pages, for whoever finds their way by keyboard.
+ * It is always there. It is the first thing Tab reaches, and is out of sight
  * until then.
  */
 .skip {
@@ -3902,6 +3939,8 @@ p.preset-panel-body {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px 24px;
   padding-top: 6px;
+  /* A long name, such as Blindness/Deafness, breaks rather than leave a narrow screen. */
+  overflow-wrap: anywhere;
 }
 
 /* Looking a stat block up to fill a sheet from: the names found, each one a word to press. */

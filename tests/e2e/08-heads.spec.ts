@@ -267,8 +267,11 @@ test("Settings chooses which AI thinks for each head", async ({ page, request })
   const evil = page.locator('[data-head-job="evil"]');
   await expect(evil.getByLabel("Which AI thinks for Evil")).toHaveValue("");
   await evil.getByLabel("Effort").selectOption("high");
+  // The page shows it at once; it is loaded again only when it has been saved.
+  const saved = page.waitForResponse((r) => r.request().method() === "PUT" && r.request().postData()?.includes('"enabled":false') === true && r.ok());
   await evil.getByRole("checkbox", { name: "Let Evil act" }).uncheck();
   await expect(evil.getByLabel("Effort")).toBeDisabled();
+  await saved;
   await page.reload();
   await expect(page.locator('[data-head-job="evil"]').getByRole("checkbox", { name: "Let Evil act" })).not.toBeChecked();
   await expect(page.locator('[data-head-job="chaos"]').getByRole("checkbox", { name: "Let Chaos act" })).toBeChecked();

@@ -279,6 +279,12 @@ export const GIVEN_IDS = [
   "proofed",
   /** They cast no spell with a Verbal component. */
   "hushed",
+  /**
+   * Their Hit Point maximum is `amount` higher (Aid: "Each target's Hit Point maximum and current Hit Points increase
+   * by 5 for the duration."). The Hit Points themselves are the casting's own line; this is the room for them, and
+   * when it ends nobody has more Hit Points than their maximum (src/shared/rulebook-full.ts, `standingOf`).
+   */
+  "hp-max",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -837,6 +843,9 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
             x.what === g.what &&
             // Berries of another casting are another ten: only the same casting's count is written anew.
             (g.what !== "berries" || x.since === g.since) &&
+            // A Hit Point maximum raised higher by an earlier casting stays beside the new one, and counts while it
+            // lasts: "the most potent effect ... from those castings applies while their durations overlap".
+            (g.what !== "hp-max" || (x.amount ?? 0) <= (g.amount ?? 0)) &&
             ((x.by === g.by && ((x.personId === g.personId && x.source === g.source) || (g.alone === true && x.alone === true))) || (g.single === true && x.single === true && x.personId === g.personId && x.source === g.source)),
         );
         const joined = g.joins === undefined ? undefined : was.find((x) => (x.what === "within" || x.what === "lays") && x.personId === g.joins && x.by === g.by && x.source === g.source)?.round;
@@ -1088,8 +1097,8 @@ export function lastingDice(on: readonly Given[], personId: number): { adds: str
 export const lastingConditions = (on: readonly Given[], personId: number): GivenCondition[] => [
   ...new Set(on.filter((g) => g.personId === personId).flatMap((g) => GIVEN_CONDITIONS.filter((c) => c === g.what))),
 ];
-/** How much more, or less, Armor Class or Speed someone has from it. */
-export function lastingAmount(on: readonly Given[], personId: number, what: "ac" | "speed"): number {
+/** How much more, or less, Armor Class or Speed someone has from it, or how much higher a Hit Point maximum. */
+export function lastingAmount(on: readonly Given[], personId: number, what: "ac" | "speed" | "hp-max"): number {
   const mine = on.filter((g) => g.what === what && g.personId === personId);
   // "The effects of the same spell cast multiple times don't combine. Instead, the most potent effect ... applies".
   const spells = new Map<string, number>();
@@ -1196,6 +1205,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   heated: (g) => ((g.amount ?? 0) > 0 ? `${g.who}'s ${g.word ?? "metal"} glows red-hot` : `${g.who}'s ${g.word ?? "weapon"} lies on the ground, red-hot`),
   maimed: (g) => `${g.who} has Disadvantage on attack rolls`,
   scorched: (g) => `${g.who} has Disadvantage on attack rolls and ability checks`,
+  "hp-max": (g) => `${g.who}'s Hit Point maximum is ${g.amount ?? 0} higher`,
   berries: (g) => `${g.who} holds ${g.amount ?? 0} ${g.amount === 1 ? "berry" : "berries"} (eating one takes a Bonus Action and restores 1 Hit Point)`,
   honed: (g) => `${g.who}'s ${g.word ?? "weapon"} is a magic weapon, with +${g.amount ?? 1} to its attack rolls and damage rolls`,
   guarded: (g) => `${g.who} is protected against ${kindsListed(g.kinds ?? [])}: their attack rolls against ${g.who} have Disadvantage, and they cannot leave ${g.who} Charmed or Frightened`,

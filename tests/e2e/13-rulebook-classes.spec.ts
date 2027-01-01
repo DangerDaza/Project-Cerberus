@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { atRest, choose, chooseMasteries, closeOver, finished, json, makeFrom, makerPage, openStory, quickStart } from "./helpers.ts";
+import { atRest, choose, chooseMasteries, closeOver, finished, json, makeFrom, makerPage, openStory, quickStart, storyWord } from "./helpers.ts";
 
 // The rule book: a class played whole. The class is given on the character's
 // own page; the steps ask what that class chooses and offer only its own
@@ -383,7 +383,7 @@ test.describe("on a small touch screen", () => {
     );
     await page.goto(`/#/world/${worldId}/story/${storyId}`);
     await finished(page);
-    await page.getByRole("button", { name: "Features", exact: true }).click();
+    await (await storyWord(page, "Features")).click();
     const uses = page.getByRole("group", { name: "Class features" });
     await expect(uses.locator('[data-counted="rage"] b')).toHaveText(/^3 of 3/);
     await uses.locator('[data-action="rage"] .use-name').click();
@@ -393,12 +393,12 @@ test.describe("on a small touch screen", () => {
     expect(panel.wide).toBeLessThanOrEqual(0);
     await uses.locator("[data-use-go]").click();
     await expect(uses).toHaveCount(0);
-    await page.getByRole("button", { name: "Features", exact: true }).click();
+    await (await storyWord(page, "Features")).click();
     await expect(uses.locator("[data-use-on]")).toHaveText("On now: Rage.");
     await expect(uses.locator('[data-counted="rage"] b')).toHaveText(/^2 of 3/);
     await closeOver(page);
 
-    await page.getByRole("button", { name: "Attack", exact: true }).click();
+    await (await storyWord(page, "Attack")).click();
     const attack = page.getByRole("form", { name: "Attack" });
     const extras = attack.locator("[data-attack-extras]");
     await expect(extras.locator('[data-attack-extra="reckless-attack"]')).not.toBeChecked();

@@ -4,7 +4,7 @@ import { ownSpellFile, type OwnSpell } from "../../src/shared/rulebook-own-spell
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { PlayState } from "../../src/shared/types.ts";
 import { OWN } from "../helpers/ownspells.ts";
-import { choose, finished, json, openSheet, openStory } from "./helpers.ts";
+import { atRest, choose, finished, json, openSheet, openStory, storyWord } from "./helpers.ts";
 
 // A world's own spells: brought in as files, saved as files, chosen for a sheet beside the book's, and cast.
 
@@ -62,10 +62,11 @@ test("a spell of the world's own is chosen for a sheet like the book's, and cast
   await page.keyboard.press("Escape");
   await sheet.getByRole("button", { name: "Save", exact: true }).click();
   await expect(sheet).toBeHidden();
+  await atRest(page);
 
   await page.goto(`/#/world/${worldId}/story/${storyId}`);
   await finished(page);
-  await page.getByRole("button", { name: "Cast", exact: true }).click();
+  await (await storyWord(page, "Cast")).click();
   const cast = page.getByRole("form", { name: "Cast" });
   await choose(cast, "Which spell", "Gravel Toss");
   await cast.locator("[data-cast-own-words] > summary").click();

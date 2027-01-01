@@ -7,7 +7,6 @@
 import { mustReach } from "./wards.ts";
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
 import type { UseRoll } from "../../shared/rulebook-classes.ts";
-import { standingOf } from "../../shared/rulebook-full.ts";
 import { HELP, HELP_ID, helpGiven, helpLine, helpNoEnemy, helpTooFar } from "../../shared/rulebook-help.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -16,7 +15,7 @@ import { UserError } from "../errors.ts";
 import { mapAim } from "./attack.ts";
 import { beginRoll, writeRoll } from "./dice.ts";
 import { fightNow } from "./fight.ts";
-import { bookEvents, requireFull, sceneIds } from "./full.ts";
+import { bookEvents, requireFull, sceneIds, standingNow } from "./full.ts";
 import { countedConditions } from "./light.ts";
 import { pay, stanceNow, turnLeftNow } from "./stance.ts";
 import { vitalsNow } from "./used.ts";
@@ -46,7 +45,7 @@ export function helpOut(world: WorldDb, storyId: number, raw: unknown, opts: { w
   if (side(person.id) === side(target.id)) throw new UserError(helpNoEnemy(person.name, target.name), 409);
 
   const events = bookEvents(world, storyId);
-  const stands = (id: number) => standingOf(events, id, vitalsNow(world, storyId, id).hpMax).state;
+  const stands = (id: number) => standingNow(world, storyId, id, events).state;
   const state = stands(person.id);
   if (state !== "up") throw new UserError(`${person.name} is ${state === "dead" ? "dead" : "down, and can do nothing until they are on their feet again"}.`, 409);
   const stuck = countedConditions(world, storyId, person.id).map((c) => c.name).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);

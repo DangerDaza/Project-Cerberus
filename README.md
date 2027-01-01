@@ -28,7 +28,7 @@ Version 1 is built in steps. Each one is finished and tested before the next.
 | First launch | What a new player meets: three steps in place of an empty list (an AI, a look, a world), a guide inside the app to what Cerberus does, and two more worlds to begin in, each with people, places and plots already moving | Built. Never shown to a copy that already has worlds. Its tests pass, with the scripted stand-in. The two new worlds have not been played with a real AI, and the owner has seen none of it |
 | Getting it running on a new PC | A check before the first start that says in plain words what a PC is missing and how to get it, and steps for someone who has never had Cerberus | Built. Tried on a Windows machine of GitHub's, from the ZIP to the open window. Not yet tried on a new PC |
 | The look-over | Every screen of the combined app read on a PC and on a phone, in Black and in two dark and two light themes, after eight pieces of work had each added screens without seeing the others' | Done once. Settings has a clear order and a list at its top, the words under the line and the lists of pages are grouped, and uneven wording and spacing were mended. No feature works differently. Looked at in pictures taken by a test browser, not yet by the owner and not on a real phone |
-| Comfort | Reading and playing with more ease, in every theme: bigger letters, more room in the text, one easy typeface, less motion, a thick line round what Tab has reached, finding your way without a mouse, and what a screen reader is told as a reply is written | Built, and every choice is off until switched on. Its tests pass in a test browser: at twice the size with the most room no page runs off the side of a PC or a phone. No real screen reader has read it yet, and the owner has not seen it |
+| Comfort | Reading and playing with more ease, in every theme: bigger letters, more room in the text, one easy typeface, less motion, a thick line round what Tab has reached, finding your way without a mouse, and what a screen reader is told as a reply is written | Built. Nothing looks different until a choice is made; "Skip to the page" and telling a screen reader when a reply starts and ends are always there. Its tests pass in a test browser: at twice the size with the most room no page runs off the side of a PC or a phone. No real screen reader has read it yet, and the owner has not seen it |
 
 ## Start it
 
@@ -395,6 +395,10 @@ come what you can add to your own line (Private note to narrator, and Ideas
 when it is switched on), then what is rolled (Roll, and in a world played by
 the rule book Attack, Cast, Hit Points, Fight, Rest and Belongings).
 
+On a phone (a window 760 pixels wide or less) three of them stay: Roll, Fight
+and More. More opens a sheet from the bottom with all the others under Fight,
+Character and Story. While a fight is on, Attack stands where Roll did.
+
 Everything else is one key away. **Tab** opens the other pages of a story,
 at the one you last used. They are listed in groups: where the story stands
 (who is here, the world now, big changes), what has been kept from it
@@ -610,8 +614,8 @@ Pictures of every theme, taken from the real app, are made with
 ## Comfort
 
 Seven choices that make Cerberus easier to read and to use, in **Settings**
-under **Comfort**. Every one is off until you switch it on, and with all of
-them off nothing on any screen is different. They work in every theme: the
+under **Comfort**. Until you choose one, nothing on any screen looks
+different. They work in every theme: the
 eleven that come with the app and any of your own.
 
 | Choice | What it does |
@@ -621,8 +625,11 @@ eleven that come with the app and any of your own.
 | Read everything in Atkinson Hyperlegible | The theme's typefaces swapped for one drawn so that letters are hard to mistake for one another. It already comes with the app. |
 | Motion | "As this device asks" (how it starts), "Less, whatever the device asks", or "All of it, whatever the device asks". Less means no red between pages, no blinking caret and nothing gliding. |
 | A thick line round whatever Tab has reached | The line round the thing you are on, three pixels thick, in the theme's brightest ink. |
-| Find my way without a mouse, or with a screen reader | "Skip to the page" ahead of the list of pages; each new page's heading taken to, so a screen reader says where you now are; the window named after the page; and on the story page Tab moves through the page like everywhere else, where otherwise it turns to the story's other pages. |
-| Say aloud, to a screen reader, as a reply is written | One hidden line that says the narrator is writing, and then that the reply is finished, was stopped or could not be written. If you choose, the finished reply is read out after that. A reply is never announced word by word as it arrives. |
+| Find my way without a mouse, or with a screen reader | Each new page's heading taken to, so a screen reader says where you now are; the window named after the page; and on the story page Tab moves through the page like everywhere else, where otherwise it turns to the story's other pages. |
+| Say aloud, to a screen reader, as a reply is written | One hidden line that says the narrator is writing, and then that the reply is finished, was stopped or could not be written. That much is always said. If you choose, the finished reply is read out after it. A reply is never announced word by word as it arrives. |
+
+"Skip to the page", ahead of the list of pages, is the first thing Tab reaches
+on every page, whatever is chosen here. It is out of sight until then.
 
 They are kept by the device, in the browser's own storage, not by the PC: a
 phone and a PC want different sizes, and someone else who plays from the same
@@ -639,7 +646,7 @@ a choice, because a touch screen already gets them.
 
 It has been tried in a test browser only. **No real screen reader has read
 it yet**, so the two choices made for one are the least certain. The decisions
-are Cf1 to Cf12 in `docs/decisions.md`.
+are Cf1 to Cf13 in `docs/decisions.md`.
 
 ## Memory
 
@@ -2241,17 +2248,26 @@ or not. The Hide action is anybody's: the fight's screen offers it to
 whoever stands behind three-quarters cover from every enemy, or in fog
 or darkness that no enemy sees into. It takes the action and a
 Dexterity (Stealth) check against 15, and whoever is hidden stays so
-until they make an attack roll or cast a spell that is said aloud.
+until they make an attack roll, cast a spell that is said aloud, or are
+found: whoever they are hidden from can search for them with the action
+and a Wisdom (Perception) check against the total they hid with.
 Expeditious Retreat is the Dash action as it is cast, so that turn has
 twice their Speed, and for as long as it is held a walk past their
-Speed takes the Bonus Action and leaves the action. Goodberry leaves
+Speed takes the Bonus Action and leaves the action. Running and
+slipping away in one turn take an action each, or what a Rogue, a Monk
+or Haste has in its place, told to the narrator as on a map. A spell
+held for as long as it lasts, ten rounds for one of a minute, ends as
+its caster's turn comes round, and the line says so. Goodberry leaves
 ten berries with whoever cast it for 24 hours of the story: eating one
 restores 1 Hit Point, from the Hit Points screen or, in a fight, with
 "Eat a berry" for the Bonus Action of whoever eats it, so whoever is
 down is fed none. Enhance Ability asks its ability with the casting,
 and for as long as it is held every ability check with that ability is
 rolled with Advantage by itself, Initiative among them with Dexterity
-chosen; saving throws and attack rolls gain nothing. A card that a spell or a feature
+chosen; saving throws and attack rolls gain nothing. Aid gives up to
+three creatures 5 more Hit Points and a Hit Point maximum 5 higher for
+8 hours of the story, and 5 more of both for each spell slot level
+above 2; cast again on the same one it is not added to itself. A card that a spell or a feature
 ended comes back when that is taken back, with Undo or with "Take it
 back", so the spell slot or the pool never comes back alone; "Put it
 back" ends the card again. Protection from Poison, Protection
