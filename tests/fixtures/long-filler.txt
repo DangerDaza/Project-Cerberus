@@ -1,0 +1,181 @@
+# Pieces that src/server/tools/longstory.ts puts together into about 400 everyday messages.
+# Nothing in them matters, on purpose: they are what the narrator has to read past.
+# {A} {B} {C} are people of the house, by first name. In square brackets they become the whole name, which is how a spoken line is marked.
+# {thing} {food} {day} {n} {room} are filled from the lists at the end. "/" starts a new paragraph, "||" parts what the player writes from the reply.
+
+== exchanges
+I check how many candles are left in the {room}. || The box under the shelf has been moved again, and the lid does not sit flat. {n} candles lie in it, most of them stubs. / [{A}] "There were more on {day}. I counted them into the box myself." / {B} leans in from the passage with a dish of {food}. / [{B}] "The long ones went to the landing. You can read by those."
+I ask {A} whether the post has come. || {A} tips the bowl by the door so that the two letters in it slide to the front. Both are for people who moved out last year. / [{A}] "Nothing for us. The carter says {day}, if the road holds." / [{B}] "He said that last week as well." / The flap of the letterbox lifts in the wind and drops again.
+I carry the {thing} through to the {room}. || It is heavier than it looks and catches on the door frame. {A} gets up to hold the door and has to move a stool first. / [{A}] "Left a little. No, your left." / [{B}] "Put it by the window. It was by the window before." / It goes by the window. It covers the worn patch in the boards almost exactly.
+I ask what is for supper. || {A} lifts the lid of the big pot and lets the steam out. / [{A}] "{food}, and what is left of yesterday's loaf." / {B} is already setting out bowls, one of them chipped. / [{B}] "I'll have the chipped one. I know where the chip is." / Somebody upstairs drops a shoe, and then the other.
+I write the week's numbers into the house book. || The nib scratches. The column for coal has run over into the column for soap, and somebody has drawn a small boat in the margin. / [{A}] "{n} for the week, if you count the kindling." / [{B}] "Count the kindling. We bought it." / The ink on the last line takes a while to dry.
+I look over the {thing} to see whether it can be mended. || One side has come away from its pegs. The rest is sound. {A} turns it over and runs a thumb along the joint. / [{A}] "Glue and a day under a weight. It isn't much." / [{B}] "We have glue. We have no weight." / [{A}] "We have the big Bible."
+I ask {A} about the noise in the pipes. || The pipes have been knocking since the stove was lit. {A} puts a palm flat against the wall and waits for the next one. / [{A}] "It's only the cold going out of them. It stops by ten." / [{B}] "It stopped at eleven on {day}." / They both listen. It knocks {n} times and goes quiet.
+I open the window in the {room} for some air. || The sash sticks, gives, and lets in the smell of the river. Papers lift on the table and {A} puts a cup on them. / [{A}] "Ten minutes, or we'll be heating the towpath." / [{B}] "Leave it. It smells of {food} in here." / A barge goes by with its lamp lit, though it is hardly dusk.
+I ask who used the last of the soap. || Nobody looks up at once. / [{A}] "There's a new bar behind the flour. I put it there so it would last." / {B} gets down the flour tin, finds the bar and holds it up. / [{B}] "It smells of flour." / [{A}] "Then you'll smell of flour."
+I sweep the steps before it gets dark. || Wet leaves have packed themselves into the corners, and the broom only moves the top ones. {A} comes out with a coal shovel and gets under the rest. / [{A}] "They come from across the water. We haven't a tree." / [{B}] "We had one. Before the wall." / The bucket takes {n} loads.
+I sort the keys on the hook board. || There are {n} keys and fewer doors than that. {A} holds up a small brass one with a loop of red thread. / [{A}] "This was the {room}, before the lock was changed." / [{B}] "Keep it. The moment you throw it out we'll find the door." / It goes back on the last hook.
+I ask {A} to read me the notice from the council. || {A} unfolds it and holds it at arm's length. / [{A}] "The towpath closes on {day} while they look at the bank. People on foot may use the lane." / [{B}] "They looked at the bank in spring." / [{A}] "They're looking at it again." / The notice goes up on the nail by the door.
+I lay the fire in the {room}. || The kindling is dry enough. {A} hands down pieces one at a time and keeps back the ones with nails in them. / [{A}] "Don't build it so tight. It wants to breathe." / It takes on the second match. {B} moves a chair a foot closer and sits down with a {thing}. / [{B}] "That's better than yesterday's."
+I ask whether anyone has seen the good scissors. || {A} checks the drawer, then the drawer under it. {B} looks behind the clock. / [{B}] "Not here. There's a button and {n} pins." / [{A}] "They were with the {thing} on {day}." / They are found under the cushion of the long bench, closed, with a thread still in them.
+I help {A} fold the sheets. || They take two corners each and walk towards one another down the length of the {room}. / [{A}] "Shake it first. Now over." / The linen has dried stiff and smells of smoke. {B} squeezes past with a tray of {food}. / [{B}] "You've a peg still on that one."
+I count the plates after supper. || Eleven, and the cracked one. {A} dries them in order of size and stacks them that way too. / [{A}] "There's one on the landing. Somebody ate up there." / {B} goes to get it and comes back with a plate, a fork and {n} walnut shells. / [{B}] "Two people ate up there."
+I ask {A} what the weather will do. || {A} goes to the back door, opens it a hand's breadth and looks at the sky over the sheds. / [{A}] "Rain before morning. It's come round to the west." / [{B}] "The almanac says dry until {day}." / [{A}] "The almanac was printed last year." / The first drops are on the glass within the hour.
+I wind the clock on the stairs. || The key goes in crooked and has to be tried twice. {n} turns, and it will take no more. / [{A}] "It gains. I set my morning by it and I'm early for everything." / [{B}] "Then leave it. We could do with somebody early." / The pendulum settles back to its uneven walk.
+I look for the leak under the {room}. || It is less a leak than a damp mark the shape of a boot. {A} holds the lamp while {B} taps along the board with a knuckle. / [{B}] "It's dry here. And here." / [{A}] "Then it came in at the sill and ran along." / They put a bowl under it all the same.
+I ask {A} how the market was. || {A} sets down a basket and takes out its contents one by one: {food}, a paper of salt, a {thing} nobody asked for. / [{A}] "Half the stalls. The fish man had gone by nine." / [{B}] "What do we want with that?" / [{A}] "It was {n} pence. I felt sorry for it."
+I put fresh water in the jug. || The pump needs four strokes before it gives anything and then gives too much. {A} moves a foot out of the way. / [{A}] "It pulls better in the mornings." / [{B}] "Everything does." / The jug sweats on the table and leaves a ring, and {B} wipes the ring and sets a folded cloth under it.
+I ask for help moving the big table. || It takes three. {A} counts, {B} lifts on two instead of three, and a leg scrapes a pale line across the boards. / [{B}] "You said three." / [{A}] "I hadn't got to it yet." / The table now stands square to the window of the {room}, and there is room to pass on both sides.
+I read the old advertisement on the back of the cupboard. || The paper was pasted there to keep out draughts. It offers a {thing}, hardly used, at {n} shillings, and a cure for baldness. / [{A}] "My aunt bought that cure." / [{B}] "Did it work?" / [{A}] "She wasn't bald. It was for the cat." / The corner of the sheet has come loose and somebody presses it back.
+I ask {A} about the stain on the ceiling of the {room}. || {A} tilts back to look, and has clearly looked before. / [{A}] "That's the bath, the winter before last. It's dry. It only looks like that." / [{B}] "I think it looks like a goose." / From the door it does look like a goose. From the window it looks like a {thing}.
+I label the jars on the top shelf. || {A} reads them out from the stool and {B} writes. Plum, plum, something brown, plum. / [{A}] "This one has no date." / [{B}] "Then put '{day}' and let them wonder." / There are {n} jars in all. The brown one is opened, sniffed and passed round, and turns out to be plum.
+I ask how long the walk to the lock is. || [{A}] "Twenty minutes. Thirty in this mud." / {B} draws the way on the back of an envelope: the lane, the two gates, the plank where the ditch is. / [{B}] "Shut the second gate. There's a sow." / [{A}] "There was a sow. They sold her on {day}." / The sow is left on the map.
+I scrub the kitchen step. || The stone comes up paler than the rest of the floor and makes the rest look worse. {A} considers it with a cup in hand. / [{A}] "You'll have to do all of it now." / [{B}] "Or dirty the step." / Water runs off towards the drain in the yard, carrying a leaf and one pea.
+I ask {A} to hold the ladder. || {A} sets a foot against the bottom rung and both palms on the rails. The gutter is full of moss, a slate nail and a {thing} no one will own up to. / [{B}] "Throw it down here. Not at me." / [{A}] "{n} more feet and you'll have reached the end of it." / The water goes down the pipe with a gulp.
+I make a list for the grocer. || {A} dictates from the pantry and {B} from the table, at once. Flour, tea, lamp oil, {food}. / [{A}] "And string." / [{B}] "We have string." / [{A}] "We have bits of string." / String goes on the list. The pencil is down to an inch and is put behind somebody's ear.
+I ask about the picture over the stairs. || It shows a lock, a horse and a man with no face, where the damp has been at him. / [{A}] "It was here when I came. Nobody's grandfather, as far as I know." / [{B}] "I asked at the {room} end of the house as well. Same answer." / It hangs a little to the left. Straightened, it goes back to the left by itself.
+I help shell the peas. || The bowl sits between them on the bench in the yard. {A} is quick at it and {B} eats one in {n}. / [{A}] "I can hear you." / [{B}] "I'm testing them." / The pods pile up on a sheet of newspaper that says, under the green, that bread will be dearer by {day}.
+I ask {A} if the stove is drawing properly. || {A} opens the damper a finger's width and watches the smoke make up its mind. / [{A}] "It is now. It sulks when the wind's in the east." / {B} moves the pan of {food} to the cooler side. / [{B}] "It burned the bottom of this on {day}, sulking." / The fire takes hold with a low sound.
+I hang the coats to dry in the passage. || There are more coats than hooks, and {A} shows how two will go on one if the lighter is underneath. / [{B}] "That one isn't ours." / It has a tram ticket in the pocket and {n} toffee papers. / [{A}] "It is now." / They drip on to the tiles, each at its own speed.
+I ask who is taking the first bath. || [{A}] "Not me. I'll have it when it's had time to get warm." / [{B}] "It doesn't get warm. It gets less cold." / The copper in the {room} has been on since four. {B} takes a towel off the rail, finds it damp, and takes the one under it. / The pipes begin to knock.
+I check the traps in the pantry. || Two are empty and the third has caught a {thing}, which has been sprung quite flat. / [{A}] "I wondered where that was." / {B} sets the traps again with a crumb of cheese on each, and the rest of the cheese goes back on the high shelf beside {food}. / [{B}] "They know about the high shelf."
+I ask {A} what the bell on the landing is for. || {A} gives it one push with a finger. It makes a flat noise, like a spoon on a tin. / [{A}] "For when there were servants. One for the {room}, two for hot water." / [{B}] "And {n} for a fire, and nobody ever could count that far." / It goes on humming for a little while after it is touched.
+I shake the rug out of the back window. || What comes off it hangs in the yard like smoke. {A} steps back in under the lintel. / [{A}] "I'd just swept there." / [{B}] "It's good dust. It's mostly {food}." / The rug has a border of blue birds that nobody had seen since autumn. It is put back the other way round so that they show.
+I ask whether the boat on the mud belongs to anyone. || [{A}] "To the man at the ropewalk. He says he'll move it on {day}." / [{B}] "He's been saying it since the boat was worth moving." / From the window of the {room} one can see right through its ribs. A heron stands in it, as still as a {thing}.
+I grease the hinge on the yard gate. || It has been calling out every time the wind moves it. {A} brings lard on the end of a stick, and {B} works the gate to and fro. / [{B}] "Once more. There." / It swings {n} times without a sound. / [{A}] "Now we shan't know when anybody comes in."
+I ask {A} how to spell the name on this parcel. || {A} says it once as it is said and once as it is written, and they have little to do with each other. / [{B}] "Put 'The Ropewalk'. They'll know." / The string is tied with a loop to carry it by. Inside it is a {thing}, wrapped in two sheets of last {day}'s paper. / [{A}] "It rattles. Should it rattle?"
+I set the bread to rise by the stove. || {A} covers the bowl with a cloth and moves the cat's dish out of the draught, though the cat died in May. / [{A}] "An hour. Don't let anyone lift the cloth." / {B} lifts the cloth. / [{B}] "It's rising." / [{A}] "It was." / The {room} fills slowly with the smell of yeast.
+I ask for the time of the last ferry. || {B} has a card for it and cannot find the card. {A} knows it by heart. / [{A}] "Ten past nine, except {day}, when there isn't one." / [{B}] "Here it is. Ten past nine." / The card is two winters old. It is tucked into the frame of the mirror, where the other one was.
+I darn a hole in the blanket. || The wool is nearly the right brown. {A} threads the needle on the first try and hands it back. / [{A}] "Go round it twice before you cross it." / [{B}] "That's a hole {n} people have put a toe through." / The darn is a little proud of the rest and will be warmer than the blanket it is in.
+I ask {A} to taste the soup. || {A} blows on the spoon, tastes, and looks at the far wall for a moment. / [{A}] "Salt. And something. It wants something." / {B} puts in a pinch of this, and then, after a look at the shelf, some {food}. / [{B}] "Now?" / [{A}] "Now it wants nothing. Leave it alone."
+I clear the cupboard in the {room}. || Out come a single glove, a {thing}, a stack of hymn sheets and {n} corks. {A} sorts them into three heaps and then has to ask which heap is which. / [{B}] "Keep, give away, and I don't know." / [{A}] "They're all in the third." / Most of it goes back. The cupboard shuts more easily than before.
+I ask what people used to do here. || [{A}] "Sails. They laid them out in the {room}. That's why there's no post in the middle." / [{B}] "And before that, grain. You still find some in the cracks." / {B} gets a knife into the gap between two boards and brings up three husks and a pin, and lines them up on the sill.
+I fill the lamps before evening. || {n} lamps, and a can with enough for most of them. {A} trims the wicks and {B} wipes the glass with a twist of newspaper. / [{A}] "That one smokes. Turn it low." / [{B}] "Put it in the passage. Nobody reads in the passage." / They are set out along the table in a row and carried off one by one.
+I ask {A} if the chair will hold. || {A} sits down in it by degrees. It creaks, thinks better of it, and holds. / [{A}] "It will if you don't lean." / [{B}] "I lean." / [{A}] "Then that one's yours." / {B} is given the bench. The chair goes to the end of the table, next to the {thing}, with a bit of card under one foot.
+I pin up the week's turns for the washing-up. || {A} reads down the list with a finger. {B} reads it over {A}'s shoulder. / [{A}] "I've {day} twice." / [{B}] "One of them is me. That's just how it's written." / A line is rubbed out and put in again more plainly. The pin is pushed into the same hole as last week's.
+I ask about the smell in the {room}. || [{A}] "Paint. They did the boathouse door and the wind's this way." / [{B}] "I thought it was {food}." / The window is shut, which makes it worse, and then opened, which makes it cold. {A} sets a saucer of vinegar on the sill, and after that it smells of vinegar.
+I bring in the coal. || The scuttle holds less than it used to since the bottom was patched. {A} takes the other handle for the last few steps. / [{A}] "{n} more of these and the bunker's empty." / [{B}] "The man comes {day}." / A lump rolls off under the dresser. It is fetched out with the poker, along with a {thing}.
+I ask if the kettle is on. || It is on, and has been for some time. {A} takes it off before it boils dry and pours what there is into {n} cups, which makes each of them small. / [{B}] "There's {food} to go with it." / [{A}] "Save some for the ones who aren't down yet." / The steam clouds the lower half of the window.
+I try the piano lid in the {room}. || It is locked, and the key has been looked for before. {A} taps the wood with a knuckle and something inside gives back a low note. / [{A}] "Half the strings are gone anyway." / [{B}] "It's a good shelf." / The {thing} that lives on it is put back exactly over its own clean mark.
+I ask {A} to help me with the gutter on the shed. || They look at it together from the ground. It has come down at one end and holds a nest at the other. / [{A}] "It can wait until they've flown." / [{B}] "It's winter. They've flown." / [{A}] "Then it can wait until the rain stops." / A wire is put round it for now, twisted {n} times.
+I polish the door knocker. || It turns out to be a fish. {A}, passing with the {food}, stops to look at it. / [{A}] "I always thought it was a hand." / [{B}] "I thought it was a {thing}." / The brass takes the light from the street. The plate behind it stays green, whatever is done to it.
+I ask for a pencil. || {A} has one, {B} has half of one, and the good one is on a string by the house book, where the string has been too short since {day}. / [{B}] "Lean over. That's what we all do." / [{A}] "I'll put a longer string on it." / The longer string is found, and is {n} bits knotted together.
+I check the beds upstairs for damp. || {A} goes ahead and turns back each corner. The third mattress is cool to the touch but dry. / [{A}] "Bottle in that one tonight, and the door left open." / [{B}] "I'll do it after the plates." / On the way down somebody counts the stairs aloud and makes it {n}, which is one more than last time.
+I ask what the plank in the yard is for. || [{A}] "For the ditch, when it's up. It goes across there, by the {thing}." / {B} walks the length of it to show that it bears. / [{B}] "It bends, but it comes back." / The underside is black and has a row of pale snails on it, sealed up for the winter. It is laid down again carefully on the same spot.
+I wipe down the shelves. || Everything has to come off and go back. {A} hands things down and {B} finds places for them on the table, between the {food} and the lamp. / [{A}] "Cups on the left. They were always on the left." / [{B}] "They were on the right on {day}." / They go on the left. The cloth is rinsed and hung over the pump.
+I ask {A} about the singing last night. || [{A}] "That was the ropewalk. They'd been paid." / [{B}] "Four verses, and they only knew two." / {B} hums a bit of it while stacking the saucers. Somebody in the {room} takes up the next line and then seems to notice, and stops. / [{A}] "It's the sort that stays in your head."
+I mend the strap on the bag. || The awl has gone blunt, and {A} brings it up on the doorstep with a few strokes. / [{A}] "Wax the thread. It'll outlast the bag." / [{B}] "Most things would." / {n} stitches, and a knot that will rub a little. The bag is hung on the back of the door with the {thing} inside it, for whoever goes out next.
+
+== asides
+{C} comes in with wet shoulders and stands close to the stove. / [{C}] "It's turning to sleet out there. I shouldn't go as far as the lane."
+On the bench by the wall {C} is peeling {food} into a bowl, in one long strip that has not broken yet. / [{C}] "Don't talk to me. I'm nearly at the end."
+{C} looks up from the newspaper. / [{C}] "It says here a man at the lock grew a marrow the size of a child. There's a drawing."
+From the stairs {C} asks if anybody wants the {room} tonight. Nobody does. / [{C}] "Then I'll have the good lamp in there, if it's all the same."
+{C} has set out a game of patience and is losing it without hurry. / [{C}] "There's a card short. There's been a card short since {day}."
+{C} goes by with an armful of kindling and drops {n} sticks of it on the way. / [{C}] "Leave them. I'm coming back for the rest."
+At the far end of the table {C} is cleaning a {thing} with the corner of a rag and a good deal of breath. / [{C}] "It was a nice one once."
+{C} tries the back door, finds it bolted, and bolts it again to be sure. / [{C}] "That's done. Who's for tea?"
+{C} holds two socks up against the light and decides they are near enough a pair. / [{C}] "One's from {day} and one's from the year before."
+{C} is asleep in the high-backed chair, or has been. / [{C}] "I heard all that. Put another piece on the fire while you're up."
+A cup goes over at the other end of the room. {C} rights it and lays a cloth on the spill. / [{C}] "Only water. It'll do the table good."
+{C} has found a moth in the flour and carries it to the window in cupped palms. / [{C}] "Go on. It's no better out there, but go on."
+{C} is writing a letter and has got as far as the date. / [{C}] "How do you start, when you've nothing to tell them?"
+{C} comes down with the slops and goes out to the yard. The pump handle squeals {n} times. / [{C}] "It's cold enough to crack a jug."
+{C} measures the gap under the door with a folded paper, then folds the paper once more and pushes it in. / [{C}] "There. Now it can whistle somewhere else."
+{C} puts a plate of {food} down in the middle of the table and takes the piece nearest. / [{C}] "I've counted them. There's one each and one over."
+A barge hoots at the bend. {C} goes to look, and comes back with nothing to report. / [{C}] "Timber. Same as yesterday."
+{C} turns a page, turns it back, and reads the same bit out loud, which is about drains. / [{C}] "I thought it would get better."
+{C} unhooks the {room} key, looks at it, and puts it on a different hook. / [{C}] "It was on the wrong one. It's been on the wrong one for weeks."
+{C} stands at the window and rubs a clear place in the steam with a sleeve. / [{C}] "They've lit the lamp at the lock. That's early."
+{C} is darning by the lamp and holds the needle up to find its eye. / [{C}] "Somebody thread this for me. I'll only swear at it."
+A spoon goes round and round in {C}'s cup long after the sugar must have gone. / [{C}] "Is it {day} tomorrow? I've lost one somewhere."
+{C} has found a button under the dresser and lays it on the table for whoever owns it. / [{C}] "Brown. Four holes. Going once."
+{C} winds the kitchen clock eleven turns, counting under the breath. / [{C}] "It still loses. I don't know why I bother."
+{C} leans in at the door with a boot in one hand and a brush in the other. / [{C}] "Has anyone had the blacking? The tin's here, but there's nothing in it."
+The cat crosses the floor, considers every lap, and settles on {C}'s. / [{C}] "I was about to get up, as well."
+{C} tries the chair with the short leg, folds a scrap of card, and tries it again. / [{C}] "There. Nobody move it."
+Water has come in under the scullery door, and {C} lays a sack along the gap. / [{C}] "It's only the yard draining. It'll stop when the rain does."
+{C} hums two lines of something and stops where the third should be. / [{C}] "How does it go on? It's been at me all day."
+{C} sorts the post into two heaps on the sill and squares the edges. / [{C}] "Nothing for anybody. One for a man who left in the spring."
+{C} hangs a coat over the fireguard, where it begins to steam. / [{C}] "I know, I know. Ten minutes and it's gone."
+{C} wipes down the long table from one end to the other, lifting each elbow as it comes. / [{C}] "Up. And you. Thank you."
+{C} breaks a heel of bread in half and pushes the larger piece across. / [{C}] "Go on. It'll be a stone by morning."
+{C} looks into the teapot, then at the faces round the table. / [{C}] "There's two cups in that, if nobody's proud about the colour."
+{C} sits down on the bottom stair to unlace wet shoes. / [{C}] "The lane's all puddles past the chapel. I found every one."
+{C} marks something on the calendar by the door and stands back to look at it. / [{C}] "That's the sweep booked. {day}, he says, and he'll want tea."
+
+== details
+Rain comes and goes against the glass.
+The stove ticks as it warms.
+Somewhere under the floor the water goes by, as it does all day.
+A door upstairs opens, waits, and shuts.
+The light in the {room} has gone the colour of weak tea.
+Smoke from the ropewalk lies flat along the river.
+The clock on the stairs strikes, a little ahead of itself.
+The wind has found the gap by the window frame again.
+Two gulls are walking about on the roof of the shed as if they owned it.
+The smell of {food} has got as far as the landing.
+The boards by the door are dark with other people's boots.
+Out on the towpath somebody is calling a dog, and the dog is not coming.
+The {thing} on the sill throws a long shadow, and then no shadow at all.
+A little soot comes down the chimney and is swept up.
+The bell of the chapel over the water gives the half hour.
+It is {day}, and feels like it.
+There is a skin of ice on the yard bucket that was not there at noon.
+The cups on their hooks touch whenever a cart goes by.
+A line of washing has been brought in and hangs, still stiff, over the banister.
+The passage smells of wet wool and lamp oil.
+
+== thing
+tin kettle
+wicker stool
+brass weight
+bootjack
+birdcage
+fire screen
+sewing box
+butter churn
+spirit level
+hat stand
+toasting fork
+coal sieve
+
+== food
+barley broth
+baked apples
+onions
+pickled herring
+oat biscuits
+turnips
+plum bread
+cold potatoes
+pea pudding
+toasted cheese
+
+== day
+Monday
+Tuesday
+Wednesday
+Thursday
+Friday
+Saturday
+Sunday
+
+== n
+four
+five
+six
+seven
+eight
+nine
+eleven
+twelve
+
+== room
+long room
+back kitchen
+music room
+loft
+store
+wash-house
+front parlour
