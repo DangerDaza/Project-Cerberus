@@ -7632,6 +7632,35 @@ too, for now.
 **Ck1. The clock is set right by more or less time.** 2027-01-01. Never by a
 date. Going back does not undo what the world did in between.
 
+## Cerberus Core, the bug report, and a saved key that stays
+
+**Cc1. Core is five pieces that already had switches.** 2027-01-01. Memory, the
+clock and scene, links, how people get on, and made-up people: what is on from
+the start and works behind a story. Their switches are the ones they had, so a
+piece's own part of Settings and the Core page cannot disagree. What a player
+turns on for themselves is not Core, and neither are the heads.
+
+**Cc2. A warning that says what stops.** 2027-01-01. Before each piece and
+before all of them. One switch turns all off and brings back those that were on.
+
+**Cc3. Pulling the built-in pieces onto hooks comes later,** 2027-01-01, one at
+a time. The switches and the report are what a player has a use for now.
+
+**Bg1. A bug report is a list of what goes in.** 2027-01-01. Never everything
+with parts taken out, so a setting added later is left out until somebody
+decides. Nothing typed by a player is in it; an address is called "this PC", a
+known service, or "an address of their own".
+
+**Bg2. Changed files come from git.** 2027-01-01. Against the place where this
+copy and the main version last agreed. A copy made by the installer has nothing
+to compare with yet, and the report says so; a list of fingerprints can come
+with the first release.
+
+**Kg1. A saved key goes only to the service it was saved for.** 2027-01-01.
+This was the rule for other devices (the phone) and now holds at the PC too, so
+that nothing that runs in the page can send a key to an address of its own. The
+same host and port is the same service, so "/v1" can still be added.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

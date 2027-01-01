@@ -1,7 +1,11 @@
 // The web address the screen talks to. Every route is thin: it checks what
 // came in, calls the part of the app that does the work, and sends back JSON.
 
-import { promptLogRoutes } from "./promptlogroutes.ts";
+import { bugReport } from "./bugreport.ts";
+import { coreView, switchAllCore, switchCore } from "./core.ts";
+import { getLogging, promptLogRoutes } from "./promptlogroutes.ts";
+import { downloadAs, localStamp } from "./storyfile.ts";
+import { isCoreId } from "../shared/core.ts";
 import type { PromptLog } from "./promptlog.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -62,7 +66,7 @@ import { MeaningError } from "./memory/embedder.ts";
 import { MEANING_RULE, SEARCH_LINES, standingOut } from "./memory/meaning.ts";
 import { cleanFoundBy } from "./memory/words.ts";
 import type { ChangesPage } from "../shared/world.ts";
-import { KEY_AGAIN } from "./errors.ts";
+import { KEY_AGAIN, sameService } from "./errors.ts";
 import { Play, UserError } from "./play.ts";
 import { loreRoutes } from "./lore/routes.ts";
 import { chatRoutes } from "./chatimport.ts";
@@ -553,6 +557,36 @@ export function createApp(deps: AppDeps): Hono {
 
   hono.get("/api/state", (c) => c.json(state()));
 
+  // Cerberus Core: the pieces that come with it, each with a switch and one for all
+
+  hono.get("/api/core", (c) => c.json(coreView(appDb)));
+
+  hono.put("/api/core", async (c) => {
+    const b = await body(c);
+    if (typeof b.on !== "boolean") throw new UserError("Say whether it is on.");
+    if (b.piece === undefined) return c.json(switchAllCore(appDb, b.on));
+    if (!isCoreId(b.piece)) throw new UserError("Cerberus Core has no such piece.", 404);
+    return c.json(switchCore(appDb, b.piece, b.on));
+  });
+
+  /** A plain text file to send with a bug. It never holds a key, a story or anything somebody typed. */
+  hono.get("/api/bug-report", async (c) => {
+    const now = state();
+    const text = bugReport({
+      state: now,
+      core: coreView(appDb),
+      logging: getLogging(appDb),
+      meaning: appDb.getMeaning(),
+      prompts: Object.keys(appDb.getPromptEdits()),
+      switches: Object.keys(appDb.getAiOptions()),
+      worlds: worlds.ids().length,
+      against: (await deps.update?.against()) ?? null,
+      now: new Date(),
+    });
+    // Notepad reads this as it should only with Windows line ends.
+    return c.body(text.replace(/\n/g, "\r\n"), 200, { "content-type": "text/plain; charset=utf-8", "content-disposition": downloadAs(`Cerberus bug report ${localStamp(new Date()).slice(0, 10)}.txt`), "cache-control": "no-store" });
+  });
+
   // the door
 
   /** Which door this is and whether the device is signed in. The one thing any screen may ask first. */
@@ -732,12 +766,13 @@ export function createApp(deps: AppDeps): Hono {
   // connections
   //
   // A connection holds a key. Changing where a connection points would send
-  // its saved key to the new address, so from another device the key has to be
-  // typed again for that: nobody gets a saved key out by way of a phone.
+  // its saved key to the new address, so for that the key has to be typed
+  // again, at the PC as well as on a phone: nothing that can press a button or
+  // call this address gets a saved key out.
 
   const keyStays = (row: ConnectionRow | undefined, input: ConnectionInput): void => {
-    if (!outside || !row?.api_key || input.apiKey?.trim()) return;
-    if (row.kind !== input.kind || row.base_url.replace(/\/+$/, "") !== input.baseUrl.replace(/\/+$/, "")) throw new UserError(KEY_AGAIN, 409);
+    if (!row?.api_key || input.apiKey?.trim()) return;
+    if (row.kind !== input.kind || !sameService(row.base_url, input.baseUrl)) throw new UserError(KEY_AGAIN, 409);
   };
 
   hono.post(

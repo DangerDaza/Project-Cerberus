@@ -515,6 +515,14 @@ notes, a rule book sheet and what a story did to them stay out.
 **Is the time wrong?** Under the scene's time, buttons move it by more or less
 time. Going back does not undo what the world did meanwhile.
 
+### Cerberus Core and the bug report
+
+**Cerberus Core** in Settings lists the pieces that come with Cerberus and are
+on from the start, each with a switch, and one switch for all of them. Before
+anything is turned off it says what will stop. **Report a bug**, also in
+Settings, makes a text file with the version, the switches, the settings and
+any changed files of Cerberus itself, and never a key or anything you wrote.
+
 ## Themes
 
 Cerberus starts in **Block letters**: the front page carried through the whole

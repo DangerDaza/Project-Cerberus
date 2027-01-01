@@ -30,6 +30,7 @@ import { AiSwitchesSection } from "./AiSwitches.tsx";
 import { PromptsSection } from "./Prompts.tsx";
 import { RemoteSection } from "./Remote.tsx";
 import { ServicesSection } from "./Services.tsx";
+import { CoreSection } from "./Core.tsx";
 import { UpdateSection } from "./Update.tsx";
 import { PicturesSection } from "./Pictures.tsx";
 import { EFFORTS } from "./efforts.ts";
@@ -290,6 +291,10 @@ export function Settings() {
 
           <Part id="log">
             <PromptLogSection open={open === "log"} />
+          </Part>
+
+          <Part id="core">
+            <CoreSection open={open === "core"} onChanged={() => void refreshApp()} />
           </Part>
 
           <Part id="notes">
@@ -609,6 +614,19 @@ export function Settings() {
             <section className="section" id="settings-update">
               <h3>Update</h3>
               <UpdateSection away={away} />
+            </section>
+          </Part>
+
+          <Part id="report">
+            <section className="section" id="settings-report">
+              <h3>Report a bug</h3>
+              <p className="muted">
+                Makes a text file that says which Cerberus this is, which pieces are on and how everything is set. Add what went wrong at the top, and send the file along. It never holds a key, a
+                story, a world, a person, or anything else you wrote, so it can be posted where others read it.
+              </p>
+              <a className="btn" href={api.bugReportUrl} download>
+                Make a bug report
+              </a>
             </section>
           </Part>
 

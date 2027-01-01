@@ -30,6 +30,7 @@ test("Settings has a column that lists its parts in five groups, and every word 
     "The AI's own switches",
     "The prompts",
     "The prompt log",
+    "Cerberus Core",
     "The note-taker",
     "The tracker",
     "Links",
@@ -50,6 +51,7 @@ test("Settings has a column that lists its parts in five groups, and every word 
     "Other devices",
     "In the background",
     "Update",
+    "Report a bug",
     "Spent so far",
   ]);
 

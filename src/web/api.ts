@@ -93,6 +93,7 @@ import type { Intro, IntroInput } from "../shared/stintro.ts";
 import type { OwnSpell } from "../shared/rulebook-own-spell.ts";
 import { haveWorldSpells, ownSection, withOwnEntries, withOwnListed } from "./rulebook/ownSpells.ts";
 import type { SpellListed } from "../shared/rulebook-spell-list.ts";
+import type { CoreId, CoreView } from "../shared/core.ts";
 import type { PersonExtras } from "../shared/personfile.ts";
 import type { HpRequest } from "../shared/rulebook-full.ts";
 
@@ -417,6 +418,10 @@ export const api = {
   removeScenePicture: (worldId: string, storyId: number, messageId: number) => call<PlayState>("DELETE", `${storyPath(worldId, storyId)}/messages/${messageId}/picture`),
   prompt: (worldId: string, storyId: number, messageId: number, versionId: number) =>
     call<PromptView>("GET", `${storyPath(worldId, storyId)}/messages/${messageId}/versions/${versionId}/prompt`),
+  core: () => call<CoreView>("GET", "/api/core"),
+  /** One piece of Cerberus Core, or all of them when no piece is named. */
+  setCore: (on: boolean, piece?: CoreId) => call<CoreView>("PUT", "/api/core", { on, ...(piece ? { piece } : {}) }),
+  bugReportUrl: "/api/bug-report",
   promptLog: () => call<LogView>("GET", "/api/prompt-log"),
   loggedRequest: (id: string) => call<LoggedRequest>("GET", `/api/prompt-log/${id}`),
   setPromptLog: (on: boolean) => call<LogView>("PUT", "/api/prompt-log", { on }),
