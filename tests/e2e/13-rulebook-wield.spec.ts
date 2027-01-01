@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { choose, closeOver, composer, finished, json, openStory, offMap } from "./helpers.ts";
+import { choose, closeOver, composer, finished, json, offMap, openStory, storyWord } from "./helpers.ts";
 
 // The rule book: what a weapon asks of whoever holds it. A Heavy weapon in
 // hands too weak for it is rolled with Disadvantage, nothing that takes two
@@ -64,7 +64,7 @@ async function openAttack(page: Page) {
   const form = page.getByRole("form", { name: "Attack" });
   // The screen is gone once an attack is rolled.
   await expect(form).toHaveCount(0);
-  await under(page, "Attack").click();
+  await (await storyWord(page, "Attack")).click();
   await expect(form).toBeVisible();
   return form;
 }
@@ -177,7 +177,7 @@ test("on a phone the refusal and the gathering fit, and the button is big enough
   await fought(request, at, 3);
   await page.reload();
   await finished(page);
-  await under(page, "Belongings").tap();
+  await (await storyWord(page, "Belongings")).tap();
   const panel = page.getByRole("form", { name: "Belongings" });
   const go = panel.locator("[data-goods-gather-go]");
   await expect(go).toHaveText("Gather 1 Arrow");
