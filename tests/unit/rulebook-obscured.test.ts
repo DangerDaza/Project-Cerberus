@@ -142,7 +142,7 @@ describe("what the book says", () => {
       expect(features.filter((f) => f.startsWith("blindsight")), c.name).toEqual([]);
     }
     expect(sensesOf(creature("Gray Ooze"))).toBe("Blindsight 60 ft.; Passive Perception 8");
-    expect(featuresOf("Gray Ooze")).toEqual(["true-senses", "blindsight"]);
+    expect(featuresOf("Gray Ooze")).toEqual(["corrosive", "true-senses", "blindsight"]);
     expect(sensesOf(creature("Giant Wolf Spider"))).toBe("Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 13");
     expect(featuresOf("Giant Wolf Spider")).toEqual(["true-senses", "blindsight-close"]);
     expect(featuresOf("Giant Bat")).toEqual(["true-senses", "blindsight"]);
