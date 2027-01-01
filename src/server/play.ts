@@ -40,6 +40,9 @@ import { Lore, type LoreForReply } from "./lore/lore.ts";
 import { Notes } from "./memory/notes.ts";
 import { MEMORY_LINES, recall } from "./memory/recall.ts";
 import { words } from "./memory/words.ts";
+import { cutEcho } from "./narrator/echo.ts";
+import { logAs, type PromptLog } from "./promptlog.ts";
+import { ranAway, runawayAt, toLastSentence } from "../shared/replylength.ts";
 import { buildPrompt, diceLine, FOR_THIS_REPLY, type MemoryLine, type RulesAt } from "./narrator/prompt.ts";
 import { conditionLines, countsAt, listConditions } from "./rules/conditions.ts";
 import { listArcs, movePhase, phaseLines, removeArc, setArc, takeBackMove, toArc } from "./rules/phases.ts";
@@ -205,6 +208,24 @@ function sinceScene(world: WorldDb, storyId: number, messages: readonly StoryMes
 function startOf(scene: Scene): SceneInput {
   return { place: scene.place, storyTime: scene.storyTime, weather: scene.weather };
 }
+
+/** What a reply's request went without, in plain words, for the prompt log. */
+function leftOutOf(world: WorldDb, inShort: number, lore: LoreForReply | null): string[] {
+  const out: string[] = [];
+  if (inShort > 0) out.push(inShort === 1 ? "1 earlier scene was sent as its short account, not word for word." : `${inShort} earlier scenes were sent as their short accounts, not word for word.`);
+  for (const h of lore?.held ?? []) {
+    if (h.why !== "room") continue;
+    const entry = loreOf(world).getEntry(h.id);
+    if (entry) out.push(`The lorebook entry "${entry.title.trim() || entry.keys[0] || "with no name"}" found no room.`);
+  }
+  return out;
+}
+
+/** A prompt as a screen shows it, in the shape a request has. */
+const asPrompt = (view: PromptView): Prompt => {
+  const parts = (from: PromptView["system"]): Prompt["system"] => from.map((p) => ({ label: p.label, text: p.text, ...(p.cached ? { cache: true } : {}) }));
+  return { system: parts(view.system), messages: view.messages.map((m) => ({ role: m.role, parts: parts(m.parts) })) };
+};
 
 export class Play {
   private readonly app: AppDb;
@@ -511,6 +532,17 @@ export class Play {
     };
   }
 
+  /**
+   * What one version of a reply was written from, out of the prompt log while
+   * it is still there: word for word as it was sent. Later it is put together
+   * again from the story as it stands.
+   */
+  async promptAsSent(world: WorldDb, storyId: number, messageId: number, variantId: number, log?: PromptLog): Promise<PromptView> {
+    const view = this.promptView(world, storyId, messageId, variantId);
+    const kept = await log?.forReply(world.id, storyId, variantId);
+    return kept ? { ...view, cut: kept.cut, system: kept.system, messages: kept.messages } : view;
+  }
+
   // ---- building the prompt ---------------------------------------------------
 
   private buildFor(
@@ -525,7 +557,7 @@ export class Play {
       /** Another version of a reply that was already written once. */
       again?: boolean;
     },
-  ): { prompt: Prompt; saved: SavedPrompt; offered: number[]; heardOffered: HeardOffer[]; happensId: number | null; newsOffered: number[]; wordOffered: WordFor["offered"]; hourOffered: HourFor["offered"]; lore: LoreForReply | null } {
+  ): { prompt: Prompt; saved: SavedPrompt; offered: number[]; heardOffered: HeardOffer[]; happensId: number | null; newsOffered: number[]; wordOffered: WordFor["offered"]; hourOffered: HourFor["offered"]; leftOut: string[]; hidesTurn: boolean; lore: LoreForReply | null } {
     const story = this.requireStory(world, storyId);
     const scenes = world.listScenes(storyId);
     const scene = scenes.at(-1)!;
@@ -549,6 +581,8 @@ export class Play {
       const account = world.memory.sceneNoteText(s.id);
       if (account) accounts.set(s.id, account.text);
     }
+    // Counted here, by the setting alone: what a phase turning adds below could tell of a turn nobody may see.
+    const inShort = accounts.size;
 
     // The phase each person here is in. Someone who has moved on is no longer
     // shown their old self at length: every scene up to the one they moved on
@@ -735,7 +769,7 @@ export class Play {
       action: opts.action,
       note: opts.note,
       rolls: this.rollsAtOnce ? rollReminder(world, storyId, settledIn(history), spellsSettledIn(world, storyId, history)) : "",
-      replyLength: job.replyLength,
+      length: job,
       accounts,
       tails,
       memory,
@@ -778,6 +812,9 @@ export class Play {
       newsOffered: opts.forScreen ? [] : news.offered,
       wordOffered: opts.forScreen ? [] : (word?.offered ?? []),
       hourOffered: opts.forScreen ? [] : (hour?.offered ?? []),
+      leftOut: leftOutOf(world, inShort, lore),
+      // Whether a turn that only the narrator knows of decided how much of the story was sent word for word.
+      hidesTurn: !opts.forScreen && arcs.some((a) => a.sealed && a.movedInScenes.length > 0),
       lore,
     };
   }
@@ -793,7 +830,7 @@ export class Play {
     // The part of the world this story is in moves as story time passes, not
     // only when a scene ends: a plot's step that has come due close by happens now.
     if (linked(world)) advancePlots(world, world.currentScene(storyId)?.storyTime ?? "", { area: storyArea(world, storyId, world.listPlaces()) });
-    const { prompt, saved, offered, heardOffered, happensId, newsOffered, wordOffered, hourOffered, lore } = this.buildFor(world, storyId, {
+    const { prompt, saved, offered, heardOffered, happensId, newsOffered, wordOffered, hourOffered, leftOut, hidesTurn, lore } = this.buildFor(world, storyId, {
       beforeMessageId: message.id,
       action,
       note: turn.note,
@@ -825,6 +862,9 @@ export class Play {
     world.activateVariant(message.id, variant.id);
     world.touchStory(storyId);
     this.app.setSetting("lastPlayed", { worldId: world.id, storyId });
+
+    // For the prompt log: where such a turn decided something, the story part is kept as the page that shows a prompt would have it.
+    const shown = hidesTurn ? asPrompt(this.promptView(world, storyId, message.id, variant.id)) : undefined;
 
     const live: Live = {
       messageId: message.id,
@@ -927,10 +967,22 @@ export class Play {
       const tools = this.rollsAtOnce ? [...toolsOf(world), ...spellTools(world)] : [];
       /** The reply was stopped by the app, because it wrote on past a request for a roll. */
       let ranPast = false;
+      /** The same, because it had run far past any length that was asked for. */
+      let tooLong = false;
+      // An opening that only hands the player's own words back is cut before anyone sees it (narrator/echo.ts).
+      // Until that can be told, what comes is held back.
+      const said = job.cutEchoes && action === "send" ? this.playerTextOf(world, turn.id) : "";
+      let raw = "";
+      let held = said !== "";
+      const letGo = (): void => {
+        if (!held) return;
+        held = false;
+        live.text = cutEcho(raw, said).text;
+      };
       try {
         const connector = makeConnector(row);
         const result = await connector.stream(
-          { prompt, model, effort: job.effort, maxTokens: null, signal: live.abort.signal, ...(sampling ? { sampling } : {}), options: aiOptions("narrator"), showThinking, ...(tools.length > 0 ? { tools } : {}) },
+          { prompt, model, effort: job.effort, maxTokens: null, signal: live.abort.signal, ...logAs(world, storyId, "reply", { messageId: message.id, variantId: variant.id, leftOut, ...(shown ? { shown } : {}), cuts: (answer) => cutEcho(answer, said).cuts }), ...(sampling ? { sampling } : {}), options: aiOptions("narrator"), showThinking, ...(tools.length > 0 ? { tools } : {}) },
           (e) => {
             if (e.type === "thinking") {
               if (!showThinking) return;
@@ -939,19 +991,35 @@ export class Play {
               return;
             }
             if (firstTextMs === null) firstTextMs = Date.now() - started;
-            if (ranPast) return;
-            live.text += e.text;
+            if (ranPast || tooLong) return;
+            let piece = e.text;
+            if (held) {
+              raw += e.text;
+              const opening = cutEcho(raw, said, false);
+              if (!opening.settled) return;
+              held = false;
+              piece = opening.text;
+            }
+            live.text += piece;
             const stop = this.rollsAtOnce ? stopsAt(world, storyId, live.text) : null;
             if (stop?.past) {
               ranPast = true;
               live.abort.abort();
               return;
             }
-            emit({ type: "delta", text: e.text });
+            if (ranAway(live.text, job)) {
+              tooLong = true;
+              live.text = toLastSentence(live.text);
+              live.abort.abort();
+              return;
+            }
+            emit({ type: "delta", text: piece });
           },
         );
         // Trust the finished text over the pieces, in case any piece was missed.
-        if (result.text.length >= live.text.length) live.text = result.text;
+        letGo();
+        const whole = cutEcho(result.text, said).text;
+        if (!tooLong && whole.length >= live.text.length) live.text = whole;
         // A tool call is the same request as the line, and is read as one from here on.
         if (result.called && tools.some((t) => t.name === result.called!.name) && !firstCall(live.text)) {
           live.text = `${live.text.trimEnd()}\n\n${result.called.name === ROLL_TOOL.name ? checkTagOf(result.called.input) : [result.called.input, ...(result.called.more ?? [])].map(result.called.name === HARM_TOOL.name ? harmTagsOf : result.called.name === REST_TOOL.name ? restTagsOf : spellTagsOf).filter(Boolean).join("\n")}`.trimStart();
@@ -970,7 +1038,11 @@ export class Play {
       } catch (err) {
         const failure =
           err instanceof AiError ? err.failure : failures.unknown(where, err instanceof Error ? (err.stack ?? err.message) : String(err));
-        if (failure.kind === "stopped" && ranPast) {
+        letGo();
+        if (failure.kind === "stopped" && tooLong) {
+          const why = `Stopped by Cerberus past ${runawayAt(job)} words`;
+          finish({ status: "done", stopReason: why, timing: timing(), failure: failures.ranAway(why) });
+        } else if (failure.kind === "stopped" && ranPast) {
           finish({ status: "done", stopReason: "stopped at the roll", timing: timing() });
         } else if (failure.kind === "stopped") {
           finish({ status: "stopped", timing: timing(), failure: live.text.trim() ? null : failure });
@@ -1078,8 +1150,17 @@ export class Play {
     for (let i = 0; i < count; i++) this.undo(world, storyId);
   }
 
+  private playerTextOf(world: WorldDb, turnId: number): string {
+    return world
+      .turnMessages(turnId)
+      .filter((m) => m.role === "player")
+      .map((m) => m.text)
+      .join("\n")
+      .trim();
+  }
+
   private turnHasPlayerText(world: WorldDb, turnId: number): boolean {
-    return world.turnMessages(turnId).some((m) => m.role === "player" && m.text.trim().length > 0);
+    return this.playerTextOf(world, turnId).length > 0;
   }
 
   /** Wait for the reply in progress, if any, and for its notes. Used by tests and on shutdown. */

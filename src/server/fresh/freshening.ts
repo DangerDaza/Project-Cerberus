@@ -16,6 +16,7 @@
 // and never holds a reply up. A request that fails leaves the person without
 // one, and it is tried again after a later reply, a few times and no more.
 
+import { logAs } from "../promptlog.ts";
 import type { MessageRow } from "../db/worlddb.ts";
 import type { Person } from "../../shared/types.ts";
 import { makeConnector, resolveModel } from "../ai/connect.ts";
@@ -121,7 +122,7 @@ export function settle(world: WorldDb, storyId: number, reply: string): void {
 }
 
 /** Asks an AI for one person's stock. Null when nothing is set up, the AI declined, or the answer could not be read. */
-export async function writeStock(app: AppDb, person: Person, signal?: AbortSignal): Promise<Stock | null> {
+export async function writeStock(app: AppDb, world: WorldDb, person: Person, signal?: AbortSignal): Promise<Stock | null> {
   const notes = app.getNoteTaker();
   const narrator = app.getNarrator();
   const connectionId = notes.connectionId ?? narrator.connectionId;
@@ -129,7 +130,7 @@ export async function writeStock(app: AppDb, person: Person, signal?: AbortSigna
   if (!row) return null;
   const model = resolveModel(row, notes.model.trim() || (connectionId === narrator.connectionId ? narrator.model : ""));
   const result = await makeConnector(row).stream(
-    { prompt: buildStockPrompt(person), model, effort: notes.effort, maxTokens: 2500, signal: signal ?? new AbortController().signal, options: aiOptions("noteTaker") },
+    { prompt: buildStockPrompt(person), model, effort: notes.effort, maxTokens: 2500, signal: signal ?? new AbortController().signal, options: aiOptions("noteTaker"), ...logAs(world, null, "stock") },
     () => {},
   );
   const costUsd = estimateCostUsd(result.model || model, result.usage);
@@ -154,7 +155,7 @@ export async function fillStocks(app: AppDb, world: WorldDb, people: readonly Pe
     busy.add(key);
     try {
       world.setMeta(`fresh.tries.${p.id}`, String(tries + 1));
-      const stock = await writeStock(app, p);
+      const stock = await writeStock(app, world, p);
       if (stock) {
         setStock(world, p.id, stock);
         world.setMeta(`fresh.tries.${p.id}`, "");

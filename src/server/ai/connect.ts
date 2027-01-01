@@ -4,7 +4,8 @@ import type { ConnectionRow } from "../db/appdb.ts";
 import { AnthropicConnector } from "./anthropic.ts";
 import { OpenAiConnector } from "./openai.ts";
 import { StandinConnector } from "./standin.ts";
-import { AiError, type AiRequest, type Connector } from "./types.ts";
+import { AiError, type AiRequest, type Connector, type LogAs } from "./types.ts";
+import type { Came } from "../promptlog.ts";
 
 /**
  * A test tool may watch what every job is sent. What a reply was really sent
@@ -17,6 +18,14 @@ let watcher: ((req: AiRequest, connection: string) => void) | null = null;
 
 export function watchRequests(fn: ((req: AiRequest, connection: string) => void) | null): void {
   watcher = fn;
+}
+
+/** Keeps every request that asks to be logged, with what came back: the prompt log, set when the app starts. */
+type KeepRequest = (log: LogAs, req: AiRequest, connection: string, came: Came) => void;
+let keeper: KeepRequest | null = null;
+
+export function keepRequests(fn: KeepRequest | null): void {
+  keeper = fn;
 }
 
 /** Put in place of a key wherever one turns up in text that is about to be shown or saved. */
@@ -67,11 +76,24 @@ export function makeConnector(row: ConnectionRow): Connector {
     name: connector.name,
     stream: (req, onEvent) => {
       watch?.(req, row.name);
+      const log = req.log;
+      const keep = log ? keeper : null;
+      const began = Date.now();
+      // What has come so far, so that a reply that is stopped half-way is logged with the half that came.
+      let text = "";
+      const done = (came: Pick<Came, "text" | "result" | "problem">): void => keep?.(log!, req, row.name, { ...came, text: hideKey(came.text, key), ms: Date.now() - began });
       return guarded(async () => {
-        const result = await connector.stream(req, onEvent);
-        return result.problemDetail && key.length >= 4
-          ? { ...result, problemDetail: hideKey(result.problemDetail, key) }
-          : result;
+        const result = await connector.stream(req, (e) => {
+          if (keep && e.type === "text") text += e.text;
+          onEvent(e);
+        });
+        const clean = result.problemDetail && key.length >= 4 ? { ...result, problemDetail: hideKey(result.problemDetail, key) } : result;
+        const called = clean.called ? `\n\n[Called ${clean.called.name}: ${JSON.stringify([clean.called.input, ...(clean.called.more ?? [])])}]` : "";
+        done({ text: `${clean.text}${called}`.trimStart(), result: clean, problem: clean.problem === "refusal" ? "The AI declined." : clean.problem === "cut_off" ? "It hit its length limit." : "" });
+        return clean;
+      }).catch((err: unknown) => {
+        done({ text, result: null, problem: err instanceof AiError ? err.failure.title : "It failed." });
+        throw err;
       });
     },
     listModels: () => guarded(() => connector.listModels()),

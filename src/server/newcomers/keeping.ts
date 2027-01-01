@@ -6,6 +6,7 @@
 // reply and never holds one up. A card that could not be written is tried
 // once more after a later reply, and then left: the stranger stays a stranger.
 
+import { logAs } from "../promptlog.ts";
 import { withoutEnemies } from "../../shared/enemies.ts";
 import type { CastEventData, Person } from "../../shared/types.ts";
 import { makeConnector, resolveModel } from "../ai/connect.ts";
@@ -32,7 +33,7 @@ export async function writeCard(app: AppDb, ask: Parameters<typeof buildNewcomer
   const model = resolveModel(row, notes.model.trim() || (connectionId === narrator.connectionId ? narrator.model : ""));
   const used = useOf(keep);
   const result = await makeConnector(row)
-    .stream({ prompt: buildNewcomerPrompt(ask), model, effort: notes.effort, maxTokens: 1500, signal: new AbortController().signal, options: aiOptions("noteTaker") }, () => {})
+    .stream({ prompt: buildNewcomerPrompt(ask), model, effort: notes.effort, maxTokens: 1500, signal: new AbortController().signal, options: aiOptions("noteTaker"), ...(keep ? logAs(keep.world, keep.storyId, "newcomers") : {}) }, () => {})
     .catch((err: unknown) => {
       used(false, model, null);
       throw err;

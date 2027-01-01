@@ -6,6 +6,7 @@
 // note-taker's work. One request for each press of the button, and never
 // one by itself. Nothing is written to the world or the story.
 
+import { logAs } from "../promptlog.ts";
 import type { CreatureEntry } from "../../shared/rulebook.ts";
 import type { OpponentsFilled } from "../../shared/rulebook-encounter.ts";
 import { makeConnector, resolveModel } from "../ai/connect.ts";
@@ -62,7 +63,7 @@ export async function fillOpponents(app: AppDb, play: Play, world: WorldDb, stor
   const used = useOf({ world, storyId, as: "opponents" });
   const result = await makeConnector(row)
     .stream(
-      { prompt: buildFillPrompt(fillAsk(play, world, storyId), creatures), model, effort, maxTokens: 2000, signal: signal ?? new AbortController().signal, options: aiOptions("noteTaker") },
+      { prompt: buildFillPrompt(fillAsk(play, world, storyId), creatures), model, effort, maxTokens: 2000, signal: signal ?? new AbortController().signal, options: aiOptions("noteTaker"), ...logAs(world, storyId, "opponents") },
       () => {},
     )
     .catch((err: unknown) => {
