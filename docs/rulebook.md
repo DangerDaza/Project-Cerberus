@@ -13515,3 +13515,42 @@ Code: `rulebook-own-spell.ts` (the file) and `rulebook-own-now.ts` in
 `WorldSpells.tsx` and `ownSpells.ts` in `src/web/rulebook`. Tests:
 `tests/unit/rulebook-own-spell.test.ts`, `rulebook-own-spell-play.test.ts`,
 `tests/e2e/44-own-spells.spec.ts`; every spell in them is made up.
+
+## R201. Aid
+
+Aid was cast, paid for and gave nothing. The book: "Choose up to three creatures
+within range. Each target’s Hit Point maximum and current Hit Points increase by
+5 for the duration." It lasts 8 hours, needs no Concentration, and "Each target’s
+Hit Points increase by 5 for each spell slot level above 2."
+
+- The casting adds the Hit Points to each target and raises their maximum by as
+  much, kept in the story by the clock and by rests like every long spell. Every
+  place that works out how somebody stands counts it: damage, healing, a Short
+  Rest's Hit Point Dice, the fight's cards, what party members and opponents
+  weigh. On nobody, it is its caster's own.
+- "You can’t have more Hit Points than your Hit Point maximum": when it ends,
+  whoever has more than their own maximum has just that. Whoever is hurt below
+  it loses nothing (pick 1308).
+- The effects of the same spell "don’t combine. Instead, the most potent
+  effect—such as the highest bonus—from those castings applies while their
+  durations overlap." A second casting adds only what it gives beyond the first;
+  a lower one waits beside the higher and counts once that has ended (pick 1309).
+- Somebody at 0 Hit Points who is dying or stable comes round, since they have
+  Hit Points again (pick 1310). "A dead creature has no Hit Points and can’t
+  regain them unless it is first revived": the casting is refused before a slot
+  is spent.
+- "A Long Rest is a period of extended downtime—at least 8 hours": the spell is
+  over with it, and the rest fills everyone to their own maximum (pick 1311).
+- It restores nothing, so what answers healing (Blessed Healer) does not answer
+  it (pick 1312). The narrator is told that somebody is hardier for hours to
+  come, with no number; the numbers are on the player's screen.
+
+Not done: a Hit Point maximum that something lowers. Party members never cast
+Aid by themselves in a fight.
+
+Code: `hp-max` in `rulebook-lasting.ts`, `raised` on a healing line in
+`rulebook-full.ts`, `aidAmount` in `rulebook-spell-leaves.ts` (`src/shared`);
+`standingNow` in `full.ts`, `hpRaised` in `used.ts`, `cast.ts`
+(`src/server/rulebook`). Whoever asks for a standing goes through `standingIn`
+or `standingNow`. Tests: `tests/unit/rulebook-aid.test.ts`,
+`tests/e2e/13-rulebook-aid.spec.ts`.

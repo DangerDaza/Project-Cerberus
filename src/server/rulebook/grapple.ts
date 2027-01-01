@@ -10,7 +10,6 @@ import { sizeNow } from "../../shared/rulebook-mind.ts";
 import { UNARMED, ATTACK_EFFECTS, attacksOf, conditionsFor, PLAIN_ATTACK, planAttack } from "../../shared/rulebook-attack.ts";
 import { classStateOf, useSaveLine, type UseRoll, type UseSave } from "../../shared/rulebook-classes.ts";
 import { noAttack } from "../../shared/rulebook-familiar.ts";
-import { standingOf } from "../../shared/rulebook-full.ts";
 import { GRABS, GRAPPLE, grabDc, grabWhy, heldBy, holding } from "../../shared/rulebook-grapple.ts";
 import type { Given, Lift } from "../../shared/rulebook-lasting.ts";
 import { ABILITY_NAME, bookCondition, chanceOf, planCheckBest, type SkillId, type Sheet } from "../../shared/rulebook-play.ts";
@@ -28,7 +27,7 @@ import { toHeight } from "./height.ts";
 import { hideOut } from "./hide.ts";
 import { beginRoll, dieOf, noTape, writeRoll } from "./dice.ts";
 import { fightNow } from "./fight.ts";
-import { bookEvents, requireFull, sceneIds } from "./full.ts";
+import { bookEvents, requireFull, sceneIds, standingNow } from "./full.ts";
 import { rollLean } from "./lean.ts";
 import { countedConditions, familiarLinks } from "./light.ts";
 import { keptOff, keptOffWhy } from "./proof.ts";
@@ -62,7 +61,7 @@ export interface RollWay {
 /** The better of two rolls of someone's, and how likely it is to succeed. Nothing is thrown. */
 export function bestWay(world: WorldDb, storyId: number, who: { id: number; name: string }, kind: "save" | "check", dc: number, against: string, by: number, only?: readonly RollWay[]): RollWay & ReturnType<typeof planCheckBest> & { chance: number } {
   const sheet = sheetIn(world, storyId, who.id);
-  const names = conditionsFor(countedConditions(world, storyId, who.id).map((c) => c.name), standingOf(bookEvents(world, storyId), who.id, vitalsNow(world, storyId, who.id).hpMax));
+  const names = conditionsFor(countedConditions(world, storyId, who.id).map((c) => c.name), standingNow(world, storyId, who.id));
   const ways = (only ?? (kind === "save" ? SAVES : CHECKS)).map((w) => {
     const at = { kind, ...w, against: [against] };
     const best = planCheckBest(
@@ -119,7 +118,7 @@ export function grab(world: WorldDb, storyId: number, raw: unknown, opts: { writ
   for (const p of [person, target]) if (!fighters.some((f) => f.personId === p.id)) throw new UserError(`${p.name} is not in a fight. Outside one, tell it in the story, and a check settles it.`, 409);
 
   const events = bookEvents(world, storyId);
-  const stands = (id: number) => standingOf(events, id, vitalsNow(world, storyId, id).hpMax);
+  const stands = (id: number) => standingNow(world, storyId, id, events);
   const names = (id: number): string[] => countedConditions(world, storyId, id).map((c) => c.name);
   const on = lastingNow(world, storyId);
   const write = (text: string, use: Partial<UseRoll>, more: Partial<DiceRoll> = {}): DiceRoll => {

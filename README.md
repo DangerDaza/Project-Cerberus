@@ -2129,7 +2129,10 @@ restores 1 Hit Point, from the Hit Points screen or, in a fight, with
 down is fed none. Enhance Ability asks its ability with the casting,
 and for as long as it is held every ability check with that ability is
 rolled with Advantage by itself, Initiative among them with Dexterity
-chosen; saving throws and attack rolls gain nothing. A card that a spell or a feature
+chosen; saving throws and attack rolls gain nothing. Aid gives up to
+three creatures 5 more Hit Points and a Hit Point maximum 5 higher for
+8 hours of the story, and 5 more of both for each spell slot level
+above 2; cast again on the same one it is not added to itself. A card that a spell or a feature
 ended comes back when that is taken back, with Undo or with "Take it
 back", so the spell slot or the pool never comes back alone; "Put it
 back" ends the card again. Protection from Poison, Protection

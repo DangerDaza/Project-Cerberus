@@ -6,14 +6,14 @@
 
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
 import { BERRY_HEALS, berriesHeld, berriesOf, berryDown, berryEaten, berryEats, berryFrom, berryLeft, berryMay, berryNone, berryNotTheirs, berryOtherSide, berryWhole } from "../../shared/rulebook-berries.ts";
-import { applyEvent, eventLine, standingOf, type BookEvent } from "../../shared/rulebook-full.ts";
+import { applyEvent, eventLine, type BookEvent } from "../../shared/rulebook-full.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { beginRoll, writeRoll } from "./dice.ts";
 import { fightNow } from "./fight.ts";
-import { bookEvents, sceneIds } from "./full.ts";
+import { bookEvents, sceneIds, standingNow } from "./full.ts";
 import { countedConditions } from "./light.ts";
 import { lastingNow, pay } from "./stance.ts";
 import { vitalsNow } from "./used.ts";
@@ -43,7 +43,7 @@ export function eatBerry(world: WorldDb, storyId: number, sceneId: number, perso
   const batch = berriesOf(on, holder.id)[0]!;
 
   const max = vitalsNow(world, storyId, person.id).hpMax;
-  const before = standingOf(bookEvents(world, storyId), person.id, max);
+  const before = standingNow(world, storyId, person.id);
   if (before.state !== "up") throw new UserError(berryDown(person.name, before.state === "dead"), 409);
   const stuck = countedConditions(world, storyId, person.id)
     .map((c) => c.name)
