@@ -28,6 +28,7 @@ import { bookEvents, sceneIds, standingIn } from "./full.ts";
 import { srd, type Rulebook } from "./library.ts";
 import { calledLinks, companionLinks, familiarLinks, getSetting, hasSheet, keptSheet, setSheet, sheetOf } from "./light.ts";
 import { playViewRest } from "./rest.ts";
+import { partsOf, totalLevel } from "../../shared/rulebook-multi.ts";
 
 const AWARD = "book_xp";
 /** Reasons kept with an award, for the screen. */
@@ -103,14 +104,14 @@ export function experienceView(world: WorldDb, storyId: number, book: Rulebook =
   const person = story ? world.getPerson(story.player_id) : undefined;
   if (!story || !person) return undefined;
   const sheet = sheetOf(world, person.id);
-  const level = sheet.character?.level ?? levelOf(sheet);
+  const level = sheet.character ? totalLevel(sheet.character) : levelOf(sheet);
   const experience = sheet.experience ?? 0;
-  const cls = sheet.character ? book.ofKind("class").find((e) => e.id === sheet.character?.cls) : undefined;
+  const names = (sheet.character ? partsOf(sheet.character) : []).map((p) => book.ofKind("class").find((e) => e.id === p.cls)?.name ?? "").filter(Boolean);
   const { foes, sharers } = foesDown(world, storyId, person.id);
   return {
     personId: person.id,
     name: person.name,
-    className: cls?.name ?? null,
+    className: names.length > 0 ? names.join(" and ") : null,
     level,
     made: sheet.character !== undefined,
     hasSheet: hasSheet(world, person.id),

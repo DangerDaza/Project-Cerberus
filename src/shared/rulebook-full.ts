@@ -105,8 +105,8 @@ export interface Vitals {
   deathSaves: boolean;
   /**
    * rules-glossary/rules-definitions/hit-point-dice: the dice a creature can
-   * spend during a Short Rest to regain Hit Points. One size of die; a sheet
-   * without them spends none.
+   * spend during a Short Rest to regain Hit Points. A sheet without them
+   * spends none.
    */
   hitDice?: HitDice;
 }
@@ -115,7 +115,26 @@ export interface Vitals {
 export interface HitDice {
   count: number;
   die: number;
+  /**
+   * The dice of each size, the largest first, where there is more than one: "If your classes give you Hit Dice of
+   * different types, track them separately." `count` is all of them together then, and `die` the largest.
+   */
+  kinds?: { count: number; die: number }[];
 }
+
+/** Dice put together by their size: "If these dice are the same die type, you can pool them together." */
+export function pooledDice(dice: readonly { count: number; die: number }[]): HitDice | undefined {
+  const kinds = HIT_DIE_SIZES.flatMap((die) => {
+    const count = dice.reduce((n, d) => n + (d.die === die ? d.count : 0), 0);
+    return count > 0 ? [{ count, die }] : [];
+  }).reverse();
+  if (kinds.length === 0) return undefined;
+  return { count: kinds.reduce((n, k) => n + k.count, 0), die: kinds[0]!.die, ...(kinds.length > 1 ? { kinds } : {}) };
+}
+/** The dice of each size, one kind for somebody of one class. */
+export const diceKinds = (h: HitDice): { count: number; die: number }[] => h.kinds ?? [{ count: h.count, die: h.die }];
+/** "5d10 and 3d8". */
+export const diceWords = (h: HitDice): string => diceKinds(h).map((k) => `${k.count}d${k.die}`).join(" and ");
 
 /** The sizes the book's classes and stat blocks use. */
 export const HIT_DIE_SIZES: readonly number[] = [4, 6, 8, 10, 12, 20];
@@ -125,6 +144,12 @@ export const HIT_DICE_MOST = 99;
 export function readHitDice(raw: unknown): { hitDice: HitDice | undefined } | { problem: string } {
   if (raw === undefined || raw === null) return { hitDice: undefined };
   const h = (typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  if (Array.isArray(h.kinds) && h.kinds.length > 1) {
+    const read = h.kinds.map((k) => readHitDice(k && typeof k === "object" ? { count: (k as HitDice).count, die: (k as HitDice).die } : k));
+    for (const k of read) if ("problem" in k) return k;
+    const pool = pooledDice(read.flatMap((k) => ("hitDice" in k && k.hitDice ? [k.hitDice] : [])));
+    return pool && pool.count > HIT_DICE_MOST ? { problem: `Hit Point Dice should be 1 to ${HIT_DICE_MOST} in all.` } : { hitDice: pool };
+  }
   if (h.count === 0) return { hitDice: undefined };
   if (!whole(h.count, 1, HIT_DICE_MOST) || typeof h.die !== "number" || !HIT_DIE_SIZES.includes(h.die)) {
     return { problem: `Hit Point Dice should be 1 to ${HIT_DICE_MOST} dice of one size: d4, d6, d8, d10, d12 or d20.` };
@@ -226,7 +251,7 @@ export function vitalsWords(v: Vitals): string {
     v.vulnerable.length > 0 ? `Vulnerable to ${v.vulnerable.join(", ")}.` : "",
     v.proof && v.proof.length > 0 ? `${proofWords(v.proof)}.` : "",
     v.deathSaves ? "Makes Death Saving Throws." : "",
-    v.hitDice ? `Hit Point Dice: ${v.hitDice.count}d${v.hitDice.die}.` : "",
+    v.hitDice ? `Hit Point Dice: ${diceWords(v.hitDice)}.` : "",
   ]
     .filter(Boolean)
     .join(" ");

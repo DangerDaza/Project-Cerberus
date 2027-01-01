@@ -10,6 +10,7 @@ import type { Given } from "./rulebook-lasting.ts";
 import { modifierWith, weaponOf } from "./rulebook-mastery.ts";
 import { ABILITY_NAME, abilityModifier, type Sheet } from "./rulebook-play.ts";
 import type { CastingView } from "./rulebook-spells.ts";
+import { abilityFor } from "./rulebook-spells.ts";
 
 /** spells/spell-descriptions/shillelagh: "A Club or Quarterstaff you are holding is imbued with nature's power." */
 export const SHILLELAGH_WEAPONS: readonly string[] = ["Club", "Quarterstaff"];
@@ -121,7 +122,8 @@ export interface Spelled {
 export function spelledAttack(sheet: Pick<Sheet, "scores" | "casting" | "character">, attack: Pick<Attack, "name" | "bonus" | "damage">, how: "melee" | "ranged", by: { trueStrike: boolean; cudgel: boolean; honed?: number; honedBy?: string }): Spelled {
   const casting = sheet.casting;
   const modifier = modifierWith(sheet as Sheet, attack);
-  const spellMod = casting ? abilityModifier(sheet.scores[casting.ability]) : null;
+  const ability = abilityFor(sheet, by.trueStrike ? "true strike" : "shillelagh");
+  const spellMod = ability ? abilityModifier(sheet.scores[ability]) : null;
   const shillelagh = spellMod !== null && by.cudgel && how === "melee" && isCudgel(attack);
   const swung = spellMod === null ? null : by.trueStrike ? spellMod : shillelagh && spellMod > modifier ? spellMod : null;
   const die = shillelagh ? shillelaghDie(casting!.level) : undefined;
@@ -130,7 +132,7 @@ export function spelledAttack(sheet: Pick<Sheet, "scores" | "casting" | "charact
   const honed = by.honed ?? 0;
   const made = honed > 0 ? honedAttack(own, honed) : own;
   const why: string[] = [];
-  if (casting && swung !== null) why.push(`${by.trueStrike ? "True Strike" : "Shillelagh"}: made with their ${ABILITY_NAME[casting.ability]}, ${swung} in place of ${modifier}.`);
+  if (ability && swung !== null) why.push(`${by.trueStrike ? "True Strike" : "Shillelagh"}: made with their ${ABILITY_NAME[ability]}, ${swung} in place of ${modifier}.`);
   if (die) why.push(`Shillelagh: the weapon's damage die is ${die.count}d${die.sides}.`);
   if (honed > 0) why.push(honedWhy(honed, by.honedBy));
   return { ...made, swung, shillelagh, why };

@@ -10,13 +10,14 @@
 
 import type { Attack, AttackRoll, DamageRolled } from "./rulebook-attack.ts";
 import { isBrutalTick } from "./rulebook-brutal.ts";
-import { classKeyOf, classStateOf } from "./rulebook-classes.ts";
+import { classStateOf } from "./rulebook-classes.ts";
 import { bookFeat } from "./rulebook-background.ts";
 import { stylesTaken } from "./rulebook-featlist.ts";
 import { featsPlayed } from "./rulebook-feats.ts";
 import type { FightEvent } from "./rulebook-fight.ts";
 import { weaponOf } from "./rulebook-mastery.ts";
 import { abilityModifier, type Sheet } from "./rulebook-play.ts";
+import { classLevel, partsOf } from "./rulebook-multi.ts";
 
 // ---- how a weapon is held ------------------------------------------------------------------
 
@@ -69,7 +70,7 @@ export function strengthKnown(sheet: Pick<Sheet, "scores" | "character">, attack
   const unarmed = /^unarmed strike$/i.test(attack.name.trim());
   if (!weapon && !unarmed) return undefined;
   // classes/monk/monk-class-features/level-1-martial-arts: Dexterity in place of Strength, when it is the better.
-  if (weapon || classKeyOf(sheet.character?.cls) === "monk") return abilityModifier(sheet.scores.str) >= abilityModifier(sheet.scores.dex);
+  if (weapon || classLevel(sheet.character, "monk") > 0) return abilityModifier(sheet.scores.str) >= abilityModifier(sheet.scores.dex);
   return true;
 }
 
@@ -95,7 +96,7 @@ export function featsOf(sheet: Pick<Sheet, "character">): string[] {
   const born = (c as { born?: { feat?: unknown } }).born?.feat;
   if (typeof born === "string" && born !== "" && !out.includes(born)) out.push(born);
   for (const { feat } of featsPlayed(c)) if (feat && !out.includes(feat)) out.push(feat);
-  for (const style of [...(c.choices?.picks?.style ?? []), ...stylesTaken(c)]) if (!out.includes(style)) out.push(style);
+  for (const style of [...partsOf(c).flatMap((p) => p.choices?.picks?.style ?? []), ...stylesTaken(c)]) if (!out.includes(style)) out.push(style);
   return out;
 }
 

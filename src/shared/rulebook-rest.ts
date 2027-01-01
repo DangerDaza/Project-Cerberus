@@ -29,7 +29,7 @@
 // Like everything else in Full, nothing about a rest is stored. The Hit Point
 // Dice someone has left are read back from the rests in the story's lines.
 
-import { eventNumbers, type BookEvent, type Stood } from "./rulebook-full.ts";
+import { diceKinds, eventNumbers, type BookEvent, type HitDice, type Stood } from "./rulebook-full.ts";
 import { signed } from "./rulebook-play.ts";
 
 export type RestKind = "short" | "long";
@@ -42,6 +42,8 @@ export interface RestResult {
   name: string;
   /** A Short Rest: each Hit Point Die spent, as it rolled. */
   dice: number[];
+  /** The size of each die spent, where they have more than one size of them. */
+  sizes?: number[];
   /** The size of their Hit Point Die, or 0 with none on the sheet. */
   die: number;
   /** Their Constitution modifier, added to each die. */
@@ -139,7 +141,7 @@ export interface RestRequest {
   until?: string;
   broken?: BrokenBy;
   hours?: number;
-  people: { personId: number; dice?: number; keeps?: boolean }[];
+  people: { personId: number; dice?: number; /** How many of each size, for somebody with more than one: {"10": 2, "8": 1}. Left out, the largest go first. */ sizes?: Record<string, number>; keeps?: boolean }[];
 }
 
 /** What the play screen knows about one person and a rest. */
@@ -154,7 +156,7 @@ export interface RestView {
   hp: number;
   max: number;
   /** Their Hit Point Dice, or nothing with none on the sheet. */
-  hitDice: { die: number; left: number; of: number; con: number } | null;
+  hitDice: { die: number; left: number; of: number; con: number; /** By size, the largest first, where there is more than one. */ kinds?: DiceLeft[] } | null;
   /** The level of Exhaustion a card of theirs carries, which a Long Rest takes one off. Left out with none. */
   exhaustion?: number;
   /** A Short Rest takes a level of Exhaustion off them as well: a Ranger's Tireless. */
@@ -281,6 +283,39 @@ export function hitDiceGone(lines: readonly HitDiceLine[], personId: number): nu
   return spent;
 }
 
+/** Hit Point Dice of one size: how many there are, and how many are not spent. */
+export interface DiceLeft {
+  die: number;
+  of: number;
+  left: number;
+}
+
+/**
+ * What is left of somebody's Hit Point Dice, by size, read from the same lines. A die is taken as one of the largest left
+ * unless the line says its size, which the player chose for a Short Rest.
+ */
+export function diceLeft(lines: readonly HitDiceLine[], personId: number, has: HitDice): { left: number; /** The one that goes next. */ die: number; kinds: DiceLeft[] } {
+  const kinds = diceKinds(has).map((k): DiceLeft => ({ die: k.die, of: k.count, left: k.count }));
+  const spend = (size?: number): void => {
+    const from = kinds.find((k) => k.die === size && k.left > 0) ?? kinds.find((k) => k.left > 0);
+    if (from) from.left -= 1;
+  };
+  for (const l of lines) {
+    if (l.use?.personId === personId) for (let n = 0; n < (l.use.hitDice ?? 0); n += 1) spend();
+    if (l.use?.hitDieOf === personId) spend();
+    const mine = l.rest?.results.find((r) => r.personId === personId);
+    if (!l.rest || !mine) continue;
+    if (l.rest.kind === "long") for (const k of kinds) k.left = k.of;
+    else mine.dice.forEach((_, i) => spend(mine.sizes?.[i]));
+  }
+  return { left: kinds.reduce((n, k) => n + k.left, 0), die: kinds.find((k) => k.left > 0)?.die ?? has.die, kinds };
+}
+
+/** The sizes of the next dice to be spent, the largest first: as many as are asked for, or of each size so many. */
+export function diceOrder(kinds: readonly DiceLeft[], ask: number, sizes?: Readonly<Record<string, number>>): number[] {
+  return kinds.flatMap((k) => Array.from({ length: sizes ? Math.min(k.left, sizes[k.die] ?? 0) : k.left }, () => k.die)).slice(0, ask);
+}
+
 /** What one Hit Point Die gives back: the roll plus the Constitution modifier, and never less than 1. */
 export function hitDieHeals(rolled: number, con: number): number {
   return Math.max(1, rolled + con);
@@ -291,11 +326,11 @@ export function hitDieHeals(rolled: number, con: number): number {
  * after each roll whether to spend another, so the app stops as soon as they
  * are at their Hit Point maximum and no die is wasted.
  */
-export function spendHitDice(opts: { hp: number; max: number; die: number; con: number; ask: number; roll: (sides: number) => number }): { dice: number[]; healed: number } {
+export function spendHitDice(opts: { hp: number; max: number; die: number; /** The size of each in turn, where they are not all `die`. */ sizes?: readonly number[]; con: number; ask: number; roll: (sides: number) => number }): { dice: number[]; healed: number } {
   const dice: number[] = [];
   let healed = 0;
   while (dice.length < opts.ask && opts.hp + healed < opts.max) {
-    const rolled = opts.roll(opts.die);
+    const rolled = opts.roll(opts.sizes?.[dice.length] ?? opts.die);
     dice.push(rolled);
     healed += hitDieHeals(rolled, opts.con);
   }
@@ -334,7 +369,7 @@ export function restNumbers(kind: RestKind, r: RestResult): string {
   if (kind === "short") {
     if (r.dice.length > 0) {
       const each = r.dice.map((d) => `${d}${r.con === 0 ? "" : ` ${r.con > 0 ? "+" : "\u2212"} ${Math.abs(r.con)}`}`).join(", ");
-      parts.push(`${r.dice.length} Hit Point ${r.dice.length === 1 ? "Die" : "Dice"} (d${r.die}${r.con === 0 ? "" : signed(r.con)}): ${each}`);
+      parts.push(`${r.dice.length} Hit Point ${r.dice.length === 1 ? "Die" : "Dice"} (${r.sizes ? listed([...new Set(r.sizes)].map((d) => `d${d}`)) : `d${r.die}`}${r.con === 0 ? "" : signed(r.con)}): ${each}`);
     } else {
       parts.push("no Hit Point Die spent");
     }

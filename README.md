@@ -2614,6 +2614,7 @@ npm run playthrough  the same story begun many times, plain against Cerberus
 npm run book-test    the rule book test: when the narrator asks for a roll, and what it writes from one (see The rule book)
 npm run dice-test    the rule book's story twice, with and without one sentence about dice in the narrator's rules (see The rule book)
 npm run force-test   the forced rolls test: 13 short turns, counting which uncertain moments the narrator had rolled by itself, and whether it called with the tool or a line
+npm run pick-test    the same close calls in a fight given to different companions: whether the AI picks by who they are, and how long it takes
 npm run full-test    the rule book's fight test: whether the narrator tells the fight the app kept, and adds no blow of its own (see The rule book)
 npm run talk-test    one scene three ways, counting how long the sentences are that people speak (decisions Ta1 and Ta2)
 npm run reply-test   one scene at two lengths, counting the words of each reply and the openings that were cut (decisions Le1 and Ec1)

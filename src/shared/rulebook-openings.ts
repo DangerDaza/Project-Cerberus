@@ -90,8 +90,18 @@ export interface FilledRest {
  */
 export function diceWanted(p: Pick<RestView, "why" | "hp" | "max" | "hitDice">): number {
   if (p.why !== "" || !p.hitDice || p.hp >= p.max) return 0;
-  const each = Math.max(1, (p.hitDice.die + 1) / 2 + p.hitDice.con);
-  return Math.min(p.hitDice.left, Math.ceil((p.max - p.hp) / each));
+  const { con, die, left, of } = p.hitDice;
+  const each = (size: number): number => Math.max(1, (size + 1) / 2 + con);
+  // Of several sizes the largest go first.
+  let missing = p.max - p.hp;
+  let wanted = 0;
+  for (const k of p.hitDice.kinds ?? [{ die, left, of }]) {
+    const n = Math.min(k.left, Math.ceil(missing / each(k.die)));
+    wanted += n;
+    missing -= n * each(k.die);
+    if (missing <= 0) break;
+  }
+  return wanted;
 }
 
 const NIGHT_FROM = 20 * 60;

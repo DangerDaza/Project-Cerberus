@@ -20,14 +20,16 @@ import { BOON_LEVEL, readTaken } from "./rulebook-featlist.ts";
 import { featsBeside, readFeats, type Feats } from "./rulebook-feats.ts";
 import { readPath, type OwnSubclass, type Path } from "./rulebook-subclass.ts";
 import { XP_BUDGET, type Budget } from "./rulebook-encounter.ts";
-import { AC_HIGH, AC_LOW, HIT_DICE_MOST, HP_HIGH, HP_LOW, INITIATIVE_HIGH, INITIATIVE_LOW, SPEED_HIGH, type Vitals } from "./rulebook-full.ts";
-import { makeCharacter, makerPlan, type MakerBook, type MakerChoices, type MakerPlan, type Raise, type ScoreMethod } from "./rulebook-maker.ts";
+import { AC_HIGH, AC_LOW, HIT_DICE_MOST, HP_HIGH, HP_LOW, INITIATIVE_HIGH, INITIATIVE_LOW, SPEED_HIGH, diceKinds, hitDieOf, pooledDice, type Vitals } from "./rulebook-full.ts";
+import { makeCharacter, makerPlan, type MadeCharacter, type MakerBook, type MakerChoices, type MakerPlan, type Raise, type ScoreMethod } from "./rulebook-maker.ts";
 import { ABILITIES, ABILITY_NAME, PROFICIENCY_MAX, PROFICIENCY_MIN, SCORE_MAX, SCORE_MIN, SKILLS, TOOLS, abilityModifier, signed, skillOf, toolOf, type Sheet, type SkillId, type ToolId } from "./rulebook-play.ts";
 import { featureOf } from "./rulebook-features.ts";
 import { SPELLBOOK_MOST, slotWords } from "./rulebook-spells.ts";
 import { masteryCount } from "./rulebook-classes.ts";
 import { readPicks, type Picks } from "./rulebook-picks.ts";
 import { PICK_GROUPS } from "./rulebook-pick-swap.ts";
+import { asOther, isMulti, keyOfClass, multiWhy, orderOf, partOf, partsOf, totalLevel, withPart } from "./rulebook-multi.ts";
+import { makeWhole, type MadeWhole } from "./rulebook-whole.ts";
 
 // ---- experience ----------------------------------------------------------------------------
 
@@ -170,13 +172,20 @@ export function readExperience(raw: unknown): { experience: number | null; error
  * alone, has none.
  */
 export interface Character {
-  /** The class, by its id in the rule book: "class:fighter". */
+  /** The class, by its id in the rule book: "class:fighter". Of somebody with levels in more than one, the class they began with. */
   cls: string;
+  /** Their level in that class. The level of the whole character is `totalLevel` (rulebook-multi.ts). */
   level: number;
+  /** The further classes they have levels in, in the order they took them up. Left out for somebody of one class. */
+  also?: OtherClass[];
+  /** Which class each of their levels was taken in, lowest first, by the class's key. Only with more than one class. */
+  order?: string[];
   /** "background:soldier", one of the world's own ("own-background:lamplighter"), or null for none. */
   background: string | null;
   /** One of the book's species ("species:elf"), one the world made for itself ("own:mossling"), or null for none. */
   species: string | null;
+  /** One of several classes seen by itself (`partsOf` in rulebook-multi.ts): the level of the whole character. Never saved. */
+  total?: number;
   /** Each choice made in the steps. Null when the sheet was filled from the four boxes and the choices left to do by hand. */
   choices: MakerChoices | null;
   /** The weapons whose mastery they use, by id, on a sheet that keeps no choices of the steps. With those kept, they are among them. */
@@ -221,6 +230,9 @@ export interface Character {
   /** The feats of the world's own that this sheet names, as the world has them. The server puts them here at each reading too, and what is sent back is never kept. */
   ownFeats?: readonly OwnFeat[];
 }
+
+/** A class somebody has levels in beside the one they began with, with everything that was chosen for it. Of its choices only those of the class count: the scores, the background's and the species' stand with the first. */
+export type OtherClass = Pick<Character, "cls" | "level" | "choices" | "masteries" | "drilled" | "spellsAt" | "cantripsAt" | "pickedAt" | "feats" | "path" | "own">;
 
 /** The time of a choice of a subclass of the world's own (PATH_TIME in rulebook-path-swap.ts). */
 const OWN_TIME = /^own-[a-z0-9-]{1,40}$/;
@@ -289,41 +301,71 @@ export function readChoices(raw: unknown): MakerChoices | null {
   };
 }
 
-/** Checks what a sheet says it was made from. */
-export function readCharacter(raw: unknown): { character: Character | null; error?: string } {
-  if (raw === undefined || raw === null) return { character: null };
-  if (typeof raw !== "object" || Array.isArray(raw)) return { character: null, error: "What the sheet was made from was not understood." };
-  const r = raw as Record<string, unknown>;
+/** What is kept of one class, for the one they began with and every other alike. */
+function classIn(r: Record<string, unknown>): { part: OtherClass; feats: Feats | undefined } | { error: string } {
   const cls = idOf(r.cls, ["class"]);
-  if (!cls) return { character: null, error: "A sheet made from a class says which class, by its name in the rule book." };
+  if (!cls) return { error: "A sheet made from a class says which class, by its name in the rule book." };
   if (typeof r.level !== "number" || !Number.isInteger(r.level) || r.level < LEVEL_MIN || r.level > LEVEL_MAX) {
-    return { character: null, error: `A level is a whole number from ${LEVEL_MIN} to ${LEVEL_MAX}.` };
+    return { error: `A level is a whole number from ${LEVEL_MIN} to ${LEVEL_MAX}.` };
   }
-  const born = readBorn(r.born);
-  const feats = readFeats(r.feats);
   const path = readPath(r.path);
   const choices = readChoices(r.choices);
   const masteries = choices ? undefined : readPicks({ masteries: r.masteries }).masteries;
   return {
-    character: {
+    part: {
       cls,
       level: r.level,
-      background: idOf(r.background, ["background", OWN_GROUND]),
-      species: idOf(r.species, ["species", OWN]),
       choices,
       ...(masteries ? { masteries } : {}),
       ...(typeof r.drilled === "string" && WHEN.test(r.drilled) ? { drilled: r.drilled } : {}),
       ...(typeof r.spellsAt === "string" && WHEN.test(r.spellsAt) ? { spellsAt: r.spellsAt } : {}),
       ...(typeof r.cantripsAt === "string" && WHEN.test(r.cantripsAt) ? { cantripsAt: r.cantripsAt } : {}),
-      ...(typeof r.bornAt === "string" && WHEN.test(r.bornAt) ? { bornAt: r.bornAt } : {}),
       ...pickedOf(r.pickedAt),
-      ...(typeof r.kin === "string" && ID.test(r.kin) ? { kin: r.kin } : {}),
-      ...(born ? { born } : {}),
-      ...(feats ? { feats } : {}),
       ...(path ? { path } : {}),
     },
+    feats: readFeats(r.feats),
   };
 }
+
+/** Checks what a sheet says it was made from. */
+export function readCharacter(raw: unknown): { character: Character | null; error?: string } {
+  if (raw === undefined || raw === null) return { character: null };
+  if (typeof raw !== "object" || Array.isArray(raw)) return { character: null, error: "What the sheet was made from was not understood." };
+  const r = raw as Record<string, unknown>;
+  const first = classIn(r);
+  if ("error" in first) return { character: null, error: first.error };
+  const born = readBorn(r.born);
+  const { cls, level, choices, path, ...times } = first.part;
+  const character: Character = {
+    cls,
+    level,
+    background: idOf(r.background, ["background", OWN_GROUND]),
+    species: idOf(r.species, ["species", OWN]),
+    choices,
+    ...times,
+    ...(typeof r.bornAt === "string" && WHEN.test(r.bornAt) ? { bornAt: r.bornAt } : {}),
+    ...(typeof r.kin === "string" && ID.test(r.kin) ? { kin: r.kin } : {}),
+    ...(born ? { born } : {}),
+    ...(first.feats ? { feats: first.feats } : {}),
+    ...(path ? { path } : {}),
+  };
+  if (!Array.isArray(r.also) || r.also.length === 0) return { character };
+  const also: OtherClass[] = [];
+  for (const item of r.also) {
+    const read = classIn((item && typeof item === "object" ? item : {}) as Record<string, unknown>);
+    if ("error" in read) return { character: null, error: read.error };
+    const key = keyOfClass(read.part.cls);
+    if ([character, ...also].some((c) => keyOfClass(c.cls) === key)) return { character: null, error: `The class ${classWord(read.part.cls)} is on the sheet twice. Its levels stand together.` };
+    if (!read.part.choices || !choices) return { character: null, error: NEEDS_STEPS };
+    also.push({ ...read.part, ...(read.feats ? { feats: read.feats } : {}) });
+  }
+  const whole: Character = { ...character, also };
+  if (totalLevel(whole) > LEVEL_MAX) return { character: null, error: `All their levels together come to ${totalLevel(whole)}, and level ${LEVEL_MAX} is the highest the rule book goes.` };
+  whole.order = orderOf({ ...whole, order: (Array.isArray(r.order) ? r.order : []).filter((x): x is string => typeof x === "string") });
+  return { character: whole };
+}
+/** Why a sheet filled in without the steps takes no second class. */
+export const NEEDS_STEPS = "Levels in a second class need the choices of the steps, so that the app knows what each class gave. Choose the class again on the sheet and make the choices step by step first.";
 
 /**
  * The choices of a lower level, made to fit the questions of a higher one:
@@ -442,9 +484,16 @@ export function sheetAfterLevel(mine: Sheet, before: Sheet, after: Sheet): Level
         resist: mergedList(m.resist, b.resist, n.resist).list,
       };
       const dice = m.hitDice ?? null;
-      const more = (n.hitDice?.count ?? 0) - (b.hitDice?.count ?? 0);
-      if (dice) v.hitDice = { ...dice, count: clamp(dice.count + more, 0, HIT_DICE_MOST) };
-      else if (n.hitDice) v.hitDice = { ...n.hitDice };
+      if (dice && n.hitDice) {
+        // Counted by size: a level in a class with another die adds one of its own. What was changed by hand stays.
+        const was = b.hitDice ? diceKinds(b.hitDice) : [];
+        const more = diceKinds(n.hitDice).map((k) => ({ die: k.die, count: k.count - (was.find((x) => x.die === k.die)?.count ?? 0) }));
+        const gone = was.filter((k) => !more.some((x) => x.die === k.die)).map((k) => ({ die: k.die, count: -k.count }));
+        // A sheet whose one size was changed by hand takes what its own class adds in that size.
+        const odd = !dice.kinds && !n.hitDice.kinds && dice.die !== n.hitDice.die;
+        const pool = pooledDice([...diceKinds(dice), ...[...more, ...gone].map((k) => (odd ? { ...k, die: dice.die } : k))]);
+        if (pool) v.hitDice = { ...pool, count: Math.min(pool.count, HIT_DICE_MOST) };
+      } else if (n.hitDice) v.hitDice = { ...n.hitDice };
       moved("Hit Points", m.hpMax, v.hpMax);
       moved("Hit Point Dice", dice?.count ?? 0, v.hitDice?.count ?? 0);
       moved("Armor Class", m.ac, v.ac);
@@ -524,10 +573,19 @@ export function characterOf(cls: Pick<ClassEntry, "id">, level: number, backgrou
 
 /** The class, background and species a sheet was made from, found again in the rule book and the world, and the book's tables. */
 export interface Origin {
+  /** The class they began with. */
   cls: ClassEntry;
+  /** The classes of the rule book, where those beside the first are found. Left out for somebody of one class who stays so. */
+  classes?: readonly ClassEntry[];
   background: BackgroundEntry | null;
   species: SpeciesEntry | null;
   book: MakerBook;
+}
+
+/** The origin of a character among the classes of the book. Nothing when the book lacks the class they began with. */
+export function originOf(c: Pick<Character, "cls">, classes: readonly ClassEntry[], background: BackgroundEntry | null, species: SpeciesEntry | null, book: MakerBook): Origin | undefined {
+  const cls = classes.find((x) => x.id === c.cls);
+  return cls && { cls, classes, background, species, book };
 }
 
 /** What one more level brings that is worth saying before it is taken. */
@@ -551,23 +609,46 @@ export interface LevelNews {
   subclass: boolean;
 }
 
-export function levelNews(cls: ClassEntry, before: MakerPlan, after: MakerPlan): LevelNews {
+/** `before`: nothing for the first level in a class. */
+export function levelNews(cls: ClassEntry, before: MakerPlan | null, after: MakerPlan): LevelNews {
   const more = (now: number | undefined, was: number | undefined): number => Math.max(0, (now ?? 0) - (was ?? 0));
   return {
     level: after.level,
     features: cls.features.filter((f) => f.level === after.level).map((f) => f.name),
-    improvement: after.improvements.length > before.improvements.length ? after.improvements.length - 1 : null,
-    feat: after.improvements.length > before.improvements.length || (after.level >= BOON_LEVEL && before.level < BOON_LEVEL),
-    skills: more(after.classSkills?.count, before.classSkills?.count),
-    expertise: more(after.expertise?.count, before.expertise?.count),
-    cantrips: more(after.spells?.cantrips, before.spells?.cantrips),
-    prepared: more(after.spells?.prepared, before.spells?.prepared),
-    subclass: after.subclass !== null && before.subclass === null,
+    improvement: after.improvements.length > (before?.improvements.length ?? 0) ? after.improvements.length - 1 : null,
+    feat: after.improvements.length > (before?.improvements.length ?? 0) || (after.level >= BOON_LEVEL && (before?.level ?? 0) < BOON_LEVEL),
+    skills: more(after.classSkills?.count, before?.classSkills?.count),
+    expertise: more(after.expertise?.count, before?.expertise?.count),
+    cantrips: more(after.spells?.cantrips, before?.spells?.cantrips),
+    prepared: more(after.spells?.prepared, before?.spells?.prepared),
+    subclass: after.subclass !== null && (before?.subclass ?? null) === null,
   };
 }
 
+/** Somebody as they stand, worked out whole: one class or several. Nothing without the choices of the steps. */
+export function wholeOf(c: Character, origin: Origin, full: boolean): MadeWhole | undefined {
+  return c.choices ? makeWhole(c as Character & { choices: MakerChoices }, origin, { full, had: featsBeside(c) }) : undefined;
+}
+
+/** What the steps came to for one of their classes, and for the whole of them. Nothing without the choices of the steps. */
+export function madeIn(c: Character, part: Character, origin: Origin, full: boolean): { whole: MadeWhole; made: MadeCharacter } | undefined {
+  const next = withPart(c, part);
+  const whole = wholeOf(next, origin, full);
+  const at = partsOf(next).findIndex((p) => keyOfClass(p.cls) === keyOfClass(part.cls));
+  return whole?.parts[at] ? { whole, made: whole.parts[at] } : undefined;
+}
+
+/** What one of their classes, or one they do not have yet, asks at a level of it. `cls`: by id. */
+export function planIn(c: Character, origin: Origin, cls: string, level: number): { cls: ClassEntry; plan: MakerPlan } | undefined {
+  if (keyOfClass(cls) === keyOfClass(c.cls)) return { cls: origin.cls, plan: makerPlan(origin.cls, level, origin.background, origin.species, origin.book) };
+  const found = origin.classes?.find((x) => keyOfClass(x.id) === keyOfClass(cls));
+  if (!found) return undefined;
+  const entry = asOther(found);
+  return { cls: entry, plan: makerPlan(entry, level, null, null, origin.book) };
+}
+
 export interface LevelUp extends Leveled {
-  /** The level reached. */
+  /** The level reached: the character's, with all their classes together. */
   level: number;
   /** Choices the new level brings that are not made yet, a line each. The level can be taken with these open. */
   open: string[];
@@ -589,14 +670,17 @@ export interface LevelUp extends Leveled {
  * Die showed: "Roll that die, add your Constitution modifier to the roll, and
  * add the total (minimum of 1) to your Hit Point maximum."
  */
-export function levelUp(mine: Sheet, origin: Origin, choices: MakerChoices | null, opts: { full: boolean; rolled?: number | null; /** The subclass of their world's own they have at the new level. */ own?: OwnSubclass }): LevelUp {
+export function levelUp(mine: Sheet, origin: Origin, choices: MakerChoices | null, opts: { full: boolean; rolled?: number | null; /** The subclass of their world's own they have at the new level. */ own?: OwnSubclass; /** The class the level is taken in, by id, where it is not the one they began with. `choices` are those of that class. */ cls?: string }): LevelUp {
   const { cls, background, species, book } = origin;
   const character = mine.character;
-  const none = (problem: string): LevelUp => ({ sheet: mine, changes: [], level: character?.level ?? LEVEL_MIN, open: [], problems: [problem], left: [] });
+  const none = (problem: string): LevelUp => ({ sheet: mine, changes: [], level: character ? totalLevel(character) : LEVEL_MIN, open: [], problems: [problem], left: [] });
   if (!character) return none("This sheet does not say which class it was made from.");
-  if (character.level >= LEVEL_MAX) return none(`Level ${LEVEL_MAX} is the highest the rule book goes.`);
-  const from = character.level;
+  if (totalLevel(character) >= LEVEL_MAX) return none(`Level ${LEVEL_MAX} is the highest the rule book goes.`);
+  const into = opts.cls ?? character.cls;
+  const part = partOf(character, into);
+  const from = part?.level ?? 0;
   const to = from + 1;
+  if (!part || isMulti(character)) return levelInto(mine, character, origin, choices, { ...opts, cls: into });
   const full = opts.full;
   // What they have from anywhere but their levels: a feat is taken once.
   const had = featsBeside(character);
@@ -637,16 +721,10 @@ export function levelUp(mine: Sheet, origin: Origin, choices: MakerChoices | nul
     }
   }
 
-  // The die rolled at the table in place of the fixed number, for this one level.
   const die = after.vitals?.hitDice?.die;
-  if (after.vitals && die && opts.rolled !== undefined && opts.rolled !== null) {
-    if (!Number.isInteger(opts.rolled) || opts.rolled < 1 || opts.rolled > die) {
-      problems = [...problems, `A d${die} Hit Point Die shows a whole number from 1 to ${die}.`];
-    } else {
-      const con = abilityModifier(after.scores.con);
-      after = { ...after, vitals: { ...after.vitals, hpMax: after.vitals.hpMax - (die / 2 + 1 + con) + Math.max(1, opts.rolled + con) } };
-    }
-  }
+  const wrong = die ? rolledWrong(die, opts.rolled) : "";
+  if (wrong) problems = [...problems, wrong];
+  else if (die) after = withRolled(after, die, opts.rolled);
 
   const merged = sheetAfterLevel(mine, before, after);
   const changes = [`Level ${from} to ${to}.`, ...merged.changes];
@@ -657,6 +735,48 @@ export function levelUp(mine: Sheet, origin: Origin, choices: MakerChoices | nul
     open,
     problems,
     left,
+  };
+}
+
+/** The die rolled at the table in place of the fixed number, for the one level just gained. */
+const rolledWrong = (die: number, rolled: number | null | undefined): string => (rolled === undefined || rolled === null || (Number.isInteger(rolled) && rolled >= 1 && rolled <= die) ? "" : `A d${die} Hit Point Die shows a whole number from 1 to ${die}.`);
+function withRolled(after: Sheet, die: number, rolled: number | null | undefined): Sheet {
+  if (!after.vitals || rolled === undefined || rolled === null) return after;
+  const con = abilityModifier(after.scores.con);
+  return { ...after, vitals: { ...after.vitals, hpMax: after.vitals.hpMax - (die / 2 + 1 + con) + Math.max(1, rolled + con) } };
+}
+
+/**
+ * A level for somebody of several classes, or the first in a class they did not begin with
+ * (character-creation/multiclassing). `opts.cls`: the class it is taken in.
+ */
+function levelInto(mine: Sheet, c: Character, origin: Origin, choices: MakerChoices | null, opts: { full: boolean; rolled?: number | null; own?: OwnSubclass; cls: string }): LevelUp {
+  const none = (problem: string): LevelUp => ({ sheet: mine, changes: [], level: totalLevel(c), open: [], problems: [problem], left: [] });
+  const part = partOf(c, opts.cls);
+  const to = (part?.level ?? 0) + 1;
+  const plan = planIn(c, origin, opts.cls, to);
+  if (!plan) return none("That class is not in the rule book.");
+  const why = part ? "" : multiWhy(c, mine.scores, opts.cls);
+  if (why) return none(`${/^[AEIOU]/.test(plan.cls.name) ? "An" : "A"} ${plan.cls.name} is not open to them. ${why}`);
+  if (!c.choices || !choices) return none(NEEDS_STEPS);
+  const own = opts.own ?? part?.own;
+  const next = withPart(c, { ...(part ?? { cls: plan.cls.id }), level: to, choices, ...(own ? { own } : {}) } as Character);
+  const b = wholeOf(c, origin, opts.full)!;
+  const a = wholeOf(next, origin, opts.full)!;
+  const die = hitDieOf(plan.cls);
+  const wrong = opts.full ? rolledWrong(die, opts.rolled) : "";
+  const merged = sheetAfterLevel(mine, b.sheet, wrong || !opts.full ? a.sheet : withRolled(a.sheet, die, opts.rolled));
+  // A sheet from before its second class names none of its classes before what is still to choose.
+  const first = `${origin.cls.name}. `;
+  const asked = b.open.flatMap((line) => [line, `${first}${line}`]);
+  const open = a.open.filter((line) => !asked.includes(line));
+  return {
+    sheet: { ...merged.sheet, character: next },
+    changes: [`Level ${totalLevel(c)} to ${totalLevel(next)}: ${plan.cls.name} ${to}.`, ...merged.changes],
+    level: totalLevel(next),
+    open,
+    problems: [...a.problems, ...(wrong ? [wrong] : [])],
+    left: [...open.map((line) => `Still to choose. ${line}`), ...a.left.filter((line) => !line.startsWith("Still to choose. ") && !b.left.includes(line))],
   };
 }
 
@@ -677,22 +797,26 @@ const withTaken = (c: Character, t: Taken): Character => {
 };
 
 /** What was still to choose, without the line that asks for a subclass once one of the world's own is taken, and with what that one asks. */
-export const openWith = (open: readonly string[], t: Taken, asks: readonly string[]): string[] =>
-  t.path ? [...open.filter((line) => !line.startsWith("Subclass:")), ...asks.map((line) => `${t.own?.name ?? "Subclass"}, ${line}.`)] : [...open];
+export const openWith = (open: readonly string[], t: Taken, asks: readonly string[], /** Its name, where they have more than one class. */ cls = ""): string[] =>
+  t.path ? [...open.filter((line) => !line.startsWith(`${cls ? `${cls}. ` : ""}Subclass:`)), ...asks.map((line) => `${t.own?.name ?? "Subclass"}, ${line}.`)] : [...open];
 
 /**
  * The sheet with another subclass. What the book's subclass put into the sheet comes off with it, worked out as going
  * up a level is; one of the world's own is kept beside the sheet's numbers and never put into them.
  */
-export function takeSubclass(mine: Sheet, origin: Origin, t: Taken, full: boolean): Sheet {
+export function takeSubclass(mine: Sheet, origin: Origin, t: Taken, full: boolean, cls?: string): Sheet {
   const c = mine.character;
-  if (!c) return mine;
-  if (!c.choices || c.choices.subclass === t.printed) return { ...mine, character: withTaken(c, t) };
-  const { cls, background, species, book } = origin;
-  const from = grownChoices(c.choices, makerPlan(cls, c.level, background, species, book));
-  const to = { ...from, subclass: t.printed };
-  const make = (choices: MakerChoices, own: OwnSubclass | undefined): Sheet => makeCharacter(cls, c.level, background, species, choices, book, { full, had: featsBeside(c), ...(own ? { own } : {}) }).sheet;
-  return { ...sheetAfterLevel(mine, make(from, c.own), make(to, t.own)).sheet, character: withTaken({ ...c, choices: to }, t) };
+  const part = partOf(c, cls ?? c?.cls ?? "");
+  if (!c || !part) return mine;
+  if (!part.choices || part.choices.subclass === t.printed) return { ...mine, character: withPart(c, withTaken(part, t)) };
+  const from = grownIn(c, part, origin);
+  const to = withPart(c, withTaken({ ...part, choices: { ...from.choices!, subclass: t.printed } }, t));
+  return { ...sheetAfterLevel(mine, wholeOf(withPart(c, from), origin, full)!.sheet, wholeOf(to, origin, full)!.sheet).sheet, character: to };
+}
+/** One of their classes with its choices made to fit what its level asks. */
+function grownIn(c: Character, part: Character, origin: Origin): Character {
+  const plan = planIn(c, origin, part.cls, part.level);
+  return plan ? { ...part, choices: grownChoices(part.choices, plan.plan) } : part;
 }
 
 /**
@@ -700,20 +824,21 @@ export function takeSubclass(mine: Sheet, origin: Origin, t: Taken, full: boolea
  * sheet comes off and what the new ones give goes on, worked out as going up a level is, so a number changed by hand
  * keeps its change. A sheet that does not keep the choices of the steps is handed back as it is.
  */
-export function withPicks(mine: Sheet, origin: Origin, picks: Picks, full: boolean): Sheet {
+export function withPicks(mine: Sheet, origin: Origin, picks: Picks, full: boolean, cls?: string): Sheet {
   const c = mine.character;
-  if (!c?.choices) return mine;
-  const { cls, background, species, book } = origin;
-  const from = grownChoices(c.choices, makerPlan(cls, c.level, background, species, book));
-  const to = { ...from, picks };
-  const make = (choices: MakerChoices): Sheet => makeCharacter(cls, c.level, background, species, choices, book, { full, had: featsBeside(c), ...(c.own ? { own: c.own } : {}) }).sheet;
-  return { ...sheetAfterLevel(mine, make(from), make(to)).sheet, character: { ...c, choices: to } };
+  const part = partOf(c, cls ?? c?.cls ?? "");
+  if (!c || !part?.choices) return mine;
+  const from = grownIn(c, part, origin);
+  const to = withPart(c, { ...part, choices: { ...from.choices!, picks } });
+  return { ...sheetAfterLevel(mine, wholeOf(withPart(c, from), origin, full)!.sheet, wholeOf(to, origin, full)!.sheet).sheet, character: to };
 }
 
 /** A level gone up with a subclass of the world's own taken, or kept from before. */
-export function levelWith(up: LevelUp, t: Taken, asks: readonly string[]): LevelUp {
-  if (!up.sheet.character) return up;
-  return { ...up, sheet: { ...up.sheet, character: withTaken(up.sheet.character, t) }, open: openWith(up.open, t, asks), left: t.path ? up.left.filter((line) => !line.startsWith("Level 3 is where")) : up.left };
+export function levelWith(up: LevelUp, t: Taken, asks: readonly string[], /** The class the level was in, by id, where it is not the one they began with. */ cls?: string): LevelUp {
+  const c = up.sheet.character;
+  const part = partOf(c, cls ?? c?.cls ?? "");
+  if (!c || !part) return up;
+  return { ...up, sheet: { ...up.sheet, character: withPart(c, withTaken(part, t)) }, open: openWith(up.open, t, asks, isMulti(c) ? classWord(part.cls) : ""), left: t.path ? up.left.filter((line) => !line.startsWith("Level 3 is where")) : up.left };
 }
 
 // ---- species a world makes for itself ---------------------------------------------------------

@@ -212,6 +212,8 @@ export interface ToldOption<T extends string | number> {
   name: string;
   /** What picking it does. */
   about?: ReactNode;
+  /** Why it cannot be picked. */
+  why?: string;
   /** The heading it stands under: options of one heading follow each other. */
   under?: string;
 }
@@ -249,11 +251,12 @@ export function ToldPick<T extends string | number>({
           <Fragment key={o.id}>
             {o.under && o.under !== options[i - 1]?.under && <span className="field-label told-under">{o.under}</span>}
             <label className="pick told-option" data-told={o.id}>
-              <input type="radio" name={id} value={o.id} checked={o.id === value} onChange={() => onPick(o.id)} aria-label={o.name} aria-describedby={o.about ? `${id}-${i}` : undefined} />
+              <input type="radio" name={id} value={o.id} checked={o.id === value} disabled={!!o.why} onChange={() => onPick(o.id)} aria-label={o.name} aria-describedby={o.about || o.why ? `${id}-${i}` : undefined} />
               <span className="pick-name">
                 {o.name}
-                {o.about && (
+                {(o.about || o.why) && (
                   <span className="field-hint" id={`${id}-${i}`}>
+                    {o.why && <b>{o.why} </b>}
                     {o.about}
                   </span>
                 )}

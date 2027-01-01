@@ -4,6 +4,7 @@
 // high for the person is shown, greyed, and cannot be chosen. Nothing here is
 // saved: it changes the sheet's form, and the sheet's own Save keeps it.
 
+import type { ClassKey } from "../../shared/rulebook-classkeys.ts";
 import { useEffect, useMemo, useState } from "react";
 import type { RuleSectionView, SpellEntry } from "../../shared/rulebook.ts";
 import { perName, reachWords, spellClasses, spellGroups, spellKey, spellLevelName, spellReach, tooHigh, type SpellListed } from "../../shared/rulebook-spell-list.ts";
@@ -55,12 +56,15 @@ export function SpellWords({ spell, onClose }: { spell: SpellEntry; onClose: () 
 export function SpellChooser({
   casting,
   cls = "",
+  theirs: theirClasses,
   stays,
   onChange,
   onClose,
 }: {
   casting: Casting;
   cls?: string;
+  /** Of somebody with more than one class: each that casts, and the highest spell level it prepares by itself. */
+  theirs?: readonly { key: ClassKey; name: string; top: number }[];
   /** Whether a spell on the sheet has to stay: one saved there that the book does not let them take off now. */
   stays?: (name: string) => boolean;
   onChange: (next: Casting) => void;
@@ -95,16 +99,24 @@ export function SpellChooser({
   const whoseNow = whose ?? (classes.includes(cls) ? cls : "");
   const groups = useMemo(() => spellGroups(all ?? [], { find, cls: whoseNow, level: level < 0 ? undefined : level }), [all, find, whoseNow, level]);
   const shown = groups.reduce((n, g) => n + g.spells.length, 0);
-  const reach = spellReach(casting, per);
+  // "You determine what spells you can prepare for each class individually, as if you were a single-classed member": a
+  // slot of a higher level than any of their classes reaches casts a lower spell, and opens none.
+  const byClass = per === 0 && theirClasses && theirClasses.length > 0 ? theirClasses : null;
+  const top = byClass && Math.max(...byClass.map((c) => c.top));
+  const reach = top ?? spellReach(casting, per);
+  const reachOf = (s: SpellListed): number => (byClass ? Math.max(0, ...byClass.filter((c) => s.classes.includes(c.name)).map((c) => c.top)) : reach);
+  /** The classes of theirs a spell can be prepared as, the one whose list is shown first. */
+  const asOf = (s: SpellListed): ClassKey[] => (theirClasses ?? []).filter((c) => s.classes.includes(c.name) && (s.level === 0 || c.top >= s.level)).sort((a, b) => Number(b.name === whoseNow) - Number(a.name === whoseNow)).map((c) => c.key);
   const full = casting.spells.length >= SPELLS_MOST;
   const onSheet = (name: string): SheetSpell | undefined => casting.spells.find((s) => spellKey(s.name) === spellKey(name));
   // A sheet that keeps a Wizard's spellbook: a spell cast with a spell slot is prepared from the book, and from nowhere else.
   const book = casting.spellbook;
-  const outside = (spell: SpellListed): boolean => !!book && per === 0 && spell.level > 0 && !book.some((b) => spellKey(b) === spellKey(spell.name));
+  const outside = (spell: SpellListed): boolean => !!book && (!theirClasses || asOf(spell)[0] === "wizard") && per === 0 && spell.level > 0 && !book.some((b) => spellKey(b) === spellKey(spell.name));
 
   function add(spell: SpellListed): void {
     if (full || onSheet(spell.name) || outside(spell)) return;
-    onChange({ ...casting, spells: [...casting.spells, { name: spell.name, per: spell.level === 0 ? 0 : per, asLevel: 0 }] });
+    const of = asOf(spell);
+    onChange({ ...casting, spells: [...casting.spells, { name: spell.name, per: spell.level === 0 ? 0 : per, asLevel: 0, ...(of.length > 0 ? { of: [of[0]!] } : {}) }] });
   }
   function takeOff(spell: SpellListed): void {
     onChange({ ...casting, spells: casting.spells.filter((s) => spellKey(s.name) !== spellKey(spell.name)) });
@@ -123,7 +135,7 @@ export function SpellChooser({
     >
       <div className="spell-chooser" data-spell-chooser>
         <p className="muted" data-spell-reach>
-          {reachWords(casting, per)} What is chosen goes onto the sheet's form at once, and the sheet's own Save keeps it.
+          {byClass ? `Each class prepares its own spells, as high as its own level reaches: ${byClass.map((c) => `${c.name} up to level ${c.top}`).join(", ")}.` : reachWords(casting, per)} What is chosen goes onto the sheet's form at once, and the sheet's own Save keeps it.
           {book ? " This sheet keeps a spellbook: a spell cast with a spell slot is prepared from the book, so a spell that is not in it is put in the book first, on the sheet." : ""}
         </p>
         <div className="spell-tools form-two" role="group" aria-label="Which spells are shown">
@@ -182,7 +194,7 @@ export function SpellChooser({
         )}
         {all && shown === 0 && <p className="muted">No spell of the rule book fits that. Clear the name, or choose every level and every class.</p>}
         {groups.map((group) => {
-          const why = tooHigh(group.level, casting, per);
+          const why = top === null ? tooHigh(group.level, casting, per) : group.level > top ? `Too high for them: none of their classes reaches level ${group.level} spells by itself.` : "";
           return (
             <section key={group.level} className="spell-level" aria-label={spellLevelName(group.level)} data-spell-level={group.level} data-locked={why ? "" : undefined}>
               <h3 className="spell-level-head">
@@ -196,7 +208,7 @@ export function SpellChooser({
               <ul className="spell-rows">
                 {group.spells.map((s) => {
                   const theirs = onSheet(s.name);
-                  const locked = s.level > 0 && s.level > reach;
+                  const locked = s.level > 0 && s.level > reachOf(s);
                   return (
                     <li key={s.id} className="spell-row" data-spell-row={s.name} data-locked={locked && !theirs ? "" : undefined}>
                       <div className="spell-row-head">

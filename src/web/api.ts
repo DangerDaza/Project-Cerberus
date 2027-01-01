@@ -44,6 +44,7 @@ import type {
   TrackerJob,
   WorldDetail,
   WorldInput,
+  UnreadableWorld,
   WorldSummary,
   StarterInfo,
 } from "../shared/types.ts";
@@ -281,7 +282,7 @@ export const api = {
   /** Only what is sent changes. */
   setTuning: (change: Partial<HeadsTuning>) => call<AppState>("PUT", "/api/heads", change),
 
-  worlds: () => call<{ worlds: WorldSummary[]; notBrought: string[] }>("GET", "/api/worlds"),
+  worlds: () => call<{ worlds: WorldSummary[]; unreadable: UnreadableWorld[]; notBrought: string[] }>("GET", "/api/worlds"),
   world: (id: string) => call<WorldDetail>("GET", worldPath(id)),
   /** An empty world with a name, or one Cerberus comes with: `starter` is its id. `kept` puts its secrets in sealed. */
   createWorld: (input: WorldInput | { starter: string; kept?: boolean }) => call<WorldDetail>("POST", "/api/worlds", input),
@@ -485,7 +486,7 @@ export const api = {
   rulebookEntry: (id: string) => call<RuleEntryView>("GET", `/api/rulebook/entry?id=${encodeURIComponent(id)}`),
   rulebookSection: async (id: string) => (await ownSection(id)) ?? call<RuleSectionView>("GET", `/api/rulebook/section?id=${encodeURIComponent(id)}`),
   worldRulebook: (worldId: string) => call<RulebookWorldView>("GET", `${worldPath(worldId)}/rulebook`),
-  setWorldRulebook: (worldId: string, change: Partial<Omit<RulebookSetting, "shotsFree" | "foesPlain"> & { shotsFree: boolean; foesPlain: boolean }>) => call<RulebookWorldView>("PUT", `${worldPath(worldId)}/rulebook`, change),
+  setWorldRulebook: (worldId: string, change: Partial<Omit<RulebookSetting, "shotsFree" | "foesPlain" | "partyAsks"> & { shotsFree: boolean; foesPlain: boolean; partyAsks: boolean }>) => call<RulebookWorldView>("PUT", `${worldPath(worldId)}/rulebook`, change),
   setSheet: (worldId: string, personId: number, sheet: Sheet, remade = false) =>
     call<RulebookWorldView>("PUT", `${worldPath(worldId)}/people/${personId}/sheet`, remade ? { ...sheet, remade } : sheet),
   clearSheet: (worldId: string, personId: number) => call<RulebookWorldView>("DELETE", `${worldPath(worldId)}/people/${personId}/sheet`),
