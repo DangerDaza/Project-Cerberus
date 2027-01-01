@@ -15,7 +15,7 @@ import { rollLean } from "./lean.ts";
 import { attackCost, attacksWith, noneWhy, oneWhy } from "../../shared/rulebook-turn.ts";
 import { heldBy, handsWhy } from "../../shared/rulebook-grapple.ts";
 import { lastingNow, linesNow, stanceNow, turnLeftNow } from "./stance.ts";
-import { think } from "./think.ts";
+import { think, type Mind } from "./think.ts";
 import { answersNow } from "./answer.ts";
 import { couldFell, reachInside, walksOut, waysIn } from "./area.ts";
 import { commandNow, obey } from "./command.ts";
@@ -390,7 +390,7 @@ const strongest = (list: readonly Castable[]): Castable | undefined => list.redu
 /** What `act` answers when the turn is not over: a hit waits for a Reaction. Never written anywhere. */
 const WAITS = "\u0000waits";
 
-function playTurn(world: WorldDb, storyId: number, sceneId: number, really: FightState, opts: { writing: boolean }): void {
+function playTurn(world: WorldDb, storyId: number, sceneId: number, really: FightState, opts: { writing: boolean; pick?: Mind["pick"] }): void {
   // Whoever is ruled fights for the side of whoever rules them (src/shared/rulebook-mind.ts, docs/rulebook.md R163).
   const minds = lastingNow(world, storyId);
   const state: FightState = { ...really, fighters: sidesNow(minds, really.fighters) };
@@ -547,7 +547,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
   /** What is best of all they could do, as long as something is; and the plain rules where nothing they know of is. */
   function decides(): string {
     const id = me!.personId;
-    const came = think({ world, storyId, state, me: me!, onMap, foe, reaches, spellSpot, strike, waits: WAITS, told: toldTo(id) });
+    const came = think({ world, storyId, state, me: me!, onMap, foe, reaches, spellSpot, strike, waits: WAITS, told: toldTo(id), ...(opts.pick && ours ? { pick: opts.pick } : {}) });
     if (came === WAITS || !up(id) || fightNow(world, storyId)?.fighters.every((f) => f.personId !== id) !== false) return came ?? "";
     const left = turnLeftNow(world, storyId, id)?.left;
     return came === null || (left && left.actions > 0 && !left.attacked) ? act() : "";
@@ -719,7 +719,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
  * a turn, let someone join or leave, end it. Each goes into the story as a
  * dice line, belongs to the next reply, and comes off with Undo.
  */
-export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean; /** The narrator's call this begins, when it is one. */ called?: { id: number; why: string }; /** Who leaves runs, and may be struck at. */ ran?: boolean }): void {
+export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean; /** The narrator's call this begins, when it is one. */ called?: { id: number; why: string }; /** Who leaves runs, and may be struck at. */ ran?: boolean; /** How a close call of a companion is settled (closecall.ts). */ pick?: Mind["pick"] }): void {
   const story = world.getStory(storyId);
   if (!story) throw new UserError("That story doesn't exist in this world.", 404);
   requireFull(world);

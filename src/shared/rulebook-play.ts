@@ -77,6 +77,11 @@ export interface RulebookSetting {
    * their thinking was switched off.
    */
   foesPlain?: true;
+  /**
+   * Whether an AI settles it when a companion's best few are worth nearly the same. There only in a world where it was
+   * switched on, since each close call is one request more.
+   */
+  partyAsks?: true;
 }
 
 export const RULEBOOK_OFF: RulebookSetting = { mode: "off", narratorAsks: true, ownMayDie: false, partyActs: true };
