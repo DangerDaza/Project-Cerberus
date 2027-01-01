@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import type { AppState, PromptView, PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { ensureConnected, json, newStory, told } from "./helpers.ts";
+import type { PromptView, PlayState, WorldDetail } from "../../src/shared/types.ts";
+import { stateNow, ensureConnected, json, newStory, told } from "./helpers.ts";
 
 // Presets, as Settings and a world's About page show them: flipping switches
 // and saving them under a name, setting a world to one, and bringing one over
@@ -18,7 +18,7 @@ async function open(row: Locator): Promise<Locator> {
 }
 
 test.afterEach(async ({ request }) => {
-  const app = await json<AppState>(await request.get("/api/state"));
+  const app = await stateNow(request);
   for (const p of app.presets.filter((x) => !x.builtin)) await json(await request.delete(`/api/presets/${p.id}`));
 });
 
@@ -66,7 +66,7 @@ test("switches are flipped, saved under a name, and reach the narrator of a worl
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   const world = await json<WorldDetail>(await request.get(`/api/worlds/${story.worldId}`));
-  const app = await json<AppState>(await request.get("/api/state"));
+  const app = await stateNow(request);
   expect(world.presetId).toBe(app.presets.find((p) => p.name === "Night shift")!.id);
 
   // The next reply is written with it.
@@ -133,7 +133,7 @@ test("a SillyTavern preset file is shown block by block, and what is ticked beco
   await expect(dialog(page).locator("[data-patch]")).toHaveCount(1);
   await expect(dialog(page).getByRole("checkbox", { name: /Never retell what I just wrote/ })).toBeChecked();
   await expect(dialog(page).getByLabel(/^Temperature/)).toHaveValue("0.7");
-  expect((await json<AppState>(await request.get("/api/state"))).presets.filter((p) => !p.builtin)).toHaveLength(0);
+  expect((await stateNow(request)).presets.filter((p) => !p.builtin)).toHaveLength(0);
   await dialog(page).getByRole("button", { name: "Save preset" }).click();
   await expect(section(page).locator('[data-preset="From elsewhere"]')).toBeVisible();
 });
@@ -188,7 +188,7 @@ test("the whole panel can be taken out, and what is sent is then worked on direc
   await dialog(page).getByRole("button", { name: "Save preset" }).click();
 
   await expect(section(page).locator('[data-preset="A told tale (mine)"]')).toContainText("No panel: 8 entries sent as written");
-  const app = await json<AppState>(await request.get("/api/state"));
+  const app = await stateNow(request);
   const saved = app.presets.find((p) => p.name === "A told tale (mine)")!;
   expect(saved.panel).toBe("direct");
   expect(saved.patches[0]!.text).toBe("People say little, and mean it.");

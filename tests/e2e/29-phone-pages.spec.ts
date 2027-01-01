@@ -125,8 +125,14 @@ test("a signed-in phone can open every page, is refused nothing, and can press e
   const chapter = (await linksIn(page, ".rule-chapter")).slice(0, 2);
   await open(`${world}/pages`);
   const ofWorld = await linksIn(page, ".frame-index");
+  await open(`${world}/atlas`);
+  ofWorld.push(...(await linksIn(page, "main")));
   await open(`${story}/else`);
   const ofStory = await linksIn(page, ".frame-index");
+  await open(`${story}/atlas`);
+  ofStory.push(...(await linksIn(page, "main")));
+  await open(`${story}/reply`);
+  ofStory.push(...(await linksIn(page, ".inspector-leaves")));
   expect(guide.length, "chapters of the guide").toBeGreaterThan(15);
   expect(ofWorld.length, "pages of a world").toBeGreaterThan(8);
   expect(ofStory.length, "pages of a story").toBeGreaterThan(8);

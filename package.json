@@ -44,6 +44,7 @@
     "talk-test": "tsc -p tsconfig.server.json && node dist/server/tools/talk-test.js",
     "reply-test": "tsc -p tsconfig.server.json && node dist/server/tools/reply-test.js",
     "force-test": "tsc -p tsconfig.server.json && node dist/server/tools/force-test.js",
+    "dungeon-test": "tsc -p tsconfig.server.json && node dist/server/tools/dungeon-test.js",
     "sibyl-test": "tsc -p tsconfig.server.json && node dist/server/tools/sibyl-test.js",
     "pick-test": "tsc -p tsconfig.server.json && node dist/server/tools/pick-test.js",
     "full-test": "tsc -p tsconfig.server.json && node dist/server/tools/full-test.js",

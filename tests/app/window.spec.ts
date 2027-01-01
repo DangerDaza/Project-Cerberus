@@ -117,7 +117,12 @@ test("a story server that dies is started again, and the window comes back to th
   const first = note(data)!;
   await win.getByRole("link", { name: "Settings" }).first().click();
   // A small screen gives a small window, where Settings is its list first: a part is picked from it.
-  await win.getByRole("navigation", { name: "Parts of Settings" }).getByRole("link", { name: "The narrator" }).click();
+  const parts = win.getByRole("navigation", { name: "Parts of Settings" });
+  const narrator = parts.getByRole("link", { name: "The narrator" });
+  // A part stands under its group, which a narrow window opens with a press.
+  await expect(parts).toBeVisible();
+  if (!(await narrator.isVisible())) await parts.getByRole("button", { name: "How the story is written" }).click();
+  await narrator.click();
   await win.getByRole("heading", { name: "The narrator" }).waitFor();
   const page = win.url().slice(`http://127.0.0.1:${port}`.length);
   expect(page).toBe("/#/settings/narrator");

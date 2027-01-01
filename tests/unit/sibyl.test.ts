@@ -6,6 +6,7 @@ import type { Hono } from "hono";
 import { createApp } from "../../src/server/app.ts";
 import { standinHeard } from "../../src/server/ai/standin.ts";
 import { loreOf } from "../../src/server/lore/loredb.ts";
+import { inWorld } from "../../src/server/atworld.ts";
 import { lookUp, readSibyl, SIBYL_RULES_LABEL } from "../../src/server/sibyl/asking.ts";
 import { THEMES } from "../../src/shared/theme-list.ts";
 import { getSetting, PARTS, putSetting, SETTING_IDS, drawSetting } from "../../src/server/sibyl/settings.ts";
@@ -439,19 +440,21 @@ describe("people and places", () => {
 
 describe("settings", () => {
   const home = () => ({ app: t.app, world: t.world });
+  /** What the narrator is set to in her world. */
+  const narrates = () => inWorld(t.world, () => t.app.getNarrator());
   const set = (setting: string, to: unknown) => ({ do: "change_setting", setting, to });
 
   it("changes a setting only when its card is kept, and Undo sets it back", async () => {
     t.app.setNarrator({ ...t.app.getNarrator(), minWords: 250, maxWords: 450 });
-    const narrator = t.app.getNarrator();
+    const narrator = narrates();
     const [card] = await suggests([set("reply_length", "40-90 words")]);
-    expect(card).toMatchObject({ kind: "change_setting", title: "Length of a reply", rows: [{ label: "In every world", was: "250 to 450 words", now: "40 to 90 words" }] });
-    expect(t.app.getNarrator()).toEqual(narrator);
+    expect(card).toMatchObject({ kind: "change_setting", title: "Length of a reply", rows: [{ label: "In this world", was: "250 to 450 words", now: "40 to 90 words" }] });
+    expect(narrates()).toEqual(narrator);
     expect((await keep(card!)).status).toBe(200);
-    expect(t.app.getNarrator()).toEqual({ ...narrator, minWords: 40, maxWords: 90 });
+    expect(narrates()).toEqual({ ...narrator, minWords: 40, maxWords: 90 });
     expect(last().cards[0]).toMatchObject({ state: "kept", at: { part: "narrator" } });
     expect((await undo(lot())).json).toMatchObject({ clashes: [], left: [] });
-    expect(t.app.getNarrator()).toEqual(narrator);
+    expect(narrates()).toEqual(narrator);
     expect(last().cards[0]!.state).toBe("undone");
   });
 
@@ -469,6 +472,19 @@ describe("settings", () => {
       expect(JSON.stringify(SETTING_IDS.filter((x) => x !== id).map((x) => getSetting(home(), x))), `${id} moved another`).toBe(others);
       putSetting(home(), id, was);
       expect(getSetting(home(), id)).toBe(was);
+    }
+  });
+
+  it("says on the card whether a setting is this world's or every world's, and is right", () => {
+    const other = { app: t.app, world: t.worlds.create({ name: "Elsewhere", premise: "", style: "" }) };
+    for (const id of SETTING_IDS) {
+      const was = getSetting(home(), id);
+      const edit = drawSetting(home(), { id, to: was }).edit!;
+      const to = edit.options?.map(([v]) => v).find((v) => v !== was) ?? (edit.range ? `${edit.min} to ${edit.max}` : was === String(edit.min) ? String(edit.max) : String(edit.min));
+      const label = drawSetting(home(), { id, to }).rows[0]!.label;
+      putSetting(home(), id, to);
+      expect(getSetting(other, id) === to, `${id}: ${label}`).toBe(label === "In every world");
+      putSetting(home(), id, was);
     }
   });
 
@@ -523,7 +539,7 @@ describe("settings", () => {
     expect((await call(`/cards/${card!.id}`, { setting: { value: "900" } }, "PATCH")).status).toBe(400);
     expect((await call(`/cards/${card!.id}`, { setting: { value: "22" } }, "PATCH")).status).toBe(200);
     await keep(last().cards[0]!);
-    expect(t.app.getTuning().evilRest).toBe(22);
+    expect(inWorld(t.world, () => t.app.getTuning().evilRest)).toBe(22);
   });
 
   it("sets this world's preset and no other's, by its name", async () => {

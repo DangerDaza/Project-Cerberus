@@ -1,6 +1,7 @@
 // Types shared by the server and the screen. Nothing here may import from
 // either side, so both can depend on it.
 
+import type { DungeonDeed, DungeonView } from "./dungeon.ts";
 import type { BetweenTuning } from "./between.ts";
 import type { SibylJob } from "./sibyl.ts";
 import type { AiJobId, AiOptions, Takes } from "./aioptions.ts";
@@ -139,6 +140,10 @@ export type HeadJob = NoteTakerJob;
 
 export interface AppState {
   version: string;
+  /** The world whose own settings are in this answer, or null when it is as Cerberus has them for a world that has set nothing. */
+  settingsOf: string | null;
+  /** The world to show the settings of when none was asked for: the one played last, or the first. Null before there is any. */
+  settingsFirst: string | null;
   /** Which door this screen came in by: the PC's own, or the one for other devices. */
   door: DoorKind;
   connections: ConnectionInfo[];
@@ -465,7 +470,7 @@ export interface NewStoryInput {
 }
 
 export type MessageRole = "player" | "narrator" | "event";
-export type EventKind = "scene" | "cast" | "dice";
+export type EventKind = "scene" | "cast" | "dice" | "dungeon";
 export type VariantStatus = "writing" | "done" | "stopped" | "failed";
 
 export interface Usage {
@@ -624,6 +629,8 @@ export interface StoryMessage {
    */
   note: string;
   dice: DiceRoll | null;
+  /** For a line that was played on a dungeon's map: what it did there. */
+  deed?: DungeonDeed;
   /** For the line that opens a scene: where and when it began. */
   sceneStart: SceneInput | null;
   /** Which version is showing, counted from 0, and how many exist. */
@@ -830,6 +837,8 @@ export interface SinceScene {
 }
 
 export interface PlayState {
+  /** The dungeon the party is in, or those it could go into. Null in a world that is not played the Full way. */
+  dungeon: DungeonView | null;
   world: { id: string; name: string };
   story: { id: number; title: string; playerId: number; opening: string };
   scenes: Scene[];

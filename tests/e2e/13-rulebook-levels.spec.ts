@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { byHand, chooseMasteries, finished, json, makeFrom, makerPage, openSheet, openStory, storyWord, told, yesTakeAway } from "./helpers.ts";
+import { atRest, byHand, chooseMasteries, finished, json, makeFrom, makerPage, openSheet, openStory, storyWord, told, yesTakeAway } from "./helpers.ts";
 
 // The rule book: a world lists species of its own beside the book's nine, a
 // character made as one keeps what it was made from, experience is added
@@ -154,6 +154,7 @@ test("a world's own species, a character made as one, experience from jobs, and 
   expect(saved.vitals).toMatchObject({ hpMax: 22, hitDice: { count: 2, die: 10 }, ac: 16 });
 
   // Level 3 by milestone: the number typed into the box, and a Fighter's subclass is asked for.
+  await atRest(page);
   await openSheet(page, worldId, "Sam Calloway", { folded: true });
   await field(sheet, "Experience Points").fill("900");
   await sheet.locator("[data-level-open]").click();
