@@ -5452,6 +5452,13 @@ again costs a third of trying everything twice.
 Judges are counted in, by the public prices. It also stops when the service
 does not re-read the story at its lower price.
 
+**LS4. Every tag held.** 2027-01-01.
+One run with Opus 5.6: 36 of 36 lines kept, with 401 of 401 messages in every
+request (about 58,000 tokens). The four judges agreed on all of them. It cost
+$2.27, judges included. Nothing was missed, so the short story was never
+needed. Not tried: other narrators, and the same lines with no tags, which
+would show how much people would have done anyway.
+
 ## What the first real preset comparison showed
 
 One run of `npm run preset-test` with a real AI, 25 December: one short story
