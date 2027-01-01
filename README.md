@@ -461,6 +461,30 @@ what is done when a scene ends besides its account, is counted in the notes'
 line and the scene accounts' line. Not counted: what belongs to no one story,
 such as fresh material written for a person, and reading aloud.
 
+### The prompt log
+
+A part of Settings. It keeps the newest 300 requests Cerberus made to an AI,
+each with every part that was sent and its size, and what came back before
+anything was done to it. That covers the narrator's replies, the notes, the
+tracker, the links and the other helpers. Where an opening was cut from a
+reply, or something was left out of what was sent, the request says so. The
+files are in `prompt-log` in the data folder, in no backup, and never hold a
+key. What is sealed is never in the log: a request is kept as the screen may
+see it, a story nobody may read yet is not logged, and the helpers whose very
+running would give something away are not on the list.
+
+### How long a reply is
+
+Two sliders under *The narrator* give the fewest and the most words. Cerberus
+works out the paragraphs, and shows the line the narrator is told. A reply
+that runs over is never cut. One that passes three times the most (and at
+least 600 words) has run away: it is stopped and ends on its last whole
+sentence.
+
+A tick box there cuts a reply's first question when it only hands your own
+words back to you. It goes before anyone sees it, and the story keeps the
+shorter reply, so the narrator does not learn the habit from its own lines.
+
 ## Themes
 
 Cerberus starts in **Block letters**: the front page carried through the whole
@@ -2476,6 +2500,7 @@ npm run dice-test    the rule book's story twice, with and without one sentence 
 npm run force-test   the forced rolls test: 13 short turns, counting which uncertain moments the narrator had rolled by itself, and whether it called with the tool or a line
 npm run full-test    the rule book's fight test: whether the narrator tells the fight the app kept, and adds no blow of its own (see The rule book)
 npm run talk-test    one scene three ways, counting how long the sentences are that people speak (decisions Ta1 and Ta2)
+npm run reply-test   one scene at two lengths, counting the words of each reply and the openings that were cut (decisions Le1 and Ec1)
 npm run healing-test a short scene of four lines after a fight: is what is healed in the story really cast (see The rule book)
 npm run word-test    the test of "Word of you": who acts as if they had heard what your character did (see Word of you)
 npm run ideas-test   ideas for what to do next, asked for before every line of a short story: are the three really different, and does each keep to what your own character says, does or tries

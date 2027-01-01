@@ -1,5 +1,6 @@
-// Conditions in the cast panel: what each person is under, giving one, and
-// ending one. The panel never says which condition is acting and which is
+// Tags in the cast panel: what each person is under, giving one, and ending
+// one. The player reads "tag" for Cerberus's own and "condition" for the rule
+// book's, which sit in the same list; the code calls both conditions. The panel never says which condition is acting and which is
 // waiting, for anyone: that would give away a sealed one that outranks them.
 
 import { useState, type FormEvent } from "react";
@@ -27,6 +28,9 @@ export interface ConditionActions {
   /** What the page said when the last thing asked of it was refused. A dialog covers the page's own notice, so the dialog says it too. */
   said?: string | null;
 }
+
+/** What the button and its dialog call what can be given: by the rule book, its conditions are on the same list. */
+const givenHere = (byBook: boolean): string => (byBook ? "tag or condition" : "tag");
 
 const OWN = "Your own";
 /** In front of the name of one of the rule book's conditions in the list, so that it is never taken for a starter card of the same name. */
@@ -61,6 +65,7 @@ export function ConditionChips({
   actions: ConditionActions;
 }) {
   const [giving, setGiving] = useState(false);
+  const noun = givenHere(useRulebook() !== null);
   const [open, setOpen] = useState<Condition | null>(null);
 
   return (
@@ -77,8 +82,8 @@ export function ConditionChips({
           {c.seen === "hidden" && <span className="condition-mark" aria-label="Your character does not know this" />}
         </button>
       ))}
-      <button type="button" className="condition condition-add" disabled={busy} onClick={() => setGiving(true)} aria-label={`Give ${person.name} a condition`}>
-        + Condition
+      <button type="button" className="condition condition-add" disabled={busy} onClick={() => setGiving(true)} aria-label={`Give ${person.name} a ${noun}`}>
+        + Tag
       </button>
       {giving && <GiveCondition person={person} isPlayer={isPlayer} onClose={() => setGiving(false)} onGive={actions.give} said={actions.said ?? null} />}
       {open && <ConditionDetails person={person} condition={open} onClose={() => setOpen(null)} actions={actions} />}
@@ -101,6 +106,7 @@ function ConditionDetails({
   const always = c.rank === "always";
   // In a world played by the rule book, one of the book's conditions also changes rolls.
   const book = useRulebook();
+  const noun = book && bookCondition(c.name) ? "condition" : "tag";
   const onRolls = book ? effectWords(bookCondition(c.name)?.key ?? "") : "";
   // Played the Full way the app counts Speed as well, and Exhaustion takes 5 feet off it for each level.
   const read = book?.mode === "full" ? bookCondition(c.name) : undefined;
@@ -200,7 +206,7 @@ function ConditionDetails({
       </dl>
       <p className="fine">
         {always
-          ? "An always-on condition never ends by itself. Take it away to remove it."
+          ? `An always-on ${noun} never ends by itself. Take it away to remove it.`
           : "The note-taker ends it when the story shows its ending. End it now if that has happened and was missed. Take it away if it should never have been given."}
       </p>
     </Modal>
@@ -277,7 +283,7 @@ function GiveCondition({
   return (
     <Modal
       wide
-      title={`Give ${person.name} a condition`}
+      title={`Give ${person.name} a ${givenHere(book !== null)}`}
       onClose={onClose}
       footer={
         <>
@@ -290,19 +296,19 @@ function GiveCondition({
     >
       <form id="give-condition-form" className="form" onSubmit={submit}>
         <p className="muted">
-          A condition is a rule of behaviour, not a mood. The narrator is told what {person.name} must do and cannot do, never the
-          name of the condition or the reason for it.
-          {isPlayer && " For a character you play, only conditions of the body can be given: the app does not decide how you feel."}
+          A tag is a rule of behaviour, not a mood. The narrator is told what {person.name} must do and cannot do, never the
+          name of the tag or the reason for it.
+          {isPlayer && " For a character you play, only what is of the body can be given: the app does not decide how you feel."}
         </p>
         <ToldPick
-          label="Condition"
+          label={book ? "Tag or condition" : "Tag"}
           options={[
             ...ranks.flatMap((rank) => cards.filter((c) => c.rank === rank).map((c) => ({ id: c.name, name: c.name, about: cardWords(c), under: RANK_LABEL[rank] }))),
             ...bookCards.map((c) => ({
               id: `${BOOK}${c.name}`,
               name: c.name,
               about: `${cardWords(c)} On rolls: ${effectWords(c.name.toLowerCase()) || "nothing, in this way of playing. The narrator is still told what they cannot do."}${c.name === "Exhaustion" && book?.mode === "full" ? ` ${tiredSpeed()}` : ""}`,
-              under: "From the rule book",
+              under: "Conditions, from the rule book",
             })),
             { id: OWN, name: OWN, about: "One you write yourself, in the boxes that come up under this list.", under: "None of these" },
           ]}
