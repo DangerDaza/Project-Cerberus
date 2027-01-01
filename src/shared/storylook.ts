@@ -8,6 +8,9 @@
 export const CHAT_LOOKS = ["rows", "cards", "words"] as const;
 export type ChatLook = (typeof CHAT_LOOKS)[number];
 
+/** What the page calls each of them. */
+export const CHAT_LOOK_NAMES: Record<ChatLook, string> = { rows: "Doom Scroll, in rows", cards: "Doom Scroll, in cards", words: "Only the words" };
+
 export interface StoryLook {
   chat: ChatLook;
   /** Whether the Doom Scroll shows who is in the scene: a column beside the story, or a row of faces over the box on a narrow screen. */
