@@ -7484,7 +7484,8 @@ them takes a press.
 
 Asked for by the owner on 2026-12-30: an AI inside the app that can build
 things in it. The name is the owner's, for now. How she works is my choice. So
-far she makes, changes and deletes lorebooks and their entries.
+far she makes, changes and deletes lorebooks and their entries, people and
+places.
 
 **Si1. She suggests, and the app does.** 2027-01-01. Her answer is a list of
 changes from a fixed set. The app checks each and shows it as a card, and it
@@ -7516,6 +7517,24 @@ again.
 **Si7. She never acts by herself.** 2027-01-01. No request is made until the
 player writes to her, so there is no switch to turn her off. She is the
 narrator's AI unless another is chosen, and counted in "Spent so far".
+
+**Si8. A person, by their written lines only.** 2027-01-01. Name, looks, talk,
+wants and the rest of what the form asks. Private notes, picture, colour,
+phases, what they hide and their rule book sheet are not among her lines, so
+she can't write over them, and Undo leaves them alone. Writing phases by hand
+would take the place of a sealed set.
+
+**Si9. No second of anyone.** 2027-01-01. A new person or place with a name the
+world has is refused. One with a near name ("Mara", "Mara Venn") is shown with
+a line that says so, because two people can share a name.
+
+**Si10. Undo deletes, and never wipes, someone she made.** 2027-01-01. A story
+may have met them since. They go where the People page puts the deleted. Who is
+played in a story stays. Keeping the card again brings the same one back.
+
+**Si11. She can read the end of a story.** 2027-01-01. The last 24,000 letters
+of one the player can open, when she asks for it, so that someone from it can
+be written down as they were shown.
 
 ## Assumed, not yet confirmed by the owner
 

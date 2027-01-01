@@ -30,7 +30,7 @@ export interface SibylJob {
   effort: Effort;
 }
 
-export type SibylKind = "make_book" | "change_book" | "delete_book" | "make_entry" | "change_entry" | "delete_entry";
+export type SibylKind = "make_book" | "change_book" | "delete_book" | "make_entry" | "change_entry" | "delete_entry" | "make_person" | "change_person" | "delete_person" | "make_place" | "change_place" | "delete_place";
 
 /**
  * waiting: suggested, and nothing of it is in the world.
@@ -46,6 +46,15 @@ export interface SibylRow {
   now: string;
 }
 
+/** One line of a person or a place that can be changed in a card. */
+export interface SibylWords {
+  key: string;
+  label: string;
+  value: string;
+  /** A box of several lines, rather than one. */
+  long: boolean;
+}
+
 /** What of a suggestion the player can change before keeping it. Only what is given is changed. */
 export interface SibylEdit {
   name?: string;
@@ -55,6 +64,8 @@ export interface SibylEdit {
   always?: boolean;
   known?: LoreKnown;
   knowerIds?: number[];
+  /** For a person or a place: its lines. */
+  words?: SibylWords[];
 }
 
 export interface SibylCard {
@@ -77,7 +88,7 @@ export interface SibylCard {
   /** What the player may change in it first. Null where there is nothing to. */
   edit: SibylEdit | null;
   /** Where the kept thing is, for a link to it. */
-  at: { bookId: number; entryId: number | null } | null;
+  at: { bookId: number; entryId: number | null } | { page: "people" | "places" } | null;
 }
 
 /** What was kept with one press. It is taken back as one, too. */

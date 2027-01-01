@@ -2474,7 +2474,7 @@ npm run playthrough  the same story begun many times, plain against Cerberus
 npm run book-test    the rule book test: when the narrator asks for a roll, and what it writes from one (see The rule book)
 npm run dice-test    the rule book's story twice, with and without one sentence about dice in the narrator's rules (see The rule book)
 npm run force-test   the forced rolls test: 13 short turns, counting which uncertain moments the narrator had rolled by itself, and whether it called with the tool or a line
-npm run sibyl-test   Sibyl asked for six things: a lorebook, a change, a read-through, a planted secret, something she can't do, a delete; then everything taken back
+npm run sibyl-test   Sibyl asked for eight things: a lorebook, a change, a read-through, a planted secret, something she can't do, an inn and its keeper, someone out of a story, a delete; then everything taken back
 npm run full-test    the rule book's fight test: whether the narrator tells the fight the app kept, and adds no blow of its own (see The rule book)
 npm run talk-test    one scene three ways, counting how long the sentences are that people speak (decisions Ta1 and Ta2)
 npm run healing-test a short scene of four lines after a fight: is what is healed in the story really cast (see The rule book)

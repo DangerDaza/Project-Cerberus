@@ -487,10 +487,10 @@ export const GUIDE: GuideGroup[] = [
         line: "Ask for something to be made, see it first, and keep what you like.",
         needs: "lorebooks",
         body: [
-          { p: "Sibyl makes things in a world for you. Tell her what you want in your own words: a [[lorebooks|lorebook]] about a guild, one more entry, a rewrite of a dull one, or a read through everything to find where two entries disagree." },
+          { p: "Sibyl makes things in a world for you. Tell her what you want in your own words: a [[lorebooks|lorebook]] about a guild, a rewrite of a dull entry, a read through everything to find where two entries disagree, a harbour town's worth of people and places, or someone out of a story you played." },
           { p: "What she suggests comes as cards, each with its whole text. Nothing is in your world until you press *Keep*. Before that you can *Change* a card by hand, *Pass over* it, or write back to her and ask for it differently. A change to something you already have shows how it reads before and after, and something to be deleted is never part of *Keep all*." },
-          { p: "*Undo* takes back what you kept in one go, and brings back what was deleted. If you changed it yourself since, you are asked first." },
-          { p: "She can look up what your own pages show you, and nothing the world keeps from you. Your private notes are not sent to her. She is asked only when you write to her, and she has no part in the story." },
+          { p: "*Undo* takes back what you kept in one go, and brings back what was deleted. A person or place she made goes to the deleted ones on its page, since a story may have met them by then. If you changed it yourself since, you are asked first." },
+          { p: "She can look up what your own pages show you, and nothing the world keeps from you. Your private notes are not sent to her, and she can't touch anyone's picture, phases, secrets or sheet. She is asked only when you write to her, and she has no part in the story." },
           { where: "A world's *Sibyl* page, or *Have Sibyl write some* on its *Lorebooks* page. Which AI she is: *Settings*, *Sibyl*." },
           { young: STAND_IN },
         ],

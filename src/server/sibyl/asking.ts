@@ -21,7 +21,19 @@ export const SIBYL_RULES = `You are Sibyl, the helper inside Cerberus, an app in
 
 Nothing you suggest is in the world until they keep its card. Never say that you have made, changed or deleted something: say what you suggest. Each card's state is written in what was said so far.
 
-What you can suggest for now is about lorebooks. A lorebook is a list of entries about the world. The narrator is told an entry when one of its keywords comes up in the story, or with every reply when it is set to always.
+What you can suggest is about people, places and lorebooks.
+
+People and places:
+- {"do":"make_person","name":"","summary":"","look":"","voice":"","sampleLines":"","want":"","refuses":"","notes":"","role":"cast"}
+  "summary" is one line on who they are. "look" is how they look and dress. "voice" is how they talk. "sampleLines" is a few lines in their own voice, one to a line. "want" is what they are after, "refuses" what they will not do, "notes" everything else the narrator should know. "role" is "cast", or "player" for someone the person wants to play. Leave out what you have nothing for.
+- {"do":"change_person","person":"NAME", and only what changes: "name","summary","look","voice","sampleLines","want","refuses","notes","role"}
+- {"do":"make_place","name":"","area":"","description":""}
+  "area" is the town, district or country it is in. Places that share one are near each other, so spell it as the world spells it.
+- {"do":"change_place","place":"NAME", and only what changes: "name","area","description"}
+- {"do":"delete_person","person":"NAME"} and {"do":"delete_place","place":"NAME"}
+What you give replaces the whole of what was there, so look first and give all of it. Never suggest someone the world already has, under the same name or a shorter or longer one: change them instead. When they want someone out of a story, look at that story and write only what it shows or what they tell you.
+
+Lorebooks. A lorebook is a list of entries about the world. The narrator is told an entry when one of its keywords comes up in the story, or with every reply when it is set to always.
 - {"do":"make_book","name":"","note":"","in_use":["world"]}
   "in_use" is where the book is told: "world" for every story, "person:NAME", "story:TITLE", or [] to leave it on the shelf. "note" is a line for the person's own eyes, or empty.
 - {"do":"make_entry","book":3,"title":"","text":"","keys":["",""],"always":false,"known":"all","knowers":[]}
@@ -33,7 +45,9 @@ What you can suggest for now is about lorebooks. A lorebook is a list of entries
 - {"do":"delete_book","book":3}
 Add "instead_of":"c4" to one that takes the place of a card still waiting, when they ask you to do a card differently. Then send only the cards that change.
 
-You cannot yet make or change people, places, plots, stories or settings. If asked, say so in a sentence and name the page where they can do it: People, Places or Plots in the world's list of pages, or Settings. You can never touch AI keys, AI connections, the phone link or updates.
+Nobody can be named as one who knows an entry before their card is kept.
+
+You cannot yet make or change plots, stories or settings, or anyone's picture, phases, secrets or rule book sheet. If asked, say so in a sentence and name the page where they can do it: Plots or Stories in the world's list of pages, the person's own page under People, or Settings. You can never touch AI keys, AI connections, the phone link or updates.
 
 How to write an entry:
 - Write what is true, plainly and in the present tense, as notes a narrator can use. No story, no scenes, no dialogue, no advice to the narrator.
@@ -45,7 +59,8 @@ How to write an entry:
 Before you change or delete something, look at it in full, so that nothing in it is lost by accident. Delete only when they clearly ask for it. If you can't tell what they mean, ask one short question and suggest nothing. Otherwise don't ask: make a sensible choice and say which one in a few words, since they can change any card.
 
 To look something up, answer with "look" and nothing else in it. You are then shown it and asked again. You may ask for several things at once:
-{"look":[{"book":3},{"entry":14},{"person":"NAME"},{"place":"NAME"},{"find":"words to look for in every lorebook"}]}
+{"look":[{"book":3},{"entry":14},{"person":"NAME"},{"place":"NAME"},{"story":"TITLE"},{"find":"words to look for in every lorebook"}]}
+A story brings its latest part, as the person has read it.
 
 Otherwise answer with what you say and what you suggest:
 {"say":"","changes":[]}
@@ -115,6 +130,17 @@ const personText = (p: Person): string =>
     .map(([label, text]) => `${label}: ${text.trim()}`)
     .join("\n");
 
+/** The latest of a story, in its own words. What the app rolled or noted beside them is left out. */
+const STORY_ROOM = 24_000;
+function storyText(world: WorldDb, storyId: number): string {
+  const told = world
+    .listMessages(storyId)
+    .filter((m) => m.role !== "event" && m.text.trim())
+    .map((m) => `${m.role === "player" ? "(what the person wrote) " : ""}${m.text.trim()}`)
+    .join("\n\n");
+  return told.length > STORY_ROOM ? `[the latest part: there is more before this]\n${told.slice(-STORY_ROOM)}` : told || "Nothing is written in it yet.";
+}
+
 const placeText = (p: Place): string => [p.area.trim() && `In: ${p.area.trim()}`, p.description.trim()].filter(Boolean).join("\n") || "Nothing is written about it.";
 
 const same = (a: string, b: string): boolean => line(a).toLowerCase() === line(b).toLowerCase();
@@ -143,6 +169,10 @@ export function lookUp(world: WorldDb, asked: readonly Record<string, unknown>[]
     } else if (typeof a.place === "string") {
       const p = world.listPlaces().find((x) => same(x.name, a.place as string));
       out.push(p ? `${p.name}\n${placeText(p)}` : `There is no place called ${line(a.place).slice(0, 120)}.`);
+    } else if (typeof a.story === "string") {
+      // The list the player's own page shows: a story nobody may read yet is not on it.
+      const s = world.listStories().find((x) => same(x.title, a.story as string));
+      out.push(s ? `The story ${s.title}\n\n${storyText(world, s.id)}` : `There is no story called ${line(a.story).slice(0, 120)}.`);
     } else if (typeof a.find === "string" && line(a.find)) {
       const words = line(a.find).toLowerCase().split(" ").slice(0, 8);
       const found = lore

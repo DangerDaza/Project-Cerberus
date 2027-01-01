@@ -11,6 +11,7 @@ import type { AppState, DeletedWorld, WorldDetail } from "../shared/types.ts";
 import type { WorldDb } from "./db/worlddb.ts";
 import { BackupError, type Worlds } from "./db/worlds.ts";
 import { UserError, type Play } from "./play.ts";
+import { whyNotDeleted } from "./deletable.ts";
 
 type LastPlayed = AppState["lastPlayed"];
 
@@ -89,14 +90,8 @@ export function deletingRoutes(hono: Hono, d: DeletingDeps): void {
     const w = d.world(c);
     const person = w.getPerson(d.id(c, "id"));
     if (!person) throw new UserError("That person doesn't exist.", 404);
-    const played = w.storiesPlayedBy(person.id).filter((s) => !s.deleted);
-    const yours = played.find((s) => !s.sealed);
-    if (yours) {
-      throw new UserError(`${person.name} is who you play in "${yours.title}". A story can't lose the one you play: delete that story first, or keep ${person.name}.`, 409);
-    }
-    if (played.length > 0) {
-      throw new UserError(`${person.name} is who Cerberus plays in the story it keeps beside yours, so ${person.name} can't be deleted.`, 409);
-    }
+    const why = whyNotDeleted(w, person.id);
+    if (why) throw new UserError(why, 409);
     w.setDeleted("people", person.id, true);
     return c.json(d.fullWorld(w));
   });

@@ -35,6 +35,7 @@ const drafts = new Map<string, string>();
 const ASKS = [
   "Make a lorebook for a thieves' guild: its ranks, its rules, and who it answers to.",
   "Read through my lorebooks and tell me where two entries disagree.",
+  "Add the innkeeper from my last story to People, as the story shows them.",
   "Write an entry on the winter festival, and let only the older people know how it began.",
 ];
 
@@ -45,10 +46,16 @@ const WHAT: Record<SibylCard["kind"], string> = {
   make_entry: "New entry",
   change_entry: "Change to an entry",
   delete_entry: "Delete an entry",
+  make_person: "New person",
+  change_person: "Change to a person",
+  delete_person: "Delete a person",
+  make_place: "New place",
+  change_place: "Change to a place",
+  delete_place: "Delete a place",
 };
 
 const canKeep = (c: SibylCard): boolean => (c.state === "waiting" || c.state === "undone") && !c.stuck;
-const deletes = (c: SibylCard): boolean => c.kind === "delete_book" || c.kind === "delete_entry";
+const deletes = (c: SibylCard): boolean => c.kind.startsWith("delete");
 
 export function Sibyl({ worldId, onKept }: { worldId: string; onKept: () => void }) {
   const settings = useSettingsHref();
@@ -208,7 +215,7 @@ export function Sibyl({ worldId, onKept }: { worldId: string; onKept: () => void
 
       {talks.length === 0 && (
         <div className="section">
-          <p className="muted">She can write lorebooks for this world, add to them, change them and read through them. You see everything before it is saved, and you can take it back after. Things to ask:</p>
+          <p className="muted">She can make people, places and lorebooks for this world, change them and read through them. You see everything before it is saved, and you can take it back after. Things to ask:</p>
           <div className="sibyl-asks">
             {ASKS.map((a) => (
               <Button key={a} onClick={() => write(a)}>
@@ -479,7 +486,7 @@ function Card({
                 Bring it back
               </Button>
             )}
-            {card.at && <a href={href.lore(worldId, card.at.bookId, card.at.entryId ?? undefined)}>Open it</a>}
+            {card.at && <a href={"page" in card.at ? href.world(worldId, card.at.page) : href.lore(worldId, card.at.bookId, card.at.entryId ?? undefined)}>{"page" in card.at ? (card.at.page === "people" ? "See People" : "See Places") : "Open it"}</a>}
           </div>
         </>
       )}
@@ -510,6 +517,15 @@ function EditCard({ card, people, working, onSave, onClose }: { card: SibylCard;
         void onSave({ ...edit, ...(first.keys ? { keys: keys === (first.keys ?? []).join(", ") ? first.keys : (keys.match(/\s*\/(?:\\.|[^/\\])+\/[a-z]*\s*|[^,]+/g) ?? []).map((k) => k.trim()).filter(Boolean) } : {}) });
       }}
     >
+      {edit.words?.map((w, i) => (
+        <Field key={w.key} label={w.label}>
+          {w.long ? (
+            <textarea rows={4} value={w.value} onChange={(e) => set({ words: edit.words!.with(i, { ...w, value: e.target.value }) })} />
+          ) : (
+            <input type="text" value={w.value} onChange={(e) => set({ words: edit.words!.with(i, { ...w, value: e.target.value }) })} />
+          )}
+        </Field>
+      ))}
       {edit.name !== undefined && (
         <Field label="Name">
           <input type="text" value={edit.name} onChange={(e) => set({ name: e.target.value })} />

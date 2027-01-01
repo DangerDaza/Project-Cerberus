@@ -14,9 +14,10 @@ import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { entryName } from "../../shared/lore.ts";
 import type { SibylClash } from "../../shared/sibyl.ts";
 import { loreOf } from "../lore/loredb.ts";
+import { bringBackFolk, copyFolk, folkMark, folkWords, isDeletedFolk, keptFromDeleting, writeFolk, type FolkCopy, type FolkKind } from "./folk.ts";
 
 type Row = Record<string, Value>;
-type Label = "LoreBook" | "LoreEntry";
+type Label = "LoreBook" | "LoreEntry" | "Person" | "Place";
 
 interface EntryCopy {
   row: Row;
@@ -33,7 +34,11 @@ interface BookCopy {
 export interface Copies {
   books: Record<string, BookCopy | null>;
   entries: Record<string, EntryCopy | null>;
+  /** Left out in a lot from before she made any. */
+  person?: Record<string, FolkCopy | null>;
+  place?: Record<string, FolkCopy | null>;
 }
+const FOLK = ["person", "place"] as const satisfies readonly FolkKind[];
 
 /** When a thing was made: with its number, what tells it from another that was given the same number later. */
 export function bornOf(world: WorldDb, label: Label, id: number): string | undefined {
@@ -55,8 +60,9 @@ function copyBook(world: WorldDb, id: number): BookCopy | null {
   return { row, stories: linked("FOR_STORY", "Story"), people: linked("FOR_PERSON", "Person") };
 }
 
-export function copiesOf(world: WorldDb, ids: { books: Iterable<number>; entries: Iterable<number> }): Copies {
-  const out: Copies = { books: {}, entries: {} };
+export function copiesOf(world: WorldDb, ids: { books: Iterable<number>; entries: Iterable<number>; person: Iterable<number>; place: Iterable<number> }): Copies {
+  const out: Copies = { books: {}, entries: {}, person: {}, place: {} };
+  for (const kind of FOLK) for (const id of ids[kind]) out[kind]![id] = copyFolk(world, kind, id);
   for (const id of ids.books) out.books[id] = copyBook(world, id);
   for (const id of ids.entries) out.entries[id] = copyEntry(world, id);
   return out;
@@ -101,6 +107,17 @@ export function clashesOf(world: WorldDb, before: Copies, after: Copies): SibylC
     if (!was || !now || !isSame(was, now) || bookMark(was) === bookMark(now)) continue;
     const back = before.books[id] ?? null;
     out.push({ title: String(now.row.name), now: bookWords(now), back: back ? bookWords(back) : "It would be gone." });
+  }
+  for (const kind of FOLK) {
+    for (const [id, was] of Object.entries(after[kind] ?? {})) {
+      const now = copyFolk(world, kind, Number(id));
+      // One that is deleted has nothing of the player's to lose: it can be put back from its page with all of it.
+      if (!was || !now || now.born !== was.born || now.deleted || folkMark(was) === folkMark(now)) continue;
+      const back = before[kind]?.[id] ?? null;
+      // Already as taking it back would make it: put back by hand, say.
+      if (back && folkMark(back) === folkMark(now)) continue;
+      out.push({ title: now.part.name ?? "", now: folkWords(kind, now), back: back ? folkWords(kind, back) : "It would be deleted." });
+    }
   }
   return out;
 }
@@ -198,6 +215,33 @@ export function takeBack(world: WorldDb, before: Copies, after: Copies, leaveCha
       for (const t of back.told) putIn(world, "LoreTold", { ...t, entry_id: at });
       for (const s of back.since) putIn(world, "LoreSince", { ...s, entry_id: at });
     }
+    for (const kind of FOLK) for (const [key, was] of Object.entries(after[kind] ?? {})) backFolk(world, kind, Number(key), before[kind]?.[key] ?? null, was, leaveChanged, left);
   });
   return { left, moved };
+}
+
+/**
+ * One person or place as they were. Someone who was made is deleted the way
+ * the People page deletes, and never wiped: a story may have met them by now.
+ */
+function backFolk(world: WorldDb, kind: FolkKind, id: number, back: FolkCopy | null, was: FolkCopy | null, leaveChanged: boolean, left: string[]): void {
+  const now = copyFolk(world, kind, id);
+  if (!now || !was || now.born !== was.born) return;
+  const name = now.part.name ?? "";
+  if (now.deleted && !was.deleted) {
+    if (back) left.push(`${name} was deleted since, so that was left.`);
+    return;
+  }
+  if (leaveChanged && folkMark(was) !== folkMark(now) && !(back && folkMark(back) === folkMark(now))) {
+    left.push(`${name} was left as it is now.`);
+    return;
+  }
+  if (!back) {
+    const why = keptFromDeleting(world, kind, id);
+    if (why) left.push(`${name} was left. ${why}`);
+    else world.setDeleted(kind === "person" ? "people" : "places", id, true);
+    return;
+  }
+  if (isDeletedFolk(world, kind, id)) bringBackFolk(world, kind, id);
+  writeFolk(world, kind, id, back.part);
 }

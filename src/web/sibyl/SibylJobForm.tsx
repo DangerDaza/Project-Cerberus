@@ -29,7 +29,7 @@ export function SibylJobForm() {
 
   const about = (
     <p className="muted">
-      Sibyl makes things in a world when you ask her to. For now that is lorebooks: whole books, single entries, and changes to what is there. Everything she suggests is shown to you first, nothing is
+      Sibyl makes things in a world when you ask her to. That can be people, places and lorebooks, and changes to those you have. Everything she suggests is shown to you first, nothing is
       saved until you keep it, and what you kept can be taken back. She is on each world's list of pages, and she is asked only when you write to her.
     </p>
   );

@@ -21,7 +21,8 @@ import { UserError } from "../errors.ts";
 import type { Lore } from "../lore/lore.ts";
 import { loreOf } from "../lore/loredb.ts";
 import { buildSibylPrompt, lookUp, readSibyl, worldText } from "./asking.ts";
-import { cardsFrom, editCard, inKeepingOrder, keepCard, namesNow, open, tellCard, viewCard, type StoredCard } from "./changes.ts";
+import { cardsFrom, editCard, folkOf, inKeepingOrder, keepCard, namesNow, open, tellCard, viewCard, type StoredCard } from "./changes.ts";
+import { findFolk } from "./folk.ts";
 import { clashesOf, copiesOf, entriesOf, takeBack, type Copies } from "./takeback.ts";
 
 interface StoredTurn {
@@ -261,12 +262,15 @@ export class Sibyl {
     world.db.transaction(() => {
       const books = new Set<number>();
       const entries = new Set<number>();
+      const folk = { person: new Set<number>(), place: new Set<number>() };
       for (const c of order) {
         if (c.kind === "change_book" || c.kind === "delete_book") books.add(c.book!.id);
         if (c.kind === "delete_book") for (const id of entriesOf(world, c.book!.id)) entries.add(id);
         if (c.kind === "change_entry" || c.kind === "delete_entry") entries.add(c.entry!.id);
+        const kind = folkOf(c.kind);
+        if (kind && !c.kind.startsWith("make")) folk[kind].add(c.folk!.id);
       }
-      const before = copiesOf(world, { books, entries });
+      const before = copiesOf(world, { books, entries, ...folk });
       for (const c of order) keepCard(world, c, cards, raw.find((r) => r.id === c.id)?.stamp, now);
       for (const c of order) {
         if (c.kind === "make_book") {
@@ -277,8 +281,13 @@ export class Sibyl {
           entries.add(c.entry!.id);
           before.entries[c.entry!.id] = null;
         }
+        const kind = folkOf(c.kind);
+        if (kind && c.kind.startsWith("make")) {
+          folk[kind].add(c.folk!.id);
+          before[kind]![c.folk!.id] = null;
+        }
       }
-      lots.push({ id: (lots.at(-1)?.id ?? 0) + 1, cards: order.map((c) => c.id), undone: false, before, after: copiesOf(world, { books, entries }) });
+      lots.push({ id: (lots.at(-1)?.id ?? 0) + 1, cards: order.map((c) => c.id), undone: false, before, after: copiesOf(world, { books, entries, ...folk }) });
       // The oldest copies go once there are many, and what they were of can no longer be taken back.
       for (const l of lots.slice(0, -SIBYL_LIMITS.lots)) l.before = l.after = null;
       this.save(world, talk);
@@ -314,7 +323,7 @@ export class Sibyl {
       }
       // What was left in the world is still kept.
       const lore = loreOf(world);
-      for (const c of allCards(talk)) if (lot.cards.includes(c.id) && ((c.kind === "make_book" && c.book && lore.getBook(c.book.id)) || (c.kind === "make_entry" && c.entry && lore.getEntry(c.entry.id)))) c.state = "kept";
+      for (const c of allCards(talk)) if (lot.cards.includes(c.id) && ((folkOf(c.kind) && c.kind.startsWith("make") && c.folk && findFolk(world, folkOf(c.kind)!, c.folk.id)) || (c.kind === "make_book" && c.book && lore.getBook(c.book.id)) || (c.kind === "make_entry" && c.entry && lore.getEntry(c.entry.id)))) c.state = "kept";
       this.save(world, talk);
       world.setMeta(LOTS, JSON.stringify(lots));
     });

@@ -303,3 +303,112 @@ it("keeps her AI apart from the narrator's, and goes back to it when her connect
   t.app.deleteConnection(own.id);
   expect(t.app.getSibyl().connectionId).toBeNull();
 });
+
+describe("people and places", () => {
+  const people = (): string => JSON.stringify([t.world.listPeople(), t.world.listPlaces()]);
+
+  it("makes someone and somewhere when they are kept, and takes them back the way the pages delete", async () => {
+    const start = people();
+    const cards = await suggests([
+      { do: "make_person", name: "Tilda Brack", summary: "Keeps the inn.", look: "Tall.", want: "A quiet year.", privateNotes: "planted", picture: "x" },
+      { do: "make_place", name: "The Long Table", area: "Dockside", description: "An inn." },
+    ]);
+    expect(cards.map((c) => c.title)).toEqual(["Tilda Brack", "The Long Table"]);
+    expect(people()).toBe(start);
+    await keep(...cards);
+    const made = t.world.listPeople().find((p) => p.name === "Tilda Brack")!;
+    expect(made).toMatchObject({ role: "cast", summary: "Keeps the inn.", want: "A quiet year.", privateNotes: "", picture: "" });
+    expect(t.world.listPlaces().find((p) => p.name === "The Long Table")).toMatchObject({ area: "Dockside", description: "An inn." });
+    expect((await undo(lot())).json.left).toEqual([]);
+    expect(people()).toBe(start);
+    expect(t.world.listDeleted().people.map((p) => p.name)).toContain("Tilda Brack");
+    // Kept again, it is the same one and not a second.
+    await keep(...last().cards);
+    expect(t.world.listPeople().filter((p) => p.name === "Tilda Brack").map((p) => p.id)).toEqual([made.id]);
+    expect(t.world.listDeleted().people).toEqual([]);
+  });
+
+  it("suggests nobody the world has, and says so when a name is close to one", async () => {
+    const cards = await suggests([
+      { do: "make_person", name: "  sarah " },
+      { do: "make_person", name: "Calloway" },
+      { do: "make_person", name: "New One" },
+      { do: "make_person", name: "New One" },
+      { do: "make_person", name: "Br[a]d" },
+      { do: "make_person" },
+    ]);
+    expect(cards.map((c) => c.title)).toEqual(["Calloway", "New One"]);
+    expect(cards[0]!.note).toContain("already has Sam Calloway");
+    expect(last().refused.join(" ")).toMatch(/Sarah is already in this world.*New One is already among the cards.*square brackets.*needs a name/);
+  });
+
+  it("changes only the lines she was asked to, and puts those back and no others", async () => {
+    const id = personId(t.world, "Sarah");
+    const whole = t.world.getPerson(id)!;
+    const { id: _i, picture: _p, colour: _c, ...input } = whole;
+    t.world.updatePerson(id, { ...input, privateNotes: "MINE" });
+    const before = t.world.getPerson(id)!;
+    const [card] = await suggests([{ do: "change_person", person: "Sarah", want: "To be left alone.", privateNotes: "gone", summary: before.summary }]);
+    expect(card!.rows.map((r) => r.label)).toEqual(["What they want"]);
+    await keep(card!);
+    expect(t.world.getPerson(id)).toEqual({ ...before, want: "To be left alone." });
+    // A private note written since is the player's, is no clash, and stays.
+    t.world.updatePerson(id, { ...t.world.getPerson(id)!, privateNotes: "MINE TOO" });
+    expect((await undo(lot())).json.clashes).toEqual([]);
+    expect(t.world.getPerson(id)).toEqual({ ...before, privateNotes: "MINE TOO" });
+  });
+
+  it("asks before it takes back what was changed by hand, and refuses a card drawn before such a change", async () => {
+    const id = personId(t.world, "Sarah");
+    const was = t.world.getPerson(id)!;
+    const [card] = await suggests([{ do: "change_person", person: "Sarah", want: "Hers." }]);
+    t.world.updatePerson(id, { ...was, look: "Mine." });
+    expect((await keep(card!)).status).toBe(409);
+    expect(t.world.getPerson(id)!.want).toBe(was.want);
+    await keep(last().cards[0]!);
+    t.world.updatePerson(id, { ...t.world.getPerson(id)!, want: "Mine too." });
+    expect((await undo(lot())).json.clashes[0]).toMatchObject({ title: "Sarah" });
+    const done = (await undo(lot(), "leave")).json;
+    expect(done.left).toEqual(["Sarah was left as it is now."]);
+    expect(t.world.getPerson(id)!.want).toBe("Mine too.");
+  });
+
+  it("deletes by itself, brings back whole, and never the one who is played", async () => {
+    await startStory(t);
+    const cards = await suggests([{ do: "delete_person", person: "Sarah" }, { do: "delete_person", person: "Sam Calloway" }, { do: "make_place", name: "Elsewhere" }]);
+    expect(last().refused[0]).toContain("is who you play");
+    expect((await keep(...cards)).status).toBe(400);
+    const start = people();
+    await keep(cards[0]!);
+    expect(t.world.listPeople().some((p) => p.name === "Sarah")).toBe(false);
+    await undo(lot());
+    expect(people()).toBe(start);
+  });
+
+  it("leaves someone she made who is played in a story by now", async () => {
+    const [card] = await suggests([{ do: "make_person", name: "Ivo", role: "player" }]);
+    await keep(card!);
+    const storyId = t.play.createStory(t.world, { title: "Ivo's", playerId: personId(t.world, "Ivo"), scene: { place: "Here", storyTime: "", weather: "" }, castIds: [], opening: "" });
+    await t.play.settled(t.world, storyId);
+    expect((await undo(lot())).json.left[0]).toContain("Ivo was left");
+    expect(personId(t.world, "Ivo")).toBeGreaterThan(0);
+    expect(last().cards[0]!.state).toBe("kept");
+  });
+
+  it("lets the player change a line first, and no line that was not in the card", async () => {
+    const [card] = await suggests([{ do: "make_person", name: "Ivo", want: "Gold." }]);
+    const words = [...card!.edit!.words!.map((w) => (w.key === "want" ? { ...w, value: "Silver." } : w)), { key: "look", value: "sneaked" }, { key: "privateNotes", value: "sneaked" }];
+    expect((await call(`/cards/${card!.id}`, { words }, "PATCH")).status).toBe(200);
+    await keep(last().cards[0]!);
+    expect(t.world.getPerson(personId(t.world, "Ivo"))).toMatchObject({ want: "Silver.", look: "", privateNotes: "" });
+  });
+
+  it("is shown the latest of a story that the player can read, and no other", async () => {
+    const id = await startStory(t);
+    const title = t.world.getStory(typeof id === "number" ? id : t.world.listStories()[0]!.id)!.title;
+    expect(lookUp(t.world, [{ story: title }])).toContain(`The story ${title}`);
+    const at = t.world.listStories()[0]!.id;
+    t.world.db.set("Story", at, { sealed: 1 });
+    expect(lookUp(t.world, [{ story: title }])).toBe(`There is no story called ${title}.`);
+  });
+});

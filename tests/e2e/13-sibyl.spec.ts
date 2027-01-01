@@ -114,6 +114,24 @@ test("a delete stands apart, and a hand change since is asked about", async ({ p
   await expect.poll(async () => (await lore(request, id)).books[0]?.name).toBe("My tides");
 });
 
+test("a person is made beside the People page, changed in the card first, and shows there at once", async ({ page, request }) => {
+  const id = await world(request, "Sibyl's people");
+  await page.goto(`/#/world/${id}/people`);
+  await page.getByRole("navigation", { name: "Sibyl's people" }).getByRole("link", { name: "Sibyl", exact: true }).click();
+  await ask(page, '{"say":"Here she is.","changes":[{"do":"make_person","name":"Tilda Brack","summary":"Keeps the inn.","want":"A quiet year."},{"do":"make_place","name":"The Long Table","area":"Dockside"}]}');
+  const tilda = sibyl(page).locator('[data-card="make_person"]');
+  await tilda.getByRole("button", { name: /^Change/ }).click();
+  await tilda.getByLabel("What they want").fill("A loud year.");
+  await tilda.getByRole("button", { name: "Done" }).click();
+  await expect(tilda).toContainText("A loud year.");
+  await sibyl(page).getByRole("button", { name: "Keep all 2" }).click();
+  await expect(page.locator(".frame-main").getByText("Tilda Brack")).toBeVisible();
+  const people = (await json<{ people: { name: string; want: string }[] }>(await request.get(`/api/worlds/${id}`))).people;
+  expect(people.map((p) => [p.name, p.want])).toEqual([["Tilda Brack", "A loud year."]]);
+  await sibyl(page).getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator('[data-person-row="Tilda Brack"]')).toHaveCount(0);
+});
+
 test("her AI is chosen in Settings", async ({ page, request }) => {
   await page.goto("/#/settings/sibyl");
   const part = page.locator("#settings-sibyl");

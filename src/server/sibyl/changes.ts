@@ -12,6 +12,7 @@ import { withoutEnemies } from "../../shared/enemies.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { loreOf } from "../lore/loredb.ts";
+import { bringBackFolk, byName, deleteFolk, findFolk, folkRows, folkStamp, isDeletedFolk, isDeletedName, keptFromDeleting, label, nameTrouble, nearName, partOf, readPart, sameName, wordsOf, writeFolk, type FolkKind, type FolkPart } from "./folk.ts";
 import { bornOf } from "./takeback.ts";
 
 /** The few things of an entry she may set. Everything else about it stays as it is. */
@@ -36,11 +37,17 @@ export interface StoredCard {
   entry?: Target;
   entryPart?: EntryPart;
   bookPart?: BookPart;
+  /** The person or the place it is about. For a new one, once it was kept. */
+  folk?: Target;
+  folkPart?: FolkPart;
   /** How it read when it was kept. */
   kept?: { title: string; book: string; rows: SibylRow[] };
 }
 
 const isState = (s: SibylState): boolean => s === "waiting" || s === "undone";
+/** Whether a card is about a person or a place, and which. */
+export const folkOf = (kind: SibylKind): FolkKind | null => (kind.endsWith("_person") ? "person" : kind.endsWith("_place") ? "place" : null);
+
 /** Whether a card can still be kept. */
 export const open = (c: StoredCard): boolean => isState(c.state);
 
@@ -122,7 +129,9 @@ export function cardsFrom(world: WorldDb, raws: readonly Record<string, unknown>
     const name = line(v, LORE_LIMITS.name);
     return name ? db.listBooks().find((b) => same(b.name, name)) : undefined;
   };
-  const target = (label: "LoreBook" | "LoreEntry", id: number): Target => ({ id, born: bornOf(world, label, id) ?? "" });
+  const waitingFolk = (kind: SibylKind, name: string): StoredCard | undefined =>
+    [...cards, ...earlier].find((c) => c.kind === kind && open(c) && !replaced.includes(c.id) && sameName(c.folkPart?.name ?? "", name));
+  const target = (label: "LoreBook" | "LoreEntry" | "Person" | "Place", id: number): Target => ({ id, born: bornOf(world, label, id) ?? "" });
 
   for (const raw of inOrder) {
     const old = typeof raw.instead_of === "string" ? earlier.find((c) => c.id === raw.instead_of && open(c)) : undefined;
@@ -205,6 +214,54 @@ export function cardsFrom(world: WorldDb, raws: readonly Record<string, unknown>
         }
         break;
       }
+      case "make_person":
+      case "make_place": {
+        const kind = folkOf(raw.do)!;
+        const part = readPart(kind, raw);
+        const name = part.name ?? "";
+        const twin = name ? byName(world, kind, name) : undefined;
+        const waits = name ? waitingFolk(raw.do, name) : undefined;
+        if (nameTrouble(kind, name)) refuse(nameTrouble(kind, name));
+        else if (twin) refuse(`${twin.name} is already in this world, so no second one was suggested.`);
+        else if (waits && waits !== old) refuse(`${name} is already among the cards.`);
+        else {
+          const near = nearName(world, kind, name);
+          card = {
+            ...base,
+            id: nextId(),
+            kind: raw.do,
+            folkPart: part,
+            note: near ? `This world already has ${near}. If that is the same ${kind}, pass this over.` : isDeletedName(world, kind, name) ? `You deleted ${name} before. That one can be put back from the ${kind === "person" ? "People" : "Places"} page.` : "",
+          };
+        }
+        break;
+      }
+      case "change_person":
+      case "change_place":
+      case "delete_person":
+      case "delete_place": {
+        const kind = folkOf(raw.do)!;
+        const called = line(raw[kind], 120);
+        const found = byName(world, kind, called);
+        if (!found) {
+          refuse(kind === "person" ? `There is nobody called ${called || "that"} in this world.` : `There is no place called ${called || "that"} in this world.`);
+          break;
+        }
+        if (raw.do.startsWith("delete")) {
+          const why = keptFromDeleting(world, kind, found.id);
+          if (why) refuse(why);
+          else card = { ...base, id: nextId(), kind: raw.do, folk: target(label(kind), found.id) };
+          break;
+        }
+        const now = partOf(kind, found);
+        const part = Object.fromEntries(Object.entries(readPart(kind, raw)).filter(([k, v]) => v !== now[k]));
+        const other = part.name ? byName(world, kind, part.name) : undefined;
+        if (part.name !== undefined && nameTrouble(kind, part.name)) refuse(nameTrouble(kind, part.name));
+        else if (other && other.id !== found.id) refuse(`${found.name} can't be called ${other.name}: this world has one of that name.`);
+        else if (Object.keys(part).length === 0) refuse(`${found.name} is already as suggested.`);
+        else card = { ...base, id: nextId(), kind: raw.do, folk: target(label(kind), found.id), folkPart: part };
+        break;
+      }
       default:
         refuse(`Sibyl tried something she can't do here${line(raw.do, 60) ? ` ("${line(raw.do, 60)}")` : ""}.`);
     }
@@ -271,6 +328,8 @@ const stampOf = (card: StoredCard, book: LoreBook | undefined, entry: LoreEntry 
 
 /** A card as the screen draws it, with the world as it is now while it waits, and as it was kept after. */
 export function viewCard(world: WorldDb, card: StoredCard, all: readonly StoredCard[], now: Now): SibylCard {
+  const folk = folkOf(card.kind);
+  if (folk) return viewFolk(world, card, folk);
   const db = loreOf(world);
   const entry = foundEntry(world, card.entry);
   const bookCard = card.bookCard ? all.find((c) => c.id === card.bookCard) : undefined;
@@ -335,6 +394,41 @@ export function viewCard(world: WorldDb, card: StoredCard, all: readonly StoredC
   return out;
 }
 
+/** The same for a person or a place. */
+function viewFolk(world: WorldDb, card: StoredCard, kind: FolkKind): SibylCard {
+  const out: SibylCard = { id: card.id, kind: card.kind, state: card.state, title: "", book: "", rows: [], note: card.note, stuck: "", needs: null, stamp: "", edit: null, at: null };
+  const found = card.folk && bornOf(world, label(kind), card.folk.id) === card.folk.born ? findFolk(world, kind, card.folk.id) : undefined;
+  if (!open(card) && card.kept) {
+    Object.assign(out, card.kept);
+    if (card.state === "kept" && found) out.at = { page: kind === "person" ? "people" : "places" };
+    return out;
+  }
+  const part = card.folkPart ?? {};
+  if (card.kind.startsWith("make")) {
+    out.title = part.name ?? "";
+    out.rows = folkRows(kind, part, null);
+    out.edit = { words: wordsOf(kind, part) };
+    if (byName(world, kind, out.title)) out.stuck = `This world has ${kind === "person" ? "someone" : "a place"} called ${out.title} now.`;
+    return out;
+  }
+  out.title = found?.name ?? (kind === "person" ? "Someone" : "A place");
+  if (!found) {
+    out.stuck = GONE;
+    return out;
+  }
+  out.stamp = folkStamp(kind, found);
+  if (card.kind.startsWith("change")) {
+    out.rows = folkRows(kind, part, found);
+    out.edit = { words: wordsOf(kind, part) };
+    const other = part.name ? byName(world, kind, part.name) : undefined;
+    if (other && other.id !== found.id) out.stuck = `This world has one called ${other.name} now.`;
+  } else {
+    out.rows = folkRows(kind, partOf(kind, found), null);
+    out.stuck = keptFromDeleting(world, kind, found.id);
+  }
+  return out;
+}
+
 function editOf(p: EntryPart): SibylEdit {
   return {
     ...(p.title !== undefined ? { title: p.title } : {}),
@@ -354,6 +448,14 @@ export function editCard(card: StoredCard, raw: unknown): void {
     if (!name) throw new UserError("A lorebook needs a name.");
     card.bookPart = { ...card.bookPart, name };
   }
+  const folk = folkOf(card.kind);
+  if (folk && card.folkPart && Array.isArray(r.words)) {
+    const part = card.folkPart;
+    const typed = Object.fromEntries(r.words.filter((w): w is { key: string; value: string } => typeof w === "object" && w !== null && typeof w.key === "string" && typeof w.value === "string").map((w) => [w.key, w.value]));
+    const clean = readPart(folk, typed);
+    if (clean.name !== undefined && part.name !== undefined && nameTrouble(folk, clean.name)) throw new UserError(nameTrouble(folk, clean.name));
+    card.folkPart = { ...part, ...Object.fromEntries(Object.entries(clean).filter(([k]) => part[k] !== undefined && k !== "role")) };
+  }
   if (card.entryPart) {
     const part = card.entryPart;
     const clean = cleanFields({ title: r.title, content: r.text, keys: r.keys, always: r.always, known: r.known, knowerIds: r.knowerIds }, { ...blankFields(), ...part });
@@ -371,7 +473,7 @@ export function editCard(card: StoredCard, raw: unknown): void {
 
 // ---- keeping ----------------------------------------------------------------------------------
 
-export const isDelete = (c: StoredCard): boolean => c.kind === "delete_book" || c.kind === "delete_entry";
+export const isDelete = (c: StoredCard): boolean => c.kind.startsWith("delete");
 
 /**
  * What the player picked, in the order it has to go in: a new book before its
@@ -428,6 +530,24 @@ export function keepCard(world: WorldDb, card: StoredCard, all: readonly StoredC
     case "delete_book":
       db.deleteBook(card.book!.id);
       break;
+    case "make_person":
+    case "make_place": {
+      const kind = folkOf(card.kind)!;
+      // Kept once more after it was taken back: the same one comes off the deleted list, rather than a second one being made.
+      const before = card.folk && bornOf(world, label(kind), card.folk.id) === card.folk.born && isDeletedFolk(world, kind, card.folk.id) ? card.folk.id : null;
+      if (before !== null) bringBackFolk(world, kind, before);
+      const id = writeFolk(world, kind, before, card.folkPart ?? {});
+      card.folk = { id, born: bornOf(world, label(kind), id) ?? "" };
+      break;
+    }
+    case "change_person":
+    case "change_place":
+      writeFolk(world, folkOf(card.kind)!, card.folk!.id, card.folkPart ?? {});
+      break;
+    case "delete_person":
+    case "delete_place":
+      deleteFolk(world, folkOf(card.kind)!, card.folk!.id);
+      break;
   }
   card.state = "kept";
   card.kept = kept;
@@ -437,7 +557,7 @@ export function keepCard(world: WorldDb, card: StoredCard, all: readonly StoredC
 
 /** A card as she is told of it: in full while it waits, by name once it is settled. */
 export function tellCard(card: SibylCard): string {
-  const what: Record<SibylKind, string> = { make_book: "new book", change_book: "change to the book", delete_book: "deleting the book", make_entry: "new entry", change_entry: "change to the entry", delete_entry: "deleting the entry" };
+  const what: Record<SibylKind, string> = { make_book: "new book", change_book: "change to the book", delete_book: "deleting the book", make_entry: "new entry", change_entry: "change to the entry", delete_entry: "deleting the entry", make_person: "new person", change_person: "change to the person", delete_person: "deleting the person", make_place: "new place", change_place: "change to the place", delete_place: "deleting the place" };
   const state: Record<SibylState, string> = { waiting: "waiting, not in the world", kept: "kept, it is in the world now", undone: "kept and then taken back, not in the world", passed: "they passed it over", replaced: "written anew later" };
   const head = `[card ${card.id}: ${what[card.kind]} ${card.title}${card.book ? ` in ${card.book}` : ""}; ${state[card.state]}]`;
   return card.state === "waiting" && !card.kind.startsWith("delete") ? `${head}\n${card.rows.map((r) => `${r.label}: ${r.now}`).join("\n")}` : head;
