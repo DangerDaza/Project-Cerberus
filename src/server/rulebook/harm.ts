@@ -18,6 +18,7 @@ import { conditionsFor } from "../../shared/rulebook-attack.ts";
 import { enclosedIn, goneFrom, outside } from "../../shared/rulebook-wards.ts";
 import { sheetIn } from "./shape.ts";
 import { lastingNow } from "./stance.ts";
+import { totalLevel } from "../../shared/rulebook-multi.ts";
 
 export const HARM_TOOL: AiTool = {
   name: "harm",
@@ -114,7 +115,7 @@ function fall(world: WorldDb, storyId: number, p: Someone, call: RawHarmCall, sa
 }
 
 function strike(world: WorldDb, storyId: number, p: Someone, call: RawHarmCall, dice: (count: number, sides: number) => number[]): void {
-  const size = harmDice(call.size, sheetOf(world, p.id).character?.level ?? 1);
+  const size = harmDice(call.size, totalLevel(sheetOf(world, p.id).character) || 1);
   const thrown = dice(size.count, size.sides);
   const rolled = thrown.reduce((a, b) => a + b, 0);
   const kind = damageTypeFrom(call.kind) ?? "";

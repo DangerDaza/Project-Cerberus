@@ -129,7 +129,7 @@ export function pickOne<T extends { likely: number }>(ideas: T[], dice: Dice): T
 }
 
 /** The tuning the count test draws with. Only what decides the draw matters: nothing is played. */
-const COUNT_TUNING: HeadsTuning = { on: true, evilAt: 24, chaosChance: 8, chaosCooldown: 2, rest: 5 };
+const COUNT_TUNING: HeadsTuning = { on: true, evilFrom: 8, evilWait: 4, evilRest: 12, evilDice: 2, chaosFrom: 3, chaosWait: 3, chaosRest: 6 };
 
 /**
  * Asks both sides. Half the asks go to Evil and half to Chaos, and Chaos's
@@ -334,7 +334,7 @@ export function scoreCount(run: CountRun, sortings: (number[][] | null)[]): Coun
  * ends. If the first comes to nothing, the points are still there and there
  * is room for one more try.
  */
-export const REPLAY_TUNING: HeadsTuning = { on: true, evilAt: 10, chaosChance: 8, chaosCooldown: 2, rest: 4 };
+export const REPLAY_TUNING: HeadsTuning = { on: true, evilFrom: 5, evilWait: 3, evilRest: 12, evilDice: 0, chaosFrom: 3, chaosWait: 8, chaosRest: 6 };
 
 export interface ReplayEvent {
   head: HeadName;

@@ -2,6 +2,9 @@
 // that brings them in and saves them as files, and the question that takes one, in the steps that make a character, in
 // going up a level and on a sheet. The app ships none.
 
+import { isMulti } from "../../shared/rulebook-multi.ts";
+import { sheetAs } from "../../shared/rulebook-played.ts";
+import { originOf } from "../../shared/rulebook-levels.ts";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ArmorEntry, BackgroundEntry, ClassEntry, SpeciesEntry, SpellEntry, WeaponEntry } from "../../shared/rulebook.ts";
 import { SUBCLASS_LEVEL, classKeyOf, subclassOf } from "../../shared/rulebook-classes.ts";
@@ -279,8 +282,9 @@ export function SubclassPicks({
 /** The same on the sheet of someone who is made already, once the world has a subclass for their class: folded when everything is chosen. */
 export function SubclassOnSheet({
   subclasses,
-  sheet,
+  sheet: whole,
   cls,
+  classes,
   background,
   species,
   full,
@@ -291,7 +295,10 @@ export function SubclassOnSheet({
   subclasses: OwnSubclass[];
   /** The sheet as the boxes hold it, or null while one of them holds no number. */
   sheet: Sheet | null;
+  /** The class whose subclass it is. */
   cls: ClassEntry;
+  /** The classes of the book, where those beside it are found. */
+  classes: readonly ClassEntry[];
   background: BackgroundEntry | null;
   species: SpeciesEntry | null;
   full: boolean;
@@ -302,6 +309,8 @@ export function SubclassOnSheet({
   /** Only what it lets them choose. */
   onPicks: (character: Character) => void;
 }) {
+  // Somebody of several classes is seen here as one of this class alone.
+  const sheet = useMemo(() => whole && sheetAs(whole, cls.id), [whole, cls.id]);
   const character = sheet?.character;
   const taken = takenOf(character);
   const [loaded, setBook] = useState<MakerBook | null>(null);
@@ -331,12 +340,12 @@ export function SubclassOnSheet({
   const none = !taken.path && !taken.printed;
   // Open while something waits to be chosen when the sheet opens, and then as the player leaves it.
   const [open, setOpen] = useState(() => none || still.length > 0);
-  if (!shown || !sheet || !character) return null;
+  if (!shown || !sheet || !character || !whole) return null;
   const printed = subclassOf(cls.id)?.name ?? null;
   return (
     <details className="sheet-gives sheet-born" open={open} onToggle={(e) => setOpen(e.currentTarget.open)} data-sheet-subclass>
       <summary>
-        <span className="field-label">Subclass</span>
+        <span className="field-label">{isMulti(whole.character) ? `Subclass as ${aOr(cls.name)}` : "Subclass"}</span>
         <span className="fine" data-subclass-sum>
           {taken.own?.name ?? (taken.printed ? printed : taken.path ? "One this world no longer has" : "Not chosen yet")}
           {still.length > 0 ? `. Still to choose: ${still.join(", ")}` : ""}
@@ -353,7 +362,9 @@ export function SubclassOnSheet({
           sheet={sheet}
           spells={book.spells}
           onChange={(next) => {
-            const after = takeSubclass(sheet, { cls, background, species, book }, next, full);
+            const origin = originOf(whole.character!, classes, background, species, book);
+            if (!origin) return;
+            const after = takeSubclass(whole, origin, next, full, cls.id);
             // The boxes are left alone while only an answer changes.
             if (next.path && next.path.id === taken.path?.id) onPicks(after.character!);
             else onChange(after);

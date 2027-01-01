@@ -1190,6 +1190,13 @@ export interface RulebookPlay {
 }
 
 /** A world's Rule book page. */
+/** What holds somebody to what they chose in one class of theirs. */
+export interface ClassHold {
+  spells?: SpellHold;
+  picks?: PickHold;
+  path?: PathHold;
+}
+
 export interface RulebookWorldView {
   setting: RulebookSetting;
   sheets: Record<number, Sheet>;
@@ -1213,4 +1220,6 @@ export interface RulebookWorldView {
   picksHeld?: Record<number, PickHold>;
   /** And for a subclass of the world's own and what it had them choose (src/shared/rulebook-path-swap.ts). */
   pathsHeld?: Record<number, PathHold>;
+  /** Of everybody with more than one class: the same three for each class of theirs, by its key. */
+  classHolds?: Record<number, Record<string, ClassHold>>;
 }

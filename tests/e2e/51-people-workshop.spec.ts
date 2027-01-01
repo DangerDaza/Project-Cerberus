@@ -35,7 +35,7 @@ for (const [name, size] of [["a computer", { width: 1440, height: 900 }], ["a ph
     const sarah = await openPerson(page, worldId, "Sarah");
     await expect(sarah.locator("[data-stage]")).toBeInViewport();
     const tabs = sarah.getByRole("tab");
-    await expect(tabs).toHaveText(["Identity", "Appearance", "Dialogue", "Description", "Secrets", "Voice"]);
+    await expect(tabs).toHaveText(["Identity", "Appearance", "Dialogue", "Description", "Relationships", "Secrets", "Voice"]);
     for (const tab of await tabs.all()) {
       await expect(tab).toBeInViewport({ ratio: 1 });
       await tab.click();

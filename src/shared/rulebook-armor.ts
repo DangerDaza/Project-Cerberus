@@ -13,9 +13,12 @@
 // Strength or Dexterity, and you can't cast spells." "You gain the Armor
 // Class benefit of a Shield only if you have training with it."
 //
-// Pure, and it brings in nothing: a sheet's checks are planned with it
-// (rulebook-play.ts), so it must not need them. The table and each class's
+// Pure, and it brings in nothing but the names of the classes and what each gives somebody who began with another
+// (rulebook-multi.ts): a sheet's checks are planned with it (rulebook-play.ts), so it must not need them. The table and each class's
 // training are held against the book's own by tests/unit/rulebook-armor.test.ts.
+
+import type { ClassKey } from "./rulebook-classkeys.ts";
+import { OTHER_TRAITS, classLevel, keyOfClass, partsOf } from "./rulebook-multi.ts";
 
 export type ArmorKind = "light" | "medium" | "heavy";
 
@@ -101,6 +104,8 @@ export interface WearerClass {
   cls: string;
   choices?: { picks?: Readonly<Record<string, readonly string[] | undefined>>; feats?: Readonly<Partial<Record<string, { id: string }>>> } | null;
   level?: number;
+  /** The further classes they have levels in (rulebook-multi.ts). */
+  also?: readonly WearerClass[];
   /** The feats of their world's own, for the armour training one taken with a level gives (rulebook-own-feat.ts). */
   ownFeats?: readonly { id: string; features: readonly unknown[] }[];
   /** The subclass of their world's own, for the armour training it gives and an Armor Class of its own with no armour on (rulebook-subclass.ts). */
@@ -139,28 +144,32 @@ export function readWorn(raw: unknown): { worn: Worn | undefined } | { problem: 
  * armor in its stat block", and a sheet filled in by hand names no class to ask.
  */
 export function trainingOf(who: Pick<Wearer, "character">): Training {
-  const key = (who.character?.cls ?? "").trim().toLowerCase().replace(/^class:/, "");
-  const own = CLASS_TRAINING[key];
+  const own = CLASS_TRAINING[keyOfClass(who.character?.cls)];
   if (!own) return ALL;
-  const order = who.character?.choices?.picks?.order ?? [];
   const out = { ...own };
-  if (key === "cleric" && order.includes("protector")) out.heavy = true;
-  if (key === "druid" && order.includes("warden")) out.medium = true;
-  const c = who.character;
-  for (const f of [...ownGifts(who), ...featGifts(c)]) for (const kind of f.gives?.armor ?? []) out[kind] = true;
+  partsOf(who.character!).forEach((c, i) => {
+    const key = keyOfClass(c.cls);
+    const order = c.choices?.picks?.order ?? [];
+    // "you gain only some of the new class's starting proficiencies".
+    if (i > 0) for (const [kind, has] of Object.entries(OTHER_TRAITS[key as ClassKey]?.armor ?? {})) if (has) out[kind as keyof Training] = true;
+    if (key === "cleric" && order.includes("protector")) out.heavy = true;
+    if (key === "druid" && order.includes("warden")) out.medium = true;
+  });
+  for (const f of [...ownGifts(who), ...featGifts(who.character)]) for (const kind of f.gives?.armor ?? []) out[kind] = true;
   return out;
 }
 
 /** What the feats of their world's own that they took with a level give, as the files have it: this file is read before the one that knows a feat. */
-const featGifts = (c: WearerClass | null | undefined): { name?: string; gives?: { armor?: readonly (keyof Training)[]; lighter?: boolean } }[] =>
+const featGifts = (c: WearerClass | null | undefined): { name?: string; gives?: { armor?: readonly (keyof Training)[]; lighter?: boolean } }[] => (c ? partsOf(c).flatMap(featGiftsOf) : []);
+const featGiftsOf = (c: WearerClass): { name?: string; gives?: { armor?: readonly (keyof Training)[]; lighter?: boolean } }[] =>
   Object.entries(c?.choices?.feats ?? {}).flatMap(([at, taken]) => (Number(at) <= (c?.level ?? 0) ? ((c?.ownFeats?.find((f) => taken?.id === `own-feat:${f.id}`)?.features ?? []) as { name?: string; gives?: { armor?: readonly (keyof Training)[]; lighter?: boolean } }[]) : []));
 
 /** The features a subclass of their world's own has brought them. */
-const ownGifts = (who: Pick<Wearer, "character">): NonNullable<WearerClass["own"]>["features"] => {
-  const c = who.character;
-  const key = (c?.cls ?? "").trim().toLowerCase().replace(/^class:/, "");
-  return c?.own?.cls === key && (c.level ?? 0) >= 3 ? c.own.features.filter((f) => f.level <= (c.level ?? 0)) : [];
-};
+const ownGifts = (who: Pick<Wearer, "character">): NonNullable<WearerClass["own"]>["features"] =>
+  who.character ? partsOf(who.character).flatMap((c) => (c.own?.cls === keyOfClass(c.cls) && (c.level ?? 0) >= 3 ? c.own.features.filter((f) => f.level <= (c.level ?? 0)) : [])) : [];
+
+/** Whether they have a class, as the one they began with or another. A sheet may name one and no level. */
+const has = (who: Pick<Wearer, "character">, key: ClassKey): boolean => keyOfClass(who.character?.cls) === key || classLevel(who.character, key) > 0;
 
 /** Whether their sheet says they wear armour or carry a Shield. */
 export const clad = (who: Pick<Wearer, "worn">): boolean => !!who.worn && (who.worn.shield || armorNamed(who.worn.armor) !== undefined);
@@ -208,8 +217,7 @@ export function hindersOf(who: Wearer): Hinders {
  * none of it, for anyone else, and for a sheet that does not say what is worn.
  */
 export function martialArtsEnded(who: Pick<Wearer, "character" | "worn">): string {
-  const key = (who.character?.cls ?? "").trim().toLowerCase().replace(/^class:/, "");
-  if (key !== "monk" || !who.worn) return "";
+  if (!has(who, "monk") || !who.worn) return "";
   return armorNamed(who.worn.armor) || who.worn.shield ? wornWords(who.worn) : "";
 }
 
@@ -220,7 +228,7 @@ export function costWords(who: Wearer): string[] {
     costs.untrained ? `They lack training with it: Disadvantage on every roll made with Strength or Dexterity, and no spells.` : "",
     costs.stealth ? "Disadvantage on Dexterity (Stealth) checks." : "",
     costs.slowerWhy,
-    costs.heavy && /^(class:)?barbarian$/i.test((who.character?.cls ?? "").trim()) ? "No Rage is entered in Heavy armor." : "",
+    costs.heavy && has(who, "barbarian") ? "No Rage is entered in Heavy armor." : "",
     martialArtsEnded(who) ? "No Martial Arts in armor or with a Shield: their Unarmed Strike is the one everyone has, and none is made as a Bonus Action." : "",
   ].filter((s) => s !== "");
 }
@@ -246,10 +254,11 @@ export interface ArmorClassOf {
  * style. In none: 10 plus the Dexterity modifier, or a class's own way where
  * it is higher (a Barbarian's and a Monk's Unarmored Defense, a Draconic
  * Sorcerer's Draconic Resilience). A Shield adds 2 for those trained with
- * it, and takes a Monk's Unarmored Defense away.
+ * it, and takes a Monk's Unarmored Defense away. "If you have multiple ways
+ * to calculate your Armor Class, you can benefit from only one at a time":
+ * the best of them stands.
  */
 export function armorClassOf(who: Wearer, worn: Worn, opts: { defense?: boolean; draconic?: boolean } = {}): ArmorClassOf {
-  const key = (who.character?.cls ?? "").trim().toLowerCase().replace(/^class:/, "");
   const armor = armorNamed(worn.armor);
   const dex = mod(who.scores.dex);
   const why: string[] = [];
@@ -268,9 +277,9 @@ export function armorClassOf(who: Wearer, worn: Worn, opts: { defense?: boolean;
     ac = 10 + dex;
     let how = "No armor: 10 and the Dexterity modifier.";
     const ways: [boolean, number, string][] = [
-      [key === "barbarian", 10 + dex + mod(who.scores.con), "Unarmored Defense: 10 and the Dexterity and Constitution modifiers."],
-      [key === "monk" && !worn.shield, 10 + dex + mod(who.scores.wis), "Unarmored Defense: 10 and the Dexterity and Wisdom modifiers."],
-      [key === "sorcerer" && opts.draconic === true, 10 + dex + mod(who.scores.cha), "Draconic Resilience: 10 and the Dexterity and Charisma modifiers."],
+      [has(who, "barbarian"), 10 + dex + mod(who.scores.con), "Unarmored Defense: 10 and the Dexterity and Constitution modifiers."],
+      [has(who, "monk") && !worn.shield, 10 + dex + mod(who.scores.wis), "Unarmored Defense: 10 and the Dexterity and Wisdom modifiers."],
+      [has(who, "sorcerer") && opts.draconic === true, 10 + dex + mod(who.scores.cha), "Draconic Resilience: 10 and the Dexterity and Charisma modifiers."],
       ...ownGifts(who).flatMap((f): [boolean, number, string][] =>
         f.gives?.unarmored ? [[!worn.shield, 10 + f.gives.unarmored.reduce((t, a) => t + mod(who.scores[a] ?? 10), 0), `${f.name}: 10 and the ${f.gives.unarmored.map((a) => ABILITY[a]).join(" and ")} modifiers.`]] : [],
       ),
@@ -282,7 +291,7 @@ export function armorClassOf(who: Wearer, worn: Worn, opts: { defense?: boolean;
       }
     }
     why.push(how);
-    if (key === "monk" && worn.shield) why.push("A Monk's Unarmored Defense does not count while a Shield is carried.");
+    if (has(who, "monk") && worn.shield) why.push("A Monk's Unarmored Defense does not count while a Shield is carried.");
   }
   if (worn.shield) {
     if (trainingOf(who).shield) {

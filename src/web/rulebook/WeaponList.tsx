@@ -4,6 +4,7 @@
 // a level and the sheet itself all open the same list. Nothing here is saved:
 // it changes the form it was opened from.
 
+import { isMulti, partOf, partsOf, withPart } from "../../shared/rulebook-multi.ts";
 import { useEffect, useMemo, useState } from "react";
 import { masteryCount } from "../../shared/rulebook-classes.ts";
 import type { Character } from "../../shared/rulebook-levels.ts";
@@ -227,15 +228,19 @@ export function WeaponPicks({ pick, mine, weapons, swap, onChange, hint, disable
  * Save keeps both.
  */
 export function SheetMasteries({
-  character,
+  character: whole,
   cls,
+  classes,
   attacks,
   rising,
   swap,
   onChange,
 }: {
   character: Character;
+  /** The class whose mastery it is. */
   cls: ClassEntry;
+  /** All of their classes: a weapon they are proficient with by one is one they can choose for another. */
+  classes: readonly ClassEntry[];
   attacks: Attack[];
   /** The next level's questions are open, and ask this one too. */
   rising: boolean;
@@ -244,6 +249,8 @@ export function SheetMasteries({
 }) {
   const [weapons, setWeapons] = useState<WeaponEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const character = partOf(whole, cls.id)!;
+  const many = isMulti(whole);
   const count = masteryCount(character.cls, character.level);
 
   useEffect(() => {
@@ -266,25 +273,29 @@ export function SheetMasteries({
     () =>
       weapons &&
       classPicks(
-        { cls: character.cls, level: character.level, sub: character.choices?.subclass === true, picks: character.choices?.picks ?? {}, proficient: (w) => proficientWith(cls, w), skills: [] },
+        { cls: character.cls, level: character.level, sub: character.choices?.subclass === true, picks: character.choices?.picks ?? {}, proficient: (w) => classes.some((c) => proficientWith(c, w)), skills: [] },
         { weapons, spells: [] },
       ).find((p) => p.id === "masteries"),
-    [weapons, character, cls],
+    [weapons, character, classes],
   );
 
   if (count === 0) return null;
   if (error) return <Notice>{error}</Notice>;
   if (!weapons || !pick) return <p className="muted">Opening the rule book...</p>;
   const mine = masteriesChosen(character);
+  const others = partsOf(whole).flatMap((p) => (p.cls === cls.id ? [] : masteriesChosen(p)));
   const first = firstKinds({ attacks }, count);
   const hint = rising
     ? "The next level's questions are open below, and this is among them: change it there."
-    : mine.length === 0 && first.length > 0
+    : mine.length === 0 && first.length > 0 && !many
       ? `Until some are chosen, the first weapons under Attacks count: ${first.join(", ")}.`
       : undefined;
   return (
     <div className="sheet-masteries" data-sheet-masteries>
-      <WeaponPicks pick={pick} mine={mine} weapons={weapons} swap={swap} hint={hint} disabled={rising} onChange={(ids) => onChange(withMasteries({ character, attacks }, ids, weapons))} />
+      <WeaponPicks pick={many ? { ...pick, feature: `${pick.feature}, as ${/^[AEIOU]/.test(cls.name) ? "an" : "a"} ${cls.name}` } : pick} mine={mine} weapons={weapons} swap={swap} hint={hint} disabled={rising} onChange={(ids) => {
+          const next = withMasteries({ character, attacks }, ids, weapons, others);
+          onChange({ ...next, character: withPart(whole, next.character) });
+        }} />
     </div>
   );
 }

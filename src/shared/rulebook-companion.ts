@@ -8,7 +8,7 @@ import { ATTACK_RIDER_MOST, type Attack } from "./rulebook-attack.ts";
 import { AC_HIGH, HP_HIGH, SPEED_HIGH, type Vitals } from "./rulebook-full.ts";
 import { ABILITIES, abilityModifier, plainSheet, type CompanionOf, type Sheet } from "./rulebook-play.ts";
 import { ownFeatures } from "./rulebook-subplay.ts";
-import { classStateOf } from "./rulebook-classes.ts";
+import { classStateOf, statesOf } from "./rulebook-classes.ts";
 import { numOf, type NumState, type SubCompanion } from "./rulebook-subclass.ts";
 
 /** What is kept of it on a sheet, read from outside. */
@@ -28,9 +28,11 @@ const within = (n: number, low: number, high: number): number => Math.min(high, 
 
 /** A companion's sheet at its holder's level, or nothing when their subclass gives them none of that name. */
 export function companionSheet(holder: Sheet, holderId: number, id: string): Sheet | null {
+  // By the level in the class whose subclass gives it.
+  const whose = statesOf(classStateOf(holder)).find((s) => ownFeatures(s).some((f) => f.companions?.some((x) => x.id === id)));
   const c = companionsOf(holder).find((x) => x.id === id);
-  if (!c) return null;
-  const n: NumState = { level: holder.character?.level ?? 1, proficiency: holder.proficiency, scores: holder.scores };
+  if (!c || !whose) return null;
+  const n: NumState = { level: whose.level, proficiency: holder.proficiency, scores: holder.scores };
   const vitals: Vitals = {
     hpMax: within(numOf(c.hp, n), 1, HP_HIGH),
     ac: within(numOf(c.ac, n), 1, AC_HIGH),

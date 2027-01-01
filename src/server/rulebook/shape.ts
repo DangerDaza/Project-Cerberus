@@ -8,7 +8,6 @@
 // that count for exactly as long as the form does, and nothing has to be put
 // on a sheet or taken off again.
 
-import { classKeyOf } from "../../shared/rulebook-classes.ts";
 import type { Sheet } from "../../shared/rulebook-play.ts";
 import { formFromStatBlock } from "../../shared/rulebook-sheet.ts";
 import { beastNamed, shapedSheet, type BeastForm } from "../../shared/rulebook-shape.ts";
@@ -18,6 +17,7 @@ import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { srd } from "./library.ts";
 import { listSheets, sheetOf } from "./light.ts";
 import { isOn } from "./used.ts";
+import { classLevel } from "../../shared/rulebook-multi.ts";
 
 /** The book's stat blocks as forms, each read once: the book does not change while the app runs. */
 const forms = new Map<string, BeastForm | null>();
@@ -48,7 +48,7 @@ export function shapeNow(world: WorldDb, storyId: number, personId: number, even
   return beast ? formOf(beast.id) : null;
 }
 
-const druid = (sheet: Sheet): boolean => classKeyOf(sheet.character?.cls) === "druid" && (sheet.character?.level ?? 0) >= 2;
+const druid = (sheet: Sheet): boolean => classLevel(sheet.character, "druid") >= 2;
 
 /**
  * One person's sheet as a story plays it now: their own, or in a Beast's form

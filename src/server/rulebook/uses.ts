@@ -38,9 +38,10 @@ import {
   type UseOutcome,
   attacksATurn,
   fleetSteps,
+  levelIn,
+  statesOf,
 } from "../../shared/rulebook-classes.ts";
 import { applyEvent, damageAgainst, endures, eventLine, noneEndured, onceEndured, standingWords, vitalsOf, type BookEvent, type Standing } from "../../shared/rulebook-full.ts";
-import { classWord } from "../../shared/rulebook-levels.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
 import { abilityModifier, ABILITY_NAME, bookCondition, incapacitated, planCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
 import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
@@ -63,7 +64,7 @@ import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { kitsUsed, packFor } from "./goods.ts";
-import { bookEvents, hitDiceSpentIn, endureOf, fateOf, pagesNow, requireFull, sceneIds, standingNow } from "./full.ts";
+import { bookEvents, hitDiceLeftIn, endureOf, fateOf, pagesNow, requireFull, sceneIds, standingNow } from "./full.ts";
 import { OWN, ownAnswers, ownAttacks, ownAuto, ownRises, ownWants, ownStates, ownSteady, pierced } from "../../shared/rulebook-subplay.ts";
 import { SPARED } from "../../shared/rulebook-hits.ts";
 import { attackWith, strongestAttack } from "./attack.ts";
@@ -100,6 +101,9 @@ import { wieldable } from "./wield.ts";
 import { beastNamed, shapeWords, shapedSheet } from "../../shared/rulebook-shape.ts";
 import { formOf, sheetIn, shapeNow } from "./shape.ts";
 import { kindOf, kindSaid } from "../../shared/rulebook-kind.ts";
+import { levelWords, classLevel, isMulti } from "../../shared/rulebook-multi.ts";
+import { sheetAs } from "../../shared/rulebook-played.ts";
+import { slotsFor } from "../../shared/rulebook-spells.ts";
 
 // ---- what the play screen is told ----------------------------------------------------
 
@@ -119,7 +123,7 @@ function peopleOf(world: WorldDb, storyId: number, events: readonly BookEvent[],
     // What kind of creature they are, as the story plays them: a Beast's form changes no kind.
     const theirs = sheetIn(world, storyId, personId);
     const kind = kindOf(theirs);
-    out.push({ personId, name: person.name, ...(kind ? { kind, ...(kindSaid(theirs) ? { kindSaid: true } : {}) } : {}), ...(blow ? { blow: { ...(blow.how ? { how: blow.how } : {}), taken: blow.event.taken, ...(blow.past ? { past: true as const } : {}), ...(blow.used ? { used: blow.used } : {}) } } : {}), hp: standing.hp, max, down: standing.state !== "up", dead: standing.state === "dead", defences: { resist, immune, vulnerable }, conditions, ...(die ? { die: die.sides, dieBy: die.by } : {}), ...(hitDice && hd ? { hitDice: { die: hd.die, left: Math.max(0, hd.count - hitDiceSpentIn(world, storyId, personId)) } } : {}) });
+    out.push({ personId, name: person.name, ...(kind ? { kind, ...(kindSaid(theirs) ? { kindSaid: true } : {}) } : {}), ...(blow ? { blow: { ...(blow.how ? { how: blow.how } : {}), taken: blow.event.taken, ...(blow.past ? { past: true as const } : {}), ...(blow.used ? { used: blow.used } : {}) } } : {}), hp: standing.hp, max, down: standing.state !== "up", dead: standing.state === "dead", defences: { resist, immune, vulnerable }, conditions, ...(die ? { die: die.sides, dieBy: die.by } : {}), ...(hitDice && hd ? { hitDice: (({ die: size, left }) => ({ die: size, left }))(hitDiceLeftIn(world, storyId, personId, hd)) } : {}) });
   }
   return out;
 }
@@ -149,9 +153,15 @@ function studyOf(casting: Sheet["casting"]): UseNow["study"] {
   };
 }
 
+/** What a Wizard prepares of a sheet that is kept: of somebody with other classes too, their spells as a Wizard alone. */
+function wizardsOwn(kept: Sheet): Sheet["casting"] {
+  const casting = sheetAs(kept, "wizard").casting;
+  return casting && isMulti(kept.character) ? { ...casting, slots: slotsFor("wizard", classLevel(kept.character, "wizard"))?.slots ?? [], pact: null, spells: casting.spells.map(({ ability: _ability, ...s }) => s) } : casting;
+}
+
 function nowOf(world: WorldDb, storyId: number, person: { id: number; name: string }, sheet: Sheet, uses: { state: UseState; resources: Resource[]; cls: ClassState }, events: readonly BookEvent[], lines: readonly DiceRoll[]): UseNow {
   const casting = sheet.casting;
-  const study = uses.resources.some((r) => r.id === "memorize-spell") ? studyOf(keptSheet(world, person.id).casting) : undefined;
+  const study = uses.resources.some((r) => r.id === "memorize-spell") ? studyOf(wizardsOwn(keptSheet(world, person.id))) : undefined;
   const turn = turnLeftNow(world, storyId, person.id);
   const blow = blowOn(world, storyId, person.id);
   const newest = parseJson<DiceRoll>(world.pendingEvents(storyId).findLast((e) => e.kind === "dice")?.data ?? "");
@@ -203,7 +213,7 @@ export function recoveredNow(world: WorldDb, storyId: number, person: { id: numb
 /** Who is said to stand in a Paladin's aura, and in a fight who is no ally of theirs: what the use that says it reads. */
 function auraIn(world: WorldDb, storyId: number, holderId: number, sheet: Sheet, lines: readonly DiceRoll[]): Pick<UseNow, "aura" | "foes"> {
   const cls = classStateOf(sheet);
-  if (!cls || !auraKeeps(cls).paladin || cls.level < AURA_LEVEL) return {};
+  if (!cls || !auraKeeps(cls).paladin || levelIn(cls, "paladin") < AURA_LEVEL) return {};
   const foes = foesOf(lines, holderId);
   return { aura: auraOf(world, storyId, holderId, lines).map((personId) => ({ personId, name: world.getPerson(personId)?.name ?? "Someone" })), ...(foes.length > 0 ? { foes } : {}) };
 }
@@ -251,8 +261,8 @@ export function usesView(world: WorldDb, storyId: number): UsesView[] {
     const auras = now.aura && now.aura.length > 0 ? aurasNow(world, storyId, lines) : [];
     const turn = turnLeftNow(world, storyId, personId);
     // On the turn a Rage lasts to the end of: whether anything has kept it up yet.
-    const rage = uses.state.on.includes("rage") ? rageNow(world, storyId, fight, personId, uses.cls.level, lines) : null;
-    const rageNote = rage && rageAtTurnEnd(rage, uses.cls.level, rage.bonus) !== "stays" ? (rage.bonus ? "nothing has kept it up this turn yet, so their Bonus Action goes on it as the turn ends" : "it ends with this turn unless they attack an enemy or make one roll a saving throw") : "";
+    const rage = uses.state.on.includes("rage") ? rageNow(world, storyId, fight, personId, levelIn(uses.cls, "barbarian"), lines) : null;
+    const rageNote = rage && rageAtTurnEnd(rage, levelIn(uses.cls, "barbarian"), rage.bonus) !== "stays" ? (rage.bonus ? "nothing has kept it up this turn yet, so their Bonus Action goes on it as the turn ends" : "it ends with this turn unless they attack an enemy or make one roll a saving throw") : "";
     // In a fight, what the turn has no room for says so before it is pressed.
     const actions = actionsOf(uses.cls, now).map((a) => (a.why !== "" || !turn ? a : { ...a, why: turnLacks(world, storyId, personId, a.id, turn, costsOf(uses.cls, a.id, a.takes, turn.left).costs) }));
     if (actions.length === 0 && uses.resources.length === 0) continue;
@@ -262,7 +272,7 @@ export function usesView(world: WorldDb, storyId: number): UsesView[] {
       personId,
       name: person.name,
       own: personId === story.player_id,
-      title: `Level ${uses.cls.level} ${classWord(uses.cls.cls)}`,
+      title: sheet.character ? levelWords(sheet.character) : "",
       // Something only kept count of (how often Relentless Rage was used) is not a thing to run out of, and is not listed.
       counted: uses.resources.filter((r) => !r.tally).map((r) => ({ id: r.id, name: r.name, left: now.left[r.id] ?? 0, max: r.max, unit: r.unit, back: r.back === "one-long" && (uses.state.spent[r.id] ?? 0) > 1 ? `${restsWords(uses.state.spent[r.id]!).replace(/^b/, "B")}.` : BACK_WORDS[r.back] })),
       on: [
@@ -298,7 +308,7 @@ function turnLacks(world: WorldDb, storyId: number, personId: number, action: st
 /** What a use takes of a turn. A Monk's Fleet Step makes Step of the Wind free right after another Bonus Action. */
 function costsOf(cls: ClassState, action: string, takes: Takes, left: TurnLeft, what = ""): Pick<Spends, "costs" | "attacks" | "gives"> {
   if (fleetSteps(cls) && left.justBonus && (action === "step-of-the-wind" || (action === "monk-step" && what !== "Disengage"))) return { costs: [] };
-  return takesOf(takes, left, Math.max(attacksATurn(cls.cls, cls.level), ownAttacks(cls)));
+  return takesOf(takes, left, Math.max(...statesOf(cls).map((p) => attacksATurn(p.cls, p.level)), ownAttacks(cls)));
 }
 
 // ---- using one ---------------------------------------------------------------------------
@@ -406,7 +416,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     const { costs } = cost;
     const feet = out.turn?.feet ?? 0;
     const problem = (out.action === "action-surge" || out.takes === "attack-action" || feet > 0) && !mine ? "It is not their turn yet." : feet > 0 && feetLeft(left, vitalsNow(world, storyId, person.id).speed) < feet ? `That takes ${feet} feet of movement, and they have less left.` : turnLacks(world, storyId, person.id, out.action, { left, mine }, costs);
-    return problem ? { problem } : { ...cost, ...useGives(out.action, uses.cls.level, out.what ?? "", ownSteady(uses.cls)), ...(out.turn ?? {}), ...(out.order ? { to: { personId: out.order.personId, ...(out.order.strikes ? { strikes: out.order.strikes } : {}), ...(out.order.act === "dash" ? { dash: true as const } : {}), ...(out.order.own ? { bonus: true as const } : {}) } } : {}) };
+    return problem ? { problem } : { ...cost, ...useGives(out.action, levelIn(uses.cls, out.action === "flurry-of-blows" ? "monk" : out.action === "second-wind" ? "fighter" : "barbarian"), out.what ?? "", ownSteady(uses.cls)), ...(out.turn ?? {}), ...(out.order ? { to: { personId: out.order.personId, ...(out.order.strikes ? { strikes: out.order.strikes } : {}), ...(out.order.act === "dash" ? { dash: true as const } : {}), ...(out.order.own ? { bonus: true as const } : {}) } } : {}) };
   });
 
   // The Reaction of whoever holds the die that is thrown, in place of anything of a turn of theirs.
@@ -762,7 +772,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
       throw new UserError(`${person.name}'s sheet no longer has ${out.swaps.out} prepared and ${out.swaps.into} in the spellbook and not prepared.`, 409);
     }
     // The feature's own change: it is no change of the list after a Long Rest, and is not held to one.
-    setSheet(world, person.id, { ...kept, casting: { ...kept.casting, spells: kept.casting.spells.map((s, i) => (i === at ? { name: out.swaps!.into, per: 0, asLevel: 0 } : s)) } }, { studied: true });
+    setSheet(world, person.id, { ...kept, casting: { ...kept.casting, spells: kept.casting.spells.map((s, i) => (i === at ? { name: out.swaps!.into, per: 0, asLevel: 0, ...(s.of ? { of: s.of } : {}) } : s)) } }, { studied: true });
   }
   writeRoll(world, { storyId, sceneId: scene.id, text: `Class feature. ${said.filter((x) => x !== "").join(" ")}`, data: roll });
   if (served) familiarArrives(world, storyId, person, served, opts);

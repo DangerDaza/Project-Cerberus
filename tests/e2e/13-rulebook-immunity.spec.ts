@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { DiceRoll, PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { ensureConnected, finished, json, newStreet, openSheet } from "./helpers.ts";
+import { atRest, ensureConnected, finished, json, newStreet, openSheet } from "./helpers.ts";
 
 // A stat block's Immunity to conditions (docs/rulebook.md R115). The Skeleton's stat block fills Walter Brask's sheet
 // with the two conditions that never take hold of it, and a third is ticked by hand. Then a fight: Sam's Ray of
@@ -97,6 +97,7 @@ async function sheeted(page: Page, at: At, press: (x: Locator) => Promise<void>,
   expect(await ticked(again)).toEqual(["Exhaustion", "Poisoned", "Prone"]);
   await press(again.getByRole("button", { name: "Cancel" }));
   await expect(again).toBeHidden();
+  await atRest(page);
 }
 
 /**

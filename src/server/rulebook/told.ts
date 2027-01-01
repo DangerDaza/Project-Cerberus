@@ -11,7 +11,7 @@
 import { backgroundsIn } from "../../shared/rulebook-background.ts";
 import { ownBackgrounds } from "./backgrounds.ts";
 import type { ArmorEntry, BackgroundEntry, ClassEntry, SpeciesEntry, SpellEntry, WeaponEntry } from "../../shared/rulebook.ts";
-import { speciesIn } from "../../shared/rulebook-levels.ts";
+import { classWord, speciesIn } from "../../shared/rulebook-levels.ts";
 import { makerPlan, type MakerBook } from "../../shared/rulebook-maker.ts";
 import type { Sheet } from "../../shared/rulebook-play.ts";
 import { toldBlock, toldOf, type ToldNames } from "../../shared/rulebook-told.ts";
@@ -19,6 +19,7 @@ import type { WorldDb } from "../db/worlddb.ts";
 import { allSpells, srd, type Rulebook } from "./library.ts";
 import { getSetting, hasSheet, sheetOf } from "./light.ts";
 import { ownSpecies } from "./species.ts";
+import { isMulti, partsOf } from "../../shared/rulebook-multi.ts";
 
 /** The names one sheet's class, species and background stand for, and the armour its starting equipment came to. */
 function namesFor(sheet: Sheet, classes: readonly ClassEntry[], backgrounds: readonly BackgroundEntry[], species: readonly SpeciesEntry[], gear: MakerBook): ToldNames {
@@ -26,7 +27,7 @@ function namesFor(sheet: Sheet, classes: readonly ClassEntry[], backgrounds: rea
   const cls = c ? classes.find((x) => x.id === c.cls) : undefined;
   const background = c?.background ? (backgrounds.find((x) => x.id === c.background) ?? null) : null;
   const kind = c?.species ? (species.find((x) => x.id === c.species) ?? null) : null;
-  const names: ToldNames = { cls: cls?.name ?? "", species: kind?.name ?? "", background: background?.name ?? "", armor: "", shield: false };
+  const names: ToldNames = { cls: cls?.name ?? "", ...(isMulti(c) && c ? { classes: partsOf(c).map((p) => classes.find((x) => x.id === p.cls)?.name ?? classWord(p.cls)) } : {}), species: kind?.name ?? "", background: background?.name ?? "", armor: "", shield: false };
   // The steps keep which starting equipment was taken, by letter: what was worn is read from the same plan that asked.
   if (c && cls && c.choices) {
     const plan = makerPlan(cls, c.level, background, kind, gear);
