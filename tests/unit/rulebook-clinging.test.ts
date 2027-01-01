@@ -124,6 +124,8 @@ describe("what lasts", () => {
     expect(kinds([start, attached])).toEqual(["attached", "blinded"]);
     expect(kinds([start, attached, { attack: { personId: 3, targetId: 2 }, away: [{ personId: 2 }] }])).toEqual(["attached", "blinded"]);
     expect(kinds([start, attached, { attack: { personId: 3, targetId: 1 }, away: [{ personId: 1 }] }])).toEqual([]);
+    for (const who of [1, 2]) expect(kinds([start, attached, { cast: { personId: who, spell: "Misty Step" } }])).toEqual([]);
+    expect(kinds([start, attached, { cast: { personId: 3, spell: "Misty Step" } }])).toEqual(["attached", "blinded"]);
     expect(kinds([start, attached, { lifts: [{ personId: 2, what: "attached", by: 1, source: "Attach" }] }])).toEqual([]);
     expect(kinds([start, attached, { fight: { type: "leave", personId: 2 } }])).toEqual([]);
   });

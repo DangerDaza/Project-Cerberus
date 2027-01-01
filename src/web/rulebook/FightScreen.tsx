@@ -1061,7 +1061,7 @@ export function FightScreen({
               .filter((g) => g.personId === f.personId && g.what !== "prone")
               .map((g, i) => (
                 <span key={i} className="fighter-given" title={givenWords(g)}>
-                  , {givenShort(g)}
+                  , {g.what === "attached" ? `${nameOf(g.by)} clings to them` : givenShort(g)}
                   {g.what === "grappled" && g.escape !== undefined && ` by ${nameOf(g.by)}`}
                 </span>
               ))}
@@ -1894,7 +1894,7 @@ export function FightScreen({
         <p aria-live="polite">
           <b>{looked.name}.</b> {cardWords(stands(looked.personId))}
           {grounded(looked.personId) && ", on the ground"}
-          {lasting.filter((g) => g.personId === looked.personId && g.what !== "prone").map((g) => `, ${givenShort(g)}`)}
+          {lasting.filter((g) => g.personId === looked.personId && g.what !== "prone").map((g) => `, ${g.what === "attached" ? `${nameOf(g.by)} clings to them` : givenShort(g)}`)}
           {me && to && looked.personId !== fight.turn && `, ${feetApart(me, to)} feet from ${now?.own ? "you" : nameOf(fight.turn)}`}.
         </p>
         <div className="fight-moves">

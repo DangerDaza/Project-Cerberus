@@ -13990,8 +13990,7 @@ the words of these, and left them to the player; Chill Touch’s it did not play
 
 An enemy or a party member who acts alone does not put out a fire on themselves yet.
 
-Not done, 28 attacks: what clings (a Stirge, a Darkmantle, a Cloaker, a Rug of Smothering);
-armor eaten away (the oozes); a wound or a curse that grows day by day (a Death Dog, an
+Not done, 22 attacks (what clings is R222): armor eaten away (the oozes); a wound or a curse that grows day by day (a Death Dog, an
 Otyugh, a Mummy, the lycanthropes, a Rakshasa, an Incubus); and a few of one creature alone.
 The flasks that burn when they are thrown are R220.
 
@@ -14124,4 +14123,52 @@ Code: `src/shared/rulebook-reach.ts`, `src/server/rulebook/reaches.ts`, `reach` 
 `src/shared/rulebook-zone.ts`, `ownReach` in `src/shared/rulebook-subplay.ts` and
 `src/web/rulebook/Features.tsx`. Tests: `tests/unit/rulebook-reach.test.ts`,
 `tests/e2e/13-rulebook-reach.spec.ts`. With the stand-in only: no real AI has told a fight with
+one of these.
+
+## R222. Monsters that cling, and the rug that closes around somebody
+
+Four stat blocks attach to whoever they hit, and the app dealt the damage and left the rest of
+their words on the screen for the player: a Stirge, a Darkmantle, a Cloaker and an Animated Rug
+of Smothering. Now a fight keeps who clings to whom.
+
+- **It goes where they go.** On a map whatever clings walks along with them, beside them, and
+  strikes at nobody who takes it along. By itself it goes nowhere until it lets go: “The stirge
+  can detach itself by spending 5 feet of its movement.” A shove of the one it clings to takes it
+  along, and a shove of itself tears it off, as does a blink of either (pick 1456).
+- **The Stirge.** “While attached, the stirge can’t make Proboscis attacks, and the target takes
+  5 (2d4) Necrotic damage at the start of each of the stirge’s turns.” The app deals it as that
+  turn begins.
+- **The Darkmantle.** “While attached to a target, the darkmantle can attack only the target but
+  has Advantage on its attack rolls.” Where it struck with Advantage it covers them: they are
+  Blinded, and have no breath. So the first blow clings and the next one covers.
+- **The Cloaker.** They are Blinded, and “the cloaker halves the damage it takes (round down), and
+  the target takes the same amount of damage”. The app gives it Resistance to every type and deals
+  them what got through, of no type, so that nothing of theirs takes from it (pick 1457). The blow
+  that fells it is shared like any other. Damage typed in with no type is not halved.
+- **The Rug.** It “can give it the Grappled condition (escape DC 13) instead of dealing damage”,
+  and the app always has it do so where it can (pick 1458). They are held, Blinded and Restrained,
+  have no breath, and take 2d6 + 3 as each of their turns begins. It is halved with them as well.
+- **Getting it off.** A button, *Pull Stirge off*, takes an action. A Stirge comes off with no
+  roll, a Cloaker against 14, and either by “the target or a creature within 5 feet of it”, which a
+  map measures now; that holds for a Net and an Ensnaring Strike too. A Darkmantle only the one it
+  clings to gets off, against 13. Out of the Rug they get as out of any grip. Told to the narrator,
+  “I pull the stirge off Sarah” does the same.
+- **No breath.** “When a creature runs out of breath or is choking, it gains 1 Exhaustion level at
+  the end of each of its turns. When a creature can breathe again, it removes all levels of Exhaustion it gained from suffocating.”
+  They come on top of a card’s, and “You die if your Exhaustion level is 6.” Somebody the world
+  spares lies there at 0 instead, and it goes no further.
+- It holds on with all of itself, so a Stirge that clings and a Rug that has somebody make no
+  Unarmed Strike beside it (pick 1459). An enemy the app plays lets go of whoever is down and looks
+  for another (pick 1460). Whoever leaves the fight is rid of it.
+- While a crocodile or a tyrannosaurus has somebody in its jaws, its tail is for somebody else:
+  “While Grappled, the target has the Restrained condition and can’t be targeted by the crocodile’s Tail.”
+
+Not done: holding one’s breath before it runs out, since all of these take it at once; a party
+member who acts alone pulls nothing off a friend yet; a Stirge flies and a Darkmantle too, and the
+app has them go by the Speed on their sheet.
+
+Code: `src/shared/rulebook-clings.ts`, `src/server/rulebook/clings.ts`, `attached` and `choking` in
+`src/shared/rulebook-lasting.ts`, `clings` and `smothers` in `src/shared/rulebook-rider.ts`, `sure`
+in `src/shared/rulebook-breakfree.ts`. Tests: `tests/unit/rulebook-clinging.test.ts`,
+`tests/e2e/13-rulebook-clinging.spec.ts`. With the stand-in only: no real AI has told a fight with
 one of these.
