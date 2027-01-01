@@ -944,12 +944,14 @@ function HeadJobForm({ head }: { head: HeadName }) {
   const connection = app.connections.find((c) => c.id === usedId);
   const models = useModels(usedId);
   const name = HEAD_LABEL[head];
+  /** The save before this one. Each waits for it, so that an older change can never land on a newer one. */
+  const before = useRef<Promise<void>>(Promise.resolve());
 
   function save(next: HeadJob): void {
     setJob(next);
     setError(null);
-    api
-      .setHead(head, next)
+    before.current = before.current
+      .then(() => api.setHead(head, next))
       .then(setApp)
       .catch((err: unknown) => setError(messageOf(err)));
   }
