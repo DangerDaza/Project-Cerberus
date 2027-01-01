@@ -206,6 +206,14 @@ describe("the stylesheet and Black", () => {
   });
 });
 
+describe("people's pictures", () => {
+  it("are in their own colours in every theme that ships, and in greys only when a theme says so", () => {
+    for (const t of THEMES) expect(themeVars(t)["--face-filter"], t.id).toBe("none");
+    expect(read({}).pictures).toBe("colour");
+    expect(themeVars(read({ pictures: "grey" }))["--face-filter"]).toBe("grayscale(1)");
+  });
+});
+
 describe("working the greys out", () => {
   it("gives back Black's own greys from Black's ground and ink, near enough", () => {
     const w = greysFor(BLACK.ground, BLACK.text[0]);
@@ -494,6 +502,19 @@ describe("what the PC keeps about the look", () => {
     expect(look.theme()).toEqual(kept);
     // A new Cerberus on the same files has it too.
     expect(new Look(t.app).theme()).toEqual(kept);
+  });
+
+  it("gives colour to the pictures in themes made before there was any, once, and leaves greys picked after that", () => {
+    const old = makeTestApp();
+    try {
+      old.app.setSetting("look.own", ["junk", { ...mine(), id: "own-before0001", pictures: "grey" }]);
+      const first = new Look(old.app);
+      expect(first.state().own.map((o) => [o.id, o.name, o.pictures])).toEqual([["own-before0001", "Harbour", "colour"]]);
+      first.save({ ...first.state().own[0]!, pictures: "grey" });
+      expect(new Look(old.app).state().own[0]!.pictures).toBe("grey");
+    } finally {
+      old.cleanup();
+    }
   });
 
   it("changes one in place when it is saved under its own id", () => {
