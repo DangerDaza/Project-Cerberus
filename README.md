@@ -2632,6 +2632,7 @@ npm run dice-test    the rule book's story twice, with and without one sentence 
 npm run force-test   the forced rolls test: 13 short turns, counting which uncertain moments the narrator had rolled by itself, and whether it called with the tool or a line
 npm run sibyl-test   Sibyl asked for eight things: a lorebook, a change, a read-through, a planted secret, something she can't do, an inn and its keeper, someone out of a story, a delete; then everything taken back. With `-- --settings`: twenty plain requests about settings instead
 npm run pick-test    the same close calls in a fight given to different companions: whether the AI picks by who they are, and how long it takes
+npm run dungeon-test a walk through the crypt: how the party sounds, and whether the narrator keeps to the map (decision Du1)
 npm run full-test    the rule book's fight test: whether the narrator tells the fight the app kept, and adds no blow of its own (see The rule book)
 npm run talk-test    one scene three ways, counting how long the sentences are that people speak (decisions Ta1 and Ta2)
 npm run reply-test   one scene at two lengths, counting the words of each reply and the openings that were cut (decisions Le1 and Ec1)

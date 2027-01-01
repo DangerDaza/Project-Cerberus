@@ -1,5 +1,6 @@
 // Every request the screen makes to the Cerberus server, in one place.
 
+import type { DungeonRequest } from "../shared/dungeon.ts";
 import type { BetweenTuning, BetweenView, Manners, Numbers } from "../shared/between.ts";
 import type { Bond, BondType, PastView, WebView } from "../shared/links.ts";
 import type { OwnGround } from "../shared/rulebook-own-ground.ts";
@@ -398,8 +399,9 @@ export const api = {
   streamUrl: (worldId: string, storyId: number) => `${storyPath(worldId, storyId)}/stream`,
   /** The reply being written right now, for a screen that cannot keep the stream open. */
   live: (worldId: string, storyId: number) => call<LiveNow>("GET", `${storyPath(worldId, storyId)}/live`),
-  send: (worldId: string, storyId: number, text: string, note: string) =>
-    call<PlayState>("POST", `${storyPath(worldId, storyId)}/send`, { text, note }),
+  /** `map` says it was said on a dungeon's map, where the answer is kept short. */
+  send: (worldId: string, storyId: number, text: string, note: string, map = false) =>
+    call<PlayState>("POST", `${storyPath(worldId, storyId)}/send`, { text, note, map }),
   /** Keeps the line being written, so that another device opening the story finds it. */
   keepDraft: (worldId: string, storyId: number, text: string, note: string, outlive = false) =>
     call<KeptDraft>("PUT", `${storyPath(worldId, storyId)}/draft`, { text, note }, { outlive }),
@@ -539,6 +541,7 @@ export const api = {
   gatherShots: (worldId: string, storyId: number, personId: number) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/goods/gather`, { personId }),
   answerGoods: (worldId: string, storyId: number, offerId: number, yes: boolean) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/goods/offers/${offerId}`, { yes }),
   /** One thing in a fight: it begins, the turn passes, the app plays a turn, someone joins or leaves, it ends. */
+  dungeon: (worldId: string, storyId: number, input: DungeonRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/dungeon`, input),
   bookFight: (worldId: string, storyId: number, input: FightRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/fight`, input),
   /** Somebody of the player's walks to a square of the map a fight is on. */
   bookWalk: (worldId: string, storyId: number, input: WalkRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/fight/walk`, input),

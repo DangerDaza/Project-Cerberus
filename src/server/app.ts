@@ -59,6 +59,7 @@ import { keptOf, seedStarter, starterInfo, starterOf, STARTERS } from "./db/star
 import { Welcome } from "./welcome.ts";
 import { parseJson, type WorldDb } from "./db/worlddb.ts";
 import { inWorld } from "./rulebook/ownspells.ts";
+import { dungeonDo } from "./dungeon/dungeon.ts";
 import { addRulebookRoutes } from "./rulebook/routes.ts";
 import { cardRefused } from "./rulebook/proof.ts";
 import { BackupError, type Worlds } from "./db/worlds.ts";
@@ -2117,6 +2118,16 @@ export function createApp(deps: AppDeps): Hono {
 
   hono.get(base, (c) => c.json(play.getState(world(c), id(c, "story"))));
 
+  /** One thing done on a dungeon's map. */
+  hono.post(`${base}/dungeon`, async (c) => {
+    const w = world(c);
+    const storyId = id(c, "story");
+    const changed = (): void => play.nudge(w, storyId);
+    dungeonDo(appDb, w, storyId, await body(c), { writing: play.isWriting(w, storyId), changed });
+    changed();
+    return c.json(play.getState(w, storyId));
+  });
+
   /**
    * Only what changes from moment to moment: the reply being written, and a
    * number that moves whenever the saved story has changed. A screen that
@@ -2167,7 +2178,7 @@ export function createApp(deps: AppDeps): Hono {
     const b = await body(c);
     const said = { text: str(b, "text", 20_000), note: str(b, "note", 4000) };
     await play.prepare(w, id(c, "story"), { action: "send", ...said });
-    play.send(w, id(c, "story"), said);
+    play.send(w, id(c, "story"), { ...said, map: b.map === true });
     return c.json(play.getState(w, id(c, "story")));
   });
 
