@@ -280,6 +280,7 @@ function PromptModal({
             {view.model && ` (${view.model})`}. Nothing else was sent. Parts marked “re-read cheaply” were unchanged from
             the reply before, so the AI could read them again at a fraction of the price.
           </p>
+          {view.cut && view.cut.length > 0 && <CutNote cut={view.cut} />}
           <div className="prompt-side">Before the story</div>
           <div className="prompt-parts">
             {view.system.map((p, i) => (
@@ -306,7 +307,23 @@ function PromptModal({
   );
 }
 
-function PromptPart({ label, text, cached, open }: { label: string; text: string; cached: boolean; open?: boolean }) {
+/** What the app cut from the beginning of a reply, so that a wrong cut is seen. */
+export function CutNote({ cut }: { cut: string[] }) {
+  return (
+    <div className="prompt-cut">
+      <p className="muted">Cut from the beginning of the answer, because it only repeated what you had said:</p>
+      <ul className="note-list">
+        {cut.map((c, i) => (
+          <li key={i}>
+            <span>{c}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function PromptPart({ label, text, cached, open }: { label: string; text: string; cached: boolean; open?: boolean }) {
   return (
     <details className="prompt-part" open={open}>
       <summary>

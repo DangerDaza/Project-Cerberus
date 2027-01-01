@@ -41,6 +41,7 @@
     "healing-test": "tsc -p tsconfig.server.json && node dist/server/tools/healing-test.js",
     "book-test": "tsc -p tsconfig.server.json && node dist/server/tools/book-test.js",
     "talk-test": "tsc -p tsconfig.server.json && node dist/server/tools/talk-test.js",
+    "reply-test": "tsc -p tsconfig.server.json && node dist/server/tools/reply-test.js",
     "force-test": "tsc -p tsconfig.server.json && node dist/server/tools/force-test.js",
     "sibyl-test": "tsc -p tsconfig.server.json && node dist/server/tools/sibyl-test.js",
     "full-test": "tsc -p tsconfig.server.json && node dist/server/tools/full-test.js",

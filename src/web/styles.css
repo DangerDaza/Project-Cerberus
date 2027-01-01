@@ -2495,6 +2495,42 @@ span.cast-state {
   gap: 2px var(--words);
 }
 
+.log-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-bottom: var(--rule) solid var(--hair);
+}
+
+.log-line {
+  display: block;
+  width: 100%;
+  padding: 13px 0;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-top: var(--rule) solid var(--hair);
+  cursor: pointer;
+}
+
+.log-what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--words);
+}
+
+.log-line small {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--small);
+  color: var(--k3);
+  overflow-wrap: anywhere;
+}
+
 .prompt-part .faint {
   font-size: var(--small);
 }

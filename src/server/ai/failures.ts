@@ -127,6 +127,15 @@ export const failures = {
       raw,
     ),
 
+  ranAway: (raw: string): Failure =>
+    f(
+      "cut_off",
+      "The reply ran on and was stopped",
+      "It had grown to three times the longest reply you asked for. It is kept up to its last whole sentence.",
+      ["Press Another version for a reply of the usual length, or Continue to go on from here."],
+      raw,
+    ),
+
   empty: (w: Where, raw: string): Failure =>
     f(
       "empty",

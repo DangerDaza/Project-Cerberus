@@ -19,7 +19,7 @@ import type { AiJobId } from "../../shared/aioptions.ts";
 import { failures } from "../ai/failures.ts";
 import { estimateCostUsd } from "../ai/pricing.ts";
 import { useOf, type Keep } from "../used.ts";
-import { AiError, type Prompt } from "../ai/types.ts";
+import { AiError, type Prompt, type LogAs } from "../ai/types.ts";
 import { plainLine } from "../rulebook/spoken.ts";
 import type { AppDb, ConnectionRow } from "../db/appdb.ts";
 import { parseJson, type MessageRow, type TurnRow, type WorldDb } from "../db/worlddb.ts";
@@ -51,6 +51,7 @@ import { nameWords, offerEnd, openQuests } from "../rules/quests.ts";
 import { isStoryDate } from "../../shared/time.ts";
 import { addHappening, factsReaching, findPlace, happeningEntries, newsAsked, onTheListAlready, recordTold, toldByWords } from "../rules/happenings.ts";
 import { buildHandPrompt, dueStep, knifeArcIds, listKnives, moveMasks, readHand, takeStep, type HandInput, type KnifeState, type KnifeStep } from "../rules/knife.ts";
+import { logAs } from "../promptlog.ts";
 import { holdUnrecorded, recordReading, trackerInput, unreadReplies } from "../rules/tracker.ts";
 import { buildTrackerPrompt, readTracker, type TrackerFound } from "../rules/tracker-reader.ts";
 import type { TrackBehind } from "../../shared/tracker.ts";
@@ -117,6 +118,28 @@ interface ReadingLate {
   stop: boolean;
   over: boolean;
   said: string;
+}
+
+/**
+ * The note-taker's request as the prompt log may hold it. What a story nobody
+ * may read yet wrote down, and word of something sealed, are on its lists for
+ * the AI and on no screen, so here they are gone, and so is what it answers
+ * about them by number.
+ */
+function notesAsShown(world: WorldDb, input: NotesInput): Partial<Pick<LogAs, "shown" | "answer">> {
+  const sealed = world.sealedStoryIds();
+  const facts = input.onRecord.filter((f) => f.source !== null && sealed.has(f.source.storyId)).map((f) => f.id);
+  const news = (input.news ?? []).filter((n) => !world.rules.open.get(n.id)).map((n) => n.id);
+  if (facts.length === 0 && news.length === 0) return {};
+  const numbers = new RegExp(`\\{\\s*"number"\\s*:\\s*(?:${[...facts, ...news].join("|")})\\b[^{}]*\\}\\s*,?`, "g");
+  return {
+    shown: buildNotesPrompt({
+      ...input,
+      onRecord: input.onRecord.filter((f) => !facts.includes(f.id)),
+      ...(input.news ? { news: input.news.filter((n) => !news.includes(n.id)) } : {}),
+    }),
+    answer: (text) => text.replace(numbers, ""),
+  };
 }
 
 export class Notes {
@@ -341,15 +364,16 @@ export class Notes {
    * One request to an AI. The note-taker's own requests keep what they used
    * with their run; a helper has no run of its own, so it says where its use
    * is kept (`keep`), and it is kept whether or not the answer can be used.
+   * `log` puts it in the prompt log. A reader that works in silence is never given one.
    */
-  private async ask(job: Job, prompt: Prompt, maxTokens: number, keep?: Keep): Promise<{ text: string; usage: Usage | null; model: string }> {
+  private async ask(job: Job, prompt: Prompt, maxTokens: number, keep?: Keep, log: { log?: LogAs } = {}): Promise<{ text: string; usage: Usage | null; model: string }> {
     const abort = new AbortController();
     this.aborts.add(abort);
     const where = { name: job.row.name, address: job.row.base_url, model: job.model };
     const used = useOf(keep);
     try {
       const result = await makeConnector(job.row).stream(
-        { prompt, model: job.model, effort: job.effort, maxTokens, signal: abort.signal, options: aiOptions(job.kind ?? "noteTaker") },
+        { prompt, model: job.model, effort: job.effort, maxTokens, signal: abort.signal, options: aiOptions(job.kind ?? "noteTaker"), ...log },
         () => {},
       );
       used(result.problem !== "refusal" && result.text.trim() !== "", result.model || job.model, result.usage);
@@ -464,7 +488,7 @@ export class Notes {
       if (!input) return null;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          const answer = await this.ask(own, buildTrackerPrompt(input), 3000, { world, storyId, as: "tracker" });
+          const answer = await this.ask(own, buildTrackerPrompt(input), 3000, { world, storyId, as: "tracker" }, logAs(world, storyId, "tracker"));
           const costUsd = estimateCostUsd(answer.model, answer.usage);
           if (costUsd) this.app.addCost(costUsd);
           const found = readTracker(answer.text, input);
@@ -497,7 +521,7 @@ export class Notes {
       if (!input) return null;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          const answer = await this.ask(job, buildLinksPrompt(input), 3000, { world, storyId, as: "links" });
+          const answer = await this.ask(job, buildLinksPrompt(input), 3000, { world, storyId, as: "links" }, logAs(world, storyId, "links"));
           const costUsd = estimateCostUsd(answer.model, answer.usage);
           if (costUsd) this.app.addCost(costUsd);
           const found = readLinks(answer.text, input);
@@ -668,7 +692,7 @@ export class Notes {
       const ask: HeadAsk = { head, luck, ...momentOf(world, storyId, tuning), pieces, passage: this.headPassage(world, storyId, turn) };
       this.thinking.add(key);
       this.notify(world, storyId);
-      const answer = await this.ask(job, buildHeadPrompt(ask), 3000, { world, storyId, as: "heads" });
+      const answer = await this.ask(job, buildHeadPrompt(ask), 3000, { world, storyId, as: "heads" }, logAs(world, storyId, "heads", { words: false }));
       const costUsd = estimateCostUsd(answer.model, answer.usage);
       if (costUsd) this.app.addCost(costUsd);
       const ideas = readIdeas(answer.text, ask, nameWords(world.listPeople()));
@@ -704,7 +728,7 @@ export class Notes {
     }
     // Read before the notes change anything, so both readers judge the same moment.
     const keeper = this.keeperInput(world, reply.turn, input);
-    const answer = await this.ask(job, buildNotesPrompt(input), 8000);
+    const answer = await this.ask(job, buildNotesPrompt(input), 8000, undefined, logAs(world, storyId, "notes", { messageId: reply.message.id, ...notesAsShown(world, input) }));
     const costUsd = estimateCostUsd(answer.model, answer.usage);
     if (costUsd) this.app.addCost(costUsd);
     const raw = parseNotes(answer.text);
@@ -832,7 +856,7 @@ export class Notes {
           { ...card, cause: b.quote, target: b.what, how: "", strength: 2, seen: story?.sealed === 1 ? "sealed" : "open", storyId },
           { personId: b.personId, origin: "notes", since: clock, runId, ignoreRuns },
         );
-        if (!given) checked.rejected.push({ text: `${input.people.find((p) => p.id === b.personId)?.name ?? "Someone"} is now ${b.name}`, reason: "They already are, or are under as many conditions as a person can carry." });
+        if (!given) checked.rejected.push({ text: `${input.people.find((p) => p.id === b.personId)?.name ?? "Someone"} is now ${b.name}`, reason: "They already are, or have as many tags as a person can carry." });
       }
       for (const m of checked.moved) {
         movePhase(world, world.rules.open, m.arcId, {
@@ -1132,6 +1156,8 @@ export class Notes {
           passage,
         }),
         4000,
+        undefined,
+        logAs(world, storyId, "scene"),
       );
       const costUsd = estimateCostUsd(answer.model, answer.usage);
       if (costUsd) this.app.addCost(costUsd);
