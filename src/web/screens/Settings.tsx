@@ -10,7 +10,6 @@ import type {
   HeadJob,
   NarratorJob,
   NoteTakerJob,
-  ReplyLength,
   TrackerJob,
 } from "../../shared/types.ts";
 import { HEAD_LABEL, type HeadName } from "../../shared/rules.ts";
@@ -33,12 +32,14 @@ import { RemoteSection } from "./Remote.tsx";
 import { ServicesSection } from "./Services.tsx";
 import { UpdateSection } from "./Update.tsx";
 import { PicturesSection } from "./Pictures.tsx";
-import { EFFORTS, FULL_SCENES, LENGTHS } from "../../shared/choices.ts";
+import { EFFORTS, FULL_SCENES } from "../../shared/choices.ts";
 import { ThinkingForm } from "./Thinking.tsx";
 import { VoicesSection } from "./Voices.tsx";
 import { groupsFor, partIn } from "./settingsOrder.ts";
 import { FoundInSettings, showSetting } from "./SettingsSearch.tsx";
 import type { Setting } from "./settingsSearch.ts";
+import { LengthField } from "./LengthField.tsx";
+import { PromptLogSection } from "./PromptLog.tsx";
 import { takeToPart } from "../comfort.ts";
 
 /** The part of Settings that is open. Every part stays loaded, so what is half typed in one is still there when you come back to it. */
@@ -278,6 +279,10 @@ export function Settings() {
 
           <Part id="prompts">
             <PromptsSection />
+          </Part>
+
+          <Part id="log">
+            <PromptLogSection open={open === "log"} />
           </Part>
 
           <Part id="notes">
@@ -816,17 +821,17 @@ function NarratorJobForm() {
           onPick={(model) => save({ ...job, model })}
         />
       </div>
-      <div className="form-two">
-        <Field label="Length of a reply">
-          <select value={job.replyLength} onChange={(e) => save({ ...job, replyLength: e.target.value as ReplyLength })}>
-            {LENGTHS.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </Field>
-      </div>
+      <LengthField range={job} onPick={(range) => save({ ...job, ...range })} />
+      <label className="check">
+        <input type="checkbox" checked={job.cutEchoes} onChange={(e) => save({ ...job, cutEchoes: e.target.checked })} />
+        <span>
+          Cut a first question that only repeats my words{" "}
+          <span className="field-hint">
+            You say you want to go to the harbor, and the answer begins “The harbor?”. That opening is taken out before you see it, and the story keeps the reply without it. Every cut is listed in{" "}
+            <a href={`${settings}/log`}>The prompt log</a>.
+          </span>
+        </span>
+      </label>
       <Field
         label="Scenes sent word for word"
         hint="Scenes further back are sent as the short account written when each one ended, with the facts that matter recalled from memory. A scene that has no account yet is always sent in full."

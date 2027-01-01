@@ -62,6 +62,8 @@ export interface SibylSetting {
   min?: number;
   max?: number;
   unit?: string;
+  /** Two such numbers, the least and the most, written "40 to 90". */
+  range?: true;
 }
 
 /** What of a suggestion the player can change before keeping it. Only what is given is changed. */

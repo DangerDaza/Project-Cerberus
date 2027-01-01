@@ -150,6 +150,20 @@ test("she changes a setting at once when it is kept, sets it back, and shows the
   await card.getByLabel("Theme").selectOption({ label: "Ash" });
   await card.getByRole("button", { name: "Done" }).click();
   await expect(card).toContainText("Ash");
+
+  await ask(page, '{"say":"Shorter, then.","changes":[{"do":"change_setting","setting":"reply_length","to":"40 to 90"}]}');
+  const length = card.filter({ hasText: "Length of a reply" });
+  await expect(length).toContainText("120 to 220 words");
+  await length.getByRole("button", { name: "Change Length of a reply" }).click();
+  await length.getByLabel("Length of a reply: at least").fill("60");
+  await length.getByLabel("Length of a reply: at most").fill("110");
+  await length.getByRole("button", { name: "Done" }).click();
+  await expect(length).toContainText("60 to 110 words");
+  await length.getByRole("button", { name: "Keep Length of a reply" }).click();
+  await expect(length).toContainText("See it in Settings");
+  await sibyl(page).getByRole("button", { name: "Undo" }).first().click();
+  await expect(length.getByRole("button", { name: "Keep Length of a reply" })).toBeVisible();
+
   await sibyl(page).getByRole("link", { name: "Settings, Comfort" }).click();
   await expect(page.locator("#settings-comfort")).toBeVisible();
 });

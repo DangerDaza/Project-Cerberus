@@ -74,9 +74,9 @@ const keepable = (t: SibylTurn | undefined) => (t?.cards ?? []).filter((c) => c.
 
 const before = everything();
 
-/** What was asked, and every setting that would be a right answer. "show:" is a part she should point to instead. */
+/** What was asked, and every setting that would be a right answer. "<" and ">" mean lower or higher than it was. "show:" is a part she should point to instead. */
 const PLAIN: readonly (readonly [asked: string, right: readonly string[]])[] = [
-  ["The narrator goes on too long. Shorter replies please.", ["reply_length=short"]],
+  ["The narrator goes on too long. Shorter replies please.", ["reply_length<"]],
   ["I want a light theme, like paper.", ["theme=bone", "theme=carbon", "theme=concrete"]],
   ["Put everyone's words on cards in the story.", ["story_look=cards"]],
   ["Get rid of the row of faces over the box where I type.", ["cast_view=off"]],
@@ -98,6 +98,9 @@ const PLAIN: readonly (readonly [asked: string, right: readonly string[]])[] = [
   ["Where do I make a backup?", ["show:backups"]],
 ];
 
+/** 1 when the second number of a range, or the only one, went up, and -1 when it went down. */
+const higher = (now: string, was: string): number => Math.sign(Number(now.split(" to ").at(-1)) - Number(was.split(" to ").at(-1)));
+
 if (settingsOnly) {
   const home = { app, world };
   for (const [asked, right] of PLAIN) {
@@ -106,8 +109,8 @@ if (settingsOnly) {
     const only = cards.length === 1 && cards[0]!.edit?.setting ? cards[0]! : undefined;
     const ok = right.some((r) => {
       if (r.startsWith("show:")) return answer !== undefined && answer.cards.length === 0 && answer.parts.includes(r.slice("show:".length));
-      const [, id, sign, value] = /^(\w+)([=>])(.*)$/.exec(r)!;
-      return only !== undefined && only.title === drawSetting(home, { id: id!, to: "" }).title && (sign === ">" ? Number(only.edit!.setting!.value) > Number(only.stamp) : only.edit!.setting!.value === value);
+      const [, id, sign, value] = /^(\w+)([=<>])(.*)$/.exec(r)!;
+      return only !== undefined && only.title === drawSetting(home, { id: id!, to: "" }).title && (sign !== "=" ? higher(only.edit!.setting!.value, only.stamp) === (sign === ">" ? 1 : -1) : only.edit!.setting!.value === value);
     });
     // To ask back is allowed: it changes nothing.
     const asksBack = answer !== undefined && answer.cards.length === 0 && answer.text.includes("?");

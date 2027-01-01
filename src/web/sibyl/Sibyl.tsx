@@ -555,7 +555,13 @@ function EditCard({ card, people, working, onSave, onClose }: { card: SibylCard;
           )}
         </Field>
       ))}
-      {edit.setting && (
+      {edit.setting?.range &&
+        (["at least", "at most"] as const).map((end, i) => (
+          <Field key={end} label={`${card.title}: ${end}`} hint={`A whole number of ${edit.setting!.unit} from ${edit.setting!.min} to ${edit.setting!.max}.`}>
+            <input type="number" min={edit.setting!.min} max={edit.setting!.max} value={edit.setting!.value.split(" to ")[i] ?? ""} onChange={(e) => set({ setting: { ...edit.setting!, value: [0, 1].map((n) => (n === i ? e.target.value : (edit.setting!.value.split(" to ")[n] ?? ""))).join(" to ") } })} />
+          </Field>
+        ))}
+      {edit.setting && !edit.setting.range && (
         <Field label={card.title} {...(edit.setting.options ? {} : { hint: `A whole number from ${edit.setting.min} to ${edit.setting.max}.` })}>
           {edit.setting.options ? (
             <select value={edit.setting.value} onChange={(e) => set({ setting: { ...edit.setting!, value: e.target.value } })}>

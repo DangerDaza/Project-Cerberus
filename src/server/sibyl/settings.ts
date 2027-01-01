@@ -6,12 +6,13 @@
 // link, updates, backups and the wording of prompts are left out on purpose.
 // A new switch in Settings is hers only once it has a line here.
 
-import { EFFORTS, FULL_SCENES, LENGTHS } from "../../shared/choices.ts";
+import { EFFORTS, FULL_SCENES } from "../../shared/choices.ts";
+import { rangeFrom, WORDS_HIGHEST, WORDS_LOWEST } from "../../shared/replylength.ts";
 import { HEAD_LABEL, TUNING_LIMITS } from "../../shared/rules.ts";
 import type { SibylClash, SibylSetting } from "../../shared/sibyl.ts";
 import { CHAT_LOOK_NAMES, CHAT_LOOKS, cleanStoryLook, type ChatLook, type StoryLook } from "../../shared/storylook.ts";
 import { THEMES } from "../../shared/theme-list.ts";
-import type { Effort, FullScenes, ReplyLength } from "../../shared/types.ts";
+import type { Effort, FullScenes } from "../../shared/types.ts";
 import { VOICE_SPEEDS, type VoiceJob } from "../../shared/voice.ts";
 import { useThinking } from "../ai/inforce.ts";
 import type { AppDb } from "../db/appdb.ts";
@@ -46,8 +47,8 @@ interface Setting {
   part: string;
   /** What it does, for her. */
   about: string;
-  /** Every value the page offers, or the numbers it may lie between. */
-  takes: ((home: Home) => readonly Choice[]) | { min: number; max: number; unit: string };
+  /** Every value the page offers, or the numbers it may lie between. A range is two such numbers, kept as "40 to 90". */
+  takes: ((home: Home) => readonly Choice[]) | { min: number; max: number; unit: string; range?: true };
   get: (home: Home) => string;
   set: (home: Home, value: string) => void;
   /** What the player should know before keeping that value. */
@@ -58,6 +59,7 @@ const ON_OFF = (): readonly Choice[] => [
   ["on", "On"],
   ["off", "Off"],
 ];
+const rangeWords = (least: number | string, most: number | string): string => `${least} to ${most}`;
 type More = Pick<Setting, "note">;
 
 function onOff(id: string, name: string, part: string, about: string, get: (home: Home) => boolean, set: (home: Home, on: boolean) => void, more: More = {}): Setting {
@@ -97,7 +99,19 @@ const SETTINGS: readonly Setting[] = [
   ),
   choice("story_look", "How a story is drawn", "story", "rows or cards with everyone in their own colour, or only the words with no colour and no box", () => CHAT_LOOKS.map((l) => [l, CHAT_LOOK_NAMES[l]] as const), (h) => storyLook(h).chat, (h, v) => setLook(h, { chat: v as ChatLook })),
   onOff("cast_view", "Show Cast View", "story", "who is in the scene, beside the story or as a row of faces on a phone; not in \"words\"", (h) => storyLook(h).cast, (h, on) => setLook(h, { cast: on })),
-  choice("reply_length", "Length of a reply", "narrator", "how long the narrator's replies are", () => LENGTHS, ({ app }) => app.getNarrator().replyLength, ({ app }, v) => app.setNarrator({ ...app.getNarrator(), replyLength: v as ReplyLength })),
+  {
+    id: "reply_length",
+    name: "Length of a reply",
+    part: "narrator",
+    about: "how long the narrator's replies are, as the least and the most words. 120 to 220 is the usual; 40 to 90 is short, 250 to 450 long",
+    takes: { min: WORDS_LOWEST, max: WORDS_HIGHEST, unit: "words", range: true },
+    get: ({ app }) => rangeWords(app.getNarrator().minWords, app.getNarrator().maxWords),
+    set: ({ app }, v) => {
+      const [minWords, maxWords] = v.split(" to ").map(Number);
+      app.setNarrator({ ...app.getNarrator(), ...rangeFrom({ minWords, maxWords }) });
+    },
+  },
+  onOff("cut_echoes", "Cut a first question that only repeats my words", "narrator", "whether an opening like that is taken out of a reply", ({ app }) => app.getNarrator().cutEchoes, ({ app }, on) => app.setNarrator({ ...app.getNarrator(), cutEchoes: on })),
   choice("full_scenes", "Scenes sent word for word", "narrator", "how much of the story the narrator rereads whole before each reply; older scenes go as short accounts", () => FULL_SCENES, ({ app }) => app.getNarrator().fullScenes ?? "previous", ({ app }, v) => app.setNarrator({ ...app.getNarrator(), fullScenes: v as FullScenes }), {
     note: (v) => (v === "all" ? "Every reply costs more the longer a story gets." : ""),
   }),
@@ -166,6 +180,7 @@ export const PARTS: readonly (readonly [id: string, holds: string])[] = [
   ["fresh", "against repeated phrases"],
   ["switches", "an AI service's own switches, such as temperature and the longest reply in tokens"],
   ["prompts", "the wording of every prompt the app uses"],
+  ["log", "the prompt log: every request sent to an AI, and what came back"],
   ["notes", "the note-taker and its AI"],
   ["tracker", "the tracker and its AI"],
   ["links", "links"],
@@ -199,6 +214,12 @@ function wordsFor(s: Setting, home: Home, value: string): string {
 
 /** The value meant, if the page offers it: by what it is kept as, or by the page's word for it. */
 function readValue(s: Setting, home: Home, raw: unknown): string | null {
+  if (typeof s.takes !== "function" && s.takes.range) {
+    const { min, max } = s.takes;
+    const m = /^(\d+)(?:\s*(?:to|-|\u2013)\s*(\d+))?(?:\s*words)?$/i.exec(Array.isArray(raw) ? raw.join(" to ") : String(raw ?? "").trim());
+    const [least, most] = [Number(m?.[1]), Number(m?.[2] ?? m?.[1])];
+    return m && least >= min && most <= max && least <= most ? rangeWords(least, most) : null;
+  }
   const text = raw === true ? "on" : raw === false ? "off" : typeof raw === "number" || typeof raw === "string" ? String(raw).trim() : null;
   if (text === null) return null;
   if (typeof s.takes !== "function") {
@@ -210,14 +231,14 @@ function readValue(s: Setting, home: Home, raw: unknown): string | null {
   return (all.find(([v]) => v.toLowerCase() === low) ?? all.find(([, words]) => words.toLowerCase() === low))?.[0] ?? null;
 }
 
-const offered = (s: Setting, home: Home): string => (typeof s.takes === "function" ? s.takes(home).map(([, words]) => words).join("; ") : `a whole number from ${s.takes.min} to ${s.takes.max}`);
+const offered = (s: Setting, home: Home): string => (typeof s.takes === "function" ? s.takes(home).map(([, words]) => words).join("; ") : s.takes.range ? `two whole numbers from ${s.takes.min} to ${s.takes.max}, the least and the most` : `a whole number from ${s.takes.min} to ${s.takes.max}`);
 
 /** Every setting as it stands, for her. */
 export function settingsText(home: Home): string {
   const rows = SETTINGS.map((s) => {
     const now = s.get(home);
-    const takes = typeof s.takes !== "function" ? `${s.takes.min} to ${s.takes.max} ${s.takes.unit}` : s.takes === ON_OFF ? "on, off" : s.takes(home).map(([v, words]) => `"${v}" (${words})`).join(", ");
-    return `- ${s.id}: ${s.name}. ${s.about}. Now ${typeof s.takes === "function" ? `"${now}"` : now}. Takes ${takes}.`;
+    const takes = typeof s.takes !== "function" && s.takes.range ? `two numbers of ${s.takes.unit} from ${s.takes.min} to ${s.takes.max}, written like "120 to 220"` : typeof s.takes !== "function" ? `${s.takes.min} to ${s.takes.max} ${s.takes.unit}` : s.takes === ON_OFF ? "on, off" : s.takes(home).map(([v, words]) => `"${v}" (${words})`).join(", ");
+    return `- ${s.id}: ${s.name}. ${s.about}. Now ${typeof s.takes === "function" || s.takes.range ? `"${now}"` : now}. Takes ${takes}.`;
   });
   return `# The app's settings you can suggest a change to\n${rows.join("\n")}\n\n# The parts of Settings, to show them the way\n${PARTS.map(([id, holds]) => `- ${id}: ${holds}`).join("\n")}`;
 }
@@ -248,7 +269,7 @@ export function drawSetting(home: Home, change: { id: string; to: string }): { t
     stuck: can ? "" : "What it was to be set to is no longer there.",
     stamp: now,
     part: s.part,
-    edit: { value: change.to, ...(typeof s.takes === "function" ? { options: s.takes(home).map(([v, words]) => [v, words] as [string, string]) } : { min: s.takes.min, max: s.takes.max, unit: s.takes.unit }) },
+    edit: { value: change.to, ...(typeof s.takes === "function" ? { options: s.takes(home).map(([v, words]) => [v, words] as [string, string]) } : { min: s.takes.min, max: s.takes.max, unit: s.takes.unit, ...(s.takes.range ? { range: true as const } : {}) }) },
   };
 }
 

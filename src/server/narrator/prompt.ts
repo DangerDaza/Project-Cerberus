@@ -26,7 +26,8 @@ import { edited } from "../edited.ts";
 import type { SceneEventData, CastEventData } from "../../shared/events.ts";
 import { foldFights } from "../../shared/rulebook-fight.ts";
 import { countsFromItsDay, formatStoryTime, isStoryDate, sameStoryDay } from "../../shared/time.ts";
-import type { DiceRoll, Person, Place, ReplyLength, Scene } from "../../shared/types.ts";
+import type { DiceRoll, Person, Place, Scene } from "../../shared/types.ts";
+import { lengthLine, type WordRange } from "../../shared/replylength.ts";
 import type { Prompt, PromptMessage, PromptPart } from "../ai/types.ts";
 import { parseJson, type MessageRow } from "../db/worlddb.ts";
 import { NARRATOR_RULES } from "./rules.ts";
@@ -52,7 +53,8 @@ export interface PromptInput {
   action: "opening" | "send" | "continue";
   /** The player's private note for this reply, if any. */
   note: string;
-  replyLength: ReplyLength;
+  /** How long the reply should be. */
+  length: WordRange;
   /** Finished scenes that are told in short, by scene id. Their messages are left out. */
   accounts?: ReadonlyMap<number, string>;
   /** What was recalled from memory for this reply. */
@@ -180,7 +182,7 @@ export const FOR_THIS_REPLY = [
   // The next two are read here only when a comparison puts every rule after the story (RulesAt).
   "The narrator's rules",
   "Notes on style",
-  "Conditions",
+  "Tags and conditions",
   "How they stand",
   "What they carry",
   "Fresh material",
@@ -190,13 +192,6 @@ export const FOR_THIS_REPLY = [
   "What happens",
   "For this reply only",
 ];
-
-const LENGTHS: Record<ReplyLength, string> = {
-  short: "Keep this reply short: one or two brief paragraphs, under about 90 words.",
-  medium:
-    "Aim for two to four paragraphs, roughly 120 to 220 words. Go shorter when the moment is quick; one spoken line can be a whole reply.",
-  long: "Take your time: four to seven paragraphs, roughly 250 to 450 words, if the moment can carry it.",
-};
 
 function line(label: string, value: string): string {
   const v = value.trim();
@@ -408,7 +403,7 @@ function peoplePart(input: PromptInput): PromptPart | null {
   const own = input.conditions;
   if (rules.length === 0) {
     if (!own?.text) return null;
-    return { label: "Conditions", text: own.text, ...(own.shown !== own.text ? { shown: own.shown } : {}) };
+    return { label: "Tags and conditions", text: own.text, ...(own.shown !== own.text ? { shown: own.shown } : {}) };
   }
   // Made once for what is sent and once for what may be seen, each from its own
   // conditions, so that the heading cannot give away that something was left out.
@@ -421,14 +416,14 @@ function peoplePart(input: PromptInput): PromptPart | null {
   };
   const text = render(own?.text ?? "");
   const shown = render(own?.shown ?? "");
-  return { label: "Conditions", text, ...(shown !== text ? { shown } : {}) };
+  return { label: "Tags and conditions", text, ...(shown !== text ? { shown } : {}) };
 }
 
 function directorPart(input: PromptInput): PromptPart {
   const lines = [`Present now: ${names(input.presentIds, input)}.`];
   const now = sceneNow(input);
   if (now) lines.push(now);
-  lines.push(LENGTHS[input.replyLength]);
+  lines.push(lengthLine(input.length));
   const last = input.preset?.last?.trim();
   if (last) lines.push(`On how to write, from this world's style notes:\n${last}`);
   if (input.rolls?.trim()) lines.push(input.rolls.trim());

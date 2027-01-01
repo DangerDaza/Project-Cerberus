@@ -160,6 +160,27 @@ describe("suggesting, keeping and taking back", () => {
     }
   });
 
+  it("puts back when a book was last changed, unless it was changed again since", async () => {
+    const b = book("The street", [{ title: "Lamps", content: "Lit at dusk." }]);
+    const time = (): string => loreOf(t.world).listBooks().find((x) => x.id === b.id)!.updatedAt;
+    const was = time();
+    for (const change of [{ do: "change_entry", entry: b.entries[0], text: "Lit by the guild." }, { do: "make_entry", book: b.id, title: "Cats", text: "Many." }]) {
+      await new Promise((r) => setTimeout(r, 5));
+      const [card] = await suggests([change]);
+      await keep(card!);
+      expect(time()).not.toBe(was);
+      await undo(lot());
+      expect(time()).toBe(was);
+    }
+    const [card] = await suggests([{ do: "change_entry", entry: b.entries[0], text: "Lit by the guild." }]);
+    await keep(card!);
+    await new Promise((r) => setTimeout(r, 5));
+    loreOf(t.world).createEntry(b.id, { title: "Mine", content: "My own." });
+    const mine = time();
+    await undo(lot());
+    expect(time()).toBe(mine);
+  });
+
   it("leaves a book she made that holds an entry of the player's own", async () => {
     const cards = await suggests([{ do: "make_book", name: "Bells" }, { do: "make_entry", book: "Bells", title: "The bell", text: "It rings." }]);
     await keep(...cards);
@@ -420,13 +441,13 @@ describe("settings", () => {
   const set = (setting: string, to: unknown) => ({ do: "change_setting", setting, to });
 
   it("changes a setting only when its card is kept, and Undo sets it back", async () => {
-    t.app.setNarrator({ ...t.app.getNarrator(), replyLength: "long" });
+    t.app.setNarrator({ ...t.app.getNarrator(), minWords: 250, maxWords: 450 });
     const narrator = t.app.getNarrator();
-    const [card] = await suggests([set("reply_length", "short")]);
-    expect(card).toMatchObject({ kind: "change_setting", title: "Length of a reply", rows: [{ label: "In every world", was: "Long: 4 to 7 paragraphs", now: "Short: 1 or 2 paragraphs" }] });
+    const [card] = await suggests([set("reply_length", "40-90 words")]);
+    expect(card).toMatchObject({ kind: "change_setting", title: "Length of a reply", rows: [{ label: "In every world", was: "250 to 450 words", now: "40 to 90 words" }] });
     expect(t.app.getNarrator()).toEqual(narrator);
     expect((await keep(card!)).status).toBe(200);
-    expect(t.app.getNarrator()).toEqual({ ...narrator, replyLength: "short" });
+    expect(t.app.getNarrator()).toEqual({ ...narrator, minWords: 40, maxWords: 90 });
     expect(last().cards[0]).toMatchObject({ state: "kept", at: { part: "narrator" } });
     expect((await undo(lot())).json).toMatchObject({ clashes: [], left: [] });
     expect(t.app.getNarrator()).toEqual(narrator);
@@ -437,7 +458,7 @@ describe("settings", () => {
     for (const id of SETTING_IDS) {
       const was = getSetting(home(), id);
       const edit = drawSetting(home(), { id, to: was }).edit!;
-      const values = edit.options?.map(([v]) => v) ?? [String(edit.min), String(edit.max)];
+      const values = edit.options?.map(([v]) => v) ?? (edit.range ? [`${edit.min} to ${edit.max}`, `${edit.max} to ${edit.max}`] : [String(edit.min), String(edit.max)]);
       expect(edit.options === undefined || values.includes(was), `${id} is at ${was}`).toBe(true);
       const others = JSON.stringify(SETTING_IDS.filter((x) => x !== id).map((x) => getSetting(home(), x)));
       for (const v of values) {
@@ -452,9 +473,9 @@ describe("settings", () => {
 
   it("refuses what is not on the list, a value the page doesn't offer, and one it already has", async () => {
     const start = JSON.stringify([t.app.listConnections(), t.app.getNarrator()]);
-    const cards = await suggests([set("api_key", "x"), set("narrator_model", "other"), set("phone_link", "on"), set("reply_length", "endless"), set("evilAt", 1000), set("evilAt", 4.5), set("links", getSetting(home(), "links"))]);
+    const cards = await suggests([set("api_key", "x"), set("narrator_model", "other"), set("phone_link", "on"), set("reply_length", "endless"), set("reply_length", "90 to 40"), set("reply_length", "5 to 90"), set("reply_length", "90 to 5000"), set("evilAt", 1000), set("evilAt", 4.5), set("links", getSetting(home(), "links"))]);
     expect(cards).toEqual([]);
-    expect(last().refused).toHaveLength(7);
+    expect(last().refused).toHaveLength(10);
     expect(last().refused.join(" ")).toContain("already set");
     expect(JSON.stringify([t.app.listConnections(), t.app.getNarrator()])).toBe(start);
   });
@@ -474,14 +495,14 @@ describe("settings", () => {
     expect((await keep(other)).status).toBe(409);
     expect(getSetting(home(), "ideas")).toBe("off");
 
-    const [length] = await suggests([set("reply_length", "short")]);
+    const [length] = await suggests([set("reply_length", "40-90 words")]);
     await keep(length!);
-    putSetting(home(), "reply_length", "long");
+    putSetting(home(), "reply_length", "250 to 450");
     const asked = await undo(lot());
-    expect(asked.json.clashes).toEqual([{ title: "Length of a reply", now: "Long: 4 to 7 paragraphs", back: "Medium: 2 to 4 paragraphs" }]);
-    expect(getSetting(home(), "reply_length")).toBe("long");
+    expect(asked.json.clashes).toEqual([{ title: "Length of a reply", now: "250 to 450 words", back: "120 to 220 words" }]);
+    expect(getSetting(home(), "reply_length")).toBe("250 to 450");
     expect((await undo(lot(), "leave")).json.left).toEqual(["Length of a reply was left as it is now."]);
-    expect(getSetting(home(), "reply_length")).toBe("long");
+    expect(getSetting(home(), "reply_length")).toBe("250 to 450");
   });
 
   it("puts settings back when something else in the same lot can't be kept", async () => {
