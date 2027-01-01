@@ -4,6 +4,7 @@
 import { DEFAULT_TUNING, TUNING_LIMITS, type HeadName, type HeadsTuning } from "../../shared/rules.ts";
 import type { ConnectionInfo, ConnectionInput, HeadJob, MeaningJob, NarratorJob, NoteTakerJob, TrackerJob } from "../../shared/types.ts";
 import { BUILTIN_PRESETS, cleanPreset, PRESET_LIMITS, type Preset, type PresetInput } from "../../shared/presets.ts";
+import { rangeFrom, USUAL_RANGE } from "../../shared/replylength.ts";
 import type { SibylJob } from "../../shared/sibyl.ts";
 import type { PretendJob } from "../../shared/world.ts";
 import { randomBytes } from "node:crypto";
@@ -16,7 +17,8 @@ export const DEFAULT_NARRATOR: NarratorJob = {
   connectionId: null,
   model: "",
   effort: "medium",
-  replyLength: "medium",
+  ...USUAL_RANGE,
+  cutEchoes: true,
   fullScenes: "previous",
 };
 
@@ -159,7 +161,9 @@ export class AppDb {
   }
 
   getNarrator(): NarratorJob {
-    return { ...DEFAULT_NARRATOR, ...this.getSetting<Partial<NarratorJob>>("job.narrator", {}) };
+    // An earlier version kept a word for the length ("short"), which is read as the range it stood for.
+    const { replyLength, ...saved } = this.getSetting<Partial<NarratorJob> & { replyLength?: string }>("job.narrator", {});
+    return { ...DEFAULT_NARRATOR, ...saved, ...rangeFrom({ ...saved, replyLength }) };
   }
 
   setNarrator(job: NarratorJob): void {

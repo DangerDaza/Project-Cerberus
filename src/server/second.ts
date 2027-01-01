@@ -14,6 +14,7 @@
 // It never holds your story up. It plays in the background, and if its AI
 // fails it stops and says so; your story carries on without it.
 
+import { logAs } from "./promptlog.ts";
 import { PRETEND_LABEL, type PretendKind, type SecondNow } from "../shared/world.ts";
 import type { Effort } from "../shared/types.ts";
 import { makeConnector, resolveModel } from "./ai/connect.ts";
@@ -316,7 +317,7 @@ export class Second {
     this.aborts.add(abort);
     const used = useOf(keep);
     try {
-      const result = await makeConnector(job.row).stream({ prompt, model: job.model, effort: job.effort, maxTokens: 1500, signal: abort.signal, options: aiOptions("pretend") }, () => {});
+      const result = await makeConnector(job.row).stream({ prompt, model: job.model, effort: job.effort, maxTokens: 1500, signal: abort.signal, options: aiOptions("pretend"), ...(keep ? logAs(keep.world, keep.storyId, "pretend") : {}) }, () => {});
       const costUsd = estimateCostUsd(result.model || job.model, result.usage);
       if (costUsd) this.app.addCost(costUsd);
       const text = result.problem === "refusal" ? "" : readMove(result.text);

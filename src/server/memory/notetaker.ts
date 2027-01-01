@@ -1166,9 +1166,9 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
     const number = typeof o.number === "number" ? o.number : Number(str(o.number));
     const condition = conditions.get(number);
     const quote = str(o.quote);
-    const label = condition ? `${personName(condition.personId)} is no longer ${condition.name}` : `Condition ${String(o.number)} is over`;
+    const label = condition ? `${personName(condition.personId)} is no longer ${condition.name}` : `Tag ${String(o.number)} is over`;
     if (!condition) {
-      out.rejected.push({ text: label, reason: "That condition was not on the list it was shown." });
+      out.rejected.push({ text: label, reason: "That tag was not on the list it was shown." });
       continue;
     }
     const messageId = quote ? sourceOf(quote, input.passage) : null;
@@ -1185,7 +1185,7 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
     const who = str(o.who);
     const name = flatten(str(o.name)) === "exhausted" ? "Exhausted" : flatten(str(o.name)) === "hurt" ? "Hurt" : null;
     const quote = str(o.quote);
-    const label = `${who || "Someone"} is now ${str(o.name) || "under a condition"}`;
+    const label = `${who || "Someone"} is now ${str(o.name) || "under a tag"}`;
     const personId = idOf(who);
     if (name === null || personId === undefined) {
       out.rejected.push({ text: label, reason: name === null ? "Only Hurt and Exhausted can be noted from a passage." : "Nobody of that name is in this world." });
