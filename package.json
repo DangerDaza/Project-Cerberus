@@ -42,6 +42,7 @@
     "book-test": "tsc -p tsconfig.server.json && node dist/server/tools/book-test.js",
     "talk-test": "tsc -p tsconfig.server.json && node dist/server/tools/talk-test.js",
     "force-test": "tsc -p tsconfig.server.json && node dist/server/tools/force-test.js",
+    "sibyl-test": "tsc -p tsconfig.server.json && node dist/server/tools/sibyl-test.js",
     "full-test": "tsc -p tsconfig.server.json && node dist/server/tools/full-test.js",
     "dice-test": "tsc -p tsconfig.server.json && node dist/server/tools/dice-line-test.js",
     "lore-test": "tsc -p tsconfig.server.json && node dist/server/tools/lore-test.js",

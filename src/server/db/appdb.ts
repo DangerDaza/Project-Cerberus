@@ -4,6 +4,7 @@
 import { DEFAULT_TUNING, TUNING_LIMITS, type HeadName, type HeadsTuning } from "../../shared/rules.ts";
 import type { ConnectionInfo, ConnectionInput, HeadJob, MeaningJob, NarratorJob, NoteTakerJob, TrackerJob } from "../../shared/types.ts";
 import { BUILTIN_PRESETS, cleanPreset, PRESET_LIMITS, type Preset, type PresetInput } from "../../shared/presets.ts";
+import type { SibylJob } from "../../shared/sibyl.ts";
 import type { PretendJob } from "../../shared/world.ts";
 import { randomBytes } from "node:crypto";
 import type { Wrapper } from "./keylock.ts";
@@ -57,6 +58,13 @@ export const DEFAULT_PRETEND: PretendJob = {
   connectionId: null,
   model: "",
   effort: "low",
+};
+
+/** Sibyl makes what the player will keep, and is asked seldom, so she thinks as much as the narrator does. */
+export const DEFAULT_SIBYL: SibylJob = {
+  connectionId: null,
+  model: "",
+  effort: "medium",
 };
 
 function keyHint(key: string): string {
@@ -128,6 +136,8 @@ export class AppDb {
     }
     const pretend = this.getPretend();
     if (pretend.connectionId === id) this.setPretend({ ...pretend, connectionId: null });
+    const sibyl = this.getSibyl();
+    if (sibyl.connectionId === id) this.setSibyl({ ...sibyl, connectionId: null });
     const tracker = this.getTracker();
     if (tracker.connectionId === id) this.setTracker({ ...tracker, connectionId: null });
     const meaning = this.getMeaning();
@@ -194,6 +204,14 @@ export class AppDb {
 
   setPretend(job: PretendJob): void {
     this.setSetting("job.pretend", job);
+  }
+
+  getSibyl(): SibylJob {
+    return { ...DEFAULT_SIBYL, ...this.getSetting<Partial<SibylJob>>("job.sibyl", {}) };
+  }
+
+  setSibyl(job: SibylJob): void {
+    this.setSetting("job.sibyl", job);
   }
 
   /** The numbers the heads run on, kept inside their limits whatever was stored. */

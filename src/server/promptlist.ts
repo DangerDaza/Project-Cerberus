@@ -22,6 +22,7 @@ import { FILL_RULES } from "./rulebook/fromstory.ts";
 import { ATTACK_RULES, CAST_RULES } from "./rulebook/whichblow.ts";
 import { WHICH_RULES } from "./rulebook/whichroll.ts";
 import { SEED_RULES } from "./seeds/seeds.ts";
+import { SIBYL_RULES } from "./sibyl/asking.ts";
 import { STOCK_RULES } from "./fresh/stock.ts";
 import { LINK_RULES, LINK_START_RULES } from "./links/reader.ts";
 import { TRACKER_RULES } from "./rules/tracker-reader.ts";
@@ -106,6 +107,13 @@ export const PROMPT_LIST: readonly Listed[] = [
     about: "How people, places, Knives, chance cards and plots are suggested for a new world from a line or two about it. Only used when starting material is switched on in Settings, and only when you press the button.",
     leansOn: `${JSON_SHAPE} The first letter of each person's name is dealt by the app. Anything that names someone the world already has is thrown away, and nothing is added until you pick it.`,
     theDefault: SEED_RULES,
+  },
+  {
+    id: "sibyl",
+    name: "Sibyl's rules",
+    about: "How Sibyl helps you build a world: what she may suggest, and how she writes a lorebook entry. Only used when you ask her something.",
+    leansOn: `${JSON_SHAPE} The names of the changes ("make_entry" and the rest) are fixed, and one that is not on the app's own list never becomes a card, whatever is written here. Nothing she writes is saved until you keep it.`,
+    theDefault: SIBYL_RULES,
   },
   {
     id: "opponents",

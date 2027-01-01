@@ -978,6 +978,7 @@ export function Play({
     [
       { to: href.world(worldId, "people"), word: "People", note: "everyone in this world" },
       { to: href.world(worldId, "places"), word: "Places" },
+      { to: href.world(worldId, "sibyl"), word: "Sibyl", note: "has something made for this world" },
     ],
     [
       word("settings", "Settings"),

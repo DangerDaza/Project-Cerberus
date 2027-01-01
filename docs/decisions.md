@@ -7480,6 +7480,43 @@ file and the copies from before an update still hold keys as typed. They are
 the way back to an earlier version, which can't read locked keys, so clearing
 them takes a press.
 
+## Sibyl, who makes things when asked
+
+Asked for by the owner on 2026-12-30: an AI inside the app that can build
+things in it. The name is the owner's, for now. How she works is my choice. So
+far she makes, changes and deletes lorebooks and their entries.
+
+**Si1. She suggests, and the app does.** 2027-01-01. Her answer is a list of
+changes from a fixed set. The app checks each and shows it as a card, and it
+writes nothing before Keep. What is not in the set can't be asked for by any
+wording, in a lorebook's text or anywhere else. What is left out is said, with
+the reason.
+
+**Si2. One form of answer for every AI.** 2027-01-01. JSON in plain text, as the
+other helpers give it, and not tool calls: those differ between services, and
+some local models have none. She may ask to look things up, four times at
+most, before she answers.
+
+**Si3. She sees what the player sees.** 2027-01-01. She reads through the door
+the screens read through, so nothing sealed can reach her, or come out through
+her. The player's private notes, and the note on a lorebook, are not sent.
+
+**Si4. Undo is for everything kept in one go.** 2027-01-01. A whole copy from
+before is saved with the world. A thing changed by hand since is never written
+over without a question that shows both. The last 20 are remembered, and
+starting a new talk ends them.
+
+**Si5. Deleting stands apart.** 2027-01-01. It is a card of its own, and "Keep
+all" never includes it.
+
+**Si6. A card can go stale.** 2027-01-01. Keep says what the card was drawn
+from. If that was changed meanwhile, nothing is kept and the card is drawn
+again.
+
+**Si7. She never acts by herself.** 2027-01-01. No request is made until the
+player writes to her, so there is no switch to turn her off. She is the
+narrator's AI unless another is chosen, and counted in "Spent so far".
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

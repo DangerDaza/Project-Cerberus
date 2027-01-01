@@ -1,5 +1,6 @@
 // Settings: which AIs Cerberus can reach, and which one does each job.
 
+import { SibylJobForm } from "../sibyl/SibylJobForm.tsx";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type {
   ConnectionInfo,
@@ -376,6 +377,13 @@ export function Settings() {
                 />
                 <span>Offer material to start from on a world's pages</span>
               </label>
+            </section>
+          </Part>
+
+          <Part id="sibyl">
+            <section className="section" id="settings-sibyl" data-settings="sibyl">
+              <h3>Sibyl</h3>
+              <SibylJobForm key={app.connections.length} />
             </section>
           </Part>
 
