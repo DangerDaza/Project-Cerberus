@@ -48,7 +48,7 @@ export function PromptLogSection({ open }: { open: boolean }) {
           nothing says where.
         </p>
         {error && <Notice>{error}</Notice>}
-        {!view && !error && <Loading what="the log" />}
+        {open && !view && !error && <Loading what="the log" />}
         {view && (
           <>
             <label className="check">
