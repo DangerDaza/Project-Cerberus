@@ -1557,7 +1557,7 @@ export function FightScreen({
                 }}
               >
                 <b>{s.name}</b>
-                <span>{noneLeft(s) ? "None left" : !movesNow(s) && !castAlready(s) && (caster?.barred || (s.barred && !s.reacts)) ? "Not now" : s.reacts || s.way?.at ? "Reaction" : noTime(s) ? (noTime(s) === hitWaits(s) ? "After a hit" : "Not this turn") : steersNow(s) ? "Move it" : repeatsNow(s) ? "Burn again" : s.level === 0 ? "Cantrip" : `Level ${s.level}`}</span>
+                <span>{noneLeft(s) ? "None left" : !movesNow(s) && !castAlready(s) && (caster?.barred || (s.barred && !s.reacts)) ? "Not now" : s.reacts || s.way?.at ? "Reaction" : noTime(s) ? (noTime(s) === hitWaits(s) ? "After a hit" : "Not this turn") : steersNow(s) ? "Move it" : repeatsNow(s) ? "Burn again" : s.quick ? "Bonus Action" : s.level === 0 ? "Cantrip" : `Level ${s.level}`}</span>
               </button>
             ))}
             {caster?.divine && (

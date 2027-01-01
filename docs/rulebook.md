@@ -14384,7 +14384,7 @@ saving throw.
 Not done: a Shadow’s, which hides only “While in Dim Light or Darkness”, and a Clay Golem’s Hasten,
 which is two at once and has to be recharged; what swallows somebody; a Nalfeshnee’s Horror Nimbus and
 a Centaur Trooper’s Trampling Charge; leaps, teleports and changes of shape; the spells some cast as a
-Bonus Action; and what follows a blow, such as a gnoll’s Rampage. What a spirit called by a spell does
+Bonus Action, which are in R228; and what follows a blow, such as a gnoll’s Rampage. What a spirit called by a spell does
 by its caster’s own numbers is left out too.
 
 Code: `src/shared/rulebook-quick.ts`, `quick-dash`, `quick-slip` and `quick-hide` in
@@ -14394,3 +14394,36 @@ Code: `src/shared/rulebook-quick.ts`, `quick-dash`, `quick-slip` and `quick-hide
 `src/server/rulebook/think.ts`. Tests: `tests/unit/rulebook-bonus.test.ts`,
 `tests/e2e/13-rulebook-bonus.spec.ts`. With the stand-in only: no real AI has told a fight with one of
 these.
+
+## R228. Spells a stat block casts as a Bonus Action
+
+Sixteen stat blocks cast a spell as a Bonus Action, apart from whatever Spellcasting they have: a
+Priest’s Divine Aid, a Mage’s Misty Step, a Stone Golem’s Slow. None of them was on the sheet.
+
+- **Read off the words.** “The couatl casts *Bless*, *Lesser Restoration*, or *Sanctuary*, requiring no
+  spell components and using the same spellcasting ability as Spellcasting.” Each of those spells is on
+  the sheet with the name of the Bonus Action that casts it. One that has no Spellcasting says what it
+  casts with itself, “using Constitution as the spellcasting ability (spell save DC 17)”, and that is
+  what its sheet has.
+- **What it takes.** The Bonus Action, whatever the spell itself takes, and no spell slot. So a priest
+  blesses its side and strikes in the same turn. The list of spells says “Bonus Action” at each, and the
+  line of the casting names what it was cast by.
+- **Used up.** “2/Day” is twice for all its spells together, until a Long Rest. “Recharge 5–6” goes by a
+  d6 as their turn begins, as a breath does (R225), and “Recharge after a Short or Long Rest” by either
+  (pick 1474). What is used up says so and when it is back.
+- **Whom it is for.** An Oni “casts *Invisibility* on itself” and on nobody else, and a Unicorn “touches
+  another creature with its horn”, so it cannot heal itself so.
+- **Enemies use them by themselves.** One that thinks (R210) weighs them with everything else its Bonus
+  Action could do: a golem slows whoever it can and strikes, a priest heals or blesses. What such a
+  spell does is what the spell does for anybody.
+
+What only the story can tell is said with the casting: that a Cloaker’s images go in bright light, and
+that a Vampire’s charm lasts a day and the one under it does not mind the bite (pick 1475).
+
+Not done: whoever the app plays does not use *Misty Step* by themselves. A sheet saved before this keeps
+what it had; filled in from the rule book again it has these too.
+
+Code: `QuickCast`, `quickFromStatBlock` and `readQuickCasts` in `src/shared/rulebook-spells.ts`,
+`src/server/rulebook/quickcast.ts`, `CastRoll.quick`, `SpellView.quick`. Tests:
+`tests/unit/rulebook-quickcast.test.ts`, `tests/e2e/13-rulebook-quickcast.spec.ts`. With the stand-in
+only: no real AI has told a fight with one of these.

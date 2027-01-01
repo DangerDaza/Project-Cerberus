@@ -344,7 +344,7 @@ function castable(world: WorldDb, storyId: number, personId: number, kind: "harm
     // A Ritual read from a Wizard's spellbook takes ten minutes longer, which no turn has.
     if (s.barred || s.bookOnly || s.lent) continue;
     // Only what is rolled at the casting, and only what takes an action: no Reaction, and nothing that takes a minute.
-    if (!effect || effect.when !== "cast" || spellNamed(s.name)?.castingTime !== "Action") continue;
+    if (!effect || effect.when !== "cast" || s.castingTime !== "Action") continue;
     if (kind === "harm" ? effect.damage.length === 0 : !effect.heal) continue;
     // A second spell to concentrate on would end the first.
     if (s.concentration && view.holding) continue;

@@ -376,7 +376,7 @@ function deedsOf(m: Mind): Deed[] {
   /** What a spell would cost them now and the level it is cast at, or nothing when they cannot cast it this turn. */
   const priceOf = (s: SpellView): { level: number; slot: boolean; free: boolean; takes: "action" | "bonus" } | null => {
     if (barred || !book || !slotState || s.barred || s.reacts || s.bookOnly || s.lent) return null;
-    const time = spellNamed(s.name)?.castingTime ?? "";
+    const time = s.castingTime;
     // "Bonus Action, which you take immediately after hitting": that one waits for a hit, and is the player's to press.
     if (!/^(?:Action|Bonus Action)(?: or Ritual)?$/.test(time)) return null;
     if (s.how === "day" && s.left <= 0) return null;

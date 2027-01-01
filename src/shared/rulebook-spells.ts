@@ -144,6 +144,8 @@ export interface Casting {
   /** The spell attack bonus, when it is given outright. Null: worked out. */
   attack: number | null;
   spells: SheetSpell[];
+  /** What a stat block casts as a Bonus Action, each for the spells that carry its name. Left out where there is none. */
+  quick?: QuickCast[];
   /**
    * A Wizard's spellbook: the level 1+ spells in it, by name (src/shared/rulebook-spellbook.ts). Their prepared spells
    * are among `spells`; one that is only here can be cast as a Ritual, and prepared later. Left out on a sheet that keeps none.
@@ -182,7 +184,50 @@ export interface SheetSpell {
    */
   ability?: Ability;
   born?: true;
+  /** The Bonus Action of theirs that casts it, by name (`Casting.quick`, docs/rulebook.md R228). It is cast no other way. */
+  quick?: string;
 }
+
+/**
+ * A Bonus Action of a stat block that casts a spell: "Divine Aid (2/Day)" (docs/rulebook.md R228). Each of the spells
+ * it can cast carries its name, and they share how often it can be used.
+ */
+export interface QuickCast {
+  name: string;
+  /** So many times before a Long Rest. */
+  day?: number;
+  /** Once, until a d6 rolled as a turn of theirs begins comes up this or higher. */
+  from?: number;
+  /** Once, until they finish a Short or Long Rest. */
+  rest?: true;
+  /** Only ever on themselves, or only ever on another. */
+  on?: "self" | "other";
+  /** What its words say besides, which only the story can tell. */
+  yours?: string;
+}
+export const QUICK_MOST = 6;
+
+/** A list of them as a sheet keeps it, with whatever is not one left out. */
+export function readQuickCasts(raw: unknown): QuickCast[] {
+  const out: QuickCast[] = [];
+  for (const x of Array.isArray(raw) ? raw : []) {
+    const q = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+    const name = typeof q.name === "string" ? q.name.trim().slice(0, 80) : "";
+    const n = (v: unknown, low: number, high: number): number | undefined => (typeof v === "number" && Number.isInteger(v) && v >= low && v <= high ? v : undefined);
+    if (name === "" || out.length >= QUICK_MOST || out.some((o) => o.name.toLowerCase() === name.toLowerCase())) continue;
+    const [day, from] = [n(q.day, 1, PER_DAY_MOST), n(q.from, 2, 6)];
+    out.push({
+      name,
+      ...(day ? { day } : from ? { from } : q.rest === true ? { rest: true as const } : {}),
+      ...(q.on === "self" || q.on === "other" ? { on: q.on } : {}),
+      ...(typeof q.yours === "string" && q.yours.trim() !== "" ? { yours: q.yours.trim().slice(0, 600) } : {}),
+    });
+  }
+  return out;
+}
+/** How often one can be used, in words: "twice a day", or nothing for one that is there every turn. */
+export const quickOften = (q: QuickCast): string =>
+  q.day ? `${q.day === 1 ? "once" : q.day === 2 ? "twice" : `${q.day} times`} a day` : q.from ? `and then again after a d6 of ${q.from === 6 ? "6" : `${q.from} or higher`}` : q.rest ? "once before a rest" : "";
 
 export const SPELLS_MOST = 90;
 /** How many spells a sheet's spellbook holds at most, the ones copied in by hand among them. */
@@ -191,6 +236,12 @@ export const SLOTS_MOST = 9;
 export const PER_DAY_MOST = 9;
 export const SPELL_DC_LOW = 1;
 export const SPELL_DC_HIGH = 40;
+/** What a sheet says of a spell that is cast so: "As a Bonus Action, Divine Aid: twice a day for all its spells". */
+export function quickSays(casting: Pick<Casting, "quick" | "spells">, s: Pick<SheetSpell, "quick">): string {
+  const q = casting.quick?.find((x) => x.name === s.quick);
+  const often = q ? quickOften(q) : "";
+  return `As a Bonus Action, ${s.quick ?? ""}${often ? `: ${often}${casting.spells.filter((x) => x.quick === s.quick).length > 1 ? " for all its spells together" : ""}` : ""}`;
+}
 
 /** The spell slots a class of the book has at a level, or nothing for a class that casts none. */
 export function slotsFor(classId: string, level: number): Pick<Casting, "ability" | "level" | "slots" | "pact"> | undefined {
@@ -276,6 +327,7 @@ export function readCasting(raw: unknown): { casting: Casting | undefined } | { 
   if (dc !== null && typeof dc === "object") return dc;
   const attack = given(r.attack, -10, 30, "A spell attack bonus");
   if (attack !== null && typeof attack === "object") return attack;
+  const quick = readQuickCasts(r.quick);
   const spells: SheetSpell[] = [];
   if (r.spells !== undefined && r.spells !== null) {
     if (!Array.isArray(r.spells)) return { problem: "Spells should be a list." };
@@ -293,7 +345,8 @@ export function readCasting(raw: unknown): { casting: Casting | undefined } | { 
       const free = s.free === undefined || s.free === null ? 0 : whole(s.free);
       if (!(free >= 0 && free <= PER_DAY_MOST)) return { problem: `How often ${name} can be cast without a spell slot should be 0 to ${PER_DAY_MOST} times before a Long Rest.` };
       const of = (Array.isArray(s.of) ? s.of : []).flatMap((k) => CLASS_KEYS.find((x) => x === k) ?? []);
-      spells.push({ name, per, asLevel: per === 0 ? 0 : asLevel, ...(per === 0 && free > 0 ? { free } : {}), ...(of.length > 0 ? { of: [...new Set(of)] } : {}) });
+      const by = typeof s.quick === "string" ? quick.find((q) => q.name === (s.quick as string).trim())?.name : undefined;
+      spells.push({ name, per: by ? -1 : per, asLevel: per === 0 && !by ? 0 : asLevel, ...(per === 0 && free > 0 && !by ? { free } : {}), ...(of.length > 0 ? { of: [...new Set(of)] } : {}), ...(by ? { quick: by } : {}) });
     }
   }
   const spellbook: string[] = [];
@@ -307,7 +360,9 @@ export function readCasting(raw: unknown): { casting: Casting | undefined } | { 
       if (!spellbook.some((x) => x.toLowerCase() === name.toLowerCase())) spellbook.push(name);
     }
   }
-  return { casting: { ability, level, slots, pact, dc, attack, spells, ...(Array.isArray(r.spellbook) ? { spellbook } : {}) } };
+  // One that no spell is left for is gone with the last of them.
+  const casts = quick.filter((q) => spells.some((s) => s.quick === q.name));
+  return { casting: { ability, level, slots, pact, dc, attack, spells, ...(casts.length > 0 ? { quick: casts } : {}), ...(Array.isArray(r.spellbook) ? { spellbook } : {}) } };
 }
 
 /** "Spell slots: 4 of level 1, 2 of level 2." and, for a Warlock, "Pact Magic: 2 of level 3." */
@@ -327,6 +382,57 @@ const ITALIC = /\*([^*]+)\*(?:\s*\(level (\d+) version\))?/g;
  * ("At Will", "2/Day Each", "1/Day"). A stat block has no spell slots.
  */
 export function castingFromStatBlock(block: Pick<RuleStatBlock, "name" | "sections">): { casting?: Casting; notes: string[] } {
+  const made = printedCasting(block);
+  const quick = quickFromStatBlock(block);
+  if (quick.length === 0) return made;
+  // "using the same spellcasting ability as Spellcasting", or an ability and a saving throw of its own where a stat
+  // block has no Spellcasting.
+  const own = quick.find((q) => q.ability !== undefined);
+  const casting: Casting | undefined = made.casting ?? (own ? { ability: own.ability!, level: 1, slots: nine([]), pact: null, dc: own.dc ?? null, attack: null, spells: [] } : undefined);
+  if (!casting) return made;
+  const spells = [...casting.spells];
+  const kept: QuickCast[] = [];
+  for (const q of quick) {
+    const more = q.spells.filter((x) => !spells.some((s) => s.name.toLowerCase() === x.name.toLowerCase()) && spells.length < SPELLS_MOST);
+    if (more.length === 0) continue;
+    spells.push(...more.map((x): SheetSpell => ({ name: x.name, per: -1, asLevel: x.asLevel, quick: q.cast.name })));
+    kept.push(q.cast);
+  }
+  return { casting: { ...casting, spells, ...(kept.length > 0 ? { quick: kept } : {}) }, notes: made.notes };
+}
+
+/**
+ * The Bonus Actions of a stat block that cast a spell, with the spells each is for: "The couatl casts *Bless*, *Lesser
+ * Restoration*, or *Sanctuary*". `ability` and `dc`: what it casts them with, where its words say so themselves.
+ */
+export function quickFromStatBlock(block: Pick<RuleStatBlock, "sections">): { cast: QuickCast; spells: { name: string; asLevel: number }[]; ability?: Ability; dc?: number }[] {
+  const out: ReturnType<typeof quickFromStatBlock> = [];
+  for (const entry of block.sections.filter((s) => s.title === "Bonus Actions").flatMap((s) => s.entries)) {
+    const said = /^The [\w ]+? (?:casts|touches another creature with its horn and casts) ([^.]+)\.\s*(.*)$/s.exec(entry.text.replace(/\u2019/g, "'").trim());
+    if (!said || out.length >= QUICK_MOST) continue;
+    const spells = [...said[1]!.matchAll(ITALIC)].map((m) => ({ name: m[1]!.trim(), asLevel: m[2] ? Number(m[2]) : 0 }));
+    const name = entry.name.replace(/\u2019/g, "'");
+    const day = /\((\d+)\/Day\)/.exec(name);
+    const again = /\(Recharge ?(\d)(?:[\u2013-]6)?\)/.exec(name);
+    const ability = abilityFrom(/using (\w+) as the spellcasting ability/.exec(said[1]!)?.[1] ?? "");
+    const dc = /spell save DC (\d+)/.exec(said[1]!);
+    if (spells.length === 0 || (!ability && !/using the same spellcasting ability as Spellcasting/.test(said[1]!))) continue;
+    const yours = [/ and (the duration is [^.]+)$/.exec(said[1]!)?.[1]?.replace(/^the/, "The"), said[2]!.trim()].filter((x) => x).join(". ").replace(/\*/g, "");
+    const [cast] = readQuickCasts([
+      {
+        name: name.replace(/\s*\(.*$/, ""),
+        ...(day ? { day: Number(day[1]) } : again ? { from: Number(again[1]) } : /Recharge after a Short or Long Rest/.test(name) ? { rest: true } : {}),
+        ...(/\* on itself\b/.test(said[1]!) ? { on: "self" } : /^The [\w ]+? touches another creature/.test(entry.text) ? { on: "other" } : {}),
+        ...(yours !== "" ? { yours } : {}),
+      },
+    ]);
+    if (cast) out.push({ cast, spells, ...(ability ? { ability } : {}), ...(dc ? { dc: Number(dc[1]) } : {}) });
+  }
+  return out;
+}
+
+/** What is printed under "Spellcasting" itself. */
+function printedCasting(block: Pick<RuleStatBlock, "name" | "sections">): { casting?: Casting; notes: string[] } {
   const notes: string[] = [];
   for (const section of block.sections) {
     for (const entry of section.entries) {
@@ -807,6 +913,8 @@ export interface CastRoll {
   concentration: boolean;
   /** A boon of theirs left the slot unspent. */
   recalled?: true;
+  /** The Bonus Action of a stat block it was cast by: "Divine Aid". */
+  quick?: string;
   /**
    * It ended as it was cast, by its own words: everyone it was cast at made the saving throw (Ensnaring Strike's "On
    * a successful save, the vines shrivel away, and the spell ends"). Nobody concentrates on it.
@@ -978,9 +1086,10 @@ export function castHolds(c: Pick<CastRoll, "personId" | "who" | "spell" | "conc
 }
 
 /** What a casting cost, for the player's screen: "A level 3 spell slot." */
-export function castCost(c: Pick<CastRoll, "how" | "slot" | "level" | "countered" | "released">): string {
+export function castCost(c: Pick<CastRoll, "how" | "slot" | "level" | "countered" | "released" | "quick">): string {
   if (c.released) return "Cast before, when it was readied: nothing more is spent but the Reaction.";
   if (c.countered && c.how !== "cantrip" && c.how !== "day") return "The spell was countered: no spell slot is spent.";
+  if (c.quick) return `${c.quick}, a Bonus Action: no spell slot.`;
   switch (c.how) {
     case "cantrip":
       return "A cantrip: no spell slot.";
@@ -1185,6 +1294,8 @@ export interface SpellView {
   left: number;
   /** The level it is cast at, for a spell cast at will or by the day. */
   asLevel: number;
+  /** The Bonus Action that casts it, how often that can be used, and how many are left (null: nothing is counted). */
+  quick?: { name: string; left: number | null; often: string; on?: "self" | "other" };
   /** For a spell cast with a spell slot: castings without one that are left before a Long Rest. Left out when it has none at all. */
   free?: number;
   /** The feature one of those castings comes from, when a class feature counts it (src/shared/rulebook-free.ts). `shared`: it is one for several spells, so it is asked for and not taken by itself. */

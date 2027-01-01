@@ -38,7 +38,8 @@ import { eats } from "./goods.ts";
 import { sizedSheet } from "./grapple.ts";
 import { holdCheck, spellEvents } from "./hold.ts";
 import { rollLean } from "./lean.ts";
-import { countedConditions } from "./light.ts";
+import { countedConditions, sheetOf } from "./light.ts";
+import { quickUsed } from "./quickcast.ts";
 import { mending } from "./mends.ts";
 import { heldOff, keptOff, keptOffWhy } from "./proof.ts";
 import { reachesNow } from "./reaches.ts";
@@ -98,12 +99,20 @@ export function actsBegin(world: WorldDb, storyId: number, personId: number): vo
   const scene = world.currentScene(storyId);
   const person = world.getPerson(personId);
   const spent = person ? actsSpent(world, storyId, personId).recharge : null;
-  if (!scene || !person || !spent?.size || standingNow(world, storyId, personId).state !== "up") return;
+  // And for each spell a stat block casts as a Bonus Action and waits for (docs/rulebook.md R228).
+  const quick = (person && sheetOf(world, personId).casting?.quick?.filter((q) => q.from)) || [];
+  const cast = quick.length > 0 ? quickUsed(world, storyId, personId, quick) : null;
+  if (!scene || !person || !spent || spent.size + (cast?.size ?? 0) === 0 || standingNow(world, storyId, personId).state !== "up") return;
   const back: { name: string; n: number }[] = [];
   for (const act of actsNow(world, storyId, personId)) {
     if (!spent.has(act.name) || act.limit?.is !== "recharge") continue;
     const n = dieOf(personId, 6);
     if (n >= act.limit.from) back.push({ name: act.name, n });
+  }
+  for (const q of quick) {
+    if (!cast!.has(q.name)) continue;
+    const n = dieOf(personId, 6);
+    if (n >= q.from!) back.push({ name: q.name, n });
   }
   if (back.length === 0) return;
   const says = `${person.name} can use ${listed(back.map((b) => b.name))} again.`;

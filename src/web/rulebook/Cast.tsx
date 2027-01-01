@@ -34,6 +34,7 @@ import {
   type CastRequest,
   type Casting,
   type SpellView,
+  quickSays,
 } from "../../shared/rulebook-spells.ts";
 import { giftTick, giftsLeft } from "../../shared/rulebook-strikes.ts";
 import { perName } from "../../shared/rulebook-spell-list.ts";
@@ -60,6 +61,7 @@ import { HeldNote, Told } from "./Told.tsx";
 const levelName = (level: number): string => (level === 0 ? "Cantrips" : `Level ${level}`);
 
 function payWords(s: SpellView): string {
+  if (s.quick) return `${s.quick.name}, a Bonus Action: it costs no spell slot${s.quick.often ? `, and can be used ${s.quick.often}${s.quick.left !== null && s.quick.left > 0 && s.quick.often.endsWith("a day") ? ` (${s.quick.left} left)` : ""}` : ""}.`;
   if (s.how === "cantrip") return "A cantrip: it costs no spell slot.";
   if (s.how === "will") return "Cast at will: it costs no spell slot.";
   if (s.how === "day") return s.left > 0 ? `Cast by the day: ${s.left} left today. It costs no spell slot.` : "Cast by the day, and none are left today.";
@@ -875,7 +877,7 @@ export function SheetCasting({
               <b>{s.name}</b>{" "}
               <span className="fine">
                 {levelOf(s.name) === 0 ? "Cantrip" : levelOf(s.name) !== undefined ? `Level ${levelOf(s.name)}` : ""}
-                {levelOf(s.name) !== 0 ? `. ${perName(s.per)}${s.asLevel ? `, as a level ${s.asLevel} spell` : ""}${s.free ? `, and ${s.free === 1 ? "once" : `${s.free} times`} before a Long Rest without one` : ""}` : ""}.
+                {s.quick ? `. ${quickSays(casting, s)}${s.asLevel ? `, as a level ${s.asLevel} spell` : ""}` : levelOf(s.name) !== 0 ? `. ${perName(s.per)}${s.asLevel ? `, as a level ${s.asLevel} spell` : ""}${s.free ? `, and ${s.free === 1 ? "once" : `${s.free} times`} before a Long Rest without one` : ""}` : ""}.
               </span>
             </span>
             <Button
