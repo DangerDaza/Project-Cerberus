@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { DiceRoll, PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { ensureConnected, finished, json, newStreet } from "./helpers.ts";
+import { ensureConnected, finished, json, newStreet, storyWord } from "./helpers.ts";
 
 // The rules that ask what kind of creature somebody is go by their sheet (docs/rulebook.md R129). Sam is a Cleric of
 // level 5 and Walter Brask's sheet says Undead. Under Features, Turn Undead offers Walter Brask alone: he is turned
@@ -77,7 +77,7 @@ async function opened(page: Page, at: At, press: (x: Locator) => Promise<void>):
   await page.goto("about:blank");
   await page.goto(`/#/world/${at.worldId}/story/${at.storyId}`);
   await finished(page);
-  await press(page.getByRole("button", { name: "Features", exact: true }));
+  await press(await storyWord(page, "Features"));
   await press(turnUndead(page).locator(".use-name"));
   await expect(ticks(page)).toBeVisible();
 }

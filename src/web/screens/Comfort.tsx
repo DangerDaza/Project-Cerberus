@@ -1,6 +1,6 @@
 // Settings, Comfort: making the page easier to read and to use on this
-// device, whichever theme is on. Every choice starts switched off, and
-// switched off it changes nothing. What each one does and where its numbers
+// device, whichever theme is on. Every choice starts where it
+// changes nothing you can see. What each one does and where its numbers
 // come from is in src/shared/comfort.ts.
 
 import type { ReactNode } from "react";
@@ -21,7 +21,6 @@ const MOTION_WORDS: [Motion, string][] = [
 ];
 
 const SAY_WORDS: [Say, string][] = [
-  ["nothing", "Nothing"],
   ["status", "That the narrator is writing, and that the reply is finished"],
   ["reply", "That, and then the finished reply itself"],
 ];
@@ -51,7 +50,7 @@ export function ComfortSection() {
   return (
     <>
       <p className="muted">
-        For reading and playing with more ease, whichever theme is on. Everything here starts switched off. It is kept on this device only, so a phone and a PC can each have what suits them, and
+        For reading and playing with more ease, whichever theme is on. Nothing here changes a page until you choose it. It is kept on this device only, so a phone and a PC can each have what suits them, and
         it changes at once.
       </p>
 
@@ -102,7 +101,7 @@ export function ComfortSection() {
       </Tick>
 
       <Tick id="comfort-way" checked={comfort.way} onChange={(on) => set({ way: on })} words="Find my way without a mouse, or with a screen reader">
-        The first press of Tab offers a way past the list of pages. When a page changes you are taken to its heading, so a screen reader says where you now are, and the window is named after the page. In a story, Tab moves through the page as it does everywhere else, where otherwise it turns to the story's other pages.
+        When a page changes you are taken to its heading, so a screen reader says where you now are, and the window is named after the page. In a story, Tab moves through the page as it does everywhere else, where otherwise it turns to the story's other pages.
       </Tick>
 
       <fieldset className="field">
@@ -114,7 +113,7 @@ export function ComfortSection() {
           </label>
         ))}
         <span className="field-hint">
-          A reply arrives a few words at a time, which a screen reader would read in broken pieces. With this on it is told when the writing starts and when it is done, and nothing in between. It
+          A reply arrives a few words at a time, which a screen reader would read in broken pieces. It is always told when the writing starts and when it is done, and nothing in between. It
           makes no sound of its own: for a voice that reads the story to everyone, see Voices.
         </span>
       </fieldset>

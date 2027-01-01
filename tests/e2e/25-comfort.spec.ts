@@ -6,8 +6,8 @@ import { composer, elseList, ensureConnected, newStory, finished, openStory, rep
 
 // Comfort (Settings, Comfort): larger letters, more room in the text, an easy
 // typeface, less motion, a thick focus line, finding your way by keyboard or
-// screen reader, and being told when a reply starts and ends. All of it starts
-// switched off, is kept on the device, and is laid over whichever theme is on.
+// screen reader, and being told when a reply starts and ends. None of it
+// shows until chosen; it is kept on the device, and is laid over whichever theme is on.
 
 const part = (page: Page) => page.locator("#settings-comfort");
 const px = (value: string | undefined): number => Number.parseFloat(value ?? "");
@@ -44,13 +44,14 @@ test("comfort starts switched off, and switched off it changes nothing", async (
   expect(await page.evaluate(() => document.documentElement.getAttribute("style") ?? "")).toBe("");
   expect(await page.evaluate(() => ({ ...document.documentElement.dataset }))).toEqual({ theme: "block", dress: "block" });
   await expect(page).toHaveTitle("Cerberus");
-  await expect(page.locator(".skip")).toHaveCount(0);
+  // The way past the list of pages is there for everyone, out of sight.
+  expect(await page.locator(".skip").evaluate((el) => el.getBoundingClientRect().width)).toBeLessThanOrEqual(1);
   expect((await body(page)).size).toBe(sizeOf("block"));
 
   await expect(part(page).getByLabel("Size of the letters")).toHaveValue("100");
   await expect(part(page).getByRole("radio", { name: "As the theme has it" })).toBeChecked();
   await expect(part(page).getByRole("radio", { name: /^As this device asks/ })).toBeChecked();
-  await expect(part(page).getByRole("radio", { name: "Nothing", exact: true })).toBeChecked();
+  await expect(part(page).getByRole("radio", { name: "That the narrator is writing, and that the reply is finished" })).toBeChecked();
   for (const box of await part(page).getByRole("checkbox").all()) await expect(box).not.toBeChecked();
   await expect(part(page).getByRole("button", { name: "Switch all of this off" })).toHaveCount(0);
 });
@@ -196,10 +197,10 @@ test("finding your way: a way past the list of pages, the new page's heading tak
   await page.getByRole("navigation", { name: "Parts of Settings" }).getByRole("link", { name: "Comfort" }).click();
   await expect(page.getByRole("heading", { name: "Comfort", exact: true })).toBeFocused();
 
-  // Switched off again, the window has its plain name and the way past the list is gone.
+  // Switched off again, the window has its plain name, and the way past the list stays.
   await part(page).getByRole("checkbox", { name: "Find my way without a mouse, or with a screen reader" }).uncheck();
   await expect(page).toHaveTitle("Cerberus");
-  await expect(skip).toHaveCount(0);
+  await expect(skip).toHaveCount(1);
 });
 
 test("finding your way on a narrow screen, where one part of Settings is a page by itself: the keyboard goes to the heading that is in sight", async ({ page, request }) => {
@@ -301,8 +302,22 @@ test("finding your way in a story: it is named, Tab moves through the page, and 
   await expect(page).toHaveTitle("Who is here · A quiet night, Cerberus");
 });
 
-test("a screen reader is told when a reply starts and when it is finished, and nothing in between", async ({ page, request }) => {
-  await kept(page, { say: "status" });
+test("with nothing chosen, the first press of Tab offers a way past the list of pages", async ({ page, request }) => {
+  await ensureConnected(request);
+  await page.goto("/#/");
+  const title = page.getByRole("heading", { name: "Worlds", level: 1 });
+  await expect(title).toBeVisible();
+  const skip = page.getByRole("button", { name: "Skip to the page" });
+  await page.keyboard.press("Tab");
+  await expect(skip).toBeFocused();
+  expect(await skip.evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThan(40);
+  await page.keyboard.press("Enter");
+  await expect(title).toBeFocused();
+  await expect(page).toHaveTitle("Cerberus");
+});
+
+test("with nothing chosen, and even where a device kept the old \"nothing\", a screen reader is told when a reply starts and when it is finished, and nothing in between", async ({ page, request }) => {
+  await page.addInitScript(() => window.localStorage.setItem("cerberus.comfort", JSON.stringify({ text: 100, say: "nothing" })));
   await openStory(page, request);
   const said = page.locator("[data-said]");
   await expect(said).toHaveAttribute("role", "status");

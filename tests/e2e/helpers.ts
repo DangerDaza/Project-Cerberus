@@ -49,6 +49,20 @@ export const replies = (page: Page) => page.locator('article[aria-label="Narrato
 /** The buttons under the story only appear once the narrator has finished. */
 export const finished = (page: Page) => expect(page.getByRole("button", { name: "Another version" })).toBeVisible();
 
+/**
+ * One of the words for what can be done next. On a phone most of them are on the sheet that More opens,
+ * so there it is opened first; on a PC, and for the three that stay, it is the word in the row.
+ */
+export async function storyWord(page: Page, name: string): Promise<Locator> {
+  const row = page.getByRole("group", { name: "What to do next" });
+  const inRow = row.getByRole("button", { name, exact: true });
+  const more = row.getByRole("button", { name: "More", exact: true });
+  await expect(inRow.or(more).first()).toBeVisible();
+  if ((await inRow.count()) > 0) return inRow;
+  await more.click();
+  return page.getByRole("dialog", { name: "More" }).getByRole("button", { name, exact: true });
+}
+
 /** Opens the newest reply to be changed by hand: Edit is behind the three dots under it. */
 export async function editLast(page: Page): Promise<void> {
   const reply = replies(page).last();

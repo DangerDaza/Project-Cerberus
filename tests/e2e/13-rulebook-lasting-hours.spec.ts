@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { DiceRoll, PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { composer, finished, json, openStory } from "./helpers.ts";
+import { composer, finished, json, openStory, storyWord } from "./helpers.ts";
 
 // A spell that lasts ten minutes or longer is kept past the fight and outside one (docs/rulebook.md R100): Mage Armor
 // and Barkskin cast before a fight set the Armor Class an attack rolls against, the Attack screen says that number,
@@ -69,7 +69,7 @@ async function played(page: Page, request: APIRequestContext, at: At, press: (at
   await expect(page.locator("[data-own-hp]")).toContainText("Armor Class 14.");
   await expect(page.getByText("now base Armor Class 14 (13 + 1 for Dexterity)")).toBeVisible();
   await composer(page).fill("I swing my Dagger at Sarah.");
-  await press(page.getByRole("button", { name: "Attack", exact: true }));
+  await press(await storyWord(page, "Attack"));
   await expect(attack(page).locator("[data-attack-now]")).toHaveText("Sam Calloway attacks Sarah with Dagger");
   await expect(attack(page).locator("[data-attack-sum]")).toContainText("+4 against Armor Class 17");
   await press(page.getByRole("button", { name: "Roll the attack", exact: true }));
