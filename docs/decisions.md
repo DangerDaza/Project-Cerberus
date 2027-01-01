@@ -7442,6 +7442,31 @@ one exchange, so they go together, and your words go back in the box.
 **Ds5. Not brought over.** 2026-12-29. The triple tap that clears the screen,
 and the pages a swipe brings in from the side.
 
+## A moving scene behind the story
+
+**Sb1. Whole scenes, with a see-through panel under the words.** 2027-01-01.
+The owner asked for "animated backgrounds, like a dungeon or like a cave", "all
+pixel style", behind the text story, and that they "don't interfere with the
+text story". They said yes to full scenes with a dark panel behind the text, in
+place of scenes left empty in the middle. The panel is the theme's own ground,
+four fifths solid. Whatever words slide under (the box, and a phone's top line)
+is wholly solid.
+
+**Sb2. Picked by hand, one for every story, off to begin with.** 2027-01-01.
+My choice. It is kept with the rest of how a story is drawn (Settings, The
+story page). A scene that follows where the story is would need to know what
+kind of place each place is; nothing here stands in its way.
+
+**Sb3. How it is drawn.** 2027-01-01. My choice. The hall and the flames'
+frames are from PixelLab, whose terms leave them the owner's to share. They are
+one sheet, `src/web/scenes/dungeon.png`: the hall, the two pillars cut out of
+it, and sixteen frames of each fire. `scene.ts` puts them together at the
+window's size, so the pillars and their torches stand beside the words however
+wide the window is. The firelight, the far torches, the sparks and the eyes
+that now and then look out of the dark are worked out as it plays, twelve times
+a second, in the picture's own colours. Nothing is drawn while the page is out
+of sight. A scene is one entry like `DUNGEON`, and a sheet.
+
 ## People, as the Character Workshop does it
 
 **Pw1. People is a wall of portraits.** 2026-12-29. The owner: "style the
@@ -7637,6 +7662,38 @@ can. The newest 300 requests, on the PC only, in no backup. My number.
 be shown, and a caller that says nothing is not logged. The keeper, a Knife's
 hand and the grapevine are never logged, because that they ran is already a
 hint. A request with something sealed in it is kept as the screen may see it.
+
+## Dungeons you walk through
+
+The owner's idea of 2026-12-26, started on 2027-01-01 on their word: an
+old-school map seen from above, a party that follows, bubbles over their heads
+you can answer, fights by the rules on the same map, and the story for what
+little figures can't show. This is the first piece, walking and talking. The
+art is made with PixelLab, as the owner asked. How it works is mine.
+
+**Du1. The story is the one record of a dungeon.** 2027-01-01. What matters
+(going in, a room found, a door, a thing looked at, a line said, coming out) is
+a line of the story, and how the dungeon stands is read from those lines. So
+*Undo* and *Put it back* work down there as everywhere, and a backup needs
+nothing new. Where the party stands is kept beside the story, because a step
+is not worth a line.
+
+**Du2. Walking asks no AI.** 2027-01-01. One request as the party goes in
+writes the short things they may say, each for a kind of moment, and the app
+picks from them. That AI is told nothing of what is down there, and nothing
+sealed. If it fails, the party is quiet. Answering somebody goes to the
+narrator as ever, who is told where everybody stands and what is not known
+yet, and moves nobody. On the map the answer is 30 to 90 words, from one or
+two of them. *Into the story* gives the usual length, and that is how a moment
+is told in full.
+
+**Du3. Only in worlds played the Full way.** 2027-01-01. The fights to come
+go by the same rules. At most three come along. The map is in full colour,
+unlike the rest of the app.
+
+**Du4. What is not there yet.** 2027-01-01. Fights on the map, traps, what is
+found going into *Belongings*, dungeons the app makes, and a map editor. There
+is one dungeon, made by hand.
 
 ## The test scenes
 

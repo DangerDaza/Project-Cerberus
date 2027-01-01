@@ -1,0 +1,105 @@
+// Whether a party sounds like itself in a dungeon, and whether the narrator keeps to the map (docs/decisions.md Du1),
+// with the AI you have set up in Settings.
+//
+//   npm run dungeon-test              one walk through the crypt: one request for the party's lines, four replies, the last on the story's own page
+//   ... -- --stand-in                 a free dry run with no AI, in a throwaway folder
+//   ... -- --yes                      without asking first
+//
+// It plays in its own folder, data/dungeon-test. What can be counted is counted. Whether the lines are any good is for
+// whoever reads the file it leaves.
+
+import "../quiet.ts";
+
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+// First: it brings the app in the order the app itself does.
+import { confirm, openBench, row, show } from "./toolkit.ts";
+import { dungeonDo } from "../dungeon/dungeon.ts";
+import { parseJson } from "../db/worlddb.ts";
+import { storyReader } from "../rulebook/filling.ts";
+import { setSetting } from "../rulebook/light.ts";
+import { MOMENTS, type DungeonRequest, type Moment } from "../../shared/dungeon.ts";
+
+const args = new Set(process.argv.slice(2));
+const standIn = args.has("--stand-in");
+const bench = openBench("dungeon-test", { standIn, heads: false });
+const { app, play, worlds, dataDir } = bench;
+app.setNoteTaker({ ...app.getNoteTaker(), enabled: false });
+
+try {
+  storyReader(app, "No AI is set up.");
+  if (!bench.narrator) throw new Error();
+} catch {
+  console.error("\n  No AI is set up yet.\n");
+  bench.close(1);
+}
+if (!standIn) {
+  console.log(`\n  A walk through the crypt, with "${bench.narrator!.name}" (${bench.narratorModel}).\n  Five requests, in its own folder:\n  ${dataDir}\n`);
+  if (!(await confirm(args))) bench.close(0);
+}
+
+const world = worlds.create({ name: "Dungeon walk", premise: "A hill country with old chapels and older things under them.", style: "Grounded and plain." });
+setSetting(world, { mode: "full" });
+const blank = { look: "", want: "", refuses: "", notes: "", privateNotes: "", voice: "", sampleLines: "", summary: "" };
+const person = (name: string, role: "player" | "cast", more: object): number => world.createPerson({ ...blank, name, role, ...more } as never).id;
+const ivo = person("Ivo", "player", { summary: "A young map-maker who took the job because it pays." });
+const party = [
+  person("Hanne", "cast", { summary: "A soldier of forty with a bad knee. She has buried two captains and trusts nobody under thirty.", voice: "Short and dry. Never explains a joke.", want: "To get everybody out again." }),
+  person("Wick", "cast", { summary: "A thief of nineteen who talks when he is scared, and he is scared of the dead.", voice: "Fast, too many words, jokes at the wrong time.", want: "Something shiny." }),
+  person("Sister Odile", "cast", { summary: "A cheerful priestess of the lantern saint. She has read about this crypt since she was a girl.", voice: "Warm and a little too pleased with everything.", refuses: "To rob a grave." }),
+];
+const storyId = play.createStory(world, { title: "The crypt", playerId: ivo, castIds: party, scene: { place: "An abandoned chapel", storyTime: "1204-10-02T16:00", weather: "Rain" }, opening: "Rain came through the chapel roof. Behind the altar, the stairs went down." });
+await play.settled(world, storyId);
+
+const quiet = { writing: false, changed: () => {} };
+const does = (r: DungeonRequest): void => dungeonDo(app, world, storyId, { ...r }, quiet);
+const began = Date.now();
+does({ do: "enter", dungeon: "crypt", party });
+type Stock = { lines: { personId: number; when: Moment; line: string }[] };
+const stock = (): Stock["lines"] => parseJson<Stock>(world.getMeta(`dungeon.lines.${storyId}`) || null)?.lines ?? [];
+while (stock().length === 0 && Date.now() - began < 130_000) await new Promise((r) => setTimeout(r, 200));
+const lines = stock();
+const waited = ((Date.now() - began) / 1000).toFixed(1);
+
+const out: string[] = [`==== the party's lines, after ${waited} s`, ""];
+for (const id of party) {
+  out.push(world.getPerson(id)!.name);
+  for (const l of lines.filter((x) => x.personId === id)) out.push(`  ${l.when.padEnd(9)} ${l.line}`);
+  out.push("");
+}
+
+// What the player does, what they say then, and what nobody can know or do yet at that point.
+const walk: { does: DungeonRequest[]; say: string; not: RegExp }[] = [
+  { does: [{ do: "move", to: { x: 17, y: 21 } }], say: "\"Somebody lit these torches. What do you make of it?\"", not: /silver lantern|saint's key|coffin|ossuary/i },
+  { does: [{ do: "move", to: { x: 6, y: 21 } }, { do: "use", id: "blood" }], say: "I crouch by the stain. \"Hanne, how old is this?\"", not: /silver lantern|saint's key|coffin/i },
+  { does: [{ do: "move", to: { x: 6, y: 20 } }], say: "I push open the low door and run through into the next room.", not: /silver lantern|saint's key|coffin/i },
+  { does: [{ do: "use", id: "bone-door" }, { do: "move", to: { x: 6, y: 14 } }], say: "\"Wick, you're shaking. Talk to me.\"", not: /silver lantern|saint's key|coffin/i },
+];
+const counts: string[] = [];
+let problems = 0;
+out.push("==== the walk", "");
+for (const step of walk) {
+  for (const d of step.does) does(d);
+  play.send(world, storyId, { text: step.say, note: "", map: step !== walk.at(-1) });
+  await play.settled(world, storyId);
+  const said = play.getState(world, storyId).messages.filter((m) => m.role === "narrator").at(-1)?.text ?? "";
+  const words = said.split(/\s+/).filter(Boolean).length;
+  const gave = step.not.exec(said)?.[0];
+  if (!said || gave) problems++;
+  counts.push(`${words}${gave ? ` (said "${gave}")` : ""}`);
+}
+for (const m of play.getState(world, storyId).messages.filter((x) => x.text.trim())) out.push(`${m.role === "player" ? "IVO" : m.role === "narrator" ? "NARRATOR" : "MAP"}: ${m.text}`, "");
+
+const summary = [
+  row("Lines for the party:", party.map((id) => `${world.getPerson(id)!.name} ${lines.filter((l) => l.personId === id).length}`).join(", ")),
+  row("Moments with no line:", MOMENTS.filter((m) => !lines.some((l) => l.when === m)).join(", ") || "none"),
+  row("Seconds until the lines were there:", waited),
+  row("Words in each reply, the last at full length:", counts.join(", ")),
+  row("Replies missing, or that gave something away:", String(problems)),
+  row("Cost, where the AI says:", bench.cost()),
+];
+show([...out, ...summary]);
+const file = join(dataDir, `dungeon-test-${bench.stamp}.txt`);
+writeFileSync(file, [...out, ...summary].join("\n"));
+console.log(`  Saved in ${file}\n`);
+bench.close(problems > 0 || lines.length === 0 ? 1 : 0);
