@@ -230,17 +230,17 @@ test("what a person does once their secret is out is written with it, and the ne
   await form.getByLabel("What it is about").fill("the fire at the mill");
   await form.getByLabel("What is really so").fill("He set the mill alight.");
   await form.getByLabel("What they say instead").fill("A lamp was knocked over.");
-  await form.getByLabel("What they do").fill("He tries to burn the ferry house down.");
+  await form.getByLabel(/^What they do/).fill("He tries to burn the ferry house down.");
   await form.getByRole("button", { name: "Save" }).click();
   // Refused in plain words, with everything typed still there.
   await expect(page.getByText(/Write it as done/).first()).toBeVisible();
   await expect(form.getByLabel("What it is about")).toHaveValue("the fire at the mill");
-  await form.getByLabel("What they do").fill("He burns the ferry house down.");
+  await form.getByLabel(/^What they do/).fill("He burns the ferry house down.");
   if (PICTURES) {
-    await form.getByLabel("What they do").scrollIntoViewIfNeeded();
+    await form.getByLabel(/^What they do/).scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${PICTURES}/secret-desktop.png` });
     await page.setViewportSize({ width: 390, height: 844 });
-    await form.getByLabel("What they do").scrollIntoViewIfNeeded();
+    await form.getByLabel(/^What they do/).scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${PICTURES}/secret-phone.png` });
     await page.setViewportSize({ width: 1280, height: 720 });
   }
@@ -255,7 +255,10 @@ test("what a person does once their secret is out is written with it, and the ne
   await openElse(page, "The two heads");
   await expect(events(page).first()).toContainText("A secret came out after reply 1");
   await expect(events(page).first()).toContainText("This is what happens");
-  if (PICTURES) await page.screenshot({ path: `${PICTURES}/secret-out.png`, fullPage: true });
+  if (PICTURES) {
+    await expect(page.locator(".wipe")).toHaveCount(0);
+    await page.screenshot({ path: `${PICTURES}/secret-out.png`, fullPage: true });
+  }
 });
 
 test("Settings chooses which AI thinks for each head", async ({ page, request }) => {

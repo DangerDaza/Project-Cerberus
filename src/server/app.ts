@@ -1800,6 +1800,8 @@ export function createApp(deps: AppDeps): Hono {
         because: str(o, "because", 500),
         story: str(o, "story", 800),
         admits: str(o, "admits", 600),
+        does: str(o, "does", 600),
+        orElse: str(o, "orElse", 600),
       };
       if (typeof o.id === "number" && Number.isInteger(o.id)) card.id = o.id;
       // Left out, the things to find stay as they are. Sent, the list replaces them.

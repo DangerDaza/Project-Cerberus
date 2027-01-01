@@ -361,7 +361,7 @@ export function HeadsPanel({
                   <strong>{HEAD_LABEL[head]}</strong>
                   {heads[head].enabled && (
                     <span className="muted">
-                      {heads[head].held} of {plural(wait, "reply", "replies")} counted
+                      {wait === 0 ? "Acts at once" : `${heads[head].held} of ${plural(wait, "reply", "replies")} counted`}
                     </span>
                   )}
                 </div>
