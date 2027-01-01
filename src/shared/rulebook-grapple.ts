@@ -39,8 +39,9 @@ export interface GrabRequest {
    * "order": a word to somebody they rule, or the way everybody their Compulsion has is to go. "wake": they shake somebody
    * out of a spell's sleep (src/shared/rulebook-mind.ts). Neither rolls anything.
    * "hide": the Hide action (src/shared/rulebook-hide.ts): a Dexterity (Stealth) check, done to nobody.
+   * "search": the Search action (src/shared/rulebook-search.ts): a Wisdom (Perception) check for every enemy who is hidden.
    */
-  does: Grab | "break" | "leave" | "help" | "hide" | "height" | "order" | "wake";
+  does: Grab | "break" | "leave" | "help" | "hide" | "search" | "height" | "order" | "wake";
   /** For "order": what somebody ruled is to do, or which way a Compulsion points; and whom they are to go for (src/shared/rulebook-mind.ts). */
   word?: string;
   at?: number;

@@ -123,6 +123,14 @@ const LAYS_OPEN: Readonly<Record<string, number>> = { petrified: 0.4, unconsciou
 export const bindWorth = (whats: readonly string[], target: Pick<Weighed, "output">, sideDeals: number): number =>
   Math.max(0, ...whats.map((w) => KEEPS_FROM[w] ?? 0)) * target.output + Math.max(0, ...whats.map((w) => LAYS_OPEN[w] ?? 0)) * sideDeals * ROUNDS_AHEAD * 0.5;
 
+/**
+ * What searching for somebody hidden is worth, where nobody else is left to go for: once they are found, the blows of
+ * whoever searched and of their side land as they should, and theirs come from nowhere no more. `own`: what the
+ * searcher would deal now, striking at somebody they cannot see; `others`: what the rest of their side deals; `theirs`:
+ * what whoever is hidden does.
+ */
+export const findWorth = (chance: number, own: number, others: number, theirs: number): number => chance * (ROUNDS_AHEAD * 0.5 * own + 0.4 * others + 0.25 * theirs);
+
 /** One thing somebody could do now. */
 export interface Choice {
   /** What it is, so that one that turned out impossible is not tried again. */

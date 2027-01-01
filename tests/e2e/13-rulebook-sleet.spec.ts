@@ -65,7 +65,8 @@ async function begin(page: Page, request: APIRequestContext, sheets: { sam: obje
     }),
   );
   const at = { worldId: world.id, storyId, sam: id("Sam Calloway"), sarah: id("Sarah"), walter: id("Walter Brask"), callum: id("Callum Reyes") };
-  await json(await request.put(`/api/worlds/${at.worldId}/rulebook`, { data: { mode: "full" } }));
+  // The turns here are the plain rules' (docs/rulebook.md R210): what is tested is the spell, not whom an enemy goes for.
+  await json(await request.put(`/api/worlds/${at.worldId}/rulebook`, { data: { mode: "full", foesPlain: true } }));
   const all = {
     sam: sheets.sam,
     sarah: { scores: SCORES, proficiency: 3, vitals: { ...vitals, hpMax: 80, ac: 12, initiative: 2 }, attacks: [dagger] },

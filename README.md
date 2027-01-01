@@ -2150,17 +2150,26 @@ or not. The Hide action is anybody's: the fight's screen offers it to
 whoever stands behind three-quarters cover from every enemy, or in fog
 or darkness that no enemy sees into. It takes the action and a
 Dexterity (Stealth) check against 15, and whoever is hidden stays so
-until they make an attack roll or cast a spell that is said aloud.
+until they make an attack roll, cast a spell that is said aloud, or are
+found: whoever they are hidden from can search for them with the action
+and a Wisdom (Perception) check against the total they hid with.
 Expeditious Retreat is the Dash action as it is cast, so that turn has
 twice their Speed, and for as long as it is held a walk past their
-Speed takes the Bonus Action and leaves the action. Goodberry leaves
+Speed takes the Bonus Action and leaves the action. Running and
+slipping away in one turn take an action each, or what a Rogue, a Monk
+or Haste has in its place, told to the narrator as on a map. A spell
+held for as long as it lasts, ten rounds for one of a minute, ends as
+its caster's turn comes round, and the line says so. Goodberry leaves
 ten berries with whoever cast it for 24 hours of the story: eating one
 restores 1 Hit Point, from the Hit Points screen or, in a fight, with
 "Eat a berry" for the Bonus Action of whoever eats it, so whoever is
 down is fed none. Enhance Ability asks its ability with the casting,
 and for as long as it is held every ability check with that ability is
 rolled with Advantage by itself, Initiative among them with Dexterity
-chosen; saving throws and attack rolls gain nothing. A card that a spell or a feature
+chosen; saving throws and attack rolls gain nothing. Aid gives up to
+three creatures 5 more Hit Points and a Hit Point maximum 5 higher for
+8 hours of the story, and 5 more of both for each spell slot level
+above 2; cast again on the same one it is not added to itself. A card that a spell or a feature
 ended comes back when that is taken back, with Undo or with "Take it
 back", so the spell slot or the pool never comes back alone; "Put it
 back" ends the card again. Protection from Poison, Protection

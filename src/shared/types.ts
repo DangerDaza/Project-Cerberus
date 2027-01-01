@@ -509,7 +509,7 @@ export interface DiceRoll {
   rolled: number;
   bonus: number;
   total: number;
-  /** Whose held spell this line ended for them, by a spell of somebody else's (docs/rulebook.md R171). */
+  /** Whose held spell this line ended for them: by a spell of somebody else's (docs/rulebook.md R171), in a rest it did not outlast, or as its time ran out in a fight (R204). */
   stops?: number[];
   /** The damage of this line is a spell area's, dealt with no saving throw: whose area it is, and what it is of (docs/rulebook.md R200). */
   harms?: { by: number; source: string };
