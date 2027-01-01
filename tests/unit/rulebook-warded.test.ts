@@ -192,7 +192,8 @@ describe("in a story", () => {
     die = bookDice.die;
     bookDice.d20 = () => 10;
     bookDice.die = () => 2;
-    setSetting(t.world, { mode: "full" });
+    // Enemies go by the plain rules for a turn here, which are what these tests are about (docs/rulebook.md R210).
+    setSetting(t.world, { mode: "full", foesPlain: true });
   });
   afterEach(() => {
     bookDice.d20 = d20;
