@@ -936,6 +936,16 @@ caused are in its colour, and for now they are coloured even while the rest
 is hidden. Settings has a part for each head: which AI thinks for it, and how
 hard.
 
+**The bargain.** When your character loses something that matters (knocked out,
+robbed, left, beaten), smoke fills the screen and Evil holds out two ways to
+have it back. Each has a price, and you are told what it is only after you have
+chosen. Somebody else pays it: always a person of this story whom your
+character knows by the world's own record, never anyone made up. What you won is
+so in the next reply, and the price lands one to three replies after that. Walk
+away and the loss stays. It is rare, and Settings has a switch for it beside the
+two heads. In a world played the Full way one of the two offers can give all
+your Hit Points back. `npm run bargain-test` tries it with a real AI.
+
 **The two tests.** `npm run heads-test` asks a head for an idea about the
 same calm scene 20 times with material and 20 times with a blank page, has
 every judge sort all the ideas into groups of the same event three times
@@ -2518,6 +2528,7 @@ npm run pick-test    the same close calls in a fight given to different companio
 npm run full-test    the rule book's fight test: whether the narrator tells the fight the app kept, and adds no blow of its own (see The rule book)
 npm run talk-test    one scene three ways, counting how long the sentences are that people speak (decisions Ta1 and Ta2)
 npm run reply-test   one scene at two lengths, counting the words of each reply and the openings that were cut (decisions Le1 and Ec1)
+npm run bargain-test Evil's bargain: does it know a loss from a threat, who pays, and does the story show both halves (see The two heads)
 npm run healing-test a short scene of four lines after a fight: is what is healed in the story really cast (see The rule book)
 npm run word-test    the test of "Word of you": who acts as if they had heard what your character did (see Word of you)
 npm run ideas-test   ideas for what to do next, asked for before every line of a short story: are the three really different, and does each keep to what your own character says, does or tries

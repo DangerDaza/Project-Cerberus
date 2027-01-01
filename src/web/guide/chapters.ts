@@ -265,6 +265,8 @@ export const GUIDE: GuideGroup[] = [
               "After either one has looked, both leave the next few replies alone.",
             ],
           },
+          { h: "Evil's bargain" },
+          { p: "When your character loses something that matters, smoke may fill the screen. Evil holds out two ways to have it back, and each has a price that you are told only after you have chosen. Somebody your character knows pays it, within a few replies. You can walk away, and then the loss stays. It is rare. *Settings* has a switch for it, under the two heads." },
           { h: "Seeing what they did" },
           { p: "In the story, words a head caused are in its colour: red for Evil, blue for Chaos. The page *The two heads* shows all of it: the scores, Evil's points, the roll, the pieces a head was handed, what it made of each, which ideas were thrown out and why, and the note the narrator got." },
           { p: "Three words judge each thing a head did. *Good* is a record. *Stale* puts that piece away for every story in the world. *Too much* doubles the quiet after it. On the same page you can change the numbers the heads run on, put both to sleep, or hide what they are doing so that you play without knowing what is coming." },

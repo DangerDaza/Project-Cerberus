@@ -7,7 +7,7 @@
 // can also be played without knowing what is coming.
 
 import { useState } from "react";
-import { BEAT_LABEL, HEAD_LABEL, TUNING_LIMITS, type EarnedKnife, type HeadEvent, type HeadIdea, type HeadVerdict, type HeadsNow, type HeadsTuning, type TensionMark } from "../../shared/rules.ts";
+import { BEAT_LABEL, HEAD_LABEL, TUNING_LIMITS, type BargainNow, type EarnedKnife, type HeadEvent, type HeadIdea, type HeadVerdict, type HeadsNow, type HeadsTuning, type TensionMark } from "../../shared/rules.ts";
 import type { PlayState } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { href, useApp } from "../App.tsx";
@@ -263,11 +263,13 @@ export function HeadsPanel({
   worldId,
   storyId,
   heads,
+  bargain,
   act,
 }: {
   worldId: string;
   storyId: number;
   heads: HeadsNow;
+  bargain: BargainNow;
   /** Runs a request that answers with the story as it now stands. */
   act: (request: () => Promise<PlayState>) => Promise<boolean>;
 }) {
@@ -313,6 +315,18 @@ export function HeadsPanel({
       </div>
 
       {error && <Notice>{error}</Notice>}
+
+      {/* Everything in it was read on the screen of the offer itself, so it is no news to anyone. */}
+      {bargain.taken && (
+        <div className="head-earned head-bargain">
+          <h4>Your last bargain</h4>
+          <p>{bargain.taken.gain}</p>
+          <p>
+            <strong>The price:</strong> {bargain.taken.price}
+          </p>
+          <p className="fine">{bargain.taken.paid ? "It is over." : "It is still coming."}</p>
+        </div>
+      )}
 
       {!on ? (
         <div className="asleep">

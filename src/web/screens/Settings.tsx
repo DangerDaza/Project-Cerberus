@@ -396,6 +396,23 @@ export function Settings() {
                 <HeadJobForm head="evil" key={app.connections.length} />
                 <HeadJobForm head="chaos" key={app.connections.length} />
               </div>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={app.bargains}
+                  onChange={(e) => {
+                    api
+                      .setBargains(e.target.checked)
+                      .then(() => refreshApp())
+                      .catch((err: unknown) => setError(messageOf(err)));
+                  }}
+                />
+                <span>Evil may offer a bargain</span>
+              </label>
+              <p className="fine">
+                When your character loses something that matters, smoke fills the screen and Evil holds out two ways to have it back. Each has a price, and somebody you know pays it. It is rare, you can
+                always walk away, and it costs one more request to Evil's AI after a tense reply.
+              </p>
             </section>
           </Part>
 

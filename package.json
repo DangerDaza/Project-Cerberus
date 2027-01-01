@@ -38,6 +38,7 @@
     "rules-test": "tsc -p tsconfig.server.json && node dist/server/tools/rules-test.js",
     "extras-test": "tsc -p tsconfig.server.json && node dist/server/tools/extras-test.js",
     "drawn-test": "tsc -p tsconfig.server.json && node dist/server/tools/drawn-test.js",
+    "bargain-test": "tsc -p tsconfig.server.json && node dist/server/tools/bargain-test.js",
     "healing-test": "tsc -p tsconfig.server.json && node dist/server/tools/healing-test.js",
     "book-test": "tsc -p tsconfig.server.json && node dist/server/tools/book-test.js",
     "talk-test": "tsc -p tsconfig.server.json && node dist/server/tools/talk-test.js",

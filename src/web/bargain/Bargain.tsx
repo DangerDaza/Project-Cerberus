@@ -12,6 +12,7 @@ import { cx } from "../lib.ts";
 import { Button } from "../ui.tsx";
 import demonUrl from "./demon.png";
 import { Stage, TIMES, type Colour } from "./stage.ts";
+import "./bargain.css";
 
 export interface Shown {
   /** What went wrong, in a few words. */

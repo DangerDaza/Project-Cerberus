@@ -9,6 +9,7 @@ import { spanWords } from "../../shared/time.ts";
 import type { Person, PlayState, SinceScene } from "../../shared/types.ts";
 import { sameSquare } from "../../shared/rulebook-map.ts";
 import { api, ApiError } from "../api.ts";
+import { useBargain } from "../bargain/useBargain.tsx";
 import { Frame, go, href, PageError, useApp, type IndexWord, type StorySection } from "../App.tsx";
 import { PersonForm } from "../people/PersonForm.tsx";
 import { QUEST_KIND_LABEL, type QuestsNow } from "../../shared/rules.ts";
@@ -392,6 +393,8 @@ export function Play({
     [act, takeBack, worldId, storyId, setDraft],
   );
 
+  const bargain = useBargain({ worldId, storyId, offer: state?.bargain.offer ?? null, ready: atStory && !busy && editing === null, act });
+
   const closeTellings = useCallback(() => setTelling(false), []);
   // With nothing left to list, the list is shut, so that it does not open by itself the next time there is.
   const noTellings = (state?.tellings.length ?? 0) === 0;
@@ -694,6 +697,13 @@ export function Play({
           {state.sinceScene && !busy && (
             <SceneSince since={state.sinceScene} waiting={state.changes} people={state.people} memoryTo={href.story(worldId, storyId, "memory")} changesTo={href.changes(worldId, storyId)} />
           )}
+          {bargain.recall && (
+            <p className="waiting-line">
+              <button type="button" className="btn btn-quiet btn-small" onClick={bargain.recall}>
+                Something is still waiting in the smoke.
+              </button>
+            </p>
+          )}
           {state.changes > 0 && (
             <p className="waiting-line">
               <a href={href.changes(worldId, storyId)} data-changes-link>
@@ -899,6 +909,7 @@ export function Play({
             <ExperienceForm worldId={worldId} view={book.experience} onAdd={(input) => act(() => api.addExperience(worldId, storyId, input))} />
           </OverStory>
         )}
+        {bargain.screen}
         {ending && <EndScene state={state} onClose={() => setEnding(false)} onEnd={sceneActions.endScene} />}
       </div>
       </RulebookContext.Provider>
@@ -991,7 +1002,7 @@ export function Play({
             <h1 id="page-title">The two heads</h1>
             <p>Evil turns what is written against the people in it. Chaos brings in what nobody planned. Where either one changed the story, those words are in its colour.</p>
           </div>
-          <HeadsPanel worldId={worldId} storyId={storyId} heads={state.heads} act={act} />
+          <HeadsPanel worldId={worldId} storyId={storyId} heads={state.heads} bargain={state.bargain} act={act} />
         </main>
       )}
       {section === "now" && <Now worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state} ${state.scene.id} ${state.scene.storyTime} ${state.scene.place}`} onShow={showFound} />}

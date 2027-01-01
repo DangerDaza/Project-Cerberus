@@ -42,6 +42,9 @@ import { UserError } from "../errors.ts";
 import { openedWithIntro } from "../intros.ts";
 import { STARTER_CONDITIONS, type HeadName, type Luck } from "../../shared/rules.ts";
 import { askedOf, buildHeadPrompt, drawIdea, drawMaterial, momentOf, readIdeas, recordEvent, recordResult, recordTension, refreshEarned, whoActs, type HeadAsk } from "../rules/heads.ts";
+import { bargainAsked, bargainOwed, buildBargainPrompt, getBargains, mayLook, readBargain, recordBargainResult, recordLook, recordOffer, whoPays, type BargainAsk } from "../rules/bargain.ts";
+import { standingIn } from "../rulebook/full.ts";
+import { getSetting as getRulebook } from "../rulebook/light.ts";
 import { countsAt, endCondition, giveCondition, listConditions } from "../rules/conditions.ts";
 import { buildKeeperPrompt, keeperHasWork, readKeeper, type KeeperInput } from "../rules/keeper.ts";
 import { listArcs, movePhase, triggersOf } from "../rules/phases.ts";
@@ -315,7 +318,7 @@ export class Notes {
       triggers: story.sealed === 1 ? [] : triggersOf(listArcs(world, world.rules.open, { ignoreRuns: earlierRuns }), presentIds),
       quests,
       // What a head had the narrator bring into this reply, so its reader can say whether it was.
-      asked: askedOf(world.rules.open, storyId, turn.id)?.idea ?? "",
+      asked: askedOf(world.rules.open, storyId, turn.id)?.idea ?? bargainAsked(world, storyId, turn.id)?.idea ?? "",
       // And the news from elsewhere it was handed, so its reader can say what of it the reply told.
       news: newsAsked(world, storyId, turn.id),
       // What only those who were there could know, of this story's own. Nothing of it may go out with what anyone could come to know.
@@ -444,7 +447,8 @@ export class Notes {
       this.notify(world, storyId);
     }
     // The heads go last: they count on the score this reading gave the reply.
-    if (taken) await this.runHeads(world, storyId, runId, taken.turn);
+    // An offer out of the smoke comes before anything else of theirs, and while one stands or is owed they bring in nothing.
+    if (taken && !(await this.offerBargain(world, storyId, runId, taken.turn))) await this.runHeads(world, storyId, runId, taken.turn);
   }
 
   // ---- the tracker ------------------------------------------------------------------
@@ -661,6 +665,59 @@ export class Notes {
   }
 
   /**
+   * Evil looks whether the player's character has just lost something, and if
+   * so holds out a way to have it back. True when an offer stands, or one
+   * taken earlier is still owed. What it costs is never logged or told: the
+   * request is kept out of the prompt log, and the answer out of everything.
+   */
+  private async offerBargain(world: WorldDb, storyId: number, runId: number, turn: TurnRow): Promise<boolean> {
+    try {
+      if (bargainOwed(world, storyId)) return true;
+      const job = this.headJob("evil");
+      const story = world.getStory(storyId);
+      if (!job || !story || story.sealed === 1 || !getBargains(this.app) || !this.app.getTuning().on || this.headsAsleep) return false;
+      const stands = this.hurtNow(world, storyId, story.player_id);
+      if (!mayLook(world, storyId, turn.id, stands?.hp === 0)) return false;
+      const others = whoPays(world, storyId);
+      // With nobody to pay there is nothing to sell.
+      if (others.length === 0) return false;
+      const scene = world.getScene(turn.scene_id);
+      const ask: BargainAsk = {
+        scene: { place: scene?.place ?? "", when: scene?.storyTime ?? "" },
+        playerName: world.getPerson(story.player_id)?.name ?? "The player",
+        present: world.listCast(turn.scene_id).filter((c) => c.present).flatMap((c) => world.getPerson(c.personId)?.name ?? []),
+        others,
+        passage: this.headPassage(world, storyId, turn),
+        hurt: stands,
+      };
+      const answer = await this.ask(job, buildBargainPrompt(ask), 3000, { world, storyId, as: "heads" });
+      const costUsd = estimateCostUsd(answer.model, answer.usage);
+      if (costUsd) this.app.addCost(costUsd);
+      // The story may have gone on, been undone or been told another way while it thought.
+      if (!world.memory.runsOfTurn(turn.id).includes(runId) || !mayLook(world, storyId, turn.id, stands?.hp === 0)) return false;
+      const made = readBargain(answer.text, ask);
+      if (!made) {
+        recordLook(world, storyId, turn.id);
+        return false;
+      }
+      world.db.transaction(() => recordOffer(world, { storyId, turnId: turn.id, runId }, made, this.headDice));
+      this.notify(world, storyId);
+      return true;
+    } catch {
+      // Nothing of what it was asked or wrote may end up in a log.
+      console.error("A head did not finish its thought.");
+      return false;
+    }
+  }
+
+  /** The player's Hit Points where the app counts them, and only when some are gone and they live. */
+  private hurtNow(world: WorldDb, storyId: number, playerId: number): { hp: number; max: number } | null {
+    if (getRulebook(world).mode !== "full") return null;
+    const { standing, max } = standingIn(world, storyId, playerId);
+    return standing.state === "dead" || standing.hp >= max ? null : { hp: standing.hp, max };
+  }
+
+  /**
    * Let a head look for something to do, if one may. Code decides whether one
    * may and what it is handed; the AI only says how each piece could come in;
    * code throws out what does not hold and dice pick. A failure here costs the
@@ -874,7 +931,9 @@ export class Notes {
       const tension = checkTension(raw, input);
       if (tension) recordTension(world.rules.open, { storyId, turnId: reply.turn.id, runId, ...tension });
       const asked = askedOf(world.rules.open, storyId, reply.turn.id);
-      const brought = asked ? checkBrought(raw, input) : null;
+      const bargained = asked ? null : bargainAsked(world, storyId, reply.turn.id);
+      const brought = asked || bargained ? checkBrought(raw, input) : null;
+      if (bargained && brought) recordBargainResult(world, { storyId, turnId: reply.turn.id, runId, ...bargained, ...brought });
       if (asked && brought) recordResult(world.rules.open, { storyId, turnId: reply.turn.id, runId, eventId: asked.eventId, ...brought });
       // Which of the news from elsewhere the reply told. Its reader says so with a
       // quote; plain words say so too, in case the reader missed one.

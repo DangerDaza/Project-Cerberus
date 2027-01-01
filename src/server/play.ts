@@ -49,6 +49,7 @@ import { listArcs, movePhase, phaseLines, removeArc, setArc, takeBackMove, toArc
 import { coverBackIn, coverLines, coverOut, hereLines, listCovers, recordOffers, removeCover, setCovers, strainFrom, toCover, touches, unplant } from "./rules/covers.ts";
 import { untakeSteps } from "./rules/knife.ts";
 import { addBlade, addCard, answerEarned, fixTension, happensFor, headsNow, listBlades, listCards, recordGiven, removeBlade, removeCard, setVerdict, shownIn, updateBlade, updateCard } from "./rules/heads.ts";
+import { answerBargain, bargainFor, bargainNow, bargainShownIn, bargainStruck, getBargains, recordBargainGiven, type BargainLine } from "./rules/bargain.ts";
 import { formatStoryTime, hoursBetween, sameStoryDay } from "../shared/time.ts";
 import { containsQuote } from "../shared/quote.ts";
 import type { HeadMark, HeadVerdict, MaterialView } from "../shared/rules.ts";
@@ -73,7 +74,7 @@ import { nextSceneClock } from "./rules/worldclock.ts";
 import { trackHistory } from "./rules/tracker-history.ts";
 import type { LineInput, LockInput, OwnField, SceneNow, TrackHistory, WorldNow } from "../shared/tracker.ts";
 import { aiOptions } from "./ai/inforce.ts";
-import { hurtLines } from "./rulebook/full.ts";
+import { changeHitPoints, hurtLines, standingIn } from "./rulebook/full.ts";
 import { spellLines } from "./rulebook/cast.ts";
 import { playViewMend } from "./rulebook/mend.ts";
 import { bookPartUses } from "./rulebook/uses.ts";
@@ -424,7 +425,7 @@ export class Play {
     });
 
     // Which replies a head changed. A mark is sent only for a reply that still holds its words.
-    const marks: HeadMark[] = shownIn(world, storyId).flatMap((s) => {
+    const marks: HeadMark[] = [...shownIn(world, storyId), ...bargainShownIn(world, storyId)].flatMap((s) => {
       const reply = messages.find((m) => m.role === "narrator" && m.turnId === s.turnId && containsQuote(m.text, s.quote));
       return reply ? [{ messageId: reply.id, eventId: s.eventId, head: s.head, quote: s.quote }] : [];
     });
@@ -460,6 +461,7 @@ export class Play {
       sinceScene: sinceScene(world, storyId, messages, scenes, scene),
       changes: waitingChanges(world, storyId),
       heads: headsNow(world, storyId, this.app.getTuning(), { evil: this.app.getHead("evil").enabled, chaos: this.app.getHead("chaos").enabled }, this.notes.headThinking(world, storyId)),
+      bargain: bargainNow(world, storyId, this.app.getTuning().on && this.app.getHead("evil").enabled && getBargains(this.app)),
       marks,
       now: this.sceneNow(world, storyId),
       rulebook: withForced(world, storyId, withGoods(world, storyId, playViewMend(world, storyId))),
@@ -557,7 +559,7 @@ export class Play {
       /** Another version of a reply that was already written once. */
       again?: boolean;
     },
-  ): { prompt: Prompt; saved: SavedPrompt; offered: number[]; heardOffered: HeardOffer[]; happensId: number | null; newsOffered: number[]; wordOffered: WordFor["offered"]; hourOffered: HourFor["offered"]; leftOut: string[]; hidesTurn: boolean; lore: LoreForReply | null } {
+  ): { prompt: Prompt; saved: SavedPrompt; offered: number[]; heardOffered: HeardOffer[]; happensId: number | null; bargain: BargainLine | null; newsOffered: number[]; wordOffered: WordFor["offered"]; hourOffered: HourFor["offered"]; leftOut: string[]; hidesTurn: boolean; lore: LoreForReply | null } {
     const story = this.requireStory(world, storyId);
     const scenes = world.listScenes(storyId);
     const scene = scenes.at(-1)!;
@@ -711,7 +713,9 @@ export class Play {
     const insight = insightLines(world, storyId, presentIds);
     // One thing a head has chosen to happen now. Nothing sealed is in it.
     const replyTurnId = world.getMessage(opts.beforeMessageId)?.turn_id ?? null;
-    const happens = replyTurnId === null ? null : happensFor(world, storyId, replyTurnId, this.app.getTuning());
+    // What was won in a bargain with Evil, or what it cost, comes before that: they are never both in one reply.
+    const bargain = replyTurnId === null ? null : bargainFor(world, storyId, replyTurnId);
+    const happens = replyTurnId === null || bargain ? null : happensFor(world, storyId, replyTurnId, this.app.getTuning());
     // What has changed in the world outside this story and has reached this scene.
     const news = newsFor(world, storyId, replyTurnId, { facts: allFacts, recentText: [newest, opts.note].join("\n"), forScreen: opts.forScreen });
     // What the people here could have heard of the player's character, when that is switched on.
@@ -779,7 +783,7 @@ export class Play {
       heard,
       insight,
       conditions,
-      happens: happens?.text ?? "",
+      happens: bargain?.text ?? happens?.text ?? "",
       news,
       word: word?.text ?? "",
       links,
@@ -809,6 +813,7 @@ export class Play {
       offered: opts.forScreen ? [] : here.offered,
       heardOffered: opts.forScreen ? [] : heard.offered,
       happensId: opts.forScreen ? null : (happens?.eventId ?? null),
+      bargain: opts.forScreen ? null : bargain,
       newsOffered: opts.forScreen ? [] : news.offered,
       wordOffered: opts.forScreen ? [] : (word?.offered ?? []),
       hourOffered: opts.forScreen ? [] : (hour?.offered ?? []),
@@ -830,7 +835,7 @@ export class Play {
     // The part of the world this story is in moves as story time passes, not
     // only when a scene ends: a plot's step that has come due close by happens now.
     if (linked(world)) advancePlots(world, world.currentScene(storyId)?.storyTime ?? "", { area: storyArea(world, storyId, world.listPlaces()) });
-    const { prompt, saved, offered, heardOffered, happensId, newsOffered, wordOffered, hourOffered, leftOut, hidesTurn, lore } = this.buildFor(world, storyId, {
+    const { prompt, saved, offered, heardOffered, happensId, bargain, newsOffered, wordOffered, hourOffered, leftOut, hidesTurn, lore } = this.buildFor(world, storyId, {
       beforeMessageId: message.id,
       action,
       note: turn.note,
@@ -844,6 +849,7 @@ export class Play {
     recordHeardOffers(world.rules.all, turn.id, heardOffered);
     // What a head had the narrator bring in is written down too, so its reader can check that it was.
     if (happensId !== null) recordGiven(world.rules.open, storyId, turn.id, happensId);
+    if (bargain) recordBargainGiven(world, storyId, turn.id, bargain);
     // And so is the news it was handed, so its reader can say whether the reply told it.
     recordNewsGiven(world, storyId, turn.id, newsOffered);
     // What it was told people had heard of the player's character is counted, so the same thing is not pushed for ever.
@@ -1098,6 +1104,7 @@ export class Play {
   /** A reply whose roll has been made is not written again, or left for another version: that would be a way out of the roll. */
   private requireNotRolled(world: WorldDb, storyId: number): void {
     if (this.rollsAtOnce && rolledSince(world, storyId)) throw new UserError("What this reply called for has been rolled or cast. Take it back with Undo first, or go on from here.", 409);
+    if (bargainStruck(world, storyId)) throw new UserError("You struck a bargain over what happened in this reply. Take it back with Undo first, or go on from here.", 409);
   }
 
   /**
@@ -1992,6 +1999,22 @@ export class Play {
   judgeHead(world: WorldDb, storyId: number, eventId: number, verdict: string | null): void {
     this.requireStory(world, storyId);
     setVerdict(world, storyId, eventId, verdict as HeadVerdict | null);
+  }
+
+  /** Takes one of Evil's two offers and answers with what it costs, or with null walks away from both. */
+  answerBargain(world: WorldDb, storyId: number, id: number, which: 0 | 1 | null): { price: string } | null {
+    this.requireStory(world, storyId);
+    this.requireIdle(world, storyId);
+    return world.db.transaction(() =>
+      answerBargain(world, storyId, id, which, () => {
+        const playerId = world.getStory(storyId)!.player_id;
+        const { standing, max } = standingIn(world, storyId, playerId);
+        // Healed meanwhile, or beyond healing: then there is no line to write.
+        if (standing.state === "dead" || standing.hp >= max) return null;
+        changeHitPoints(world, storyId, { personId: playerId, action: "heal", amount: max - standing.hp }, { writing: false });
+        return world.pendingEvents(storyId).at(-1)?.id ?? null;
+      }),
+    );
   }
 
   answerEarned(world: WorldDb, storyId: number, earnedId: number, yes: boolean): void {

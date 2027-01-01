@@ -573,6 +573,10 @@ export const api = {
   /** Good, Stale or Too much. Null takes it back. */
   judgeHead: (worldId: string, storyId: number, eventId: number, verdict: HeadVerdict | null) =>
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/heads/events/${eventId}/verdict`, { verdict }),
+  /** Takes one of Evil's two offers, or with null neither. Only what was taken says what it costs. */
+  answerBargain: (worldId: string, storyId: number, id: number, take: 0 | 1 | null) =>
+    call<{ price: string; state: PlayState }>("POST", `${storyPath(worldId, storyId)}/bargain/${id}`, { take }),
+  setBargains: (bargains: boolean) => call<AppState>("PUT", "/api/heads", { bargains }),
   answerEarned: (worldId: string, storyId: number, earnedId: number, yes: boolean) =>
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/heads/earned/${earnedId}`, { yes }),
 
