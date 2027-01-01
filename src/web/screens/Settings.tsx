@@ -945,11 +945,14 @@ function HeadJobForm({ head }: { head: HeadName }) {
   const models = useModels(usedId);
   const name = HEAD_LABEL[head];
 
+  // Each save holds the whole job, so they go one after another: an older one that arrived last would undo the newer.
+  const sending = useRef<Promise<unknown>>(Promise.resolve());
+
   function save(next: HeadJob): void {
     setJob(next);
     setError(null);
-    api
-      .setHead(head, next)
+    sending.current = sending.current
+      .then(() => api.setHead(head, next))
       .then(setApp)
       .catch((err: unknown) => setError(messageOf(err)));
   }
