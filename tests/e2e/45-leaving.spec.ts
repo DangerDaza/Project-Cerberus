@@ -1,7 +1,7 @@
 import { devices, expect, test, type Locator, type Page } from "@playwright/test";
 import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
-import { closeOver, composer, finished, json, openSheet, openStory } from "./helpers.ts";
+import { closeOver, composer, finished, json, openSheet, openStory, storyWord } from "./helpers.ts";
 
 // What happens when a player leaves half-way: with words not saved, with the
 // phone's own Back, or by a press on the wrong button.
@@ -126,7 +126,7 @@ test.describe("on a phone", () => {
     await finished(page);
     const at = page.url();
     for (const word of ["Roll", "Attack", "Hit Points", "Rest", "Fight", "Features", "Belongings", "Experience", "End the scene"]) {
-      await press(page, word);
+      await (await storyWord(page, word)).click();
       await expect(page.locator("dialog[open]")).toHaveCount(1);
       await back(page);
       await expect(page.locator("dialog[open]")).toHaveCount(0);
@@ -138,7 +138,7 @@ test.describe("on a phone", () => {
     await expect(page).toHaveURL(new RegExp(`/world/${worldId}$`));
     await page.evaluate((to) => (location.hash = to), new URL(at).hash);
     await finished(page);
-    await press(page, "Roll");
+    await (await storyWord(page, "Roll")).click();
     await closeOver(page);
     await back(page);
     await expect(page).toHaveURL(new RegExp(`/world/${worldId}$`));
@@ -146,7 +146,7 @@ test.describe("on a phone", () => {
 
   test("the private note has a line to be written on", async ({ page, request }) => {
     await openStory(page, request);
-    await press(page, "Private note to narrator");
+    await (await storyWord(page, "Private note to narrator")).click();
     const box = await page.locator("#note-line").boundingBox();
     expect(box!.width).toBeGreaterThan(240);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

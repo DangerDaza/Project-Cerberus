@@ -2,7 +2,7 @@
 
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { composer, finished, json, openElse, openStory, told } from "./helpers.ts";
+import { composer, finished, json, openElse, openStory, storyWord, told } from "./helpers.ts";
 
 const VITALS = { hpMax: 24, ac: 15, speed: 30, initiative: 9, resist: [], immune: [], vulnerable: [], deathSaves: false };
 const BOW = { name: "Shortbow", reach: "ranged", span: "range 80/320 ft.", bonus: 4, damage: [{ count: 1, sides: 6, plus: 2, kind: "Piercing" }], rider: "" };
@@ -57,7 +57,7 @@ for (const size of [
 
     test("every spell on the Cast screen says what it does, picked or not", async ({ page, request }) => {
       await ready(page, request);
-      await page.getByRole("button", { name: "Cast", exact: true }).click();
+      await (await storyWord(page, "Cast")).click();
       const form = page.getByRole("form", { name: "Cast" });
       const list = form.locator("[data-cast-spells]");
       // The story names no spell, so the list opens by itself once it has been read. A press then would shut it.
