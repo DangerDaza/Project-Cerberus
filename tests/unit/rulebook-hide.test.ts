@@ -87,7 +87,7 @@ describe("the words", () => {
     expect(TELL_RULES).toContain(
       '- {"do": "hide", "who": ""}: someone tries to get out of sight where they are. Only behind something that covers nearly all of them, which you give under "where" with "cover" three-quarters in the same answer, or in fog or darkness. The app rolls it, and it takes their action.',
     );
-    expect(TELL_RULES).toContain('An attack, a spell, a grab, a shove, breaking free, "hide", "search" or "help" under "does" is counted by itself, so "uses" is "none" for it.');
+    expect(TELL_RULES).toContain('An attack, a spell, a grab, a shove, breaking free, "ready", "hide", "search" or "help" under "does" is counted by itself, so "uses" is "none" for it.');
     // Hiding is no longer one of the things the narrator prices by itself.
     expect(TELL_RULES).not.toMatch(/"uses": "action" for [^\n]*hiding/);
     const people = [
