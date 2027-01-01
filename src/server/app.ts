@@ -1,7 +1,15 @@
 // The web address the screen talks to. Every route is thin: it checks what
 // came in, calls the part of the app that does the work, and sends back JSON.
 
-import { promptLogRoutes } from "./promptlogroutes.ts";
+import { FRAME_RULES } from "./extensions/frame.ts";
+import type { GitHub } from "./extensions/github.ts";
+import { extensionRoutes } from "./extensions/routes.ts";
+import type { Extensions } from "./extensions/store.ts";
+import { bugReport } from "./bugreport.ts";
+import { coreView, switchAllCore, switchCore } from "./core.ts";
+import { getLogging, promptLogRoutes } from "./promptlogroutes.ts";
+import { downloadAs, localStamp } from "./storyfile.ts";
+import { isCoreId } from "../shared/core.ts";
 import type { PromptLog } from "./promptlog.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -35,6 +43,7 @@ import type {
   WorldInput,
   UnreadableWorld,
 } from "../shared/types.ts";
+import { cardOfPerson, type PersonExtras } from "../shared/personfile.ts";
 import { isOnlyEnemy, keptNote } from "../shared/enemies.ts";
 import { cleanPreset, type PresetInput } from "../shared/presets.ts";
 import type { PromptEdit } from "../shared/types.ts";
@@ -62,13 +71,14 @@ import { MeaningError } from "./memory/embedder.ts";
 import { MEANING_RULE, SEARCH_LINES, standingOut } from "./memory/meaning.ts";
 import { cleanFoundBy } from "./memory/words.ts";
 import type { ChangesPage } from "../shared/world.ts";
-import { KEY_AGAIN } from "./errors.ts";
+import { KEY_AGAIN, sameService } from "./errors.ts";
 import { Play, UserError } from "./play.ts";
 import { loreRoutes } from "./lore/routes.ts";
 import { sibylRoutes } from "./sibyl/routes.ts";
 import { chatRoutes } from "./chatimport.ts";
 import { introRoutes, listIntros } from "./intros.ts";
 import { INTRO_LIMITS } from "../shared/stintro.ts";
+import { TUNING_LIMITS } from "../shared/rules.ts";
 import type { ConditionInput, ConditionRank, ClueInput, CoverInput, HeadsTuning, MaterialView, PhaseCard, RumourInput, Seen } from "../shared/rules.ts";
 import { endCondition, giveCondition, listConditions, removeCondition } from "./rules/conditions.ts";
 import { newStoryClock, worldStands } from "./rules/worldclock.ts";
@@ -77,11 +87,15 @@ import { listCovers, toCover } from "./rules/covers.ts";
 import { listRumours, toRumour } from "./rules/rumours.ts";
 import type { DoorInfo, DoorKind, LoginResult } from "../shared/remote.ts";
 import { PICTURE_MAX_BYTES, pictureKind } from "./picture.ts";
+import { betweenView, draftManners, getBetween, mannersOf, setBetween, setGrudge, setNumbers, setManners } from "./rules/between.ts";
 import { changeFaction, mendBond, removeBond, removeFaction } from "./links/bonds.ts";
 import { removeDeath } from "./links/deaths.ts";
 import { getLinks, linkByHand, personPast, placePast, revengePlot, setLinks, visited, visitedPast, webView, whoHasNow, workOut, workOutOnce } from "./links/web.ts";
 import { getNewcomers, setNewcomers } from "./newcomers/keeping.ts";
 import { getWord, setWord } from "./rules/wordof.ts";
+import { MysteryMaker } from "./truthmaking.ts";
+import { getTruth, removeMystery, setTruth, tellMystery } from "./rules/truth.ts";
+import { getSetting as bookSetting } from "./rulebook/light.ts";
 import { getSeeds, keepSeeds, setSeeds, suggestSeeds } from "./seeds/seeding.ts";
 import { getSuggest, setSuggest, suggestMoves } from "./suggesting.ts";
 import { daysView, getDays, setDay, setDays } from "./rules/days.ts";
@@ -89,6 +103,7 @@ import { suggestDays } from "./rules/dayplan.ts";
 import { getTellings, setTellings } from "./tellings.ts";
 import { getThinking, setThinking, thoughtOf } from "./thoughts.ts";
 import { useThinking } from "./ai/inforce.ts";
+import { contextFrom } from "../shared/context.ts";
 import { rangeFrom } from "../shared/replylength.ts";
 import { MARK_MAX, type ThinkingState } from "../shared/thinking.ts";
 import { getLeftOff, setLeftOff } from "./leftoff.ts";
@@ -140,6 +155,9 @@ export interface AppDeps {
   backups?: { backups: Backups; dataDir: string };
   /** The prompt log. Left out in most tests, and then nothing is logged. */
   promptLog?: PromptLog;
+  /** Extensions made by other people. Left out in tests that have none. */
+  extensions?: Extensions;
+  github?: GitHub;
   /** Cerberus's own voice: one for both doors. Left out in tests, where there is then none. */
   builtinVoice?: BuiltinVoice;
 }
@@ -154,6 +172,8 @@ const CONTENT_RULES = [
   "media-src 'self' blob:",
   "font-src 'self' data:",
   "connect-src 'self'",
+  // An extension's frame, and nowhere that it could be sent from there.
+  "frame-src 'self'",
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'self'",
@@ -356,8 +376,11 @@ export function createApp(deps: AppDeps): Hono {
     await next();
     c.header("X-Content-Type-Options", "nosniff");
     c.header("Referrer-Policy", "no-referrer");
-    c.header("X-Frame-Options", "DENY");
-    c.header("Content-Security-Policy", CONTENT_RULES);
+    // An extension's frame is the one page that is framed, and it brings rules of its own, far stricter than these.
+    if (c.res.headers.get("Content-Security-Policy") !== FRAME_RULES) {
+      c.header("X-Frame-Options", "DENY");
+      c.header("Content-Security-Policy", CONTENT_RULES);
+    }
     // Nothing a story holds should be kept by a browser or by anything in between.
     if (c.req.path.startsWith("/api/")) c.header("Cache-Control", "no-store");
   });
@@ -522,6 +545,7 @@ export function createApp(deps: AppDeps): Hono {
     tracker: appDb.getTracker(),
     newcomers: getNewcomers(appDb),
     links: getLinks(appDb),
+    between: getBetween(appDb),
     word: getWord(appDb),
     days: getDays(appDb),
     seeds: getSeeds(appDb),
@@ -532,6 +556,7 @@ export function createApp(deps: AppDeps): Hono {
     sibyl: appDb.getSibyl(),
     pretendIsNarrator: play.second.sameAsNarrator(),
     ideas: getSuggest(appDb),
+    truth: getTruth(appDb),
     keepTellings: getTellings(appDb),
     leftOff: getLeftOff(appDb),
     thinking: thinkingState(),
@@ -550,6 +575,37 @@ export function createApp(deps: AppDeps): Hono {
   addRulebookRoutes(hono, { app: appDb, worlds, play });
 
   hono.get("/api/state", (c) => c.json(state()));
+
+  // Cerberus Core: the pieces that come with it, each with a switch and one for all
+
+  hono.get("/api/core", (c) => c.json(coreView(appDb)));
+
+  hono.put("/api/core", async (c) => {
+    const b = await body(c);
+    if (typeof b.on !== "boolean") throw new UserError("Say whether it is on.");
+    if (b.piece === undefined) return c.json(switchAllCore(appDb, b.on));
+    if (!isCoreId(b.piece)) throw new UserError("Cerberus Core has no such piece.", 404);
+    return c.json(switchCore(appDb, b.piece, b.on));
+  });
+
+  /** A plain text file to send with a bug. It never holds a key, a story or anything somebody typed. */
+  hono.get("/api/bug-report", async (c) => {
+    const now = state();
+    const text = bugReport({
+      state: now,
+      core: coreView(appDb),
+      logging: getLogging(appDb),
+      meaning: appDb.getMeaning(),
+      prompts: Object.keys(appDb.getPromptEdits()),
+      switches: Object.keys(appDb.getAiOptions()),
+      worlds: worlds.ids().length,
+      extensions: deps.extensions?.list() ?? [],
+      against: (await deps.update?.against()) ?? null,
+      now: new Date(),
+    });
+    // Notepad reads this as it should only with Windows line ends.
+    return c.body(text.replace(/\n/g, "\r\n"), 200, { "content-type": "text/plain; charset=utf-8", "content-disposition": downloadAs(`Cerberus bug report ${localStamp(new Date()).slice(0, 10)}.txt`), "cache-control": "no-store" });
+  });
 
   // the door
 
@@ -730,12 +786,13 @@ export function createApp(deps: AppDeps): Hono {
   // connections
   //
   // A connection holds a key. Changing where a connection points would send
-  // its saved key to the new address, so from another device the key has to be
-  // typed again for that: nobody gets a saved key out by way of a phone.
+  // its saved key to the new address, so for that the key has to be typed
+  // again, at the PC as well as on a phone: nothing that can press a button or
+  // call this address gets a saved key out.
 
   const keyStays = (row: ConnectionRow | undefined, input: ConnectionInput): void => {
-    if (!outside || !row?.api_key || input.apiKey?.trim()) return;
-    if (row.kind !== input.kind || row.base_url.replace(/\/+$/, "") !== input.baseUrl.replace(/\/+$/, "")) throw new UserError(KEY_AGAIN, 409);
+    if (!row?.api_key || input.apiKey?.trim()) return;
+    if (row.kind !== input.kind || !sameService(row.base_url, input.baseUrl)) throw new UserError(KEY_AGAIN, 409);
   };
 
   hono.post(
@@ -837,6 +894,7 @@ export function createApp(deps: AppDeps): Hono {
       ...rangeFrom({ minWords: b.minWords ?? now.minWords, maxWords: b.maxWords ?? now.maxWords }),
       cutEchoes: typeof b.cutEchoes === "boolean" ? b.cutEchoes : now.cutEchoes,
       fullScenes: oneOf(b, "fullScenes", FULL_SCENES, now.fullScenes),
+      ...contextFrom(b, now),
     };
     appDb.setNarrator(job);
     return c.json(state());
@@ -1046,6 +1104,13 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(state());
   });
 
+  /** Whether how people get on is kept after each scene, and how far a number moves for one. */
+  hono.put("/api/between", async (c) => {
+    const b = await body(c);
+    setBetween(appDb, { ...(typeof b.on === "boolean" ? { on: b.on } : {}), ...(typeof b.step === "number" ? { step: b.step } : {}) });
+    return c.json(state());
+  });
+
   /** Whether people the narrator makes up are kept as people of the world. On unless switched off. */
   hono.put("/api/newcomers", async (c) => {
     const b = await body(c);
@@ -1143,6 +1208,12 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(state());
   });
 
+  /** Whether a story can have a mystery whose answer is settled first. Off until switched on. */
+  hono.put("/api/truth", async (c) => {
+    setTruth(appDb, (await body(c)).on === true);
+    return c.json(state());
+  });
+
   /** Whether the play screen offers ideas for what to do next. Off until switched on. */
   hono.put("/api/ideas", async (c) => {
     const b = await body(c);
@@ -1213,7 +1284,7 @@ export function createApp(deps: AppDeps): Hono {
     const b = await body(c);
     const change: Partial<HeadsTuning> = {};
     if (typeof b.on === "boolean") change.on = b.on;
-    for (const key of ["evilAt", "chaosChance", "chaosCooldown", "rest"] as const) {
+    for (const key of Object.keys(TUNING_LIMITS) as (keyof typeof TUNING_LIMITS)[]) {
       if (typeof b[key] === "number" && Number.isFinite(b[key])) change[key] = b[key];
     }
     appDb.setTuning(change);
@@ -1532,6 +1603,7 @@ export function createApp(deps: AppDeps): Hono {
   }
   deletingRoutes(hono, { worlds, play, forgetBackups: async (gone) => void (await Promise.all([deps.backups?.backups.forget(gone), deps.promptLog?.forget(gone)])), world, id, fullWorld, title: async (c) => str(await body(c), "title", 200) });
   storyFileRoutes(hono, { play, world, id });
+  if (deps.extensions) extensionRoutes(hono, { app: appDb, store: deps.extensions, body, ...(deps.github ? { github: deps.github } : {}) });
   promptLogRoutes(hono, { log: deps.promptLog, app: appDb, worlds });
 
   // How long a story's replies took and what was sent for them, added up from what each request saved.
@@ -1775,6 +1847,32 @@ export function createApp(deps: AppDeps): Hono {
 
   hono.get("/api/worlds/:world/arcs", (c) => c.json(arcsOf(world(c))));
 
+  // how someone gets on with the others
+
+  hono.get("/api/worlds/:world/people/:id/between", (c) => c.json(betweenView(appDb, world(c), id(c, "id"))));
+
+  hono.put("/api/worlds/:world/people/:id/between/:to", async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    setNumbers(w, id(c, "id"), id(c, "to"), { knows: b.knows as number | undefined, trust: b.trust as number | undefined, liking: b.liking as number | undefined });
+    return c.json(betweenView(appDb, w, id(c, "id")));
+  });
+
+  hono.put("/api/worlds/:world/people/:id/manners", async (c) => {
+    const w = world(c);
+    setManners(w, id(c, "id"), (await body(c)) as Record<string, unknown>);
+    return c.json(betweenView(appDb, w, id(c, "id")));
+  });
+
+  /** Three short versions written from their page: one request to an AI. Nothing is saved by it. */
+  hono.post("/api/worlds/:world/people/:id/manners/write", async (c) => c.json(await draftManners(appDb, world(c), id(c, "id"))));
+
+  hono.put("/api/worlds/:world/grudges/:id", async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    return c.json(betweenView(appDb, w, setGrudge(w, id(c, "id"), b.over === true)));
+  });
+
   hono.put("/api/worlds/:world/people/:id/phases", async (c) => {
     const w = world(c);
     play.setPhases(w, id(c, "id"), phasesInput(await body(c)));
@@ -1816,6 +1914,8 @@ export function createApp(deps: AppDeps): Hono {
         because: str(o, "because", 500),
         story: str(o, "story", 800),
         admits: str(o, "admits", 600),
+        does: str(o, "does", 600),
+        orElse: str(o, "orElse", 600),
       };
       if (typeof o.id === "number" && Number.isInteger(o.id)) card.id = o.id;
       // Left out, the things to find stay as they are. Sent, the list replaces them.
@@ -1861,6 +1961,55 @@ export function createApp(deps: AppDeps): Hono {
     const w = world(c);
     play.truthBackIn(w, id(c, "id"));
     return c.json(coversOf(w));
+  });
+
+  // a person as a file
+
+  const personFile = (w: WorldDb, personId: number): { card: Record<string, unknown>; picture: boolean } => {
+    const person = w.getPerson(personId);
+    if (!person) throw new UserError("That person doesn't exist.", 404);
+    const extras: PersonExtras = {};
+    const manners = mannersOf(w, personId);
+    if (Object.values(manners).some((m) => m.trim())) extras.manners = manners;
+    // Only what is always true of them: a passing state belongs to the story it began in.
+    const tags = listConditions(w.rules.open).filter((t) => t.personId === personId && t.rank === "always");
+    if (tags.length > 0) extras.tags = tags.map(({ name, rank, must, cant, endsWhen, changes, cause, target, how, strength, seen }) => ({ name, rank, must, cant, endsWhen, changes, cause, target, how, strength, seen }));
+    const phases = listArcs(w, w.rules.open).map(toArc).find((a) => a.personId === personId)?.phases;
+    if (phases?.length) extras.phases = phases.map(({ name, wants, does, ifAsked, movesOnWhen }) => ({ name, wants, does, ifAsked, movesOnWhen }));
+    const covers = listCovers(w.rules.open).map(toCover).filter((x) => x.personId === personId);
+    if (covers.length > 0) {
+      extras.skill = covers[0]!.skill;
+      extras.covers = coversInput({ covers: covers.map(({ id: _id, clues, ...card }) => ({ ...card, clues: clues.map(({ id: _clue, ...clue }) => clue) })) });
+    }
+    return { card: cardOfPerson(person, extras), picture: person.picture !== "" };
+  };
+
+  /** One person as a file to hand on (shared/personfile.ts). The open door only, like everything here. */
+  hono.get("/api/worlds/:world/people/:id/card", (c) => c.json(personFile(world(c), id(c, "id"))));
+
+  /** What came with a person besides the boxes of their page. Anything that cannot be kept is said, and the rest still comes in. */
+  hono.post("/api/worlds/:world/people/:id/card", async (c) => {
+    const w = world(c);
+    const who = id(c, "id");
+    if (!w.getPerson(who)) throw new UserError("That person doesn't exist.", 404);
+    const b = await body(c);
+    const missed: string[] = [];
+    const take = (what: string, keep: () => void): void => {
+      try {
+        keep();
+      } catch (err) {
+        if (!(err instanceof UserError)) throw err;
+        missed.push(`${what}: ${err.message}`);
+      }
+    };
+    if (b.manners && typeof b.manners === "object") take("How they are with strangers and friends", () => setManners(w, who, b.manners as Record<string, unknown>));
+    for (const raw of Array.isArray(b.tags) ? b.tags.slice(0, 8) : []) {
+      const tag = conditionInput((raw && typeof raw === "object" ? raw : {}) as Body);
+      take(`The tag ${tag.name}`, () => void giveCondition(w, { ...tag, rank: "always", storyId: null }, { personId: who, origin: "player", since: "" }));
+    }
+    if (Array.isArray(b.phases) && b.phases.length > 0) take("Their phases", () => play.setPhases(w, who, phasesInput(b)));
+    if (Array.isArray(b.covers) && b.covers.length > 0) take("What they hide", () => play.setCovers(w, who, coversInput(b), b.skill));
+    return c.json({ missed });
   });
 
   // what is going round
@@ -2176,6 +2325,33 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(play.getState(w, id(c, "story")));
   });
 
+  const mysteries = new MysteryMaker(appDb);
+  /** The story's mystery as the player may know it. */
+  const mystery = (c: Context): Response => c.json(mysteries.now(world(c), id(c, "story")));
+  hono.get(`${base}/mystery`, mystery);
+
+  /** Starts on thinking one up. It is not waited for. */
+  hono.post(`${base}/mystery`, async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    play.getState(w, id(c, "story"));
+    void mysteries.begin(w, id(c, "story"), b.about, bookSetting(w).mode !== "off");
+    return mystery(c);
+  });
+
+  hono.post(`${base}/mystery/tell`, (c) => {
+    tellMystery(world(c), id(c, "story"));
+    return mystery(c);
+  });
+
+  /** Takes it out of the story, or stops the one being thought up. */
+  hono.delete(`${base}/mystery`, (c) => {
+    const w = world(c);
+    if (mysteries.now(w, id(c, "story")).making) mysteries.stop(w, id(c, "story"));
+    else removeMystery(w, id(c, "story"));
+    return mystery(c);
+  });
+
   /** Three ideas for what the player's character could do now. Nothing is sent or saved: the screen puts one on the line if the player picks it. */
   hono.post(`${base}/ideas`, async (c) => {
     const ideas = await suggestMoves(appDb, play, world(c), id(c, "story"), c.req.raw.signal);
@@ -2245,13 +2421,15 @@ export function createApp(deps: AppDeps): Hono {
 
   // The heads, as one story sees them.
 
-  /** Set how tense a reply was by hand. Send no score to give it back to its reader. */
-  hono.put(`${base}/tension/:turn`, async (c) => {
-    const w = world(c);
-    const b = await body(c);
-    play.fixTension(w, id(c, "story"), id(c, "turn"), typeof b.score === "number" ? b.score : null);
-    return c.json(play.getState(w, id(c, "story")));
-  });
+  /** Set by hand how tense a reply was, or how well it left things. Send no score to give it back to its reader. */
+  for (const which of ["tension", "going"] as const) {
+    hono.put(`${base}/${which}/:turn`, async (c) => {
+      const w = world(c);
+      const b = await body(c);
+      play.fixScore(w, id(c, "story"), id(c, "turn"), which, typeof b.score === "number" ? b.score : null);
+      return c.json(play.getState(w, id(c, "story")));
+    });
+  }
 
   /** Good, Stale or Too much, about something a head brought in. Send no verdict to take one back. */
   hono.post(`${base}/heads/events/:id/verdict`, async (c) => {

@@ -45,10 +45,11 @@ import type { Entry, Ledger } from "../db/rulesdb.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { words } from "../memory/words.ts";
+import { windup } from "./windup.ts";
 
 const COVER = "cover";
 const TELLING = "telling";
-const COVER_OUT = "cover_out";
+export const COVER_OUT = "cover_out";
 const CLUE = "clue";
 const CLUE_FOUND = "clue_found";
 const DOUBT = "doubt";
@@ -118,6 +119,9 @@ export function checkSkill(raw: unknown): LiarSkill {
 }
 
 /** Checks covers that came from outside and puts them in shape. Throws in plain words if they cannot be used. */
+const COVER_SIZES = { matter: 160, truth: 700, because: 240, story: 400, admits: 300, does: 300 };
+const CLUE_SIZES = { what: 300, where: 160, innocent: 300 };
+
 export function checkCovers(raw: readonly CoverInput[]): CoverInput[] {
   if (!Array.isArray(raw)) throw new UserError("What a person hides must be a list.");
   if (raw.length > MAX_COVERS) {
@@ -125,14 +129,22 @@ export function checkCovers(raw: readonly CoverInput[]): CoverInput[] {
   }
   return raw.map((c, i): CoverInput => {
     const card: CoverInput = {
-      matter: clean(c?.matter, 160),
-      truth: clean(c?.truth, 400),
-      because: clean(c?.because, 240),
-      story: clean(c?.story, 400),
-      admits: clean(c?.admits, 300),
+      matter: clean(c?.matter, COVER_SIZES.matter),
+      truth: clean(c?.truth, COVER_SIZES.truth),
+      because: clean(c?.because, COVER_SIZES.because),
+      story: clean(c?.story, COVER_SIZES.story),
+      admits: clean(c?.admits, COVER_SIZES.admits),
     };
     if (typeof c?.id === "number") card.id = c.id;
     const which = raw.length > 1 ? `Thing ${i + 1}` : "It";
+    for (const key of ["does", "orElse"] as const) {
+      const line = clean(c?.[key], COVER_SIZES.does);
+      if (!line) continue;
+      const lead = windup(line);
+      if (lead) throw new UserError(`${which} says "${lead}" in what they do once it is out. Write it as done, so that nobody can stop it: "He burns the warehouse down", not "he tries to burn it down".`);
+      card[key] = line;
+    }
+    if (card.orElse && !card.does) throw new UserError(`${which} has a second line for once it is out, and no first one.`);
     if (!card.matter) throw new UserError(`${which} needs to say what it is about, in words that give nothing away.`);
     if (!card.truth) throw new UserError(`${which} needs to say what is really so.`);
     if (!card.story) throw new UserError(`${which} needs the answer they give instead. Without one the narrator would have to make it up, and would make up a different one each time.`);
@@ -141,13 +153,25 @@ export function checkCovers(raw: readonly CoverInput[]): CoverInput[] {
   });
 }
 
+/** What would be cut off if this were kept, in words, or "" when all of it fits. For what an AI wrote: nobody sees the cut. */
+export function tooLong(card: Record<string, unknown>, clues: readonly Record<string, unknown>[]): string {
+  const over = (o: Record<string, unknown>, sizes: Record<string, number>): string | undefined => Object.keys(sizes).find((k) => clean(o[k], Infinity).length > sizes[k]!);
+  const key = over(card, COVER_SIZES);
+  if (key) return `"${key}" is too long and would be cut off. Say it in fewer words.`;
+  for (const [i, c] of clues.entries()) {
+    const k = over(c ?? {}, CLUE_SIZES);
+    if (k) return `"${k}" of clue ${i + 1} is too long and would be cut off. Say it in fewer words.`;
+  }
+  return "";
+}
+
 /** Checks what can be found about one hidden thing. Throws in plain words if it cannot be used. */
 export function checkClues(raw: readonly ClueInput[]): ClueInput[] {
   if (!Array.isArray(raw)) throw new UserError("What can be found must be a list.");
   if (raw.length > MAX_CLUES) throw new UserError(`At most ${MAX_CLUES} things can be found about one hidden thing.`);
   return raw.map((c, i): ClueInput => {
     const proof = c?.proof === true;
-    const clue: ClueInput = { what: clean(c?.what, 300), where: clean(c?.where, 160), innocent: proof ? "" : clean(c?.innocent, 300), proof };
+    const clue: ClueInput = { what: clean(c?.what, CLUE_SIZES.what), where: clean(c?.where, CLUE_SIZES.where), innocent: proof ? "" : clean(c?.innocent, CLUE_SIZES.innocent), proof };
     if (c?.comes === true) clue.comes = true;
     if (proof && clean(c?.holds, 900)) clue.holds = clean(c?.holds, 900);
     if (typeof c?.id === "number") clue.id = c.id;
@@ -204,6 +228,8 @@ function stateOf(ledger: Ledger, entry: Entry<CoverBody>, opts: ReadOptions): Co
     because: b.because,
     story: b.story,
     admits: b.admits,
+    ...(b.does ? { does: b.does } : {}),
+    ...(b.orElse ? { orElse: b.orElse } : {}),
     skill: checkSkill(b.skill),
     tellings,
     clues,

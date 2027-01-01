@@ -15,6 +15,7 @@ import {
   type Seen,
 } from "../../shared/rules.ts";
 import { BOOK_CONDITIONS, EXHAUSTION_MAX, bookCondition, effectWords, tiredSpeed } from "../../shared/rulebook-play.ts";
+import { speedOf } from "../../shared/between.ts";
 import { formatStoryTime } from "../../shared/time.ts";
 import type { Person } from "../../shared/types.ts";
 import { cx } from "../lib.ts";
@@ -223,7 +224,8 @@ const cardWords = (c: ConditionCard): string =>
   ]
     .filter(([, words]) => words)
     .map(([label, words]) => `${label}: ${words!.replace(/\.$/, "")}.`)
-    .join(" ");
+    .join(" ")
+    .concat(speedOf(c.name) ? ` On their numbers with others: ${speedOf(c.name)!.words}` : "");
 
 function GiveCondition({
   person,

@@ -463,9 +463,10 @@ export class MemoryDb {
     );
   }
 
-  /** Drop the account of a scene that has been reopened. */
+  /** Drop the account of a scene that has been reopened, and with it whatever its reading wrote down. */
   clearSceneNote(sceneId: number): void {
     this.db.remove("SceneNote", sceneId);
+    this.db.setWhere("NoteRun", { superseded_at: now() }, "n.kind = 'scene' AND n.scene_id = $sceneId AND n.superseded_at IS NULL", { sceneId });
   }
 
   /** The account of a finished scene, or undefined if none has been written. */

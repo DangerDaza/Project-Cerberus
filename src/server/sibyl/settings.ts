@@ -83,8 +83,8 @@ const silent = (v: string, { app }: Home): string => (v === "on" && listVoiceSer
 const head = (which: "evil" | "chaos", about: string): Setting =>
   onOff(which, `Let ${HEAD_LABEL[which]} act`, "heads", about, ({ app }) => app.getHead(which).enabled, ({ app }, on) => app.setHead(which, { ...app.getHead(which), enabled: on }));
 const tuning = (key: keyof typeof TUNING_LIMITS, about: string): Setting => {
-  const { min, max, label, unit } = TUNING_LIMITS[key];
-  return { id: key, name: label, part: "beside a story", about, takes: { min, max, unit }, get: ({ app }) => String(app.getTuning()[key]), set: ({ app }, v) => void app.setTuning({ [key]: Number(v) }) };
+  const { min, max, head: which, label, unit } = TUNING_LIMITS[key];
+  return { id: key, name: `${HEAD_LABEL[which]}: ${label.replace(/,$/, "").toLowerCase()}`, part: "beside a story", about, takes: { min, max, unit }, get: ({ app }) => String(app.getTuning()[key]), set: ({ app }, v) => void app.setTuning({ [key]: Number(v) }) };
 };
 
 const SETTINGS: readonly Setting[] = [
@@ -147,10 +147,13 @@ const SETTINGS: readonly Setting[] = [
   onOff("heads", "The two heads", "beside a story", "both Evil and Chaos together: whether they change what happens in stories at all", ({ app }) => app.getTuning().on, ({ app }, on) => void app.setTuning({ on })),
   head("evil", "turns something true about a person against them, once enough calm has gone by"),
   head("chaos", "brings in luck, good or bad"),
-  tuning("evilAt", "fewer points and Evil acts more often"),
-  tuning("chaosChance", "a higher chance and Chaos acts more often"),
-  tuning("chaosCooldown", "how long Chaos waits after it acted"),
-  tuning("rest", "how long both wait after either acted"),
+  tuning("evilFrom", "how well things must go for the player's character before Evil starts counting: lower and Evil acts more often"),
+  tuning("evilWait", "how many replies things must stay that good before Evil acts"),
+  tuning("evilRest", "how long Evil waits after something it did"),
+  tuning("evilDice", "the chance after each reply that Evil acts however things go"),
+  tuning("chaosFrom", "how calm the story must be before Chaos starts counting: higher and Chaos acts more often"),
+  tuning("chaosWait", "how many replies it must stay that calm before Chaos acts"),
+  tuning("chaosRest", "how long Chaos waits after something it did"),
   onOff("second_story", "Let the app play a second story", "pretend", "the pretend player", ({ app }) => app.getPretend().enabled, ({ app }, on) => app.setPretend({ ...app.getPretend(), enabled: on }), { note: (v) => (v === "on" ? "It asks the AI as often as a story you play yourself." : "") }),
   onOff("ideas", "Offer ideas on the play screen", "ideas", "suggestions for what to do next", ({ app }) => getSuggest(app), ({ app }, on) => setSuggest(app, on)),
   onOff("word_of_you", "Let word of my character get about", "word", "whether people have heard what the player's character did", ({ app }) => getWord(app), ({ app }, on) => setWord(app, on)),
@@ -181,15 +184,18 @@ export const PARTS: readonly (readonly [id: string, holds: string])[] = [
   ["switches", "an AI service's own switches, such as temperature and the longest reply in tokens"],
   ["prompts", "the wording of every prompt the app uses"],
   ["log", "the prompt log: every request sent to an AI, and what came back"],
+  ["core", "what works behind every story, and one switch for all of it"],
   ["notes", "the note-taker and its AI"],
   ["tracker", "the tracker and its AI"],
   ["links", "links"],
+  ["between", "how people get on: how well they know, trust and like one another"],
   ["newcomers", "people the narrator makes up"],
   ["seeds", "material to start a world from"],
   ["sibyl", "which AI you yourself are"],
   ["meaning", "finding memories by what they mean, rather than by their words"],
   ["heads", "each head and its AI; how often they act is set beside a story, under The heads"],
   ["pretend", "the pretend player and its AI"],
+  ["mystery", "a mystery with its answer settled before the first clue, and its AI"],
   ["ideas", "ideas for what to do next"],
   ["word", "word of you"],
   ["days", "days of their own"],
@@ -197,10 +203,12 @@ export const PARTS: readonly (readonly [id: string, holds: string])[] = [
   ["leftoff", "where you left off"],
   ["voices", "voice services, the Narrator's voice, reading aloud"],
   ["pictures", "making pictures of scenes and people"],
+  ["extensions", "what others have made for the app, and what each may use"],
   ["backups", "backups of worlds, and a second place for them"],
   ["devices", "the phone link and its password"],
   ["services", "running in the background"],
   ["update", "updating Cerberus"],
+  ["report", "a bug report to copy, with nothing private in it"],
   ["spent", "what the AI has cost so far"],
 ];
 

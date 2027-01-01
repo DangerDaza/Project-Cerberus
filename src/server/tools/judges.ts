@@ -15,6 +15,7 @@
 
 import type { Usage } from "../../shared/types.ts";
 import { makeConnector, resolveModel } from "../ai/connect.ts";
+import { estimateCostUsd } from "../ai/pricing.ts";
 import { AiError, type Prompt } from "../ai/types.ts";
 import type { AppDb } from "../db/appdb.ts";
 import { readObject } from "./toolkit.ts";
@@ -266,6 +267,7 @@ export function judgesFor(app: AppDb, models: readonly string[] = judgeModels())
         messages: [{ role: "user", parts: [{ label: "To mark", text }] }],
       };
       const reply = await connector.stream({ prompt, model, effort: "low", maxTokens: 4000, signal: new AbortController().signal }, () => {});
+      app.addCost(estimateCostUsd(reply.model || model, reply.usage) ?? 0);
       return { text: reply.text, model: reply.model, refused: reply.problem === "refusal", usage: reply.usage };
     },
   });

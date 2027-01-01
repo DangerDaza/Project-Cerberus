@@ -45,9 +45,11 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     id: "keeping",
     name: "What the app keeps",
     parts: [
+      ["core", "Cerberus Core"],
       ["notes", "The note-taker"],
       ["tracker", "The tracker"],
       ["links", "Links"],
+      ["between", "How people get on"],
       ["newcomers", "Made-up people"],
       ["seeds", "Material to start from"],
       ["sibyl", "Sibyl"],
@@ -60,6 +62,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     parts: [
       ["heads", "The two heads"],
       ["pretend", "The pretend player"],
+      ["mystery", "A mystery"],
       ["ideas", "Ideas"],
       ["word", "Word of you"],
       ["days", "Days of their own"],
@@ -73,10 +76,12 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     id: "pc",
     name: "This PC",
     parts: [
+      ["extensions", "Extensions"],
       ["backups", "Backups"],
       ["devices", "Other devices"],
       ["services", "In the background"],
       ["update", "Update"],
+      ["report", "Report a bug"],
       ["spent", "Spent so far"],
     ],
   },
@@ -99,6 +104,7 @@ export const ALSO_CALLED: Record<string, string> = {
   switches: "temperature top p top k min p sampler samplers penalty repetition frequency presence seed stop thinking tokens max maximum length effort advanced parameters",
   prompts: "instructions system prompt advanced edit rewrite",
   log: "logs inspector viewer debug request requests sent answer response raw tokens history",
+  core: "extension extensions plugin plugins switch off turn off disable modular features pieces",
   notes: "memory notes remember facts summary",
   tracker: "state world inventory clothes injuries weather",
   newcomers: "NPC NPCs characters new people",
@@ -118,6 +124,7 @@ export const ALSO_CALLED: Record<string, string> = {
   devices: "phone mobile tablet remote tunnel Cloudflare password login sign out",
   services: "server tray window start close",
   update: "upgrade version branch newest latest git",
+  report: "bug bugs problem issue error crash support help Discord diagnostics",
   spent: "cost costs money price usage tokens bill",
 };
 

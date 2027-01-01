@@ -238,7 +238,7 @@ test("a voice is made from a recording only with whose voice it is ticked, the a
 test("when Google finds the two recordings are not of one person, no voice is made and it says so", async ({ page, request }) => {
   await google.close();
   google = await fakeVoice({ key: KEY, refuseConsent: true });
-  await json(await request.put(`/api/voices/services/${serviceId}`, { data: { name: "Google", kind: "google", baseUrl: google.url, apiKey: "", model: "" } }));
+  await json(await request.put(`/api/voices/services/${serviceId}`, { data: { name: "Google", kind: "google", baseUrl: google.url, apiKey: KEY, model: "" } }));
   await openList(page);
   await expect(list(page)).toContainText("None yet.");
   await list(page).getByRole("button", { name: "Make one from a recording" }).click();
