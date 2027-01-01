@@ -1,5 +1,5 @@
 // Playing by the rule book, the Full way: what a stat block's Actions let somebody do besides attack (docs/rulebook.md
-// R223): a dragon's breath, a spider's web, a lion's roar, a ghost's face, a snake's coils. What each does is read off the
+// R225): a dragon's breath, a spider's web, a lion's roar, a ghost's face, a snake's coils. What each does is read off the
 // words the sheet keeps (src/shared/rulebook-acts.ts); here it is carried out.
 //
 // It is one dice line of the story, made of the same parts as a class feature's: whose saving throws it asked for, what

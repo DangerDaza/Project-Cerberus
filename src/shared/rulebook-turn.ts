@@ -556,7 +556,7 @@ export function attackCost(left: TurnLeft, mine: boolean, sheet: Sheet, attack: 
 }
 
 /**
- * What a stat block's action that is no attack costs (src/shared/rulebook-acts.ts; docs/rulebook.md R223), or why it
+ * What a stat block's action that is no attack costs (src/shared/rulebook-acts.ts; docs/rulebook.md R225), or why it
  * cannot be used now. Where the Multiattack "uses" it, it is one of what that holds; else it is an action of its own.
  */
 export function actCost(left: TurnLeft, mine: boolean, sheet: Sheet, name: string): Omit<Spends, "personId"> | { problem: string } {

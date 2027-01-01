@@ -1,4 +1,4 @@
-// What a stat block's Actions let a creature do besides attack (docs/rulebook.md R223): read off the book's own words,
+// What a stat block's Actions let a creature do besides attack (docs/rulebook.md R225): read off the book's own words,
 // and carried out. And cutting somebody out of a web.
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";

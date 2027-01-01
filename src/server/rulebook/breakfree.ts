@@ -112,7 +112,7 @@ export function turnBegins(world: WorldDb, storyId: number): void {
   const fight = fightNow(world, storyId);
   if (!fight) return;
   for (const personId of [fight.turn, ...ledBy(fight, fight.turn).map((f) => f.personId)]) {
-    // "At the start of each of the monster's turns, roll 1d6": what it used up may be there again (acts.ts; docs/rulebook.md R223).
+    // "At the start of each of the monster's turns, roll 1d6": what it used up may be there again (acts.ts; docs/rulebook.md R225).
     actsBegin(world, storyId, personId);
     // What clings to somebody hurts them as its own turn begins (clings.ts; docs/rulebook.md R222).
     clingsBegins(world, storyId, personId);

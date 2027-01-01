@@ -84,7 +84,7 @@ export interface TellPerson {
   hidden: boolean;
   /** They are on fire (src/shared/rulebook-fire.ts). */
   burning: boolean;
-  /** Stuck in a web that can be cut (docs/rulebook.md R223). */
+  /** Stuck in a web that can be cut (docs/rulebook.md R225). */
   webbed?: boolean;
   /** What clings to them, by name, and to whom they cling (src/shared/rulebook-clings.ts). */
   clung: string[];

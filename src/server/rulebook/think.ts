@@ -628,7 +628,7 @@ function deedsOf(m: Mind): Deed[] {
     } });
   }
 
-  // ---- what their stat block lets them do besides attack (docs/rulebook.md R223)
+  // ---- what their stat block lets them do besides attack (docs/rulebook.md R225)
 
   const uses = usesView(world, storyId).find((u) => u.personId === id);
   const theirActs = actsOf(sheet);

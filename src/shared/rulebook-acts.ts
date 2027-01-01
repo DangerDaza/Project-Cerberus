@@ -1,5 +1,5 @@
 // What a stat block's Actions hold besides attack rolls: a dragon's breath, a spider's web, a lion's roar, a snake's
-// coils (docs/rulebook.md R223). The book prints each the same way: the saving throw it asks for, whom it reaches, what
+// coils (docs/rulebook.md R225). The book prints each the same way: the saving throw it asks for, whom it reaches, what
 // a failure brings and what a success does. The words are kept on the sheet, and read here into what the app does.
 //
 // An action is played only when everything it does to somebody is understood. One with a part the app cannot do is left

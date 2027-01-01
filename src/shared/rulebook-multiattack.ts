@@ -2,7 +2,7 @@
 // The sentence is kept on the sheet, and read here into what one Multiattack action may hold (docs/rulebook.md R58).
 //
 // Beside attack rolls it holds what the stat block "uses": a breath, a gaze, a roar (src/shared/rulebook-acts.ts, docs/rulebook.md
-// R223). A spell it casts there, and a use the app does not play, is left out.
+// R225). A spell it casts there, and a use the app does not play, is left out.
 
 import type { Attack } from "./rulebook-attack.ts";
 
