@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { choose, closeOver, finished, json, makeFrom, makerPage, openSheet, openStory } from "./helpers.ts";
+import { choose, closeOver, finished, json, makeFrom, makerPage, openSheet, openStory, storyWord } from "./helpers.ts";
 
 // The rule book: a Wizard's spellbook (docs/rulebook.md R77). The book is chosen in the steps before the prepared
 // spells, which are offered from it alone; a Ritual in the book is cast straight from it without being prepared; and
@@ -231,7 +231,7 @@ test.describe("on a phone", () => {
 
     await page.goto(`/#/world/${worldId}/story/${storyId}`);
     await finished(page);
-    await page.getByRole("button", { name: "Features", exact: true }).click();
+    await (await storyWord(page, "Features")).click();
     const uses = page.getByRole("group", { name: "Class features" });
     await uses.locator('[data-action="memorize-spell"] .use-name').click();
     await expect(uses.locator("[data-use-other] option")).toHaveText(["Detect Magic (level 1)", "Identify (level 1)", "Fireball (level 3)"]);

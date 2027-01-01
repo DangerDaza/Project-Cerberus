@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { PlayState } from "../../src/shared/types.ts";
 import type { StoryUsage } from "../../src/shared/usage.ts";
-import { choose, chosen, composer, finished, json, openStory, setNarratorModel } from "./helpers.ts";
+import { choose, chosen, composer, finished, json, openStory, setNarratorModel, storyWord } from "./helpers.ts";
 
 // An attack and a spell are made on screens of their own, filled in from the
 // story and from the line that has been begun.
@@ -130,7 +130,7 @@ test.describe("on a phone", () => {
     test(`${word}: scrolls to its end and stays there, the button always in reach, everything big enough for a finger`, async ({ page, request }) => {
       await fullStory(page, request);
       await composer(page).fill(line);
-      await press(page, word);
+      await (await storyWord(page, word)).click();
       await expect(reading(page)).toContainText("Filled in from the story.");
       const dialog = page.getByRole("dialog");
       await expect(page.getByRole("button", { name: go })).toBeInViewport({ ratio: 1 });

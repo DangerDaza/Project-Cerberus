@@ -5,7 +5,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { PlayState } from "../../src/shared/types.ts";
 import { NEWEST, SPARE } from "../../src/web/play/earlier.ts";
-import { composer, ensureConnected, finished, json, newStory, replies } from "./helpers.ts";
+import { composer, ensureConnected, finished, json, newStory, replies, storyWord } from "./helpers.ts";
 
 /** Plays a story by the server alone until it is just long enough for some of it to be held back. */
 async function longStory(request: APIRequestContext): Promise<{ url: string; api: string; lines: number }> {
@@ -125,7 +125,7 @@ test("a long story opens at its newest part, and Show earlier brings the rest ba
   expect(await sideways(page)).toBeLessThanOrEqual(0);
 
   // Undo takes the newest turn away and leaves the held part alone.
-  await page.getByRole("button", { name: "Undo" }).click();
+  await (await storyWord(page, "Undo")).click();
   await expect(rows(page)).toHaveCount(NEWEST - 2);
   await expect(earlier(page)).toBeVisible();
 });

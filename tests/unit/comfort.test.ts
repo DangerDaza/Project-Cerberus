@@ -24,6 +24,10 @@ describe("comfort, switched off", () => {
     }
   });
 
+  it("reads the old \"nothing\" as being told when a reply starts and ends", () => {
+    expect(readComfort({ say: "nothing" }).say).toBe("status");
+  });
+
   it("reads back exactly what was kept", () => {
     const kept: Comfort = { text: 150, room: "most", easyFace: true, motion: "less", focus: true, way: true, say: "reply" };
     expect(readComfort(JSON.parse(JSON.stringify(kept)))).toEqual(kept);

@@ -216,6 +216,7 @@ test("a rest lets a Druid replace a form and a Hunter change their prey on the s
   await expect(waits.fold.locator('[data-pick="prey"] [data-pick-hold]')).toHaveText("It stays as saved until they finish a Short or a Long Rest.");
   await expect(tick(waits.fold.locator('[data-pick="prey"]'), "horde-breaker")).toBeDisabled();
   await waits.sheet.getByRole("button", { name: "Cancel" }).click();
+  await atRest(page);
   await rest(request, worldId, storyId, sam, "short");
   await page.reload();
   const hunter = await between(page, worldId);
