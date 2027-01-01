@@ -23,7 +23,16 @@ export const SPARE = "own-spare";
 /** Before the id of something that is to be added to the next Initiative: a fight can begin at the narrator's word, with no moment to ask. */
 export const READY = "own-ready-";
 
-type Of = Pick<ClassState, "cls" | "level" | "own" | "feat" | "tools" | "scores" | "proficiency" | "picks" | "clad" | "shield">;
+type Of = Pick<ClassState, "cls" | "level" | "own" | "feat" | "tools" | "scores" | "proficiency" | "picks" | "clad" | "shield" | "renames"> & { parts?: readonly ClassState[] };
+/** Of somebody with more than one class, what the first of them has of something. */
+const firstOf = <T>(parts: readonly ClassState[], get: (p: ClassState) => T | undefined): T | undefined => {
+  for (const p of parts) {
+    const x = get(p);
+    if (x !== undefined) return x;
+  }
+  return undefined;
+};
+const firstWord = (words: readonly string[]): string => words.find((w) => w !== "") ?? "";
 
 const levelOf = (s: Pick<ClassState, "level">): number => Math.min(20, Math.max(1, Math.trunc(s.level)));
 
@@ -49,16 +58,17 @@ export function ownOf(s: Of | null | undefined): OwnSubclass | null {
 export const numbersOf = (s: Of): NumState => ({ level: levelOf(s), proficiency: s.proficiency, scores: s.scores });
 
 /** The features their level has brought. */
-export const ownFeatures = (s: Of): SubFeature[] => (ownOf(s)?.features ?? []).filter((f) => f.level <= levelOf(s));
+export const ownFeatures = (s: Of): SubFeature[] => s?.parts ? s.parts.flatMap((p) => ownFeatures(p)) : (ownOf(s)?.features ?? []).filter((f) => f.level <= levelOf(s));
 
 const gather = <T>(s: Of, get: (f: SubFeature) => T[] | undefined): { x: T; feature: string }[] => ownFeatures(s).flatMap((f) => (get(f) ?? []).map((x) => ({ x, feature: f.name })));
 
 /** The id something counted has beside the book's own: "own-focus" for one of the subclass's, and as it is for one of the class's. */
-const countId = (own: OwnSubclass, id: string): string => (own.features.some((f) => f.counts?.some((c) => c.id === id)) ? `${OWN}${id}` : id);
+const countId = (s: Of, id: string): string => (ownOf(s)!.features.some((f) => f.counts?.some((c) => c.id === id)) ? `${OWN}${id}` : (s.renames?.[id] ?? id));
 const stateId = (own: OwnSubclass, id: string): string => (own.features.some((f) => f.states?.some((c) => c.id === id)) ? `${OWN}${id}` : id);
 
 /** What the subclass counts, with how many they have at their level. */
 export function ownResources(s: Of): Resource[] {
+  if (s?.parts) return s.parts.flatMap((p) => ownResources(p));
   const n = numbersOf(s);
   return gather(s, (f) => f.counts)
     .map(({ x, feature }): Resource => ({ id: `${OWN}${x.id}`, name: x.name, feature, max: numOf(x.max, n), unit: x.unit, back: x.short !== undefined && n.level >= x.short ? ("short" as const) : x.back, ...(x.empty ? { empty: true as const } : {}), ...(x.fight ? { fight: true as const } : {}), ...(x.with ? { with: stateId(ownOf(s)!, x.with) } : {}) }))
@@ -67,6 +77,7 @@ export function ownResources(s: Of): Resource[] {
 
 /** What of the subclass lasts for a while, by the id it is switched on with. */
 export function ownStates(s: Of | null | undefined): Record<string, { name: string; ends: SubState["ends"]; with?: string; out?: true; group?: string }> {
+  if (s?.parts) return Object.assign({}, ...s.parts.map((p) => ownStates(p)));
   const own = ownOf(s);
   if (!s || !own) return {};
   const out: ReturnType<typeof ownStates> = Object.fromEntries(gather(s, (f) => f.states).map(({ x }) => [`${OWN}${x.id}`, { name: x.name, ends: x.ends, ...(x.with ? { with: stateId(own, x.with) } : {}), ...(x.bound ? { out: true as const } : {}), ...(x.group ? { group: x.group } : {}) }]));
@@ -77,6 +88,10 @@ export function ownStates(s: Of | null | undefined): Record<string, { name: stri
 
 /** What is switched on now and gives something: Resistance, Speed, Armor Class. */
 export function ownGiven(s: Of | null | undefined, on: readonly string[]): { resist: DamageType[]; vulnerable: DamageType[]; speed: number; ac: number; acLeast: number } {
+  if (s?.parts) {
+    const each = s.parts.map((p) => ownGiven(p, on));
+    return { resist: each.flatMap((g) => g.resist), vulnerable: each.flatMap((g) => g.vulnerable), speed: each.reduce((n, g) => n + g.speed, 0), ac: each.reduce((n, g) => n + g.ac, 0), acLeast: Math.max(...each.map((g) => g.acLeast)) };
+  }
   const out = { resist: [] as DamageType[], vulnerable: [] as DamageType[], speed: 0, ac: 0, acLeast: 0 };
   if (!s || !ownOf(s)) return out;
   const n = numbersOf(s);
@@ -119,10 +134,15 @@ export interface LeanAt {
 
 /** Why others have Disadvantage on a saving throw against what someone does, one that deals these. */
 export const ownBurdens = (s: Of | null | undefined, on: readonly string[], kinds: readonly string[], spell = false): string[] =>
-  s && ownOf(s) ? gather(s, (f) => f.whiles).flatMap(({ x, feature }) => (x.burdens && there(s, on, x) && (x.burdens === "all" || (x.burdens === "spells" ? spell : x.burdens.some((k) => kinds.includes(k)))) ? [`${feature}: Disadvantage.`] : [])) : [];
+  s?.parts ? s.parts.flatMap((p) => ownBurdens(p, on, kinds, spell)) : s && ownOf(s) ? gather(s, (f) => f.whiles).flatMap(({ x, feature }) => (x.burdens && there(s, on, x) && (x.burdens === "all" || (x.burdens === "spells" ? spell : x.burdens.some((k) => kinds.includes(k)))) ? [`${feature}: Disadvantage.`] : [])) : [];
 
 /** What the subclass does for one roll, each with the name of its feature. */
 export function ownLeans(s: Of | null | undefined, on: readonly string[], at: LeanAt): RollLean {
+  if (s?.parts) {
+    const each = s.parts.map((p) => ownLeans(p, on, at));
+    const floor = each.flatMap((l) => l.floor ?? []).sort((a, b) => b.at - a.at)[0];
+    return { better: each.flatMap((l) => l.better), worse: each.flatMap((l) => l.worse), extra: each.flatMap((l) => l.extra), ...(floor ? { floor } : {}) };
+  }
   const out: RollLean = { better: [], worse: [], extra: [] };
   if (!s || !ownOf(s)) return out;
   const n = numbersOf(s);
@@ -143,22 +163,24 @@ export function ownLeans(s: Of | null | undefined, on: readonly string[], at: Le
 
 /** The lowest number the die of an attack roll of theirs counts as, with the name of what says so. */
 export function ownFloor(s: Of | null | undefined, on: readonly string[]): { at: number; name: string } | undefined {
+  if (s?.parts) return s.parts.flatMap((p) => ownFloor(p, on) ?? []).sort((a, b) => b.at - a.at)[0];
   if (!s || !ownOf(s)) return undefined;
   const floors = gather(s, (f) => f.leans).flatMap(({ x, feature }) => (x.kind === "attack" && x.floor !== undefined && there(s, on, x) ? [{ at: x.floor, name: feature }] : []));
   return floors.sort((a, b) => b.at - a.at)[0];
 }
 /** Why no attack roll has Advantage against them, or nothing. */
-export const ownPlain = (s: Of | null | undefined, on: readonly string[]): string => (s && ownOf(s) ? (gather(s, (f) => f.whiles).find(({ x }) => x.plain && there(s, on, x))?.feature ?? "") : "");
+export const ownPlain = (s: Of | null | undefined, on: readonly string[]): string => s?.parts ? firstWord(s.parts.map((p) => ownPlain(p, on))) : (s && ownOf(s) ? (gather(s, (f) => f.whiles).find(({ x }) => x.plain && there(s, on, x))?.feature ?? "") : "");
 
 /** What of the subclass gives an attack roll of theirs Advantage. `opening`: the first round is on, and the target has not had a turn. */
 export const ownAims = (s: Of | null | undefined, on: readonly string[], at: { opening: boolean; /** They have hold of whoever is attacked. */ holds?: boolean }): string[] =>
-  s && ownOf(s) ? gather(s, (f) => f.aims).flatMap(({ x, feature }) => (there(s, on, x) && (!x.opening || at.opening) && (!x.holds || at.holds) ? [`${feature}: Advantage.`] : [])) : [];
+  s?.parts ? s.parts.flatMap((p) => ownAims(p, on, at)) : s && ownOf(s) ? gather(s, (f) => f.aims).flatMap(({ x, feature }) => (there(s, on, x) && (!x.opening || at.opening) && (!x.holds || at.holds) ? [`${feature}: Advantage.`] : [])) : [];
 
 /** An attack of the subclass's own that takes a Bonus Action, by its name. */
-export const ownBonusStrike = (s: Of | null | undefined, attack: string): SubStrike | undefined => (s && ownOf(s) ? gather(s, (f) => f.gives?.strikes).find((g) => g.x.bonus && g.x.name.toLowerCase() === attack.toLowerCase())?.x : undefined);
+export const ownBonusStrike = (s: Of | null | undefined, attack: string): SubStrike | undefined => s?.parts ? firstOf(s.parts, (p) => ownBonusStrike(p, attack)) : (s && ownOf(s) ? gather(s, (f) => f.gives?.strikes).find((g) => g.x.bonus && g.x.name.toLowerCase() === attack.toLowerCase())?.x : undefined);
 
 /** An attack the subclass gives that waits for something that is not on, with what it waits for, or nothing. */
 export function strikeWaits(s: Of | null | undefined, on: readonly string[], attack: string): string {
+  if (s?.parts) return firstWord(s.parts.map((p) => strikeWaits(p, on, attack)));
   const own = ownOf(s);
   if (!s || !own) return "";
   const x = gather(s, (f) => f.gives?.strikes).find((g) => g.x.name.toLowerCase() === attack.toLowerCase())?.x;
@@ -167,6 +189,7 @@ export function strikeWaits(s: Of | null | undefined, on: readonly string[], att
 
 /** What someone does now to the attacks of others in a fight, by standing beside whoever attacks or is attacked, each with its name. */
 export function ownBeside(s: Of | null | undefined, on: readonly string[]): { beside: Beside; name: string }[] {
+  if (s?.parts) return s.parts.flatMap((p) => ownBeside(p, on));
   if (!s || !ownOf(s)) return [];
   return [
     ...gather(s, (f) => f.states).flatMap(({ x }) => (x.beside && on.includes(`${OWN}${x.id}`) ? [{ beside: x.beside, name: x.name }] : [])),
@@ -180,36 +203,39 @@ export const followable = (a: SubAfter, casts: Casts): Casts => casts.filter((c)
 
 /** The other ways someone has to cast a spell now. One that follows a spell has to come right after it. */
 export const ownWays = (s: Of | null | undefined, on: readonly string[], spell: string, now: { casts: Casts; hurt: boolean }): { way: SubWay; feature: string }[] =>
-  s && ownOf(s) ? gather(s, (f) => f.gives?.casts).flatMap(({ x, feature }) => (x.spell.toLowerCase() === spell.toLowerCase() && there(s, on, x) && (!x.hurt || now.hurt) && (!x.after || followable(x.after, now.casts.slice(-1)).length > 0) ? [{ way: x, feature }] : [])) : [];
+  s?.parts ? s.parts.flatMap((p) => ownWays(p, on, spell, now)) : s && ownOf(s) ? gather(s, (f) => f.gives?.casts).flatMap(({ x, feature }) => (x.spell.toLowerCase() === spell.toLowerCase() && there(s, on, x) && (!x.hurt || now.hurt) && (!x.after || followable(x.after, now.casts.slice(-1)).length > 0) ? [{ way: x, feature }] : [])) : [];
 
 /** What one of theirs costs of something counted in place of a spell slot, for each level of the spell. */
 export function ownPoints(s: Of | null | undefined, spell: string): { id: string; feature: string } | undefined {
+  if (s?.parts) return firstOf(s.parts, (p) => ownPoints(p, spell));
   if (!s || !ownOf(s)) return undefined;
   const f = ownFeatures(s).find((x) => x.gives?.points?.spells.some((n) => n.toLowerCase() === spell.toLowerCase()));
-  return f ? { id: countId(ownOf(s)!, f.gives!.points!.id), feature: f.name } : undefined;
+  return f ? { id: countId(s, f.gives!.points!.id), feature: f.name } : undefined;
 }
 /** The type the damage of their spells can be instead, with the feature that says so. */
-export const ownTurns = (s: Of | null | undefined): { kind: DamageType; feature: string } | undefined => (s && ownOf(s) ? ownFeatures(s).flatMap((f) => (f.gives?.turns ? [{ kind: f.gives.turns, feature: f.name }] : []))[0] : undefined);
+export const ownTurns = (s: Of | null | undefined): { kind: DamageType; feature: string } | undefined => s?.parts ? firstOf(s.parts, (p) => ownTurns(p)) : (s && ownOf(s) ? ownFeatures(s).flatMap((f) => (f.gives?.turns ? [{ kind: f.gives.turns, feature: f.name }] : []))[0] : undefined);
 /** Before the id of what is added to a spell by itself, once a turn. */
 export const SPELL_PLUS = "own-spell-plus";
 /** Kept on a casting that answered a blow: the blow has had its answer. */
 export const SPELL_ANSWER = "own-spell-answer";
 export function ownSpellPlus(s: Of | null | undefined, used: readonly string[]): { kinds: readonly DamageType[]; plus: number; feature: string } | undefined {
+  if (s?.parts) return firstOf(s.parts, (p) => ownSpellPlus(p, used));
   if (!s || !ownOf(s) || used.includes(SPELL_PLUS)) return undefined;
   const f = ownFeatures(s).find((x) => x.gives?.spellPlus);
   const plus = f ? numOf(f.gives!.spellPlus!.plus, numbersOf(s)) : 0;
   return f && plus > 0 ? { kinds: f.gives!.spellPlus!.kinds, plus, feature: f.name } : undefined;
 }
 /** Why the damage of spells is halved for them, or nothing. */
-export const ownSpellproof = (s: Of | null | undefined): string => (s && ownOf(s) ? (ownFeatures(s).find((f) => f.gives?.spellproof)?.name ?? "") : "");
+export const ownSpellproof = (s: Of | null | undefined): string => s?.parts ? firstWord(s.parts.map((p) => ownSpellproof(p))) : (s && ownOf(s) ? (ownFeatures(s).find((f) => f.gives?.spellproof)?.name ?? "") : "");
 
 /** What a spell of theirs that took a slot does to their ward: makes it, or mends some of it. */
 export function ownWarded(s: Of | null | undefined, purse: Purse, school: string, slot: number): { id: string; name: string; by: number; on?: string } | undefined {
+  if (s?.parts) return firstOf(s.parts, (p) => ownWarded(p, purse, school, slot));
   const own = ownOf(s);
   if (!s || !own) return undefined;
   const ward = ownFeatures(s).find((f) => f.gives?.ward)?.gives?.ward;
   if (!ward || ward.school !== school) return undefined;
-  const id = countId(own, ward.count);
+  const id = countId(s, ward.count);
   const r = ownResources(s).find((x) => x.id === id);
   if (!r) return undefined;
   const state = stateId(own, ward.state);
@@ -219,18 +245,18 @@ export function ownWarded(s: Of | null | undefined, purse: Purse, school: string
 }
 
 /** Whether a use of the subclass brings its holder up from 0 Hit Points themselves. */
-export const ownRises = (s: Of | null | undefined, action: string): boolean => !!s && !!ownOf(s) && gather(s, (f) => f.uses).some(({ x }) => `${OWN}${x.id}` === action && x.does === "rouse");
+export const ownRises = (s: Of | null | undefined, action: string): boolean => s?.parts ? s.parts.some((p) => ownRises(p, action)) : !!s && !!ownOf(s) && gather(s, (f) => f.uses).some(({ x }) => `${OWN}${x.id}` === action && x.does === "rouse");
 
 /** Whether the subclass lets a cantrip take the place of one attack. */
-export const ownCantrip = (s: Of | null | undefined): boolean => !!s && !!ownOf(s) && ownFeatures(s).some((f) => f.gives?.cantrip);
+export const ownCantrip = (s: Of | null | undefined): boolean => s?.parts ? s.parts.some((p) => ownCantrip(p)) : !!s && !!ownOf(s) && ownFeatures(s).some((f) => f.gives?.cantrip);
 
 /** How many attacks a spell can take the place of, and of which level at most, or nothing. */
-export const ownWarcast = (s: Of | null | undefined): { attacks: number; most: number } | undefined => (s && ownOf(s) ? ownFeatures(s).flatMap((f) => (f.gives?.warcast ? [f.gives.warcast] : [])).at(-1) : undefined);
+export const ownWarcast = (s: Of | null | undefined): { attacks: number; most: number } | undefined => s?.parts ? firstOf(s.parts, (p) => ownWarcast(p)) : (s && ownOf(s) ? ownFeatures(s).flatMap((f) => (f.gives?.warcast ? [f.gives.warcast] : [])).at(-1) : undefined);
 /** Whether Steady Aim leaves them their movement. */
-export const ownSteady = (s: Of | null | undefined): boolean => !!s && !!ownOf(s) && ownFeatures(s).some((f) => f.gives?.steady);
+export const ownSteady = (s: Of | null | undefined): boolean => s?.parts ? s.parts.some((p) => ownSteady(p)) : !!s && !!ownOf(s) && ownFeatures(s).some((f) => f.gives?.steady);
 
 /** The feature that has a 1 on these dice of theirs thrown again, or nothing. */
-export const ownRethrows = (s: Of | null | undefined, what: "healing" | "unarmed"): string => (s && ownOf(s) ? (ownFeatures(s).find((f) => f.gives?.rethrows?.includes(what))?.name ?? "") : "");
+export const ownRethrows = (s: Of | null | undefined, what: "healing" | "unarmed"): string => s?.parts ? firstWord(s.parts.map((p) => ownRethrows(p, what))) : (s && ownOf(s) ? (ownFeatures(s).find((f) => f.gives?.rethrows?.includes(what))?.name ?? "") : "");
 /**
  * A die of which a 1 is thrown again once: "reroll the die, and you must use the new roll". `done` counts how often it was.
  */
@@ -244,22 +270,31 @@ export function rethrown(roll: (sides: number) => number, done: () => void): (si
 }
 /** What the story has to be asked for what they use: who has a Hit Point Die left, what they carry. */
 export function ownWants(s: Of | null | undefined): { hitDice: boolean; pack: boolean } {
+  if (s?.parts) {
+    const each = s.parts.map(ownWants);
+    return { hitDice: each.some((w) => w.hitDice), pack: each.some((w) => w.pack) };
+  }
   const uses = s && ownOf(s) ? ownFeatures(s).flatMap((f) => f.uses ?? []) : [];
   return { hitDice: uses.some((u) => u.theirs), pack: uses.some((u) => u.kit || u.makes) };
 }
 export const rethrownWhy = (feature: string, times: number): string => `${feature}: ${times === 1 ? "a 1 was" : `${times} dice showing a 1 were`} thrown again, and the new roll stands.`;
 /** How many of those who rest with them they give Heroic Inspiration as the rest ends, and with what kind of tool. */
 export function ownHeartens(s: Of | null | undefined): { count: number; group: ToolGroup; feature: string } | undefined {
+  if (s?.parts) return firstOf(s.parts, (p) => ownHeartens(p));
   const f = s && ownOf(s) ? ownFeatures(s).find((x) => x.gives?.heartens) : undefined;
   return f ? { count: numOf(f.gives!.heartens!.count, numbersOf(s!)), group: f.gives!.heartens!.group, feature: f.name } : undefined;
 }
 
 /** Whether they drag whoever they hold at no extra cost, one of their own size or smaller. */
-export const ownDrags = (s: Of | null | undefined): boolean => !!s && !!ownOf(s) && ownFeatures(s).some((f) => f.gives?.drags);
+export const ownDrags = (s: Of | null | undefined): boolean => s?.parts ? s.parts.some((p) => ownDrags(p)) : !!s && !!ownOf(s) && ownFeatures(s).some((f) => f.gives?.drags);
 /** Why somebody has Advantage or Disadvantage on a roll that a feature of this one's is about: the feature's name, or "". */
-export const ownPoint = (s: Of | null | undefined, what: "dogged" | "breaks" | "fleet"): string => (s && ownOf(s) ? (ownFeatures(s).find((f) => f.gives?.[what])?.name ?? "") : "");
+export const ownPoint = (s: Of | null | undefined, what: "dogged" | "breaks" | "fleet"): string => s?.parts ? firstWord(s.parts.map((p) => ownPoint(p, what))) : (s && ownOf(s) ? (ownFeatures(s).find((f) => f.gives?.[what])?.name ?? "") : "");
 /** The damage types of theirs that ignore Resistance, with the feature that says so. */
 export function ownPierces(s: Of | null | undefined, spell = false): { kinds: readonly DamageType[]; feature: string } | undefined {
+  if (s?.parts) {
+    const each = s.parts.flatMap((p) => ownPierces(p, spell) ?? []);
+    return each[0] && { kinds: each.flatMap((p) => p.kinds), feature: each[0].feature };
+  }
   const spells = spell && s && ownOf(s) ? ownFeatures(s).filter((x) => x.gives?.types?.does === "spells") : [];
   if (spells.length > 0) return { kinds: [...spells.flatMap((x) => x.gives!.types!.from), ...(ownPierces(s)?.kinds ?? [])], feature: spells[0]!.name };
   const f = s && ownOf(s) ? ownFeatures(s).find((x) => x.gives?.pierces) : undefined;
@@ -275,6 +310,7 @@ export function pierced<V extends { resist: DamageType[] }>(s: Of | null | undef
 }
 /** The damage dice of a spell with each 1 counted as a 2, where a feature of theirs has it so for that type. */
 export function ownTwos<R extends { kind: string; dice: number[]; total: number }>(s: Of | null | undefined, rolls: readonly R[]): R[] {
+  if (s?.parts) return s.parts.reduce<R[]>((now, p) => ownTwos(p, now), [...rolls]);
   const kinds = s && ownOf(s) ? ownFeatures(s).flatMap((x) => (x.gives?.types?.does === "spells" ? x.gives.types.from : [])) : [];
   return rolls.map((r) => {
     const ones = kinds.some((k) => k === r.kind) ? r.dice.filter((n) => n === 1).length : 0;
@@ -283,6 +319,7 @@ export function ownTwos<R extends { kind: string; dice: number[]; total: number 
 }
 /** What a 20 on the d20 of an attack roll that hits adds to the damage, with the feature that says so. */
 export function ownFury(s: Of | null | undefined): { plus: number; feature: string } | undefined {
+  if (s?.parts) return firstOf(s.parts, (p) => ownFury(p));
   const f = s && ownOf(s) ? ownFeatures(s).find((x) => x.gives?.fury) : undefined;
   return f && { plus: s!.scores[f.gives!.fury!], feature: f.name };
 }
@@ -290,6 +327,14 @@ export function ownFury(s: Of | null | undefined): { plus: number; feature: stri
 export function ownShot<I extends { close: boolean; longRange: boolean; crowded: boolean; closeFree?: boolean; cover: "none" | "half" | "three-quarters" | "total" }>(s: Of | null | undefined, input: I, by: { ranged: boolean; spell?: boolean; weapon?: boolean; crossbow?: boolean }): { input: I; why: string[] } {
   const why: string[] = [];
   let now = input;
+  if (s?.parts) {
+    for (const p of s.parts) {
+      const mine = ownShot(p, now, by);
+      now = mine.input;
+      why.push(...mine.why);
+    }
+    return { input: now, why };
+  }
   if (!s || !by.ranged || !ownOf(s)) return { input, why };
   for (const f of ownFeatures(s)) {
     const g = f.gives?.shots;
@@ -314,12 +359,13 @@ export function ownShot<I extends { close: boolean; longRange: boolean; crowded:
   return { input: now, why };
 }
 /** The feet a spell with an attack roll reaches farther for them. */
-export const ownSpellReach = (s: Of | null | undefined): number => (s && ownOf(s) ? ownFeatures(s).reduce((n, f) => n + (f.gives?.shots?.reach ?? 0), 0) : 0);
+export const ownSpellReach = (s: Of | null | undefined): number => s?.parts ? s.parts.reduce((n, p) => n + ownSpellReach(p), 0) : (s && ownOf(s) ? ownFeatures(s).reduce((n, f) => n + (f.gives?.shots?.reach ?? 0), 0) : 0);
 /** The feature that lets them ignore the Loading property of crossbows, that adds the ability modifier to the extra attack with one, or "". */
-export const ownBolts = (s: Of | null | undefined, what: "loads" | "adds"): string => (s && ownOf(s) ? (ownFeatures(s).find((f) => f.gives?.[what])?.name ?? "") : "");
+export const ownBolts = (s: Of | null | undefined, what: "loads" | "adds"): string => s?.parts ? firstWord(s.parts.map((p) => ownBolts(p, what))) : (s && ownOf(s) ? (ownFeatures(s).find((f) => f.gives?.[what])?.name ?? "") : "");
 const BLOWS: readonly string[] = ["Bludgeoning", "Piercing", "Slashing"];
 /** An attack's damage as it reaches somebody whose feature takes some off in Heavy armor. Each lot gives what it has, until all of it is off. */
 export function ownSoaks<R extends { kind: string; total: number }>(s: Of | null | undefined, heavy: boolean, rolls: readonly R[]): { rolls: readonly R[]; why: string } {
+  if (s?.parts) return s.parts.reduce<{ rolls: readonly R[]; why: string }>((now, p) => { const mine = ownSoaks(p, heavy, now.rolls); return { rolls: mine.rolls, why: [now.why, mine.why].filter(Boolean).join(" ") }; }, { rolls, why: "" });
   const f = s && heavy && ownOf(s) ? ownFeatures(s).find((x) => x.gives?.soaks !== undefined) : undefined;
   const most = f ? numOf(f.gives!.soaks, numbersOf(s!)) : 0;
   let left = most;
@@ -331,10 +377,10 @@ export function ownSoaks<R extends { kind: string; total: number }>(s: Of | null
   return left < most ? { rolls: out, why: `${f!.name}: ${most - left} less damage in Heavy armor.` } : { rolls, why: "" };
 }
 /** The feature that can leave a spell slot of level 1 to 4 unspent, or nothing. */
-export const ownRecalls = (s: Of | null | undefined): string => (s && ownOf(s) ? (ownFeatures(s).find((f) => f.gives?.recalls)?.name ?? "") : "");
+export const ownRecalls = (s: Of | null | undefined): string => s?.parts ? firstWord(s.parts.map((p) => ownRecalls(p))) : (s && ownOf(s) ? (ownFeatures(s).find((f) => f.gives?.recalls)?.name ?? "") : "");
 
 /** How many attacks the subclass gives with one Attack action, when it says. */
-export const ownAttacks = (s: Of | null | undefined): number => (s && ownOf(s) ? Math.max(1, ...ownFeatures(s).map((f) => numOf(f.gives?.attacks, numbersOf(s)))) : 1);
+export const ownAttacks = (s: Of | null | undefined): number => s?.parts ? Math.max(...s.parts.map((p) => ownAttacks(p))) : (s && ownOf(s) ? Math.max(1, ...ownFeatures(s).map((f) => numOf(f.gives?.attacks, numbersOf(s)))) : 1);
 
 /** The free die in place of one that is counted, from the level that brings it. */
 function spareOf(s: Of): { id: string; sides: number; name: string } | null {
@@ -386,12 +432,12 @@ interface Paid {
 function payFor(s: Of, purse: Purse, price: Price | undefined, rolls: boolean): Paid {
   if (!price) return {};
   if (price.id === "slot") return { slot: numOf(price.by, numbersOf(s)) };
-  const cost = { id: countId(ownOf(s)!, price.id), by: numOf(price.by, numbersOf(s)) };
+  const cost = { id: countId(s, price.id), by: numOf(price.by, numbersOf(s)) };
   const spare = spareOf(s);
   if (rolls && spare?.id === cost.id && !purse.spared && ((purse.left[cost.id] ?? 0) < cost.by || purse.on.includes(SPARE))) return { spared: true, sides: spare.sides };
   if (price.or && (purse.left[cost.id] ?? 0) < cost.by) {
     const by = numOf(price.or.by, numbersOf(s));
-    return price.or.id === "slot" ? { slot: by } : { cost: { id: countId(ownOf(s)!, price.or.id), by } };
+    return price.or.id === "slot" ? { slot: by } : { cost: { id: countId(s, price.or.id), by } };
   }
   return { cost };
 }
@@ -439,6 +485,7 @@ const named = (text: string, who: string, target: string): string => text.replac
  * throw made again. `self`: the roll is their own. Without it, what they can do for somebody else's.
  */
 export function ownMenders(s: ClassState, purse: Purse, self: boolean): Mender[] {
+  if (s?.parts) return s.parts.flatMap((p) => ownMenders(p, purse, self));
   if (!ownOf(s)) return [];
   const n = numbersOf(s);
   return gather(s, (f) => f.uses).flatMap(({ x }): Mender[] => {
@@ -464,6 +511,7 @@ export function ownMenders(s: ClassState, purse: Purse, self: boolean): Mender[]
 
 /** Everything the subclass lets someone use, in the shape the class's own uses have. */
 export function ownActions(s: ClassState, now: UseNow, auto = false): ActionDef[] {
+  if (s?.parts) return s.parts.flatMap((p) => ownActions(p, now, auto));
   const own = ownOf(s);
   if (!own) return [];
   const out: ActionDef[] = [];
@@ -480,7 +528,7 @@ export function ownActions(s: ClassState, now: UseNow, auto = false): ActionDef[
       has: () => true,
       takes: x.takes,
       ...(paid.cost ? { cost: paid.cost } : {}),
-      says: () => `${TAKES_WORDS[x.takes]}: ${x.says}${paid.spared ? ` ${spareOf(s)!.name}: a d${paid.sides}, and nothing is spent.` : slot ? ` It takes a level ${slot.level} spell slot now.` : x.cost?.or && paid.cost && paid.cost.id !== countId(own, x.cost.id) ? ` It takes ${paid.cost.by} ${countName(s, paid.cost.id)} now.` : ""}`,
+      says: () => `${TAKES_WORDS[x.takes]}: ${x.says}${paid.spared ? ` ${spareOf(s)!.name}: a d${paid.sides}, and nothing is spent.` : slot ? ` It takes a level ${slot.level} spell slot now.` : x.cost?.or && paid.cost && paid.cost.id !== countId(s, x.cost.id) ? ` It takes ${paid.cost.by} ${countName(s, paid.cost.id)} now.` : ""}`,
       asks: () => [...asksOf(s, x, now), ...(x.cost?.most !== undefined && !x.cost.fit && paid.cost ? [{ kind: "amount" as const, label: "How many are spent", min: paid.cost.by, max: mostOf(s, now, x.cost, paid.cost), start: paid.cost.by }] : [])],
       blocked: () => (paid.slot !== undefined && !slot ? `Nothing is left to pay for it, and no spell slot of level ${paid.slot} or higher.` : blockedBy(s, own, x, now)),
       run: ({ input, roll }) => runUse(s, own, x, now, paid, input, roll),
@@ -528,7 +576,7 @@ const callable = (s: Of, x: SubUse): { id: string; name: string }[] => gather(s,
 
 /** The uses that have a companion strike, and what is chosen for each: first the one that leaves its holder's attacks alone. */
 export const strikeOrders = (s: Of | null | undefined): { action: string; choice?: string }[] =>
-  s
+  s?.parts ? s.parts.flatMap((p) => strikeOrders(p)) : s
     ? gather(s, (f) => f.uses)
         .filter(({ x }) => x.commands?.acts.includes("strike"))
         .sort((a, b) => Number(a.x.takes === "attack") - Number(b.x.takes === "attack"))
@@ -536,7 +584,7 @@ export const strikeOrders = (s: Of | null | undefined): { action: string; choice
     : [];
 
 /** Whether a word for a Bonus Action has a companion act, and so also try to get out of a grip: "some other action". */
-export const commandsQuick = (s: Of | null | undefined): boolean => !!s && gather(s, (f) => f.uses).some(({ x }) => x.commands && !x.commands.bonus && x.takes === "bonus");
+export const commandsQuick = (s: Of | null | undefined): boolean => s?.parts ? s.parts.some((p) => commandsQuick(p)) : !!s && gather(s, (f) => f.uses).some(({ x }) => x.commands && !x.commands.bonus && x.takes === "bonus");
 
 /** What a use divides when no die decides it, so that the player can say who gets how much. */
 const fixedShare = (s: Of, x: SubUse): number => {
@@ -657,7 +705,7 @@ function blockedBy(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow): str
     return now.blow ? (x.foe?.kinds ? "What hurt them did no damage of that kind." : "What hurt them was no melee attack.") : "Nothing has just hurt them.";
   }
   if (x.inspired && !x.answers && !struckBy(now)) return "It goes with a hit that has just landed, by somebody who holds a Bardic Inspiration die of theirs.";
-  if (x.cost?.and && (now.left[countId(own, x.cost.and.id)] ?? 0) < numOf(x.cost.and.by, numbersOf(s))) return `Nothing is left of ${countName(s, countId(own, x.cost.and.id))}.`;
+  if (x.cost?.and && (now.left[countId(s, x.cost.and.id)] ?? 0) < numOf(x.cost.and.by, numbersOf(s))) return `Nothing is left of ${countName(s, countId(s, x.cost.and.id))}.`;
   if (x.foe && now.blow?.by === null) return "Nobody is named who dealt that blow.";
   if (x.mine && now.fight && !now.fight.mine) return "It is only for their own turn.";
   if (x.acted && now.fight && !now.acted) return "It is for right after they take the Attack action or the Magic action.";
@@ -675,7 +723,7 @@ function blockedBy(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow): str
   if (x.starts && now.on.includes(stateId(own, x.starts))) return "It is on already.";
   if (x.stops && !now.on.includes(stateId(own, x.stops))) return "It is not on.";
   if (x.back && !x.back.anew) {
-    const id = countId(own, x.back.id);
+    const id = countId(s, x.back.id);
     const most = ownResources(s).find((r) => r.id === id)?.max;
     if (most !== undefined && (now.left[id] ?? 0) >= most) return "None of it is spent.";
   }
@@ -692,7 +740,7 @@ function defenceWords(p: UsePerson): string {
 
 /** What a use fills of something counted: so much, for each one spent, or by the level of the slot. */
 function backOf(s: Of, own: OwnSubclass, back: SubBack, now: UseNow, times: number, level: number): { id: string; by: number }[] {
-  const id = countId(own, back.id);
+  const id = countId(s, back.id);
   const left = now.left[id] ?? 0;
   const by = numOf(back.by, numbersOf(s)) * (back.each ? times : 1) * (back.slot ? level : 1);
   return [...(back.anew && left > 0 ? [{ id, by: left }] : []), { id, by: -by }];
@@ -805,7 +853,7 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
   if (row) line = `${line} ${named(row.says, now.who, targets[0]!.name)}`;
   const lifts = x.lifts ? (x.lifts.all ? x.lifts.what : x.lifts.what.filter((w) => w === input.choice)) : [];
   const foe = x.foe && now.blow && now.blow.by !== null ? { target: now.blow.by, name: now.blow.byName } : null;
-  const spent = [...(paid.cost ? [{ ...paid.cost, by: x.cost?.most === undefined ? paid.cost.by : times }] : []), ...(x.cost?.and ? [{ id: countId(own, x.cost.and.id), by: numOf(x.cost.and.by, n) }] : []), ...(x.back ? backOf(s, own, x.back, now, times, slot?.level ?? 0) : [])];
+  const spent = [...(paid.cost ? [{ ...paid.cost, by: x.cost?.most === undefined ? paid.cost.by : times }] : []), ...(x.cost?.and ? [{ id: countId(s, x.cost.and.id), by: numOf(x.cost.and.by, n) }] : []), ...(x.back ? backOf(s, own, x.back, now, times, slot?.level ?? 0) : [])];
   const slots = [slot && { level: slot.level, by: 1, ...(slot.pact ? { pact: true as const } : {}) }, returned && { level: returned.level, by: -1, ...(returned.pact ? { pact: true as const } : {}) }].filter((y) => y !== undefined);
   return {
     line,
@@ -883,7 +931,7 @@ export interface OwnScene {
 }
 
 /** What of a subclass goes with an Opportunity Attack by itself. */
-export const ownFlees = (s: ClassState | null, on: readonly string[]): string[] => (s && ownOf(s) ? gather(s, (f) => f.hits).flatMap(({ x }) => (x.flees && there(s, on, x) ? [`${OWN}${x.id}`] : [])) : []);
+export const ownFlees = (s: ClassState | null, on: readonly string[]): string[] => s?.parts ? s.parts.flatMap((p) => ownFlees(p, on)) : (s && ownOf(s) ? gather(s, (f) => f.hits).flatMap(({ x }) => (x.flees && there(s, on, x) ? [`${OWN}${x.id}`] : [])) : []);
 
 const goesWith = (s: Of, x: SubHit, scene: OwnScene): boolean =>
   (!scene.companion || x.names !== undefined) &&
@@ -908,6 +956,7 @@ const pays = (purse: Purse, paid: Paid): boolean => !paid.cost || (purse.left[pa
 
 /** The subclass's ticks for an attack, those they can pay for. */
 export function ownTicks(s: ClassState | null, purse: Purse, scene: OwnScene): OwnTick[] {
+  if (s?.parts) return s.parts.flatMap((p) => ownTicks(p, purse, scene));
   if (!s || !ownOf(s)) return [];
   const out: OwnTick[] = [];
   for (const { x } of gather(s, (f) => f.hits)) {
@@ -931,6 +980,7 @@ export function ownTicks(s: ClassState | null, purse: Purse, scene: OwnScene): O
 const countName = (s: Of, id: string): string => resourceName(s, id) || id.replaceAll("-", " ");
 /** What happens by itself when something begins: the ids of the uses, in the order the features come. */
 export const ownAuto = (s: Of | null | undefined, begun: string, on: readonly string[]): string[] => {
+  if (s?.parts) return s.parts.flatMap((p) => ownAuto(p, begun, on));
   const own = ownOf(s);
   return s && own ? gather(s, (f) => f.uses).flatMap(({ x }) => (x.auto !== undefined && stateId(own, x.auto) === begun && there(s, on, x) ? [`${OWN}${x.id}`] : [])) : [];
 };
@@ -945,6 +995,8 @@ export interface Rider {
   spared?: true;
   dice?: { count: number; sides: number; plus: number };
   kind: DamageType | "";
+  /** Of somebody with more than one class, the class it comes of. */
+  from?: ClassState;
 }
 
 /**
@@ -954,6 +1006,19 @@ export interface Rider {
 export function ridersOf(s: ClassState | null, purse: Purse, scene: OwnScene, ticked: readonly string[], when: SubHit["when"][], groups: readonly string[] = []): { riders: Rider[]; why: string[] } {
   const riders: Rider[] = [];
   const why: string[] = [];
+  if (s?.parts) {
+    // Each class's in turn, with what the one before it left.
+    let now = purse;
+    for (const p of s.parts) {
+      const mine = ridersOf(p, now, scene, ticked, when, [...groups, ...riders.flatMap((r) => r.x.group ?? [])]);
+      const left = { ...now.left };
+      for (const r of mine.riders) if (r.cost) left[r.cost.id] = (left[r.cost.id] ?? 0) - r.cost.by;
+      now = { ...now, left, ...(mine.riders.some((r) => r.spared) ? { spared: true } : {}) };
+      riders.push(...mine.riders.map((r) => ({ ...r, from: p })));
+      why.push(...mine.why);
+    }
+    return { riders, why };
+  }
   if (!s || !ownOf(s)) return { riders, why };
   const taken = new Set(groups);
   const left = { ...purse.left };
@@ -1010,6 +1075,7 @@ const checksOf = (s: Of, purse: Purse, for_: { skill?: string; initiative?: bool
 
 /** What of the subclass can be added to a check with a skill, or to Initiative. */
 export function ownChecks(s: ClassState | null, purse: Purse, for_: { skill?: string; initiative?: boolean }): OwnCheckTick[] {
+  if (s?.parts) return s.parts.flatMap((p) => ownChecks(p, purse, for_));
   if (!s || !ownOf(s)) return [];
   return checksOf(s, purse, for_).map(({ x, paid }) => ({ id: `${OWN}${x.id}`, name: x.name, says: `${x.says}${paid.spared ? ` ${spareOf(s)!.name}: a d${paid.sides}, and nothing is spent.` : ""}` }));
 }
@@ -1022,6 +1088,7 @@ export const readied = (on: readonly string[]): string | undefined => {
 
 /** The one that was asked for, and what it takes. */
 export function ownCheck(s: ClassState | null, purse: Purse, for_: { skill?: string; initiative?: boolean }, id: string): { id: string; name: string; cost?: { id: string; by: number }; spared?: true; dice: { count: number; sides: number; plus: number } } | null {
+  if (s?.parts) return firstOf(s.parts, (p) => ownCheck(p, purse, for_, id) ?? undefined) ?? null;
   if (!s || !ownOf(s)) return null;
   const found = checksOf(s, purse, for_).find(({ x }) => `${OWN}${x.id}` === id);
   if (!found) return null;
@@ -1049,7 +1116,7 @@ export const skillName = (id: string): string => SKILLS.find((x) => x.id === id)
 
 /** The uses of theirs that answer a blow, by id, and whether each takes a Reaction of theirs. */
 export const ownAnswerUses = (s: Of | null | undefined): { id: string; reaction: boolean }[] =>
-  s && ownOf(s) ? gather(s, (f) => f.uses).flatMap(({ x }) => (x.answers ? [{ id: `${OWN}${x.id}`, reaction: x.takes === "reaction" }] : [])) : [];
+  s?.parts ? s.parts.flatMap((p) => ownAnswerUses(p)) : s && ownOf(s) ? gather(s, (f) => f.uses).flatMap(({ x }) => (x.answers ? [{ id: `${OWN}${x.id}`, reaction: x.takes === "reaction" }] : [])) : [];
 
 /** Whether a use of the subclass answers the blow that has just landed: it can be pressed by whoever that blow brought down, as the damage is not yet taken when it is used. */
-export const ownAnswers = (s: Of | null | undefined, action: string): boolean => !!s && !!ownOf(s) && gather(s, (f) => f.uses).some(({ x }) => `${OWN}${x.id}` === action && x.answers !== undefined);
+export const ownAnswers = (s: Of | null | undefined, action: string): boolean => s?.parts ? s.parts.some((p) => ownAnswers(p, action)) : !!s && !!ownOf(s) && gather(s, (f) => f.uses).some(({ x }) => `${OWN}${x.id}` === action && x.answers !== undefined);

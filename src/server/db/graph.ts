@@ -39,6 +39,15 @@ const MOST_BYTES = 64 * 1024 * 1024 * 1024;
  */
 const KEY_INDEX = false;
 
+/**
+ * Whether a world refuses to open when its newest writing cannot be read. Not
+ * when Cerberus was ended in the middle of a save: what is there of that save
+ * is left out, and every save that was finished is kept. Damage with whole
+ * saves after it is another matter, and the database refuses that either way,
+ * leaving the files as they were.
+ */
+const REFUSE_HALF_A_SAVE = false;
+
 let engine: typeof Ladybug | undefined;
 /**
  * Loaded the first time a world is opened, and not by looking at this file.
@@ -140,7 +149,7 @@ export class Graph {
     }
     if (this.closed) throw new Error("This world has been closed.");
     const lb = ladybug();
-    const db = new lb.Database(this.path, POOL_BYTES, true, false, MOST_BYTES, true, -1, true, true, KEY_INDEX);
+    const db = new lb.Database(this.path, POOL_BYTES, true, false, MOST_BYTES, true, -1, REFUSE_HALF_A_SAVE, true, KEY_INDEX);
     db.initSync();
     const connection = new lb.Connection(db, 2);
     connection.initSync();

@@ -37,14 +37,31 @@ async function blows(page: Page, call: string, onMap = false): Promise<void> {
   if (!onMap) await offMap(page);
 }
 
+/**
+ * The red is gone in a third of a second, which a slow computer can look past: the page itself notes that it came, and
+ * whether the fight's screen was up by then.
+ */
+async function noteRed(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    delete document.body.dataset.red;
+    const seen = new MutationObserver(() => {
+      if (!document.querySelector('.wipe[data-wipe="cover"]')) return;
+      document.body.dataset.red = document.querySelector("[data-fight-screen]") ? "after" : "before";
+      seen.disconnect();
+    });
+    seen.observe(document.body, { childList: true, subtree: true });
+  });
+}
+const red = (page: Page): Promise<string | undefined> => page.evaluate(() => document.body.dataset.red);
+
 test("the narrator calls a fight, the red leads to its screen, it is fought there, and one short telling comes back", async ({ page, request }) => {
   await ready(page, request);
   await composer(page).fill("I step into the yard. This comes to blows: against Goblin Warrior x2; beside Sarah; for an ambush in the yard.");
-  // Red, not a jump: the slab is on its way across before the page changes. Waited for frame by frame, since it is soon gone.
-  const across = page.locator(".wipe").waitFor({ state: "visible", timeout: 15_000 });
+  // Red, not a jump: the slab is on its way across before the page changes.
+  await noteRed(page);
   await composer(page).press("Enter");
-  await across;
-  await expect(screen(page)).toBeVisible();
+  await expect(screen(page)).toBeVisible({ timeout: 15_000 });
+  expect(await red(page)).toBe("before");
   await offMap(page);
   await expect(page).toHaveURL(/\/fight$/);
   await expect(screen(page).getByRole("heading", { level: 1 })).toHaveText("An ambush in the yard");
@@ -88,11 +105,10 @@ test("the narrator calls a fight, the red leads to its screen, it is fought ther
   await expect(turn(page)).toHaveText("Sarah's turn");
   await card(page, "Goblin Warrior 2").click();
   await expect(turn(page)).toHaveText("It is over");
-  // The red is there for about half a second, which a slow machine can look past: it is waited for from before the press.
-  const red = page.locator(".wipe").waitFor({ state: "visible" });
+  await noteRed(page);
   await button(page, "Back to the story").click();
-  await red;
   await expect(page).not.toHaveURL(/\/fight$/);
+  await expect.poll(() => red(page)).toBe("after");
 
   // One telling stands for all of it, with the blows kept underneath.
   const fought = page.locator("[data-fought]");

@@ -11,14 +11,18 @@
 
 import { featFeatures } from "./rulebook-featlist.ts";
 import { bloodOf, senses } from "./rulebook-born.ts";
+import { classWord } from "./rulebook-levels.ts";
 import { bornOf } from "./rulebook-played.ts";
 import { subclassOf, SUBCLASS_LEVEL } from "./rulebook-classes.ts";
 import type { Sheet } from "./rulebook-play.ts";
+import { isMulti, partsOf, totalLevel } from "./rulebook-multi.ts";
 
 /** The names a sheet's ids stand for, looked up in the rule book by whoever asks. */
 export interface ToldNames {
   /** "Fighter". */
   cls: string;
+  /** The name of each class of somebody with more than one, in the sheet's order. */
+  classes?: readonly string[];
   /** "Human", or one of the world's own, or nothing. */
   species: string;
   /** "Soldier", or nothing. */
@@ -49,14 +53,21 @@ const aOr = (word: string): string => `${/^[aeiou]/i.test(word) ? "an" : "a"} ${
 export function toldOf(sheet: Pick<Sheet, "character" | "attacks" | "casting">, names: ToldNames, full: boolean): string {
   const c = sheet.character;
   if (!c || !names.cls) return "";
-  const sub = c.level >= SUBCLASS_LEVEL && c.choices?.subclass === true ? subclassOf(c.cls) : null;
-  const what = [`a level ${c.level} ${names.cls}${sub ? ` (${sub.name})` : ""}`];
+  const called = (p: NonNullable<Sheet["character"]>, name: string): string => {
+    const sub = p.level >= SUBCLASS_LEVEL && p.choices?.subclass === true ? subclassOf(p.cls) : null;
+    return `${name}${sub ? ` (${sub.name})` : ""}`;
+  };
+  const what = [
+    isMulti(c)
+      ? `someone of level ${totalLevel(c)}: ${listed(partsOf(c).map((p, i) => `a level ${p.level} ${called(p, names.classes?.[i] ?? classWord(p.cls))}`))} in one`
+      : `a level ${c.level} ${called(c, names.cls)}`,
+  ];
   const { kin, born } = bornOf(sheet);
   const blood = bloodOf(kin, born);
   if (names.species) what.push(`${aOr(names.species)}${blood ? ` (${blood})` : ""}`);
   if (names.background) what.push(`${aOr(names.background)} by background`);
   // What only the story can hold of a feat of theirs.
-  const told = featFeatures(c).flatMap((f) => (f.gives?.told && f.level <= c.level ? [`This one ${f.gives.told.replace(/\.$/, "")}.`] : []));
+  const told = featFeatures(c).flatMap((f) => (f.gives?.told && f.level <= totalLevel(c) ? [`This one ${f.gives.told.replace(/\.$/, "")}.`] : []));
   const out = [`${what.join(", ")}.`, ...senses(kin, born), ...told];
   if (full) {
     const weapons = [...new Set((sheet.attacks ?? []).map((a) => a.name.trim()).filter(Boolean))];
