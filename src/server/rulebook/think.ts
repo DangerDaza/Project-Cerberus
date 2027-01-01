@@ -14,8 +14,8 @@ import { coverOf, feetApart, type Stand } from "../../shared/rulebook-map.ts";
 import { reachFeet } from "../../shared/rulebook-area.ts";
 import { ATTACK_EFFECTS, PLAIN_ATTACK, attacksOf, averageOf, conditionsFor, planAttack, type Attack, type DamagePart } from "../../shared/rulebook-attack.ts";
 import { breakable, breakRule } from "../../shared/rulebook-breakfree.ts";
-import { LEAST_WORTH, bindWorth, choose, d20Chance, dangerOf, dealt, fellChance, findWorth, freeWorth, guardWorth, harmWorth, healWorth, lossOf, slotWorth, steadyWorth, type Blow, type Choice, type Weighed } from "../../shared/rulebook-choose.ts";
-import { classStateOf, rageDamage } from "../../shared/rulebook-classes.ts";
+import { LEAST_WORTH, bindWorth, choose, closeTo, d20Chance, dangerOf, dealt, fellChance, findWorth, freeWorth, guardWorth, harmWorth, healWorth, lossOf, slotWorth, steadyWorth, type Blow, type Choice, type Weighed } from "../../shared/rulebook-choose.ts";
+import { classStateOf, rageDamage, levelIn } from "../../shared/rulebook-classes.ts";
 import type { FightState, Fighter } from "../../shared/rulebook-fight.ts";
 import { pickTarget } from "../../shared/rulebook-fight.ts";
 import { canAct } from "../../shared/rulebook-full.ts";
@@ -71,6 +71,8 @@ export interface Mind {
   waits: string;
   /** Whom the player told them to go for. */
   told: number | null;
+  /** Asked once, when the action of the turn is about to be spent: what is nearly as good as the best, the best first. Answers the key of the one to do (closecall.ts). */
+  pick?: (close: readonly Choice[]) => string | undefined;
 }
 
 /** Something they could do, and the doing of it. Throws a UserError where the book refuses it. */
@@ -101,9 +103,16 @@ export function think(m: Mind): string | null {
   // An enemy gives a reason only where there is one to give, so a turn that has struck already is not explained late.
   let did = thoughtSince(world, storyId, id) || (me.side === "against" && turnLeftNow(world, storyId, id)?.left.attacked === true);
   let any = false;
+  let asked = did;
   for (let n = 0; n < 12; n++) {
-    const deed = choose(deedsOf(m).filter((d) => !refused.has(d.key)));
+    const all = deedsOf(m).filter((d) => !refused.has(d.key));
+    let deed = choose(all);
     if (!deed) break;
+    if (m.pick && !asked && deed.takes === "action" && !deed.first) {
+      asked = true;
+      const key = m.pick(closeTo(all, deed));
+      deed = all.find((d) => d.key === key) ?? deed;
+    }
     let out: string | void = "";
     try {
       // Why they do it is said before it, and the two stand or fall together. What only makes ready for what comes
@@ -600,8 +609,8 @@ function deedsOf(m: Mind): Deed[] {
   const uses = usesView(world, storyId).find((u) => u.personId === id);
   const can = (action: string): boolean => uses?.actions.some((a) => a.id === action && a.why === "") === true;
   const use = (action: string, more: Record<string, unknown> = {}) => (): void => void useFeature(world, storyId, { personId: id, action, ...more }, { writing: false });
-  const level = classStateOf(sheet)?.level ?? 1;
-  if (can("second-wind") && healable(id)) add({ key: "second-wind", worth: healWorth(weigh(id), 5.5 + level) - USE_WORTH, takes: "bonus", says: `${me.name} catches their breath: another blow could bring them down.`, run: use("second-wind") });
+  const cls = classStateOf(sheet);
+  if (can("second-wind") && healable(id)) add({ key: "second-wind", worth: healWorth(weigh(id), 5.5 + levelIn(cls, "fighter")) - USE_WORTH, takes: "bonus", says: `${me.name} catches their breath: another blow could bring them down.`, run: use("second-wind") });
   if (can("lay-on-hands")) {
     const pool = uses!.counted.find((c) => c.id === "lay-on-hands")?.left ?? 0;
     for (const f of friends) {
@@ -613,7 +622,7 @@ function deedsOf(m: Mind): Deed[] {
       } });
     }
   }
-  if (can("rage") && !casting?.holding && attacksOf(sheet).some((a) => a.reach !== "ranged") && targets.length > 0) add({ key: "rage", first: true, arms: true, worth: rounds * (rageDamage(level) * 0.65 * attacksWith(sheet, attacksOf(sheet)[0]!) + 0.35 * dealt(weigh(id).incoming)) - USE_WORTH, takes: "bonus", says: `${me.name} lets the anger come.`, run: use("rage") });
+  if (can("rage") && !casting?.holding && attacksOf(sheet).some((a) => a.reach !== "ranged") && targets.length > 0) add({ key: "rage", first: true, arms: true, worth: rounds * (rageDamage(levelIn(cls, "barbarian")) * 0.65 * attacksWith(sheet, attacksOf(sheet)[0]!) + 0.35 * dealt(weigh(id).incoming)) - USE_WORTH, takes: "bonus", says: `${me.name} lets the anger come.`, run: use("rage") });
   if (can("flurry-of-blows") && left.attacked && targets.length > 0 && bestBlows > 0) add({ key: "flurry-of-blows", worth: bestBlows * 1.6 - USE_WORTH, takes: "bonus", says: `${me.name} presses the attack.`, run: use("flurry-of-blows") });
   if (can("action-surge") && left.actions <= 0 && left.attacks <= 0 && !left.magic) {
     const at = targets.find((f) => m.foe(f.personId));

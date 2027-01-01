@@ -247,6 +247,14 @@ export interface WorldSummary {
   restoredAt: string | null;
 }
 
+/** A world that is there and whose file can't be read. */
+export interface UnreadableWorld {
+  id: string;
+  name: string;
+  /** When Cerberus last made a backup of it, if it ever did. */
+  backedUpAt: string | null;
+}
+
 export interface Person {
   id: number;
   name: string;

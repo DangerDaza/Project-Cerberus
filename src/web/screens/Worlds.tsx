@@ -2,7 +2,7 @@
 
 import type { RulebookMode } from "../../shared/rulebook-play.ts";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import type { DeletedWorld, WorldDetail, WorldSummary } from "../../shared/types.ts";
+import type { DeletedWorld, UnreadableWorld, WorldDetail, WorldSummary } from "../../shared/types.ts";
 import { api, messageOf, thePc } from "../api.ts";
 import { ConfirmDelete, DeletedList } from "../deleting.tsx";
 import { go, href, PageError, useApp } from "../App.tsx";
@@ -16,6 +16,7 @@ export function Worlds() {
   const [worlds, setWorlds] = useState<WorldSummary[] | null>(null);
   // Worlds an earlier Cerberus kept that could not be copied over.
   const [notBrought, setNotBrought] = useState<string[]>([]);
+  const [unreadable, setUnreadable] = useState<UnreadableWorld[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [connecting, setConnecting] = useState<ConnectionPreset | null>(null);
   const [creating, setCreating] = useState(false);
@@ -46,6 +47,7 @@ export function Worlds() {
       const all = await api.worlds();
       setWorlds(all.worlds);
       setNotBrought(all.notBrought);
+      setUnreadable(all.unreadable);
       setError(null);
       // The list above is the page. If this one can't be read, the page is still whole.
       setDeleted(await api.deletedWorlds().then((d) => d.worlds, () => []));
@@ -104,6 +106,19 @@ export function Worlds() {
             {notBrought.length === 1 ? "file is" : "files are"} untouched, and an earlier version still opens {notBrought.length === 1 ? "it" : "them"}. The reason is in the log.
           </Notice>
         )}
+
+        {unreadable.map((w) => (
+          <Notice key={w.id}>
+            {w.name} could not be opened. Its files are still on {thePc()}, as they were: don't delete them, they may hold your newest play.{" "}
+            {w.backedUpAt ? (
+              <>
+                The last backup was made {ago(w.backedUpAt)}. <a href={href.settings("backups")}>Bring it back from Backups</a>.
+              </>
+            ) : (
+              "There is no backup of it that Cerberus made."
+            )}
+          </Notice>
+        ))}
 
         {restoreError && <Notice onDismiss={() => setRestoreError(null)}>{restoreError}</Notice>}
 

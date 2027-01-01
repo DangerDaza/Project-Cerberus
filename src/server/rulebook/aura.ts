@@ -2,7 +2,7 @@
 // src/shared/rulebook-aura.ts; this reads the scene's lines for what was last said under each Paladin's Features, and
 // leaves out an aura that is not up: "The aura is inactive while you have the Incapacitated condition."
 
-import { classStateOf } from "../../shared/rulebook-classes.ts";
+import { classStateOf, levelIn } from "../../shared/rulebook-classes.ts";
 import { AURA_LEVEL, auraBonus, auraNames, type Aura } from "../../shared/rulebook-aura.ts";
 import { incapacitated } from "../../shared/rulebook-play.ts";
 import { auraKeeps } from "../../shared/rulebook-proof.ts";
@@ -34,7 +34,7 @@ export function aurasNow(world: WorldDb, storyId: number, lines: readonly DiceRo
     const sheet = sheetOf(world, by);
     const cls = classStateOf(sheet);
     const keeps = auraKeeps(cls);
-    if (!cls || !keeps.paladin || cls.level < AURA_LEVEL) continue;
+    if (!cls || !keeps.paladin || levelIn(cls, "paladin") < AURA_LEVEL) continue;
     // Read before anything is left out of them: what the aura keeps off its Paladin is no part of whether it is up.
     if (incapacitated(allConditions(world, storyId, by).map((c) => c.name)) || standingIn(world, storyId, by).standing.state !== "up") continue;
     const foes = foesOf(lines, by);

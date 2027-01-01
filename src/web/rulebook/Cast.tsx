@@ -3,6 +3,7 @@
 // spellcasting part of a person's sheet. The app spends the slot and does the
 // rolling; this only asks for it and says what will be rolled beforehand.
 
+import type { ClassKey } from "../../shared/rulebook-classkeys.ts";
 import { EYEBITE } from "../../shared/rulebook-mind.ts";
 import { isBead } from "../../shared/rulebook-bead.ts";
 import { areaWords, spellArea } from "../../shared/rulebook-zone.ts";
@@ -748,16 +749,22 @@ export function CastLine({ roll, text }: { roll: DiceRoll; text: string }) {
 export function SheetCasting({
   casting,
   cls,
+  theirs,
   hold,
   up = false,
+  also = [],
   onChange,
 }: {
   casting: Casting | null;
   cls?: string;
+  /** Of somebody with more than one class: each that casts, and the highest spell level it prepares by itself. */
+  theirs?: readonly { key: ClassKey; name: string; top: number }[];
   /** What of the spells they chose may be taken off now (src/shared/rulebook-spell-swap.ts). Left out: nothing is held. */
   hold?: SpellHold | undefined;
   /** The boxes hold a level higher than the saved sheet: what a new level lets change counts. */
   up?: boolean;
+  /** The same of each class beside the first, by its name. */
+  also?: readonly { name: string; hold: SpellHold; up: boolean }[];
   onChange: (next: Casting | null) => void;
 }) {
   const [all, setAll] = useState<SpellEntry[] | null>(null);
@@ -799,20 +806,15 @@ export function SheetCasting({
   const set = (part: Partial<Casting>): void => onChange({ ...casting, ...part });
   const phase = up ? "rising" : "now";
   /** A spell saved on the sheet that the book does not let them take off now. */
-  const stays = (name: string): boolean =>
-    !canTakeOffSpell(
-      hold,
-      phase,
-      casting.spells.map((s) => s.name),
-      name,
-    );
+  const names = casting.spells.map((s) => s.name);
+  const stays = (name: string): boolean => !canTakeOffSpell(hold, phase, names, name) || also.some((a) => !canTakeOffSpell(a.hold, a.up ? "rising" : "now", names, name));
   const levelOf = (spellName: string): number | undefined => all?.find((e) => e.name.toLowerCase() === spellName.toLowerCase())?.level;
   const sorted = [...casting.spells].sort((a, b) => (levelOf(a.name) ?? 0) - (levelOf(b.name) ?? 0) || a.name.localeCompare(b.name));
   // A Wizard's spellbook: shown for a Wizard, and for any sheet that keeps one.
-  const wizard = (cls ?? "").trim().toLowerCase() === "wizard";
+  const wizard = (cls ?? "").trim().toLowerCase() === "wizard" || !!theirs?.some((c) => c.key === "wizard");
   // A sheet from before the app kept a spellbook: the book starts as the spells they prepared, as it does in the steps.
   const book =
-    casting.spellbook ?? (wizard ? casting.spells.filter((s) => s.per === 0 && !s.free && (levelOf(s.name) ?? 0) >= 1).map((s) => s.name) : []);
+    casting.spellbook ?? (wizard ? casting.spells.filter((s) => (!theirs || s.of?.includes("wizard")) && s.per === 0 && !s.free && (levelOf(s.name) ?? 0) >= 1).map((s) => s.name) : []);
   const inBook = [...book].sort((a, b) => (levelOf(a) ?? 0) - (levelOf(b) ?? 0) || a.localeCompare(b));
   const isPrepared = (name: string): boolean => casting.spells.some((s) => s.name.toLowerCase() === name.toLowerCase());
   const toCopy = (all ?? []).filter((e) => e.level >= 1 && e.classes.includes("Wizard") && !book.some((b) => b.toLowerCase() === e.name.toLowerCase())).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
@@ -890,6 +892,16 @@ export function SheetCasting({
         ))}
         {sorted.length === 0 && <li className="muted">No spells yet.</li>}
       </ul>
+      {also.map((a) => {
+        const says = a.up ? a.hold.saysRising : a.hold.says;
+        return (
+          says && (
+            <span key={a.name} className="field-hint" data-spell-hold-of={a.name}>
+              As {/^[AEIOU]/.test(a.name) ? "an" : "a"} {a.name}: {says}
+            </span>
+          )
+        );
+      })}
       {hold && (up ? hold.saysRising : hold.says) && (
         <span className="field-hint" data-spell-hold>
           {up ? hold.saysRising : hold.says} One not saved yet can still be taken off.
@@ -926,7 +938,7 @@ export function SheetCasting({
                 </span>
                 <span className="row">
                   {!isPrepared(name) && (
-                    <Button small look="quiet" aria-label={`Prepare ${name}`} onClick={() => set({ spells: [...casting.spells, { name, per: 0, asLevel: 0 }] })}>
+                    <Button small look="quiet" aria-label={`Prepare ${name}`} onClick={() => set({ spells: [...casting.spells, { name, per: 0, asLevel: 0, ...(theirs ? { of: ["wizard" as const] } : {}) }] })}>
                       Prepare
                     </Button>
                   )}
@@ -969,7 +981,7 @@ export function SheetCasting({
           </div>
         </div>
       )}
-      {choosing && <SpellChooser casting={casting} cls={cls} stays={stays} onChange={onChange} onClose={() => setChoosing(false)} />}
+      {choosing && <SpellChooser casting={casting} cls={cls} theirs={theirs} stays={stays} onChange={onChange} onClose={() => setChoosing(false)} />}
     </div>
   );
 }

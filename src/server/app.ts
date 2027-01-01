@@ -41,6 +41,7 @@ import type {
   SuggestedStory,
   WorldDetail,
   WorldInput,
+  UnreadableWorld,
 } from "../shared/types.ts";
 import { cardOfPerson, type PersonExtras } from "../shared/personfile.ts";
 import { isOnlyEnemy, keptNote } from "../shared/enemies.ts";
@@ -1351,7 +1352,14 @@ export function createApp(deps: AppDeps): Hono {
     kept: keptOf(w),
   });
 
-  hono.get("/api/worlds", (c) => c.json({ worlds: worlds.summaries(), notBrought: worlds.notBrought.map((w) => w.id) }));
+  hono.get("/api/worlds", (c) => {
+    const { worlds: readable, unreadable } = worlds.list();
+    const shut: UnreadableWorld[] = unreadable.map((lost) => {
+      const last = deps.backups?.backups.lastOf(lost);
+      return { id: lost, name: last?.name ?? lost, backedUpAt: last?.at ?? null };
+    });
+    return c.json({ worlds: readable, unreadable: shut, notBrought: worlds.notBrought.map((w) => w.id) });
+  });
 
   /** The worlds Cerberus comes with, for whoever is choosing one. Nothing in the answer gives anything away. */
   hono.get("/api/starters", (c) => c.json({ starters: STARTERS.map(starterInfo) }));

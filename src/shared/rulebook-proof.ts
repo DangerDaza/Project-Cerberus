@@ -42,14 +42,14 @@ export interface Proof {
   own: boolean;
 }
 
-type Of = Pick<ClassState, "cls" | "level" | "sub">;
+type Of = Pick<ClassState, "cls" | "level" | "sub" | "parts">;
 
 /** "class:monk" or "Monk" gives "monk". Read here, and not from the classes' file, which reads this one. */
 const keyOf = (s: Of): string => s.cls.trim().toLowerCase().replace(/^class:/, "");
 const sub = (s: Of, key: string, from: number): boolean => keyOf(s) === key && s.sub && s.level >= Math.max(SUBCLASS_LEVEL, from);
 
 /** A Berserker whose Rage ends Charmed and Frightened as it is entered, and keeps both off while it is on. */
-export const ragesMindless = (s: Of | null | undefined): boolean => !!s && sub(s, "barbarian", MINDLESS_RAGE_LEVEL);
+export const ragesMindless = (s: Of | null | undefined): boolean => !!s && (s.parts ? s.parts.some(ragesMindless) : sub(s, "barbarian", MINDLESS_RAGE_LEVEL));
 
 /**
  * The conditions a feature of someone's own class keeps off them now. `on` is what is switched on for them (a Rage);
@@ -58,6 +58,7 @@ export const ragesMindless = (s: Of | null | undefined): boolean => !!s && sub(s
  */
 export function classProof(s: Of | null | undefined, on: readonly string[], helpless: boolean): Proof[] {
   if (!s) return [];
+  if (s.parts) return s.parts.flatMap((p) => classProof(p, on, helpless));
   const out: Proof[] = [];
   if (ragesMindless(s) && on.includes("rage")) {
     for (const key of ["charmed", "frightened"]) out.push({ key, by: "Mindless Rage", when: "while they rage", own: true });
@@ -73,6 +74,7 @@ export function classProof(s: Of | null | undefined, on: readonly string[], help
 
 /** What a Paladin's aura keeps off whoever stands in it, their allies too (src/shared/rulebook-aura.ts). Nothing, for anyone else. */
 export function auraKeeps(s: Of | null | undefined): { paladin: boolean; courage: boolean; devotion: boolean } {
+  if (s?.parts) return auraKeeps(s.parts.find((p) => keyOf(p) === "paladin"));
   const paladin = !!s && keyOf(s) === "paladin";
   return { paladin, courage: paladin && s.level >= AURA_OF_COURAGE_LEVEL, devotion: !!s && sub(s, "paladin", AURA_OF_DEVOTION_LEVEL) };
 }
@@ -120,7 +122,7 @@ export const RESTORES = ["charmed", "frightened", "poisoned"] as const;
 export type Restored = (typeof RESTORES)[number];
 
 /** A Monk who shakes one of them off as their turn ends. */
-export const restoresSelf = (s: Of | null | undefined): boolean => !!s && keyOf(s) === "monk" && s.level >= SELF_RESTORATION_LEVEL;
+export const restoresSelf = (s: Of | null | undefined): boolean => !!s && (s.parts ? s.parts.some(restoresSelf) : keyOf(s) === "monk" && s.level >= SELF_RESTORATION_LEVEL);
 
 /** Which of the three someone has now, in the book's order. */
 export const restorable = (conditions: readonly string[]): Restored[] => RESTORES.filter((key) => conditions.includes(key));

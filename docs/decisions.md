@@ -5436,6 +5436,29 @@ All rules at the end gained nothing clear and had three to four times as many
 tokens read in full. The story was short: it does not show what a long one,
 where the rules would stand much further off, would do.
 
+**LS1. Tags are tried with a long story behind them by `npm run long-test`.** 2027-01-01.
+Every tag gets two lines: a chance to do what it says, or a push towards what
+it rules out. Each line is put to the same moment of the same story and then
+undone. About 400 everyday messages lie before it, put together by code from
+pieces. They are one scene still going and the limits on how much story is
+sent are off, because in play the narrator would be given less of them.
+
+**LS2. A line that is not kept is tried again, long and short.** 2027-01-01.
+A miss with the long story says nothing yet about the length. The same line
+with only the last twenty messages behind it does. Trying only the misses
+again costs a third of trying everything twice.
+
+**LS3. The run stops itself before $4.75.** 2027-01-01.
+Judges are counted in, by the public prices. It also stops when the service
+does not re-read the story at its lower price.
+
+**LS4. Every tag held.** 2027-01-01.
+One run with Opus 5.6: 36 of 36 lines kept, with 401 of 401 messages in every
+request (about 58,000 tokens). The four judges agreed on all of them. It cost
+$2.27, judges included. Nothing was missed, so the short story was never
+needed. Not tried: other narrators, and the same lines with no tags, which
+would show how much people would have done anyway.
+
 ## What the first real preset comparison showed
 
 One run of `npm run preset-test` with a real AI, 25 December: one short story
@@ -6969,6 +6992,23 @@ as it was that day, under a name that says it is the old one, because worlds
 played since are not in it. The main version itself no longer goes back to
 anything by itself: the old one would have opened without a word on worlds from
 before, so its page offers the newest version and waits.
+
+**G10. Half a save never keeps a world shut.** 2027-01-01.
+A world would not open after the forced stop test ended Cerberus in the middle
+of a save. Everything finished was still in the file, but the database had been
+told to refuse a file whose last save is cut off. Ended at each of its disk
+writes in turn, 20 of 200 places while playing left a world shut. Now the
+unfinished save is left out and the world opens with every finished one. Damage
+in the middle, with finished saves after it, is still refused, and nothing is
+changed in the files. A world that would not open for this reason opens again
+with this version. The settings are kept the same way, so this holds for them.
+
+**G11. A world that can't be read does not hide the others.** 2027-01-01.
+One such world used to make the whole list of worlds fail, and, when it was the
+one played last, every page. Now the others are listed as ever. The one that
+can't be read is named above them, with when it was last backed up and the way to
+bring that back. Nothing touches its files, and it is tried again each time the
+list is opened.
 
 ## The web of a world
 
