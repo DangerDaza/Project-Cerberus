@@ -41,7 +41,8 @@ import { formsKnown, shapeHours } from "./rulebook-shape.ts";
 import { CHAIN_RESISTANCE, FAMILIAR_FORMS, castAgain, chainGuards, hasInvestment } from "./rulebook-familiar.ts";
 import { PAGE, PAGE_ERASE, PAGE_WRITE, cannotWrite, hasPage, pageErased, pageGuards, pageRoom, pageWrote, type PageChange } from "./rulebook-page.ts";
 import { AURA_OF_COURAGE_LEVEL, AURA_OF_DEVOTION_LEVEL, RESTORES, SELF_RESTORATION, SELF_RESTORATION_LEVEL, cardName, ragesMindless, restorable, type Restored } from "./rulebook-proof.ts";
-import { AURA, AURA_CLEAR, AURA_LEVEL, auraBonus, auraFeet, listed } from "./rulebook-aura.ts";
+import { AURA, AURA_CLEAR, AURA_LEVEL, AURA_MEASURED, auraBonus, auraFeet, listed } from "./rulebook-aura.ts";
+import { inReach, namedIn, type Reach, type Reaches } from "./rulebook-reach.ts";
 import { NONE_TURNED, SENSED, TURNED, aKind, wrongKind, type CreatureKind } from "./rulebook-kind.ts";
 
 export { CLASS_KEYS, type ClassKey };
@@ -467,21 +468,21 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
   },
   paladin: {
     own: [
-      n(6, "Aura of Protection", ["roll"], "Their Charisma modifier, at least 1, on their own saving throws, in every roll the app makes for them, unless Incapacitated. Their allies within 10 feet add it too: under Features, say who stands in the aura, and the app adds it to every saving throw it rolls for them, a Death Saving Throw among them, until that is said anew or the scene ends."),
+      n(6, "Aura of Protection", ["roll"], "Their Charisma modifier, at least 1, on their own saving throws, in every roll the app makes for them, unless Incapacitated. Their allies within 10 feet add it too, a Death Saving Throw among them. In a fight on a map the app sees who stands that near. Anywhere else, under Features, say who stands in the aura: it counts until that is said anew or the scene ends."),
       n(
         9,
         "Abjure Foes",
         ["counted", "roll", "turn"],
         "Spends a use of Channel Divinity under Features: as many creatures as their Charisma modifier, at least one, each make a Wisdom saving throw against their spell save DC, rolled by the app. One that fails is Frightened for a minute or until it takes damage: in a fight the app keeps that on them and takes it off with the first damage. On its turn such a one can only move, take an action or take a Bonus Action, one of the three: once one is had, the app refuses the other two.",
       ),
-      n(10, "Aura of Courage", ["roll"], "They cannot be Frightened unless they are Incapacitated: that card is not given them, and one they have does not count. Nor can the allies said to stand in their aura: a Frightened card of theirs does not count while they stand there, and a spell or a feature leaves none on them."),
+      n(10, "Aura of Courage", ["roll"], "They cannot be Frightened unless they are Incapacitated: that card is not given them, and one they have does not count. Nor can the allies who stand in their aura: a Frightened card of theirs does not count while they stand there, and a spell or a feature leaves none on them."),
       n(11, "Radiant Strikes", ["roll"], "A hit with a Melee weapon or an Unarmed Strike deals 1d8 more Radiant damage: a tick on the attack, ticked from the start for an attack made hand to hand."),
       n(14, "Restoring Touch", ["counted"], "With Lay On Hands, 5 Hit Points of the pool for each also end Blinded, Charmed, Deafened, Frightened, Paralyzed or Stunned on the creature touched: under Features. The app takes off those they have, in that order, as many as are asked for."),
-      n(18, "Aura Expansion", ["story"], "The Aura of Protection reaches 30 feet: that is how far off an ally can be said to stand in it."),
+      n(18, "Aura Expansion", ["roll"], "The Aura of Protection reaches 30 feet: that is how far off an ally can stand in it."),
       epicBoon,
     ],
     sub: [
-      n(7, "Aura of Devotion", ["roll"], "They cannot be Charmed unless they are Incapacitated: that card is not given them, and one they have does not count. Nor can the allies said to stand in their aura: a Charmed card of theirs does not count while they stand there, and a spell or a feature leaves none on them."),
+      n(7, "Aura of Devotion", ["roll"], "They cannot be Charmed unless they are Incapacitated: that card is not given them, and one they have does not count. Nor can the allies who stand in their aura: a Charmed card of theirs does not count while they stand there, and a spell or a feature leaves none on them."),
       n(15, "Smite of Protection", ["yours"], "After they cast Divine Smite, they and their allies in the aura are behind Half Cover until the start of their next turn: choose Half Cover on attacks made against them."),
       n(20, "Holy Nimbus", ["counted", "yours"], "Once before a Long Rest, or again for a level 5 spell slot: under Features, for ten minutes. An enemy that starts its turn in the aura takes Radiant damage equal to their Charisma modifier plus their Proficiency Bonus, dealt there by the app. Advantage on a saving throw a Fiend or an Undead forces on them is yours to tick."),
     ],
@@ -1279,6 +1280,10 @@ export interface UseNow {
   answering?: true;
   /** The kinds of damage that hit did. */
   kinds?: readonly string[];
+  /** What the fight's map says of who is near enough (src/shared/rulebook-reach.ts). Left out where nothing is measured. */
+  reaches?: Reaches;
+  /** Their aura is measured on the fight's map, and who stands in it is not for anybody to say. */
+  measured?: true;
   /**
    * A Wizard with Memorize Spell: the level 1+ spells they chose to prepare, and the spells of their spellbook that
    * are not prepared and of a level they have spell slots for. What Memorize Spell swaps.
@@ -1293,7 +1298,7 @@ export type Ask =
   // `only`: nobody but these can be ticked. `none`: what the form says where that leaves nobody.
   | { kind: "targets"; label: string; only?: number[]; none?: string; /** Whoever does it can be one of them. */ self?: true; most?: number }
   | { kind: "amount"; label: string; min: number; max: number; start: number }
-  | { kind: "share"; label: string; total: number }
+  | { kind: "share"; label: string; total: number; /** Nobody but these. */ only?: number[] }
   | { kind: "choice"; label: string; options: { id: string; name: string }[] }
   // A second thing chosen beside the first: the spell that comes in for the one that goes.
   | { kind: "other"; label: string; options: { id: string; name: string }[] }
@@ -1325,6 +1330,8 @@ export interface ActionView {
   asks: Ask[];
   /** Why it cannot be pressed now, or nothing. */
   why: string;
+  /** On a fight's map: who is left out of the questions, being too far away or out of sight. */
+  beyond?: string[];
 }
 
 /** A saving throw the app is to roll for someone, and what follows from it. */
@@ -1443,6 +1450,9 @@ export interface UseOutcome {
 type Run = { s: ClassState; now: UseNow; input: UseInput; roll: (sides: number) => number; L: number };
 type Ran = Partial<Omit<UseOutcome, "action" | "name" | "says">> & { line: string };
 
+/** rules-glossary/rules-definitions/reach: a hand reaches as far as a blow without a weapon. */
+const TOUCH: Reach = { feet: 5, touch: true };
+
 export interface ActionDef {
   id: string;
   name: string;
@@ -1457,6 +1467,8 @@ export interface ActionDef {
   price?: string;
   says: (s: ClassState, L: number) => string;
   asks?: (s: ClassState, now: UseNow, L: number) => Ask[];
+  /** How far from them whoever it is used on may be, for what the book holds to a distance (docs/rulebook.md R221). */
+  reach?: (s: ClassState, L: number, now: UseNow) => Reach | undefined;
   /** Why it cannot be used now, beyond what it costs. */
   blocked?: (s: ClassState, now: UseNow, L: number) => string;
   /** It is used at 0 Hit Points: Relentless Rage, and Stone's Endurance against the blow that brought them there. Everything else needs them on their feet. */
@@ -1663,6 +1675,7 @@ const ACTIONS: readonly ActionDef[] = [
     cost: { id: "bardic-inspiration", by: 1 },
     takes: "bonus",
     says: (_s, L) => `A Bonus Action: another creature within 60 feet who can see or hear them gains a Bardic Inspiration die, a d${bardicDie(L)}. The app keeps it for them, and offers it the moment an attack roll, a check or a saving throw of theirs fails within the hour. A creature holds only one at a time.`,
+    reach: () => ({ feet: 60 }),
     asks: () => [{ kind: "target", label: "Who is inspired", self: false, others: true }],
     run: ({ now, input, L }) => {
       const p = personOf(now, input.target);
@@ -1716,6 +1729,7 @@ const ACTIONS: readonly ActionDef[] = [
     cost: { id: "channel-divinity", by: 1 },
     takes: "magic",
     says: (s, L) => `A Magic action: another creature within 30 feet regains ${sparkDice(L)}d8 ${signed(mod(s, "wis"))} Hit Points.${hasSub(s) && L >= 17 ? " Supreme Healing: every die counts as 8." : ""}`,
+    reach: () => ({ feet: 30, sees: true }),
     asks: () => [{ kind: "target", label: "Who is healed", self: false, others: true }],
     run: ({ s, now, input, roll, L }) => {
       const p = personOf(now, input.target);
@@ -1736,6 +1750,7 @@ const ACTIONS: readonly ActionDef[] = [
     cost: { id: "channel-divinity", by: 1 },
     takes: "magic",
     says: (s, L) => `A Magic action: another creature within 30 feet makes a Constitution saving throw against DC ${saveDc(s, "wis")}. It takes ${sparkDice(L)}d8 ${signed(mod(s, "wis"))} Necrotic or Radiant damage, or half on a success.`,
+    reach: () => ({ feet: 30, sees: true }),
     asks: () => [
       { kind: "target", label: "Who is harmed", self: false, others: true },
       { kind: "choice", label: "The damage", options: [{ id: "Radiant", name: "Radiant" }, { id: "Necrotic", name: "Necrotic" }] },
@@ -1768,6 +1783,7 @@ const ACTIONS: readonly ActionDef[] = [
     says: (s, L) =>
       `A Magic action: each Undead they choose within 30 feet makes a Wisdom saving throw against DC ${saveDc(s, "wis")}. One that fails is Frightened and Incapacitated for a minute and flees, until it takes damage.${L >= 5 ? ` Sear Undead: each that fails also takes ${Math.max(1, mod(s, "wis"))}d8 Radiant damage.` : ""}`,
     // Whoever is an Undead by their sheet, and whoever has a sheet that says no kind at all.
+    reach: () => ({ feet: 30 }),
     asks: (_s, now) => [{ kind: "targets", label: "The Undead turned", only: now.people.filter((p) => p.personId !== now.personId && !p.dead && (p.kind === undefined || p.kind === "Undead")).map((p) => p.personId), none: NONE_TURNED }],
     run: ({ s, now, input, roll, L }) => {
       const targets = (input.targets ?? []).map((id) => personOf(now, id)).filter((p): p is UsePerson => !!p && p.personId !== now.personId && !p.dead);
@@ -1808,6 +1824,7 @@ const ACTIONS: readonly ActionDef[] = [
     cost: { id: "channel-divinity", by: 1 },
     takes: "magic",
     says: (_s, L) => `A Magic action: ${5 * L} Hit Points, shared among Bloodied creatures within 30 feet, themself included. None of them is brought above half their Hit Point maximum.`,
+    reach: () => ({ feet: 30 }),
     asks: (_s, _now, L) => [{ kind: "share", label: "Hit Points for each", total: 5 * L }],
     run: ({ now, input, L }) => {
       const given = (input.share ?? []).filter((x) => x.amount > 0);
@@ -1932,6 +1949,8 @@ const ACTIONS: readonly ActionDef[] = [
     cost: { id: "wild-shape", by: 1 },
     takes: "magic",
     says: (s, L) => `A Magic action, at a point within 60 feet: one creature there regains ${landDice(L)}d6 Hit Points, and each creature they choose there makes a Constitution saving throw against DC ${saveDc(s, "wis")}, taking ${landDice(L)}d6 Necrotic damage or half.`,
+    // "choose a point within 60 feet of yourself": whoever is in a Sphere of 10 feet about it can be 70 feet away.
+    reach: () => ({ feet: 70 }),
     asks: () => [
       { kind: "target", label: "Who the flowers heal", self: true, others: true },
       { kind: "targets", label: "Who the thorns catch" },
@@ -1941,6 +1960,8 @@ const ACTIONS: readonly ActionDef[] = [
       const caught = (input.targets ?? []).map((id) => personOf(now, id)).filter((p): p is UsePerson => !!p && !p.dead);
       if (!healed && caught.length === 0) return { problem: "Say who the flowers heal, who the thorns catch, or both." };
       if (healed?.dead) return { problem: `${healed.name} is dead.` };
+      const laid = now.reaches?.caught({ shape: "sphere", feet: 10 }, 60, [...(healed ? [healed.personId] : []), ...caught.map((p) => p.personId)]);
+      if (laid && "problem" in laid) return laid;
       const heal = rollMany(roll, landDice(L), 6);
       const harm = rollMany(roll, landDice(L), 6);
       return {
@@ -2158,6 +2179,9 @@ const ACTIONS: readonly ActionDef[] = [
     takes: "free",
     when: "deflected",
     says: (s, L) => `After Deflect Attacks took a hit down to nothing: a creature within 5 feet (60 feet for a ranged attack) makes a Dexterity saving throw against DC ${saveDc(s, "wis")}, or takes 2d${martialDie(L)} ${signed(mod(s, "dex"))} damage of the attack's own type.`,
+    // "a creature you can see within 5 feet of yourself if the attack was a melee attack or a creature you can see within
+    // 60 feet of yourself that isn't behind Total Cover if the attack was a ranged attack". Typed in by hand, the blow may have been either.
+    reach: (_s, _L, now) => ({ feet: now.just?.turned === "melee" ? 5 : 60, sees: true }),
     asks: (_s, _now, L) => [
       { kind: "target", label: "Who it is turned on", self: false, others: true },
       // classes/monk/monk-class-features/level-13-deflect-energy: "against attacks that deal any damage type".
@@ -2267,6 +2291,7 @@ const ACTIONS: readonly ActionDef[] = [
     has: is("paladin"),
     takes: "bonus",
     says: () => "A Bonus Action: a creature they touch, or themself, regains as many Hit Points as they give from the pool.",
+    reach: () => TOUCH,
     asks: (_s, now) => [
       { kind: "target", label: "Who is touched", self: true, others: true },
       { kind: "amount", label: "Hit Points given", min: 1, max: Math.max(1, now.left["lay-on-hands"] ?? 0), start: Math.min(5, Math.max(1, now.left["lay-on-hands"] ?? 0)) },
@@ -2290,6 +2315,7 @@ const ACTIONS: readonly ActionDef[] = [
     cost: { id: "lay-on-hands", by: 5 },
     takes: "bonus",
     says: () => "A Bonus Action: 5 Hit Points of the pool end the Poisoned condition on a creature they touch. No Hit Points are regained by those.",
+    reach: () => TOUCH,
     asks: () => [{ kind: "target", label: "Who is touched", self: true, others: true }],
     run: ({ now, input }) => {
       const p = personOf(now, input.target);
@@ -2352,6 +2378,7 @@ const ACTIONS: readonly ActionDef[] = [
     takes: "free",
     says: (s, L) => `No action, and at any time: tick the allies who stand within ${auraFeet(L)} feet of them. From then on the app adds ${signed(auraBonus(s.scores.cha))} to every saving throw it rolls for each of them${auraKept(s, L, ", and ")}. It stands until it is said anew or the scene ends.`,
     asks: () => [{ kind: "targets", label: "Who stands in it" }],
+    blocked: (_s, now) => (now.measured ? AURA_MEASURED : ""),
     run: ({ s, now, input, L }) => {
       const picked = [...new Set(input.targets ?? [])].filter((id) => id !== now.personId).map((id) => personOf(now, id));
       if (picked.length === 0 || picked.some((p) => !p)) return { problem: "Tick who stands in it: people in the scene, other than themself." };
@@ -2377,7 +2404,7 @@ const ACTIONS: readonly ActionDef[] = [
     still: true,
     takes: "free",
     says: () => "No action, and at any time: nobody but themself stands in their aura any more.",
-    blocked: (_s, now) => ((now.aura?.length ?? 0) > 0 ? "" : "Nobody is said to stand in it."),
+    blocked: (_s, now) => (now.measured ? AURA_MEASURED : (now.aura?.length ?? 0) > 0 ? "" : "Nobody is said to stand in it."),
     run: ({ now }) => ({ aura: [], line: `Nobody but ${now.who} stands in their Aura of Protection now.`, notes: [] }),
   },
   // ---- Rogue
@@ -2502,6 +2529,14 @@ const ACTIONS: readonly ActionDef[] = [
     takes: "free",
     when: "downed",
     says: (s, L) => `When they bring an enemy to 0 Hit Points, or someone does within 10 feet of them: they gain ${Math.max(1, mod(s, "cha") + L)} Temporary Hit Points.`,
+    // "You also gain this benefit if someone else reduces an enemy within 10 feet of you to 0 Hit Points."
+    blocked: (_s, now) => {
+      const fallen = now.just?.fallen;
+      if (!fallen) return "";
+      if (now.foes && !now.foes.includes(fallen.personId)) return "It is for an enemy who falls, and that was none of theirs.";
+      // Who brought them down by a number typed in is not known.
+      return fallen.by === now.personId || fallen.by === undefined ? "" : (now.reaches?.far(fallen.personId, { feet: 10 }) ?? "");
+    },
     run: ({ s, now, L }) => ({ effects: [{ type: "temp", target: now.personId, amount: Math.max(1, mod(s, "cha") + L) }], line: `As the enemy falls, ${now.who}'s patron rewards them (Dark One's Blessing).` }),
   },
   {
@@ -2682,6 +2717,7 @@ const ACTIONS: readonly ActionDef[] = [
     cost: { id: "intimidating-presence", by: 1 },
     takes: "bonus",
     says: (s) => `A Bonus Action: each creature they choose within 30 feet makes a Wisdom saving throw against DC ${8 + mod(s, "str") + s.proficiency}. One that fails is Frightened for a minute, and rolls again at the end of each of its turns.`,
+    reach: () => ({ feet: 30, around: true }),
     asks: () => [{ kind: "targets", label: "Who is to be frightened" }],
     run: ({ s, now, input }) => {
       const targets = othersOf(now, input.targets);
@@ -2736,6 +2772,7 @@ const ACTIONS: readonly ActionDef[] = [
     takes: "free",
     when: "cantrip",
     says: (s) => `After a Cleric cantrip of theirs deals damage: they or a creature within 60 feet gain ${2 * Math.max(0, mod(s, "wis"))} Temporary Hit Points.`,
+    reach: () => ({ feet: 60 }),
     asks: () => [{ kind: "target", label: "Who gains them", self: true, others: true }],
     blocked: (s) => (mod(s, "wis") < 1 ? "Twice their Wisdom modifier is nothing to give." : ""),
     run: ({ s, now, input }) => {
@@ -2926,6 +2963,7 @@ const ACTIONS: readonly ActionDef[] = [
     takes: "magic",
     says: (s) =>
       `A Magic action: up to ${Math.max(1, mod(s, "cha"))} of the creatures they can see within 60 feet each make a Wisdom saving throw against DC ${saveDc(s, "cha")}. One that fails is Frightened for a minute or until it takes damage, and can only move, act or take a Bonus Action on its turn.`,
+    reach: () => ({ feet: 60, sees: true }),
     asks: () => [{ kind: "targets", label: "The foes" }],
     run: ({ s, now, input }) => {
       const most = Math.max(1, mod(s, "cha"));
@@ -2961,6 +2999,7 @@ const ACTIONS: readonly ActionDef[] = [
     has: is("paladin", 14),
     takes: "bonus",
     says: () => "With Lay On Hands: 5 Hit Points of the pool for each end Blinded, Charmed, Deafened, Frightened, Paralyzed or Stunned on the creature touched. No Hit Points are regained by those.",
+    reach: () => TOUCH,
     asks: (_s, now) => [
       { kind: "target", label: "Who is touched", self: true, others: true },
       { kind: "amount", label: "Conditions ended", min: 1, max: Math.max(1, Math.min(6, Math.floor((now.left["lay-on-hands"] ?? 0) / 5))), start: 1 },
@@ -3003,6 +3042,7 @@ const ACTIONS: readonly ActionDef[] = [
     has: subOf("paladin", 20),
     takes: "free",
     says: (s) => `An enemy that starts its turn in the aura takes ${Math.max(0, mod(s, "cha") + s.proficiency)} Radiant damage.`,
+    reach: (_s, L) => ({ feet: auraFeet(L), around: true }),
     asks: () => [{ kind: "target", label: "Who starts their turn in the aura", self: false, others: true }],
     blocked: (s, now) => (!now.on.includes("holy-nimbus") ? "Holy Nimbus is not on." : mod(s, "cha") + s.proficiency < 1 ? "It would deal no damage." : ""),
     run: ({ s, now, input }) => {
@@ -3069,10 +3109,16 @@ const ACTIONS: readonly ActionDef[] = [
     takes: "free",
     when: "hit-once",
     says: (_s, L) => `Once a turn, when they damage the creature marked by their Hunter's Mark: another creature they can see within 30 feet of it takes the mark's 1d${markDie(L)} Force damage too.`,
+    // "a different creature that you can see within 30 feet of the first creature"
+    reach: (_s, _L, now) => {
+      const first = now.fight?.done?.hits.at(-1)?.targetId;
+      return { feet: 30, sees: true, ...(first === undefined ? {} : { from: first }) };
+    },
     asks: () => [{ kind: "target", label: "The other creature", self: false, others: true }],
     run: ({ now, input, roll, L }) => {
       const p = personOf(now, input.target);
       if (!p || p.personId === now.personId || p.dead) return { problem: "Say which other creature: someone else in the scene." };
+      if (p.personId === now.fight?.done?.hits.at(-1)?.targetId) return { problem: `${p.name} is who they hit. The mark leaps to a different creature.` };
       const d = roll(markDie(L));
       return { dice: [d], sides: markDie(L), total: d, effects: [{ type: "harm", target: p.personId, amount: d, kind: "Force" }], line: `The force of ${now.who}'s mark leaps to ${p.name} as well.`, notes: [`1d${markDie(L)}: ${d} Force damage.`] };
     },
@@ -3349,14 +3395,19 @@ const ACTIONS: readonly ActionDef[] = [
     cost: { id: "breath-weapon", by: 1 },
     takes: "attack",
     says: (s, L) => `One attack of the Attack action: ${breathDice(L)}d10 ${dragonOf(s.born?.ancestry)?.kind} damage to everyone in a 15-foot Cone, or in a Line 30 feet long and 5 feet wide. A Dexterity saving throw against DC ${saveDc(s, "con")} takes half.`,
+    reach: () => ({ feet: 30 }),
     asks: () => [
       { kind: "choice", label: "Its shape", options: [{ id: "cone", name: "A 15-foot Cone" }, { id: "line", name: "A Line, 30 feet long and 5 feet wide" }] },
       { kind: "targets", label: "Who is in it" },
     ],
     run: ({ s, now, input, roll, L }) => {
       const kind = dragonOf(s.born?.ancestry)?.kind ?? "";
-      const caught = othersOf(now, input.targets);
-      if (caught.length === 0) return { problem: "Say who is in it: someone else in the scene, and alive." };
+      const meant = othersOf(now, input.targets);
+      if (meant.length === 0) return { problem: "Say who is in it: someone else in the scene, and alive." };
+      // "Each creature in that area must make a Dexterity saving throw": on a map whoever else stands in it as well.
+      const laid = now.reaches?.caught(input.choice === "line" ? { shape: "line", feet: 30, wide: 5, self: true } : { shape: "cone", feet: 15, self: true }, null, meant.map((p) => p.personId));
+      if (laid && "problem" in laid) return laid;
+      const caught = laid ? othersOf(now, laid.ids) : meant;
       const dice = rollMany(roll, breathDice(L), 10);
       const line = input.choice === "line";
       return {
@@ -3533,7 +3584,11 @@ export function actionsOf(s: ClassState, now: UseNow): ActionView[] {
     const short = a.cost && (now.left[a.cost.id] ?? 0) < a.cost.by;
     const r = a.cost ? resources.find((x) => x.id === a.cost?.id) : undefined;
     const why = OF_SPECIES.has(a.feature) && now.on.includes("wild-shape") ? NOT_IN_FORM : short && r ? `${r.unit !== "use" ? `Not enough ${r.name}` : `No use of ${r.name}`} left. ${BACK_WORDS[r.back]}` : (notNow(a.when, momentOf(now, a.id)) || (a.blocked?.(s, now, L) ?? ""));
-    return { id: a.id, name: a.name, feature: a.feature, says: a.says(s, L), takes: a.takes, costs: costWords(resources, a.cost) || (a.price ?? ""), asks: a.asks?.(s, now, L) ?? [], why };
+    const asks = a.asks?.(s, now, L) ?? [];
+    // On a fight's map: nobody who is out of its reach is asked about.
+    const reach = now.reaches ? a.reach?.(s, L, now) : undefined;
+    const near = reach && now.reaches ? inReach(asks, now.people, { personId: now.personId, who: "them" }, reach, now.reaches.far) : undefined;
+    return { id: a.id, name: a.name, feature: a.feature, says: a.says(s, L), takes: a.takes, costs: costWords(resources, a.cost) || (a.price ?? ""), asks: near?.asks ?? asks, why: why || (near?.why ?? ""), ...(near && near.beyond.length > 0 ? { beyond: near.beyond } : {}) };
   });
 }
 
@@ -3544,6 +3599,12 @@ export function useAction(s: ClassState, now: UseNow, id: string, input: UseInpu
   if (!a) return { problem: id.startsWith(CARRIED_ID) ? "They do not carry that, or nobody needs it now." : "That is not something their class and level give them." };
   const view = actionsOf(s, now).find((x) => x.id === id);
   if (view?.why) return { problem: view.why };
+  // What happens by itself has nobody to send nearer first.
+  const reach = auto ? undefined : a.reach?.(s, L, now);
+  if (reach && now.reaches) for (const other of namedIn(input)) {
+    const far = now.reaches.far(other, reach);
+    if (far) return { problem: far };
+  }
   const ran = a.run({ s, now, input, roll, L });
   if ("problem" in ran) return ran;
   return {

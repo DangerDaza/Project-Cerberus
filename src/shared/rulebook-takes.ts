@@ -61,11 +61,15 @@ export interface Just {
   /** The rest they finished, and have done nothing since. */
   rested?: "short" | "long";
   downed: boolean;
+  /** Who that was, and who brought them down. */
+  fallen?: { personId: number; by?: number };
   failed: boolean;
   tested: boolean;
   /** Somebody else's roll was the last thing that happened, and it came out well or did damage. */
   roll: boolean;
   deflected: boolean;
+  /** How that blow came, by hand or from a distance: how far it can be turned on somebody else. */
+  turned?: "melee" | "ranged";
 }
 
 interface Line {
@@ -73,7 +77,7 @@ interface Line {
   talk?: unknown;
   tell?: unknown;
   spends?: Spends;
-  attack?: Pick<AttackRoll, "personId" | "targetId" | "hit">;
+  attack?: Pick<AttackRoll, "personId" | "targetId" | "hit"> & { how?: "melee" | "ranged" };
   check?: Pick<CheckRoll, "personId" | "success">;
   cast?: Pick<CastRoll, "personId" | "results">;
   use?: { personId: number; action: string; saves?: readonly { targetId: number; success: boolean }[]; results?: readonly { book?: BookEvent; stood?: Stood }[] };
@@ -91,6 +95,7 @@ export function justNow(lines: readonly (Line | null | undefined)[], me: number,
   let turnStart = false;
   let rested: Just["rested"];
   let deflected = false;
+  let turned: Just["turned"];
   let last: Line | null = null;
   for (const l of lines) {
     if (!l || l.talk || l.tell) continue;
@@ -122,14 +127,16 @@ export function justNow(lines: readonly (Line | null | undefined)[], me: number,
       if (when !== "short-rest" && when !== "rest") rested = undefined;
       deflected = l.use?.action === "deflect-attacks";
     }
+    if (l.attack?.targetId === me) turned = l.attack.how;
     if (l.attack?.targetId === me) deflected = l.answered === "Deflect Attacks" && l.attack.hit && !(l.book?.type === "damage" && l.book.taken > 0);
   }
   const changes = last ? [last, ...(last.cast?.results ?? []), ...(last.use?.results ?? [])] : [];
-  const fell = changes.some((c) => c.book && c.book.personId !== me && c.stood?.before.state === "up" && c.stood.after.state !== "up");
+  const fell = changes.find((c) => c.book && c.book.personId !== me && c.stood?.before.state === "up" && c.stood.after.state !== "up");
+  const by = last?.attack?.personId ?? last?.cast?.personId ?? last?.use?.personId;
   const saves = [...(last?.check?.personId === me ? [last.check.success] : []), ...(last?.cast?.results ?? []).flatMap((r) => (r.targetId === me && r.save ? [r.save.success] : [])), ...(last?.use?.saves ?? []).flatMap((x) => (x.targetId === me ? [x.success] : []))];
   const missed = (last?.attack?.personId === me && !last.attack.hit) || (last?.cast?.personId === me && last.cast.results.some((r) => r.attack && !r.attack.hit));
   const theirs = (last?.attack && last.attack.personId !== me && last.attack.hit) || (last?.check && last.check.personId !== me && last.check.success) || changes.some((c) => c.book?.type === "damage" && c.book.taken > 0);
-  return { fight, mine: turn === me, initiative, turnStart, ...(rested ? { rested } : {}), downed: fell, failed: missed || saves.includes(false), tested: saves.length > 0, roll: !!theirs, deflected };
+  return { fight, mine: turn === me, initiative, turnStart, ...(rested ? { rested } : {}), downed: !!fell, ...(fell?.book ? { fallen: { personId: fell.book.personId, ...(by === undefined ? {} : { by }) } } : {}), failed: missed || saves.includes(false), tested: saves.length > 0, roll: !!theirs, deflected, ...(deflected && turned ? { turned } : {}) };
 }
 
 /** What a gate needs to know beside that. */

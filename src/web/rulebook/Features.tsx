@@ -204,7 +204,7 @@ export function FeaturesForm({
           <span className="field-label">
             {ask.label} ({ask.total} to give)
           </span>
-          {scene.map((p) => (
+          {scene.filter((p) => !ask.only || ask.only.includes(p.personId)).map((p) => (
             <label className="use-share" key={p.personId}>
               <span>{p.name}</span>
               <input type="number" className="use-number" value={v.share[p.personId] ?? ""} min={0} max={ask.total} step={1} aria-label={`${ask.label}: ${p.name}`} onChange={(e) => set({ share: { ...v.share, [p.personId]: e.target.value } })} />
@@ -349,6 +349,11 @@ export function FeaturesForm({
                     {a.says}
                   </p>
                   {a.why === "" && a.asks.map((ask, i) => askBox(ask, v, i))}
+                  {a.beyond && (
+                    <p className="fine" data-use-beyond>
+                      Too far away from there, or out of sight: {a.beyond.join(", ")}.
+                    </p>
+                  )}
                   {alone && a.why === "" && goButton(a, v, lacks)}
                 </div>
               )}

@@ -123,8 +123,8 @@ const list = (): FeatEntry[] => [
       does: "When they or another creature within 60 feet fails a d20 roll, 2d4 can be added to it, and when an enemy succeeds on one, 2d4 can be taken off it. It is offered at the roll. It is there again when they roll Initiative and with any rest.",
       counts: [{ id: "feat-improve-fate", name: "Improve Fate", max: 1, unit: "use", back: "short", fight: true }],
       uses: [
-        { id: "feat-better-fate", name: "Improve Fate", takes: "free", who: "any", says: "2d4 is added to a roll that has just failed.", line: "{who} bends fate.", cost: { id: "feat-improve-fate", by: 1 }, roll: { count: 2, sides: 4, plus: 0 }, mends: "spent", rolls: ["check", "save", "attack"] },
-        { id: "feat-worse-fate", name: "Improve Fate", takes: "free", who: "any", says: "2d4 is taken off an enemy's roll that has just succeeded.", line: "{who} bends fate.", cost: { id: "feat-improve-fate", by: 1 }, roll: { count: 2, sides: 4, plus: 0 }, mends: "spent", spoils: true, rolls: ["check", "save", "attack"] },
+        { id: "feat-better-fate", name: "Improve Fate", takes: "free", who: "any", within: 60, says: "2d4 is added to a roll that has just failed.", line: "{who} bends fate.", cost: { id: "feat-improve-fate", by: 1 }, roll: { count: 2, sides: 4, plus: 0 }, mends: "spent", rolls: ["check", "save", "attack"] },
+        { id: "feat-worse-fate", name: "Improve Fate", takes: "free", who: "any", within: 60, says: "2d4 is taken off an enemy's roll that has just succeeded.", line: "{who} bends fate.", cost: { id: "feat-improve-fate", by: 1 }, roll: { count: 2, sides: 4, plus: 0 }, mends: "spent", spoils: true, rolls: ["check", "save", "attack"] },
       ],
     },
   ]),

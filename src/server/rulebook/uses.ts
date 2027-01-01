@@ -64,6 +64,7 @@ import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { kitsUsed, packFor } from "./goods.ts";
 import { carriesNow } from "./carried.ts";
+import { reachesNow } from "./reaches.ts";
 import { CARRIED_ID, FIRST_AID_ID } from "../../shared/rulebook-carried.ts";
 import { bookEvents, hitDiceSpentIn, endureOf, fateOf, pagesNow, requireFull, sceneIds, standingNow } from "./full.ts";
 import { OWN, ownAnswers, ownAttacks, ownAuto, ownRises, ownWants, ownStates, ownSteady, pierced } from "../../shared/rulebook-subplay.ts";
@@ -163,7 +164,8 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
   const pack = wants.pack ? packFor(world, person.id) : null;
   const holds = spellsHeld(world, storyId).find((h) => h.by === person.id);
   const scene = sceneIds(world, storyId).map((id) => ({ id, name: world.getPerson(id)?.name ?? "", state: standingNow(world, storyId, id, events).state }));
-  const carries = carriesNow(world, storyId, person, pack ?? packFor(world, person.id), scene, fightOf(lines.flatMap((l) => (l.fight ? [l.fight] : [])))?.fighters.map((f) => f.personId), foesOf(lines, person.id));
+  const foes = foesOf(lines, person.id);
+  const carries = carriesNow(world, storyId, person, pack ?? packFor(world, person.id), scene, fightOf(lines.flatMap((l) => (l.fight ? [l.fight] : [])))?.fighters.map((f) => f.personId), foes);
   return {
     ...(((): boolean => {
       const last = lines.findLast((l) => l.fight?.type === "turn" || l.spends?.personId === person.id);
@@ -193,6 +195,8 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
     ...servedBy(world, storyId, person.id),
     ...pageOf(world, storyId, person.id, uses.resources),
     ...auraIn(world, storyId, person.id, sheet, lines),
+    reaches: reachesNow(world, storyId, person),
+    ...(foes.length > 0 ? { foes } : {}),
     casts: castsNow(world, storyId, person.id, turn !== null, lines),
     kept: keptDice(world, storyId, person.id),
     ...(study ? { study } : {}),
@@ -206,12 +210,12 @@ export function recoveredNow(world: WorldDb, storyId: number, person: { id: numb
   return recoveries(uses.cls, nowOf(world, storyId, person, sheetOf(world, person.id), uses, bookEvents(world, storyId), linesNow(world, storyId)), fillSlots);
 }
 
-/** Who is said to stand in a Paladin's aura, and in a fight who is no ally of theirs: what the use that says it reads. */
-function auraIn(world: WorldDb, storyId: number, holderId: number, sheet: Sheet, lines: readonly DiceRoll[]): Pick<UseNow, "aura" | "foes"> {
+/** Who stands in a Paladin's aura, and whether the fight's map says so: what the use that says it reads. */
+function auraIn(world: WorldDb, storyId: number, holderId: number, sheet: Sheet, lines: readonly DiceRoll[]): Pick<UseNow, "aura" | "measured"> {
   const cls = classStateOf(sheet);
   if (!cls || !auraKeeps(cls).paladin || cls.level < AURA_LEVEL) return {};
-  const foes = foesOf(lines, holderId);
-  return { aura: auraOf(world, storyId, holderId, lines).map((personId) => ({ personId, name: world.getPerson(personId)?.name ?? "Someone" })), ...(foes.length > 0 ? { foes } : {}) };
+  const aura = auraOf(world, storyId, holderId, cls.level, lines);
+  return { ...(aura.measured ? { measured: true as const } : {}), aura: aura.in.map((personId) => ({ personId, name: world.getPerson(personId)?.name ?? "Someone" })) };
 }
 
 /** The names on a Warlock's page, in the order they were written: what their Gift of the Protectors keeps. */
@@ -273,7 +277,7 @@ export function usesView(world: WorldDb, storyId: number): UsesView[] {
       counted: uses.resources.filter((r) => !r.tally).map((r) => ({ id: r.id, name: r.name, left: now.left[r.id] ?? 0, max: r.max, unit: r.unit, back: r.back === "one-long" && (uses.state.spent[r.id] ?? 0) > 1 ? `${restsWords(uses.state.spent[r.id]!).replace(/^b/, "B")}.` : BACK_WORDS[r.back] })),
       on: [
         ...uses.state.on.map((id) => ({ id, name: stateName(id, ownStates(uses.cls)), ...(id === "rage" && rageNote ? { note: rageNote } : id === "wild-shape" && shape ? { note: `as ${/^[aeiou]/i.test(shape.name) ? "an" : "a"} ${shape.name}` } : {}) })),
-        // Who is said to stand in a Paladin's aura, which is not a thing switched on: it is told here all the same, where the player looks for how things stand.
+        // Who stands in a Paladin's aura, which is not a thing switched on: it is told here all the same, where the player looks for how things stand.
         ...(now.aura && now.aura.length > 0 ? [{ id: AURA, name: "Aura of Protection", note: `${listed(now.aura.map((a) => a.name))} ${now.aura.length === 1 ? "stands" : "stand"} in it${auras.some((a) => a.by === personId) ? "" : ", and it is out while they have the Incapacitated condition"}` }] : []),
       ],
       actions,
