@@ -7789,6 +7789,19 @@ button.track-value:hover {
   white-space: nowrap;
 }
 
+/* Room for a finger. */
+@media (pointer: coarse) {
+  .web-more > summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .web-links .web-go {
+    padding: 10px 0;
+  }
+}
+
 .web-more > :not(summary) {
   margin-top: 12px;
 }
