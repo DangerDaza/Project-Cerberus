@@ -11,7 +11,10 @@ import { json, newStreet } from "./helpers.ts";
 test("a world is backed up, also in a second place, and brought back as a new one", async ({ page, request }) => {
   // Late in a whole run there are some two hundred worlds here, and each is backed up.
   test.setTimeout(90_000);
+  // A name of its own: other tests leave worlds with the street's name here, and the list is picked from by name.
   const world = await newStreet(request);
+  world.name = `The street kept twice ${world.id}`;
+  await json(await request.put(`/api/worlds/${world.id}`, { data: world }));
   const place = mkdtempSync(join(tmpdir(), "cerberus-e2e-second-"));
   try {
     await page.setViewportSize({ width: 390, height: 844 });

@@ -87,8 +87,10 @@ test("the narrator calls a fight, the red leads to its screen, it is fought ther
   await expect(turn(page)).toHaveText("Sarah's turn");
   await card(page, "Goblin Warrior 2").click();
   await expect(turn(page)).toHaveText("It is over");
+  // The red is there for about half a second, which a slow machine can look past: it is waited for from before the press.
+  const red = page.locator(".wipe").waitFor({ state: "visible" });
   await button(page, "Back to the story").click();
-  await expect(page.locator(".wipe")).toBeVisible();
+  await red;
   await expect(page).not.toHaveURL(/\/fight$/);
 
   // One telling stands for all of it, with the blows kept underneath.

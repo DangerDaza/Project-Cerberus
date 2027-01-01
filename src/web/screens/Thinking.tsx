@@ -23,8 +23,9 @@ export function ThinkingForm() {
       .setThinking(change)
       .then((next) => {
         setApp(next);
-        setStart(next.thinking.start);
-        setEnd(next.thinking.end);
+        // Only a mark that was itself saved is put back in its box: the answer to another change must not take away one still being typed.
+        if (change.start !== undefined) setStart(next.thinking.start);
+        if (change.end !== undefined) setEnd(next.thinking.end);
       })
       .catch((err: unknown) => {
         setApp(app);
