@@ -42,6 +42,13 @@ describe("a world's own settings", () => {
     expect([(await state(t.world.id)).links, (await state(other.id)).links]).toEqual([false, true]);
   });
 
+  it("are not handed on to a request that names no world, whatever was going on as it came in", async () => {
+    const before = await state();
+    await put("/api/newcomers", t.world.id, { on: !before.newcomers });
+    const got = await inWorld(t.world, () => state());
+    expect(got).toMatchObject({ settingsOf: null, newcomers: before.newcomers });
+  });
+
   it("hold for what the story does, and not only for the page", () => {
     const job = inWorld(t.world, () => t.app.getNarrator());
     inWorld(t.world, () => t.app.setNarrator({ ...job, model: "only-here" }));

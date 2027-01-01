@@ -4,7 +4,7 @@
 // switched on in Settings.
 
 import { expect, test, type Page } from "@playwright/test";
-import type { AppState, PlayState } from "../../src/shared/types.ts";
+import type { PlayState } from "../../src/shared/types.ts";
 import { stateNow, composer, finished, json, openStory, replies, storyWord } from "./helpers.ts";
 
 test.afterEach(async ({ request }) => {

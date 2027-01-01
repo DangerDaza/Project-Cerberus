@@ -256,7 +256,7 @@ test("with larger letters Settings keeps its list of parts beside the part only 
   await back.click();
   await expect(column).toBeVisible();
   await expect(page.locator(".settings-page")).toBeHidden();
-  await column.getByRole("link", { name: "Comfort" }).click();
+  await (await settingsPart(page, "Comfort")).click();
   await expect(part(page).getByLabel("Size of the letters")).toHaveValue("200");
 
   // In a window wide enough for all three at that size, they are side by side again.

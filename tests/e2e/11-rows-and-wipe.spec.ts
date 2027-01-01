@@ -187,7 +187,7 @@ test("going to another page, red crosses the screen: the page you leave stays un
 
   // First half: the red is on its way over the story, which has not gone anywhere.
   await expect(wipe(page)).toHaveAttribute("data-wipe", "cover");
-  await expect(page).toHaveURL(new RegExp(`/story/${story.storyId}/who$`));
+  await expect(page).toHaveURL(new RegExp(`/story/${story.storyId}/atlas$`));
   await expect(composer(page)).toBeAttached();
   await expect(elseList(page)).toHaveCount(0);
   expect(await wipe(page).evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(255, 74, 54)");

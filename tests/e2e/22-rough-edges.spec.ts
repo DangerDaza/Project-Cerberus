@@ -2,7 +2,7 @@
 // that is not there, a page pushed off a phone's screen, a refusal in code names.
 
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import type { AppState, PlayState, WorldDetail } from "../../src/shared/types.ts";
+import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
 import { stateNow, composer, ensureConnected, finished, json, newStory, openElse, openStory, replies, setNarratorModel } from "./helpers.ts";
 
 const dialog = (page: Page) => page.getByRole("dialog");

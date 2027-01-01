@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { MaterialView } from "../../src/shared/rules.ts";
-import type { AppState, PlayState, WorldDetail } from "../../src/shared/types.ts";
+import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
 import { chapter, stateNow, backToStory, ensureConnected, finished, json, newStreet, openElse, replies, say, sayFrom, drawnAs } from "./helpers.ts";
 
 // The two heads. The test server starts with them asleep and with dice that
@@ -16,7 +16,7 @@ const IDEA = `(Stand-in head) About Walter Brask: ${DEBT.slice(0, -1)}. It comes
 
 const PICTURES = process.env.CERBERUS_PICTURES;
 
-const panel = (page: Page) => page.getByRole("region", { name: "The heads" });
+const panel = (page: Page) => page.locator("#settings-heads");
 const row = (page: Page, head: "evil" | "chaos") => panel(page).locator(`.head-row[data-head="${head}"]`);
 const events = (page: Page) => panel(page).locator(".head-event");
 

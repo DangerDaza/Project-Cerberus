@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import type { AppState } from "../../src/shared/types.ts";
 import { stateNow, editLast, backToStory, composer, elseList, elseWord, ensureConnected, finished, json, newStory, openElse, openStory, replies, say, setNarratorModel, who } from "./helpers.ts";
 
 // Runs first: the opening test needs a fresh install, with no AI connected yet.

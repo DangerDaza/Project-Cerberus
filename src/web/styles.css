@@ -7385,7 +7385,7 @@ button.track-value:hover {
   .settings-list a.settings-group-name {
     display: flex;
     align-items: center;
-    min-height: 40px;
+    min-height: 44px;
   }
 
   .linklike {

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import type { AppState, PromptView, PlayState, WorldDetail } from "../../src/shared/types.ts";
+import type { PromptView, PlayState, WorldDetail } from "../../src/shared/types.ts";
 import { stateNow, ensureConnected, json, newStory, told } from "./helpers.ts";
 
 // Presets, as Settings and a world's About page show them: flipping switches

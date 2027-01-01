@@ -1,7 +1,6 @@
 // How much goes out with each reply: three sliders under The narrator.
 
 import { expect, test, type Page } from "@playwright/test";
-import type { AppState } from "../../src/shared/types.ts";
 import { stateNow, ensureConnected, json } from "./helpers.ts";
 
 const PICTURES = process.env.CERBERUS_PICTURES;

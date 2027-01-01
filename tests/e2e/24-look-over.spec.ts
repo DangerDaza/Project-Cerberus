@@ -1,5 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import type { AppState } from "../../src/shared/types.ts";
 import { stateNow, composer, elseList, ensureConnected, json, openElse, openStory, part, say, drawnAs } from "./helpers.ts";
 
 // The look-over of the whole app, once every part had its screens: Settings
@@ -145,7 +144,7 @@ test("from a story, Settings is the same menu, with its world already picked and
 
 test("in Settings a button has a line round it, and a remark beside a name has none", async ({ page, request }) => {
   await ensureConnected(request);
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/connections");
   const buttons = page.locator(".settings .btn");
   await expect(page.getByRole("button", { name: "Add a connection" })).toBeVisible();
   const bare = await buttons.evaluateAll((all) => all.filter((b) => getComputedStyle(b).borderTopStyle === "none").map((b) => b.textContent));
@@ -223,7 +222,7 @@ test("the words under the line come in three groups, and the first keeps a row t
 test("a story's other pages are a short list, and the Atlas shows its chapters only while it is open", async ({ page, request }) => {
   await openStory(page, request);
   await openElse(page, "Who is here");
-  await expect(elseList(page).getByRole("link")).toHaveText(["Who is here", "Find in the story", /^Atlas/, "Prompt inspector", "Settings", "Guide", "Leave the story"]);
+  await expect(elseList(page).getByRole("link")).toHaveText(["Atlas", "Who is here", "Find in the story", "Prompt inspector", "Settings", "Guide", "Leave the story"]);
 
   await elseList(page).getByRole("link", { name: /^Atlas/ }).click();
   await expect(elseList(page).getByRole("link", { name: "People", exact: true })).toBeVisible();
@@ -236,7 +235,7 @@ test("a story's other pages are a short list, and the Atlas shows its chapters o
 test("a world's pages are a short list, and its Atlas holds the rest", async ({ page, request }) => {
   const story = await openStory(page, request);
   await page.goto(`/#/world/${story.worldId}`);
-  await expect(page.locator(".frame-index").getByRole("link")).toHaveText(["Stories", "Atlas", "Back to the story", "Save a backup", "All worlds", "Guide", "Settings"]);
+  await expect(page.locator(".frame-index").getByRole("link")).toHaveText(["Stories", "Atlas", "Back to the story", "Settings", "Guide", "Save a backup", "All worlds"]);
 });
 
 test("the list of pages beside a page starts level with the page's heading, and stays in sight as the page scrolls", async ({ page, request }) => {

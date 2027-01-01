@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { AppState, WorldDetail } from "../../src/shared/types.ts";
+import type { WorldDetail } from "../../src/shared/types.ts";
 import { stateNow, ensureConnected, json, newStreet } from "./helpers.ts";
 
 // Material to start a world from: a page of every world unless switched off, one request when
@@ -12,15 +12,15 @@ test.afterEach(async ({ request }) => {
 test("a world offers starting material, and none once that is switched off", async ({ page, request }) => {
   await ensureConnected(request);
   const world = await newStreet(request);
-  expect((await stateNow(request)).seeds).toBe(true);
-  await page.goto(`/#/world/${world.id}/pages`);
-  await expect(page.getByRole("link", { name: "Fill in this world" })).toBeVisible();
+  expect((await stateNow(request, world.id)).seeds).toBe(true);
+  await page.goto(`/#/world/${world.id}/atlas`);
+  await expect(page.locator('[data-chapter="start"]')).toBeVisible();
   await page.goto("/#/settings/seeds");
-  await page.locator("[data-seeds]").getByLabel("Offer material to start from on a world's pages").click();
-  await expect.poll(async () => (await stateNow(request)).seeds).toBe(false);
-  await page.goto(`/#/world/${world.id}/pages`);
-  await expect(page.getByRole("link", { name: "People", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Fill in this world" })).toHaveCount(0);
+  await page.locator("[data-seeds]").getByLabel("Offer to fill in a world").click();
+  await expect.poll(async () => (await stateNow(request, world.id)).seeds).toBe(false);
+  await page.goto(`/#/world/${world.id}/atlas`);
+  await expect(page.locator('[data-chapter="people"]')).toBeVisible();
+  await expect(page.locator('[data-chapter="start"]')).toHaveCount(0);
   expect((await request.post(`/api/worlds/${world.id}/seeds`, { data: { line: "A town." } })).status()).toBe(409);
 });
 

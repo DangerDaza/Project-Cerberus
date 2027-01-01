@@ -28,12 +28,13 @@ export function chapterAt(worldId: string, c: Chapter, storyId: number | null): 
 /**
  * The Atlas in the list of words down the left: the word itself, and under it
  * its chapters while one of them is open. `open` is the story that is open, if one is;
- * `storyId` the one that chapters about a story lead to.
+ * `storyId` the one that chapters about a story lead to. `asks` are the chapters where
+ * something waits for an answer: what they say is beside "Atlas" too, while it is shut.
  */
-export function atlasWords(app: AppState, worldId: string, open: number | null, storyId: number | null, section: string, notes: Partial<Record<string, string>> = {}): IndexWord[][] {
+export function atlasWords(app: AppState, worldId: string, open: number | null, storyId: number | null, section: string, notes: Partial<Record<string, string>> = {}, asks: readonly string[] = []): IndexWord[][] {
   const groups = atlasFor(app, section);
   const inIt = section === "atlas" || groups.some((g) => g.chapters.some((c) => c.id === section));
-  const waiting = Object.values(notes).filter(Boolean).join(", ");
+  const waiting = asks.flatMap((id) => notes[id] ?? []).join(", ");
   const top: IndexWord = { to: href.world(worldId, "atlas"), word: "Atlas", current: section === "atlas", ...(inIt || !waiting ? {} : { note: waiting }) };
   if (!inIt) return [[top]];
   const words = groups.map((g) =>

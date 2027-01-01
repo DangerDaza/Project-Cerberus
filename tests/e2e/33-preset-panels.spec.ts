@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import type { AppState, PlayState, PromptView, WorldDetail } from "../../src/shared/types.ts";
+import type { PlayState, PromptView, WorldDetail } from "../../src/shared/types.ts";
 import { stateNow, ensureConnected, json, newStory, told } from "./helpers.ts";
 
 // A preset as a list of panels: each has a switch, opens to show what is

@@ -6,7 +6,7 @@
 // with the sentence itself as its quote.
 
 import { expect, test, type Page } from "@playwright/test";
-import type { AppState, PlayState } from "../../src/shared/types.ts";
+import type { PlayState } from "../../src/shared/types.ts";
 import { stateNow, backToStory, finished, json, openElse, openStory, say, sayFrom, undoFrom, who, drawnAs } from "./helpers.ts";
 
 test.afterEach(({ request }) => drawnAs(request, "rows"));

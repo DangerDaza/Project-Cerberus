@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { AppState, PlayState } from "../../src/shared/types.ts";
+import type { PlayState } from "../../src/shared/types.ts";
 import { stateNow, composer, json, openStory, replies, storyWord } from "./helpers.ts";
 
 // Ideas for what to do next: off until switched on in Settings, and an idea

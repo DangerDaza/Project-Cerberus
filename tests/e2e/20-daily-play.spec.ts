@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import type { AppState } from "../../src/shared/types.ts";
 import { stateNow, editLast, composer, finished, json, openStory, replies, say, setNarratorModel } from "./helpers.ts";
 
 // What trips someone who plays every day: things that only show in a long

@@ -2,7 +2,6 @@
 // only repeats the player being cut before anyone sees it.
 
 import { expect, test, type Page } from "@playwright/test";
-import type { AppState } from "../../src/shared/types.ts";
 import { stateNow, ensureConnected, json, openStory, replies, say, setNarratorModel } from "./helpers.ts";
 
 const PICTURES = process.env.CERBERUS_PICTURES;

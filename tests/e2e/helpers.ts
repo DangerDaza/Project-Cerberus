@@ -117,6 +117,9 @@ export const elseWord = (page: Page, word: ElseWord) =>
  * line they write on, then the word. From another of those pages, the word alone.
  */
 export async function openElse(page: Page, word: ElseWord): Promise<void> {
+  // Settings is no page of the story, so the way from there is through the story.
+  if (word !== "The two heads" && word !== "Settings" && (await page.locator(".settings").isVisible())) await backToStory(page);
+  if (word === "The two heads" && (await elseWord(page, word).isVisible())) return elseWord(page, word).click();
   if (!(await elseList(page).isVisible())) {
     await composer(page).focus();
     await page.keyboard.press("Tab");
@@ -141,10 +144,11 @@ export async function chapter(page: Page, word: string): Promise<void> {
   await link.click();
 }
 
-/** What is set now, in the world Settings opens on: the one played last. */
-export async function stateNow(request: APIRequestContext): Promise<AppState> {
+/** What is set now in a world, or in the one Settings opens on: the one played last. */
+export async function stateNow(request: APIRequestContext, worldId?: string): Promise<AppState> {
   const all = await json<AppState>(await request.get("/api/state"));
-  return all.settingsFirst ? json<AppState>(await request.get(`/api/state?of=${all.settingsFirst}`)) : all;
+  const of = worldId ?? all.settingsFirst;
+  return of ? json<AppState>(await request.get(`/api/state?of=${of}`)) : all;
 }
 
 /** A part of Settings by its word in the column, once the group it is in has been opened. */
@@ -157,7 +161,7 @@ export async function part(page: Page, word: string): Promise<Locator> {
 
 /** Back to the story's words, by the hint that says Esc does it (on a narrow screen, by the words "The story"). */
 export async function backToStory(page: Page): Promise<void> {
-  await page.getByRole("link", { name: /back to the story$|^The story$/ }).click();
+  await page.getByRole("link", { name: /back to the story$|^The story$/i }).click();
   await expect(composer(page)).toBeVisible();
 }
 

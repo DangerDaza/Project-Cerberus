@@ -960,7 +960,7 @@ function PlayPages({
   const word = (s: StorySection, text: string, note?: string): IndexWord => ({ to: at(s), word: text, current: section === s, note });
   const notes = { quests: questNote, changes: changeNote };
   const words: IndexWord[][] = [
-    ...atlasWords(app, worldId, storyId, storyId, section ?? "", { ...(state.quests.asking.length > 0 ? { quests: questNote } : {}), changes: changeNote }),
+    ...atlasWords(app, worldId, storyId, storyId, section ?? "", notes, [...(quests.asking.length > 0 ? ["quests"] : []), "changes"]),
     [
       word("who", "Who is here"),
       word("find", "Find in the story"),

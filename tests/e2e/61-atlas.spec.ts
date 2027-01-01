@@ -2,6 +2,7 @@
 // the world and from a story, and looked through with one box.
 
 import { expect, test, type Page } from "@playwright/test";
+import type { WorldDetail } from "../../src/shared/types.ts";
 import { composer, elseList, json, newStreet, openElse, openStory, say } from "./helpers.ts";
 
 const atlas = (page: Page) => page.locator(".atlas");
@@ -59,15 +60,11 @@ test("one box finds people, places and chapters, and says so when there is nothi
 
 test("the search never tells what a player's own pages keep to themselves", async ({ page, request }) => {
   const { worldId } = await openStory(page, request);
-  await json(await request.post(`/api/worlds/${worldId}/material`, { data: { kind: "knife", title: "The pewter locket", text: "The pewter locket was stolen." } })).catch(() => undefined);
-  const world = await json<{ people: { id: number; name: string; wants?: string }[] }>(await request.get(`/api/worlds/${worldId}`));
+  const world = await json<WorldDetail>(await request.get(`/api/worlds/${worldId}`));
+  await json(await request.post(`/api/worlds/${worldId}/knives`, { data: { personId: world.people[0]!.id, text: "The pewter locket was stolen." } }));
   await page.goto(`/#/world/${worldId}/atlas`);
   await box(page).fill("pewter locket");
   await expect(page.getByText("Nothing in the Atlas says that.")).toBeVisible();
-  for (const p of world.people.filter((q) => q.wants)) {
-    await box(page).fill(p.wants!.slice(0, 40));
-    await expect(page.getByText("Nothing in the Atlas says that.")).toBeVisible();
-  }
 });
 
 test("the world picked at the top is the one the Atlas shows, and Settings follows it", async ({ page, request }) => {

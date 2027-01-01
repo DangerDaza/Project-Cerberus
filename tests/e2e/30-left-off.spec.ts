@@ -1,5 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import type { AppState } from "../../src/shared/types.ts";
 import { stateNow, composer, finished, json, openStory, say } from "./helpers.ts";
 
 // Where you left off: a few quiet lines over the line you write on, when a

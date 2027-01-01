@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { WaysView } from "../../src/shared/fresh.ts";
-import type { AppState, WorldDetail } from "../../src/shared/types.ts";
+import type { WorldDetail } from "../../src/shared/types.ts";
 import { stateNow, composer, finished, json, openStory, say } from "./helpers.ts";
 
 // Fresh material: each person's own ways of showing a moment, and worn

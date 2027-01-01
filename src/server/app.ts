@@ -509,13 +509,15 @@ export function createApp(deps: AppDeps): Hono {
   // A world's own spells are known by name for as long as a request for it lasts, with all it sets going (docs/rulebook.md R200).
   const ofWorld: MiddlewareHandler = async (c, next) => {
     const w = worlds.get(c.req.param("world") ?? "");
-    await (w ? inWorld(w, next) : next());
+    await (w ? inWorld(w, next) : inNoWorld(next));
   };
   // Settings has one address for every world, and says beside it which world it is showing. A world that has gone since is none.
+  // A request that names none is for none, even at the door for other devices, which was opened by a request of its own and
+  // would hand on that one's world.
   hono.use("/api/*", async (c, next) => {
     const named = c.req.header(WORLD_HEADER) ?? c.req.query("of") ?? "";
     const w = named && !c.req.path.startsWith("/api/worlds/") ? worlds.get(named) : undefined;
-    await (w ? inWorld(w, next) : next());
+    await (w ? inWorld(w, next) : inNoWorld(next));
   });
   hono.use("/api/worlds/:world", ofWorld);
   hono.use("/api/worlds/:world/*", ofWorld);

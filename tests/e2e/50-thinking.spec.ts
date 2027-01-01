@@ -1,7 +1,6 @@
 // Thinking: its part of Settings, and reading what the narrator thought beside a reply.
 
 import { expect, test } from "@playwright/test";
-import type { AppState } from "../../src/shared/types.ts";
 import { stateNow, composer, ensureConnected, finished, json, openStory, replies } from "./helpers.ts";
 
 const PICTURES = process.env.CERBERUS_PICTURES;

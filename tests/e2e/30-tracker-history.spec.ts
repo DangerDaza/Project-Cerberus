@@ -7,7 +7,6 @@
 // with the sentence itself as its quote.
 
 import { expect, test, type Page } from "@playwright/test";
-import type { AppState } from "../../src/shared/types.ts";
 import { stateNow, backToStory, composer, finished, json, openElse, openStory, say } from "./helpers.ts";
 
 const past = (page: Page) => page.locator('[data-now="past"]');
