@@ -49,7 +49,7 @@ export interface TalkAsk {
   lately: string[];
 }
 
-const clipped = (text: string, most: number): string => {
+export const clipped = (text: string, most: number): string => {
   const flat = text.replace(/\s+/g, " ").trim();
   return flat.length > most ? `${flat.slice(0, most - 1).trimEnd()}…` : flat;
 };

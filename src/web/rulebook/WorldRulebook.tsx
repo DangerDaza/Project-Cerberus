@@ -251,6 +251,24 @@ export function WorldRulebook({ world }: { world: WorldDetail }) {
                 <label className="check">
                   <input
                     type="checkbox"
+                    checked={view.setting.partyAsks === true}
+                    disabled={busy}
+                    data-party-asks
+                    onChange={(e) => change(() => api.setWorldRulebook(world.id, { partyAsks: e.target.checked }))}
+                  />
+                  <span>
+                    An AI settles their close calls
+                    <span className="field-hint" style={{ display: "block" }}>
+                      Off, as it starts. On: when a companion has two or more moves that are about as good as each other, the note-taker&#39;s AI
+                      picks the one that person would make. That is one more request, and a few seconds more, on each such turn.
+                    </span>
+                  </span>
+                </label>
+              )}
+              {full && (
+                <label className="check">
+                  <input
+                    type="checkbox"
                     checked={!view.setting.foesPlain}
                     disabled={busy}
                     data-foes-think
