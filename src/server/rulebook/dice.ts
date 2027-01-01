@@ -25,7 +25,7 @@ import { mendersNow } from "./menders.ts";
 import { lastingNow, linesNow } from "./stance.ts";
 import { clingersOf } from "../../shared/rulebook-clings.ts";
 import { usesNow } from "./used.ts";
-import { answersNow } from "./answer.ts";
+import { answersNow, theirChoice } from "./answer.ts";
 import { settleAreas } from "./zones.ts";
 import { settleBeads } from "./bead.ts";
 import { settleFalls } from "./height.ts";
@@ -133,10 +133,12 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
   endCards(world, row);
   // Whoever it drove into a spell's area is in it now (docs/rulebook.md R132). A blow that a Reaction can still answer
   // waits for that first, since answered it may drive nobody anywhere: the turn settles it as it goes on (fight.ts).
-  if (shoved.length > 0 && !answersNow(world, line.storyId)) settleAreas(world, line.storyId);
+  // So does one that an enemy is about to turn aside by itself (docs/rulebook.md R230).
+  const turned = theirChoice(world, line.storyId, { id: row.id, roll: data })?.before === true;
+  if (shoved.length > 0 && !turned && !answersNow(world, line.storyId)) settleAreas(world, line.storyId);
   // The bead of a Delayed Blast Fireball whose spell the line ended explodes (docs/rulebook.md R154), once nothing of
   // the line can keep the spell after all.
-  if (!could && !answersNow(world, line.storyId)) {
+  if (!could && !turned && !answersNow(world, line.storyId)) {
     // What a ward answers a blow with (R168, R169).
     settleWards(world, line.storyId);
     settleBeads(world, line.storyId);

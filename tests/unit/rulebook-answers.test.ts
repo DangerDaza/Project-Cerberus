@@ -520,8 +520,8 @@ describe("in a fight", () => {
     setSheet(t.world, sam(), { scores: plain, proficiency: 3, vitals: vitals(30, 18, 9), attacks: [fists], casting: wizard } as never);
     setSheet(t.world, walter(), { scores: plain, vitals: vitals(40, 12, 1), attacks: [fists], casting: { ...wizard, spells: [{ name: "Shield", per: 0, asLevel: 0 }] } } as never);
     const storyId = await brawl();
-    // Sam's own hit on Walter, who has Shield too: an enemy is not offered it, and the player's blows go on as pressed.
-    expect(attackWith(t.world, storyId, { personId: sam(), targetId: walter(), attack: "Fists" }, { writing: false }).attack!.hit).toBe(true);
+    // Sam's own hit on Walter, who has Shield too: the app casts it for him there and then (R230), and nobody is asked.
+    expect(attackWith(t.world, storyId, { personId: sam(), targetId: walter(), attack: "Fists" }, { writing: false }).attack!).toMatchObject({ hit: false, ac: 17 });
     expect(answersNow(t.world, storyId)).toBeNull();
     next(storyId);
     // Walter's 15 misses Armor Class 18: the turn passes in one go.

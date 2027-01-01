@@ -37,7 +37,7 @@
 
 import type { DamageRolled } from "./rulebook-attack.ts";
 
-export const ANSWER_IDS = ["shield", "uncanny-dodge", "deflect-attacks", "cutting-words", "stones-endurance", "storms-thunder", "chain-resistance", "superior-hunters-defense", "hellish-rebuke", "counterspell"] as const;
+export const ANSWER_IDS = ["shield", "uncanny-dodge", "deflect-attacks", "cutting-words", "stones-endurance", "storms-thunder", "chain-resistance", "superior-hunters-defense", "hellish-rebuke", "counterspell", "parry", "riposte"] as const;
 /** One of the book's, or one of a subclass of the world's own, by "own-" and its id: that one turns the blow as it stands, and the attack is not made again. */
 export type AnswerId = (typeof ANSWER_IDS)[number] | `own-${string}`;
 
@@ -51,6 +51,8 @@ export interface HitAnswer {
   less?: number;
   /** This much comes off the attack roll. */
   off?: number;
+  /** This much is added to the Armor Class of whoever was hit, against this attack alone: a stat block's Parry. */
+  guard?: number;
   /** The attack's d20 counts as this now: it was thrown again before the attack is made again. */
   die?: number;
   /** Whoever was hit has Resistance to the attack's damage: a Warlock's Investment of the Chain Master, for their familiar. */
@@ -142,11 +144,11 @@ export function lessened(parts: readonly DamageRolled[], answer: Pick<HitAnswer,
   return { parts: out, before, after };
 }
 
-/** What Shield would do to an attack roll that hit, before it is cast. */
-export function shieldWould(hit: { total: number; ac: number; rolled20: boolean }): { misses: boolean; words: string } {
+/** What Shield would do to an attack roll that hit, before it is cast, or anything else that adds to the Armor Class. */
+export function shieldWould(hit: { total: number; ac: number; rolled20: boolean }, by = 5): { misses: boolean; words: string } {
   if (hit.rolled20) return { misses: false, words: "A 20 on the die hits whatever the Armor Class: it would still hit." };
-  const misses = hit.total < hit.ac + 5;
-  return { misses, words: misses ? `It would miss: ${hit.total} against Armor Class ${hit.ac + 5}.` : `It would still hit: ${hit.total} against Armor Class ${hit.ac + 5}.` };
+  const misses = hit.total < hit.ac + by;
+  return { misses, words: misses ? `It would miss: ${hit.total} against Armor Class ${hit.ac + by}.` : `It would still hit: ${hit.total} against Armor Class ${hit.ac + by}.` };
 }
 
 const BLUNT = ["Bludgeoning", "Piercing", "Slashing"];

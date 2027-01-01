@@ -1411,8 +1411,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
 230. More damage on a spell once a turn goes to its first target.
 231. A hit is answered with a Reaction only in a fight, and only an enemy's
     attack on its own turn against someone on the player's side. The
-    player's own blows are not stopped for an enemy's Reaction: the app does
-    not play enemies' Reactions yet (a mage's Shield, a captain's Parry).
+    player's own blows are not stopped for an enemy's Reaction: the app takes
+    it for the enemy there and then (R230).
 232. The app's play of an enemy's turn stops at such a hit and waits. The
     answer is given at once or not at all: anything else done first (a word
     to the team, a move told to the narrator, a blow struck back) leaves the
@@ -5587,7 +5587,7 @@ Reaction changing nothing) and `tests/e2e/13-rulebook-answers.spec.ts`
 (desk and phone).
 
 Still the player's: an Opportunity Attack against them (pick 233); enemies'
-own Reactions (pick 231); Cutting Words against a damage roll or a check (pick
+own Reactions to a spell (R230 plays those to a blow); Cutting Words against a damage roll or a check (pick
 237); a Monk's Redirect (pick 239); a die added to one's own roll that
 failed (Bardic Inspiration, Tactical Mind in a fight, Indomitable knowing
 its saving throw), which is R72; and anything outside a fight.
@@ -5651,7 +5651,7 @@ what sets it off; every way of casting it is refused with the same words.
 - **Feather Fall** (1007) has no row: the app does not know when somebody
   falls. It is cast by hand and costs the Reaction.
 
-Still the player's: enemies' own Reactions (pick 231), and a Counterspell by
+Still the player's: enemies' own Reactions to a spell (R230 plays those to a blow), and a Counterspell by
 somebody whom the very spell it would answer has just left unable to act.
 
 Tests: `tests/unit/rulebook-reactions.test.ts`,
@@ -14491,4 +14491,51 @@ Code: `src/shared/rulebook-rushes.ts` reads them, `src/server/rulebook/rushes.ts
 `src/server/rulebook/think.ts`. What these and the actions of R225 share in reading is in
 `src/shared/rulebook-actwords.ts`. Tests: `tests/unit/rulebook-rushes.test.ts`,
 `tests/e2e/13-rulebook-rushes.spec.ts`. With the stand-in only: no real AI has told a fight with one of
+these.
+
+## R230. A blade in the way: what enemies do when a blow lands on them
+
+When a blow landed on somebody on the player’s side, the fight stopped and offered what could answer it
+(R70, R148). When it landed on an enemy, nothing was asked of the enemy: a Knight never parried. Now
+the app takes an enemy’s Reaction for it, there and then, inside the same press.
+
+- **Parry.** “The knight adds 2 to its AC against that attack, possibly causing it to miss.” A Bandit
+  Captain, a Noble, a Knight and a Warrior Veteran add 2, a Gladiator 3, an Erinyes 4 and a Marilith 5. It
+  answers “a melee attack roll while holding a weapon”, so a shot or a spell gets by, and so does
+  everything once the weapon has been dropped.
+- **Riposte.** A Pirate Captain adds 3, and “On a miss, the pirate makes one Rapier attack against the
+  triggering creature if within range.” That blow is struck at once and takes nothing from its next turn.
+- **What a class or a species gives** answers as well, where an enemy’s sheet has it: *Shield*, a Rogue’s
+  Uncanny Dodge, a Monk’s Deflect Attacks, a Bard’s Cutting Words, a Ranger’s Superior Hunter’s Defense, a
+  Goliath’s Stone’s Endurance or Storm’s Thunder, and *Hellish Rebuke*. It is the table of R148, asked for
+  the other side. Each costs what it costs the player: the Reaction, the spell slot, the use.
+
+An enemy spends a Reaction only where it is worth one (pick 1482). What adds to Armor Class is for a blow
+it turns into a miss, and never for a natural 20. What lessens the damage is for a blow that does
+enough. What hurts the attacker is for a wound of its own. Where more than one would do, the one that
+saves or deals the most goes, and a blow turned aside saves all of it (pick 1483). Whoever the blow brought down answers only with
+what comes before the blow is settled.
+
+The player reads it above the blow: *Reaction. Knight uses Parry.*, and under that the same attack
+with the same dice, which now misses. *Take it back* takes both, and whatever followed, in one go
+(pick 1484). A blow that was answered is over: Heroic Inspiration throws its die again before the
+answer, and no longer after it (pick 1485). Opportunity Attacks are answered as any other blow
+is, since nobody is asked anything.
+
+A Parry or a Riposte on the sheet of somebody on the player’s side is offered as the blow lands, beside
+*Shield* and the rest. Under *Features* it is there and greyed, with the words of what it waits for.
+
+In a world where enemies fight plainly they do none of it (pick 1486).
+
+Not done: an enemy’s answer to a spell, so an Archmage’s Protective Magic (*Counterspell* or *Shield*)
+waits for the next piece; a Parry against a melee spell attack; and the other Reactions of stat blocks: an
+Ochre Jelly’s Split, a Goblin Boss’s Redirect Attack, a Rust Monster’s Reflexive Antennae, a Shield
+Guardian’s Protection, a Stone Giant’s Deflect Missile and the like. A sheet saved before this keeps
+what it had; filled in from the rule book again it has these too.
+
+Code: `src/shared/rulebook-retorts.ts` reads them, `src/server/rulebook/retorts.ts` uses them,
+`worth` on the rows of `src/shared/rulebook-reactions.ts` says when, and `theirChoice` and
+`theirAnswer` in `src/server/rulebook/answer.ts` play it from `attackOnce` in
+`src/server/rulebook/attack.ts`. Tests: `tests/unit/rulebook-retorts.test.ts`,
+`tests/e2e/13-rulebook-retorts.spec.ts`. With the stand-in only: no real AI has told a fight with one of
 these.

@@ -11,6 +11,7 @@ import type { DamagePart } from "./rulebook-attack.ts";
 import type { Leaves } from "./rulebook-leaves.ts";
 import type { GivenCondition, Until } from "./rulebook-lasting.ts";
 import { limitOf, words, type ActLimit, type ActWords } from "./rulebook-actwords.ts";
+import { readRetort } from "./rulebook-retorts.ts";
 import { readRush } from "./rulebook-rushes.ts";
 import { ABILITIES, ABILITY_NAME, type CreatureSize } from "./rulebook-play.ts";
 import type { Ability } from "./rulebook.ts";
@@ -360,6 +361,13 @@ export function actsFromStatBlock(block: { sections: readonly { title: string; e
   const acts: ActWords[] = [];
   const unplayed: string[] = [];
   for (const section of block.sections) {
+    // A Reaction that turns a blow aside (rulebook-retorts.ts).
+    if (section.title === "Reactions") {
+      for (const entry of section.entries) {
+        const act: ActWords = { name: words(entry.name).slice(0, ACT_NAME_MOST), text: words(entry.text).slice(0, ACT_TEXT_MOST), reaction: true };
+        if (readRetort(act) && acts.length < ACTS_MOST) acts.push(act);
+      }
+    }
     if (section.title !== "Actions" && section.title !== "Bonus Actions") continue;
     for (const entry of section.entries) {
       const act = { name: words(entry.name).slice(0, ACT_NAME_MOST), text: words(entry.text).slice(0, ACT_TEXT_MOST), ...(section.title === "Bonus Actions" ? { bonus: true as const } : {}) };
@@ -381,9 +389,9 @@ export function readActs(raw: unknown): ActWords[] {
   return (Array.isArray(raw) ? raw : [])
     .flatMap((a: unknown): ActWords[] => {
       const r = (a && typeof a === "object" ? a : {}) as Record<string, unknown>;
-      return typeof r.name === "string" && typeof r.text === "string" ? [{ name: words(r.name).slice(0, ACT_NAME_MOST), text: words(r.text).slice(0, ACT_TEXT_MOST), ...(r.bonus === true ? { bonus: true as const } : {}) }] : [];
+      return typeof r.name === "string" && typeof r.text === "string" ? [{ name: words(r.name).slice(0, ACT_NAME_MOST), text: words(r.text).slice(0, ACT_TEXT_MOST), ...(r.bonus === true ? { bonus: true as const } : r.reaction === true ? { reaction: true as const } : {}) }] : [];
     })
-    .filter((a) => a.name !== "" && (readAct(a) ?? readRush(a)) !== undefined)
+    .filter((a) => a.name !== "" && (readAct(a) ?? readRush(a) ?? readRetort(a)) !== undefined)
     .slice(0, ACTS_MOST);
 }
 

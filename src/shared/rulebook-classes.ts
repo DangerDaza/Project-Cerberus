@@ -1081,7 +1081,7 @@ export interface UseRoll {
   /** Who is said to stand in their Aura of Protection from now on, all of them: the newest saying of a scene is how things stand (rulebook-aura.ts). */
   aura?: number[];
   /** What it did to the hit it answered, which the attack made again carries out. */
-  answer?: Pick<HitAnswer, "halve" | "less" | "off" | "resist">;
+  answer?: Pick<HitAnswer, "halve" | "less" | "off" | "resist" | "guard">;
   /** It answered the last blow they took: one Reaction for one blow. */
   answered?: true;
   /** Whose blow it answered, when it was somebody else's. */
