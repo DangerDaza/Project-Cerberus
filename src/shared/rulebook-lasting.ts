@@ -658,7 +658,7 @@ export function brokenBy(g: Given, dealer: number, sideOf: (personId: number) =>
 export const dealtBy = (l: LastingLine): number | undefined => l.attack?.personId ?? l.cast?.personId ?? l.use?.personId ?? (l.book?.type === "damage" ? (l.harms?.by ?? l.check?.due?.by ?? l.check?.dealer) : undefined);
 
 /** Everyone whose held spell a line ended: let go, lost to a blow, or given up for another. */
-const letGoIn = (l: LastingLine): number[] => [
+export const letGoIn = (l: LastingLine): number[] => [
   ...(l.stops ?? []),
   ...blowsOf(l).flatMap((b) => (b.held && !b.held.kept ? [b.held.personId] : [])),
   ...(l.cast?.concentration && l.cast.how !== "again" ? [l.cast.personId] : []),

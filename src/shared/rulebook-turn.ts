@@ -698,13 +698,15 @@ export interface Strike {
  * - `miss`: at whoever has just missed them
  * - `blow`: at whoever has just attacked, whomever it was made at
  * - `led`: a companion's, at a word from whoever it serves
+ * - `readied`: what the Ready action waited for has happened (src/shared/rulebook-ready.ts)
  */
-export const STRIKES: Readonly<Record<"opening" | "back" | "miss" | "blow" | "led", (s: Strike) => Omit<Spends, "personId"> | { problem: string }>> = {
+export const STRIKES: Readonly<Record<"opening" | "back" | "miss" | "blow" | "led" | "readied", (s: Strike) => Omit<Spends, "personId"> | { problem: string }>> = {
   opening: ({ left }) => openingCost(left),
   back: ({ left, targetId }) => strikeBack(left, targetId),
   miss: ({ left, targetId }) => strikeAtMiss(left, targetId),
   blow: ({ left, last, me, targetId, free }) => strikeAtBlow(left, last ?? null, me, targetId, free === true),
   led: ({ left, holder }) => ledCost(left, holder ?? ""),
+  readied: ({ left }) => openingCost(left),
 };
 
 /** classes/fighter/fighter-subclass-champion/level-3-remarkable-athlete: "immediately after you score a Critical Hit". On one's own turn. */

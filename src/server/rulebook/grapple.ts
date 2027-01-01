@@ -30,6 +30,7 @@ import { fightNow } from "./fight.ts";
 import { bookEvents, requireFull, sceneIds, standingNow } from "./full.ts";
 import { rollLean } from "./lean.ts";
 import { searchOut } from "./search.ts";
+import { readyUp } from "./ready.ts";
 import { countedConditions, familiarLinks } from "./light.ts";
 import { keptOff, keptOffWhy } from "./proof.ts";
 import { sheetIn } from "./shape.ts";
@@ -107,6 +108,8 @@ export function grab(world: WorldDb, storyId: number, raw: unknown, opts: { writ
   if (r.does === "hide") return hideOut(world, storyId, raw, opts);
   // And the Search action (search.ts): an action and a Wisdom (Perception) check, for whoever is hidden from them.
   if (r.does === "search") return searchOut(world, storyId, raw, opts);
+  // And the Ready action (ready.ts): an action, with no die in it until what it waits for happens.
+  if (r.does === "ready") return readyUp(world, storyId, raw, opts);
   // And going up or down in the air (height.ts): feet of movement, with no die in it.
   if (r.does === "order") return giveOrder(world, storyId, raw, opts);
   if (r.does === "wake") return shakeAwake(world, storyId, raw, opts);

@@ -24,6 +24,8 @@ import { HELP, HELP_DOES } from "../../shared/rulebook-help.ts";
 import { BERRY_DOES, berryFrom, berryMay } from "../../shared/rulebook-berries.ts";
 import { HIDE, HIDE_DOES } from "../../shared/rulebook-hide.ts";
 import { SEARCH, searchDoes } from "../../shared/rulebook-search.ts";
+import { READY, READY_DOES, readyNote } from "../../shared/rulebook-ready.ts";
+import { ReadyChoices, type ReadyAsk } from "./ReadyChoices.tsx";
 import { areaOf, standsIn, walkCosts, walkShort } from "../../shared/rulebook-area.ts";
 import { areaAt, areaWhy, areaWords, bestArea, isAimed, isIn, spellArea, squaresIn } from "../../shared/rulebook-zone.ts";
 import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
@@ -103,7 +105,7 @@ export interface FightActions {
   finish: (outcome: Outcome, words: string) => Promise<boolean>;
 }
 
-type Move = "attack" | "cast" | "features" | "more" | "end" | "attack-form" | "cast-form" | "ground" | null;
+type Move = "attack" | "cast" | "ready" | "features" | "more" | "end" | "attack-form" | "cast-form" | "ground" | null;
 
 /** The moves whose form stands where the log is. */
 const FORMS: readonly Move[] = ["attack-form", "cast-form", "features", "more", "ground"];
@@ -546,6 +548,8 @@ export function FightScreen({
       fight.turn,
     ),
   );
+  /** The Ready action (docs/rulebook.md R215): their own action, and not the one Haste gives. */
+  const noReady = noSearch;
   const noBerry = missing(left, true, ["bonus"]);
   const eat = (personId: number, from: number): void =>
     void byPlayer(() => actions.hp({ personId, action: "berry", from })).then((ok) => {
@@ -567,6 +571,11 @@ export function FightScreen({
       if (!ok) return;
       setMove(null);
       setHands("");
+    });
+  /** The Ready action (docs/rulebook.md R215), with what its choices say. */
+  const getReady = (ask: ReadyAsk): void =>
+    void byPlayer(() => actions.grab({ personId: fight.turn, targetId: fight.turn, does: "ready", ...ask })).then((ok) => {
+      if (ok) setMove(null);
     });
   // Up in the air (docs/rulebook.md R159): whoever flies goes up and down on their feet, and whoever holds Levitate moves whom they have up.
   const floats = liftedBy(lasting, fight.turn);
@@ -1016,6 +1025,13 @@ export function FightScreen({
             {grounded(f.personId) && ", on the ground"}
             {stance.hidden.has(f.personId) && ", hidden"}
             {stance.guard.has(f.personId) && up(f.personId) && ", guards themselves"}
+            {(book.readied ?? [])
+              .filter((r) => r.personId === f.personId)
+              .map((r) => (
+                <span key="ready" className="fighter-given" title={readyNote(r)} data-fighter-ready>
+                  , ready
+                </span>
+              ))}
             {f.side === "against" && up(f.personId) && beside.has(f.personId) && !outside(lasting, f.personId) && `, within reach${whom?.own ? "" : ` of ${whom?.name}`}`}
             {(book.bardic ?? [])
               .filter((d) => d.personId === f.personId)
@@ -1110,6 +1126,7 @@ export function FightScreen({
     if (move === "cast" && spell && strike) return hitWaits(spell) ? "It waits for a hit of theirs." : "It is for the one who was hit: cast it.";
     if (move === "cast" && spell) return atOnce ? "Press whom to cast it at." : rolls ? "Press everyone it is for, then cast it." : "Press whom it is for, if anyone, then cast it.";
     if (move === "cast") return "Which spell?";
+    if (move === "ready") return "What to do, and what to wait for.";
     if (spot) return "";
     if (blinks) return "Press the square they are on now.";
     // spells/spell-descriptions/sanctuary: "either choose a new target or lose the attack or spell".
@@ -1226,6 +1243,11 @@ export function FightScreen({
         {book.search?.personId === fight.turn && (
           <Button disabled={held || noSearch !== ""} title={noSearch || searchDoes(book.search.whom)} onClick={() => grab(fight.turn, fight.turn, "search")} data-grab="search">
             {SEARCH}
+          </Button>
+        )}
+        {book.ready?.personId === fight.turn && (
+          <Button disabled={held || noReady !== ""} title={noReady || READY_DOES} aria-pressed={move === "ready"} onClick={pressed("ready")} data-grab="ready">
+            {READY}
           </Button>
         )}
         {berryOf !== null && (
@@ -1450,6 +1472,9 @@ export function FightScreen({
           />
         </div>
       );
+    }
+    if (move === "ready" && canMove && book.ready?.personId === fight.turn) {
+      return <ReadyChoices key={`ready/${fight.turn}`} view={book.ready} who={nameOf(fight.turn)} foes={fight.fighters.filter((f) => f.side !== now?.side && !dead(f.personId))} held={held} why={noReady} onReady={getReady} />;
     }
     if (move === "cast" && canMove) {
       return (

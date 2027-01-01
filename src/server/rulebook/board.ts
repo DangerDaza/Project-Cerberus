@@ -37,6 +37,7 @@ import { countedConditions, familiarLinks, sheetOf } from "./light.ts";
 import { sheetIn } from "./shape.ts";
 import { unseenNow } from "./sight.ts";
 import { charge, lastingNow, linesNow, stanceNow, turnLeftNow } from "./stance.ts";
+import { meets, metOn, readiedNow, settleReady } from "./ready.ts";
 import { opening } from "./tell.ts";
 import { vitalsNow } from "./used.ts";
 import { wieldable } from "./wield.ts";
@@ -324,6 +325,12 @@ export function walkWay(world: WorldDb, storyId: number, personId: number, way: 
   const me = fight?.fighters.find((f) => f.personId === personId);
   if (!board || !v || !fight || !me) throw new UserError("They are on no map.", 409);
   if (way.path.length === 0) return true;
+  // Whoever was ready for what was done last does it before anybody takes a step (ready.ts; docs/rulebook.md R215).
+  const ready = readiedNow(world, storyId).size > 0;
+  if (ready) {
+    settleReady(world, storyId);
+    if (!standingView(world, storyId).some((s) => s.personId === personId && canAct(s.standing))) return false;
+  }
   const runs = way.feet > v.feet;
   const costs = hurryCosts(v.hurry, { dash: runs, slips: how.slips === true }, v.sprint === true);
   if (!costs) throw new UserError(`${me.name} has nothing left this turn to ${how.slips ? "take the Disengage action" : "take the Dash action"} with.`, 409);
@@ -332,7 +339,7 @@ export function walkWay(world: WorldDb, storyId: number, personId: number, way: 
   const held = holding(lastingNow(world, storyId), personId).flatMap((h) => standOf(board, h.personId) ?? []);
   const nameOf = (id: number): string => fight.fighters.find((f) => f.personId === id)?.name ?? "";
   const past = how.slips ? [] : way.past;
-  const meets = meetsAt(world, storyId, board, fight, standOf(board, personId)!, way.path);
+  const onto = meetsAt(world, storyId, board, fight, standOf(board, personId)!, way.path);
   // spells/spell-descriptions/spike-growth: "When a creature moves into or within the area, it takes 2d4 Piercing damage
   // for every 5 feet it travels." A square is 5 feet: every step onto a square of such an area is dealt as it is taken
   // (docs/rulebook.md R136), so whoever it brings down lies on that square.
@@ -397,7 +404,9 @@ export function walkWay(world: WorldDb, storyId: number, personId: number, way: 
   let there = true;
   // "The attack occurs right before it leaves your reach": they are on the square before as the blow falls. An area is
   // met on the first of its squares.
-  const breaks = [...new Set([...past.map((p) => p.step), ...meets, ...stings.map((h) => h.step + 1), way.path.length])].sort((a, b) => a - b);
+  // Whoever waits for them to come within reach does it on the square where they do.
+  const waits = ready ? metOn(world, storyId, board, { id: personId, name: me.name }, way.path) : [];
+  const breaks = [...new Set([...past.map((p) => p.step), ...waits.map((x) => x.step), ...onto, ...stings.map((h) => h.step + 1), way.path.length])].sort((a, b) => a - b);
   for (const at of breaks) {
     const opens = past.filter((p) => p.step === at);
     if ((at > done || first === undefined) && (at > done || opens.length > 0)) there = goes(at, at === way.path.length) && (at === way.path.length || able());
@@ -405,10 +414,15 @@ export function walkWay(world: WorldDb, storyId: number, personId: number, way: 
     if (!there) break;
     for (const p of opens) {
       const down = opening(world, storyId, p.personId, personId, me.name);
+      // An Opportunity Attack is an attack too, for whoever waited for one.
+      if (ready) settleReady(world, storyId);
       // Brought down, held or driven off their way, they get no farther.
       if (down || !able()) there = false;
       if (!there) break;
     }
+    for (const x of waits) if (there && x.step === at && (meets(world, storyId, x.ready, { id: personId, name: me.name }) || !able())) there = false;
+    // Brought down where they were going, they have got there, and do nothing more.
+    if (!there && at === way.path.length) break;
     if (!there) {
       writeMove(world, storyId, { who: "", you: "", says: `${me.name} gets no farther.`, moved: { personId, left: [], near: [], path: [] } }, {});
       break;

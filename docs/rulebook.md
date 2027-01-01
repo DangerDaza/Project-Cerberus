@@ -2778,8 +2778,8 @@ refuses a Charmed creature's attack on its charmer, where a line of the
 story says who charmed them.)
 
 Not played by the app in a fight: positions and distance on a map (who is
-within reach is known from blows, R58), the Ready action, one roll for a group of identical creatures, and Initiative scores
-in place of rolls.
+within reach is known from blows, R58), one roll for a group of identical creatures, and Initiative scores
+in place of rolls. (Since R215 it plays the Ready action.)
 
 Not played by the app for a spell: areas and who is inside one, components
 and their cost, casting times longer than the moment and one spell slot a
@@ -13640,3 +13640,53 @@ Extended Spell, lasts the fight.
 Code: `src/shared/rulebook-minute.ts` (`heldFor`, `roundsHeld`), `timesUp` in
 `hold.ts`, and `write` in `fight.ts`, whose line carries the casters in `stops`.
 Tests: `tests/unit/rulebook-minute.test.ts`.
+
+## R215. Getting ready
+
+"You take the Ready action to wait for a particular circumstance before you act. To
+do so, you take this action on your turn, which lets you act by taking a Reaction
+before the start of your next turn." Until now a player could only tell the
+narrator so, and nothing came of it.
+
+- In a fight, whoever has their action and their Reaction can get ready: one attack
+  of theirs, or a spell, for when one enemy or any of them comes within reach, moves,
+  attacks or casts a spell. Those four are what the app can see happen (pick 1326).
+- The app does it the first time that happens, without asking, as it makes an
+  Opportunity Attack: what to wait for was the player's choice. It takes the
+  Reaction, and it is used up (pick 1327).
+- "When the trigger occurs, you can either take your Reaction right after the
+  trigger finishes or ignore the trigger." So it comes before the next thing anybody
+  does: after the whole move, attack or spell it waited for. Only somebody who comes
+  within reach is met on the way: on a map at the very square, where they stop if it
+  brings them down, and with no map before the blow they came for (pick 1328).
+- "First, you decide what perceivable circumstance will trigger your Reaction." What
+  somebody hidden does sets off nothing. Where it cannot be done just then (no
+  Reaction left, nobody in reach of the blade, a condition that keeps them from
+  acting) the moment passes and they stay ready.
+- It lasts until their next turn begins, they do it, or the fight is over.
+- An attack got ready is one blow, whatever their Extra Attack: "You can attack
+  twice instead of once whenever you take the Attack action on your turn." What of
+  their class goes with every such blow and costs nothing goes with it by itself
+  (pick 1329).
+- "When you Ready a spell, you cast it as normal (expending any resources used to
+  cast it) but hold its energy, which you release with your Reaction when the
+  trigger occurs." Its spell slot goes at once, and letting go of it takes no other.
+  "To be readied, a spell must have a casting time of an action, and holding on to the spell’s magic requires Concentration, which you can maintain up to the start of your next turn."
+  So what they held before ends, damage can break it, and a spell nothing set off is
+  gone as their next turn begins. The line that hands over the turn says so.
+- A spell can be got ready when the app rolls for it and it is aimed at a creature
+  with nothing else to choose: it is let go of at whoever set it off (pick 1430). A
+  spell that asks for Concentration of its own is held on from there.
+- The action Haste gives is not for this.
+- Told to the narrator, "I ready my bow for when the guard moves" does the same. The
+  narrator is told who holds back, and with what.
+
+Not done: moving up to their Speed in place of an attack; a spell that fills an area,
+heals, or has something to choose; any other action got ready; something else to wait
+for, which stays the narrator's; opponents and party members who get ready by
+themselves.
+
+Code: `src/shared/rulebook-ready.ts` (`readiedOf`, `deedNow`), `src/server/rulebook/ready.ts`
+(`readyUp`, `settleReady`, `metComing`, `metOn`). The line of the Ready action carries
+`readied`, and the line of what came of it `fires`. Tests: `tests/unit/rulebook-ready.test.ts`,
+`tests/e2e/13-rulebook-ready.spec.ts`.

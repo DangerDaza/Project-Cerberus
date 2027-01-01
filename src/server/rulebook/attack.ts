@@ -62,6 +62,7 @@ import { GIANT, classKeyOf, classStateOf, retaliates, useSaveLine, type UseRoll 
 import { STRIKES, attackCost, attacksWith, barelyWhy, cantripCost, critStep, loadingWhy, missing, lastStriker, reaimed, spellCost, spent as loadSpent, type Spends } from "../../shared/rulebook-turn.ts";
 import { madeWith } from "../../shared/rulebook-on-hit.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, openingNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
+import { metComing, readiedNow, settleReady } from "./ready.ts";
 import { comesOver, reachInside, walkIn } from "./area.ts";
 import { markTell } from "./fight.ts";
 import { breaksSays, charmedWhy, charmersNow, showsSays } from "./charmed.ts";
@@ -117,6 +118,13 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   // A roll of it that was mended before a Reaction answered it is mended the same way as it is made again
   // (src/shared/rulebook-mend.ts): the die that was added is the one it was, and what it cost stays paid.
   const mended = opts.again?.mended;
+  // Whoever was ready for what was done last does it before anything else happens, and whoever waits for this one to come
+  // within reach strikes before the blow they come for (ready.ts; docs/rulebook.md R215).
+  if (!opts.writing && !opts.again && !opts.chance && !opts.lashes && (raw as { back?: unknown } | null)?.back !== true && readiedNow(world, storyId).size > 0) {
+    settleReady(world, storyId);
+    const hand = byHand(world, storyId, raw);
+    if (hand && metComing(world, storyId, hand.attacker, hand.target.id)) return linesNow(world, storyId).at(-1)!;
+  }
   if (!mended)
     return world.db.transaction(() => {
       if (opts.again || opts.chance || opts.lashes) return attackOnce(world, storyId, raw, opts);
@@ -208,7 +216,7 @@ function attackOnce(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // (src/shared/rulebook-answers.ts): its line keeps every die it was made of, in order, and what was asked.
   const { out } = withDice(() => makeAttack(world, storyId, raw, opts), opts.again?.drawn);
   const by = opts.again?.inspired;
-  const roll: DiceRoll = { ...out.roll, again: { asked: askedOf(raw), drawn: out.drawn, ...(opts.again ? { answers: opts.again.answers, ...(opts.again.used ? { used: opts.again.used } : {}) } : {}) }, ...(opts.again ? { answered: opts.again.answers.map((a) => a.name).join(" and ") } : {}), ...(by ? { inspired: by } : {}) };
+  const roll: DiceRoll = { ...out.roll, ...(opts.readied ? { fires: id((raw as { personId?: unknown }).personId) } : {}), again: { asked: askedOf(raw), drawn: out.drawn, ...(opts.again ? { answers: opts.again.answers, ...(opts.again.used ? { used: opts.again.used } : {}) } : {}) }, ...(opts.again ? { answered: opts.again.answers.map((a) => a.name).join(" and ") } : {}), ...(by ? { inspired: by } : {}) };
   // An answered attack stands as it is: the moment right after its dice fell has passed, so none of them is thrown
   // again (dice.ts). A die that was thrown again before the answer stays spent, and stays said.
   if (opts.again) noTape();
@@ -222,6 +230,8 @@ export interface AttackOpts {
   writing: boolean;
   /** An Opportunity Attack the app makes for someone, and why. */
   chance?: string;
+  /** `chance` is no Opportunity Attack: what they had ready happens now, in hand or from a distance (ready.ts; docs/rulebook.md R215). */
+  readied?: true;
   /** A blow somebody confused strikes at whoever is near (mind.ts): their Attack action, which the turn no longer holds for them to choose. Why, in words. */
   lashes?: string;
   /** What an ally's order adds to the damage of that blow. */
@@ -305,6 +315,9 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const runs = stance.ran.get(target.id)?.has(attacker.id) === true;
   const chance = opts.chance ?? (r.back !== true ? "" : runs ? `An Opportunity Attack, as ${target.name} turns to run.` : `${attacker.name} strikes back at once.`);
   const back = chance !== "";
+  // What was readied is an attack like any other, made for the Reaction: a shot as well as a blow, and no opening somebody gave.
+  const openly = opts.chance !== undefined && !opts.readied;
+  const close = back && !opts.readied;
   // playing-the-game/combat/opportunity-attacks: "You can make an Opportunity Attack when a creature that you can see
   // leaves your reach". Whoever is Invisible as they run gives no opening.
   if (r.back === true && runs && !opts.chance && countedConditions(world, storyId, target.id).some((c) => bookCondition(c.name)?.key === "invisible")) {
@@ -323,24 +336,24 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const purse = purseNow(world, storyId, keeper.id);
   // What the weapon asks of whoever holds it (docs/rulebook.md R81): both hands or a free one, which a Shield takes;
   // a piece of ammunition for every shot; and strength enough for a Heavy one, or the roll has Disadvantage.
-  const madeHow = howOf(onSheet, r.how === "ranged" && !back ? "ranged" : "melee");
+  const madeHow = howOf(onSheet, r.how === "ranged" && !close ? "ranged" : "melee");
   const wield = wieldingNow(world, attacker, sheet, onSheet, madeHow);
   if (wield.cannot) throw new UserError(wield.cannot, 409);
   const ticked_ = Array.isArray(r.extras) ? r.extras.filter((x): x is string => typeof x === "string") : [];
   // What a Warlock ticks beside their familiar's attack is theirs, and is read by itself (src/shared/rulebook-familiar.ts).
   const chainAsk = chain ? ticked_.filter(isChainTick) : [];
   const ticks = ticked_.filter((t) => !isChainTick(t));
-  const scene_ = { how: howOf(onSheet, r.how === "ranged" && !back ? "ranged" : "melee"), bare: onSheet.name === UNARMED, props: propertiesOf(onSheet), mine: !back && (turn?.mine ?? true), used: hitsOf(world, storyId).used(keeper.id), ...(led ? { companion: true } : {}), held: heldNow(world, storyId).find((h) => h.by === keeper.id && h.on.includes(target.id))?.spell ?? "", opening: openingNow(world, storyId), name: onSheet.name, deals: onSheet.damage[0]?.kind ?? "", marks: lastingNow(world, storyId).filter((g) => g.by === keeper.id && g.personId === target.id).map((g) => g.what as string), flees: !!opts.chance || (back && runs) };
+  const scene_ = { how: howOf(onSheet, r.how === "ranged" && !close ? "ranged" : "melee"), bare: onSheet.name === UNARMED, props: propertiesOf(onSheet), mine: !back && (turn?.mine ?? true), used: hitsOf(world, storyId).used(keeper.id), ...(led ? { companion: true } : {}), held: heldNow(world, storyId).find((h) => h.by === keeper.id && h.on.includes(target.id))?.spell ?? "", opening: openingNow(world, storyId), name: onSheet.name, deals: onSheet.damage[0]?.kind ?? "", marks: lastingNow(world, storyId).filter((g) => g.by === keeper.id && g.personId === target.id).map((g) => g.what as string), flees: openly || (close && runs) };
   // A blow against somebody who just missed them, by something of a subclass of the world's own.
   const riposte = back && !opts.chance && !runs && purse ? ridersOf(purse.cls, purse.purse, scene_, ticks, ["riposte", "answer"]).riders[0] : undefined;
   if (back && !opts.chance && !runs && !riposte && !retaliates(classStateOf(sheet))) throw new UserError(`${attacker.name} has no Retaliation to strike back with.`, 409);
   // What goes with an Opportunity Attack by itself is not asked for.
   if (scene_.flees && purse) ticks.push(...ownFlees(purse.cls, purse.purse.on).filter((x) => !ticks.includes(x)));
   const far = riposte?.x.when === "answer" && riposte.x.reach !== "melee";
-  if (back && onSheet.reach === "ranged" && !far) throw new UserError("That takes a melee attack.", 409);
+  if (close && onSheet.reach === "ranged" && !far) throw new UserError("That takes a melee attack.", 409);
   // An Open Hand Monk's Addle (classes/monk/monk-subclass-warrior-of-the-open-hand/level-3-open-hand-technique):
   // "The target can't make Opportunity Attacks until the start of its next turn."
-  if ((opts.chance || (back && runs)) && lastingNow(world, storyId).some((g) => g.what === "addled" && g.personId === attacker.id)) throw new UserError(`${attacker.name} can make no Opportunity Attack until their next turn begins.`, 409);
+  if ((openly || (close && runs)) && lastingNow(world, storyId).some((g) => g.what === "addled" && g.personId === attacker.id)) throw new UserError(`${attacker.name} can make no Opportunity Attack until their next turn begins.`, 409);
   // The spells that change a blow with a weapon (src/shared/rulebook-spell-weapons.ts). True Strike is a cantrip cast
   // with the attack: "you make one attack with the weapon used in the spell's casting".
   const knowsTrue = !back && weaponOf(onSheet) !== undefined && !!sheet.casting?.spells.some((s) => s.name.trim().toLowerCase() === "true strike");
@@ -373,12 +386,12 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   };
   const chainPaid = chain ? chainPays() : null;
   const paid: { spends?: Spends } = opts.lashes ? { spends: { personId: attacker.id, costs: [] } } : chainPaid ? (chainPaid.spends ? { spends: chainPaid.spends } : {}) : charge(world, storyId, attacker, ({ left, mine, holder }) => {
-    const way: keyof typeof STRIKES | undefined = opts.chance || (back && runs) ? "opening" : riposte ? (riposte.x.when === "answer" ? "blow" : "miss") : back ? "back" : holder ? "led" : undefined;
+    const way: keyof typeof STRIKES | undefined = opts.readied ? "readied" : opts.chance || (back && runs) ? "opening" : riposte ? (riposte.x.when === "answer" ? "blow" : "miss") : back ? "back" : holder ? "led" : undefined;
     if (way) return STRIKES[way]({ left, me: attacker.id, targetId: target.id, last: lastStriker(linesNow(world, storyId)), free: riposte?.x.follows !== undefined, ...(holder ? { holder: holder.name } : {}) });
     return trueStrike ? asCantrip({ left, mine }) : attackCost(left, mine, sheet, onSheet, target.id);
   });
 
-  const how = howOf(onSheet, r.how === "ranged" && !back ? "ranged" : "melee");
+  const how = howOf(onSheet, r.how === "ranged" && !close ? "ranged" : "melee");
   // What was used this turn already, and who attacks recklessly (docs/rulebook.md R60).
   const hits = hitsOf(world, storyId);
   const modifier = modifierWith(sheet, onSheet);
@@ -402,7 +415,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const larger = favors.find((g) => g.what === "enlarged");
   const smaller = favors.find((g) => g.what === "reduced");
   const weak: string[] = enfeebled && strength ? [feebleRollWhy(enfeebled.source)] : [];
-  const fleet = opts.chance || (back && runs) ? ownPoint(classStateOf(sheetIn(world, storyId, target.id)), "fleet") : "";
+  const fleet = openly || (close && runs) ? ownPoint(classStateOf(sheetIn(world, storyId, target.id)), "fleet") : "";
   if (fleet) weak.push(`${fleet}: Disadvantage on Opportunity Attacks against ${target.name}.`);
   const wild: string[] = [];
   if (turn && hits.reckless.has(attacker.id) && strength) wild.push("Reckless Attack: Advantage on their attacks made with Strength until their next turn begins.");
@@ -505,9 +518,9 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   if (plan.cannot) throw new UserError(plan.cannot, 409);
   // On another plane, or behind a sphere nothing passes through (docs/rulebook.md R172).
   mustReach(world, storyId, attacker, target);
-  if (aim?.problem && !back) throw new UserError(aim.problem, 409);
+  if (aim?.problem && !close) throw new UserError(aim.problem, 409);
   // With no map, a blow by hand gets no higher or lower than its reach (docs/rulebook.md R159).
-  if (!aim && !back && how === "melee") {
+  if (!aim && !close && how === "melee") {
     const why = tooHigh(lastingNow(world, storyId), attacker.id, target, reachFeet(attack.span));
     if (why) throw new UserError(why, 409);
   }

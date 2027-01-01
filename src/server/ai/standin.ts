@@ -758,6 +758,8 @@ export function standinTalk(req: AiRequest): string {
  * for one of the player's side is a hand lent with a task, "hide" is the Hide
  * action (behind three-quarters cover when it comes with "behind the cart"),
  * "look for" is the Search action for whoever is hidden,
+ * "ready" with one of their attacks or spells is the Ready action, for when the
+ * enemy it names "attacks", "moves" or "casts", or else comes near,
  * "guard" guards, "dash" is the Dash action,
  * "I send" has a companion move, and "grab", "shove down", "break free" and
  * "let go" do that with NAME.
@@ -766,7 +768,7 @@ export function standinTalk(req: AiRequest): string {
 export function standinTell(req: AiRequest): string {
   const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
   const part = (head: string): string => new RegExp(`# ${head}[^\\n]*\\n([\\s\\S]*?)(?=\\n\\n# |$)`).exec(text)?.[1] ?? "";
-  const people = (block: string): string[] => [...block.matchAll(/^(?!Out of sight:|Within reach of:|Attacks:|Spells:|Carries:)([^:\n]+?)(?: \(the player's character\))?: /gm)].map((m) => m[1] ?? "");
+  const people = (block: string): string[] => [...block.matchAll(/^(?!Out of sight:|Holds back with:|Within reach of:|Attacks:|Spells:|Carries:)([^:\n]+?)(?: \(the player's character\))?: /gm)].map((m) => m[1] ?? "");
   const own = /^([^:\n]+?) \(the player's character\): /m.exec(text)?.[1] ?? "";
   const line = part("The player tells you").trim();
   const said = line.toLowerCase();
@@ -787,7 +789,10 @@ export function standinTell(req: AiRequest): string {
   } else if (said.includes("potion") && named) answer.does = [{ do: "potion", who: named, from: own, with: "Potion of Healing" }];
   else if (/\bberr(?:y|ies)\b/.test(said)) answer.does = [{ do: "berry", who: named || turn }];
   else if (/grab|shove down|break free|let go/.test(said) && named) answer.does = [{ do: /grab|shove down|break free|let go/.exec(said)![0], who: turn, target: named }];
-  else if (said.includes("scare") && named) answer.does = [{ do: "leaves", who: named }];
+  else if (/\bready\b/.test(said)) {
+    const has = [...(new RegExp(`^${turn}[^\\n]*(?:\\n(?!\\n)[^\\n]+)*`, "m").exec(text)?.[0] ?? "").matchAll(/^(?:Attacks|Spells): (.+)\.$/gm)].flatMap((m) => (m[1] ?? "").split(", "));
+    answer.does = [{ do: "ready", who: turn, with: has.find((x) => said.includes(x.toLowerCase())) ?? has[0] ?? "", when: /\battacks\b/.test(said) ? "attacks" : /\bmoves\b/.test(said) ? "moves" : /\bcasts\b/.test(said) ? "casts" : "near", target: foe }];
+  } else if (said.includes("scare") && named) answer.does = [{ do: "leaves", who: named }];
   else if (said.includes("strike") && named) answer.does = [{ do: "attack", who: turn, target: named, with: new RegExp(`^${turn}[^\\n]*\\nAttacks: ([^,.\\n]+)`, "m").exec(text)?.[1] ?? "" }];
   else if (hides) answer.does = [{ do: "hide", who: turn }];
   else if (said.includes("look for")) answer.does = [{ do: "search", who: turn }];

@@ -15,6 +15,7 @@ import { classKeyOf } from "./rulebook-classes.ts";
 import { twoHands } from "./rulebook-hits.ts";
 import type { Attack } from "./rulebook-attack.ts";
 import type { Given } from "./rulebook-lasting.ts";
+import type { ReadyOn } from "./rulebook-ready.ts";
 import { CREATURE_SIZES, abilityModifier, type CreatureSize, type Sheet } from "./rulebook-play.ts";
 
 /** What can be asked for: the three ways an Unarmed Strike does something other than harm, getting out of a grip, and letting go. */
@@ -40,8 +41,17 @@ export interface GrabRequest {
    * out of a spell's sleep (src/shared/rulebook-mind.ts). Neither rolls anything.
    * "hide": the Hide action (src/shared/rulebook-hide.ts): a Dexterity (Stealth) check, done to nobody.
    * "search": the Search action (src/shared/rulebook-search.ts): a Wisdom (Perception) check for every enemy who is hidden.
+   * "ready": the Ready action (src/shared/rulebook-ready.ts), which rolls nothing until what it waits for happens.
    */
-  does: Grab | "break" | "leave" | "help" | "hide" | "search" | "height" | "order" | "wake";
+  does: Grab | "break" | "leave" | "help" | "hide" | "search" | "ready" | "height" | "order" | "wake";
+  /** For "ready": what they wait for, the one enemy it is about (left out: any), and what they do then: an attack of theirs, or a spell. */
+  on?: ReadyOn;
+  of?: number;
+  attack?: string;
+  how?: "melee" | "ranged";
+  spell?: string;
+  slot?: number;
+  free?: boolean;
   /** For "order": what somebody ruled is to do, or which way a Compulsion points; and whom they are to go for (src/shared/rulebook-mind.ts). */
   word?: string;
   at?: number;
