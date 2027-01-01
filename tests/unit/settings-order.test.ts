@@ -16,7 +16,7 @@ describe("the order of Settings", () => {
   });
 
   it("gives no group a name that holds the name of a part, so a heading is found by its own words", () => {
-    const page = ["Settings.tsx", "Presets.tsx", "AiSwitches.tsx", "Prompts.tsx", "PromptLog.tsx", "Core.tsx"].map(read).join("\n");
+    const page = ["Settings.tsx", "Presets.tsx", "AiSwitches.tsx", "Prompts.tsx", "PromptLog.tsx", "Core.tsx", "Extensions.tsx"].map(read).join("\n");
     const headings = [...page.matchAll(/<h3>([^<{]+)<\/h3>/g)].map((m) => m[1]!.toLowerCase());
     expect(headings.length).toBeGreaterThan(10);
     for (const g of SETTINGS_GROUPS) {
@@ -25,7 +25,7 @@ describe("the order of Settings", () => {
   });
 
   it("has a part on the page for every line of the list, and no part the list leaves out", () => {
-    const page = ["Settings.tsx", "Presets.tsx", "AiSwitches.tsx", "Prompts.tsx", "PromptLog.tsx", "Core.tsx"].map(read).join("\n");
+    const page = ["Settings.tsx", "Presets.tsx", "AiSwitches.tsx", "Prompts.tsx", "PromptLog.tsx", "Core.tsx", "Extensions.tsx"].map(read).join("\n");
     const drawn = [...page.matchAll(/id="settings-([a-z-]+)"/g)].map((m) => m[1]!);
     expect([...drawn].sort()).toEqual([...parts].sort());
   });
@@ -33,14 +33,14 @@ describe("the order of Settings", () => {
   it("draws the parts of Settings.tsx in the order the list gives them", () => {
     const page = read("Settings.tsx");
     const own = new Set([...page.matchAll(/id="settings-([a-z-]+)"/g)].map((m) => m[1]!));
-    const drawn = [...page.matchAll(/id="settings-([a-z-]+)"|<(Presets|AiSwitches|Prompts|PromptLog|Core)Section[ /]/g)].map((m) => m[1] ?? { Presets: "presets", AiSwitches: "switches", Prompts: "prompts", PromptLog: "log", Core: "core" }[m[2]!]!);
+    const drawn = [...page.matchAll(/id="settings-([a-z-]+)"|<(Presets|AiSwitches|Prompts|PromptLog|Core|Extensions)Section[ /]/g)].map((m) => m[1] ?? { Presets: "presets", AiSwitches: "switches", Prompts: "prompts", PromptLog: "log", Core: "core", Extensions: "extensions" }[m[2]!]!);
     expect(own.size).toBeGreaterThan(10);
     expect(drawn).toEqual(parts);
   });
 
   it("wraps every part in a <Part> of its own name, so that only the one picked is shown", () => {
     const page = read("Settings.tsx");
-    const wrapped = [...page.matchAll(/<Part id="([a-z-]+)">\s*<(?:section className="section" id="settings-([a-z-]+)"|(Presets|AiSwitches|Prompts|PromptLog|Core)Section)/g)];
+    const wrapped = [...page.matchAll(/<Part id="([a-z-]+)">\s*<(?:section className="section" id="settings-([a-z-]+)"|(Presets|AiSwitches|Prompts|PromptLog|Core|Extensions)Section)/g)];
     expect(wrapped.map((m) => m[1])).toEqual(parts);
     for (const m of wrapped) if (m[2]) expect(m[2]).toBe(m[1]);
   });

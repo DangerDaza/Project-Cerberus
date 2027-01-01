@@ -9358,3 +9358,52 @@ dialog.modal > .modal-box:has(> .modal-body > .workshop) {
 .core-pieces .fine {
   margin: 0.15rem 0 0 1.75rem;
 }
+
+/* The frames extensions run in. Out of sight, and still running, until the
+   page "Extensions" makes room for one; then it is laid over that room. */
+.ext-frame {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 320px;
+  height: 320px;
+  border: var(--rule) solid var(--edge);
+  background: var(--ground);
+  visibility: hidden;
+  pointer-events: none;
+}
+.ext-frame[data-open] {
+  visibility: visible;
+  pointer-events: auto;
+}
+.ext-room {
+  height: max(20rem, calc(100dvh - 18rem));
+}
+
+/* Settings, Extensions: each one that is here, what it may use, and its buttons. */
+.ext-list {
+  list-style: none;
+  margin: 1rem 0;
+  padding: 0;
+}
+.ext-list > li + li {
+  margin-top: 1.5rem;
+}
+.ext-uses {
+  list-style: disc;
+  margin: 0.5rem 0;
+  padding-left: 1.25rem;
+}
+.ext-uses li + li {
+  margin-top: 0.35rem;
+}
+.ext-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-top: 0.5rem;
+}
+.ext-row input[type="number"] {
+  width: 6rem;
+}

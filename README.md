@@ -523,6 +523,15 @@ anything is turned off it says what will stop. **Report a bug**, also in
 Settings, makes a text file with the version, the switches, the settings and
 any changed files of Cerberus itself, and never a key or anything you wrote.
 
+### Extensions
+
+Small additions made by other people, put in from a GitHub link or from files
+in Settings, Extensions. What one may use is shown before it goes in. Each runs
+in a frame that is closed off from the rest: it can't reach the internet, your
+files or your AI keys. In a story they have a page of their own under
+"Everything else". One that may ask your AI things has a limit a day, and its
+cost is listed beside it. [How to make one](docs/extensions.md).
+
 ## Themes
 
 Cerberus starts in **Block letters**: the front page carried through the whole

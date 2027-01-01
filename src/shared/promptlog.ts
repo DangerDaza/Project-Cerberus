@@ -4,7 +4,7 @@ import type { Usage } from "./types.ts";
 import type { UsageJob } from "./usage.ts";
 
 /** What a request was for. */
-export type LogJob = UsageJob | "stock" | "days" | "seeds" | "world links" | "between" | "manners" | "test";
+export type LogJob = UsageJob | "stock" | "days" | "seeds" | "world links" | "between" | "manners" | "extension" | "test";
 
 export const LOG_JOBS: Record<LogJob, string> = {
   reply: "The narrator's reply",
@@ -26,6 +26,7 @@ export const LOG_JOBS: Record<LogJob, string> = {
   "world links": "A world's links",
   between: "How a scene went between people",
   manners: "How someone is with others",
+  extension: "An extension's own question",
   test: "Testing a connection",
 };
 

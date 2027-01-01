@@ -1,6 +1,10 @@
 // The web address the screen talks to. Every route is thin: it checks what
 // came in, calls the part of the app that does the work, and sends back JSON.
 
+import { FRAME_RULES } from "./extensions/frame.ts";
+import type { GitHub } from "./extensions/github.ts";
+import { extensionRoutes } from "./extensions/routes.ts";
+import type { Extensions } from "./extensions/store.ts";
 import { bugReport } from "./bugreport.ts";
 import { coreView, switchAllCore, switchCore } from "./core.ts";
 import { getLogging, promptLogRoutes } from "./promptlogroutes.ts";
@@ -146,6 +150,9 @@ export interface AppDeps {
   backups?: { backups: Backups; dataDir: string };
   /** The prompt log. Left out in most tests, and then nothing is logged. */
   promptLog?: PromptLog;
+  /** Extensions made by other people. Left out in tests that have none. */
+  extensions?: Extensions;
+  github?: GitHub;
   /** Cerberus's own voice: one for both doors. Left out in tests, where there is then none. */
   builtinVoice?: BuiltinVoice;
 }
@@ -160,6 +167,8 @@ const CONTENT_RULES = [
   "media-src 'self' blob:",
   "font-src 'self' data:",
   "connect-src 'self'",
+  // An extension's frame, and nowhere that it could be sent from there.
+  "frame-src 'self'",
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'self'",
@@ -362,8 +371,11 @@ export function createApp(deps: AppDeps): Hono {
     await next();
     c.header("X-Content-Type-Options", "nosniff");
     c.header("Referrer-Policy", "no-referrer");
-    c.header("X-Frame-Options", "DENY");
-    c.header("Content-Security-Policy", CONTENT_RULES);
+    // An extension's frame is the one page that is framed, and it brings rules of its own, far stricter than these.
+    if (c.res.headers.get("Content-Security-Policy") !== FRAME_RULES) {
+      c.header("X-Frame-Options", "DENY");
+      c.header("Content-Security-Policy", CONTENT_RULES);
+    }
     // Nothing a story holds should be kept by a browser or by anything in between.
     if (c.req.path.startsWith("/api/")) c.header("Cache-Control", "no-store");
   });
@@ -580,6 +592,7 @@ export function createApp(deps: AppDeps): Hono {
       prompts: Object.keys(appDb.getPromptEdits()),
       switches: Object.keys(appDb.getAiOptions()),
       worlds: worlds.ids().length,
+      extensions: deps.extensions?.list() ?? [],
       against: (await deps.update?.against()) ?? null,
       now: new Date(),
     });
@@ -1561,6 +1574,7 @@ export function createApp(deps: AppDeps): Hono {
   }
   deletingRoutes(hono, { worlds, play, forgetBackups: async (gone) => void (await Promise.all([deps.backups?.backups.forget(gone), deps.promptLog?.forget(gone)])), world, id, fullWorld, title: async (c) => str(await body(c), "title", 200) });
   storyFileRoutes(hono, { play, world, id });
+  if (deps.extensions) extensionRoutes(hono, { app: appDb, store: deps.extensions, body, ...(deps.github ? { github: deps.github } : {}) });
   promptLogRoutes(hono, { log: deps.promptLog, app: appDb, worlds });
 
   // How long a story's replies took and what was sent for them, added up from what each request saved.

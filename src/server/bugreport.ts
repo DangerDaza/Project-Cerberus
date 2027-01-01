@@ -9,6 +9,7 @@
 import { arch, platform, release } from "node:os";
 import { CORE_PIECES } from "../shared/core.ts";
 import type { AppState } from "../shared/types.ts";
+import type { Extension } from "../shared/extensions.ts";
 import type { CoreView } from "../shared/core.ts";
 
 /** What git knows of this copy against the official one. Null when nothing can be compared. */
@@ -28,6 +29,7 @@ export interface ReportInput {
   prompts: string[];
   switches: string[];
   worlds: number;
+  extensions: Extension[];
   against: Against | null;
   now: Date;
 }
@@ -101,7 +103,7 @@ export function bugReport(r: ReportInput): string {
       `Prompts changed: ${r.prompts.length > 0 ? r.prompts.join(", ") : "none"}`,
       `The AI's own switches set for: ${r.switches.length > 0 ? r.switches.join(", ") : "nobody"}`,
     ]),
-    part("Extensions", ["None: this version has no extensions."]),
+    part("Extensions", r.extensions.length === 0 ? ["None"] : r.extensions.map((x) => `${x.repo || "from files on this PC"}: ${x.name} ${x.version}${x.commit ? ` (${x.commit.slice(0, 7)})` : ""}, ${yes(x.on)}`)),
     part("Changed files", r.against === null ? ["Can't be told: this copy was not fetched with git, so there is nothing to compare it with."] : files.length === 0 ? ["None"] : files.slice(0, 200)),
     "Left out on purpose: keys, stories, worlds, people, and anything else you wrote.",
     "",

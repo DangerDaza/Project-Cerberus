@@ -626,6 +626,18 @@ export const GUIDE: GuideGroup[] = [
         ],
       },
       {
+        id: "extensions",
+        title: "Extensions",
+        line: "Small additions made by other people, and the switches of what came with Cerberus.",
+        body: [
+          { p: "An extension is put in from a link to GitHub, or from files. You read what it may use before it goes in: the story that is open, the message you are about to send, or your AI. Nobody has checked what others make, so put one in only if you trust who made it." },
+          { p: "Each runs closed off from everything else. It can't reach the internet, your files, your private notes or your AI keys. One that may ask your AI things has a limit for each day, and its cost is listed beside it." },
+          { p: "While one is on, *Extensions* stands among a story's other pages, and what it shows is there." },
+          { p: "What came with Cerberus has switches too, under *Cerberus Core*: the story's memory, the clock, links and the rest. Before one is turned off you are told what will stop. If something goes wrong, *Report a bug* makes a file that says how everything is set, with nothing you wrote in it." },
+          { where: "*Settings*, under *Extensions*, *Cerberus Core* and *Report a bug*." },
+        ],
+      },
+      {
         id: "comfort",
         title: "Comfort",
         line: "Bigger letters, more room, less motion, and help for a keyboard or a screen reader.",

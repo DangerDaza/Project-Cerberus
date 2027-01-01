@@ -74,6 +74,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     id: "pc",
     name: "This PC",
     parts: [
+      ["extensions", "Extensions"],
       ["backups", "Backups"],
       ["devices", "Other devices"],
       ["services", "In the background"],

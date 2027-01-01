@@ -93,6 +93,7 @@ import type { Intro, IntroInput } from "../shared/stintro.ts";
 import type { OwnSpell } from "../shared/rulebook-own-spell.ts";
 import { haveWorldSpells, ownSection, withOwnEntries, withOwnListed } from "./rulebook/ownSpells.ts";
 import type { SpellListed } from "../shared/rulebook-spell-list.ts";
+import type { Extension, Found, Offered } from "../shared/extensions.ts";
 import type { CoreId, CoreView } from "../shared/core.ts";
 import type { PersonExtras } from "../shared/personfile.ts";
 import type { HpRequest } from "../shared/rulebook-full.ts";
@@ -418,6 +419,19 @@ export const api = {
   removeScenePicture: (worldId: string, storyId: number, messageId: number) => call<PlayState>("DELETE", `${storyPath(worldId, storyId)}/messages/${messageId}/picture`),
   prompt: (worldId: string, storyId: number, messageId: number, versionId: number) =>
     call<PromptView>("GET", `${storyPath(worldId, storyId)}/messages/${messageId}/versions/${versionId}/prompt`),
+  extensions: () => call<{ extensions: Extension[] }>("GET", "/api/extensions").then((r) => r.extensions),
+  /** Looks on GitHub for repositories whose author says they are one. */
+  findExtensions: () => call<{ found: Found[] }>("GET", "/api/extensions/find").then((r) => r.found),
+  /** What a link leads to, before it is put in. */
+  lookAtExtension: (repo: string) => call<Offered>("POST", "/api/extensions/look", { repo }),
+  putExtension: (repo: string, commit: string) => call<{ extensions: Extension[] }>("POST", "/api/extensions", { repo, commit }).then((r) => r.extensions),
+  putExtensionFiles: (files: { manifest: string; code: string; style: string }) => call<{ extensions: Extension[] }>("POST", "/api/extensions/files", files).then((r) => r.extensions),
+  setExtension: (id: string, to: { on?: boolean; dayCap?: number }) => call<{ extensions: Extension[] }>("PUT", `/api/extensions/${id}`, to).then((r) => r.extensions),
+  removeExtension: (id: string) => call<{ extensions: Extension[] }>("DELETE", `/api/extensions/${id}`).then((r) => r.extensions),
+  extensionFrame: (id: string, stamp: string) => `/api/extensions/${id}/frame?v=${stamp}`,
+  extensionAsk: (id: string, text: string, system: string) => call<{ text: string }>("POST", `/api/extensions/${id}/ask`, { text, system }).then((r) => r.text),
+  extensionSaved: (id: string) => call<{ value: unknown }>("GET", `/api/extensions/${id}/saved`).then((r) => r.value),
+  extensionSave: (id: string, value: unknown) => call<{ ok: true }>("PUT", `/api/extensions/${id}/saved`, { value }),
   core: () => call<CoreView>("GET", "/api/core"),
   /** One piece of Cerberus Core, or all of them when no piece is named. */
   setCore: (on: boolean, piece?: CoreId) => call<CoreView>("PUT", "/api/core", { on, ...(piece ? { piece } : {}) }),

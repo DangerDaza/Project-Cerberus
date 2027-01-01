@@ -7661,6 +7661,36 @@ This was the rule for other devices (the phone) and now holds at the PC too, so
 that nothing that runs in the page can send a key to an address of its own. The
 same host and port is the same service, so "/v1" can still be added.
 
+**Ex1. An extension runs in a closed-off frame.** 2027-01-01. The browser
+treats it as a page from nowhere: no address of Cerberus answers it, it has no
+way to the internet, to storage, or to the page round it, and it can't be sent
+off to another site. What is left is messages to the page, and the page answers
+only what its `cerberus.json` asked for.
+
+**Ex2. What one may use is read before it is put in.** 2027-01-01. Three
+things: read the story that is open, change a message before it is sent, ask an
+AI. A newer version that asks for more says what is new. Nothing comes in or
+changes by itself.
+
+**Ex3. It never sees a key, and has a limit a day.** 2027-01-01. It hands over
+words, Cerberus asks the AI that does the helpers' work, and the words of the
+answer come back. Fifty cents a day to start with, the player's to change, and
+at most 200 questions. Where a price isn't known, only the count stops it.
+
+**Ex4. A player's private notes stay private from it.** 2027-01-01. So does
+everything the story keeps sealed: it gets what stands on the player's screen.
+
+**Ex5. Put in by an exact version.** 2027-01-01. The link is looked up once,
+what is shown is what goes in, and a later change on GitHub changes nothing
+here until the player looks for it. Finding some goes by the topic
+`cerberus-extension`, and the list says that nobody has checked any.
+
+**Ex6. One file of code and one style sheet.** 2027-01-01. Enough for a first
+version, and small enough that somebody can read all of it.
+
+**Ex7. Extensions belong to this PC, not to a world.** 2027-01-01. They are in
+no backup of a world and never travel with one.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

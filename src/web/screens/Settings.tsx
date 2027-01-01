@@ -31,6 +31,7 @@ import { PromptsSection } from "./Prompts.tsx";
 import { RemoteSection } from "./Remote.tsx";
 import { ServicesSection } from "./Services.tsx";
 import { CoreSection } from "./Core.tsx";
+import { ExtensionsSection } from "./Extensions.tsx";
 import { UpdateSection } from "./Update.tsx";
 import { PicturesSection } from "./Pictures.tsx";
 import { EFFORTS } from "./efforts.ts";
@@ -570,6 +571,10 @@ export function Settings() {
               <h3>Pictures</h3>
               <PicturesSection />
             </section>
+          </Part>
+
+          <Part id="extensions">
+            <ExtensionsSection open={open === "extensions"} onChanged={() => void refreshApp()} />
           </Part>
 
           <Part id="backups">

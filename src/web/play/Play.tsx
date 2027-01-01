@@ -10,6 +10,7 @@ import type { Person, PlayState, SinceScene } from "../../shared/types.ts";
 import { sameSquare } from "../../shared/rulebook-map.ts";
 import { api, ApiError } from "../api.ts";
 import { Frame, go, href, PageError, useApp, type IndexWord, type StorySection } from "../App.tsx";
+import { ExtensionHost, ExtensionsPage, useExtensions } from "../extensions/Host.tsx";
 import { PersonForm } from "../people/PersonForm.tsx";
 import { QUEST_KIND_LABEL, type QuestsNow } from "../../shared/rules.ts";
 import { patternFor } from "../../shared/find.ts";
@@ -78,22 +79,40 @@ function partsOf(book: RulebookPlay): { id: Over; word: string }[] {
   return all.filter(([, , on]) => on).map(([id, word]) => ({ id, word }));
 }
 
-export function Play({
-  worldId,
-  storyId,
-  section,
-  atIndex,
-}: {
+/** A story with the frames of its extensions beside it, which have to outlast every page of it. */
+export function Play(props: PlayProps) {
+  return (
+    <ExtensionHost key={`${props.worldId}/${props.storyId}`} section={props.section}>
+      <PlayPages {...props} />
+    </ExtensionHost>
+  );
+}
+
+interface PlayProps {
   worldId: string;
   storyId: number;
   /** Which of the story's other pages is showing. Null is the story itself. */
   section: StorySection | null;
   /** On a narrow screen: the list of those pages alone. */
   atIndex: boolean;
-}) {
+}
+
+function PlayPages({
+  worldId,
+  storyId,
+  section,
+  atIndex,
+}: PlayProps) {
   const { refreshApp, app } = useApp();
   const play = usePlay(worldId, storyId);
   const { state, live, busy, act } = play;
+  const extensions = useExtensions();
+  const { story: tellExtensions, beforeSend } = extensions;
+  const changesMessages = extensions.list.some((x) => x.uses.includes("send"));
+  /** A message is with an extension that may change it, and has not been sent yet. */
+  const handed = useRef(false);
+  const [handling, setHandling] = useState(false);
+  useEffect(() => tellExtensions(state, busy), [tellExtensions, state, busy]);
   const comfort = useComfort();
   // The names the story's rows are split by. Reading aloud splits a reply the same way.
   const people = state?.people;
@@ -340,10 +359,22 @@ export function Play({
   const send = useCallback((): void => {
     const { text, note } = draftRef.current;
     stick.current = true;
-    void act(() => api.send(worldId, storyId, text, note)).then((ok) => {
+    const go = (out: { text: string; note: string }): Promise<boolean> => act(() => api.send(worldId, storyId, out.text, out.note));
+    // Extensions that may have their moment with it first. With none, it goes at once.
+    if (handed.current) return;
+    handed.current = changesMessages;
+    setHandling(changesMessages);
+    void (changesMessages
+      ? beforeSend({ text, note }).then((out) => {
+          handed.current = false;
+          setHandling(false);
+          return go(out);
+        })
+      : go({ text, note })
+    ).then((ok) => {
       if (ok) setDraft(EMPTY);
     });
-  }, [act, worldId, storyId, setDraft]);
+  }, [act, beforeSend, changesMessages, worldId, storyId, setDraft]);
 
   /** Undo, or Delete when it is given a line. */
   const undoFrom = play.undo;
@@ -680,6 +711,11 @@ export function Play({
           )}
           {state.now && <NowLine now={state.now} to={href.story(worldId, storyId, "who")} />}
           {doom && standing}
+          {handling && (
+            <p className="fine" role="status">
+              An extension is looking at your message before it goes.
+            </p>
+          )}
           <Composer
             inBox={doom}
             over={doom && jump}
@@ -974,6 +1010,8 @@ export function Play({
       word("find", "Find in the story"),
     ],
     [word("heads", "The two heads"), word("reply", "The last reply"), word("time", "Time and cost")],
+    // Listed only when there is one, so that nobody who never asked for it meets it.
+    ...(extensions.list.length > 0 ? [[word("extensions", "Extensions")]] : []),
     // The world's own pages. They leave the story, which is kept, and lead back to it.
     [
       { to: href.world(worldId, "people"), word: "People", note: "everyone in this world" },
@@ -1040,6 +1078,7 @@ export function Play({
       {section === "word" && <WordOfYou worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state} ${state.scene.id} ${state.scene.storyTime} ${state.scene.place} ${state.cast.length}`} />}
       {section === "find" && <Find worldId={worldId} storyId={storyId} state={state} onShow={showFound} />}
       {section === "time" && <Time worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state}`} />}
+      {section === "extensions" && <ExtensionsPage />}
       {section === "settings" && <Settings />}
       {toasts}
     </Frame>
