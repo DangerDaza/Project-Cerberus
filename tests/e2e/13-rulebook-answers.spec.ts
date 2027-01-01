@@ -52,7 +52,7 @@ async function answers(page: Page, press: (at: ReturnType<Page["locator"]>) => P
   await press(button(page, "End turn"));
   await expect(offer(page)).toBeVisible({ timeout: 15_000 });
   await expect(turn(page)).toHaveText("Bandit's turn");
-  await expect(screen(page).locator(".fight-turn")).toContainText(/Bandit hits Sam Calloway with [A-Z][a-z ]+: 15 against Armor Class 12, for 4 damage\. A Reaction can answer it\./);
+  await expect(screen(page).locator(".fight-turn")).toContainText(/Bandit hits Sam Calloway with [A-Z][A-Za-z ]+: 15 against Armor Class 12, for 4 damage\. A Reaction can answer it\./);
   await expect(card(page, "Sam Calloway")).toContainText("26 of 30");
   const shield = offer(page).locator('[data-answer="shield"]');
   await expect(shield).toHaveText("ShieldIt would miss: 15 against Armor Class 17.");

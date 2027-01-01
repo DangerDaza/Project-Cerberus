@@ -2,11 +2,12 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { changeHitPoints } from "../../src/server/rulebook/full.ts";
+import { giveCondition } from "../../src/server/rules/conditions.ts";
 import { fightNow, linesToTakeBack } from "../../src/server/rulebook/fight.ts";
 import { getSetting, setSetting } from "../../src/server/rulebook/light.ts";
 import { hasEnough, mayRun, natureOf, seenHp } from "../../src/shared/rulebook-nature.ts";
 import { HIDE, HIDE_ID } from "../../src/shared/rulebook-hide.ts";
-import { plainSheet, type Sheet } from "../../src/shared/rulebook-play.ts";
+import { BOOK_CONDITIONS, plainSheet, type Sheet } from "../../src/shared/rulebook-play.ts";
 import type { DiceRoll } from "../../src/shared/types.ts";
 import { blow, spellFight, vitals, type SpellFight } from "../helpers/spellfight.ts";
 
@@ -64,6 +65,21 @@ describe("their nature", () => {
     expect(seenHp(20, 40)).toBe(seenHp(1, 40));
     expect(seenHp(20, 40)).toBeLessThan(seenHp(21, 40));
     expect(seenHp(0, 40)).toBe(0);
+  });
+});
+
+describe("whoever is Stunned", () => {
+  it("neither goes on guard nor runs, though they have had enough", async () => {
+    f.sheet("walter", WOLF);
+    await f.begin();
+    hurt(f.walter, 35);
+    f.until(f.walter);
+    const card = BOOK_CONDITIONS.find((c) => c.name === "Stunned")!;
+    giveCondition(f.t.world, { ...card, cause: "", target: "", how: "", strength: 2, seen: "open" }, { personId: f.walter, origin: "player", since: "" });
+    const lines = turn();
+    expect(lines.map((l) => l.text).join(" ")).toContain("Walter Brask cannot attack this turn.");
+    expect([why(lines), struck(lines), lines.filter((l) => l.dice.tell?.guard)]).toEqual([[], [], []]);
+    expect(isIn(f.walter)).toBe(true);
   });
 });
 

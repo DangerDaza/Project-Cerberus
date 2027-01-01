@@ -164,6 +164,8 @@ function deedsOf(m: Mind): Deed[] {
   const leanAt = (by: number, at: number): ReturnType<typeof leanNow> => once(`lean ${by} ${at}`, () => leanNow(world, storyId, by, at, nameOf(at), stance));
   const pressed = (x: number): boolean => once(`pressed ${x}`, () => getSetting(world).shotsFree !== true && pressedBy(world, storyId, stance, x));
   const acts = (x: number): boolean => up(x) && !keys(x).some((k) => ATTACK_EFFECTS[k]?.noAction);
+  // rules-glossary/rules-definitions/incapacitated-condition: "You can't take any action, Bonus Action, or Reaction."
+  if (!acts(id)) return [];
   const free = (costs: readonly Cost[]): boolean => missing(left, true, costs) === "" && limitMissing(left, { costs }) === "";
 
   /** How an enemy goes about a fight. Whoever fights beside the player thinks of everything. */
