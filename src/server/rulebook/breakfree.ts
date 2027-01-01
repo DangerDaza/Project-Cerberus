@@ -10,7 +10,6 @@ import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
 import { BREAK_FREE, BREAK_FREE_ID, breakable, breakCame, breakRule, breakTries, notTheirSide, startsCame, startsLabel, startsWhy } from "../../shared/rulebook-breakfree.ts";
 import { useSaveLine, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { ledBy } from "../../shared/rulebook-fight.ts";
-import { standingOf } from "../../shared/rulebook-full.ts";
 import { ENFEEBLED_DIE, feebleDamageWhy, lastingFeeble, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { ABILITY_NAME, bookCondition } from "../../shared/rulebook-play.ts";
 import { castingOf, type Held } from "../../shared/rulebook-spells.ts";
@@ -21,12 +20,11 @@ import { areaBegins } from "./area.ts";
 import { sentAway } from "./away.ts";
 import { beginRoll, dieOf, writeRoll } from "./dice.ts";
 import { fightNow } from "./fight.ts";
-import { bookEvents, changeHitPoints, requireFull, rollCheckNow, sceneIds, standingIn } from "./full.ts";
+import { bookEvents, changeHitPoints, requireFull, rollCheckNow, sceneIds, standingIn, standingNow } from "./full.ts";
 import { roll, toldToFree } from "./grapple.ts";
 import { spellEvents } from "./hold.ts";
 import { countedConditions } from "./light.ts";
 import { lastingNow, pay, turnLeftNow } from "./stance.ts";
-import { vitalsNow } from "./used.ts";
 
 const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
 
@@ -64,7 +62,7 @@ export function breakFree(world: WorldDb, storyId: number, raw: unknown, opts: {
     if (fighters.find((f) => f.personId === person.id)?.side !== fighters.find((f) => f.personId === held.id)?.side) throw new UserError(notTheirSide(person.name, held.name), 409);
   }
 
-  const state = standingOf(bookEvents(world, storyId), person.id, vitalsNow(world, storyId, person.id).hpMax).state;
+  const state = standingNow(world, storyId, person.id).state;
   if (state !== "up") throw new UserError(`${person.name} is ${state === "dead" ? "dead" : "down, and can do nothing until they are on their feet again"}.`, 409);
   const stuck = countedConditions(world, storyId, person.id).map((c) => c.name).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
   if (stuck) throw new UserError(`${stuck.trim()}: ${person.name} can take no action, Bonus Action or Reaction.`, 409);

@@ -9784,10 +9784,9 @@ narrator is told. A stat block's own Immunity to the Poisoned condition
 is read since R115: a Skeleton makes no saving throw in the cloud.
 Somebody pushed, dragged or carried into or out of the cloud. A fight
 that begins while the spell is already held has no cloud until it is
-cast again. After its minute the app still names the spell as held, as
-it does for every spell of a minute: letting go of it is its caster's. A
-Moonbeam moved while nobody stood in it begins its minute anew, since
-nothing kept its round. Sleet Storm and Spike Growth are next.
+cast again. (Since R204 its caster holds it no longer once its minute is
+over, and a Moonbeam that was moved while nobody stood in it is over with
+the minute of its casting.) Sleet Storm and Spike Growth are next.
 
 Tests: `tests/unit/rulebook-stinking-cloud.test.ts` (36),
 `tests/unit/rulebook-moonbeam.test.ts` (a moved beam's minute),
@@ -10711,9 +10710,8 @@ may carry `dashes: true`, a walk on a map `sprint: true`.
 `canRun(walk, slips)` in `src/shared/rulebook-board.ts`, and
 `dashesSays` in `src/shared/rulebook-spell-leaves.ts`.
 
-**Not done.** Off a map, running and slipping away told in one breath
-still take one action between them; on a map each takes its own. A
-Rogue's or a Monk's run told to the narrator takes what the narrator
+**Not done.** (Off a map, running and slipping away told in one breath
+take one thing of the turn each since R203.) A Rogue's or a Monk's run told to the narrator takes what the narrator
 writes for it, the action unless it writes the Bonus Action (R56). The
 Dash action with a Fly Speed or a Swim Speed in place of their Speed.
 The app's own fighters do not cast the spell by themselves.
@@ -10819,12 +10817,11 @@ Rogue's `now.fight.covered` comes from `hideSpot`. The play view may
 carry `hide: { personId }`. A told deed may be `{ do: "hide", who }`.
 Nothing of `gives` or `lifts` changed.
 
-**Not done.** The book's "an enemy finds you": the Search action, a
-Wisdom (Perception) check against the total of the check that hid them. That
-total is on the line, and nothing reads it yet. Coming out into plain
-sight: off a map a place the narrator gives with less cover ends
-hiding (R56), but walking out from behind cover on a map, or out of
-the fog, does not end it by itself. Whether somebody made "a sound
+**Not done.** (The book's "an enemy finds you", the Search action, is
+R202.) Coming out into plain sight is not among the things the book
+ends hiding with, so walking out from behind cover on a map, or out of
+the fog, does not end it: an enemy has to search. Off a map a place the
+narrator gives with less cover does (R56). Whether somebody made "a sound
 louder than a whisper" is the narrator's to say. The app's own fighters never hide. Natural
 darkness and dim light count only as the cover the narrator gives.
 Outside a fight a check is rolled as any other (pick 151).
@@ -13101,8 +13098,8 @@ In Full worlds, in a fight:
   *Rule book* page.
 - No AI is asked, and nothing here costs anything.
 
-Enemies go by the plain rules, as before. So do a familiar, whoever follows a
-command, and whoever is ruled by somebody.
+A familiar, whoever follows a command and whoever is ruled by somebody go by the
+plain rules, as before. So did enemies, until R210.
 
 **Picks.**
 
@@ -13515,3 +13512,196 @@ Code: `rulebook-own-spell.ts` (the file) and `rulebook-own-now.ts` in
 `WorldSpells.tsx` and `ownSpells.ts` in `src/web/rulebook`. Tests:
 `tests/unit/rulebook-own-spell.test.ts`, `rulebook-own-spell-play.test.ts`,
 `tests/e2e/44-own-spells.spec.ts`; every spell in them is made up.
+
+## R201. Aid
+
+Aid was cast, paid for and gave nothing. The book: "Choose up to three creatures
+within range. Each target’s Hit Point maximum and current Hit Points increase by
+5 for the duration." It lasts 8 hours, needs no Concentration, and "Each target’s
+Hit Points increase by 5 for each spell slot level above 2."
+
+- The casting adds the Hit Points to each target and raises their maximum by as
+  much, kept in the story by the clock and by rests like every long spell. Every
+  place that works out how somebody stands counts it: damage, healing, a Short
+  Rest's Hit Point Dice, the fight's cards, what party members and opponents
+  weigh. On nobody, it is its caster's own.
+- "You can’t have more Hit Points than your Hit Point maximum": when it ends,
+  whoever has more than their own maximum has just that. Whoever is hurt below
+  it loses nothing (pick 1308).
+- The effects of the same spell "don’t combine. Instead, the most potent
+  effect—such as the highest bonus—from those castings applies while their
+  durations overlap." A second casting adds only what it gives beyond the first;
+  a lower one waits beside the higher and counts once that has ended (pick 1309).
+- Somebody at 0 Hit Points who is dying or stable comes round, since they have
+  Hit Points again (pick 1310). "A dead creature has no Hit Points and can’t
+  regain them unless it is first revived": the casting is refused before a slot
+  is spent.
+- "A Long Rest is a period of extended downtime—at least 8 hours": the spell is
+  over with it, and the rest fills everyone to their own maximum (pick 1311).
+- It restores nothing, so what answers healing (Blessed Healer) does not answer
+  it (pick 1312). The narrator is told that somebody is hardier for hours to
+  come, with no number; the numbers are on the player's screen.
+
+Not done: a Hit Point maximum that something lowers. Party members never cast
+Aid by themselves in a fight.
+
+Code: `hp-max` in `rulebook-lasting.ts`, `raised` on a healing line in
+`rulebook-full.ts`, `aidAmount` in `rulebook-spell-leaves.ts` (`src/shared`);
+`standingNow` in `full.ts`, `hpRaised` in `used.ts`, `cast.ts`
+(`src/server/rulebook`). Whoever asks for a standing goes through `standingIn`
+or `standingNow`. Tests: `tests/unit/rulebook-aid.test.ts`,
+`tests/e2e/13-rulebook-aid.spec.ts`.
+
+## R202. Searching for somebody hidden
+
+Whoever hid (R143) stayed hidden until they gave themselves away: the book's "an
+enemy finds you" could not happen. The book: "When you take the Search action,
+you make a Wisdom check to discern something that isn’t obvious." Of the check
+that hid somebody: "Make note of your check’s total, which is the DC for a
+creature to find you with a Wisdom (Perception) check."
+
+- In a fight, whoever has an enemy hidden from them can search, for their action:
+  one Wisdom (Perception) check, held against the total each hidden enemy hid
+  with. Whoever it reaches is found; the others stay hidden (pick 1313).
+- "You stop being hidden immediately after any of the following occurs: you make
+  a sound louder than a whisper, an enemy finds you". Found by one is hidden from
+  nobody (pick 1314). They can hide again with a new check.
+- The total counts what the check really came to: a die that Reliable Talent
+  counts as a 10, a Bardic Inspiration die added afterwards (pick 1315).
+- Perception is a matter of ears as well as eyes, so somebody Blinded searches as
+  well as before (pick 1316).
+- Haste's action "can be used to take only the Attack (one attack only), Dash,
+  Disengage, Hide, or Utilize action", so it is not for searching. A companion
+  that does only what its holder tells it is not told to search (pick 1317).
+- The fight's screen has "Search" while an enemy is hidden from whoever's turn it
+  is, and says what the check is against. Told to the narrator it is done by the
+  app. The narrator is told who is out of sight, in those words (pick 1318).
+  Looking for a thing is still a roll the narrator asks for.
+
+Not done: whether somebody is noticed without a search (Passive Perception) is the
+book's for whoever runs the game to use, and the app does not. Outside a fight a
+check is rolled as any other.
+
+Code: `rulebook-search.ts` and `hidden` in `rulebook-tell.ts`, which now holds
+each one's total (`src/shared`); `search.ts` (`src/server/rulebook`):
+`searchOut`, `hiddenFrom`, and `searchView`, which says whom somebody could find
+and how likely it is. `GrabRequest.does` may be "search", a told deed may be
+`{ do: "search", who }`, and the line carries `found`. Tests:
+`tests/unit/rulebook-search.test.ts`, `tests/e2e/13-rulebook-search.spec.ts`.
+
+## R203. Running and slipping away take one thing each
+
+On a map the Dash action and the Disengage action took one thing of the turn
+each; told to the narrator in one breath they took one between them. The book:
+"On your turn, you can move a distance up to your Speed and take one action." And:
+"You can take only one action at a time."
+
+- Each of the two takes its own, wherever it is told: for a Rogue or a Monk of
+  level 2 the Bonus Action pays for one, then each action they have, then Haste's.
+  Action Surge and Haste therefore pay for both, on a map as well (pick 1319).
+- A turn that does not hold both is refused before a word of it is kept, and the
+  reason says which two they were (pick 1320).
+- Guarding, first aid and drinking a potion told in the same breath take what they
+  take beside them, so a run and first aid are two actions (pick 1321).
+- With Expeditious Retreat the run takes the Bonus Action and slipping away the
+  action (pick 1322).
+- The narrator marks somebody as slipping away only when the player says that they
+  take that care: getting away fast is a run and no more.
+
+Code: `hurriesOf`, `hurryCosts` and `hurryWhy` in `src/shared/rulebook-turn.ts`,
+asked by `walkWay` in `board.ts` and by `tell.ts`. Tests:
+`tests/unit/rulebook-hurry.test.ts`.
+
+## R204. A spell is held no longer than it lasts
+
+What a spell of one minute leaves on somebody went after ten rounds of a fight, and
+its caster went on holding it: nothing more came of it, and a bonus that is read
+from the holding, such as Guidance's d4, never ended. The book: "If the effect has a maximum
+duration, the effect’s description specifies how long the creator can concentrate
+on it: up to 1 minute, 1 hour, or some other duration." And: "A round represents
+about 6 seconds in the game world."
+
+- Ten rounds after it was cast, as its caster's turn comes round, the spell ends:
+  the line that hands over the turn says so, and everything the spell still held on
+  anybody ends with it (pick 1323). A caster whose turn does not come loses it a
+  round later.
+- The time is the one in the spell's heading, longer from a higher slot where the
+  book says so, and twice as long with Extended Spell: ten minutes are a hundred
+  rounds (pick 1324).
+- Only the rounds of a fight are counted. A spell cast before a fight begins its
+  time with the first round, and two fights of one scene are counted together: how
+  long it took between them is nobody's to say (pick 1325). Outside a fight a
+  rest that takes longer than the spell has left ends it, as before (R177).
+- Taking the turn back gives the spell back.
+
+Not done: a spell of one minute that nobody concentrates on, made longer with
+Extended Spell, lasts the fight.
+
+Code: `src/shared/rulebook-minute.ts` (`heldFor`, `roundsHeld`), `timesUp` in
+`hold.ts`, and `write` in `fight.ts`, whose line carries the casters in `stops`.
+Tests: `tests/unit/rulebook-minute.test.ts`.
+
+## R210. Enemies think about their turns as well, each after its own nature
+
+The last step of Dazia's plan of 29 December for turns that make sense. An enemy
+went for whoever struck it last with the first attack on its sheet, never ran,
+and never thought of anything else. In Full worlds, in a fight, it now weighs
+what it could do as the party does (R179, R181): the same list, the same odds,
+the same scale. No AI is asked, and nothing of it costs anything.
+
+**What it makes of the list is its nature**, read off its sheet
+(`src/shared/rulebook-nature.ts`):
+
+- **Without a mind** (Undead, Constructs, Oozes, Plants and Elementals with an
+  Intelligence up to 6): it goes for whoever it holds, then whoever struck it
+  last, then whoever is nearest. It never runs, and looks after nobody.
+- **A beast** (every Beast, and whatever else has an Intelligence up to 4 and is
+  no Humanoid): it does not let go of whom it holds. Then it turns on whoever
+  struck it last, then on whoever is Bloodied, then on whoever is nearest. At a
+  quarter of its Hit Points it runs, unless it has hold of somebody.
+- **Anybody else** weighs everybody they can get at, and bears a grudge against
+  whoever struck them last. They heal, help each other, get out of a grip and
+  fall back.
+- **Somebody clever** (an Intelligence from 13) does the same, and is not so
+  easily drawn off. The party reckons with that when it weighs its own turns.
+
+And for all of them:
+
+- **They know what can be seen**: that somebody is Bloodied, never how many Hit
+  Points are left.
+- **Nobody who is down is struck at**, as before.
+- **Whoever is hidden is passed over** while somebody in sight can be got at.
+  With nobody else left, the Search action (R202) is weighed against striking at
+  where they might be. The party does the same, and so do enemies who go by the
+  plain rules, who always search.
+- **They run when they are losing**: Bloodied, with at least half of those they
+  came with down or gone, and no fewer against them than with them. They take
+  the Disengage action and are out of the fight.
+- **A line says why only where there is a reason to give**: they turn on somebody
+  new, or heal, or run. It holds no number, and the narrator is told it.
+
+A world can have them go by the plain rules again, on its *Rule book* page
+(`foesPlain`, there only once it is switched off).
+
+**Picks.**
+
+- It is on in every Full world unless switched off (1400).
+- Nobody strikes at somebody who is dying, however cruel they are (1401).
+- Undead, Constructs, Oozes and Plants never run, nor does a spirit that was
+  called, a companion or a familiar (1402).
+- Whoever came alone and is no beast stands to the end, so that the one enemy a
+  fight is about does not slip away from it (1403).
+- Running is sure once it is time for it, and not weighed against one more blow
+  (1404).
+
+Tried with 40 random fights of four characters against the book's creatures, most
+of them much too hard, each played both ways with real dice: the party won 28
+against 22 with the plain rules, 63 of theirs were down at the end against 75,
+and 9 dead against 13. So fights are no harder for it: enemies choose better and
+some of them run, 27 in those fights.
+
+Not covered: an enemy who yields, hides, or comes back with friends.
+
+Code: `src/shared/rulebook-nature.ts`, `src/server/rulebook/think.ts`, `playTurn`
+in `src/server/rulebook/fight.ts`. Tests: `tests/unit/rulebook-foes-think.test.ts`,
+`tests/e2e/52-party-acts.spec.ts`.

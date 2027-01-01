@@ -118,6 +118,7 @@ const ASKS_KEY = "rulebook_asks";
 const DEATH_KEY = "rulebook_death";
 const PARTY_KEY = "rulebook_party";
 const SHOTS_KEY = "rulebook_close_shots";
+const FOES_KEY = "rulebook_foes";
 const SHEET = "book_sheet";
 const ASK = "book_ask";
 const ASK_SKIPPED = "book_ask_skipped";
@@ -135,10 +136,10 @@ const partyAtFirst = (): boolean => process.env.CERBERUS_PARTY !== "hand";
 export function getSetting(world: WorldDb): RulebookSetting {
   const stored = world.getMeta(MODE_KEY);
   const mode = RULEBOOK_MODES.find((m) => m === stored) ?? "off";
-  return { mode, narratorAsks: world.getMeta(ASKS_KEY) !== "no", ownMayDie: world.getMeta(DEATH_KEY) === "dice", partyActs: ((kept) => (kept === "acts" || kept === "hand" ? kept === "acts" : partyAtFirst()))(world.getMeta(PARTY_KEY)), ...(world.getMeta(SHOTS_KEY) === "free" ? { shotsFree: true as const } : {}) };
+  return { mode, narratorAsks: world.getMeta(ASKS_KEY) !== "no", ownMayDie: world.getMeta(DEATH_KEY) === "dice", partyActs: ((kept) => (kept === "acts" || kept === "hand" ? kept === "acts" : partyAtFirst()))(world.getMeta(PARTY_KEY)), ...(world.getMeta(SHOTS_KEY) === "free" ? { shotsFree: true as const } : {}), ...(world.getMeta(FOES_KEY) === "plain" ? { foesPlain: true as const } : {}) };
 }
 
-export function setSetting(world: WorldDb, input: { mode?: unknown; narratorAsks?: unknown; ownMayDie?: unknown; partyActs?: unknown; shotsFree?: unknown }): RulebookSetting {
+export function setSetting(world: WorldDb, input: { mode?: unknown; narratorAsks?: unknown; ownMayDie?: unknown; partyActs?: unknown; shotsFree?: unknown; foesPlain?: unknown }): RulebookSetting {
   const now = getSetting(world);
   let mode = now.mode;
   if (input.mode !== undefined) {
@@ -155,6 +156,7 @@ export function setSetting(world: WorldDb, input: { mode?: unknown; narratorAsks
     world.setMeta(ASKS_KEY, asks ? "yes" : "no");
     world.setMeta(DEATH_KEY, ownMayDie ? "dice" : "spared");
     if (typeof input.shotsFree === "boolean") world.setMeta(SHOTS_KEY, input.shotsFree ? "free" : "book");
+    if (typeof input.foesPlain === "boolean") world.setMeta(FOES_KEY, input.foesPlain ? "plain" : "think");
   });
   return getSetting(world);
 }

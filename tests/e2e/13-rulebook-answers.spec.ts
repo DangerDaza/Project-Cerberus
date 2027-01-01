@@ -52,7 +52,7 @@ async function answers(page: Page, press: (at: ReturnType<Page["locator"]>) => P
   await press(button(page, "End turn"));
   await expect(offer(page)).toBeVisible({ timeout: 15_000 });
   await expect(turn(page)).toHaveText("Bandit's turn");
-  await expect(screen(page).locator(".fight-turn")).toContainText(/Bandit hits Sam Calloway with [A-Z][a-z ]+: 15 against Armor Class 12, for 4 damage\. A Reaction can answer it\./);
+  await expect(screen(page).locator(".fight-turn")).toContainText(/Bandit hits Sam Calloway with [A-Z][A-Za-z ]+: 15 against Armor Class 12, for 4 damage\. A Reaction can answer it\./);
   await expect(card(page, "Sam Calloway")).toContainText("26 of 30");
   const shield = offer(page).locator('[data-answer="shield"]');
   await expect(shield).toHaveText("ShieldIt would miss: 15 against Armor Class 17.");
@@ -70,7 +70,7 @@ async function answers(page: Page, press: (at: ReturnType<Page["locator"]>) => P
   await expect(card(page, "Sam Calloway")).toContainText("30 of 30");
   const blows = screen(page).locator("[data-attack]");
   await expect(blows).toHaveCount(1);
-  await expect(blows.last()).toContainText(/Bandit misses Sam Calloway with [A-Z][a-z ]+\. Shield answered it\./);
+  await expect(blows.last()).toContainText(/Bandit misses Sam Calloway with [A-Z][A-Za-z ]+\. Shield answered it\./);
   await expect(screen(page).locator("[data-cast]").last()).toContainText("Sam Calloway casts Shield");
   // On a phone what has happened is a panel beside the map (R191).
   const panel = page.locator("[data-chat-open]");
@@ -88,7 +88,7 @@ async function answers(page: Page, press: (at: ReturnType<Page["locator"]>) => P
   await expect(card(page, "Sam Calloway")).toHaveAttribute("data-turn", "true", { timeout: 15_000 });
   await expect(card(page, "Sam Calloway")).toContainText("26 of 30");
   await expect(blows).toHaveCount(2);
-  await expect(blows.last()).toContainText(/Bandit hits Sam Calloway with [A-Z][a-z ]+\./);
+  await expect(blows.last()).toContainText(/Bandit hits Sam Calloway with [A-Z][A-Za-z ]+\./);
   await expect(blows.last()).not.toContainText("answered it");
 }
 

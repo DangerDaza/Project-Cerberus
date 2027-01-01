@@ -11,15 +11,13 @@ import { notSetOff, reactionSpell } from "../../shared/rulebook-reactions.ts";
 import type { Cost } from "../../shared/rulebook-turn.ts";
 import { feetApart } from "../../shared/rulebook-map.ts";
 import { standOf } from "../../shared/rulebook-board.ts";
-import { standingOf } from "../../shared/rulebook-full.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { blowOn } from "./blow.ts";
 import { boardNow } from "./board.ts";
 import { fightNow } from "./fight.ts";
-import { bookEvents, sceneIds } from "./full.ts";
+import { bookEvents, sceneIds, standingNow } from "./full.ts";
 import { cannotSee } from "./sight.ts";
 import { turnLeftNow } from "./stance.ts";
-import { vitalsNow } from "./used.ts";
 
 /** How far apart two people stand on the fight's map, in feet, or undefined when there is none to say. */
 export function feetNow(world: WorldDb, storyId: number, a: number, b: number): number | undefined {
@@ -48,7 +46,7 @@ export function setOffNow(world: WorldDb, storyId: number, caster: { id: number;
   if (turn && !(blow.late ? turn.left.kept : turn.left.reaction)) return { why: `${caster.name} has used their Reaction, and ${rule.name} takes one.` };
 
   const events = bookEvents(world, storyId);
-  const alive = (id: number): boolean => standingOf(events, id, vitalsNow(world, storyId, id).hpMax).state !== "dead";
+  const alive = (id: number): boolean => standingNow(world, storyId, id, events).state !== "dead";
   const nameOf = (id: number): string => world.getPerson(id)?.name ?? "";
   /** Why it is not cast at one of them. */
   const wrong = (id: number): string => {

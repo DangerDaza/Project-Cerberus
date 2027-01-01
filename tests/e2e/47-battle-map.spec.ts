@@ -124,6 +124,8 @@ test("the arrow keys pick a square and Enter goes there", async ({ page, request
 
 test("leaving somebody's reach says who may strike, and the Disengage action takes that away", async ({ page, request }) => {
   const at = await ready(request);
+  // Whom Walter goes for is the plain rules' here (docs/rulebook.md R210), so that Sam's action is left for the end.
+  await json(await request.put(`/api/worlds/${at.worldId}/rulebook`, { data: { mode: "full", foesPlain: true } }));
   await fight(page, request, at, "open");
   // Walter's own turn brings him up to somebody.
   await button(page, "End turn").click();
