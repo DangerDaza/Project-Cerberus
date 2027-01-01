@@ -32,7 +32,7 @@ const CARD = {
   },
 };
 
-const chooser = (page: import("@playwright/test").Page) => page.getByLabel("A SillyTavern character card");
+const chooser = (page: import("@playwright/test").Page) => page.getByLabel("A character's file, from Cerberus or SillyTavern");
 
 test("a card's picture comes in as a person, with their picture, and only once Save is pressed", async ({ page, request }) => {
   const { worldId } = await newStory(request);

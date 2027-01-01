@@ -1,6 +1,7 @@
 // Types shared by the server and the screen. Nothing here may import from
 // either side, so both can depend on it.
 
+import type { BetweenTuning } from "./between.ts";
 import type { SibylJob } from "./sibyl.ts";
 import type { AiJobId, AiOptions, Takes } from "./aioptions.ts";
 import type { Preset } from "./presets.ts";
@@ -43,7 +44,7 @@ export type Effort = "default" | "low" | "medium" | "high" | "xhigh" | "max";
 export type FullScenes = "current" | "previous" | "all";
 
 /** Which AI does the narrator's job, and how. */
-export interface NarratorJob {
+export interface NarratorJob extends ContextLimits {
   connectionId: number | null;
   /** Empty means "use the connection's default model". */
   model: string;
@@ -150,6 +151,8 @@ export interface AppState {
   newcomers: boolean;
   /** Whether links between people, places, factions and things are kept from what stories show. On unless switched off in Settings. */
   links: boolean;
+  /** Whether how people get on is kept after each scene, and how far a number moves for one. */
+  between: BetweenTuning;
   /** Whether the narrator is told what the people in a scene could have heard of the player's character. Off until switched on in Settings. */
   word: boolean;
   /** Whether the people of a world can have a day of their own. Off until switched on in Settings. */
@@ -168,6 +171,8 @@ export interface AppState {
   pretendIsNarrator: boolean;
   /** Whether the play screen offers ideas for what to do next. Off until switched on in Settings. */
   ideas: boolean;
+  /** Whether a story can have a mystery whose answer is settled first. Off until switched on in Settings. */
+  truth: boolean;
   /** Whether a story keeps the turns you leave when you Undo and play on differently. Off until switched on in Settings. */
   keepTellings: boolean;
   /** Whether a story opened after hours away says where it was left. Off until switched on in Settings. */
@@ -428,6 +433,7 @@ import type { UseRoll } from "./rulebook-classes.ts";
 import type { CastRoll, Held } from "./rulebook-spells.ts";
 import type { BookEvent, Stood } from "./rulebook-full.ts";
 import type { PretendJob } from "./world.ts";
+import type { ContextLimits } from "./context.ts";
 import type { Arc, Condition, Cover, HeadMark, HeadsNow, HeadsTuning, Quest, QuestKind, QuestsNow } from "./rules.ts";
 import type { SceneNow } from "./tracker.ts";
 export type { Arc, Condition, ConditionCard, ConditionInput, ConditionRank, Cover, CoverCard, CoverInput, LiarSkill, PhaseCard, PhaseMove, Quest, QuestEnd, QuestKind, QuestNote, QuestOffer, QuestsNow, Seen, Telling } from "./rules.ts";

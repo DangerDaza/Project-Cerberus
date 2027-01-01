@@ -1,5 +1,5 @@
-// The heads, as the play screen shows them: how tense the story has been,
-// where Evil's points and Chaos's dice stand, what each head was handed the
+// The heads, as the play screen shows them: how tense the story has been and
+// how well it goes, where each head's count stands, what each head was handed the
 // last time it looked, what it made of that, what code threw out and why, how
 // the dice fell, and the one thing the narrator was told.
 //
@@ -7,7 +7,7 @@
 // can also be played without knowing what is coming.
 
 import { useState } from "react";
-import { BEAT_LABEL, HEAD_LABEL, TUNING_LIMITS, type EarnedKnife, type HeadEvent, type HeadIdea, type HeadVerdict, type HeadsNow, type HeadsTuning, type TensionMark } from "../../shared/rules.ts";
+import { BEAT_LABEL, HEAD_LABEL, TUNING_LIMITS, type EarnedKnife, type HeadEvent, type GoingMark, type HeadIdea, type HeadName, type HeadVerdict, type HeadsNow, type HeadsTuning } from "../../shared/rules.ts";
 import type { PlayState } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { href, useApp } from "../App.tsx";
@@ -18,39 +18,32 @@ const HIDE_KEY = "cerberus.heads.hidden";
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
-function evilLine(h: HeadsNow): string {
-  switch (h.evil.state) {
+const replies = (n: number): string => plural(n, "more reply", "more replies");
+
+/** Where a head stands, in one line. */
+function countLine(h: HeadsNow, head: HeadName): string {
+  const c = h[head];
+  const from = head === "evil" ? `things go ${h.tuning.evilFrom} or better` : `tension is ${h.tuning.chaosFrom} or less`;
+  const wait = head === "evil" ? h.tuning.evilWait : h.tuning.chaosWait;
+  switch (c.state) {
     case "off":
       return "Switched off.";
     case "waiting":
       return "What was chosen has not been shown yet.";
     case "resting":
-      return `Leaving the story alone for ${plural(h.resting, "more reply", "more replies")}.`;
-    case "ready":
-      return "Has its points. It looks after the next reply.";
-    case "paused":
-      return "The story is tense, so it waits. Nothing is added and nothing is lost.";
-    case "saving":
-      return h.evil.gained > 0 ? `Saving up. The last reply added ${h.evil.gained}.` : "Saving up while the story is calm.";
+      return `Leaving the story alone for ${replies(c.resting)}.`;
+    case "watching":
+      return `Starts counting once ${from}.`;
+    case "counting":
+      return `Counting: it acts after ${replies(wait - c.held)} where ${from}.`;
   }
 }
 
-function chaosLine(h: HeadsNow): string {
-  const roll = h.chaos.lastRoll;
-  switch (h.chaos.state) {
-    case "off":
-      return "Switched off.";
-    case "waiting":
-      return "What was chosen has not been shown yet.";
-    case "cooling":
-      return `Sitting out ${plural(h.chaos.coolScenes, "more scene", "more scenes")}, this one included.`;
-    case "resting":
-      return `Leaving the story alone for ${plural(h.resting, "more reply", "more replies")}.`;
-    case "rolling":
-      return roll
-        ? `Rolled ${roll.rolled} after the last reply and needed ${roll.needed} or less. ${roll.hit ? "It struck." : "Nothing."}`
-        : `Rolls after each reply. ${h.tuning.chaosChance} in 100 to strike.`;
-  }
+function diceLine(h: HeadsNow): string {
+  const roll = h.evil.lastRoll;
+  if (h.tuning.evilDice === 0) return "";
+  if (!roll) return `After each reply it also has ${h.tuning.evilDice} chances in 100 to act anyway.`;
+  return `Its dice came up ${roll.rolled} after the last reply and needed ${roll.needed} or less. ${roll.hit ? "So it acted." : "Nothing."}`;
 }
 
 const STATE_LABEL: Record<HeadEvent["state"], string> = {
@@ -71,12 +64,13 @@ function fateLabel(idea: HeadIdea): string {
 const VERDICTS: [HeadVerdict, string, string][] = [
   ["good", "Good", "It worked. Nothing changes."],
   ["stale", "Stale", "Puts what it was made from away, in every story of this world, until you take this back."],
-  ["too_much", "Too much", "Both heads stay quiet twice as long after this one."],
+  ["too_much", "Too much", "That head stays quiet twice as long after this one."],
 ];
 
 function EventCard({ event, open, onVerdict }: { event: HeadEvent; open: boolean; onVerdict: (verdict: HeadVerdict | null) => void }) {
-  const empty = event.pieces.length === 0;
-  const title = `${HEAD_LABEL[event.head]} looked after reply ${event.replyNo}`;
+  const empty = event.pieces.length === 0 && !event.made;
+  const exposed = event.pieces[0]?.what === "exposed";
+  const title = exposed ? `A secret came out after reply ${event.replyNo}` : `${HEAD_LABEL[event.head]} looked after reply ${event.replyNo}`;
   return (
     <Fold className="head-event" data-head={event.head} data-state={event.state} startsOpen={open}>
       <summary>
@@ -94,13 +88,19 @@ function EventCard({ event, open, onVerdict }: { event: HeadEvent; open: boolean
       ) : (
         <>
           {event.luck && <p className="fine">The luck fell {event.luck === "good" ? "well" : "badly"} this time.</p>}
-          <h4>What it was handed</h4>
-          <ol className="head-pieces">
-            {event.pieces.map((p) => (
-              <li key={p.key}>{p.text}</li>
-            ))}
-          </ol>
-          <h4>What it made of them</h4>
+          {event.made ? (
+            <p className="fine">It had nothing to work from, so it made these up.</p>
+          ) : (
+            <>
+              <h4>{exposed ? "What came out" : "What it was handed"}</h4>
+              <ol className="head-pieces">
+                {event.pieces.map((p) => (
+                  <li key={p.key}>{p.text}</li>
+                ))}
+              </ol>
+              <h4>{exposed ? "What was decided beforehand" : "What it made of them"}</h4>
+            </>
+          )}
           {event.ideas.length === 0 ? (
             <p className="fine">Its answer could not be read, so nothing came of it.</p>
           ) : (
@@ -108,18 +108,24 @@ function EventCard({ event, open, onVerdict }: { event: HeadEvent; open: boolean
               {event.ideas.map((idea, i) => (
                 <li key={i} data-fate={idea.fate}>
                   {idea.text && <p>{idea.text}</p>}
+                  {exposed ? (
+                    <p className="fine">
+                      <strong>{idea.fate === "chosen" ? "This is what happens" : idea.fate === "unfit" ? "The story had made it impossible" : "Not needed"}</strong>
+                    </p>
+                  ) : (
                   <p className="fine">
                     {idea.piece > 0 ? `From piece ${idea.piece}. ` : ""}
                     {idea.text ? `Its kind: ${BEAT_LABEL[idea.beat]}. Likely ${idea.likely} of 5. ` : ""}
                     <strong>{fateLabel(idea)}</strong>
                   </p>
+                  )}
                 </li>
               ))}
             </ul>
           )}
           {event.draw && (
             <p className="fine">
-              The draw had {event.draw.lots} lots, {event.draw.blank} of them for nothing at all. Lot {event.draw.rolled} came up.
+              The draw had {plural(event.draw.lots, "lot", "lots")}{event.draw.blank > 0 && `, ${event.draw.blank} of them for nothing at all`}. Lot {event.draw.rolled} came up.
             </p>
           )}
           {event.note && (
@@ -128,6 +134,7 @@ function EventCard({ event, open, onVerdict }: { event: HeadEvent; open: boolean
               <p className="head-note">{event.note}</p>
             </>
           )}
+          {event.redone && <p className="fine">The first telling left it out, so that reply was written again. Both versions are kept with it.</p>}
           {event.quote && (
             <p className="fine">
               The story showed it: <q>{event.quote}</q>
@@ -163,42 +170,51 @@ function EventCard({ event, open, onVerdict }: { event: HeadEvent; open: boolean
   );
 }
 
-function Tension({ heads, onFix }: { heads: HeadsNow; onFix: (turnId: number, score: number | null) => void }) {
+function Marks({ marks, name, onFix }: { marks: (GoingMark & { quote?: string })[]; name: string; onFix: (turnId: number, score: number | null) => void }) {
+  return (
+    <div className="tension-marks">
+      {marks.map((m) => (
+        <select
+          key={m.turnId}
+          className={cx("tension-mark", m.byHand && "tension-mark-fixed")}
+          aria-label={`${name} of reply ${m.replyNo}`}
+          title={m.quote ? `Reply ${m.replyNo}: “${m.quote}”` : `Reply ${m.replyNo}`}
+          value={m.score === null ? "" : m.byHand ? String(m.score) : "read"}
+          onChange={(e) => onFix(m.turnId, e.target.value === "read" || e.target.value === "" ? null : Number(e.target.value))}
+        >
+          {m.read === null ? <option value="">No score</option> : <option value="read">{m.read}</option>}
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+            <option key={n} value={n}>
+              {n} (set by you)
+            </option>
+          ))}
+        </select>
+      ))}
+    </div>
+  );
+}
+
+function Scores({ heads, onFix }: { heads: HeadsNow; onFix: (turnId: number, of: "tension" | "going", score: number | null) => void }) {
   const newest = heads.tension.at(-1);
   return (
     <div className="head-tension">
       <p>
-        <strong>Tension {heads.average === null ? "not scored yet" : heads.average.toFixed(1)}</strong>
-        {heads.average !== null && <span className="muted"> average of the last three replies, from 1 to 10</span>}
+        <strong>Tension {heads.chaos.score ?? "not scored yet"}</strong>
+        <span className="muted"> of 10. Chaos goes by this.</span>
       </p>
-      {heads.tension.length > 0 && (
-        <div className="tension-marks">
-          {heads.tension.map((m: TensionMark) => (
-            <select
-              key={m.turnId}
-              className={cx("tension-mark", m.byHand && "tension-mark-fixed")}
-              aria-label={`Tension of reply ${m.replyNo}`}
-              title={m.quote ? `Reply ${m.replyNo}: “${m.quote}”` : `Reply ${m.replyNo}`}
-              value={m.score === null ? "" : m.byHand ? String(m.score) : "read"}
-              onChange={(e) => onFix(m.turnId, e.target.value === "read" || e.target.value === "" ? null : Number(e.target.value))}
-            >
-              {m.read === null ? <option value="">No score</option> : <option value="read">{m.read}</option>}
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
-                <option key={n} value={n}>
-                  {n} (set by you)
-                </option>
-              ))}
-            </select>
-          ))}
-        </div>
-      )}
+      {heads.tension.length > 0 && <Marks marks={heads.tension} name="Tension" onFix={(turnId, score) => onFix(turnId, "tension", score)} />}
       {newest?.quote && (
         <p className="fine">
           The newest score rests on: <q>{newest.quote}</q>
           {newest.beat && newest.beat !== "quiet" ? ` What happened: ${BEAT_LABEL[newest.beat]}.` : ""}
         </p>
       )}
-      {heads.tension.length > 0 && <p className="fine">A score is the note-taker's reading. Choose another number to correct one.</p>}
+      <p>
+        <strong>Going well {heads.evil.score ?? "not scored yet"}</strong>
+        <span className="muted"> of 10 for your character. Evil goes by this.</span>
+      </p>
+      {heads.going.length > 0 && <Marks marks={heads.going} name="Going well" onFix={(turnId, score) => onFix(turnId, "going", score)} />}
+      {heads.tension.length > 0 && <p className="fine">Each score is the note-taker's reading, and it is not told what they are for. Choose another number to correct one.</p>}
     </div>
   );
 }
@@ -230,30 +246,36 @@ function Earned({ earned, onAnswer }: { earned: EarnedKnife[]; onAnswer: (id: nu
 
 function Tune({ tuning, onChange }: { tuning: HeadsTuning; onChange: (change: Partial<HeadsTuning>) => void }) {
   const [draft, setDraft] = useState(tuning);
-  const keys = Object.keys(TUNING_LIMITS) as (keyof typeof TUNING_LIMITS)[];
+  const all = Object.keys(TUNING_LIMITS) as (keyof typeof TUNING_LIMITS)[];
+  const slider = (key: (typeof all)[number]) => {
+    const limit = TUNING_LIMITS[key];
+    return (
+      <label key={key} className="head-slider">
+        <span>
+          {limit.label} <strong>{draft[key]}</strong> {limit.unit}
+        </span>
+        <input
+          type="range"
+          min={limit.min}
+          max={limit.max}
+          value={draft[key]}
+          onChange={(e) => setDraft({ ...draft, [key]: Number(e.target.value) })}
+          onPointerUp={() => draft[key] !== tuning[key] && onChange({ [key]: draft[key] })}
+          onKeyUp={() => draft[key] !== tuning[key] && onChange({ [key]: draft[key] })}
+          onBlur={() => draft[key] !== tuning[key] && onChange({ [key]: draft[key] })}
+        />
+      </label>
+    );
+  };
   return (
     <details className="head-tune">
       <summary>Tune the heads</summary>
-      {keys.map((key) => {
-        const limit = TUNING_LIMITS[key];
-        return (
-          <label key={key} className="head-slider">
-            <span>
-              {limit.label} <strong>{draft[key]}</strong> {limit.unit}
-            </span>
-            <input
-              type="range"
-              min={limit.min}
-              max={limit.max}
-              value={draft[key]}
-              onChange={(e) => setDraft({ ...draft, [key]: Number(e.target.value) })}
-              onPointerUp={() => draft[key] !== tuning[key] && onChange({ [key]: draft[key] })}
-              onKeyUp={() => draft[key] !== tuning[key] && onChange({ [key]: draft[key] })}
-              onBlur={() => draft[key] !== tuning[key] && onChange({ [key]: draft[key] })}
-            />
-          </label>
-        );
-      })}
+      {(["evil", "chaos"] as const).map((head) => (
+        <div key={head} role="group" aria-label={HEAD_LABEL[head]}>
+          <h4>{HEAD_LABEL[head]}</h4>
+          {all.filter((key) => TUNING_LIMITS[key].head === head).map(slider)}
+        </div>
+      ))}
       <p className="fine">These are starting points. A change counts from the story as it stands, for every story on this PC.</p>
     </details>
   );
@@ -329,30 +351,27 @@ export function HeadsPanel({
         </div>
       ) : (
         <>
-          <Tension heads={heads} onFix={(turnId, score) => void act(() => api.fixTension(worldId, storyId, turnId, score))} />
+          <Scores heads={heads} onFix={(turnId, of, score) => void act(() => api.fixScore(worldId, storyId, turnId, of, score))} />
 
-          <div className="head-row" data-head="evil" data-state={heads.evil.state}>
-            <div className="head-name">
-              <strong>Evil</strong>
-              {heads.evil.enabled && (
-                <span className="muted">
-                  {heads.evil.points} of {heads.tuning.evilAt} points
-                </span>
-              )}
-            </div>
-            {heads.evil.enabled && (
-              <progress className="head-meter" max={heads.tuning.evilAt} value={heads.evil.points} aria-label="Evil's points" />
-            )}
-            <p className="fine">{evilLine(heads)}</p>
-          </div>
-
-          <div className="head-row" data-head="chaos" data-state={heads.chaos.state}>
-            <div className="head-name">
-              <strong>Chaos</strong>
-              {heads.chaos.enabled && <span className="muted">{heads.tuning.chaosChance} in 100 after each reply</span>}
-            </div>
-            <p className="fine">{chaosLine(heads)}</p>
-          </div>
+          {(["evil", "chaos"] as const).map((head) => {
+            const wait = head === "evil" ? heads.tuning.evilWait : heads.tuning.chaosWait;
+            return (
+              <div key={head} className="head-row" data-head={head} data-state={heads[head].state}>
+                <div className="head-name">
+                  <strong>{HEAD_LABEL[head]}</strong>
+                  {heads[head].enabled && (
+                    <span className="muted">
+                      {wait === 0 ? "Acts at once" : `${heads[head].held} of ${plural(wait, "reply", "replies")} counted`}
+                    </span>
+                  )}
+                </div>
+                {heads[head].enabled && <progress className="head-meter" max={Math.max(1, wait)} value={heads[head].held} aria-label={`${HEAD_LABEL[head]}'s count`} />}
+                <p className="fine">
+                  {countLine(heads, head)} {head === "evil" && heads.evil.enabled && heads.evil.state !== "resting" && diceLine(heads)}
+                </p>
+              </div>
+            );
+          })}
 
           {heads.working && (
             <p className="fine head-working" role="status">
@@ -373,7 +392,7 @@ export function HeadsPanel({
 
           {heads.material.low && (
             <Notice kind="info">
-              The heads are running low on things to work from, so they will mostly stay quiet. Evil has {plural(heads.material.evil.fresh, "piece", "pieces")} it has not used, and Chaos has{" "}
+              The heads are running low on things to work from. A head with nothing left makes something up, and what it makes up is more alike from one time to the next. Evil has {plural(heads.material.evil.fresh, "piece", "pieces")} it has not used, and Chaos has{" "}
               {plural(heads.material.chaos.fresh, "chance card", "chance cards")}. <a href={href.world(worldId, "material")}>Write more under Knives and chance</a>, on the world's own pages.
             </Notice>
           )}

@@ -15,7 +15,7 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { UpdateView } from "../shared/update.ts";
+import { BRANCHES_IN_USE, type UpdateView } from "../shared/update.ts";
 import { UserError } from "./errors.ts";
 
 export interface GitAnswer {
@@ -212,6 +212,28 @@ export class Updater {
       throw new UserError(`Cerberus could not look for a newer version. Is this PC on the internet? Git said: ${lastWord(answer) || "nothing"}`, 502);
     }
     this.looked = this.now().toISOString();
+  }
+
+  /**
+   * This copy beside the official one: which files differ from where the two
+   * last agreed, whether changed by hand or by commits of this PC's own. Only
+   * names, and it asks nobody outside this PC. Null when it can't be told.
+   */
+  async against(): Promise<{ branch: string; commit: string; when: string; files: string[] } | null> {
+    if (!this.isGitFolder()) return null;
+    const last = await this.git(["log", "-1", "--format=%h%x00%cI"]);
+    if (last.code !== 0) return null;
+    const [commit = "", when = ""] = last.out.trim().split("\0");
+    const branch = await this.branchNow();
+    const list = await this.branchList();
+    // The main version is the official one. A copy fetched from somewhere that has no such branch is held against its own.
+    const official = [BRANCHES_IN_USE[0]!.name, branch].find((name) => list.get(name)?.remote);
+    if (!official) return null;
+    const met = await this.git(["merge-base", "HEAD", `refs/remotes/origin/${official}`]);
+    if (met.code !== 0) return null;
+    const changed = await this.git(["diff", "--name-only", met.out.trim()]);
+    if (changed.code !== 0) return null;
+    return { branch, commit, when, files: changed.out.split("\n").map((l) => l.trim()).filter(Boolean) };
   }
 
   private async refuseIfChanged(doing: "update" | "switch"): Promise<void> {
