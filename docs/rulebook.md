@@ -14253,7 +14253,7 @@ one of these.
 
 A stat block’s Actions are not all attack rolls: a dragon breathes, a spider throws a web, a lion
 roars, a snake closes its coils. The app read the attacks and left the rest on the screen for the
-player. Now it reads these as well, and plays them: 118 of the 134 the book has.
+player. Now it reads these as well, and plays them: 119 of the 134 the book has.
 
 - **Read off the words.** The book prints each the same way: “Dexterity Saving Throw: DC 12, each
   creature in a 15-foot Cone. Failure: 17 (5d6) Fire damage. Success: Half damage.” The sheet keeps
@@ -14287,8 +14287,8 @@ player. Now it reads these as well, and plays them: 118 of the 134 the book has.
   narrator, “I cut Sarah free” does the same, and the people the app plays do it by themselves.
 
 Not done: what swallows somebody or takes them inside itself (a Gelatinous Cube, a Kraken, a Water
-Elemental), a Harpy’s song, a Ghost’s possession, a Bulette’s leap, a wound that goes on bleeding,
-and a Rust Monster’s antennae; a spell or a shot aimed at a web; Bonus Actions and Reactions that
+Elemental), a Harpy’s song, a Ghost’s possession, a Bulette’s leap and a wound that goes on
+bleeding; a spell or a shot aimed at a web; Bonus Actions and Reactions that
 are no attack. A fight does not stop for a Reaction to a breath as it does for one to a blow: it is
 there to be pressed until their own turn begins.
 
@@ -14297,4 +14297,51 @@ Code: `src/shared/rulebook-acts.ts` (reading), `src/server/rulebook/acts.ts` (do
 `web`, `unmoved` and `either` in `src/shared/rulebook-lasting.ts`, `uses` in
 `src/shared/rulebook-multiattack.ts`, the choosing in `src/server/rulebook/think.ts`. Tests:
 `tests/unit/rulebook-acts.test.ts`, `tests/e2e/13-rulebook-acts.spec.ts`. With the stand-in only: no
+real AI has told a fight with one of these.
+
+## R226. Armor and weapons eaten away, and mended
+
+A Gray Ooze, a Black Pudding and a Rust Monster do their worst to what somebody wears and wields. The
+app dealt the damage and left the rest on the screen for the player. Now it keeps it.
+
+- **Armor.** “Nonmagical armor worn by the target takes a −1 penalty to the AC it offers. The armor
+  is destroyed if the penalty reduces its AC to 10.” So Chain Mail gives out at the sixth blow and
+  Leather Armor at the first, and whoever wore it has the Armor Class they would have without it.
+  Only armor the sheet says they wear counts: an Armor Class typed in with no armor named is left
+  alone.
+- **Weapons.** “Any nonmagical weapon takes a cumulative −1 penalty to attack rolls immediately after
+  dealing damage to the ooze and coming into contact with it. The weapon is destroyed if the penalty
+  reaches −5.” A blow that does it no harm costs the blade nothing. A weapon that is magic, or that a
+  *Magic Weapon* is on, is safe.
+- **Ammunition.** “Nonmagical ammunition is destroyed immediately after hitting the ooze and dealing
+  any damage.” It is not among what is found again after the fight; what missed is.
+- **By hand.** “A creature that hits the pudding with a melee attack roll takes 4 (1d8) Acid damage.”
+  The app rolls it as soon as the blow is done, for a weapon, for fists and for a spell’s melee attack.
+- **A Rust Monster’s Antennae.** The saving throw is made by whoever has the thing, and the thing is
+  the worse for it where they fail. They are at one thing of metal: whoever plays the monster says
+  which, and the app has it go for the armor first (pick 1465). What is of metal is the same list as
+  for *Heat Metal* (R167), since the book names no weapon’s material. “The rust monster makes one
+  Bite attack and uses Antennae twice”, and it does.
+- **Gone.** What is destroyed leaves the list of what they carry, where it was on it. Another of its
+  kind among their things is the one they wield from then on, and it is whole; another suit is put on
+  once the fight is over, since the lightest takes a minute (pick 1466).
+- ***Mending*.** “The penalty can be removed by casting the *Mending* spell on the armor.” Cast on
+  somebody it makes one thing whole: their armor first, and otherwise the weapon that is the worst off
+  (pick 1467). It takes a minute, so never in a fight; no rest does it, and what is destroyed cannot
+  be mended. The spell’s page names what is eaten away now. Cast on nobody it mends something else,
+  which is for the story to tell.
+
+It is a story’s own: the sheet on somebody’s page is not changed, another story of the same world has
+the armor whole, and Undo gives it back. In a Beast’s form none of it counts. What was destroyed is
+gone from what they carry in every story, as an arrow is (R81).
+
+Not done: a shield, which adds 2 and has no Armor Class of its own to fall to 10 (pick 1468); an
+opponent’s own armor, which a stat block does not name; a Rust Monster’s Reflexive Antennae, which is
+a Reaction; its Destroy Metal and an ooze’s way through a door, which are for the story; and a party
+member the app plays casting *Mending* by themselves.
+
+Code: `src/shared/rulebook-eaten.ts`, `holdsOut` and `eatenTo` in `src/shared/rulebook-armor.ts`, the
+Given ids `eaten` and `stung` in `src/shared/rulebook-lasting.ts`, `AttackRoll.shotGone`, `eats` in
+`src/server/rulebook/goods.ts`, `hasAnother` in `src/server/rulebook/shape.ts`. Tests:
+`tests/unit/rulebook-eaten.test.ts`, `tests/e2e/13-rulebook-eaten.spec.ts`. With the stand-in only: no
 real AI has told a fight with one of these.
