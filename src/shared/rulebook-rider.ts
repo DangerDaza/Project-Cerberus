@@ -36,8 +36,26 @@ export type RiderDoes =
   | { does: "more" | "instead"; if: RiderIf; dice: DamagePart }
   /** A run at somebody: more damage, the ground, or both. `then`: the other attack it may make at once, which stays with whoever plays. */
   | { does: "charge"; feet: number; size: CreatureSize; dice?: DamagePart; then?: string }
-  /** Conditions on whoever is hit, behind a saving throw or not. `spares`: an Undead is left alone, or an elf as well. */
-  | { does: "leaves"; what: GivenCondition[]; until: Until; save?: { ability: Ability; dc: number }; spares?: ("Undead" | "elf")[] }
+  /**
+   * Conditions on whoever is hit, behind a saving throw or not. `spares`: an Undead is left alone, or an elf as well.
+   * `again`: they make the saving throw again as their next turn ends, and a failed one brings that in its place for so
+   * many minutes. `deep`: a saving throw failed by so much leaves the same for a minute, and another with it that any
+   * damage ends.
+   */
+  | { does: "leaves"; what: GivenCondition[]; until: Until; save?: { ability: Ability; dc: number }; spares?: ("Undead" | "elf")[]; again?: { what: GivenCondition; minutes: number }; deep?: { by: number; what: GivenCondition } }
+  /** For as long as the poisoning the same hit gave, they regain no Hit Points. */
+  | { does: "festers" }
+  /** They are on fire. */
+  | { does: "burns" }
+  /** Their Hit Point maximum is lower by the damage they took, or by what they took of one type. */
+  | { does: "drains"; kind?: string }
+  /** Their score of an ability is lower by these dice, and they die where that leaves nothing of it. */
+  | { does: "weakens"; ability: Ability; dice: { count: number; sides: number } }
+  /** What becomes of whoever it reduces to 0 Hit Points: dead, or Stable and poisoned for so many minutes, with another condition for as long. */
+  | { does: "fells"; at0: "dies" }
+  | { does: "fells"; at0: "stable"; what: GivenCondition; minutes: number }
+  /** Getting out of the grip the same hit took is harder. */
+  | { does: "tight" }
   /** The next attack roll against them has Advantage; they are slower; their own next attack roll has Disadvantage; they can take no Reaction. */
   | { does: "opens" }
   | { does: "slows"; feet: number }
@@ -47,7 +65,10 @@ export type RiderDoes =
   | { does: "follows" }
   /** Driven straight away from the attacker, or drawn straight toward them. */
   | { does: "push" | "pull"; feet: number; size: CreatureSize; prone?: true }
-  /** Nothing to do: what is thrown is in the thrower's hand again, as the app has it anyway. */
+  /**
+   * Nothing to do: what is thrown is in the thrower's hand again, as the app has it anyway; or the words are about a
+   * thing that lies there, and an attack in the app is always at somebody.
+   */
   | { does: "returns" };
 
 /** One part of a rider: its own words, and what the app does for them. */
@@ -66,6 +87,7 @@ const dice = (m: readonly (string | undefined)[], at: number): DamagePart | null
 const sizeOf = (word: string | undefined): CreatureSize | undefined => CREATURE_SIZES.find((s) => s === word?.toLowerCase());
 /** "until the start of its next turn" is whoever was hit's own; "the centipede's" is the attacker's. */
 const untilOf = (edge: string | undefined, whose: string | undefined): Until => (whose === "its" ? (edge === "start" ? "their-start" : "their-end") : edge === "start" ? "start" : "end");
+const abilityOf = (word: string | undefined): Ability | undefined => (Object.keys(ABILITY_NAME) as Ability[]).find((a) => ABILITY_NAME[a] === word);
 const conditionsOf = (words: string): GivenCondition[] | null => {
   const all = words.split(" and ").map((w) => GIVEN_CONDITIONS.find((c) => c === w.toLowerCase()));
   return all.every((c): c is GivenCondition => c !== undefined) ? all : null;
@@ -111,12 +133,53 @@ const SHAPES: readonly { says: RegExp; reads: (m: RegExpExecArray) => RiderDoes 
     says: new RegExp(String.raw`If the target is (a creature|a creature that isn[\u2019']t an Undead or elf|a non-Undead creature), it is subjected to the following effect\. (\w+) Saving Throw: DC (\d+)\. Failure: The target has the (\w+) condition until the (start|end) of ${WHOSE} next turn\.(?! (?:Failure|Success|While))`),
     reads: (m) => {
       const what = conditionsOf(m[4]!);
-      const ability = (Object.keys(ABILITY_NAME) as Ability[]).find((a) => ABILITY_NAME[a] === m[2]);
+      const ability = abilityOf(m[2]);
       if (!what || !ability) return null;
       const spares: ("Undead" | "elf")[] = [...(m[1]!.includes("Undead") ? (["Undead"] as const) : []), ...(m[1]!.includes("elf") ? (["elf"] as const) : [])];
       return { does: "leaves", what, until: untilOf(m[5], m[6]), save: { ability, dc: Number(m[3]) }, ...(spares.length > 0 ? { spares } : {}) };
     },
   },
+  {
+    // A Cockatrice's Petrifying Bite.
+    says: /If the target is a creature, it is subjected to the following effect\. (\w+) Saving Throw: DC (\d+)\. First Failure: The target has the (\w+) condition\. The target repeats the save at the end of its next turn if it is still \3, ending the effect on itself on a success\. Second Failure: The target has the (\w+) condition, instead of the \3 condition, for (\d+) hours?\./,
+    reads: (m) => {
+      const [first, then] = [conditionsOf(m[3]!), conditionsOf(m[4]!)];
+      const ability = abilityOf(m[1]);
+      return first && then && ability ? { does: "leaves", what: first, until: "their-end", save: { ability, dc: Number(m[2]) }, again: { what: then[0]!, minutes: Number(m[5]) * 60 } } : null;
+    },
+  },
+  {
+    // A Homunculus's Bite.
+    says: new RegExp(String.raw`And the target is subjected to the following effect\. (\w+) Saving Throw: DC (\d+)\. Failure: The target has the (\w+) condition until the (start|end) of ${WHOSE} next turn\. Failure by (\d+) or More: The target has the \3 condition for 1 minute\. While \3, the target has the (\w+) condition, which ends early if the target takes any damage\.`),
+    reads: (m) => {
+      const [what, more] = [conditionsOf(m[3]!), conditionsOf(m[7]!)];
+      const ability = abilityOf(m[1]);
+      return what && more && ability ? { does: "leaves", what, until: untilOf(m[4], m[5]), save: { ability, dc: Number(m[2]) }, deep: { by: Number(m[6]), what: more[0]! } } : null;
+    },
+  },
+  { says: /(?:Until this poison ends|While Poisoned), the target can[\u2019']t regain Hit Points\./, reads: () => ({ does: "festers" }) },
+  { says: /If the target is a creature or a flammable object(?: that isn[\u2019']t being worn or carried)?, it starts burning\./, reads: () => ({ does: "burns" }) },
+  { says: /If the target is a flammable object that isn[\u2019']t being worn or carried, it starts burning\./, reads: () => ({ does: "returns" }) },
+  {
+    says: /(?:If the target is a creature, its|And the target[\u2019']s) Hit Point maximum decreases by an amount equal to the (?:(\w+) )?damage taken\./,
+    reads: (m) => ({ does: "drains", ...(m[1] ? { kind: m[1] } : {}) }),
+  },
+  {
+    says: /And the target[\u2019']s (\w+) score decreases by (\d+)d(\d+)\. The target dies if this reduces that score to 0\./,
+    reads: (m) => {
+      const ability = abilityOf(m[1]);
+      return ability ? { does: "weakens", ability, dice: { count: Number(m[2]), sides: Number(m[3]) } } : null;
+    },
+  },
+  { says: /(?:The target dies if it is reduced to 0 Hit Points by this attack|A creature dies and turns to dust if reduced to 0 Hit Points by this attack)\./, reads: () => ({ does: "fells", at0: "dies" }) },
+  {
+    says: /If (?:this damage reduces the target to 0 Hit Points|the target is reduced to 0 Hit Points by this attack), the target becomes Stable,? (?:and it|but) has the Poisoned condition for (\d+) hours?\. While (?:Poisoned|it has the Poisoned condition), the target (?:also )?has the (\w+) condition\./,
+    reads: (m) => {
+      const what = conditionsOf(m[2]!);
+      return what && { does: "fells", at0: "stable", what: what[0]!, minutes: Number(m[1]) * 60 };
+    },
+  },
+  { says: /Ability checks made to escape this grapple have Disadvantage\./, reads: () => ({ does: "tight" }) },
   { says: new RegExp(String.raw`And the next attack roll made against the target before the start of ${WHOSE} next turn has Advantage\.`), reads: () => ({ does: "opens" }) },
   { says: /(?:If the target is a creature, its|And the target[\u2019']s) Speed decreases by (\d+) feet until the end of its next turn\./, reads: (m) => ({ does: "slows", feet: Number(m[1]) }) },
   {
@@ -229,10 +292,13 @@ const PLAIN: Readonly<Record<GivenCondition, (who: string, by: string) => string
   stunned: (who) => `${who} is stunned and cannot act`,
   unconscious: (who) => `${who} is unconscious`,
 };
-/** What a hit leaves on somebody, in plain words, and until when. */
-export const leavesSays = (what: readonly GivenCondition[], until: Until, who: string, by: string): string => `${what.map((w, i) => (i === 0 ? PLAIN[w](who, by) : PLAIN[w]("", by).trim().replace(/^cannot/, "or"))).join(" ")} ${untilSays(until, who, by)}.`;
+/** What a hit leaves on somebody, in plain words: "Sam is sick with poison". */
+export const stateSays = (what: readonly GivenCondition[], who: string, by: string): string => what.map((w, i) => (i === 0 ? PLAIN[w](who, by) : PLAIN[w]("", by).trim().replace(/^cannot/, "or"))).join(" ");
+/** The same, and until when. */
+export const leavesSays = (what: readonly GivenCondition[], until: Until, who: string, by: string): string => `${stateSays(what, who, by)} ${untilSays(until, who, by)}.`;
 const untilSays = (until: Until, who: string, by: string): string => {
   if (until === "start" || until === "end") return `until ${by}'s next turn ${until === "start" ? "begins" : "ends"}`;
+  if (until === "minute") return "for a minute";
   if (until === "their-start" || until === "their-end") return `until ${who}'s own next turn ${until === "their-start" ? "begins" : "ends"}`;
   return "";
 };

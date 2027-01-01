@@ -78,6 +78,30 @@ export function withStrength(sheet: Pick<Sheet, "scores" | "character">, attack:
   return strengthKnown(sheet, attack) ?? how === "melee";
 }
 
+/**
+ * A sheet while some of its scores are lower than it has them, until a Long Rest (docs/rulebook.md R219). Checks and
+ * saving throws go by the scores themselves; an attack made with Strength keeps its numbers on the sheet, so what the
+ * lower score takes off them is taken off here. monsters-a-z/shadow: "the target's Strength score decreases by 1d4."
+ */
+export function weakened(sheet: Sheet, lower: Readonly<Record<string, number>>): Sheet {
+  const by = lower.str ?? 0;
+  if (by <= 0) return sheet;
+  const scores = { ...sheet.scores, str: Math.max(0, sheet.scores.str - by) };
+  const [was, now, dex] = [abilityModifier(sheet.scores.str), abilityModifier(scores.str), abilityModifier(sheet.scores.dex)];
+  if (was === now || !sheet.attacks) return { ...sheet, scores };
+  const attacks = sheet.attacks.map((a) => {
+    const first = a.damage[0]?.plus;
+    // An attack by a name the book has for no weapon, a Bite or a Claw: what its damage adds says which of the two it is made with.
+    if (!(strengthKnown(sheet, a) ?? (a.reach !== "ranged" && (first === was || first !== dex)))) return a;
+    // What can be made with Dexterity as well is, once that is the better of the two.
+    const less = strengthKnown({ ...sheet, scores }, a) === false ? was - dex : was - now;
+    if (less === 0) return a;
+    // The blow of a second weapon has no modifier on its damage, and so has none to lose.
+    return { ...a, bonus: a.bonus - less, damage: a.damage.map((d, i) => (i > 0 || (d.plus === 0 && was !== 0) ? d : { ...d, plus: d.count === 0 ? Math.max(0, d.plus - less) : d.plus - less })) };
+  });
+  return { ...sheet, scores, attacks };
+}
+
 // ---- feats -----------------------------------------------------------------------------------
 
 /**

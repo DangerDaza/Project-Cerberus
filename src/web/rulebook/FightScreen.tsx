@@ -4,6 +4,7 @@
 // the app, one after another, slowly enough to follow. The server rolls and
 // keeps everything; this only asks and shows.
 
+import { DOUSE, douseDoes, onFire } from "../../shared/rulebook-fire.ts";
 import { COMPULSION, DRIVES, EYEBITE, sizeNow, sleepOf } from "../../shared/rulebook-mind.ts";
 import { gapOf, heightOf, HIGHEST, LIFT_FEET, liftedAlready, liftedBy, wingsOf, withWings } from "../../shared/rulebook-aloft.ts";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -605,6 +606,9 @@ export function FightScreen({
   const [biddings, setBiddings] = useState<Record<number, string>>({});
   const compelled = lasting.filter((g) => g.what === "charmed" && g.source === COMPULSION && g.by === fight.turn);
   const sleepers = fight.fighters.filter((f) => f.personId !== fight.turn && f.side === now?.side && sleepOf(lasting, f.personId) !== undefined);
+  // Who is on fire: the one whose turn it is, and whoever of their side they could go to (docs/rulebook.md R219).
+  const ablaze = fight.fighters.filter((f) => (f.personId === fight.turn || f.side === now?.side) && onFire(lasting, f.personId)).sort((a, b) => Number(b.personId === fight.turn) - Number(a.personId === fight.turn));
+  const putOut = (targetId: number): void => void byPlayer(() => actions.grab({ personId: fight.turn, targetId, does: "douse" }));
   const tellRuled = (targetId: number, told: string): void => {
     const at = told.startsWith("at/") ? Number(told.slice(3)) : undefined;
     void byPlayer(() => actions.grab({ personId: fight.turn, targetId, does: "order", word: at === undefined ? told : "fight", ...(at === undefined ? {} : { at }) }));
@@ -1300,6 +1304,11 @@ export function FightScreen({
         {sleepers.map((x) => (
           <Button key={`wake/${x.personId}`} disabled={held || left.actions <= 0} title="Their action, from within 5 feet" onClick={() => wake(x.personId)} data-grab="wake">
             Shake {x.name} awake
+          </Button>
+        ))}
+        {ablaze.map((x) => (
+          <Button key={`douse/${x.personId}`} disabled={held || left.actions <= 0} title={douseDoes(x.personId === fight.turn)} onClick={() => putOut(x.personId)} data-grab="douse">
+            {x.personId === fight.turn ? DOUSE : `Put out the fire on ${x.name}`}
           </Button>
         ))}
         {airs.map(({ id, wings }) => {

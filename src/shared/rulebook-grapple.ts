@@ -39,11 +39,12 @@ export interface GrabRequest {
    * "height": they rise or come down to `feet`, or have whoever they levitate do so (src/shared/rulebook-aloft.ts).
    * "order": a word to somebody they rule, or the way everybody their Compulsion has is to go. "wake": they shake somebody
    * out of a spell's sleep (src/shared/rulebook-mind.ts). Neither rolls anything.
+   * "douse": they put out the fire on themselves, or on somebody beside them (src/shared/rulebook-fire.ts), which rolls nothing.
    * "hide": the Hide action (src/shared/rulebook-hide.ts): a Dexterity (Stealth) check, done to nobody.
    * "search": the Search action (src/shared/rulebook-search.ts): a Wisdom (Perception) check for every enemy who is hidden.
    * "ready": the Ready action (src/shared/rulebook-ready.ts), which rolls nothing until what it waits for happens.
    */
-  does: Grab | "break" | "leave" | "help" | "hide" | "search" | "ready" | "height" | "order" | "wake";
+  does: Grab | "break" | "leave" | "help" | "hide" | "search" | "ready" | "height" | "order" | "wake" | "douse";
   /** For "ready": what they wait for, the one enemy it is about (left out: any), and what they do then: an attack of theirs, or a spell. */
   on?: ReadyOn;
   of?: number;

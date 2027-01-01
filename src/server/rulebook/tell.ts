@@ -25,6 +25,7 @@ import { ownDrags } from "../../shared/rulebook-subplay.ts";
 import { grab, sizedSheet } from "./grapple.ts";
 import { dragCost, handsWhy, heldBy, holding } from "../../shared/rulebook-grapple.ts";
 import { droppedFor } from "../../shared/rulebook-heat-metal.ts";
+import { onFire } from "../../shared/rulebook-fire.ts";
 import { SPEED_ZERO, lastingSprint } from "../../shared/rulebook-lasting.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
 import { castSpell } from "./cast.ts";
@@ -79,6 +80,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
       held: heldBy(lasting, f.personId).flatMap((g) => state.fighters.find((x) => x.personId === g.by)?.name ?? []),
       holds: holding(lasting, f.personId).map((g) => g.who),
       hidden: stance.hidden.has(f.personId),
+      burning: onFire(lasting, f.personId),
       ready: waits.get(f.personId) ? readyFor(waits.get(f.personId)!) : "",
       // The berries of Goodberry they hold are told with what they carry: the narrator needs no other word for them.
       carries: [goods && !noGoods(goods) ? goodsWords(goods) : "", mine && berriesHeld(lasting, f.personId) > 0 ? berriesCarried(berriesHeld(lasting, f.personId)) : ""].filter(Boolean).join(", "),

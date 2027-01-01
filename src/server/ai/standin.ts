@@ -789,6 +789,8 @@ export function standinTell(req: AiRequest): string {
   } else if (said.includes("potion") && named) answer.does = [{ do: "potion", who: named, from: own, with: "Potion of Healing" }];
   else if (/\bberr(?:y|ies)\b/.test(said)) answer.does = [{ do: "berry", who: named || turn }];
   else if (/grab|shove down|break free|let go/.test(said) && named) answer.does = [{ do: /grab|shove down|break free|let go/.exec(said)![0], who: turn, target: named }];
+  // A fire put out: the one named, and whoever's turn it is when nobody is.
+  else if (said.includes("put out the fire")) answer.does = [{ do: "put out", who: turn, target: named || turn }];
   else if (/\bready\b/.test(said)) {
     const has = [...(new RegExp(`^${turn}[^\\n]*(?:\\n(?!\\n)[^\\n]+)*`, "m").exec(text)?.[0] ?? "").matchAll(/^(?:Attacks|Spells): (.+)\.$/gm)].flatMap((m) => (m[1] ?? "").split(", "));
     answer.does = [{ do: "ready", who: turn, with: has.find((x) => said.includes(x.toLowerCase())) ?? has[0] ?? "", when: /\battacks\b/.test(said) ? "attacks" : /\bmoves\b/.test(said) ? "moves" : /\bcasts\b/.test(said) ? "casts" : "near", target: foe }];

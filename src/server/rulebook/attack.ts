@@ -50,7 +50,8 @@ import { hindersOf } from "../../shared/rulebook-armor.ts";
 import { askedOf, lessenedBy, type Drawn, type HitAnswer } from "../../shared/rulebook-answers.ts";
 import { againWords } from "../../shared/rulebook-inspire.ts";
 import { heldLine, slotsLeft } from "../../shared/rulebook-spells.ts";
-import { leavesSays, partWords, readRider, riderHolds, riderPlayed, riderWhy, type RiderDoes, type RiderScene } from "../../shared/rulebook-rider.ts";
+import { BURNS } from "../../shared/rulebook-fire.ts";
+import { leavesSays, partWords, readRider, riderHolds, riderPlayed, riderWhy, stateSays, type RiderDoes, type RiderScene } from "../../shared/rulebook-rider.ts";
 import { kindOf } from "../../shared/rulebook-kind.ts";
 import { bornOf } from "../../shared/rulebook-played.ts";
 import { GRAPPLE, grabDc, grabWhy, handsWhy, heldBy, holding, riderDone, sizesOver, type RiderDone } from "../../shared/rulebook-grapple.ts";
@@ -63,10 +64,11 @@ import { DIVINE_FAVOR, honedOn, spelledAttack } from "../../shared/rulebook-spel
 import { SWAPS, canSwap, masteryOf, modifierWith, riderOpen, type Mastery, type MasteryDone } from "../../shared/rulebook-mastery.ts";
 import type { Stance } from "../../shared/rulebook-tell.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
-import { GIANT, classKeyOf, classStateOf, retaliates, useSaveLine, type UseRoll } from "../../shared/rulebook-classes.ts";
+import { GIANT, classKeyOf, classStateOf, retaliates, saveTotal, useSaveLine, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { STRIKES, attackCost, attacksWith, barelyWhy, cantripCost, critStep, loadingWhy, missing, lastStriker, reaimed, spellCost, spent as loadSpent, type Spends } from "../../shared/rulebook-turn.ts";
 import { madeWith } from "../../shared/rulebook-on-hit.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, openingNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
+import { mending } from "./mends.ts";
 import { metComing, readiedNow, settleReady } from "./ready.ts";
 import { comesOver, reachInside, walkIn } from "./area.ts";
 import { markTell } from "./fight.ts";
@@ -904,6 +906,15 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   /** What an amount of rolled damage does to them, as the line keeps it. */
   let easeDie: number | undefined;
   const worn = sheetIn(world, storyId, target.id);
+  // What the hit's own words say of whoever it reduces to 0 Hit Points, and what it takes from a score of theirs: the
+  // line of the damage says whether they die of it (docs/rulebook.md R219).
+  const felled = thrown.hit && turn ? parts.flatMap((p) => (p.does?.does === "fells" ? [p.does] : []))[0] : undefined;
+  const sapped = thrown.hit && turn ? parts.flatMap((p) => (p.does?.does === "weakens" ? [p.does] : []))[0] : undefined;
+  const score = sapped ? worn.scores[sapped.ability] : 0;
+  const lower = sapped ? Math.min(score, Array.from({ length: sapped.dice.count }, () => dieOf(attacker.id, sapped.dice.sides)).reduce((a, b) => a + b, 0)) : 0;
+  const perishes = sapped !== undefined && lower >= score;
+  /** What of it they took of one type, for a hit that goes by that (a Clay Golem's Acid). */
+  let tookOf: (kind: string) => number = () => 0;
   const struck = (all: readonly DamageRolled[]): { event: BookEvent; stood: Stood } => {
     const soaked = ownSoaks(classStateOf(worn), hindersOf(worn).heavy !== "", all);
     const rolls = soaked.rolls;
@@ -915,6 +926,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     // A Resistance held on them takes 1d4 off, once a turn (heldon.ts).
     const ease = easeNow(world, storyId, target, rolls, through.taken, easeDie);
     easeDie = ease.die ?? easeDie;
+    tookOf = (kind) => damageTaken(rolls.filter((d) => d.kind === kind), through_.v).taken;
     const dealt = lent ? rolls.reduce((n, d) => n + d.total, 0) : through.dealt;
     const taken = ease.taken;
     const because = [...(soaked.why ? [soaked.why] : []), ...(through_.why ? [through_.why] : []), ...through.because, ...ease.because];
@@ -932,6 +944,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       max,
       fate: fateOf(world, storyId, target.id),
       because,
+      ...(felled ? { at0: felled.at0 } : {}),
+      ...(perishes ? { spent: true as const } : {}),
       ...endureOf(world, storyId, target.id),
       ...(ease.eased > 0 ? { eased: ease.eased } : {}),
     };
@@ -1025,7 +1039,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       const con = abilityModifier(sheetOf(world, attacker.id).scores.con);
       const die = dieOf(attacker.id, hitPointDice.die);
       const amount = hitDieHeals(die, con);
-      const healed: BookEvent = { type: "heal", personId: attacker.id, who: attacker.name, amount, max: ownMax };
+      const healed: BookEvent = mending(world, storyId, attacker, amount, ownMax);
       const healedStood: Stood = { before: own, after: applyEvent(own, healed), max: ownMax };
       const note = `Lifedrinker: a Hit Point Die is spent. 1d${hitPointDice.die}: ${die}${con === 0 ? "" : con > 0 ? ` + ${con}` : ` \u2212 ${Math.abs(con)}`}${amount !== die ? ` = ${amount}` : ""} Hit Points regained. ${hitDice - 1} of ${hitPointDice.count} Hit Point Dice left.`;
       made.because.push(note);
@@ -1118,9 +1132,47 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       gives.push({ what: "helped", personId: me.id, who: me.name, by: me.id, source: onSheet!.name, until: "turn" });
       return `${me.name} has Advantage on their next attack of this turn.`;
     }
+    const base = { personId: them.id, who: them.name, by: me.id, source: onSheet!.name };
+    // What it takes from them it takes from whoever fell by it as well, unless they died (docs/rulebook.md R219).
+    if (stood?.after.state !== "dead") {
+      if (does.does === "drains") {
+        const took = event?.type !== "damage" ? 0 : does.kind ? tookOf(does.kind) : event.taken;
+        if (took <= 0) return "";
+        gives.push({ ...base, what: "hp-max", until: "fight", amount: -took, rest: true });
+        return `Part of ${them.name}'s life goes with the blow: until they finish a Long Rest they can be healed only so far.`;
+      }
+      if (does.does === "weakens" && lower > 0) {
+        gives.push({ ...base, what: "drained", until: "fight", ability: does.ability, amount: -lower, rest: true });
+        return `The strength goes out of ${them.name}: their ${ABILITY_NAME[does.ability]} is ${lower} lower until they finish a Long Rest.`;
+      }
+      if (does.does === "fells" && does.at0 === "stable" && stood && stood.before.hp > 0 && stood.after.state === "stable") {
+        const off = keptOff(world, storyId, them.id, "poisoned", me.id);
+        if (off) return keptOffWhy(them.name, "poisoned", off);
+        gives.push({ ...base, what: "poisoned", until: "fight", minutes: does.minutes });
+        if (!keptOff(world, storyId, them.id, does.what, me.id)) gives.push({ ...base, what: does.what, until: "fight", minutes: does.minutes, upon: "poisoned" });
+        return `The poison works on in ${them.name} for an hour: until it passes ${stateSays([does.what], "they", me.name)}, whoever wakes them.`;
+      }
+    }
     // Nothing more is done to somebody the blow took from their feet.
     if (!stands) return "";
-    const base = { personId: them.id, who: them.name, by: me.id, source: onSheet!.name };
+    if (does.does === "festers") {
+      // "While Poisoned": for as long as the poisoning this same hit gave, and not at all where it gave none.
+      const poison = gives.find((g) => g.what === "poisoned" && g.personId === them.id);
+      if (!poison) return "";
+      gives.push({ ...poison, what: "unhealed", upon: "poisoned" });
+      return `Nothing heals ${them.name} while the poison lasts.`;
+    }
+    if (does.does === "burns") {
+      if (lastingHere.some((g) => g.what === "burning" && g.personId === them.id)) return `${them.name} is still on fire.`;
+      gives.push({ ...base, what: "burning", until: "fight", single: true, starts: { ...BURNS } });
+      return `${them.name} is on fire, and burns as each of their turns begins until it is put out.`;
+    }
+    if (does.does === "tight") {
+      const grip = gives.find((g) => g.what === "grappled" && g.personId === them.id);
+      if (!grip) return "";
+      grip.tight = true;
+      return "It is a grip that is hard to get out of.";
+    }
     const fits = (size: CreatureSize): boolean => sizesOver(sizedSheet(world, storyId, them.id), { size }) <= 0;
     if (does.does === "charge") return charged(does) ? layOn({ what: "prone", size: does.size }) : "";
     if (does.does === "opens") {
@@ -1160,6 +1212,23 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     const save = does.save ? grabRoll(world, storyId, them, "save", does.save.dc, takes[0]!, me.id, [{ ability: does.save.ability, skill: "" }]) : undefined;
     const rolled_ = save ? `${useSaveLine(save, ABILITY_NAME[save.ability])} ` : "";
     if (save?.success) return `${rolled_}${them.name} shakes it off.`;
+    // A Homunculus's Bite: "Failure by 5 or More: The target has the Poisoned condition for 1 minute. While Poisoned,
+    // the target has the Unconscious condition, which ends early if the target takes any damage."
+    if (does.deep && save && save.dice.length > 0 && save.dc - (save.total ?? saveTotal(save)) >= does.deep.by) {
+      const { what } = does.deep;
+      for (const key of takes) gives.push({ ...base, what: key, until: "minute" });
+      const sinks = !keptOff(world, storyId, them.id, what, me.id);
+      if (sinks) gives.push({ ...base, what, until: "minute", hurt: true, upon: takes[0]! });
+      return `${rolled_}${leavesSays(takes, "minute", them.name, me.name)}${sinks ? ` ${stateSays([what], "They", me.name).replace("They is", "They are")} for as long, or until something hurts them.` : ""}`;
+    }
+    // A Cockatrice's Petrifying Bite: "The target repeats the save at the end of its next turn if it is still
+    // Restrained", and a failed one leaves the worse condition "instead of the Restrained condition, for 24 hours".
+    if (does.again && save) {
+      const { what, minutes } = does.again;
+      const worse: Given[] = keptOff(world, storyId, them.id, what, me.id) ? [] : [{ ...base, what, until: "fight", minutes }];
+      for (const key of takes) gives.push({ ...base, what: key, until: does.until, save: { ability: save.ability, dc: save.dc }, ...(worse.length > 0 ? { then: worse } : {}) });
+      return `${rolled_}${stateSays(takes, them.name, me.name)}. As their next turn ends they make the saving throw again${worse.length > 0 ? `, and a failed one is worse: ${stateSays([what], them.name, me.name)} for a day` : ""}.`;
+    }
     for (const key of takes) gives.push({ ...base, what: key, until: does.until });
     return [`${rolled_}${leavesSays(takes, does.until, them.name, me.name)}`, ...not].join(" ");
   }

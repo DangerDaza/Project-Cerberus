@@ -78,13 +78,13 @@ describe("what the book says, and what the app reads in it", () => {
     const beard = readRider(rider("Bearded Devil", "Beard"));
     expect(beard.map((p) => [plain(p.words), p.does?.does])).toEqual([
       ["And the target has the Poisoned condition until the start of the devil's next turn.", "leaves"],
-      ["Until this poison ends, the target can't regain Hit Points.", undefined],
+      ["Until this poison ends, the target can't regain Hit Points.", "festers"],
     ]);
     expect(readRider("")).toEqual([]);
   });
 
-  it("a saving throw that brings more than one thing is not half done", () => {
-    for (const [creature, attack] of [["Homunculus", "Bite"], ["Cockatrice", "Petrifying Bite"], ["Death Dog", "Bite"], ["Stirge", "Proboscis"], ["Shadow", "Draining Swipe"]] as const) {
+  it("what the app cannot do whole is not half done", () => {
+    for (const [creature, attack] of [["Death Dog", "Bite"], ["Stirge", "Proboscis"], ["Otyugh", "Bite"], ["Pit Fiend", "Bite"], ["Rakshasa", "Cursed Touch"]] as const) {
       expect(does(creature, attack), creature).toEqual([]);
       expect(readRider(rider(creature, attack)).map((p) => p.words).join(" "), creature).toBe(rider(creature, attack));
     }
@@ -101,7 +101,7 @@ describe("what the book says, and what the app reads in it", () => {
         expect(read.map((p) => p.words).join(" "), `${c.name}: ${a.name}`).toBe(a.rider.trim());
       }
     }
-    expect(parts).toBe(75);
+    expect(parts).toBe(93);
   });
 
   it("the form says beforehand what the app sees to, and what is left to whoever plays", () => {

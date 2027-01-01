@@ -87,6 +87,7 @@ import { justNow, takesOf, type Takes } from "../../shared/rulebook-takes.ts";
 import { feetLeft, missing, useGives, type Cost, type Spends, type TurnLeft } from "../../shared/rulebook-turn.ts";
 import { fightOf } from "../../shared/rulebook-fight.ts";
 import { charge, d4sNow, lastingNow, linesNow, pay, stanceNow, turnLeftNow } from "./stance.ts";
+import { mending } from "./mends.ts";
 import { breaksSays, charmedWhy, charmersNow, showsSays } from "./charmed.ts";
 import { heldOff } from "./proof.ts";
 import { auraOf, aurasNow, foesOf } from "./aura.ts";
@@ -570,7 +571,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
       touch(target, { type: "damage", personId: target.id, who: target.name, amount, kind: ask.damage.kind, taken, crit: false, knockOut: false, max: maxOf(target.id), fate: fateOf(world, storyId, target.id), because, ...endureOf(world, storyId, target.id) });
     }
     // Hit Points a success brings: Relentless Rage sets a Barbarian at 0 to twice their level.
-    if (ask.heal && ask.heal > 0 && save.success) touch(target, { type: "heal", personId: target.id, who: target.name, amount: ask.heal, max: maxOf(target.id) });
+    if (ask.heal && ask.heal > 0 && save.success) touch(target, mending(world, storyId, target, ask.heal, maxOf(target.id)));
     leave(target, left, { ability: ask.ability, dc: ask.dc }, spared);
   }
 
@@ -655,7 +656,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
       // Beacon of Hope: the dice that heal somebody count as their highest number, where the healing is what they came to.
       const best = out.dice && out.sides && out.total === effect.amount ? hopeMore(lastingNow(world, storyId), target.id, out.dice, out.sides) : 0;
       if (best > 0) notes.push(hopeWhy(target.name));
-      touch(target, { type: "heal", personId: target.id, who: target.name, amount: effect.amount + best, max: maxOf(target.id) });
+      touch(target, mending(world, storyId, target, effect.amount + best, maxOf(target.id)));
     } else if (effect.type === "harm") {
       // Damage with no roll to avoid it, taken through their defences like any other.
       const { taken, because } = damageAgainst(effect.pierces ? { ...vitalsNow(world, storyId, target.id), resist: [] } : pierced(classStateOf(sheet), vitalsNow(world, storyId, target.id), []).v, effect.amount, effect.kind);

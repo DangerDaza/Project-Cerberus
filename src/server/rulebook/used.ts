@@ -14,7 +14,7 @@ import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { DAMAGE_TYPES, enduredBy, vitalsOf, type BookEvent, type DamageType, type Stood, type Vitals } from "../../shared/rulebook-full.ts";
 import { inAura } from "./wards.ts";
-import { SPEED_ZERO, lastingAmount, lastingBase, lastingLeast, lastingResists, rolledIn } from "../../shared/rulebook-lasting.ts";
+import { SPEED_ZERO, lastingAmount, lastingBase, lastingLeast, lastingResists, rolledIn, type Given } from "../../shared/rulebook-lasting.ts";
 import { outside } from "../../shared/rulebook-wards.ts";
 import { SHIELD_BONUS, armorNamed, trainingOf } from "../../shared/rulebook-armor.ts";
 import { SPARED } from "../../shared/rulebook-hits.ts";
@@ -145,10 +145,13 @@ export function isOn(world: WorldDb, storyId: number, personId: number, id: stri
 
 /**
  * How much higher somebody's Hit Point maximum is now from what lasts on them (Aid; "hp-max",
- * src/shared/rulebook-lasting.ts). `vitalsNow` has it in its `hpMax` already. Whoever works out a standing hands it to
- * `standingOf` as well, since they began the story without it (`standingIn` in full.ts does).
+ * src/shared/rulebook-lasting.ts), or lower, as a number under 0 (a Specter's Life Drain). `vitalsNow` has it in its
+ * `hpMax` already. Whoever works out a standing hands it to `standingOf` as well, since they began the story without
+ * it (`standingIn` in full.ts does).
  */
-export const hpRaised = (world: WorldDb, storyId: number, personId: number): number => Math.max(0, lastingAmount(lastingNow(world, storyId), personId, "hp-max"));
+export const hpRaised = (world: WorldDb, storyId: number, personId: number): number => moved(vitalsOf(sheetOf(world, personId)).hpMax, lastingNow(world, storyId), personId);
+/** It never goes under 1: whoever lost that much is at 0 Hit Points by the same blow. */
+const moved = (own: number, on: readonly Given[], personId: number): number => Math.max(1 - own, lastingAmount(on, personId, "hp-max"));
 
 /**
  * Someone's defences as they stand now: the sheet's, and what a feature that
@@ -202,7 +205,8 @@ export function vitalsNow(world: WorldDb, storyId: number, personId: number, eve
   const speed = held ? 0 : withWings(given, personId, walks, lastingAmount(given, personId, "speed") - tired);
   const weak = own.vulnerable.filter((kind) => !vitals.vulnerable.includes(kind));
   // spells/spell-descriptions/aid: "Each target's Hit Point maximum and current Hit Points increase by 5 for the duration."
-  const hpMax = vitals.hpMax + Math.max(0, lastingAmount(given, personId, "hp-max"));
+  // And a Specter's Life Drain takes from it.
+  const hpMax = vitals.hpMax + moved(vitals.hpMax, given, personId);
   return added.length > 0 || weak.length > 0 || speed !== vitals.speed || ac !== vitals.ac || hpMax !== vitals.hpMax
     ? { ...vitals, hpMax, ac, speed: Math.max(0, speed), resist: [...vitals.resist, ...added], vulnerable: [...vitals.vulnerable, ...weak] }
     : vitals;

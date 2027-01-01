@@ -2794,9 +2794,9 @@ Heroism.) Which spells a class may prepare, and how
 many, is checked in the steps and when going up a level (R41); the sheet's
 own boxes, for changes by hand, hold whichever spells they are given.
 
-Not played by the app in a rest: a Hit Point maximum or an ability score
-that a rest returns to normal, and the passing of the hour or the night on
-the story's clock, which the narrator is told to move.
+Not played by the app in a rest: the passing of the hour or the night on
+the story's clock, which the narrator is told to move. (A Hit Point maximum
+or an ability score that a rest returns to normal was on this list until R219.)
 
 Not played by the app among features: what R43 lists as the player's at
 levels 6 to 20; a stat block's Legendary Resistance (32 stat blocks), which
@@ -2813,8 +2813,8 @@ creature.
 
 A Stable creature's own waking after 1d4 hours
 is left to the player (heal them 1). Spare the Dying did nothing by
-itself until R139. A Hit Point maximum lowered by a
-draining effect is changed on the sheet by hand.
+itself until R139. A Hit Point maximum lowered by a draining effect was
+changed on the sheet by hand until R219.
 
 Full has been played once with a real AI, by its own test of one fight, and
 passed (R32). Everything else in it has met the scripted stand-in only.
@@ -4737,8 +4737,8 @@ level", "The Charmed or Petrified condition", "A curse", and two more.
 - **The curses are Bestow Curse, Hex and any card with the word in it** (1116).
 
 **Not done.** A spell's area on the ground, and a thing with magic on it, are
-dispelled in the story. So are an ability score or a Hit Point maximum made
-lower, and a cursed item.
+dispelled in the story, and so is a cursed item. (An ability score or a Hit
+Point maximum made lower is given back by Greater Restoration since R219.)
 
 ## R172. Banishment, Maze, Blink and Resilient Sphere
 
@@ -13545,8 +13545,8 @@ Hit Points increase by 5 for each spell slot level above 2."
   it (pick 1312). The narrator is told that somebody is hardier for hours to
   come, with no number; the numbers are on the player's screen.
 
-Not done: a Hit Point maximum that something lowers. Party members never cast
-Aid by themselves in a fight.
+Party members never cast Aid by themselves in a fight. (A Hit Point maximum
+that something lowers is R219.)
 
 Code: `hp-max` in `rulebook-lasting.ts`, `raised` on a healing line in
 `rulebook-full.ts`, `aidAmount` in `rulebook-spell-leaves.ts` (`src/shared`);
@@ -13816,15 +13816,73 @@ with "Failure by 5 or More", a second saving throw or a curse, all of it stays w
 Mended with it: the map drew the way somebody came from where they ended and not from where
 they had stood, so its first step was missing.
 
-Not done, 42 attacks: what burns on (a Magmin, a Fire Elemental, two devils); what takes
-away from a Hit Point maximum or a score (a Specter, a Wraith, a Shadow); what clings (a
-Stirge, a Darkmantle, a Cloaker); armor eaten away (the oozes); stone, sickness and curses
-that grow (a Cockatrice, a Death Dog, a Mummy, the lycanthropes); and a few of one creature
-alone.
+Not done, 42 attacks: fourteen of them are R219, and what is left of the others is listed
+there.
 
 Code: `src/shared/rulebook-rider.ts`, `ranAt` in `src/shared/rulebook-board.ts`, `drawnTo` in
 `src/shared/rulebook-map.ts`, `attackWith` in `src/server/rulebook/attack.ts`, and the panel in
 `src/web/rulebook/Attack.tsx`. Tests: `tests/unit/rulebook-rider.test.ts` (each sentence held
 against the stat block it is from), `tests/unit/rulebook-board.test.ts`,
+`tests/e2e/13-rulebook-rider.spec.ts`. With the stand-in only: no real AI has told a fight with
+one of these.
+
+## R219. What goes on working after the blow
+
+Some hits are not over with their damage. Nothing heals whoever Chill Touch has hold of, a
+Magmin’s touch burns on, and what a Specter takes is gone until a Long Rest. The app kept
+the words of these, and left them to the player; Chill Touch’s it did not play at all.
+
+- **Nothing heals them.** Chill Touch: "it can’t regain Hit Points until the end of your next
+  turn." Every healing asks for it now: a spell, a potion, a feature, a berry, and the
+  buttons under "Hit Points". The healing is made and spent, no Hit Point comes of it, and
+  the line says what keeps the wounds open. A 20 on a Death Saving Throw is then a success
+  like any other, since the Hit Point it would give is not theirs to have (pick 1441). A
+  Bearded Devil’s and a Bone Devil’s poison do the same, for as long as the poison lasts:
+  "While Poisoned, the target can’t regain Hit Points." Cured of the one they are free of
+  the other.
+- **On fire.** "A burning creature or object takes 1d4 Fire damage at the start of each of its
+  turns." A Magmin and a Fire Elemental light whoever they hit. It is one fire however often
+  they are hit. "As an action, you can extinguish fire on yourself by giving yourself the
+  Prone condition and rolling on the ground": a button on their turn, or told in words.
+  Somebody of their side within 5 feet can smother it with an action of their own, and goes
+  to the ground for nobody: the book says a fire goes out when it is "suffocated", and not
+  who may do that (pick 1442). The fire is over with the fight (pick 1443).
+- **Taken until a Long Rest.** A Specter’s and a Wraith’s hit lowers the Hit Point maximum "by
+  an amount equal to the damage taken", a Clay Golem’s by the Acid in it alone. A Shadow’s
+  lowers Strength by 1d4, and with it every check, saving throw and blow made with it. What
+  comes on top adds up. It goes past the fight, into the next scene and through a Short Rest,
+  and a Long Rest that was not broken off gives it back: "If your Hit Point maximum was
+  reduced, it returns to normal." So does Greater Restoration. Temporary Hit Points that
+  stood in the way were damage taken all the same (pick 1444), and no maximum goes under 1
+  (pick 1445).
+- **Dead of it.** "The target dies if this reduces that score to 0", however hale they are. The
+  player’s own character, where the world keeps the dice from killing them, is left at
+  death’s door instead, as with any other blow (R26).
+- **Worse the second time.** A Cockatrice’s bite holds them, and as their next turn ends they
+  make the saving throw again: a failed one turns them to stone for 24 hours. A Homunculus’s
+  leaves them sick, and with "Failure by 5 or More" asleep for a minute, until something
+  hurts them.
+- **How they fall.** Whoever a Phase Spider or a Vampire Familiar brings to 0 Hit Points is
+  Stable, and cannot move for an hour even when woken. Whoever a Mummy or a Gibbering
+  Mouther brings there is dead, and Relentless Endurance does not answer it, since that is
+  killed outright; a Death Ward does. A blow hard enough to kill outright still kills, whatever
+  the spider’s poison would have done (pick 1446).
+- **A grip that is hard to leave.** "Ability checks made to escape this grapple have
+  Disadvantage": a Mimic’s.
+- A Horned Devil’s fire and a Barbed Devil’s light "a flammable object", and an attack in the
+  app is always at somebody: there is nothing left for the player to see to.
+
+An enemy or a party member who acts alone does not put out a fire on themselves yet.
+
+Not done, 28 attacks: what clings (a Stirge, a Darkmantle, a Cloaker, a Rug of Smothering);
+armor eaten away (the oozes); a wound or a curse that grows day by day (a Death Dog, an
+Otyugh, a Mummy, the lycanthropes, a Rakshasa, an Incubus); and a few of one creature alone.
+Nor are the flasks that burn when they are thrown, which the app has no throw for.
+
+Code: `unhealed`, `burning`, `drained` and what has `rest` in `src/shared/rulebook-lasting.ts`,
+`weakened` in `src/shared/rulebook-hits.ts`, `at0` and `spent` in `src/shared/rulebook-full.ts`,
+`src/shared/rulebook-fire.ts`, `src/shared/rulebook-rider.ts`, `src/server/rulebook/mends.ts`,
+`src/server/rulebook/fire.ts`, `src/server/rulebook/shape.ts` and `attackWith` in
+`src/server/rulebook/attack.ts`. Tests: `tests/unit/rulebook-after-the-blow.test.ts`,
 `tests/e2e/13-rulebook-rider.spec.ts`. With the stand-in only: no real AI has told a fight with
 one of these.

@@ -285,6 +285,13 @@ export const GIVEN_IDS = [
    * when it ends nobody has more Hit Points than their maximum (src/shared/rulebook-full.ts, `standingOf`).
    */
   "hp-max",
+  // What a hit leaves that goes on working (docs/rulebook.md R219).
+  /** They cannot regain Hit Points (Chill Touch: "it can't regain Hit Points until the end of your next turn"). Every healing asks for it (src/server/rulebook/mends.ts). */
+  "unhealed",
+  /** They are on fire: `starts` is what it does as each of their turns begins, and an action on the ground puts it out. It is no condition. */
+  "burning",
+  /** Their score of `ability` is `amount` lower, a number under 0 (a Shadow's Draining Swipe). What is made with it goes by the lower one (src/server/rulebook/shape.ts). */
+  "drained",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -414,6 +421,19 @@ export interface Given {
   minutes?: number;
   /** The story's time when it was given, for `minutes`. */
   since?: string;
+  /**
+   * It lasts until they finish a Long Rest: past the fight, a new scene and whatever the clock says. What comes on top
+   * of it adds up. rules-glossary/rules-definitions/long-rest: "If your Hit Point maximum was reduced, it returns to
+   * normal." "If any of your ability scores were reduced, they return to normal."
+   */
+  rest?: true;
+  /**
+   * It rides on this condition, from the same one by the same thing, and goes when that goes, however it ended: "While
+   * Poisoned, the target also has the Paralyzed condition." (a Phase Spider's Bite).
+   */
+  upon?: GivenCondition;
+  /** For a grip: "Ability checks made to escape this grapple have Disadvantage" (a Mimic's). */
+  tight?: true;
   /** For "commanded": the word they follow, one of the book's five. For "honed": the weapon it is on, by the book's name. For "heated": the weapon or the armor. */
   word?: string;
   /**
@@ -556,7 +576,7 @@ export interface LastingLine extends Blow {
   turned?: { personId: number };
   /** What a subclass of the world's own did with an attack, and the saving throws it asked of whoever was hit. */
   own?: readonly { done: readonly { save?: unknown }[] }[];
-  rest?: { kind?: string; lasted?: number; results?: readonly Blow[] };
+  rest?: { kind?: string; lasted?: number; results?: readonly (Blow & { personId?: number })[]; people?: readonly number[]; broken?: unknown };
   /** Who was moved, and beside whom they are now. */
   away?: readonly { personId: number; near?: number }[];
 }
@@ -721,6 +741,7 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
       // where it does not, only what lasts longer than an hour. What has ended stays ended, whatever a later clock says.
       const began = l === "scene" ? "" : l.newScene;
       on = on.filter((g) => {
+        if (g.rest) return true;
         if (g.minutes === undefined || g.spell !== undefined) return false;
         const gone = hours && g.since && began ? hours(g.since, began) : null;
         return gone === null ? g.minutes > 60 : gone * 60 <= g.minutes;
@@ -732,7 +753,7 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
       continue;
     }
     const f = l.fight;
-    if (f?.type === "start" || f?.type === "end" || (f?.type === "leave" && f.over)) on = on.filter((g) => g.minutes !== undefined);
+    if (f?.type === "start" || f?.type === "end" || (f?.type === "leave" && f.over)) on = on.filter((g) => g.minutes !== undefined || g.rest);
     if (f?.type === "start") fighting = true;
     if (f?.type === "end" || (f?.type === "leave" && f.over)) fighting = false;
     sidesAfter(sides, f);
@@ -742,6 +763,8 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
       for (const g of on) if (g.minutes !== undefined) g.rested = (g.rested ?? 0) + rest;
       on = on.filter((g) => g.minutes === undefined || (g.rested ?? 0) < g.minutes);
     }
+    // "When you finish the rest": one that was broken off was never finished.
+    if (l.rest?.kind === "long" && !l.rest.broken) on = on.filter((g) => !(g.rest && (l.rest!.people ?? []).includes(g.personId)));
     // What something leaves behind as it ends: looked for once the line has ended what it ends.
     const leaving = on.filter((g) => g.after !== undefined);
     // Who stood in which area before the line took anybody out of one: whoever joins them takes their round.
@@ -837,7 +860,13 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
     // The same thing given again by the same person with the same means takes the place of the first.
     {
       for (const g of l.gives ?? []) {
-        if (!fighting && !FOR_A_ROLL.has(g.what) && g.minutes === undefined) continue;
+        if (!fighting && !FOR_A_ROLL.has(g.what) && g.minutes === undefined && !g.rest) continue;
+        // What only a Long Rest gives back adds up, whoever took it.
+        const before = g.rest ? on.find((x) => x.rest && x.what === g.what && x.personId === g.personId && x.ability === g.ability) : undefined;
+        if (before) {
+          on = on.map((x) => (x === before ? { ...x, by: g.by, source: g.source, amount: (x.amount ?? 0) + (g.amount ?? 0) } : x));
+          continue;
+        }
         const last = on.filter(
           (x) =>
             x.what === g.what &&
@@ -864,6 +893,7 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
     // "While Charmed", "the Frightened target": and with what a spell that rules a mind has ride on one of the two.
     if (on.some((g) => RIDES[g.what] !== undefined)) on = on.filter((g) => RIDES[g.what] === undefined || on.some((h) => h.what === RIDES[g.what] && h.personId === g.personId && h.by === g.by && h.source === g.source));
     if (on.some((g) => g.rides)) on = on.filter((g) => !g.rides || on.some((h) => h.what === "within" && h.personId === g.personId && h.by === g.by && h.source === g.source));
+    if (on.some((g) => g.upon)) on = on.filter((g) => !g.upon || on.some((h) => h.what === g.upon && h.personId === g.personId && h.by === g.by && h.source === g.source));
     // "While Poisoned in this way": and so with what rides on a poisoning.
     if (on.some((g) => g.what === "no-action")) on = on.filter((g) => g.what !== "no-action" || on.some((h) => h.what === "poisoned" && h.personId === g.personId && h.by === g.by && h.source === g.source));
   }
@@ -1097,6 +1127,14 @@ export function lastingDice(on: readonly Given[], personId: number): { adds: str
 export const lastingConditions = (on: readonly Given[], personId: number): GivenCondition[] => [
   ...new Set(on.filter((g) => g.personId === personId).flatMap((g) => GIVEN_CONDITIONS.filter((c) => c === g.what))),
 ];
+/** What keeps somebody from regaining Hit Points, by its name, or nothing. */
+export const unhealedBy = (on: readonly Given[], personId: number): string | undefined => on.find((g) => g.what === "unhealed" && g.personId === personId)?.source;
+/** How much lower their scores are than their sheet has them, by ability, until a Long Rest. */
+export function drainedOf(on: readonly Given[], personId: number): Readonly<Record<string, number>> {
+  const out: Record<string, number> = {};
+  for (const g of on) if (g.what === "drained" && g.personId === personId && g.ability) out[g.ability] = (out[g.ability] ?? 0) + Math.max(0, -(g.amount ?? 0));
+  return out;
+}
 /** How much more, or less, Armor Class or Speed someone has from it, or how much higher a Hit Point maximum. */
 export function lastingAmount(on: readonly Given[], personId: number, what: "ac" | "speed" | "hp-max"): number {
   const mine = on.filter((g) => g.what === what && g.personId === personId);
@@ -1205,7 +1243,10 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   heated: (g) => ((g.amount ?? 0) > 0 ? `${g.who}'s ${g.word ?? "metal"} glows red-hot` : `${g.who}'s ${g.word ?? "weapon"} lies on the ground, red-hot`),
   maimed: (g) => `${g.who} has Disadvantage on attack rolls`,
   scorched: (g) => `${g.who} has Disadvantage on attack rolls and ability checks`,
-  "hp-max": (g) => `${g.who}'s Hit Point maximum is ${g.amount ?? 0} higher`,
+  "hp-max": (g) => `${g.who}'s Hit Point maximum is ${Math.abs(g.amount ?? 0)} ${(g.amount ?? 0) < 0 ? "lower" : "higher"}`,
+  unhealed: (g) => `${g.who} cannot regain Hit Points`,
+  burning: (g) => `${g.who} is on fire, and can put it out with an action, going to the ground`,
+  drained: (g) => `${g.who}'s ${ABILITY_WORDS[g.ability ?? ""] ?? ""} is ${Math.abs(g.amount ?? 0)} lower`,
   berries: (g) => `${g.who} holds ${g.amount ?? 0} ${g.amount === 1 ? "berry" : "berries"} (eating one takes a Bonus Action and restores 1 Hit Point)`,
   honed: (g) => `${g.who}'s ${g.word ?? "weapon"} is a magic weapon, with +${g.amount ?? 1} to its attack rolls and damage rolls`,
   guarded: (g) => `${g.who} is protected against ${kindsListed(g.kinds ?? [])}: their attack rolls against ${g.who} have Disadvantage, and they cannot leave ${g.who} Charmed or Frightened`,
@@ -1277,7 +1318,7 @@ export function givenWords(g: Given): string {
       : "";
     return `${what}${g.spell ? ` while ${g.spell} is held` : ""}${asks}.`;
   }
-  const s = `${what} ${condition === "prone" ? "until their next turn begins" : g.minutes !== undefined ? minutesWords(g.minutes) : UNTIL_WORDS[g.until]}${ends.length > 0 ? `, ${ends.join(", ")}` : ""}.`;
+  const s = `${what} ${condition === "prone" ? "until their next turn begins" : g.rest ? "until they finish a Long Rest" : g.minutes !== undefined ? minutesWords(g.minutes) : UNTIL_WORDS[g.until]}${ends.length > 0 ? `, ${ends.join(", ")}` : ""}.`;
   return s[0]!.toUpperCase() + s.slice(1);
 }
 

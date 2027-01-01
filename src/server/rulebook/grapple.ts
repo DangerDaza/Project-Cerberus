@@ -5,6 +5,7 @@
 
 import { SLIP_FEET, slipSays, unboundOf } from "../../shared/rulebook-wards.ts";
 import { mustReach } from "./wards.ts";
+import { douse } from "./fire.ts";
 import { giveOrder, shakeAwake } from "./mind.ts";
 import { sizeNow } from "../../shared/rulebook-mind.ts";
 import { UNARMED, ATTACK_EFFECTS, attacksOf, conditionsFor, PLAIN_ATTACK, planAttack } from "../../shared/rulebook-attack.ts";
@@ -64,12 +65,16 @@ export interface RollWay {
 export function bestWay(world: WorldDb, storyId: number, who: { id: number; name: string }, kind: "save" | "check", dc: number, against: string, by: number, only?: readonly RollWay[]): RollWay & ReturnType<typeof planCheckBest> & { chance: number } {
   const sheet = sheetIn(world, storyId, who.id);
   const names = conditionsFor(countedConditions(world, storyId, who.id).map((c) => c.name), standingNow(world, storyId, who.id));
+  // A Mimic's grip: "Ability checks made to escape this grapple have Disadvantage."
+  const tight = kind === "check" && against === "grappled" ? heldBy(lastingNow(world, storyId), who.id).find((g) => g.by === by && g.tight) : undefined;
   const ways = (only ?? (kind === "save" ? SAVES : CHECKS)).map((w) => {
     const at = { kind, ...w, against: [against] };
+    const lean = rollLean(world, storyId, who.id, { ...at, by });
+    if (tight) lean.worse.push(`${tight.source}: the grip is hard to get out of. Disadvantage.`);
     const best = planCheckBest(
       sheet,
       names,
-      { ...at, raging: isOn(world, storyId, who.id, "rage"), large: isOn(world, storyId, who.id, "large-form"), lean: rollLean(world, storyId, who.id, { ...at, by }), advantage: false, disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false },
+      { ...at, raging: isOn(world, storyId, who.id, "rage"), large: isOn(world, storyId, who.id, "large-form"), lean, advantage: false, disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false },
       dc,
     );
     evenOut(world, storyId, who.id, best.plan);
@@ -113,6 +118,8 @@ export function grab(world: WorldDb, storyId: number, raw: unknown, opts: { writ
   // And going up or down in the air (height.ts): feet of movement, with no die in it.
   if (r.does === "order") return giveOrder(world, storyId, raw, opts);
   if (r.does === "wake") return shakeAwake(world, storyId, raw, opts);
+  // And putting out a fire on somebody (fire.ts): an action, with no die in it.
+  if (r.does === "douse") return douse(world, storyId, raw, opts);
   if (r.does === "height") return toHeight(world, storyId, raw, opts);
   const way = GRABS.find((g) => g.id === r.does);
   const scene = world.currentScene(storyId);

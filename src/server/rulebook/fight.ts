@@ -224,7 +224,7 @@ function write(world: WorldDb, storyId: number, sceneId: number, fight: FightEve
   if (turnTo !== null) {
     const { standing, max } = standingIn(world, storyId, turnTo);
     if (standing.state === "dying") {
-      book = rollDeathSave(world, storyId, { id: turnTo, name: world.getPerson(turnTo)?.name ?? "" });
+      book = rollDeathSave(world, storyId, { id: turnTo, name: world.getPerson(turnTo)?.name ?? "" }, { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, fight });
       stood = { before: standing, after: applyEvent(standing, book), max };
     } else gain = heartenAtTurn(world, storyId, turnTo, standing, max, over.map((x) => x.personId));
   }

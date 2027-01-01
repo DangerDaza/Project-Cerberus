@@ -10,6 +10,8 @@
 
 import { classKeyOf } from "../../shared/rulebook-classes.ts";
 import type { Sheet } from "../../shared/rulebook-play.ts";
+import { weakened } from "../../shared/rulebook-hits.ts";
+import { drainedOf, type Given } from "../../shared/rulebook-lasting.ts";
 import { formFromStatBlock } from "../../shared/rulebook-sheet.ts";
 import { beastNamed, shapedSheet, type BeastForm } from "../../shared/rulebook-shape.ts";
 import type { UseEvent } from "../../shared/rulebook-classes.ts";
@@ -17,6 +19,7 @@ import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { srd } from "./library.ts";
 import { listSheets, sheetOf } from "./light.ts";
+import { lastingNow } from "./stance.ts";
 import { isOn } from "./used.ts";
 
 /** The book's stat blocks as forms, each read once: the book does not change while the app runs. */
@@ -56,18 +59,21 @@ const druid = (sheet: Sheet): boolean => classKeyOf(sheet.character?.cls) === "d
  */
 export function sheetIn(world: WorldDb, storyId: number, personId: number, events?: UseEvent[]): Sheet {
   const own = sheetOf(world, personId);
-  if (!druid(own)) return own;
-  const form = shapeNow(world, storyId, personId, events);
-  return form ? shapedSheet(own, form) : own;
+  const form = druid(own) ? shapeNow(world, storyId, personId, events) : null;
+  return weakened(form ? shapedSheet(own, form) : own, drainedOf(drains(world, storyId), personId));
 }
+
+/** What has taken from somebody's scores in this story, until a Long Rest. Nearly no story has any, so its lines are read only where one does. */
+const drains = (world: WorldDb, storyId: number): Given[] =>
+  world.listMessages(storyId).some((m) => m.kind === "dice" && m.data?.includes('"what":"drained"')) ? lastingNow(world, storyId).filter((g) => g.what === "drained") : [];
 
 /** Everyone's sheets as a story plays them now. */
 export function sheetsIn(world: WorldDb, storyId: number): Record<number, Sheet> {
   const sheets = listSheets(world);
+  const lower = drains(world, storyId);
   for (const [id, own] of Object.entries(sheets)) {
-    if (!druid(own)) continue;
-    const form = shapeNow(world, storyId, Number(id));
-    if (form) sheets[Number(id)] = shapedSheet(own, form);
+    const form = druid(own) ? shapeNow(world, storyId, Number(id)) : null;
+    if (form || lower.length > 0) sheets[Number(id)] = weakened(form ? shapedSheet(own, form) : own, drainedOf(lower, Number(id)));
   }
   return sheets;
 }

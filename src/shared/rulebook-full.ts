@@ -422,6 +422,13 @@ export type BookEvent =
       crit: boolean;
       /** The attacker chose to knock them out rather than bring them to 0 (rules-glossary/rules-definitions/knocking-out-a-creature). */
       knockOut: boolean;
+      /**
+       * What the hit says of whoever it reduces to 0 Hit Points: "dies" (a Mummy's: "A creature dies and turns to dust
+       * if reduced to 0 Hit Points by this attack") or "stable" (a Phase Spider's: "the target becomes Stable").
+       */
+      at0?: "dies" | "stable";
+      /** What the hit takes from them besides leaves nothing to live by, and they die of it: a Shadow's "The target dies if this reduces that score to 0." */
+      spent?: true;
       /** Their Hit Point maximum when it happened. */
       max: number;
       fate: Fate;
@@ -452,9 +459,10 @@ export type BookEvent =
     }
   /**
    * With `raised`, it is no healing: a spell raised their Hit Point maximum by that much and their Hit Points with
-   * it (Aid), and `max` is the maximum as it raised it. The line says so in place of "is healed".
+   * it (Aid), and `max` is the maximum as it raised it. The line says so in place of "is healed". With `barred`,
+   * the name of what kept them from regaining any, and `amount` is 0 (docs/rulebook.md R219).
    */
-  | { type: "heal"; personId: number; who: string; amount: number; max: number; raised?: number }
+  | { type: "heal"; personId: number; who: string; amount: number; max: number; raised?: number; barred?: string }
   | { type: "temp"; personId: number; who: string; amount: number }
   | { type: "set"; personId: number; who: string; hp: number; max: number }
   | {
@@ -464,6 +472,8 @@ export type BookEvent =
       /** The d20 as it fell. */
       rolled: number;
       fate: Fate;
+      /** What keeps them from regaining Hit Points, by name: a 20 is then a success like any other. */
+      barred?: string;
       /** Luck: the die first came up 1 and was rolled again. */
       lucky?: boolean;
       /** What Exhaustion takes off the roll. Left out when it takes nothing. */
@@ -545,6 +555,8 @@ export function endures(s: Standing, e: BookEvent): boolean {
   const left = e.taken - Math.min(s.temp, e.taken);
   // A Death Ward asks nothing about being killed outright: they would drop to 0, and drop to 1 instead.
   if (e.ward) return left >= s.hp;
+  // "The target dies if it is reduced to 0 Hit Points by this attack": that is killed outright.
+  if (e.at0 === "dies") return false;
   return left >= s.hp && left - s.hp < e.max;
 }
 
@@ -555,6 +567,8 @@ export function endures(s: Standing, e: BookEvent): boolean {
  * A Death Ward comes before both: it answers the first such blow whatever else would.
  */
 export function enduredBy(s: Standing, e: BookEvent): "ward" | "page" | "own" | null {
+  // spells/spell-descriptions/death-ward: "an effect that would kill it instantly without dealing damage" is negated, and the spell ends.
+  if (e.type === "damage" && e.spent && e.ward && s.state !== "dead") return "ward";
   if (e.type !== "damage" || !endures(s, e)) return null;
   if (e.ward) return "ward";
   return e.page ? "page" : "own";
@@ -626,6 +640,8 @@ export function applyEvent(s: Standing, e: BookEvent): Standing {
       const fromTemp = Math.min(s.temp, e.taken);
       const left = e.taken - fromTemp;
       const temp = s.temp - fromTemp;
+      // A Shadow's Draining Swipe: "The target dies if this reduces that score to 0", however many Hit Points they have.
+      if (e.spent && !e.ward) return wouldDie({ ...s, temp }, e.fate === "dies" ? "saves" : e.fate);
       if (left <= 0) return { ...s, temp };
       if (s.hp > 0) {
         if (left < s.hp) return { ...s, temp, hp: s.hp - left };
@@ -634,6 +650,10 @@ export function applyEvent(s: Standing, e: BookEvent): Standing {
         if (e.knockOut) return { ...s, temp, hp: 1, state: "out" };
         // Relentless Endurance: "you can drop to 1 Hit Point instead."
         if (endures(s, e)) return { ...s, temp, hp: 1 };
+        // A hit that says how it ends (docs/rulebook.md R219): "The target dies if it is reduced to 0 Hit Points by this
+        // attack", or "the target becomes Stable", which is so of a monster as of anybody.
+        if (e.at0 === "dies") return wouldDie({ ...s, temp }, e.fate === "dies" ? "saves" : e.fate);
+        if (e.at0 === "stable" && left - s.hp < e.max) return down({ ...s, temp }, { state: "stable", spared: false });
         if (e.fate === "dies") return down({ ...s, temp }, { state: "dead", temp: 0 });
         // Massive Damage: "the character dies if the remainder equals or exceeds their Hit Point maximum".
         if (left - s.hp >= e.max) return wouldDie({ ...s, temp }, e.fate);
@@ -662,7 +682,7 @@ export function applyEvent(s: Standing, e: BookEvent): Standing {
     case "death-save": {
       if (s.state !== "dying") return s;
       // "If you roll a 20 on the d20, you regain 1 Hit Point."
-      if (e.rolled === 20) return { ...s, hp: 1, state: "up", successes: 0, failures: 0 };
+      if (e.rolled === 20 && !e.barred) return { ...s, hp: 1, state: "up", successes: 0, failures: 0 };
       // "If the roll is 10 or higher, you succeed", and a D20 Test's roll "is reduced by 2 times your Exhaustion
       // level". It is a saving throw ("Unlike other saving throws, this one isn't tied to an ability score"), so an
       // Aura of Protection they stand in adds to it. The 1 and the 20 are what the die itself shows. A 1 is two failures.
@@ -815,6 +835,7 @@ export function eventLine(e: BookEvent, stood: Stood): string {
       }
       if (after.state === "dead") return `${head} ${e.who} dies.`;
       if (after.state === "out") return `${head} ${e.who} is knocked out: unconscious, alive, and not dying.`;
+      if (after.state === "stable" && !after.spared && before.hp > 0) return `${head} ${e.who} falls: unconscious, and not dying.`;
       if (after.state === "stable" && after.spared) return `${head} ${e.who} is left unconscious at death's door and does not die: down, and no longer dying.`;
       if (after.state === "dying") {
         return before.hp > 0 ? `${head} ${e.who} falls: unconscious and dying.` : `${head} ${e.who} was already down, and is closer to death.`;
@@ -823,6 +844,7 @@ export function eventLine(e: BookEvent, stood: Stood): string {
     }
     case "heal": {
       const up = before.hp > 0 && before.state === "up";
+      if (e.barred) return `Nothing heals ${e.who} now: ${e.barred} keeps their wounds open. ${e.who} is still ${now}.`;
       if (e.raised) return `${e.who} ${up ? "" : "comes round and "}is hardier for hours to come, and can take more harm before they fall. ${e.who} is now ${now}.`;
       return up ? `${e.who} is healed. ${e.who} is now ${now}.` : `${e.who} is healed and comes round. ${e.who} is now ${now}.`;
     }
@@ -863,7 +885,7 @@ export function eventNumbers(e: BookEvent, stood: Stood): string {
   const saves = after.state === "dying" ? `Death Saving Throws: ${after.successes} succeeded, ${after.failures} failed` : "";
   let did = "";
   if (e.type === "damage") did = `${e.taken === e.amount ? `${e.taken} damage` : `${e.amount} dealt, ${e.taken} taken`}${!endures(stood.before, e) ? "" : e.page ? `. Gift of the Protectors: 1 Hit Point instead of 0, and the page's magic is spent until ${e.page.who} finishes a Long Rest` : ". Relentless Endurance: 1 Hit Point instead of 0, and it is spent until a Long Rest"}`;
-  else if (e.type === "heal") did = e.raised ? `Hit Points and their maximum ${e.raised} higher` : `${e.amount} healed`;
+  else if (e.type === "heal") did = e.barred ? `No healing: ${e.barred}` : e.raised ? `Hit Points and their maximum ${e.raised} higher` : `${e.amount} healed`;
   else if (e.type === "temp") did = `${e.amount} Temporary Hit Points`;
   return [did, left, saves].filter(Boolean).join(". ");
 }

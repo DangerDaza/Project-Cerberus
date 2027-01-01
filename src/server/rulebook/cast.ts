@@ -78,6 +78,7 @@ import { SUBCLASS_LEVEL, classKeyOf, classStateOf, leftOf, resourcesOf, type Cla
 import { AFFINITIES, blastIsFor, fartherBy, hurtsBy, spearRange } from "../../shared/rulebook-picks.ts";
 import { againCost, isLong, missing, cantripCost, reaimed, spellCost, warcastCost, type Cost, type Turned } from "../../shared/rulebook-turn.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
+import { mending } from "./mends.ts";
 import { fillsArea, passedWhy, turnedWhy, wardOn, wardSave } from "./ward.ts";
 import { imageKept, imageOn, imageThrow, unfooled } from "./image.ts";
 import { unfooledWhy } from "../../shared/rulebook-image.ts";
@@ -126,7 +127,7 @@ import { inAura, mustReach } from "./wards.ts";
 import { isOwnSpell, ownAgainCost, ownDoes, ownEffect, ownLeavesAt, ownSpell } from "../../shared/rulebook-own-now.ts";
 import { callSpirit, spiritArrives } from "./called.ts";
 import { cursesOn, dispels, uncurses, type Endings } from "./dispel.ts";
-import { ENDS_ANY, cardOff, conditionWord, endedSays, endsKeeps, endsWhich, spellEnds, type Ended } from "../../shared/rulebook-restore.ts";
+import { ENDS_ANY, TAKEN, cardOff, conditionWord, endedSays, endsKeeps, endsWhich, spellEnds, type Ended } from "../../shared/rulebook-restore.ts";
 import { SPARE_KEEPS, isSpare, spareWhy } from "../../shared/rulebook-spare.ts";
 import { REVIVE_KEEPS, deathAge, isRevivify, reviveWhy, type DeathAge, type DeathLine } from "../../shared/rulebook-revive.ts";
 import { HEAT_EFFECT, HEAT_KEEPS, HEAT_METAL, ONLY_METAL, canDrop, heatedBy, heatedSays, isHeatMetal, letGoOf, metalFor, metalOf } from "../../shared/rulebook-heat-metal.ts";
@@ -1267,7 +1268,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   // duration", and by "5 for each spell slot level above 2". The same spell on somebody already is not added to
   // itself: "the most potent effect ... from those castings applies while their durations overlap".
   const aiding = entry.name === AID && r.plain !== true && how !== "again";
-  const aidGain = (id: number): number => (aiding ? Math.max(0, aidAmount(slot) - hpRaised(world, storyId, id)) : 0);
+  const aidGain = (id: number): number => (aiding ? Math.max(0, aidAmount(slot) - Math.max(0, lastingNow(world, storyId).reduce((n, g) => (g.what === "hp-max" && g.personId === id && g.cast ? Math.max(n, g.amount ?? 0) : n), 0))) : 0);
   const aidSays = (name: string, gain: number): string => {
     const whole = aidAmount(slot);
     if (gain >= whole) return "";
@@ -1365,6 +1366,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     if (restores.ends.includes("curse")) {
       const cursed = cursesOn(world, storyId, touched.id);
       if (cursed.spells.length + cursed.cards.length > 0) has.push("curse");
+      // What a hit took until a Long Rest (docs/rulebook.md R219).
+      for (const [key, what] of Object.entries(TAKEN)) if (lastingNow(world, storyId).some((g) => g.personId === touched.id && g.what === what && g.rest)) has.push(key);
     }
     const which = endsWhich(entry.name, touched.name, has, restores.ends.length > 1 && typeof r.choice === "string" ? r.choice : "");
     if ("problem" in which) throw new UserError(which.problem, 409);
@@ -2078,12 +2081,12 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
       const plus = entry.name === MASS_HEAL ? disciple : 0;
       pool -= deed.heals;
       if (deed.heals > 0 || before.state !== "up") {
-        event = { type: "heal", personId: target.id, who: target.name, amount: Math.max(1, deed.heals) + plus, max };
+        event = mending(world, storyId, target, Math.max(1, deed.heals) + plus, max);
         if (plus > 0) result.more = `Disciple of Life: ${plus} more Hit Points.`;
       }
     } else if (effect?.heal && rolled[0]) {
       const best = hopeMore(lastingNow(world, storyId), target.id, rolled[0].dice, rolled[0].sides);
-      event = { type: "heal", personId: target.id, who: target.name, amount: Math.max(1, rolled[0].total) + disciple + best, max };
+      event = mending(world, storyId, target, Math.max(1, rolled[0].total) + disciple + best, max);
       const adds = [...(disciple > 0 ? [`Disciple of Life: ${disciple} more Hit Points.`] : []), ...(best > 0 ? [hopeWhy(target.name)] : [])];
       if (adds.length > 0) result.more = adds.join(" ");
     } else if (swapped) {
@@ -2185,9 +2188,9 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   const ownBefore = standingNow(world, storyId, caster.id, events);
   // classes/cleric/cleric-subclass-life-domain/level-6-blessed-healer: "Immediately after you cast a spell with a spell
   // slot that restores Hit Points to a creature other than you, you regain Hit Points equal to 2 plus the spell slot's level."
-  const blessed = classKey === "cleric" && hasSub && level >= 6 && (how === "slot" || how === "pact") && results.some((x) => x.targetId !== caster.id && x.book?.type === "heal" && !x.book.raised);
+  const blessed = classKey === "cleric" && hasSub && level >= 6 && (how === "slot" || how === "pact") && results.some((x) => x.targetId !== caster.id && x.book?.type === "heal" && !x.book.raised && !x.book.barred);
   if (blessed && ownBefore.state === "up" && ownBefore.hp < ownMax) {
-    ownEvent = { type: "heal", personId: caster.id, who: caster.name, amount: 2 + slot, max: ownMax };
+    ownEvent = mending(world, storyId, caster, 2 + slot, ownMax);
     ownStood = { before: ownBefore, after: applyEvent(ownBefore, ownEvent), max: ownMax };
     ownWhy.push(`Blessed Healer: ${2 + slot} Hit Points for ${caster.name}, 2 plus the slot's level.`);
   }
@@ -2233,7 +2236,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     if (!has || left === 0) throw new UserError(`${caster.name} has no Hit Point Dice left, and ${entry.name} spends them.`, 409);
     const thrown = Array.from({ length: Math.min(most, left) }, () => healDie(has.die));
     const amount = Math.max(1, thrown.reduce((a, b) => a + b, 0) + modifier);
-    ownEvent = { type: "heal", personId: caster.id, who: caster.name, amount, max: ownMax };
+    ownEvent = mending(world, storyId, caster, amount, ownMax);
     ownStood = { before: ownBefore, after: applyEvent(ownBefore, ownEvent), max: ownMax };
     use = { personId: caster.id, who: caster.name, action: "own-spell", name: entry.name, spent: [], notes: [], hitDice: thrown.length };
     ownWhy.push(`${entry.name}: ${thrown.length}d${has.die} (${thrown.join(", ")}) ${modifier < 0 ? "-" : "+"} ${Math.abs(modifier)}, ${amount} Hit Points. ${left - thrown.length} of their Hit Point Dice left.`);
@@ -2395,6 +2398,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     restored.ended = ending;
     const { what } = ending;
     if (what === "curse") lifted = uncurses(world, storyId, targets[0]!, false);
+    else if (what === "scores" || what === "maximum") lifts.push(...lastingNow(world, storyId).filter((g) => g.personId === restored.targetId && g.what === TAKEN[what] && g.rest).map((g) => ({ personId: g.personId, what: g.what, by: g.by, source: g.source })));
     else if (what && what !== "exhaustion") {
       lifts.push({ personId: restored.targetId, what });
       for (const g of lastingNow(world, storyId)) if (g.personId === restored.targetId && g.what === what) for (const rider of ridersOf(g.source, what)) lifts.push({ personId: restored.targetId, what: rider, source: g.source });
