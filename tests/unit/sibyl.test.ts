@@ -7,6 +7,7 @@ import { createApp } from "../../src/server/app.ts";
 import { standinHeard } from "../../src/server/ai/standin.ts";
 import { loreOf } from "../../src/server/lore/loredb.ts";
 import { lookUp, readSibyl, SIBYL_RULES_LABEL } from "../../src/server/sibyl/asking.ts";
+import { THEMES } from "../../src/shared/theme-list.ts";
 import { getSetting, PARTS, putSetting, SETTING_IDS, drawSetting } from "../../src/server/sibyl/settings.ts";
 import { SETTINGS_GROUPS } from "../../src/web/screens/settingsOrder.ts";
 import type { LoreFields } from "../../src/shared/lore.ts";
@@ -486,6 +487,7 @@ describe("settings", () => {
     await suggests([]);
     const heard = JSON.stringify(standinHeard.at(-1));
     expect(heard).toContain("reply_length");
+    expect(heard).toContain(THEMES.find((x) => x.id === "bone")!.about);
     expect(heard).not.toMatch(/sk-very|1234|10\.9\.8\.7/);
   });
 

@@ -36,8 +36,8 @@ export interface Home {
   world: WorldDb;
 }
 
-/** What it is kept as, and the page's own words for it. */
-type Choice = readonly [value: string, words: string];
+/** What it is kept as, the page's own words for it, and more about it for her where the words don't say enough. */
+type Choice = readonly [value: string, words: string, more?: string];
 
 interface Setting {
   id: string;
@@ -93,7 +93,7 @@ const SETTINGS: readonly Setting[] = [
     "Theme",
     "look",
     "how the whole app looks: its colours and letters, on every device",
-    ({ app }) => [...THEMES, ...new Look(app).state().own].map((t) => [t.id, t.name] as const),
+    ({ app }) => [...THEMES, ...new Look(app).state().own].map((t) => [t.id, t.name, t.about] as const),
     ({ app }) => new Look(app).state().chosen,
     ({ app }, v) => new Look(app).choose(v),
   ),
@@ -237,7 +237,7 @@ const offered = (s: Setting, home: Home): string => (typeof s.takes === "functio
 export function settingsText(home: Home): string {
   const rows = SETTINGS.map((s) => {
     const now = s.get(home);
-    const takes = typeof s.takes !== "function" && s.takes.range ? `two numbers of ${s.takes.unit} from ${s.takes.min} to ${s.takes.max}, written like "120 to 220"` : typeof s.takes !== "function" ? `${s.takes.min} to ${s.takes.max} ${s.takes.unit}` : s.takes === ON_OFF ? "on, off" : s.takes(home).map(([v, words]) => `"${v}" (${words})`).join(", ");
+    const takes = typeof s.takes !== "function" && s.takes.range ? `two numbers of ${s.takes.unit} from ${s.takes.min} to ${s.takes.max}, written like "120 to 220"` : typeof s.takes !== "function" ? `${s.takes.min} to ${s.takes.max} ${s.takes.unit}` : s.takes === ON_OFF ? "on, off" : s.takes(home).map(([v, words, more]) => `"${v}" (${words}${more ? `: ${more}` : ""})`).join(", ");
     return `- ${s.id}: ${s.name}. ${s.about}. Now ${typeof s.takes === "function" || s.takes.range ? `"${now}"` : now}. Takes ${takes}.`;
   });
   return `# The app's settings you can suggest a change to\n${rows.join("\n")}\n\n# The parts of Settings, to show them the way\n${PARTS.map(([id, holds]) => `- ${id}: ${holds}`).join("\n")}`;

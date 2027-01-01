@@ -103,6 +103,8 @@ const higher = (now: string, was: string): number => Math.sign(Number(now.split(
 
 if (settingsOnly) {
   const home = { app, world };
+  // The bench rests the heads. Here they have to be on, or there is nothing to switch off.
+  for (const head of ["evil", "chaos"] as const) app.setHead(head, { ...app.getHead(head), enabled: true });
   for (const [asked, right] of PLAIN) {
     const answer = await ask(asked);
     const cards = keepable(answer);
