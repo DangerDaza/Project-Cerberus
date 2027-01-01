@@ -485,6 +485,16 @@ A tick box there cuts a reply's first question when it only hands your own
 words back to you. It goes before anyone sees it, and the story keeps the
 shorter reply, so the narrator does not learn the habit from its own lines.
 
+### How much goes with each reply
+
+Three more sliders under *The narrator*. The first says how many people get
+their whole card. Once a story has more than that, the cards go to whoever you
+name, whoever a head is about to use and whoever acted last, and everyone else
+is a line. The second says how many messages go word for word; older ones are
+told by the account of their scene, or by the notes taken from it. The third
+is a size for the whole request, and when it is full the oldest messages go
+first. The prompt log says what was left out.
+
 ## Themes
 
 Cerberus starts in **Block letters**: the front page carried through the whole

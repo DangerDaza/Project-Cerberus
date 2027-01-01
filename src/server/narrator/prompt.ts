@@ -57,6 +57,15 @@ export interface PromptInput {
   length: WordRange;
   /** Finished scenes that are told in short, by scene id. Their messages are left out. */
   accounts?: ReadonlyMap<number, string>;
+  /** A scene still going whose earlier part is told by its notes: the last message that is left out, and the notes (narrator/buffer.ts). */
+  earlier?: ReadonlyMap<number, { through: number; text: string }>;
+  /**
+   * The people whose whole card goes with this reply (narrator/focus.ts). The
+   * others of the story are a line each. Left out when there are few enough
+   * for every card to be sent, which then stand in the part that is re-read
+   * at the cached price.
+   */
+  focus?: readonly number[];
   /** What was recalled from memory for this reply. */
   memory?: MemoryLine[];
   /**
@@ -166,6 +175,7 @@ export interface MemoryLine {
 /** Parts that are written for one reply and never saved into the story. */
 export const FOR_THIS_REPLY = [
   "Continue",
+  "Who matters now",
   "From the lorebooks",
   "From memory",
   "Right now",
@@ -248,11 +258,29 @@ function othersPart(input: PromptInput): string {
   return out.trimEnd();
 }
 
+/** Someone in one line: who they are, what they want, and what they never do. */
+function inALine(p: Person): string {
+  const stop = (v: string): string => (/[.!?\u2026"\u201d]$/.test(v) ? v : `${v}.`);
+  const bits = [p.summary.trim() && stop(p.summary.trim()), p.want.trim() && `Wants: ${stop(p.want.trim())}`, p.refuses.trim() && `Will not: ${stop(p.refuses.trim())}`].filter(Boolean);
+  return `- ${p.name}${bits.length > 0 ? `: ${bits.join(" ")}` : ""}`.replace(/\s*\n\s*/g, " ");
+}
+
+/** The whole cards of those a reply is about. */
+function focusPart(input: PromptInput): string {
+  const cards = (input.focus ?? []).flatMap((id) => input.people.find((p) => p.id === id) ?? []).map((p) => personCard(p, false));
+  return cards.length === 0 ? "" : `<focus>\nThe people this moment is about, in full. Anyone else who is here is in the cast, and is still here.\n\n${cards.join("\n\n")}\n</focus>`;
+}
+
 function castPart(input: PromptInput): string {
   const byId = new Map(input.people.map((p) => [p.id, p]));
   const cards: string[] = [];
   const player = byId.get(input.playerId);
   if (player) cards.push(personCard(player, true));
+  if (input.focus) {
+    const rest = input.storyCastIds.filter((id) => id !== input.playerId).flatMap((id) => byId.get(id) ?? []);
+    cards.push(`## Everyone else in this story\nA line each. The cards of those this moment is about come with each reply.\n${rest.map(inALine).join("\n")}`);
+    return `# The cast of this story\n\n${cards.join("\n\n")}`;
+  }
   for (const id of input.storyCastIds) {
     const p = byId.get(id);
     if (p && id !== input.playerId) cards.push(personCard(p, false));
@@ -482,6 +510,8 @@ export function buildPrompt(input: PromptInput): Prompt {
   const { hidden } = foldFights(input.history, (m) => ({ scene: m.kind === "scene", dice: m.kind === "dice" ? parseJson<DiceRoll>(m.data) : null }));
   for (const m of input.history) {
     if (hidden.has(m)) continue;
+    const cut = input.earlier?.get(m.scene_id);
+    if (cut && m.kind !== "scene" && m.id <= cut.through) continue;
     const account = accounts.get(m.scene_id);
     if (account !== undefined) {
       // The account stands where the scene began; what was said in it is left out.
@@ -495,7 +525,16 @@ export function buildPrompt(input: PromptInput): Prompt {
       }
       if (!kept.has(m.id)) continue;
     }
-    for (const r of renderMessage(m, input)) push(r.role, r.part);
+    const told = renderMessage(m, input);
+    // The notes stand where the scene began, in place of how it opened.
+    for (const r of cut && m.kind === "scene" ? told.slice(0, 1) : told) push(r.role, r.part);
+    if (cut && m.kind === "scene" && told.length > 0) {
+      newestInShort = {
+        label: "Earlier in this scene",
+        text: cut.text ? `<earlier>\nWhat has happened in this scene before the part that follows, in short:\n${cut.text}\n</earlier>` : "<earlier>The beginning of this scene is left out here.</earlier>",
+      };
+      push("user", newestInShort);
+    }
   }
 
   // Three marks, each where the AI can start re-reading at the cached price:
@@ -521,6 +560,8 @@ export function buildPrompt(input: PromptInput): Prompt {
       text: "<event>The player waits. Carry the scene on from where it stopped; the player's character does nothing new.</event>",
     });
   }
+  const focus = input.focus ? focusPart(input) : "";
+  if (focus) push("user", { label: "Who matters now", text: focus });
   // Lore before memory: what was written beforehand, then what the story showed since.
   if (input.lore?.reply.trim()) push("user", { label: "From the lorebooks", text: input.lore.reply.trim() });
   const memory = memoryPart(input);

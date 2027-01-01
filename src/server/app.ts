@@ -87,6 +87,7 @@ import { suggestDays } from "./rules/dayplan.ts";
 import { getTellings, setTellings } from "./tellings.ts";
 import { getThinking, setThinking, thoughtOf } from "./thoughts.ts";
 import { useThinking } from "./ai/inforce.ts";
+import { contextFrom } from "../shared/context.ts";
 import { rangeFrom } from "../shared/replylength.ts";
 import { MARK_MAX, type ThinkingState } from "../shared/thinking.ts";
 import { getLeftOff, setLeftOff } from "./leftoff.ts";
@@ -834,6 +835,7 @@ export function createApp(deps: AppDeps): Hono {
       ...rangeFrom({ minWords: b.minWords ?? now.minWords, maxWords: b.maxWords ?? now.maxWords }),
       cutEchoes: typeof b.cutEchoes === "boolean" ? b.cutEchoes : now.cutEchoes,
       fullScenes: oneOf(b, "fullScenes", FULL_SCENES, now.fullScenes),
+      ...contextFrom(b, now),
     };
     appDb.setNarrator(job);
     return c.json(state());

@@ -7525,6 +7525,33 @@ same AI writes another scene each time.
 innkeeper gets his lie in the note a player may give for one reply. It goes the
 way a head's note goes, and is there every time, where a head may not act.
 
+## Who a reply is about, and how much goes with it
+
+From the same notes. The order of who comes first, the two tiers and the size
+slider are the owner's. The rest is mine.
+
+**Fo1. Whole cards for at most four.** 2027-01-01. Once a story has more people
+than that, whoever the player named comes first, then whoever a head's note is
+about, then whoever acted in the last two replies. Places left over go to the
+others who are here. Everyone else in the story is one line: who they are, what
+they want, and what they never do.
+
+**Fo2. Nothing moves while they are few.** 2027-01-01. Up to the limit every
+card stands at the start, as before, where it is re-read at the cheap rate.
+Past it the chosen cards come with the reply and are paid for in full, but
+fewer words are sent and the story is not crowded out.
+
+**Fo3. The newest 20 to 29 messages word for word.** 2027-01-01. Older ones are
+told in short: a finished scene by its account, the earlier part of a long one
+by the notes already taken from it, so there is no new request and no wait.
+They leave ten at a time, or every reply would begin differently and nothing
+could be re-read cheaply. Where there are no notes nothing leaves, because
+nothing would stand in for it.
+
+**Fo4. A size for the whole request.** 2027-01-01. About 60,000 tokens to begin
+with, which few stories reach once Fo3 holds. The oldest messages go first and
+the newest six always stay. Tokens are reckoned from letters, on the high side.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

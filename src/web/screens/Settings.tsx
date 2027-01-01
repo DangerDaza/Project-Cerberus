@@ -19,6 +19,7 @@ import { ConnectionForm, FailureView, kindLabel, PRESETS, type ConnectionPreset 
 import { dollars, seconds } from "../lib.ts";
 import { Button, Field, Modal, Notice, Spinner } from "../ui.tsx";
 import { BackupsSection, KeyLockNote } from "./Backups.tsx";
+import { ContextFields } from "./ContextFields.tsx";
 import { ComfortSection } from "./Comfort.tsx";
 import { LookSection } from "./Look.tsx";
 import { StoryLookSection } from "./StoryLook.tsx";
@@ -842,6 +843,7 @@ function NarratorJobForm() {
           ))}
         </select>
       </Field>
+      <ContextFields limits={job} onPick={(change) => save({ ...job, ...change })} />
       {error && <Notice>{error}</Notice>}
       <p className="fine">Changes are saved as you make them and apply from the next reply.</p>
     </div>

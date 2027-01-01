@@ -42,7 +42,7 @@ export type Effort = "default" | "low" | "medium" | "high" | "xhigh" | "max";
 export type FullScenes = "current" | "previous" | "all";
 
 /** Which AI does the narrator's job, and how. */
-export interface NarratorJob {
+export interface NarratorJob extends ContextLimits {
   connectionId: number | null;
   /** Empty means "use the connection's default model". */
   model: string;
@@ -417,6 +417,7 @@ import type { UseRoll } from "./rulebook-classes.ts";
 import type { CastRoll, Held } from "./rulebook-spells.ts";
 import type { BookEvent, Stood } from "./rulebook-full.ts";
 import type { PretendJob } from "./world.ts";
+import type { ContextLimits } from "./context.ts";
 import type { Arc, Condition, Cover, HeadMark, HeadsNow, HeadsTuning, Quest, QuestKind, QuestsNow } from "./rules.ts";
 import type { SceneNow } from "./tracker.ts";
 export type { Arc, Condition, ConditionCard, ConditionInput, ConditionRank, Cover, CoverCard, CoverInput, LiarSkill, PhaseCard, PhaseMove, Quest, QuestEnd, QuestKind, QuestNote, QuestOffer, QuestsNow, Seen, Telling } from "./rules.ts";
