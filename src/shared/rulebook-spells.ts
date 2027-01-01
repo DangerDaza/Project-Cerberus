@@ -21,6 +21,8 @@ import type { DamagePart, DamageRolled } from "./rulebook-attack.ts";
 import { commandWord } from "./rulebook-command.ts";
 import { imageSays, type ImageHit } from "./rulebook-image.ts";
 import { DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "./rulebook-full.ts";
+import { CLASS_KEYS, type ClassKey } from "./rulebook-classkeys.ts";
+import { classLevel, slotLevel, type Classed } from "./rulebook-multi.ts";
 import { ABILITIES, ABILITY_NAME, abilityFrom, abilityModifier, signed, type RollMode, type Sheet } from "./rulebook-play.ts";
 
 // ---- spell slots ---------------------------------------------------------------------
@@ -167,6 +169,12 @@ export interface SheetSpell {
    */
   free?: number;
   /**
+   * For somebody with levels in more than one class: the classes that give it, by key. "Each spell you prepare is
+   * associated with one of your classes, and you use the spellcasting ability of that class when you cast the spell":
+   * the first of these is that class.
+   */
+  of?: ClassKey[];
+  /**
    * The ability this one is cast with, when it is not the class's: a spell a
    * species or a feat gives. `born`: it comes from there alone, and is no
    * spell of their class. Both are worked out when a sheet is played
@@ -176,7 +184,7 @@ export interface SheetSpell {
   born?: true;
 }
 
-export const SPELLS_MOST = 60;
+export const SPELLS_MOST = 90;
 /** How many spells a sheet's spellbook holds at most, the ones copied in by hand among them. */
 export const SPELLBOOK_MOST = 150;
 export const SLOTS_MOST = 9;
@@ -194,6 +202,21 @@ export function slotsFor(classId: string, level: number): Pick<Casting, "ability
     return { ability: c.ability, level: at, slots: nine([]), pact: { count, level: slotLevel } };
   }
   return { ability: c.ability, level: at, slots: nine((c.slots === "full" ? FULL_CASTER_SLOTS : HALF_CASTER_SLOTS)[at - 1]!), pact: null };
+}
+
+/**
+ * The spell slots of a whole character: those of their one class that casts, or with the Spellcasting feature from more
+ * than one class those of the Multiclass Spellcaster table, which is the full caster's by another level. Pact Magic
+ * stands apart from both (character-creation/multiclassing/class-features/spellcasting).
+ */
+export function slotsOfAll(c: Classed, own = false): Pick<Casting, "slots" | "pact"> {
+  const together = slotLevel(c, own);
+  const warlock = classLevel(c, "warlock");
+  const one = CLASS_KEYS.find((k) => k !== "warlock" && CASTER_CLASSES[k] && classLevel(c, k) > 0);
+  return {
+    slots: together > 0 ? nine(FULL_CASTER_SLOTS[levelOf(together) - 1]!) : one ? slotsFor(one, classLevel(c, one))!.slots : nine([]),
+    pact: warlock > 0 ? slotsFor("warlock", warlock)!.pact : null,
+  };
 }
 
 /**
@@ -269,7 +292,8 @@ export function readCasting(raw: unknown): { casting: Casting | undefined } | { 
       if (!(asLevel >= 0 && asLevel <= SLOT_LEVELS)) return { problem: `The level ${name} is cast at should be from 1 to 9, or left out.` };
       const free = s.free === undefined || s.free === null ? 0 : whole(s.free);
       if (!(free >= 0 && free <= PER_DAY_MOST)) return { problem: `How often ${name} can be cast without a spell slot should be 0 to ${PER_DAY_MOST} times before a Long Rest.` };
-      spells.push({ name, per, asLevel: per === 0 ? 0 : asLevel, ...(per === 0 && free > 0 ? { free } : {}) });
+      const of = (Array.isArray(s.of) ? s.of : []).flatMap((k) => CLASS_KEYS.find((x) => x === k) ?? []);
+      spells.push({ name, per, asLevel: per === 0 ? 0 : asLevel, ...(per === 0 && free > 0 ? { free } : {}), ...(of.length > 0 ? { of: [...new Set(of)] } : {}) });
     }
   }
   const spellbook: string[] = [];
@@ -1114,6 +1138,10 @@ export function slotsLeft(c: Pick<Casting, "slots" | "pact">, s: CastingState): 
   if (c.pact) out.push({ level: c.pact.level, left: Math.max(0, c.pact.count - s.pactSpent), of: c.pact.count, pact: true });
   return out;
 }
+
+/** The ability one spell on a sheet is cast with: of somebody with more than one class, that of the class it comes of. */
+export const abilityFor = (sheet: { casting?: Casting; character?: { also?: readonly unknown[] } }, spell: string): Ability | undefined =>
+  (sheet.character?.also ? sheet.casting?.spells.find((s) => s.name.trim().toLowerCase() === spell.toLowerCase())?.ability : undefined) ?? sheet.casting?.ability;
 
 /**
  * Chooses the spell slot a casting spends: the level asked for, or the lowest

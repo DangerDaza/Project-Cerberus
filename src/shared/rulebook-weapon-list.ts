@@ -67,7 +67,7 @@ export const masteriesChosen = (character: Character): string[] => character.cho
  * ones before. The mastery is written on each attack made with one of them,
  * as the steps write it, and taken off every other.
  */
-export function withMasteries(sheet: { character: Character; attacks: readonly Attack[] }, ids: readonly string[], weapons: readonly WeaponEntry[]): { character: Character; attacks: Attack[] } {
+export function withMasteries(sheet: { character: Character; attacks: readonly Attack[] }, ids: readonly string[], weapons: readonly WeaponEntry[], /** The weapons another class of theirs has the mastery of: what is written for those stays. */ others: readonly string[] = []): { character: Character; attacks: Attack[] } {
   const { masteries: _before, ...rest } = sheet.character;
   let character: Character;
   if (rest.choices) {
@@ -81,7 +81,7 @@ export function withMasteries(sheet: { character: Character; attacks: readonly A
   const attacks = sheet.attacks.map((attack) => {
     const name = weaponOf(attack)?.name;
     const plain = riderLeft(attack.rider);
-    const chosen = weapons.find((w) => w.name === name && ids.includes(w.id));
+    const chosen = weapons.find((w) => w.name === name && (ids.includes(w.id) || others.includes(w.id)));
     const rider = chosen ? `${plain} Mastery, ${chosen.mastery}: ${MASTERY_WORDS[chosen.mastery] ?? ""}`.trim() : plain;
     // With no room left on the attack the choice itself still says it (masteryOf).
     return { ...attack, rider: rider.length > ATTACK_RIDER_MOST ? plain : rider };

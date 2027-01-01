@@ -8,8 +8,10 @@ import { INITIATIVE_HIGH, HP_HIGH, SPEED_HIGH, vitalsOf } from "./rulebook-full.
 import { ABILITIES, SKILLS, TOOLS, abilityModifier, type Sheet, type SkillId } from "./rulebook-play.ts";
 import { FEATURES, type FeatureId } from "./rulebook-features.ts";
 import { MASTERY_WORDS } from "./rulebook-picks.ts";
-import { slotsFor, type Casting, type SheetSpell } from "./rulebook-spells.ts";
+import { slotsFor, slotsOfAll, type Casting, type SheetSpell } from "./rulebook-spells.ts";
 import { featFeatures } from "./rulebook-featlist.ts";
+import { isMulti, partsOf, slotLevel, totalLevel } from "./rulebook-multi.ts";
+import { classKeyOf } from "./rulebook-classkeys.ts";
 import { numOf, type NumState, type OwnSubclass, type SubGift } from "./rulebook-subclass.ts";
 
 export interface PathAsk {
@@ -25,7 +27,7 @@ type Numbers = Pick<Sheet, "scores" | "proficiency" | "character">;
 const stateOf = (sheet: Numbers): NumState => ({ level: sheet.character?.level ?? 1, proficiency: sheet.proficiency, scores: sheet.scores });
 const spellId = (name: string): string => name.toLowerCase();
 /** The highest spell level a third of a full caster's slots reach. */
-const thirdSlots = (level: number): number[] => slotsFor("wizard", Math.ceil(level / 3))!.slots;
+export const thirdSlots = (level: number): number[] => slotsFor("wizard", Math.ceil(level / 3))!.slots;
 
 /** Everything the subclass asks of someone at their level. Without `spells` a spell is asked for with no options to choose from. */
 export function pathAsks(own: OwnSubclass, sheet: Numbers, book: { spells?: readonly { name: string; level: number; school: string; classes: readonly string[] }[] } = {}): PathAsk[] {
@@ -69,18 +71,19 @@ export const pathOpen = (own: OwnSubclass, sheet: Numbers): string[] => {
 };
 
 /** An attack a subclass or a feat gives, with their own numbers in it. */
-function strikeOf(x: NonNullable<SubGift["strikes"]>[number], sheet: Numbers): Attack {
-  const n = stateOf(sheet);
+function strikeOf(x: NonNullable<SubGift["strikes"]>[number], sheet: Numbers, n = stateOf(sheet)): Attack {
   const mod = Math.max(...x.mod.map((a) => abilityModifier(sheet.scores[a])));
   return { name: x.name, reach: x.reach, span: x.span, bonus: mod + sheet.proficiency, damage: [{ count: numOf(x.dice.count, n), sides: numOf(x.dice.sides, n), plus: numOf(x.dice.plus, n) + (x.bare ? 0 : mod), kind: x.kind }], rider: [x.says ?? "", x.mastery ? `Mastery, ${x.mastery}: ${MASTERY_WORDS[x.mastery] ?? ""}`.trim() : ""].filter(Boolean).join(" ") };
 }
 
 /** What the features of their feats give, at their level: one of the world's own from their background, and those taken with levels. */
-const groundGives = (sheet: Pick<Sheet, "character">): SubGift[] => (sheet.character ? featFeatures(sheet.character) : []).flatMap((f) => (f.gives && f.level <= sheet.character!.level ? [f.gives] : []));
+const groundGives = (sheet: Pick<Sheet, "character">): SubGift[] => (sheet.character ? featFeatures(sheet.character) : []).flatMap((f) => (f.gives && f.level <= totalLevel(sheet.character) ? [f.gives] : []));
+/** What a number of a feat goes by: the character's level. */
+const groundState = (sheet: Numbers): NumState => ({ ...stateOf(sheet), level: sheet.character ? totalLevel(sheet.character) : 1 });
 
 /** The attacks a feat of the world's own gives. */
 export const groundStrikes = (sheet: Pick<Sheet, "scores" | "proficiency"> & Partial<Pick<Sheet, "character">>): Attack[] =>
-  groundGives(sheet).flatMap((g) => g.strikes ?? []).map((x) => strikeOf(x, sheet as Numbers));
+  groundGives(sheet).flatMap((g) => g.strikes ?? []).map((x) => strikeOf(x, sheet as Numbers, groundState(sheet as Numbers)));
 
 /**
  * The sheet with what a background's feat of the world's own gives worked into it. What it has them choose is added where
@@ -89,7 +92,7 @@ export const groundStrikes = (sheet: Pick<Sheet, "scores" | "proficiency"> & Par
 export function withGround(sheet: Sheet, full: boolean): Sheet {
   const gives = groundGives(sheet);
   if (gives.length === 0) return sheet;
-  const n = stateOf(sheet);
+  const n = groundState(sheet);
   const saves = new Set([...sheet.saves, ...gives.flatMap((g) => g.saves ?? [])]);
   const out: Sheet = { ...sheet, saves: ABILITIES.filter((a) => saves.has(a)) };
   if (!full) return out;
@@ -109,8 +112,23 @@ export function withGround(sheet: Sheet, full: boolean): Sheet {
   return out;
 }
 
-/** The sheet with what the subclass gives worked into it. */
+/** The sheet with what the subclass gives worked into it: of somebody with more than one class, the one of each. */
 export function withPath(sheet: Sheet, full: boolean): Sheet {
+  const c = sheet.character;
+  if (!c || !isMulti(c)) return pathOn(sheet, full);
+  const mine = partsOf(c).filter((p) => p.own && p.level >= 3);
+  if (mine.length === 0) return sheet;
+  const out = mine.reduce((s, p) => pathOn({ ...s, character: p }, full), sheet);
+  if (out.casting && mine.some((p) => p.own!.casting)) {
+    // Its slots come onto the same table as any other class's with the Spellcasting feature.
+    const now = slotLevel(c, true) > 0 ? slotsOfAll(c, true).slots : thirdSlots(mine.find((p) => p.own!.casting)!.level);
+    const was = slotsOfAll(c).slots;
+    const has = sheet.casting?.slots ?? was;
+    out.casting = { ...out.casting, slots: now.map((n, i) => Math.max(0, (has[i] ?? 0) + n - (was[i] ?? 0))) };
+  }
+  return { ...out, character: c };
+}
+function pathOn(sheet: Sheet, full: boolean): Sheet {
   const c = sheet.character;
   const own = c?.own;
   if (!c || !own || c.level < 3) return sheet;
@@ -154,9 +172,12 @@ export function withPath(sheet: Sheet, full: boolean): Sheet {
   if (always.length + mine.length > 0 || cast) {
     const ability = cast?.ability ?? sheet.casting?.ability;
     if (ability) {
-      const base: Casting = sheet.casting ?? { ability, level: c.level, slots: cast ? thirdSlots(c.level) : Array.from({ length: 9 }, () => 0), pact: null, dc: null, attack: null, spells: [] };
+      const base: Casting = sheet.casting ?? { ability, level: totalLevel(c), slots: cast ? thirdSlots(c.level) : Array.from({ length: 9 }, () => 0), pact: null, dc: null, attack: null, spells: [] };
       const spells: SheetSpell[] = [...base.spells];
-      for (const name of [...always, ...mine]) if (!spells.some((s) => s.name.toLowerCase() === name.toLowerCase())) spells.push({ name, per: 0, asLevel: 0 });
+      // Which class casts it, where there is more than one (rulebook-played.ts).
+      const key = classKeyOf(c.cls);
+      const of = c.total !== undefined && key ? { of: [key] } : {};
+      for (const name of [...always, ...mine]) if (!spells.some((s) => s.name.toLowerCase() === name.toLowerCase())) spells.push({ name, per: 0, asLevel: 0, ...of });
       const free = gives.flatMap((g) => g.free ?? []);
       out.casting = { ...base, spells: spells.map((s) => ({ ...s, ...(s.per === 0 && free.some((f) => f.spell.toLowerCase() === s.name.toLowerCase()) ? { free: Math.max(s.free ?? 0, ...free.filter((f) => f.spell.toLowerCase() === s.name.toLowerCase()).map((f) => numOf(f.times, n))) } : {}) })) };
     }

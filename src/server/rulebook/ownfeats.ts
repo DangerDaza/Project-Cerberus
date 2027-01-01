@@ -5,6 +5,7 @@ import type { Character } from "../../shared/rulebook-levels.ts";
 import { OWN_FEAT, readFeatFile, readOwnFeats, type OwnFeat } from "../../shared/rulebook-own-feat.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
+import { partsOf } from "../../shared/rulebook-multi.ts";
 
 const KEY = "rulebook_feats";
 
@@ -20,7 +21,7 @@ export function ownFeats(world: WorldDb): OwnFeat[] {
 /** Those of them a sheet names, from a level, a species, an invocation or its class. */
 export function featsNamed(c: Character, own: () => readonly OwnFeat[]): readonly OwnFeat[] {
   const named = new Set<string>(
-    [...Object.values(c.choices?.feats ?? {}).map((t) => t?.id), c.born?.feat, ...Object.values(c.feats ?? {}).map((b) => b?.feat), ...(c.choices?.picks?.style ?? [])].filter((id): id is string => id?.startsWith(`${OWN_FEAT}:`) ?? false),
+    [c.born?.feat, ...partsOf(c).flatMap((p) => [...Object.values(p.choices?.feats ?? {}).map((t) => t?.id), ...Object.values(p.feats ?? {}).map((b) => b?.feat), ...(p.choices?.picks?.style ?? [])])].filter((id): id is string => id?.startsWith(`${OWN_FEAT}:`) ?? false),
   );
   return named.size === 0 ? [] : own().filter((f) => named.has(`${OWN_FEAT}:${f.id}`));
 }

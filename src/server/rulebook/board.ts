@@ -9,7 +9,7 @@ import { gapOf, heightOf } from "../../shared/rulebook-aloft.ts";
 import { ATTACK_EFFECTS, attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { areaOf, reachFeet, standsIn } from "../../shared/rulebook-area.ts";
 import { aimAt, besideOf, bestSpot, boardOf, canRun, hurtsOf, spellFeet, standOf, walkWords, waysOf, wayTo, worstOn, type Board, type MapView, type OnMap, type WalkView, type Way } from "../../shared/rulebook-board.ts";
-import { classKeyOf, classStateOf } from "../../shared/rulebook-classes.ts";
+import { classStateOf, levelIn } from "../../shared/rulebook-classes.ts";
 import type { Fighter, FightState, Side } from "../../shared/rulebook-fight.ts";
 import { canAct } from "../../shared/rulebook-full.ts";
 import { dragCost, handsWhy, holding } from "../../shared/rulebook-grapple.ts";
@@ -205,7 +205,7 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
   // Running or slipping away for a Bonus Action is a Rogue's Cunning Action and a Monk's from level 2 (tell.ts). A
   // companion does it at a word of its holder's, under Features.
   const theirs = classStateOf(sheetOf(world, personId));
-  const quick = ["rogue", "monk"].includes(classKeyOf(theirs?.cls) ?? "") && (theirs?.level ?? 0) >= 2;
+  const quick = levelIn(theirs, "rogue") >= 2 || levelIn(theirs, "monk") >= 2;
   const can = !!left && !cannot && !turn?.holder && actsNow(world, storyId, personId);
   const hurry: Cost[] = !left || !can ? [] : hurriesOf(left, quick);
   // spells/spell-descriptions/expeditious-retreat: "until the spell ends, you can take that action again as a Bonus

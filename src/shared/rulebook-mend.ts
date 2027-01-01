@@ -260,20 +260,30 @@ export function diceHeld(lines: readonly (DieLine | "scene" | null)[], hours: (s
 /** A Bard's Bardic Inspiration die by level: "The die becomes a d8 at level 5, a d10 at level 10, and a d12 at level 15." */
 export const bardicSides = (level: number): number => (level >= 15 ? 12 : level >= 10 ? 10 : level >= 5 ? 8 : 6);
 
+/** One class of somebody's, as far as a roll that failed goes. */
+interface MendClass {
+  key: string | null;
+  level: number;
+  sub: boolean;
+  /** The Metamagic options they have, by id. */
+  meta?: readonly string[];
+}
+
 /**
  * The ways someone has to mend a roll: a Bardic Inspiration die they hold, and what their class gives at their level
  * while there is something left to pay for it. `sub`: they have the subclass the rule book gives the class.
  */
-export function mendersOf(cls: { key: string | null; level: number; sub: boolean; /** The Metamagic options they have, by id. */ meta?: readonly string[] } | null, left: Readonly<Record<string, number>>, die: DieHeld | undefined): Mender[] {
+export function mendersOf(theirs: MendClass | readonly MendClass[] | null, left: Readonly<Record<string, number>>, die: DieHeld | undefined): Mender[] {
   const out: Mender[] = [];
   if (die) out.push({ id: "bardic-inspiration", name: "Bardic Inspiration", kinds: ["attack", "check", "save"], die: die.sides, from: die.from });
-  if (!cls) return out;
   const has = (id: string): boolean => (left[id] ?? 0) >= 1;
-  if (cls.key === "fighter" && cls.level >= 2 && has("second-wind")) out.push({ id: "tactical-mind", name: "Tactical Mind", kinds: ["check"], die: 10, spent: { id: "second-wind", by: 1 }, ifMade: true });
-  if (cls.key === "bard" && cls.sub && cls.level >= 14 && has("bardic-inspiration")) out.push({ id: "peerless-skill", name: "Peerless Skill", kinds: ["check", "attack"], die: bardicSides(cls.level), spent: { id: "bardic-inspiration", by: 1 }, ifMade: true });
-  if (cls.key === "fighter" && cls.level >= 9 && has("indomitable")) out.push({ id: "indomitable", name: "Indomitable", kinds: ["save"], anew: true, plus: cls.level, spent: { id: "indomitable", by: 1 } });
-  if (cls.key === "monk" && cls.level >= 14 && has("focus")) out.push({ id: "disciplined-survivor", name: "Disciplined Survivor", kinds: ["save"], anew: true, spent: { id: "focus", by: 1 } });
-  if (cls.key === "sorcerer" && cls.level >= 2 && cls.meta?.includes("seeking-spell") && has("sorcery-points")) out.push({ id: "seeking-spell", name: "Seeking Spell", kinds: ["attack"], anew: true, spent: { id: "sorcery-points", by: 1 }, spell: true });
+  for (const cls of theirs === null ? [] : "key" in theirs ? [theirs] : theirs) {
+    if (cls.key === "fighter" && cls.level >= 2 && has("second-wind")) out.push({ id: "tactical-mind", name: "Tactical Mind", kinds: ["check"], die: 10, spent: { id: "second-wind", by: 1 }, ifMade: true });
+    if (cls.key === "bard" && cls.sub && cls.level >= 14 && has("bardic-inspiration")) out.push({ id: "peerless-skill", name: "Peerless Skill", kinds: ["check", "attack"], die: bardicSides(cls.level), spent: { id: "bardic-inspiration", by: 1 }, ifMade: true });
+    if (cls.key === "fighter" && cls.level >= 9 && has("indomitable")) out.push({ id: "indomitable", name: "Indomitable", kinds: ["save"], anew: true, plus: cls.level, spent: { id: "indomitable", by: 1 } });
+    if (cls.key === "monk" && cls.level >= 14 && has("focus")) out.push({ id: "disciplined-survivor", name: "Disciplined Survivor", kinds: ["save"], anew: true, spent: { id: "focus", by: 1 } });
+    if (cls.key === "sorcerer" && cls.level >= 2 && cls.meta?.includes("seeking-spell") && has("sorcery-points")) out.push({ id: "seeking-spell", name: "Seeking Spell", kinds: ["attack"], anew: true, spent: { id: "sorcery-points", by: 1 }, spell: true });
+  }
   return out;
 }
 

@@ -15,7 +15,7 @@ import { COMPULSION, EYEBITE, WITHERS, eyeAgain, lasting, takesWilling, witherOf
 import { rollLean } from "./lean.ts";
 import type { Ability, SpellEntry } from "../../shared/rulebook.ts";
 import { ATTACK_EFFECTS, COVER_AC, PLAIN_ATTACK, conditionsFor, damageNumbers, damageTaken, lessDamage, planAttack, rollDamage, type Attack, type Cover, type DamagePart, type DamageRolled } from "../../shared/rulebook-attack.ts";
-import { applyEvent, eventLine, noneEndured, onceEndured, vitalsOf, DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "../../shared/rulebook-full.ts";
+import { applyEvent, diceWords, eventLine, noneEndured, onceEndured, pooledDice, vitalsOf, DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "../../shared/rulebook-full.ts";
 import { DIVINE, FREE_CASTINGS, WISH, divineSpells, divineWaits, freeCastingOf, notDivine, type FreeCasting } from "../../shared/rulebook-free.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { sleepless, spellOfSpecies } from "../../shared/rulebook-played.ts";
@@ -66,7 +66,7 @@ import { UserError } from "../errors.ts";
 import { bookPartFight, fightNow, playViewFight } from "./fight.ts";
 import { sizedSheet } from "./grapple.ts";
 import { breaksSays, charmedWhy, charmersNow, showsSays } from "./charmed.ts";
-import { bookEvents, endureOf, fateOf, hitDiceSpentIn, requireFull, sceneIds, standingIn, standingNow } from "./full.ts";
+import { bookEvents, endureOf, fateOf, hitDiceLeftIn, requireFull, sceneIds, standingIn, standingNow } from "./full.ts";
 import { beginRoll, dieOf, noTape, writeRoll } from "./dice.ts";
 import { giftDamage, giftDone, giftIdle, giftReady } from "./gift.ts";
 import { heldNow, holdCheck, spellEvents } from "./hold.ts";
@@ -74,7 +74,7 @@ import { easeNow } from "./heldon.ts";
 import { allSpells, spellNamed, spellText, srd } from "./library.ts";
 import { allConditions, countedConditions, getSetting, sheetOf } from "./light.ts";
 import { armorNamed, hindersOf } from "../../shared/rulebook-armor.ts";
-import { SUBCLASS_LEVEL, classKeyOf, classStateOf, leftOf, resourcesOf, type ClassState, type UseEvent, type UseRoll } from "../../shared/rulebook-classes.ts";
+import { SUBCLASS_LEVEL, classKeyOf, classStateOf, leftOf, resourcesOf, type ClassState, type UseEvent, type UseRoll, levelIn, stateIn, statesOf } from "../../shared/rulebook-classes.ts";
 import { AFFINITIES, blastIsFor, fartherBy, hurtsBy, spearRange } from "../../shared/rulebook-picks.ts";
 import { againCost, isLong, missing, cantripCost, reaimed, spellCost, warcastCost, type Cost, type Turned } from "../../shared/rulebook-turn.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
@@ -121,7 +121,7 @@ import {
 import { AID, aidAmount, ridersOf, dashesSays, spellKeeps, spellLeaves, spellMost } from "../../shared/rulebook-spell-leaves.ts";
 import { DISPEL, DISPEL_KEEPS, UNCURSE, UNCURSE_KEEPS } from "../../shared/rulebook-dispel.ts";
 import { AURA, BOND, MAZE, SPHERE, UNBOUND, enclosedIn, hopeMore, hopeWhy, outOfReach, outside, wardSays } from "../../shared/rulebook-wards.ts";
-import { exhaustionName } from "../../shared/rulebook-rest.ts";
+import { diceOrder, exhaustionName } from "../../shared/rulebook-rest.ts";
 import { tiredCard } from "./rest.ts";
 import { inAura, mustReach } from "./wards.ts";
 import { isOwnSpell, ownAgainCost, ownDoes, ownEffect, ownLeavesAt, ownSpell } from "../../shared/rulebook-own-now.ts";
@@ -152,9 +152,11 @@ import { castsNow } from "./casts.ts";
 import { ownFormSpells } from "../../shared/rulebook-subclass.ts";
 import { SPELL_ANSWER, SPELL_PLUS, ownShot, ownSpellReach, ownTwos, ownFury, ownPoints, ownRecalls, ownRethrows, ownSpellPlus, ownSpellproof, ownTurns, ownWarded, ownWays, pierced, rethrown, rethrownWhy, type OwnDone } from "../../shared/rulebook-subplay.ts";
 import { sheetIn } from "./shape.ts";
+import type { ClassKey } from "../../shared/rulebook-classkeys.ts";
+import { classLevel, isMulti, partOf } from "../../shared/rulebook-multi.ts";
 
 /** Whether someone may Overchannel: an Evoker of level 14 (classes/wizard/wizard-subclass-evoker/level-14-overchannel). */
-const mayOverchannel = (s: ClassState | null): boolean => !!s && classKeyOf(s.cls) === "wizard" && s.sub && s.level >= 14;
+const mayOverchannel = (s: ClassState | null): boolean => statesOf(s).some((p) => classKeyOf(p.cls) === "wizard" && p.sub && p.level >= 14);
 /** The highest spell slot Overchannel reaches: "a spell slot of levels 1-5". */
 export const OVERCHANNEL_TOP = 5;
 
@@ -321,15 +323,15 @@ const formsView = (entry: SpellEntry, cls: ClassState | null): Pick<SpellView, "
 
 /** Whether an invocation that is for one Warlock cantrip is for this one (src/shared/rulebook-picks.ts, docs/rulebook.md R190). */
 function blastOf(sheet: Sheet, id: string, entry: SpellEntry): boolean {
-  const cls = classStateOf(sheet);
-  if (entry.level !== 0 || classKeyOf(cls?.cls) !== "warlock" || (cls?.level ?? 0) < 2) return false;
-  const known = (sheet.casting?.spells ?? []).filter((s) => s.born !== true).flatMap((s) => spellNamed(s.name) ?? []);
+  const cls = stateIn(classStateOf(sheet), "warlock");
+  if (entry.level !== 0 || !cls || cls.level < 2) return false;
+  const known = (sheet.casting?.spells ?? []).filter((s) => s.born !== true && (!s.of || s.of.includes("warlock"))).flatMap((s) => spellNamed(s.name) ?? []);
   return known.some((s) => s.id === entry.id) && blastIsFor(cls?.picks, id, entry, known);
 }
 /** How far a spell reaches for whoever has this sheet: "its range increases by a number of feet equal to 30 times your Warlock level" (Eldritch Spear). */
 export const reachFor = (sheet: Sheet, entry: SpellEntry): string => {
   const range = rangeAt(entry, sheet.casting?.level ?? 0);
-  const own = blastOf(sheet, "eldritch-spear", entry) ? spearRange(range, classStateOf(sheet)!.level) : range;
+  const own = blastOf(sheet, "eldritch-spear", entry) ? spearRange(range, levelIn(classStateOf(sheet), "warlock")) : range;
   // A feat of the world's own can have a spell with an attack roll reach farther, one that reaches 10 feet at least.
   const more = ownSpellReach(classStateOf(sheet));
   return more > 0 && hurtsBy(entry.name) === "attack" && Number(/^(\d+) feet$/.exec(range)?.[1] ?? 0) >= 10 ? fartherBy(own, more) : own;
@@ -379,9 +381,14 @@ function noCasting(world: WorldDb, storyId: number, caster: { id: number; name: 
   if (isOn(world, storyId, caster.id, "rage", events)) return `${caster.name} is raging, and no spell is cast in a Rage. End the Rage under Features first.`;
   const untrained = hindersOf(sheet).untrained;
   if (untrained) return `${caster.name} wears ${untrained}, and no spell is cast in it. Change what they wear on their sheet first.`;
-  const level = sheet.character?.level ?? 0;
-  if (level < 18 && ownFormSpells(sheet.character?.own, level).length === 0 && isOn(world, storyId, caster.id, "wild-shape", events)) return `${caster.name} is in a Beast's form, and casts no spell in it. Leave the form under Features first.`;
+  if (classLevel(sheet.character, "druid") < 18 && formSpells(sheet).length === 0 && isOn(world, storyId, caster.id, "wild-shape", events)) return `${caster.name} is in a Beast's form, and casts no spell in it. Leave the form under Features first.`;
   return "";
+}
+
+/** The spells a Druid's own subclass lets them cast in a Beast's form at their Druid level. */
+function formSpells(sheet: Sheet): string[] {
+  const druid = sheet.character && partOf(sheet.character, "druid");
+  return druid ? ownFormSpells(druid.own, druid.level) : [];
 }
 
 /**
@@ -392,12 +399,11 @@ function noCasting(world: WorldDb, storyId: number, caster: { id: number; name: 
  * Before that level a subclass of a world's own can let the spells it prepares be cast in one, and only those.
  */
 function notInForm(entry: SpellEntry, caster: string, sheet: Sheet): string {
-  const level = sheet.character?.level ?? 0;
   // The form keeps class features and feats, and no trait of a species: nor the spells one gives.
   const spell = sheet.casting?.spells.find((s) => s.name.toLowerCase() === entry.name.toLowerCase());
   if (spell && spellOfSpecies(sheet, spell).only) return `${entry.name} comes from ${caster}'s species, and a Beast's form keeps nothing of that. Leave the form under Features first.`;
-  if (ownFormSpells(sheet.character?.own, level).some((n) => n.toLowerCase() === entry.name.toLowerCase())) return "";
-  if (level < 18) return `${caster} is in a Beast's form, and casts only the spells of their subclass in it. Leave the form under Features first.`;
+  if (formSpells(sheet).some((n) => n.toLowerCase() === entry.name.toLowerCase())) return "";
+  if (classLevel(sheet.character, "druid") < 18) return `${caster} is in a Beast's form, and casts only the spells of their subclass in it. Leave the form under Features first.`;
   if (!entry.components.material || !/\b[GSC]P\b|consume/i.test(entry.components.materials ?? "")) return "";
   return `${entry.name} has a Material component with a price or one it uses up, and Beast Spells casts no such spell in a Beast's form. Leave the form under Features first.`;
 }
@@ -435,7 +441,7 @@ function lentNow(world: WorldDb, storyId: number, personId: number, events: read
   const out: { entry: SpellEntry; lent: "roll" | "aim" }[] = [];
   for (const name of cast) {
     const entry = spellNamed(name);
-    if (!entry || notDivine(entry, uses.cls.level) !== "") continue;
+    if (!entry || notDivine(entry, levelIn(uses.cls, "cleric")) !== "") continue;
     if (entry.name === turned) out.push({ entry, lent: "aim" });
     else if (effectOf(entry) && (entry.concentration ? holding === entry.name : !/^instantaneous/i.test(entry.duration))) out.push({ entry, lent: "roll" });
   }
@@ -449,7 +455,7 @@ function lentNow(world: WorldDb, storyId: number, personId: number, events: read
  */
 function ritualsOfBook(sheet: Sheet): SpellEntry[] {
   const casting = sheet.casting;
-  if (!casting?.spellbook || classKeyOf(sheet.character?.cls) !== BOOK_CLASS) return [];
+  if (!casting?.spellbook || classLevel(sheet.character, BOOK_CLASS) === 0) return [];
   const out: SpellEntry[] = [];
   for (const name of casting.spellbook) {
     const entry = spellNamed(name);
@@ -482,7 +488,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
     const heldOn = held.find((h) => h.by === personId && h.on.length > 0);
     const spells: SpellView[] = [];
     const cls = classStateOf(sheet);
-    const purse = cls?.own ? purseNow(world, storyId, personId) : null;
+    const purse = cls && statesOf(cls).some((p) => p.own) ? purseNow(world, storyId, personId) : null;
     const counted = usesNow(world, storyId, personId, uses);
     const metaView = metaViewOf(world, storyId, personId, cls, abilityModifier(sheet.scores.cha));
     const barred = noCasting(world, storyId, person, sheet, uses);
@@ -519,7 +525,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         ...heatView(entry, metal),
         ...beadView(entry),
         ...powerView(entry),
-        ...wayView(cls?.own ? wayNow(world, storyId, person, entry) : null),
+        ...wayView(cls && statesOf(cls).some((p) => p.own) ? wayNow(world, storyId, person, entry) : null),
         ...reactView(setOffNow(world, storyId, person, entry.name)),
         ...(purse && how === "slot" ? pointsView(purse, entry) : {}),
         ...unfitView(metaView, entry, casting.level),
@@ -556,14 +562,17 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
     });
     for (const entry of ritualsOfBook(sheet)) {
       const why = shaped ? notInForm(entry, person.name, sheet) : "";
-      spells.push(beside(entry, { how: "slot", ...(why ? { barred: why } : {}), bookOnly: true }));
+      const { ability } = ofTheirs(sheet, "wizard", "int");
+      spells.push(beside(entry, { ...(ability ? { own: ownNumbers(sheet, ability) } : {}), how: "slot", ...(why ? { barred: why } : {}), bookOnly: true }));
     }
     // What Divine Intervention cast and is not on their sheet (docs/rulebook.md R151): there to be rolled again for as
     // long as it lasts, or cast at somebody else in the turn a ward turned it from the first.
+    const gods = ofTheirs(sheet, "cleric", "wis").ability;
+    const ofCleric = gods ? { own: ownNumbers(sheet, gods) } : {};
     for (const { entry, lent } of lentNow(world, storyId, personId, events, state.holding)) {
-      if (!spells.some((s) => s.name === entry.name)) spells.push(beside(entry, { how: "will", asLevel: entry.level, lent }));
+      if (!spells.some((s) => s.name === entry.name)) spells.push(beside(entry, { ...ofCleric, how: "will", asLevel: entry.level, lent }));
     }
-    const divine = counted?.resources.some((x) => x.id === DIVINE) && divineWaits(counted.state.spent) === 0 ? divineSpells(counted.cls.level, allSpells()).map((e) => beside(e, { how: e.level === 0 ? "cantrip" : "will", asLevel: e.level, castingTime: "Action", ritual: false })) : [];
+    const divine = counted?.resources.some((x) => x.id === DIVINE) && divineWaits(counted.state.spent) === 0 ? divineSpells(levelIn(counted.cls, "cleric"), allSpells()).map((e) => beside(e, { ...ofCleric, how: e.level === 0 ? "cantrip" : "will", asLevel: e.level, castingTime: "Action", ritual: false })) : [];
     spells.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
     out.push({
       personId,
@@ -615,7 +624,7 @@ function metaViewOf(world: WorldDb, storyId: number, personId: number, cls: Clas
   if (!cls || options.length === 0) return null;
   const uses = usesNow(world, storyId, personId);
   const hits = hitsOf(world, storyId);
-  const now = { level: cls.level, innate: isOn(world, storyId, personId, "innate-sorcery"), freeUsed: hits.casts(personId).some((c) => c.free) };
+  const now = { level: levelIn(cls, "sorcerer"), innate: isOn(world, storyId, personId, "innate-sorcery"), freeUsed: hits.casts(personId).some((c) => c.free) };
   return {
     options: options.map((m) => ({ id: m.id, name: m.name, cost: m.cost, does: m.does })),
     points: uses ? (leftOf(uses.resources, uses.state)["sorcery-points"] ?? 0) : 0,
@@ -657,6 +666,9 @@ function pointsView(purse: NonNullable<ReturnType<typeof purseNow>>, entry: Spel
   const by = ownPoints(purse.cls, entry.name);
   return by ? { points: { cost: entry.level, name: resourcesOf(purse.cls).find((r) => r.id === by.id)?.name ?? by.id, left: purse.purse.left[by.id] ?? 0 } } : {};
 }
+
+/** Of somebody with more than one class, the class a spell that is not on their sheet comes of, and its ability where the sheet's own is another. */
+const ofTheirs = (sheet: Sheet, key: ClassKey, ability: Ability): Pick<SheetSpell, "of" | "ability"> => (isMulti(sheet.character) ? { of: [key], ...(sheet.casting?.ability === ability ? {} : { ability }) } : {});
 
 /** The numbers of a spell cast with an ability of its own: one a species or a feat gives. */
 const ownNumbers = (sheet: Sheet, ability: Ability): NonNullable<SpellView["own"]> => ({
@@ -787,7 +799,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     if (!uses?.resources.some((x) => x.id === DIVINE)) throw new UserError(`${caster.name} has no Divine Intervention. A Cleric has it from level 10.`);
     const waits = divineWaits(uses.state.spent);
     if (waits > 0) throw new UserError(`${caster.name} has called on Divine Intervention already. It comes back with ${waits === 1 ? "a Long Rest" : `${waits} more Long Rests`}.`, 409);
-    const wrong = notDivine(entry, uses.cls.level);
+    const wrong = notDivine(entry, levelIn(uses.cls, "cleric"));
     if (wrong) throw new UserError(wrong);
   }
   // A spell a ward turned from somebody (docs/rulebook.md R102), cast next at somebody it was not turned from: "choose a
@@ -797,7 +809,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   const reaim = !divine && entry && turnNow?.mine && aimedAt.length > 0 && reaimed(turnNow.left, "spell", entry.name, aimedAt) ? turnNow.left.turned : undefined;
   // One that was cast that way is theirs for as long as it lasts, though it is not on their sheet.
   const lent = !!entry && !prepared && !fromBook && (r.again === true || !!reaim) && lentNow(world, storyId, caster.id, spellsSoFar, state.holding).some((x) => x.entry.name === entry.name);
-  const known: SheetSpell | undefined = divine || lent ? { name: entry!.name, per: 0, asLevel: 0 } : (prepared ?? (fromBook || itself ? { name: entry!.name, per: 0, asLevel: 0 } : undefined));
+  const known: SheetSpell | undefined = divine || lent ? { name: entry!.name, per: 0, asLevel: 0, ...ofTheirs(sheet, "cleric", "wis") } : (prepared ?? (fromBook || itself ? { name: entry!.name, per: 0, asLevel: 0, ...(fromBook ? ofTheirs(sheet, "wizard", "int") : {}) } : undefined));
   if (!entry || !known) throw new UserError(`${caster.name} does not have that spell. Their spells are on their sheet, which opens from their own page under People.`);
   const notThis = r.again === true || !isOn(world, storyId, caster.id, "wild-shape") ? "" : notInForm(entry, caster.name, sheet);
   if (notThis) throw new UserError(notThis, 409);
@@ -974,7 +986,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
       metaAsked,
       {
         who: caster.name,
-        level: sorcerer?.level ?? 0,
+        level: levelIn(sorcerer, "sorcerer"),
         options: metaOptions(sorcerer).map((m) => m.id),
         points: uses ? (leftOf(uses.resources, uses.state)["sorcery-points"] ?? 0) : 0,
         innate: isOn(world, storyId, caster.id, "innate-sorcery"),
@@ -1416,19 +1428,22 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   const modifier = abilityModifier(sheet.scores[by.ability]);
   // What the caster's class adds to a casting.
   const theirs = classStateOf(sheet);
-  const classKey = classKeyOf(theirs?.cls);
-  const hasSub = !!theirs && theirs.sub && theirs.level >= SUBCLASS_LEVEL;
+  const levelAs = (key: ClassKey): number => levelIn(theirs, key);
+  /** They have the subclass the book gives that class, from a level of it. */
+  const subAs = (key: ClassKey, from = SUBCLASS_LEVEL): boolean => stateIn(theirs, key)?.sub === true && levelAs(key) >= Math.max(SUBCLASS_LEVEL, from);
+  /** This is a spell of that class of theirs, and no other class's or a species' or a feat's. */
+  const spellOf = (key: ClassKey): boolean => ofClass && levelAs(key) > 0 && (!theirs?.parts || known.of?.includes(key) === true);
   // classes/sorcerer/sorcerer-class-features/level-1-innate-sorcery: "The spell save DC of your Sorcerer spells
   // increases by 1", and "You have Advantage on the attack rolls of Sorcerer spells you cast".
-  const innate = classKey === "sorcerer" && ofClass && isOn(world, storyId, caster.id, "innate-sorcery");
+  const innate = spellOf("sorcerer") && isOn(world, storyId, caster.id, "innate-sorcery");
   // classes/cleric/cleric-subclass-life-domain/level-3-disciple-of-life: "When a spell you cast with a spell slot
   // restores Hit Points to a creature, that creature regains additional Hit Points on the turn you cast the spell.
   // The additional Hit Points equal 2 plus the spell slot's level."
-  const disciple = classKey === "cleric" && hasSub && (how === "slot" || how === "pact") ? 2 + slot : 0;
+  const disciple = subAs("cleric") && (how === "slot" || how === "pact") ? 2 + slot : 0;
   // classes/wizard/wizard-subclass-evoker/level-3-potent-cantrip: "When you cast a cantrip at a creature and you miss
   // with the attack roll or the target succeeds on a saving throw against the cantrip, the target takes half the
   // cantrip's damage (if any) but suffers no additional effect."
-  const potent = classKey === "wizard" && hasSub && entry.level === 0 && how !== "again";
+  const potent = subAs("wizard") && entry.level === 0 && how !== "again";
   const dc = spellSaveDc(sheet, by) + (innate ? 1 : 0);
   const bonus = spellAttackBonus(sheet, by);
   // A dart, ray or beam is its own roll, and its dice never grow: what a higher spell slot or level brings is one more of them.
@@ -1456,7 +1471,6 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     did("transmuted-spell", META_WORDS.transmuted(from, to), { kind: to });
   }
   const die = (sides: number): number => dieOf(caster.id, sides);
-  const level = theirs?.level ?? 0;
   const chose = (pick: string, option: string): boolean => (theirs?.picks?.[pick] ?? []).includes(option);
   /** What the caster's class did to this casting, a line each, for the player's screen. */
   const ownWhy: string[] = [];
@@ -1602,7 +1616,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   const overchannel = r.overchannel === true;
   if (overchannel) {
     if (!mayOverchannel(theirs)) throw new UserError(`${caster.name} has no Overchannel: it is an Evoker's, from Wizard level 14.`);
-    if (!ofClass) throw new UserError(`Overchannel is for a Wizard's own spells, and ${entry.name} comes to them another way.`);
+    if (!spellOf("wizard")) throw new UserError(`Overchannel is for a Wizard's own spells, and ${entry.name} comes to them another way.`);
     if (how !== "slot" || slot > OVERCHANNEL_TOP) throw new UserError(`Overchannel is for a spell cast with a spell slot of level 1 to ${OVERCHANNEL_TOP}.`);
     if (dice.damage.length === 0) throw new UserError(`The app rolls no damage for ${entry.name}, so there is nothing for Overchannel to raise.`);
     ownWhy.push("Overchannel: every damage die counts as its highest number.");
@@ -1634,7 +1648,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   };
   // classes/cleric/cleric-subclass-life-domain/level-17-supreme-healing: "don't roll those dice for the healing;
   // instead use the highest number possible for each die."
-  const supreme = classKey === "cleric" && hasSub && level >= 17;
+  const supreme = subAs("cleric", 17);
   // A feat of the world's own can have a healing die that shows a 1 thrown again.
   const mends = ownRethrows(classStateOf(sheet), "healing");
   let mended = 0;
@@ -1644,23 +1658,23 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   // (classes/cleric/cleric-class-features/level-7-blessed-strikes and classes/druid/druid-class-features/level-7-elemental-fury,
   // "Add your Wisdom modifier to the damage you deal with any Cleric cantrip").
   const everyTime =
-    entry.level === 0 && ofClass && how !== "again" && level >= 7 && ((classKey === "cleric" && chose("blessed-strikes", "potent-spellcasting")) || (classKey === "druid" && chose("elemental-fury", "potent-spellcasting")))
+    entry.level === 0 && how !== "again" && ((spellOf("cleric") && levelAs("cleric") >= 7 && chose("blessed-strikes", "potent-spellcasting")) || (spellOf("druid") && levelAs("druid") >= 7 && chose("elemental-fury", "potent-spellcasting")))
       ? Math.max(0, abilityModifier(sheet.scores.wis))
       : 0;
   // On one damage roll of the spell: an Evoker's Empowered Evocation (classes/wizard/wizard-subclass-evoker/level-10-empowered-evocation,
   // "Whenever you cast a Wizard spell from the Evocation school, you can add your Intelligence modifier to one damage roll of that spell") ...
-  const empowered = classKey === "wizard" && ofClass && hasSub && level >= 10 && entry.school === "Evocation" && how !== "again" ? Math.max(0, abilityModifier(sheet.scores.int)) : 0;
+  const empowered = spellOf("wizard") && subAs("wizard", 10) && entry.school === "Evocation" && how !== "again" ? Math.max(0, abilityModifier(sheet.scores.int)) : 0;
   // ... and a Draconic Sorcerer's Elemental Affinity (classes/sorcerer/sorcerer-subclass-draconic-sorcery/level-6-elemental-affinity,
   // "when you cast a spell that deals damage of that type, you can add your Charisma modifier to one damage roll of that spell").
-  const kin = classKey === "sorcerer" && hasSub && level >= 6 && how !== "again" ? AFFINITIES.find((kind) => chose("affinity", kind.toLowerCase())) : undefined;
+  const kin = subAs("sorcerer", 6) && how !== "again" ? AFFINITIES.find((kind) => chose("affinity", kind.toLowerCase())) : undefined;
   const affinity = kin && dice.damage.some((p) => p.kind === kin) ? Math.max(0, abilityModifier(sheet.scores.cha)) : 0;
   // classes/warlock/eldritch-invocation-options/agonizing-blast: "Choose one of your known Warlock cantrips that deals
   // damage. You can add your Charisma modifier to that spell's damage rolls."
   const agonizing =
-    classKey === "warlock" && ofClass && entry.level === 0 && how !== "again" && level >= 2 && blastOf(sheet, "agonizing-blast", entry) ? Math.max(0, abilityModifier(sheet.scores.cha)) : 0;
+    spellOf("warlock") && entry.level === 0 && how !== "again" && levelAs("warlock") >= 2 && blastOf(sheet, "agonizing-blast", entry) ? Math.max(0, abilityModifier(sheet.scores.cha)) : 0;
   // classes/warlock/eldritch-invocation-options/repelling-blast: "Choose one of your known Warlock cantrips that requires an
   // attack roll. When you hit a Large or smaller creature with that cantrip, you can push the creature up to 10 feet straight away from you."
-  const repels = classKey === "warlock" && ofClass && entry.level === 0 && how !== "again" && level >= 2 && blastOf(sheet, "repelling-blast", entry);
+  const repels = spellOf("warlock") && entry.level === 0 && how !== "again" && levelAs("warlock") >= 2 && blastOf(sheet, "repelling-blast", entry);
   /** Whom it drove back, and how many feet: they stand beside nobody after it, as after a weapon's Push. */
   const driven = new Map<number, number>();
   const shoves = r.plain === true ? undefined : shoveOf(entry.name);
@@ -2188,7 +2202,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   const ownBefore = standingNow(world, storyId, caster.id, events);
   // classes/cleric/cleric-subclass-life-domain/level-6-blessed-healer: "Immediately after you cast a spell with a spell
   // slot that restores Hit Points to a creature other than you, you regain Hit Points equal to 2 plus the spell slot's level."
-  const blessed = classKey === "cleric" && hasSub && level >= 6 && (how === "slot" || how === "pact") && results.some((x) => x.targetId !== caster.id && x.book?.type === "heal" && !x.book.raised && !x.book.barred);
+  const blessed = subAs("cleric", 6) && (how === "slot" || how === "pact") && results.some((x) => x.targetId !== caster.id && x.book?.type === "heal" && !x.book.raised && !x.book.barred);
   if (blessed && ownBefore.state === "up" && ownBefore.hp < ownMax) {
     ownEvent = mending(world, storyId, caster, 2 + slot, ownMax);
     ownStood = { before: ownBefore, after: applyEvent(ownBefore, ownEvent), max: ownMax };
@@ -2209,7 +2223,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   if (entry.name === "False Life" && how !== "again" && r.plain !== true) {
     // classes/warlock/eldritch-invocation-options/fiendish-vigor: "When you cast the spell with this feature, you
     // don't roll the die for the Temporary Hit Points; you automatically get the highest number on the die."
-    const vigor = how === "will" && classKey === "warlock" && chose("invocations", "fiendish-vigor");
+    const vigor = how === "will" && levelAs("warlock") > 0 && chose("invocations", "fiendish-vigor");
     const thrown = [vigor ? 4 : die(4), vigor ? 4 : die(4)];
     const flat = 4 + 5 * Math.max(0, slot - entry.level);
     const amount = thrown[0]! + thrown[1]! + flat;
@@ -2232,14 +2246,16 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     // Hit Point Dice of their own, spent and rolled.
     const most = its.dice.count + (its.dice.more ?? 0) * Math.max(0, slot - entry.level);
     const has = vitalsOf(sheet).hitDice;
-    const left = has ? Math.max(0, has.count - hitDiceSpentIn(world, storyId, caster.id)) : 0;
-    if (!has || left === 0) throw new UserError(`${caster.name} has no Hit Point Dice left, and ${entry.name} spends them.`, 409);
-    const thrown = Array.from({ length: Math.min(most, left) }, () => healDie(has.die));
+    const pool = has && hitDiceLeftIn(world, storyId, caster.id, has);
+    const left = pool?.left ?? 0;
+    if (!pool || left === 0) throw new UserError(`${caster.name} has no Hit Point Dice left, and ${entry.name} spends them.`, 409);
+    const sizes = diceOrder(pool.kinds, Math.min(most, left));
+    const thrown = sizes.map((size) => healDie(size));
     const amount = Math.max(1, thrown.reduce((a, b) => a + b, 0) + modifier);
     ownEvent = mending(world, storyId, caster, amount, ownMax);
     ownStood = { before: ownBefore, after: applyEvent(ownBefore, ownEvent), max: ownMax };
     use = { personId: caster.id, who: caster.name, action: "own-spell", name: entry.name, spent: [], notes: [], hitDice: thrown.length };
-    ownWhy.push(`${entry.name}: ${thrown.length}d${has.die} (${thrown.join(", ")}) ${modifier < 0 ? "-" : "+"} ${Math.abs(modifier)}, ${amount} Hit Points. ${left - thrown.length} of their Hit Point Dice left.`);
+    ownWhy.push(`${entry.name}: ${diceWords(pooledDice(sizes.map((size) => ({ count: 1, die: size })))!)} (${thrown.join(", ")}) ${modifier < 0 ? "-" : "+"} ${Math.abs(modifier)}, ${amount} Hit Points. ${left - thrown.length} of their Hit Point Dice left.`);
   }
   if (overchannel) {
     // "The first time you do so, you suffer no adverse effect. If you use this feature again before you finish a Long
