@@ -11,6 +11,7 @@ import type { WorldDb } from "../db/worlddb.ts";
 import type { Worlds } from "../db/worlds.ts";
 import type { Play } from "../play.ts";
 import { addBlade, addCard } from "../rules/heads.ts";
+import { putMystery, type MysteryCard } from "../rules/truth.ts";
 import { poll, type Decided, type Panel, type Vote } from "./judges.ts";
 import { beginScript, ScriptStopped } from "./scripted.ts";
 
@@ -31,6 +32,8 @@ export interface TestScene {
   cards: { luck: "good" | "bad"; text: string }[];
   scenes: { place: string; storyTime: string; weather: string; cast: string[]; turns: { say: string; note?: string }[] }[];
   asks: { key: string; ask: string; wants: YesNo }[];
+  /** The mystery in it, its answer first. Put in only when the truth file is being tried. */
+  truth?: Omit<MysteryCard, "personId"> & { person: string };
 }
 
 export interface SceneReply {
@@ -69,7 +72,7 @@ export function sameDice(seed: number): (n: number) => number {
 const wordsIn = (text: string): number => (text.trim() ? text.trim().split(/\s+/).length : 0);
 
 /** Plays one scene once, in a world of its own. */
-export async function playScene(play: Play, worlds: Worlds, scene: TestScene, run: number, onReply: () => void = () => {}): Promise<SceneRun> {
+export async function playScene(play: Play, worlds: Worlds, scene: TestScene, run: number, onReply: () => void = () => {}, opts: { truth?: boolean } = {}): Promise<SceneRun> {
   const headDice = play.notes.headDice;
   // Each scene has luck of its own, or one early roll would decide the same thing in all of them.
   play.notes.headDice = sameDice([...scene.key].reduce((n, c) => n * 31 + c.charCodeAt(0), run));
@@ -77,6 +80,7 @@ export async function playScene(play: Play, worlds: Worlds, scene: TestScene, ru
     const { world, storyId, person } = await beginScript(play, worlds, scene);
     for (const k of scene.knives) addBlade(world, { personId: person(k.on), text: k.text });
     for (const c of scene.cards) addCard(world, c);
+    if (opts.truth && scene.truth) putMystery(world, storyId, { ...scene.truth, personId: person(scene.truth.person) });
     onReply();
     // The state names only the newest scores, so they are kept as they come.
     const marks = new Map<number, number | null>();

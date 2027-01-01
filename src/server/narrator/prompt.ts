@@ -105,6 +105,8 @@ export interface PromptInput {
   spells?: string;
   /** One thing a head has chosen to happen in this reply, with the true thing it rests on. */
   happens?: string;
+  /** What the story is trying to find out and what was made up in it before, when the truth file is on. Nothing sealed. */
+  truth?: string;
   /** What has changed in the world outside this story and has reached this scene. */
   news?: { text: string; shown: string };
   /**
@@ -202,6 +204,7 @@ export const FOR_THIS_REPLY = [
   "The fight",
   "Spells",
   "Lore to keep in mind",
+  "The truth file",
   "What happens",
   "For this reply only",
 ];
@@ -629,6 +632,7 @@ export function buildPrompt(input: PromptInput): Prompt {
   if (input.fight?.trim()) push("user", { label: "The fight", text: input.fight.trim() });
   if (input.spells?.trim()) push("user", { label: "Spells", text: input.spells.trim() });
   if (input.lore?.last.trim()) push("user", { label: "Lore to keep in mind", text: input.lore.last.trim() });
+  if (input.truth?.trim()) push("user", { label: "The truth file", text: input.truth.trim() });
   // Last before the director, so it is the freshest thing the narrator has read.
   if (input.happens?.trim()) push("user", { label: "What happens", text: input.happens.trim() });
   push("user", directorPart(input));

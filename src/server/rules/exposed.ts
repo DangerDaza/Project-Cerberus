@@ -10,6 +10,7 @@ import type { CoverCard } from "../../shared/rules.ts";
 import type { Prompt } from "../ai/types.ts";
 import type { Entry, Ledger } from "../db/rulesdb.ts";
 import type { WorldDb } from "../db/worlddb.ts";
+import { isMystery } from "./truth.ts";
 
 export interface Exposed {
   coverId: number;
@@ -23,7 +24,8 @@ export interface Exposed {
 
 /** What one hidden thing leads to now that it is out, or null if nothing was written for it. */
 export function exposedOf(world: WorldDb, coverId: number): Exposed | null {
-  const entry = world.rules.open.get<CoverCard>(coverId, "cover");
+  // A sealed one is left alone, all but a mystery's answer: that is nobody's secret any more once it is out.
+  const entry = (isMystery(world, coverId) ? world.rules.all : world.rules.open).get<CoverCard>(coverId, "cover");
   const person = entry?.live && entry.personId !== null ? world.getPerson(entry.personId) : undefined;
   if (!entry || !person) return null;
   const lines = [entry.body.does, entry.body.orElse].filter((l): l is string => typeof l === "string" && l.trim() !== "");
@@ -32,10 +34,10 @@ export function exposedOf(world: WorldDb, coverId: number): Exposed | null {
 
 /** What came out in one reading of a reply, and has something that follows from it. */
 export function cameOut(world: WorldDb, runId: number): Exposed[] {
-  const ledger: Ledger = world.rules.open;
+  const ledger: Ledger = world.rules.all;
   return ledger
     .list("cover_out")
-    .filter((e: Entry<unknown>) => e.runId === runId && e.refId !== null)
+    .filter((e: Entry<unknown>) => e.runId === runId && e.refId !== null && (!e.sealed || isMystery(world, e.refId)))
     .flatMap((e) => exposedOf(world, e.refId!) ?? []);
 }
 

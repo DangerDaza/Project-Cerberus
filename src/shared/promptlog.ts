@@ -15,6 +15,7 @@ export const LOG_JOBS: Record<LogJob, string> = {
   heads: "One of the two heads",
   pretend: "The pretend player",
   ideas: "Ideas for what to do next",
+  mystery: "Thinking up a mystery",
   fights: "Words in a fight",
   newcomers: "A card for someone new",
   pictures: "Words for a picture",

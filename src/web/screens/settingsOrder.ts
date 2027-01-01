@@ -61,6 +61,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     parts: [
       ["heads", "The two heads"],
       ["pretend", "The pretend player"],
+      ["mystery", "A mystery"],
       ["ideas", "Ideas"],
       ["word", "Word of you"],
       ["days", "Days of their own"],

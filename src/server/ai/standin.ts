@@ -49,6 +49,7 @@ import { LINK_RULES_LABEL, LINK_START_RULES_LABEL } from "../links/reader.ts";
 import { PICTURE_RULES_LABEL, PORTRAIT_RULES_LABEL } from "../pictures/describe.ts";
 import { ACCOUNT_RULES_LABEL, NOTE_RULES_LABEL } from "../memory/notetaker.ts";
 import { KEEPER_RULES_LABEL } from "../rules/keeper.ts";
+import { MYSTERY_CHECK_LABEL, MYSTERY_RULES_LABEL } from "../rules/truth.ts";
 import { HAND_RULES_LABEL } from "../rules/knife.ts";
 import { GRAPEVINE_RULES_LABEL } from "../rules/rumours.ts";
 import { BETWEEN_RULES_LABEL, MANNERS_RULES_LABEL } from "../rules/between.ts";
@@ -926,6 +927,10 @@ export class StandinConnector implements Connector {
         const answer = req.model === "stand-in-unreadable-notes" ? "Nothing in the form you asked for." : job === MANNERS_RULES_LABEL ? standinManners(req) : standinBetween(req);
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
+      if (job === MYSTERY_RULES_LABEL || job === MYSTERY_CHECK_LABEL) {
+        const answer = req.model === "stand-in-unreadable-notes" ? "It was someone." : job === MYSTERY_RULES_LABEL ? standinMystery(req) : standinMysteryCheck(req);
+        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
+      }
       if (job === DAY_PLAN_RULES_LABEL) {
         const answer = standinDays(req);
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
@@ -1128,6 +1133,37 @@ export function standinBlow(req: AiRequest, spell: boolean): string {
  * dealt, and one piece that names someone the world already has, as an AI
  * that ignored the rules would write, so the reader's throwing-away is tried.
  */
+const mysteryText = (req: AiRequest): string => req.prompt.messages.flatMap((m) => m.parts.map((p) => p.text)).join("\n");
+
+/** A mystery about the first person it may be about, with its clues in the first place. Asked for "one that falls apart", its first plan is refused. */
+function standinMystery(req: AiRequest): string {
+  const text = mysteryText(req);
+  const under = (head: string): string[] => (text.split(`# ${head}\n`)[1]?.split("\n\n")[0] ?? "").split("\n").filter((l) => l.startsWith("- "));
+  const who = under("Whom it can be about")[0]?.slice(2) ?? "";
+  const where = under("Its places")[0]?.slice(2).split(":")[0] ?? "";
+  const weak = text.includes("one that falls apart") && !text.includes("# Thrown out before");
+  return JSON.stringify({
+    question: "Who emptied the blue tin?",
+    person: who,
+    matter: "the blue tin",
+    truth: `${who} emptied the blue tin on Sunday night to pay a debt.${weak ? " Nobody knows why." : ""}`,
+    because: "It would cost them everyone's trust.",
+    story: "I never went near the tin.",
+    admits: "",
+    does: `${who} leaves on the morning bus with what is left of the money.`,
+    clues: [
+      { what: "The blue tin is light, and empty when it is opened.", where, innocent: "Somebody paid the milkman.", comes: true, proof: false },
+      { what: "A pawn ticket lies folded in the bread bin.", where, innocent: "It is an old one.", comes: false, proof: false },
+      { what: "A bus timetable has one line underlined.", where, innocent: "Someone was going to the coast.", comes: false, proof: false },
+      { what: "A signed receipt for the debt is behind the clock.", where, innocent: "", comes: false, proof: true },
+    ],
+  });
+}
+
+function standinMysteryCheck(req: AiRequest): string {
+  return JSON.stringify({ fails: mysteryText(req).includes("Nobody knows why.") ? [{ question: 1, why: "It never says why." }] : [] });
+}
+
 export function standinSeeds(req: AiRequest): string {
   if (req.model === "stand-in-unreadable-notes") return "I read about the world, but I have nothing in the form you asked for.";
   const text = req.prompt.messages.at(-1)?.parts.map((p) => p.text).join("\n") ?? "";

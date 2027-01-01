@@ -435,6 +435,30 @@ export function Settings() {
             </section>
           </Part>
 
+          <Part id="mystery">
+            <section className="section" id="settings-mystery">
+              <h3>A mystery</h3>
+              <p className="muted">
+                Something for your character to find out, with its answer settled before anybody goes looking. With this on, a story gains a page, A mystery, where you ask for one. The AI that writes the
+                story thinks it up out of your world, a second request checks that it holds together, and you are told only the question. The clues are written from the answer. Everything else in the
+                story is scenery, and the narrator is told to leave it at that. What the two heads make up is kept true as well. This is the newest part of Cerberus, and the least sure to work.
+              </p>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={app.truth}
+                  onChange={(e) => {
+                    api
+                      .setTruth(e.target.checked)
+                      .then(() => refreshApp())
+                      .catch((err: unknown) => setError(messageOf(err)));
+                  }}
+                />
+                <span>Let a story have a mystery</span>
+              </label>
+            </section>
+          </Part>
+
           <Part id="ideas">
             <section className="section" id="settings-ideas" data-ideas>
               <h3>Ideas for what to do next</h3>

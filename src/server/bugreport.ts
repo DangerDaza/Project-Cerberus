@@ -91,6 +91,7 @@ export function bugReport(r: ReportInput): string {
       `Worn phrases cut: ${yes(s.fresh.trim)}`,
       `Each person's own ways: ${yes(s.fresh.stock)}`,
       `Ideas: ${yes(s.ideas)}`,
+      `A mystery: ${yes(s.truth)}`,
       `Word of you: ${yes(s.word)}`,
       `Days of their own: ${yes(s.days)}`,
       `Material to start from: ${yes(s.seeds)}`,

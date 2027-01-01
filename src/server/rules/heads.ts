@@ -941,6 +941,19 @@ export function shownIn(world: WorldDb, storyId: number): { turnId: number; even
   return out;
 }
 
+/**
+ * What a head made up from nothing and the story has shown, oldest first. Its
+ * note is gone after the reply it was told in; this is how it stays so.
+ */
+export function madeTrue(world: WorldDb, storyId: number): string[] {
+  const ledger = world.rules.open;
+  const shown = new Set(ledger.list<ResultBody>(RESULT, { storyId }).flatMap((r) => (r.body.shown && r.refId !== null ? [r.refId] : [])));
+  return ledger.list<EventBody>(EVENT, { storyId }).flatMap((e) => {
+    const idea = e.body.made === true && e.body.chosen !== null && shown.has(e.id) ? e.body.ideas[e.body.chosen] : undefined;
+    return idea ? [idea.text] : [];
+  });
+}
+
 /** Say what you made of something a head brought in, or with null take that back. */
 export function setVerdict(world: WorldDb, storyId: number, eventId: number, verdict: HeadVerdict | null): void {
   const ledger = world.rules.open;

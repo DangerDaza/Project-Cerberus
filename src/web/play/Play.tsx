@@ -18,6 +18,7 @@ import { parseBlocks } from "../../shared/blocks.ts";
 import { inColour } from "../../shared/storylook.ts";
 import { themeOf } from "../../shared/theme-list.ts";
 import { Changes } from "../screens/Changes.tsx";
+import { Mystery } from "../screens/Mystery.tsx";
 import { Find } from "../screens/Find.tsx";
 import { Heard } from "../screens/Heard.tsx";
 import { Memory } from "../screens/Memory.tsx";
@@ -1007,6 +1008,7 @@ function PlayPages({
       word("heard", "What you have heard"),
       // Listed only when it is switched on, so that nobody who never asked for it meets it.
       ...(app.word ? [word("word", "Word of you")] : []),
+      ...(app.truth ? [word("mystery", "A mystery")] : []),
       word("find", "Find in the story"),
     ],
     [word("heads", "The two heads"), word("reply", "The last reply"), word("time", "Time and cost")],
@@ -1076,6 +1078,7 @@ function PlayPages({
       {section === "hour" && <Hour worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state} ${state.scene.id} ${state.scene.storyTime} ${state.scene.place} ${state.cast.length}`} />}
       {section === "changes" && <Changes worldId={worldId} storyId={storyId} onChanged={() => void play.reload()} />}
       {section === "word" && <WordOfYou worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state} ${state.scene.id} ${state.scene.storyTime} ${state.scene.place} ${state.cast.length}`} />}
+      {section === "mystery" && <Mystery worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state}`} />}
       {section === "find" && <Find worldId={worldId} storyId={storyId} state={state} onShow={showFound} />}
       {section === "time" && <Time worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state}`} />}
       {section === "extensions" && <ExtensionsPage />}

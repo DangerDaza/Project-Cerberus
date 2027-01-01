@@ -638,6 +638,17 @@ export const GUIDE: GuideGroup[] = [
         ],
       },
       {
+        id: "mystery",
+        title: "A mystery",
+        line: "One thing for your character to find out, with its answer settled before the first clue.",
+        body: [
+          { p: "It is off until you tick it. A story then has *A mystery* among its other pages. Say what it should be about, or leave that empty, and one is thought up out of the people and places in your world. It takes a few minutes, and you can play on meanwhile." },
+          { p: "The page shows the question, and each thing your character finds. The first sign of it comes by itself; the rest has to be looked for where it lies. Who did it was decided before any of it was shown, so what you find adds up." },
+          { p: "You can ask for the answer at any time. That tells you, and not your character: the story goes on as it was." },
+          { where: "*Settings*, under *A mystery*." },
+        ],
+      },
+      {
         id: "comfort",
         title: "Comfort",
         line: "Bigger letters, more room, less motion, and help for a keyboard or a screen reader.",

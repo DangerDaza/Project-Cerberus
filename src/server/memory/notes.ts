@@ -48,6 +48,7 @@ import { buildStillPrompt, cameOut, exposedOf, firstStill, type Exposed } from "
 import { askedOf, buildHeadPrompt, drawIdea, drawMaterial, momentOf, readIdeas, recordEvent, recordExposed, recordGoing, recordResult, recordTension, redoOnce, shownAt, refreshEarned, takeDone, whoActs, WOUND_UP, type HeadAsk } from "../rules/heads.ts";
 import { buildDonePrompt, readDone } from "../rules/windup.ts";
 import { countsAt, endCondition, giveCondition, listConditions } from "../rules/conditions.ts";
+import { inStory } from "../rules/truth.ts";
 import { buildKeeperPrompt, keeperHasWork, readKeeper, type KeeperInput } from "../rules/keeper.ts";
 import { listArcs, movePhase, triggersOf } from "../rules/phases.ts";
 import { coverOut, coversToCheck, listCovers, offeredCovers, recordDoubt, recordFound, recordTelling, strainFrom } from "../rules/covers.ts";
@@ -358,7 +359,7 @@ export class Notes {
       // Every matter someone here hides, seen or sealed: only a reader who is
       // told what is really so can tell an answer kept to from one strayed from.
       // Those of people who are away come too when the passage is near them.
-      covers: coversToCheck(listCovers(world.rules.all, { ignoreRuns: earlierRuns }), input.presentIds, {
+      covers: coversToCheck(inStory(world, turn.story_id, listCovers(world.rules.all, { ignoreRuns: earlierRuns })), input.presentIds, {
         text: input.passage.map((p) => p.text).join("\n"),
         nameOf: (id) => input.people.find((p) => p.id === id)?.name ?? "",
         offered: offeredCovers(world.rules.all, turn.id),

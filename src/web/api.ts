@@ -94,6 +94,7 @@ import type { OwnSpell } from "../shared/rulebook-own-spell.ts";
 import { haveWorldSpells, ownSection, withOwnEntries, withOwnListed } from "./rulebook/ownSpells.ts";
 import type { SpellListed } from "../shared/rulebook-spell-list.ts";
 import type { Extension, Found, Offered } from "../shared/extensions.ts";
+import type { TruthNow } from "../shared/truth.ts";
 import type { CoreId, CoreView } from "../shared/core.ts";
 import type { PersonExtras } from "../shared/personfile.ts";
 import type { HpRequest } from "../shared/rulebook-full.ts";
@@ -263,6 +264,13 @@ export const api = {
   /** Which notes are close in meaning to what was typed in the Memory page's search box. */
   memoryAlike: (worldId: string, text: string) => call<MemoryAlike>("POST", `/api/worlds/${worldId}/memory/alike`, { text }),
   setHead: (head: HeadName, job: HeadJob) => call<AppState>("PUT", `/api/heads/${head}`, job),
+  setTruth: (on: boolean) => call<AppState>("PUT", "/api/truth", { on }),
+  mystery: (worldId: string, storyId: number) => call<TruthNow>("GET", `${storyPath(worldId, storyId)}/mystery`),
+  /** Starts on thinking one up. `about` is what the player would like, or "". */
+  beginMystery: (worldId: string, storyId: number, about: string) => call<TruthNow>("POST", `${storyPath(worldId, storyId)}/mystery`, { about }),
+  tellMystery: (worldId: string, storyId: number) => call<TruthNow>("POST", `${storyPath(worldId, storyId)}/mystery/tell`, {}),
+  /** Takes it out, or stops the one being thought up. */
+  dropMystery: (worldId: string, storyId: number) => call<TruthNow>("DELETE", `${storyPath(worldId, storyId)}/mystery`),
   setIdeas: (on: boolean) => call<AppState>("PUT", "/api/ideas", { on }),
   setKeepTellings: (on: boolean) => call<AppState>("PUT", "/api/tellings", { on }),
   /** Only what is sent changes. */

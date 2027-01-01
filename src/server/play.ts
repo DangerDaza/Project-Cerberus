@@ -50,6 +50,7 @@ import { LEAVE_BY } from "../shared/context.ts";
 import { buildPrompt, diceLine, FOR_THIS_REPLY, type MemoryLine, type PromptInput, type RulesAt } from "./narrator/prompt.ts";
 import { conditionLines, countsAt, listConditions } from "./rules/conditions.ts";
 import { listArcs, movePhase, phaseLines, removeArc, setArc, takeBackMove, toArc } from "./rules/phases.ts";
+import { getTruth, inStory, truthLines } from "./rules/truth.ts";
 import { coverBackIn, coverLines, coverOut, hereLines, listCovers, recordOffers, removeCover, setCovers, strainFrom, toCover, touches, unplant } from "./rules/covers.ts";
 import { untakeSteps } from "./rules/knife.ts";
 import { addBlade, addCard, answerEarned, fixScore, happensFor, headsNow, listBlades, listCards, recordGiven, removeBlade, removeCard, setVerdict, shownIn, updateBlade, updateCard, type ScoreOf } from "./rules/heads.ts";
@@ -716,7 +717,7 @@ export class Play {
     const now = phaseLines(present, arcs);
     // What some of them answer about one matter. The narrator is given the
     // answer and never what is really so.
-    const hidden = listCovers(opts.forScreen ? world.rules.open : world.rules.all, { includeOut: true });
+    const hidden = inStory(world, storyId, listCovers(opts.forScreen ? world.rules.open : world.rules.all, { includeOut: true }));
     const moment = { place: scene.place, presentIds, player: [newest, opts.note].join("\n"), before: justBefore };
     const talk = { now: new Set(words(moment.player)), before: new Set(words(moment.before)) };
     const says = coverLines(
@@ -830,6 +831,7 @@ export class Play {
       insight,
       conditions,
       happens: happens?.text ?? "",
+      truth: getTruth(this.app) ? truthLines(world, storyId) : "",
       news,
       word: word?.text ?? "",
       links,

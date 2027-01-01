@@ -7691,6 +7691,37 @@ version, and small enough that somebody can read all of it.
 **Ex7. Extensions belong to this PC, not to a world.** 2027-01-01. They are in
 no backup of a world and never travel with one.
 
+**Tr1. A mystery has its answer before its first clue.** 2027-01-01. The idea
+notes ask for the truth file first, with one mystery in it. Who did it, why, what
+they say instead and what settles it are written down before anything is shown,
+so a clue can't point at a thing the story never decided. One at a time in a
+story, and the whole of it is off until ticked in Settings.
+
+**Tr2. It is built on what people already hide.** 2027-01-01. A mystery is a
+hidden matter of one person in the world, with things to find. The code that
+keeps a matter hidden, offers a find where it lies, and says when it is out was
+there and is tested, so a mystery adds who made it up and nothing about how it
+is kept. It belongs to one story: another story in the world is told nothing of it.
+
+**Tr3. A plan is checked twice before it goes in.** 2027-01-01. First by code:
+the person and the places exist, there are four clues, one comes by itself, one
+settles it, and nothing promised is left undone. Then by a second request that
+looks only for faults. A plan with a fault is thrown away and another is asked
+for, three times at most. A check nobody can read counts as a fault.
+
+**Tr4. The player sees the question, and what has been found.** 2027-01-01. The
+answer is sealed: not on the page, not in the prompt log, not in a bug report.
+The player may ask for it, and is asked once whether they mean it. Their
+character still doesn't know.
+
+**Tr5. What a head made up becomes true once it is shown.** 2027-01-01. With the
+truth file on, the narrator is given the last of them in a short list, so an
+invented thing isn't contradicted a few scenes on. Everything else the narrator
+adds while a mystery is open is scenery, and may not pass for a clue.
+
+**Tr6. No timeline yet.** 2027-01-01. The notes say to add one only if the truth
+file helps. Whether it does is for real play to show.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

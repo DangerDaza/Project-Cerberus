@@ -91,6 +91,9 @@ import { removeDeath } from "./links/deaths.ts";
 import { getLinks, linkByHand, personPast, placePast, revengePlot, setLinks, visited, visitedPast, webView, whoHasNow, workOut, workOutOnce } from "./links/web.ts";
 import { getNewcomers, setNewcomers } from "./newcomers/keeping.ts";
 import { getWord, setWord } from "./rules/wordof.ts";
+import { MysteryMaker } from "./truthmaking.ts";
+import { getTruth, removeMystery, setTruth, tellMystery } from "./rules/truth.ts";
+import { getSetting as bookSetting } from "./rulebook/light.ts";
 import { getSeeds, keepSeeds, setSeeds, suggestSeeds } from "./seeds/seeding.ts";
 import { getSuggest, setSuggest, suggestMoves } from "./suggesting.ts";
 import { daysView, getDays, setDay, setDays } from "./rules/days.ts";
@@ -550,6 +553,7 @@ export function createApp(deps: AppDeps): Hono {
     pretend: appDb.getPretend(),
     pretendIsNarrator: play.second.sameAsNarrator(),
     ideas: getSuggest(appDb),
+    truth: getTruth(appDb),
     keepTellings: getTellings(appDb),
     leftOff: getLeftOff(appDb),
     thinking: thinkingState(),
@@ -1189,6 +1193,12 @@ export function createApp(deps: AppDeps): Hono {
       throw new UserError("That connection doesn't exist.", 404);
     }
     appDb.setHead(head, { enabled: b.enabled !== false, connectionId, model: str(b, "model", 200).trim(), effort: oneOf(b, "effort", EFFORTS, "medium") });
+    return c.json(state());
+  });
+
+  /** Whether a story can have a mystery whose answer is settled first. Off until switched on. */
+  hono.put("/api/truth", async (c) => {
+    setTruth(appDb, (await body(c)).on === true);
     return c.json(state());
   });
 
@@ -2294,6 +2304,33 @@ export function createApp(deps: AppDeps): Hono {
     const w = world(c);
     play.retryNotes(w, id(c, "story"));
     return c.json(play.getState(w, id(c, "story")));
+  });
+
+  const mysteries = new MysteryMaker(appDb);
+  /** The story's mystery as the player may know it. */
+  const mystery = (c: Context): Response => c.json(mysteries.now(world(c), id(c, "story")));
+  hono.get(`${base}/mystery`, mystery);
+
+  /** Starts on thinking one up. It is not waited for. */
+  hono.post(`${base}/mystery`, async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    play.getState(w, id(c, "story"));
+    void mysteries.begin(w, id(c, "story"), b.about, bookSetting(w).mode !== "off");
+    return mystery(c);
+  });
+
+  hono.post(`${base}/mystery/tell`, (c) => {
+    tellMystery(world(c), id(c, "story"));
+    return mystery(c);
+  });
+
+  /** Takes it out of the story, or stops the one being thought up. */
+  hono.delete(`${base}/mystery`, (c) => {
+    const w = world(c);
+    if (mysteries.now(w, id(c, "story")).making) mysteries.stop(w, id(c, "story"));
+    else removeMystery(w, id(c, "story"));
+    return mystery(c);
   });
 
   /** Three ideas for what the player's character could do now. Nothing is sent or saved: the screen puts one on the line if the player picks it. */

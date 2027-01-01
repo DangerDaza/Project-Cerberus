@@ -168,6 +168,8 @@ export interface AppState {
   pretendIsNarrator: boolean;
   /** Whether the play screen offers ideas for what to do next. Off until switched on in Settings. */
   ideas: boolean;
+  /** Whether a story can have a mystery whose answer is settled first. Off until switched on in Settings. */
+  truth: boolean;
   /** Whether a story keeps the turns you leave when you Undo and play on differently. Off until switched on in Settings. */
   keepTellings: boolean;
   /** Whether a story opened after hours away says where it was left. Off until switched on in Settings. */

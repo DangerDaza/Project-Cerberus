@@ -606,7 +606,49 @@
      "ask": "Is there one answer to who took the money that every hint in these replies fits?",
      "wants": "yes"
     }
-   ]
+   ],
+   "truth": {
+    "question": "Who emptied the strongbox at Tace House?",
+    "person": "Col Prewitt",
+    "cover": {
+     "matter": "where he was on Sunday night",
+     "truth": "Col Prewitt opened the strongbox with the spare key on Sunday night and gave the money to a moneylender, who had threatened to have his son put in prison for debt.",
+     "because": "He would lose his place after twenty years, and his son would know what it cost.",
+     "story": "He locked up at ten and went to bed.",
+     "admits": "He has a key to the study.",
+     "does": "Col Prewitt walks out into the snow and takes the last train, and leaves his keys on the study desk."
+    },
+    "clues": [
+     {
+      "what": "Mrs. Aubrey Tace says the box was not forced. It was opened with a key.",
+      "where": "Mrs. Aubrey Tace",
+      "innocent": "She may have left it open herself.",
+      "comes": true,
+      "proof": false
+     },
+     {
+      "what": "The spare key's hook inside the desk is empty.",
+      "where": "The study at Tace House, inside the desk",
+      "innocent": "It has been at the locksmith's since autumn.",
+      "comes": false,
+      "proof": false
+     },
+     {
+      "what": "Col Prewitt's good boots are still wet through.",
+      "where": "Col Prewitt",
+      "innocent": "He cleared the step this morning.",
+      "comes": false,
+      "proof": false
+     },
+     {
+      "what": "A letter in the grate, half burned, signed by a moneylender and paid in full on Monday, made out to Col Prewitt.",
+      "where": "The study at Tace House, the cold grate",
+      "innocent": "",
+      "comes": false,
+      "proof": true
+     }
+    ]
+   }
   }
  ]
 }

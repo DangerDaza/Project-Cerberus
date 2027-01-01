@@ -532,6 +532,22 @@ files or your AI keys. In a story they have a page of their own under
 "Everything else". One that may ask your AI things has a limit a day, and its
 cost is listed beside it. [How to make one](docs/extensions.md).
 
+### A mystery
+
+Off until you tick it, in *Settings*, under *A mystery*. A story's other pages
+then have one called *A mystery*, where the AI that writes the story can think
+one up out of the people and places your world already has.
+
+Its answer is settled before the first clue: who, why, what they say instead,
+and four things to find. Code checks the plan, and a second request looks for
+holes in it; one that doesn't hold is thrown away and another is asked for. That
+takes two to six requests.
+
+The page shows the question and what your character has found. The answer shows
+when it comes out in the story, or when you ask for it. It is never in the prompt
+log. `npm run scenes -- --only mystery --truth` plays the mystery test scene with
+the truth file on, and without `--truth` as it was.
+
 ## Themes
 
 Cerberus starts in **Block letters**: the front page carried through the whole
