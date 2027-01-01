@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { DiceRoll, PlayState } from "../../src/shared/types.ts";
-import { composer, finished, json, openElse, openStory, told } from "./helpers.ts";
+import { composer, finished, json, openElse, openStory, storyWord, told } from "./helpers.ts";
 
 // What a class keeps off someone (docs/rulebook.md R94). A raging Berserker is refused the Frightened card on the
 // page "Who is here", with the reason. A Monk of level 10 ends Charmed, Frightened or Poisoned on themself: under
@@ -122,7 +122,7 @@ test("on a phone a Monk's Self-Restoration is pressed with a thumb, and nothing 
   const at = await begin(page, request, "sam", "monk", 10);
   await json(await poison(request, at, at.sam));
   await afresh(page);
-  await page.getByRole("button", { name: "Features", exact: true }).tap();
+  await (await storyWord(page, "Features")).tap();
   const name = uses(page).locator('[data-action="self-restoration"] .use-name');
   await name.scrollIntoViewIfNeeded();
   expect((await name.boundingBox())!.height).toBeGreaterThanOrEqual(44);

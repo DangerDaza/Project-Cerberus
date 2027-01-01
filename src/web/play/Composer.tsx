@@ -2,15 +2,53 @@
 // with the same mark in the margin that your earlier lines have. Under it, in
 // one quiet row, is everything that can be done next. In the Doom Scroll it is
 // a box that stays at the bottom of the window, and the row stands above it.
+//
+// On a phone the row is three words at most (Roll, Fight, More; in a fight
+// Attack stands where Roll did), and More opens a sheet with all the others.
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { fitHeight } from "../lib.ts";
 import { Button, Modal } from "../ui.tsx";
+import { useNarrow } from "../narrow.ts";
 import { useComfort } from "../comfort.ts";
 
 export interface Draft {
   text: string;
   note: string;
+}
+
+/** Something that can be done next: a word in the row, or, on a phone, a line of the sheet "More" opens. */
+export interface Act {
+  word: string;
+  onPress: () => void;
+  /** Where it stands in the sheet. */
+  part: "Fight" | "Character" | "Story";
+  /** On a phone it stays beside the line you write on. */
+  front?: boolean;
+  disabled?: boolean;
+  title?: string;
+  /** It opens a page over the story. */
+  opens?: boolean;
+  /** Marks it for what looks for it by name ("features", "experience"). */
+  mark?: string;
+}
+
+const PARTS = ["Fight", "Character", "Story"] as const;
+
+function ActButton({ act, onPress = act.onPress }: { act: Act; onPress?: () => void }) {
+  return (
+    <Button
+      look="quiet"
+      small
+      aria-haspopup={act.opens ? "dialog" : undefined}
+      onClick={onPress}
+      disabled={act.disabled}
+      title={act.title}
+      {...(act.mark ? { [`data-${act.mark}-open`]: "" } : {})}
+    >
+      {act.word}
+    </Button>
+  );
 }
 
 export function Composer({
@@ -23,7 +61,7 @@ export function Composer({
   onIdeas,
   playerName,
   rolls,
-  children,
+  acts,
   inBox = false,
   over,
   faces,
@@ -38,10 +76,10 @@ export function Composer({
   /** Asks for ideas of what to do next. Left out when ideas are switched off. */
   onIdeas?: () => Promise<string[]>;
   playerName: string;
-  /** What can be done to the story as it stands (another version, undo), as words for the row. */
-  children?: ReactNode;
+  /** What can be done to the story as it stands (another version, undo). */
+  acts: readonly Act[];
   /** What can be rolled: Roll, and what the rule book adds to it (an attack, a fight). */
-  rolls?: ReactNode;
+  rolls: readonly Act[];
   /** The Doom Scroll: a box that stays at the bottom of the window, with Send beside it. The words stand above it, in the story. */
   inBox?: boolean;
   /** Drawn over the box's corner: the way back to the newest words. */
@@ -93,6 +131,9 @@ export function Composer({
   const box = useRef<HTMLTextAreaElement | null>(null);
   const noteBox = useRef<HTMLInputElement>(null);
   const way = useComfort().way;
+  // A phone has room for three words beside the line, and the rest are on a sheet.
+  const narrow = useNarrow();
+  const [more, setMore] = useState(false);
 
   // The line grows with what is written on it.
   useLayoutEffect(() => {
@@ -128,35 +169,53 @@ export function Composer({
       Send
     </Button>
   );
-  const next = (
-      <div className="next" role="group" aria-label="What to do next">
-        <span className="next-group">
-          {!inBox && sender}
-          {children}
-        </span>
-        <span className="next-group">
-          <Button
-            look="quiet"
-            small
-            aria-pressed={noteOpen}
-            onClick={() => {
-              if (noteOpen && draft.note === "") setNoteOpened(false);
-              else {
-                setNoteOpened(true);
-                requestAnimationFrame(() => noteBox.current?.focus());
-              }
-            }}
-          >
-            Private note to narrator
-          </Button>
-          {onIdeas && (
-            <Button look="quiet" small aria-haspopup="dialog" onClick={() => void askIdeas()} disabled={busy}>
-              Ideas
-            </Button>
-          )}
-        </span>
-        <span className="next-group">{rolls}</span>
-      </div>
+  const openNote = (): void => {
+    setNoteOpened(true);
+    requestAnimationFrame(() => noteBox.current?.focus());
+  };
+  const ideasAct: Act[] = onIdeas ? [{ word: "Ideas", part: "Story", opens: true, disabled: busy, onPress: () => void askIdeas() }] : [];
+  const noteAct: Act = { word: "Private note to narrator", part: "Story", onPress: openNote };
+  const sheet = narrow ? [...rolls, noteAct, ...ideasAct, ...acts].filter((a) => !a.front) : [];
+  const next = narrow ? (
+    <div className="next" role="group" aria-label="What to do next" data-few="">
+      {!inBox && sender}
+      {rolls.filter((a) => a.front).map((a) => (
+        <ActButton key={a.word} act={a} />
+      ))}
+      <Button look="quiet" small aria-haspopup="dialog" onClick={() => setMore(true)}>
+        More
+      </Button>
+    </div>
+  ) : (
+    <div className="next" role="group" aria-label="What to do next">
+      <span className="next-group">
+        {!inBox && sender}
+        {acts.map((a) => (
+          <ActButton key={a.word} act={a} />
+        ))}
+      </span>
+      <span className="next-group">
+        <Button
+          look="quiet"
+          small
+          aria-pressed={noteOpen}
+          onClick={() => {
+            if (noteOpen && draft.note === "") setNoteOpened(false);
+            else openNote();
+          }}
+        >
+          Private note to narrator
+        </Button>
+        {ideasAct.map((a) => (
+          <ActButton key={a.word} act={a} />
+        ))}
+      </span>
+      <span className="next-group">
+        {rolls.map((a) => (
+          <ActButton key={a.word} act={a} />
+        ))}
+      </span>
+    </div>
   );
 
   return (
@@ -225,6 +284,33 @@ export function Composer({
       </div>
 
       {way && !inBox && next}
+
+      {more && narrow && (
+        <Modal title="More" sheet onClose={() => setMore(false)}>
+          {PARTS.map((part) => {
+            const here = sheet.filter((a) => a.part === part);
+            return (
+              here.length > 0 && (
+                <section key={part} className="more-part" aria-label={part}>
+                  <h3>{part}</h3>
+                  <div className="more-acts">
+                    {here.map((a) => (
+                      <ActButton
+                        key={a.word}
+                        act={a}
+                        onPress={() => {
+                          setMore(false);
+                          a.onPress();
+                        }}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )
+            );
+          })}
+        </Modal>
+      )}
 
       {ideas !== null && (
         <Modal title="Ideas" x onClose={closeIdeas}>

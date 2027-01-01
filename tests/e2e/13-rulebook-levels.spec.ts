@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { byHand, chooseMasteries, finished, json, makeFrom, makerPage, openSheet, openStory, told, yesTakeAway } from "./helpers.ts";
+import { byHand, chooseMasteries, finished, json, makeFrom, makerPage, openSheet, openStory, storyWord, told, yesTakeAway } from "./helpers.ts";
 
 // The rule book: a world lists species of its own beside the book's nine, a
 // character made as one keeps what it was made from, experience is added
@@ -375,7 +375,7 @@ test.describe("on a small touch screen", () => {
     // While playing.
     await page.reload();
     await finished(page);
-    await page.locator("[data-experience-open]").click();
+    await (await storyWord(page, "Experience")).click();
     const xp = page.getByRole("form", { name: "Experience" });
     await expect(xp.locator("[data-experience-ready]")).toContainText("Enough for level 4.");
     const inPlay = await measure(xp);

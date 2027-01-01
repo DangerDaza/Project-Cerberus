@@ -52,14 +52,21 @@ export function useDraft(worldId: string, storyId: number, kept: KeptDraft | nul
   const timer = useRef<number | undefined>(undefined);
   const going = useRef(false);
   const left = useRef(false);
+  /** Asked to go while a request was on its way: should that one fail, it is tried once more. */
+  const again = useRef(false);
 
   const goUp = useCallback(
     (leaving = false): void => {
       window.clearTimeout(timer.current);
       timer.current = undefined;
       const sent = now.current;
-      if (!sent.unsent || going.current) return;
+      if (!sent.unsent) return;
+      if (going.current) {
+        again.current = true;
+        return;
+      }
       going.current = true;
+      again.current = false;
       api
         .keepDraft(worldId, storyId, sent.text, sent.note, leaving)
         .then((answer) => {
@@ -71,8 +78,9 @@ export function useDraft(worldId: string, storyId: number, kept: KeptDraft | nul
         .catch(() => {
           // No connection, or the server is busy. It stays marked as not sent, and
           // goes with the next change, the next time the story arrives, or when the
-          // connection is back.
+          // connection is back. When one of those came while this was still failing, it goes now.
           going.current = false;
+          if (again.current && !left.current && timer.current === undefined) goUp();
         });
     },
     [worldId, storyId, hold],
