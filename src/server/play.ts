@@ -53,6 +53,8 @@ import { listArcs, movePhase, phaseLines, removeArc, setArc, takeBackMove, toArc
 import { getTruth, inStory, truthLines } from "./rules/truth.ts";
 import { coverBackIn, coverLines, coverOut, hereLines, listCovers, recordOffers, removeCover, setCovers, strainFrom, toCover, touches, unplant } from "./rules/covers.ts";
 import { untakeSteps } from "./rules/knife.ts";
+import { unreturn } from "./rules/returns.ts";
+import { settleMeetings } from "./meetings.ts";
 import { addBlade, addCard, answerEarned, fixScore, happensFor, headsNow, listBlades, listCards, recordGiven, removeBlade, removeCard, setVerdict, shownIn, updateBlade, updateCard, type ScoreOf } from "./rules/heads.ts";
 import { formatStoryTime, hoursBetween, sameStoryDay } from "../shared/time.ts";
 import { containsQuote } from "../shared/quote.ts";
@@ -1306,6 +1308,7 @@ export class Play {
       // Whatever the app set in motion when that scene began never happened.
       unplant(world.rules.all, data.sceneId);
       untakeSteps(world.rules.all, data.sceneId);
+      unreturn(world, data.sceneId);
       unpass(world.rules.all, data.sceneId);
       // The scene is open again, so the account of it no longer covers it.
       world.memory.clearSceneNote(data.prevSceneId);
@@ -1357,6 +1360,9 @@ export class Play {
    * starts one calls this first and waits for it. It works out what the reply
    * will answer to, exactly as `buildFor` will, and has that fingerprinted.
    *
+   * Before that, someone who meets the player's character again after a long
+   * time is given a way to take it, which is one short request (meetings.ts).
+   *
    * It never throws and never waits long. Skipping it, or it not being done
    * in time, only means that this one reply is chosen by the word search alone.
    */
@@ -1365,6 +1371,7 @@ export class Play {
     storyId: number,
     how: { action: "send"; text: string; note: string } | { action: "continue"; note: string } | { action: "regenerate" },
   ): Promise<void> {
+    await settleMeetings(this.app, world, storyId);
     try {
       if (!this.meaning.job().enabled || !world.getStory(storyId)) return;
       const spoken = world.listMessages(storyId).filter((m) => m.role !== "event");
