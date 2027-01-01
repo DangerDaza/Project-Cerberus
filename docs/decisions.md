@@ -6970,6 +6970,16 @@ played since are not in it. The main version itself no longer goes back to
 anything by itself: the old one would have opened without a word on worlds from
 before, so its page offers the newest version and waits.
 
+**G10. Half a save never keeps a world shut.** 2027-01-01.
+A world would not open after the forced stop test ended Cerberus in the middle
+of a save. Everything finished was still in the file, but the database had been
+told to refuse a file whose last save is cut off. Ended at each of its disk
+writes in turn, 20 of 200 places while playing left a world shut. Now the
+unfinished save is left out and the world opens with every finished one. Damage
+in the middle, with finished saves after it, is still refused, and nothing is
+changed in the files. A world that would not open for this reason opens again
+with this version. The settings are kept the same way, so this holds for them.
+
 **G11. A world that can't be read does not hide the others.** 2027-01-01.
 One such world used to make the whole list of worlds fail, and, when it was the
 one played last, every page. Now the others are listed as ever. The one that
