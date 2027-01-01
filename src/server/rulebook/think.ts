@@ -14,7 +14,7 @@ import { coverOf, feetApart, type Stand } from "../../shared/rulebook-map.ts";
 import { reachFeet } from "../../shared/rulebook-area.ts";
 import { ATTACK_EFFECTS, PLAIN_ATTACK, attacksOf, averageOf, conditionsFor, planAttack, type Attack, type DamagePart } from "../../shared/rulebook-attack.ts";
 import { breakable, breakRule } from "../../shared/rulebook-breakfree.ts";
-import { LEAST_WORTH, bindWorth, choose, d20Chance, dangerOf, dealt, fellChance, freeWorth, guardWorth, harmWorth, healWorth, lossOf, slotWorth, steadyWorth, type Blow, type Choice, type Weighed } from "../../shared/rulebook-choose.ts";
+import { LEAST_WORTH, bindWorth, choose, d20Chance, dangerOf, dealt, fellChance, findWorth, freeWorth, guardWorth, harmWorth, healWorth, lossOf, slotWorth, steadyWorth, type Blow, type Choice, type Weighed } from "../../shared/rulebook-choose.ts";
 import { classStateOf, rageDamage } from "../../shared/rulebook-classes.ts";
 import type { FightState, Fighter } from "../../shared/rulebook-fight.ts";
 import { pickTarget } from "../../shared/rulebook-fight.ts";
@@ -46,6 +46,7 @@ import { spellNamed, spellText } from "./library.ts";
 import { countedConditions, getSetting, sheetOf } from "./light.ts";
 import { rollLean } from "./lean.ts";
 import { POTIONS, healsFor } from "./potions.ts";
+import { searchOut, searchView } from "./search.ts";
 import { sheetIn } from "./shape.ts";
 import { lastingNow, leanNow, linesNow, pay, stanceNow, turnLeftNow } from "./stance.ts";
 import { useFeature, usesView } from "./uses.ts";
@@ -634,6 +635,14 @@ function deedsOf(m: Mind): Deed[] {
       } });
     }
   }
+  // ---- somebody they have lost sight of
+
+  // Whoever is hidden is looked for once nobody in sight is left to go for (docs/rulebook.md R202, R210).
+  if (free(["action"]) && could.every((f) => stance.hidden.has(f.personId))) {
+    const whom = searchView(world, storyId, id)?.whom[0];
+    if (whom) add({ key: "search", worth: findWorth(whom.chance, bestBlows, sideDeals - outputOf(id), outputOf(whom.personId)), takes: "action", says: `${me.name} has lost sight of ${whom.name}, and looks for them.`, run: () => void searchOut(world, storyId, { personId: id }, { writing: false }) });
+  }
+
   // ---- where they stand
 
   const badly = (w: Weighed): boolean => w.hp * 2 <= w.max && dangerOf(w) >= 0.15;

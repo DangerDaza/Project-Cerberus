@@ -5,6 +5,7 @@ import { changeHitPoints } from "../../src/server/rulebook/full.ts";
 import { fightNow, linesToTakeBack } from "../../src/server/rulebook/fight.ts";
 import { getSetting, setSetting } from "../../src/server/rulebook/light.ts";
 import { hasEnough, mayRun, natureOf, seenHp } from "../../src/shared/rulebook-nature.ts";
+import { HIDE, HIDE_ID } from "../../src/shared/rulebook-hide.ts";
 import { plainSheet, type Sheet } from "../../src/shared/rulebook-play.ts";
 import type { DiceRoll } from "../../src/shared/types.ts";
 import { blow, spellFight, vitals, type SpellFight } from "../helpers/spellfight.ts";
@@ -140,6 +141,32 @@ describe("somebody who thinks", () => {
     hurt(f.walter, 38);
     turn();
     expect(isIn(f.walter)).toBe(true);
+  });
+});
+
+describe("somebody hidden", () => {
+  /** The line of a Hide action that came to 17. */
+  const hide = (who: number): void => {
+    const use = { personId: who, who: "", what: HIDE, action: HIDE_ID, name: HIDE, spent: [], notes: [], saves: [{ personId: who, who: "", ability: "dex", skill: "stealth", dc: 15, mode: "normal", dice: [17], kept: 17, bonus: 0, parts: [], success: true }] };
+    f.t.world.addMessage({ storyId: f.storyId, sceneId: f.t.world.currentScene(f.storyId)!.id, turnId: null, role: "event", kind: "dice", text: "Out of sight.", data: { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use } as unknown as DiceRoll });
+  };
+  it("is passed over while somebody in sight is left", async () => {
+    f.sheet("walter", MAGE);
+    await f.begin();
+    hide(f.sam);
+    expect(new Set(struck(turn()))).toEqual(new Set([f.sarah]));
+  });
+  it.each([false, true])("is looked for when nobody else is left (the plain rules: %s)", async (foesPlain) => {
+    setSetting(f.t.world, { foesPlain });
+    // Two left to come at him: what his own side gains by finding her is his own blows alone, so his must be worth it.
+    f.sheet("walter", { ...MAGE, scores: { ...MAGE.scores, wis: 30 }, attacks: [{ ...blow("Dagger", 4, "Piercing"), bonus: 3 }] });
+    await f.begin();
+    hide(f.sam);
+    hide(f.sarah);
+    const lines = turn();
+    expect(lines.some((l) => l.dice.use?.action === "search")).toBe(true);
+    expect(struck(lines)).toEqual([]);
+    if (!foesPlain) expect(why(lines)[0]).toMatch(/has lost sight of .*, and looks for them\.$/);
   });
 });
 

@@ -87,7 +87,7 @@ describe("the words", () => {
     expect(TELL_RULES).toContain(
       '- {"do": "hide", "who": ""}: someone tries to get out of sight where they are. Only behind something that covers nearly all of them, which you give under "where" with "cover" three-quarters in the same answer, or in fog or darkness. The app rolls it, and it takes their action.',
     );
-    expect(TELL_RULES).toContain('An attack, a spell, a grab, a shove, breaking free, "hide" or "help" under "does" is counted by itself, so "uses" is "none" for it.');
+    expect(TELL_RULES).toContain('An attack, a spell, a grab, a shove, breaking free, "hide", "search" or "help" under "does" is counted by itself, so "uses" is "none" for it.');
     // Hiding is no longer one of the things the narrator prices by itself.
     expect(TELL_RULES).not.toMatch(/"uses": "action" for [^\n]*hiding/);
     const people = [
@@ -108,7 +108,7 @@ describe("the words", () => {
 
 describe("read back from a fight's lines", () => {
   const hid = (who: number, success = true): StanceLine => ({ use: { personId: who, what: HIDE, action: HIDE_ID, saves: [{ success }] } }) as StanceLine;
-  const hiddenAfter = (lines: StanceLine[]): number[] => [...stanceOf(lines).hidden];
+  const hiddenAfter = (lines: StanceLine[]): number[] => [...stanceOf(lines).hidden.keys()];
 
   it("is hidden after a check that succeeded, and not after one that failed", () => {
     expect(hiddenAfter([hid(1)])).toEqual([1]);
@@ -168,7 +168,7 @@ describe("in a story", () => {
     expect(turn(storyId)).toBe(who);
   };
   const left = (storyId: number, who: number) => turnLeftNow(t.world, storyId, who)!.left;
-  const hidden = (storyId: number): number[] => [...stanceNow(t.world, storyId).hidden];
+  const hidden = (storyId: number): number[] => [...stanceNow(t.world, storyId).hidden.keys()];
   const view = (storyId: number) => state(storyId).rulebook?.hide;
   /** The narrator put somebody behind something: the line a telling writes. */
   const behind = (storyId: number, who: number, name: string, cover: "none" | "half" | "three-quarters"): void => {

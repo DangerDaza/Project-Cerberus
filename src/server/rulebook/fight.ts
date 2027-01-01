@@ -66,7 +66,8 @@ import { actsTwice, classStateOf } from "../../shared/rulebook-classes.ts";
 import { castingOf, effectDice, pickSlot } from "../../shared/rulebook-spells.ts";
 // cast.ts reads this file as well. Neither calls the other while it is being loaded.
 import { castSpell, castingView } from "./cast.ts";
-import { spellEvents } from "./hold.ts";
+import { spellEvents, timesUp } from "./hold.ts";
+import { timeUpLine } from "../../shared/rulebook-minute.ts";
 import { heartenAtTurn } from "./heldon.ts";
 import { spellNamed, spellText } from "./library.ts";
 // callfight.ts reads this file as well. Neither calls the other while it is being loaded.
@@ -80,6 +81,7 @@ import { READY, readied, type OwnDone } from "../../shared/rulebook-subplay.ts";
 import { addToRoll } from "./full.ts";
 import { d20For } from "./throw.ts";
 import { usesNow, vitalsNow } from "./used.ts";
+import { searchOut, searchView } from "./search.ts";
 import { sheetIn } from "./shape.ts";
 import { wieldable } from "./wield.ts";
 import { NO_GROUND, beginsOn, boardNow, groundAsked, groundBefore, joinsAt, mapView, runsNearer, setGround, spotFor, stepUp, walkOf, walkWay } from "./board.ts";
@@ -207,21 +209,23 @@ function calledBy(world: WorldDb, storyId: number, holder: Fighter, but: readonl
 /**
  * Put one thing a fight did into the story. When it hands the turn to someone
  * who is dying, their Death Saving Throw is rolled with it, as the book has
- * it at the start of their turn, and the one line carries both.
+ * it at the start of their turn, and the one line carries both. So it does
+ * when a spell somebody holds has run its time as that turn begins.
  */
 function write(world: WorldDb, storyId: number, sceneId: number, fight: FightEvent, turnTo: number | null, owns: OwnDone[] = [], board?: OnMap): DiceRoll {
   let book: ReturnType<typeof rollDeathSave> | undefined;
   let stood: Stood | undefined;
   // A Heroism held on them gives its Temporary Hit Points as their turn begins (heldon.ts).
   let gain: ReturnType<typeof heartenAtTurn> = null;
+  const over = turnTo === null ? [] : timesUp(world, storyId, fight);
   if (turnTo !== null) {
     const { standing, max } = standingIn(world, storyId, turnTo);
     if (standing.state === "dying") {
       book = rollDeathSave(world, storyId, { id: turnTo, name: world.getPerson(turnTo)?.name ?? "" });
       stood = { before: standing, after: applyEvent(standing, book), max };
-    } else gain = heartenAtTurn(world, storyId, turnTo, standing, max);
+    } else gain = heartenAtTurn(world, storyId, turnTo, standing, max, over.map((x) => x.personId));
   }
-  const text = `${fightLine(fight)}${book && stood ? ` ${eventLine(book, stood)}` : gain ? ` ${eventLine(gain.book, gain.stood)}` : ""}`;
+  const text = `${fightLine(fight)}${book && stood ? ` ${eventLine(book, stood)}` : gain ? ` ${eventLine(gain.book, gain.stood)}` : ""}${over.map((x) => ` ${timeUpLine(x.who, x.spell, x.words)}`).join("")}`;
   const roll: DiceRoll = {
     label: "",
     sides: book ? 20 : 0,
@@ -232,6 +236,7 @@ function write(world: WorldDb, storyId: number, sceneId: number, fight: FightEve
     ...(book && stood ? { book, stood } : gain ? gain : {}),
     ...(owns.length > 0 ? { own: owns } : {}),
     ...(board ? { board } : {}),
+    ...(over.length > 0 ? { stops: over.map((x) => x.personId) } : {}),
   };
   writeRoll(world, { storyId, sceneId, text, data: roll });
   // What lasts on whoever the turn was handed to does what it does as a turn begins (breakfree.ts).
@@ -453,7 +458,10 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
   const low = others.some((f) => !high(f.personId));
   const picked = (id: number): boolean => free(id) && (!low || !high(id)) && (!close || near.has(id)) && (!open || !guarded(id)) && (!safe || !fells(id));
   // Whoever they can get at now comes before whoever they would have to run to.
-  const foe = (id: number): boolean => picked(id) && (!onMap || gets(id) || !state.fighters.some((f) => f.side !== me.side && picked(f.personId) && gets(f.personId)));
+  const atHand = (id: number): boolean => picked(id) && (!onMap || gets(id) || !state.fighters.some((f) => f.side !== me.side && picked(f.personId) && gets(f.personId)));
+  // Whoever is hidden is passed over while somebody in sight can be got at (docs/rulebook.md R202, R210).
+  const unseen = stanceNow(world, storyId).hidden;
+  const foe = (id: number): boolean => atHand(id) && (!unseen.has(id) || !state.fighters.some((f) => f.side !== me.side && !unseen.has(f.personId) && atHand(f.personId)));
   const reaches = (a: Attack, at: number): boolean => (onMap ? spot(at, a) : ((!far && !barred) || a.reach === "ranged") && touches(a, at));
   const spares = (): string => {
     const one = state.fighters.find((f) => f.side !== me.side && up(f.personId) && dear.includes(f.personId));
@@ -569,6 +577,15 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
     const told = toldTo(id);
     const target = pickTarget(state, id, foe, struckBy, told);
     if (!target) return spares() || `${me!.name} has nobody left standing to attack.`;
+    // With nobody in sight left to go for, they look for whoever is hidden.
+    if (unseen.has(target.personId) && searchView(world, storyId, id)) {
+      try {
+        searchOut(world, storyId, { personId: id }, opts);
+        return "";
+      } catch (err) {
+        if (!(err instanceof UserError)) throw err;
+      }
+    }
     const sheet = sheetIn(world, storyId, id);
     // What they cannot use as they stand (a bow with a Shield on, or with nothing left to shoot) is passed over (wield.ts).
     const theirs = attacksOf(sheet).filter((a) => reaches(a, target.personId));
