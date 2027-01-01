@@ -132,6 +132,10 @@ export function actSpares(world: WorldDb, storyId: number, person: Person, act: 
     return "";
   }
   if (act.rusts && metalNow(world, storyId, target.id, on).length === 0) return `${target.name} wears and wields nothing of metal, or only magic things, and ${act.name} does nothing to them.`;
+  if (who.down) {
+    if (standingNow(world, storyId, target.id).hp > 0) return `${act.name} is for whoever has 0 Hit Points, and ${target.name} has more.`;
+    if (UNLIVING.includes(kindOf(sheetIn(world, storyId, target.id)) ?? "")) return `${act.name} is for whoever lives, and ${target.name} does not.`;
+  }
   if (who.size && sizesOver(sizedSheet(world, storyId, target.id), { size: who.size }) > 0) return `${target.name} is too large for ${act.name}.`;
   if (who.mine && !who.mine.some(from)) return `${act.name} is for somebody who is ${listed(who.mine).replace(" and ", " or ")} by ${person.name}, and ${target.name} is not.`;
   if (who.with && !who.with.some(theirs)) {
@@ -142,6 +146,9 @@ export function actSpares(world: WorldDb, storyId: number, person: Person, act: 
   if (act.grip?.one && on.some((g) => g.what === "grappled" && g.by === person.id && g.source === act.name)) return `${person.name} holds somebody with ${act.name} already, and can hold one at a time.`;
   return "";
 }
+
+/** What is no "living creature": neither kind has a life to take. */
+const UNLIVING: readonly string[] = ["Undead", "Construct"];
 
 /** What of somebody's rust can have now: a weapon that is magic for a while is safe as long. */
 const metalNow = (world: WorldDb, storyId: number, id: number, on: readonly Given[]): string[] => rustable(sheetIn(world, storyId, id), (a) => honedOn(on, id, a) > 0);
@@ -177,7 +184,7 @@ export function actViews(world: WorldDb, storyId: number, person: Person): Actio
       name: act.name,
       feature: act.name,
       says: act.text,
-      takes: "action",
+      takes: act.bonus ? "bonus" : "action",
       costs: "",
       asks: all ? [] : act.who.is === "one" ? [{ kind: "target", label: "Who it is for", self: false, others: true, only: near }, ...(things.length > 1 ? [{ kind: "choice" as const, label: "What of theirs", options: things.map((t) => ({ id: t, name: t })) }] : [])] : [{ kind: "targets", label: mapped ? "Whom it has to catch. Everybody else in the area is caught with them." : "Whom it catches", only: near }],
       why,
@@ -375,7 +382,8 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
     }
     // Nothing more is done to somebody it took from their feet, or who lay there already.
     if (after.state !== "up") return;
-    const says = binds(target, save);
+    const sleeps = act!.fells?.leaves && before.hp <= act!.fells.hp ? [act!.fells.leaves] : [];
+    const says = binds(target, save, sleeps);
     if (says.length > 0) said.push(...says);
     else if (taken.all === 0) said.push(`It does nothing more to ${target.name}.`);
   }
@@ -383,10 +391,13 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
   function hurts(target: Person, save: UseSave, conditions: readonly string[], before: Standing): { all: number; by: Map<string, number> } {
     const by = new Map<string, number>();
     const nothing = { all: 0, by };
-    const fells = act!.fells && !save.success && before.state === "up" && before.hp <= act!.fells.hp ? act!.fells : undefined;
+    const fells = act!.fells && !save.success && (act!.who.is === "one" && act!.who.down ? before.state !== "dead" : before.state === "up") && before.hp <= act!.fells.hp ? act!.fells : undefined;
+    // What is on them in place of the damage is laid with the rest (`binds`).
+    if (fells?.leaves) return nothing;
     const fate = fateOf(world, storyId, target.id);
     if (fells?.dies) {
       touch(target, { type: "dead", personId: target.id, who: target.name, ...(fate === "spared" ? { fate: "spared" as const } : {}) });
+      if (act!.feeds) feeds(act!.feeds);
       return nothing;
     }
     if (act!.damage.length === 0) return nothing;
@@ -419,8 +430,18 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
     return { all: amount, by };
   }
 
+  /** Whoever did it has something of it for themselves. */
+  function feeds(part: DamagePart): void {
+    const mine = stands(person!.id);
+    const max = vitalsNow(world, storyId, person!.id).hpMax;
+    if (mine.state !== "up" || mine.hp >= max) return;
+    const dice = Array.from({ length: part.count }, () => dieOf(person!.id, part.sides));
+    notes.push(`${part.count}d${part.sides}: ${dice.join(" + ")}.`);
+    touch(person!, mending(world, storyId, person!, dice.reduce((a, b) => a + b, part.plus), max));
+  }
+
   /** What a failure leaves on somebody who is still on their feet, each thing with the sentence for it. */
-  function binds(target: Person, save: UseSave): string[] {
+  function binds(target: Person, save: UseSave, instead: readonly Leaves[]): string[] {
     const says: string[] = [];
     const base = { personId: target.id, who: target.name, by: person!.id, source, until: "fight" as const };
     const off = (key: string): string => {
@@ -437,11 +458,12 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
       gives.push(...givenFrom(keeps, to, person!.id, source, { ability: act!.ability, dc: act!.dc }).map((g) => (g.minutes !== undefined && scene!.storyTime ? { ...g, since: scene!.storyTime } : g)));
       says.push(...leftSays(leaves, target.name, person!.name));
     };
+    if (instead.length > 0) lays(instead);
     if (act!.leaves.length > 0) {
       // "Failure by 5 or More": what goes with the first for as long, until they are hurt or woken.
       const deep = act!.deep && save.dice.length > 0 && save.dc - (save.total ?? saveTotal(save)) >= act!.deep.by ? act!.deep : undefined;
       const first = act!.leaves.find((l) => l.what === deep?.upon);
-      lays([...act!.leaves, ...(deep && first ? [{ what: deep.what, until: first.until, ...(first.minutes !== undefined ? { minutes: first.minutes } : {}), hurt: true as const, with: first.what, upon: deep.upon }] : [])]);
+      lays([...act!.leaves, ...(deep && first ? [{ what: deep.what, until: first.until, ...(first.minutes !== undefined ? { minutes: first.minutes } : {}), hurt: true as const, shakes: true as const, with: first.what, upon: deep.upon }] : [])]);
     }
     if (rusted) {
       const bit = eats(world, target, rusted, on, person!.id, source);

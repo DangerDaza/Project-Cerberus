@@ -561,7 +561,10 @@ export function attackCost(left: TurnLeft, mine: boolean, sheet: Sheet, attack: 
  */
 export function actCost(left: TurnLeft, mine: boolean, sheet: Sheet, name: string): Omit<Spends, "personId"> | { problem: string } {
   if (!mine) return { problem: "It is not their turn yet." };
-  const ways = readMultiattack(sheet.multiattack, sheet.attacks ?? [], actsOf(sheet));
+  const acts = actsOf(sheet);
+  // Printed among its Bonus Actions, it is no part of a Multiattack (docs/rulebook.md R227).
+  if (acts.find((a) => a.name === name)?.bonus) return left.bonus ? { costs: ["bonus"] } : { problem: "Their Bonus Action is used this turn." };
+  const ways = readMultiattack(sheet.multiattack, sheet.attacks ?? [], acts);
   const fits = ways.filter((c) => holds([c], left.attacks > 0 ? [...left.multi, name] : [name]));
   const takes = (c: Combination | undefined): Cost[] => Array.from({ length: c?.for.includes(name) ? (c.per ?? 1) : 1 }, () => "attack" as const);
   if (left.attacks > 0 && left.multi.length > 0) {
@@ -609,18 +612,19 @@ export function missing(left: TurnLeft, mine: boolean, costs: readonly Cost[]): 
 
 /**
  * What of a turn could each pay for a Dash or a Disengage action, in the order it is taken (docs/rulebook.md R203). Each
- * of the two takes one of them for itself. `quick`: a Rogue's Cunning Action or a Monk's own, which take either as a
- * Bonus Action. Haste's action is for both of them too, and is kept for last.
+ * of the two takes one of them for itself. `quick`: a Rogue's Cunning Action, a Monk's own or a spy's, which take either
+ * as a Bonus Action. Haste's action is for both of them too, and is kept for last.
  */
 export const hurriesOf = (left: Pick<TurnLeft, "actions" | "bonus" | "haste">, quick: boolean): Cost[] => [...(quick && left.bonus ? (["bonus"] as const) : []), ...Array.from({ length: Math.max(0, left.actions) }, () => "action" as const), ...(left.haste ? (["haste"] as const) : [])];
 
 /**
  * What running and slipping away take of a turn together, one thing each. Null when it does not hold them. `ways`: from
- * `hurriesOf`. `sprint`: Expeditious Retreat, whose Bonus Action is for the run alone.
+ * `hurriesOf`. `sprint`: Expeditious Retreat, whose Bonus Action is for the run alone. `slinks`: a goblin's Nimble Escape,
+ * whose Bonus Action is for slipping away alone (docs/rulebook.md R227).
  */
-export function hurryCosts(ways: readonly Cost[], how: { dash?: boolean; slips?: boolean }, sprint: boolean): Cost[] | null {
+export function hurryCosts(ways: readonly Cost[], how: { dash?: boolean; slips?: boolean }, sprint: boolean, slinks = false): Cost[] | null {
   const from = [...ways];
-  const costs: Cost[] = [...(how.slips ? from.splice(0, 1) : []), ...(how.dash ? (sprint ? (["bonus"] as const) : from.splice(0, 1)) : [])];
+  const costs: Cost[] = [...(how.slips ? (slinks ? (["bonus"] as const) : from.splice(0, 1)) : []), ...(how.dash ? (sprint && !(how.slips && slinks) ? (["bonus"] as const) : from.splice(0, 1)) : [])];
   return costs.length < (how.slips ? 1 : 0) + (how.dash ? 1 : 0) ? null : costs;
 }
 

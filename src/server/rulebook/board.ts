@@ -9,7 +9,7 @@ import { gapOf, heightOf } from "../../shared/rulebook-aloft.ts";
 import { ATTACK_EFFECTS, attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { areaOf, reachFeet, standsIn } from "../../shared/rulebook-area.ts";
 import { aimAt, besideOf, bestSpot, boardOf, canRun, hurtsOf, spellFeet, standOf, walkWords, waysOf, wayTo, worstOn, type Board, type MapView, type OnMap, type WalkView, type Way } from "../../shared/rulebook-board.ts";
-import { classStateOf, levelIn } from "../../shared/rulebook-classes.ts";
+import { classStateOf } from "../../shared/rulebook-classes.ts";
 import type { Fighter, FightState, Side } from "../../shared/rulebook-fight.ts";
 import { canAct } from "../../shared/rulebook-full.ts";
 import { dragCost, handsWhy, holding } from "../../shared/rulebook-grapple.ts";
@@ -24,6 +24,7 @@ import { unboundOf } from "../../shared/rulebook-wards.ts";
 import { isIn, walkedGround, zonesOf, type Zone } from "../../shared/rulebook-zone.ts";
 import { costOf, coverOf, feetApart, freeNear, keyOf, reachOf, sameSquare, squaresApart, terrainAt, type Ground, type Other, type Square, type Stand, type Step } from "../../shared/rulebook-map.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
+import { quickOf } from "../../shared/rulebook-quick.ts";
 import { slowedBy, tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
 import { feetLeft, hurriesOf, hurryCosts, stepFeet, type Cost, type Spends } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -208,15 +209,16 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
   const left = turn?.left;
   const feet = left && !cannot ? feetLeft(left, speed) : 0;
   const dashed = left && !cannot ? feetLeft({ ...left, dashes: left.dashes + 1 }, speed) : 0;
-  // Running or slipping away for a Bonus Action is a Rogue's Cunning Action and a Monk's from level 2 (tell.ts). A
-  // companion does it at a word of its holder's, under Features.
-  const theirs = classStateOf(sheetOf(world, personId));
-  const quick = levelIn(theirs, "rogue") >= 2 || levelIn(theirs, "monk") >= 2;
+  // Running or slipping away for a Bonus Action is a Rogue's Cunning Action and a Monk's from level 2, and some stat
+  // blocks' (src/shared/rulebook-quick.ts). A companion does it at a word of its holder's, under Features.
+  const quick = quickOf(sheetIn(world, storyId, personId));
   const can = !!left && !cannot && !turn?.holder && actsNow(world, storyId, personId);
-  const hurry: Cost[] = !left || !can ? [] : hurriesOf(left, quick);
+  const hurry: Cost[] = !left || !can ? [] : hurriesOf(left, quick.dash && quick.slips);
   // spells/spell-descriptions/expeditious-retreat: "until the spell ends, you can take that action again as a Bonus
   // Action." That action is the Dash action alone: slipping away stays what it was.
-  const sprint = can && left?.bonus === true && !hurry.includes("bonus") && lastingSprint(lasting, personId);
+  const spare = can && left?.bonus === true && !hurry.includes("bonus");
+  const sprint = spare && (quick.dash || lastingSprint(lasting, personId));
+  const slinks = spare && quick.slips;
   const others: Other[] = board.stands
     .filter((s) => s.personId !== personId && !along.includes(s.personId) && !["dead", "gone"].includes(stateOf(s.personId)))
     .map((s) => ({ ...s, ally: fight.fighters.find((f) => f.personId === s.personId)?.side === me.side, helpless: !up(s.personId) || !actsNow(world, storyId, s.personId) }));
@@ -229,6 +231,7 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
     dashed,
     hurry,
     ...(sprint ? { sprint: true as const } : {}),
+    ...(slinks ? { slinks: true as const } : {}),
     strikers: strikersAt(world, storyId, fight, me, board, up, along),
     bodies: board.stands.filter((s) => s.personId !== personId && !["dead", "gone"].includes(stateOf(s.personId))),
     cannot,
@@ -338,7 +341,7 @@ export function walkWay(world: WorldDb, storyId: number, personId: number, way: 
     if (!standingView(world, storyId).some((s) => s.personId === personId && canAct(s.standing))) return false;
   }
   const runs = way.feet > v.feet;
-  const costs = hurryCosts(v.hurry, { dash: runs, slips: how.slips === true }, v.sprint === true);
+  const costs = hurryCosts(v.hurry, { dash: runs, slips: how.slips === true }, v.sprint === true, v.slinks === true);
   if (!costs) throw new UserError(`${me.name} has nothing left this turn to ${how.slips ? "take the Disengage action" : "take the Dash action"} with.`, 409);
   /** What each step of it costs. Whoever is stopped on the way has spent the feet as far as they got. */
   let each = costOf(walkedGround(board.ground, v.areas), v.walker, v.others, way.path) ?? way.path.map(() => way.feet / way.path.length);

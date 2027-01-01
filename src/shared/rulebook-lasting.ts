@@ -391,6 +391,8 @@ export interface Given {
   foe?: number;
   /** Damage to whoever has it ends it. */
   hurt?: true;
+  /** Somebody within 5 feet who takes an action to wake them ends it: what no spell of Sleep's kind put on them (docs/rulebook.md R227). */
+  shakes?: true;
   /**
    * Damage to whoever has it ends it when whoever did it dealt that damage, or someone on that one's side of the
    * fight that is on: "until you or your allies damage it" (Charm Person).

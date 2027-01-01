@@ -10,22 +10,25 @@
 
 import { ACT_ID, actsOf } from "../../shared/rulebook-acts.ts";
 import { bestOf, holds, readMultiattack } from "../../shared/rulebook-multiattack.ts";
-import { rangeOf, standOf, wayTo, waysOf, type Way } from "../../shared/rulebook-board.ts";
+import { canSlip, rangeOf, standOf, wayTo, waysOf, type Way } from "../../shared/rulebook-board.ts";
 import { coverOf, feetApart, type Stand } from "../../shared/rulebook-map.ts";
 import { reachFeet } from "../../shared/rulebook-area.ts";
 import { ATTACK_EFFECTS, PLAIN_ATTACK, attacksOf, averageOf, conditionsFor, planAttack, type Attack, type DamagePart } from "../../shared/rulebook-attack.ts";
 import { breakable, breakRule } from "../../shared/rulebook-breakfree.ts";
 import { LEAST_WORTH, bindWorth, choose, closeTo, d20Chance, dangerOf, dealt, fellChance, findWorth, freeWorth, guardWorth, harmWorth, healWorth, lossOf, slotWorth, steadyWorth, type Blow, type Choice, type Weighed } from "../../shared/rulebook-choose.ts";
 import { classStateOf, rageDamage, levelIn } from "../../shared/rulebook-classes.ts";
+import { hasFeature } from "../../shared/rulebook-features.ts";
 import type { FightState, Fighter } from "../../shared/rulebook-fight.ts";
 import { pickTarget } from "../../shared/rulebook-fight.ts";
 import { canAct } from "../../shared/rulebook-full.ts";
 import { thingKey } from "../../shared/rulebook-goods.ts";
 import { handsWhy, heldBy } from "../../shared/rulebook-grapple.ts";
 import { isMark } from "../../shared/rulebook-held.ts";
+import { HIDE_DC } from "../../shared/rulebook-hide.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
 import { GRUDGE, hasEnough, mayRun, natureOf, seenHp, thinksOf, turnsBack } from "../../shared/rulebook-nature.ts";
 import { bookCondition, chanceOf, planCheck, type Sheet } from "../../shared/rulebook-play.ts";
+import { quickOf } from "../../shared/rulebook-quick.ts";
 import { shotCount } from "../../shared/rulebook-shots.ts";
 import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
 import { castingOf, effectDice, pickSlot, type CastRequest, type CastingView, type SpellView } from "../../shared/rulebook-spells.ts";
@@ -44,6 +47,7 @@ import { fightDo, spellWants, turnsOn } from "./fight.ts";
 import { changeHitPoints, rollCheckNow, sceneIds, standingIn } from "./full.ts";
 import { changeGoods, goodsOf } from "./goods.ts";
 import { bestWay, grab } from "./grapple.ts";
+import { hideSpot } from "./hide.ts";
 import { spellEvents } from "./hold.ts";
 import { spellNamed, spellText } from "./library.ts";
 import { countedConditions, getSetting, sheetOf } from "./light.ts";
@@ -664,15 +668,20 @@ function deedsOf(m: Mind): Deed[] {
     const worthAt = (at: number): number => {
       const w = weigh(at);
       const fails = failOfAct(at);
+      // Whoever lies there already is lost for good, and it is the stronger for it.
+      if (act.who.is === "one" && act.who.down) return fails * (0.5 * lossOf(w) + (act.feeds ? healWorth(weigh(id), averageOf(act.feeds)) : 0));
       const deals = takenOf(act.damage, at);
       const falls = act.fells !== undefined && w.hp <= act.fells.hp;
+      const sleeps = falls && act.fells?.leaves;
+      if (sleeps) return fails * bindWorth(fresh([sleeps.what], at), w, sideDeals);
       const blows: Blow[] = falls ? [{ chance: fails, deals: w.hp }] : deals > 0 ? [{ chance: act.half ? 1 : fails, deals: act.half ? deals * (fails + (1 - fails) / 2) : deals }] : [];
       const gnaws = [act.grip?.starts, act.grip?.saps].reduce((n, p) => n + (p ? takenOf([p], at) : 0), 0);
       // A web costs whoever is in it a blow to be rid of, besides what it does to them: it counts for all it is worth.
       return harmWorth(w, blows) + fails * (bindWorth(fresh(bound, at), w, sideDeals) * (isFoe(at) && !act.web ? 0.6 : 1) + gnaws + (act.rusts ? RUST_WORTH : 0));
     };
     const held = enemies.filter((f) => heldBy(lasting, f.personId).some((g) => g.by === id));
-    for (const at of act.who.is === "held" ? held.slice(0, 1) : targets) {
+    const fallen = act.who.is === "one" && act.who.down ? enemies.filter((f) => here.includes(f.personId) && stands.get(f.personId)!.hp <= 0 && stands.get(f.personId)!.state !== "dead") : [];
+    for (const at of act.who.is === "held" ? held.slice(0, 1) : act.who.is === "one" && act.who.down ? fallen : targets) {
       const way = act.who.is === "held" ? undefined : spotFor(world, storyId, id, at.personId, actWants(act));
       if (way === null) continue;
       // Off a map, a wide area catches whoever else no friend of theirs stands beside, and a friend where one does.
@@ -681,7 +690,7 @@ function deedsOf(m: Mind): Deed[] {
       const named = act.who.is === "held" ? [] : [at.personId, ...more.map((f) => f.personId)];
       const got = actReaches(world, storyId, { id, name: me.name }, act, named, way?.to);
       if ("problem" in got) continue;
-      const struck = got.ids.filter((x) => isFoe(x) && up(x));
+      const struck = got.ids.filter((x) => isFoe(x) && (up(x) || fallen.some((f) => f.personId === x)));
       const friendly = [...got.ids.filter(isMine), ...(wide > 10 && !(act.who.is === "area" && act.who.foes) ? beside(at.personId) : [])];
       const own = struck.reduce((sum, x) => sum + worthAt(x), 0) - friendly.reduce((sum, x) => sum + 2 * worthAt(x), 0);
       if (own <= 0) continue;
@@ -689,8 +698,8 @@ function deedsOf(m: Mind): Deed[] {
       add({
         key: `act/${act.name}/${at.personId}`,
         worth: own + after - (act.limit?.is === "day" ? USE_WORTH : 0) + nearer(at.personId),
-        takes: left.attacks > 0 && within ? "free" : "action",
-        says: struck.length > 1 ? `${me.name} sees a chance to catch more than one of them.` : goesFor(at),
+        takes: act.bonus ? "bonus" : left.attacks > 0 && within ? "free" : "action",
+        says: fallen.length > 0 ? `${me.name} bends over ${at.name}, who lies there.` : struck.length > 1 ? `${me.name} sees a chance to catch more than one of them.` : goesFor(at),
         run: () => {
           if (named.length > 0 && !stepUp(world, storyId, id, at.personId, actWants(act))) throw new UserError("Not from where they can get to.");
           useFeature(world, storyId, { personId: id, action: `${ACT_ID}${act.name}`, ...(act.who.is === "one" ? { target: at.personId } : named.length > 0 ? { targets: named } : {}) }, { writing: false });
@@ -753,6 +762,53 @@ function deedsOf(m: Mind): Deed[] {
   const badly = (w: Weighed): boolean => w.hp * 2 <= w.max && dangerOf(w) >= 0.15;
   const spent = left.actions <= 0 && left.attacks <= 0 && left.strikes <= 0;
   const feet = board ? walkOf(world, storyId, id, board) : null;
+  const quick = quickOf(sheet);
+
+  // Whoever runs for a Bonus Action gets at somebody their own feet would not reach, and has their action still
+  // (docs/rulebook.md R227).
+  if (board && feet && !feet.cannot && quick.dash && free(["bonus"]) && left.actions > 0 && grips.length === 0 && !attacksOf(sheet).some((a) => could.some((f) => m.reaches(a, f.personId)))) {
+    for (const at of targets) {
+      const ways = attacksOf(sheet).flatMap((a) => {
+        const way = wieldable(world, { id, name: me.name }, sheet, a) ? spotFor(world, storyId, id, at.personId, { attack: a }, { ...feet, feet: feet.dashed }) : null;
+        return way && way.feet > feet.feet ? [{ way, worth: harmWorth(weigh(at.personId), Array.from({ length: attacksWith(sheet, a) }, () => blowOf(id, at.personId, a))) }] : [];
+      });
+      const best = ways.sort((a, b) => b.worth - a.worth)[0];
+      if (best) add({ key: `run/${at.personId}`, first: true, worth: best.worth, takes: "bonus", says: goesFor(at), run: () => void walkWay(world, storyId, id, best.way, { dash: true }) });
+    }
+  }
+
+  // Whoever hides for a Bonus Action does it once their blows are struck: what comes at them has Disadvantage until
+  // they strike again, and that next blow has Advantage.
+  const watch = enemies.filter((f) => acts(f.personId));
+  if (quick.hides && spent && free(["bonus"]) && grips.length === 0 && watch.length > 0 && !stance.hidden.has(id)) {
+    const plan = planCheck(sheet, conditions(id), {
+      kind: "check", ability: "dex", skill: "stealth", tool: "", disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false, advantage: false, against: [],
+      lean: rollLean(world, storyId, id, { kind: "check", ability: "dex", skill: "stealth", against: [] }),
+    });
+    const hide = (): void => {
+      if (levelIn(classStateOf(sheet), "rogue") >= 2) useFeature(world, storyId, { personId: id, action: "cunning-action", choice: "Hide" }, { writing: false });
+      else grab(world, storyId, { personId: id, targetId: id, does: "hide" }, { writing: false });
+    };
+    const gain = (at: Stand | undefined): number => chanceOf(plan, HIDE_DC) * (0.35 * dealt(at ? incomingOf(id, at) : incomingOf(id)) + 0.3 * Math.max(0, ...could.map((f) => dealt(turnOf(id, f.personId, () => true).slice(0, 1).map((a) => blowOf(id, f.personId, a))))));
+    const says = `${me.name} looks to drop out of sight.`;
+    if (hideSpot(world, storyId, id)) add({ key: "hide", worth: gain(placeOf(id)), takes: "bonus", says, run: hide });
+    else if (board && feet && !feet.cannot && feet.feet > 0) {
+      const from = placeOf(id)!;
+      const behind = (at: Stand): boolean => watch.every((f) => ((p) => !p || ["three-quarters", "total"].includes(coverOf(board.ground, p, at)))(placeOf(f.personId)));
+      const ways = waysOf(board.ground, feet, feet.feet);
+      // The nearest such place, and near enough to somebody against them to be at them again next turn.
+      let best: { at: Stand; feet: number } | null = null;
+      for (const s of ways.clean.values()) {
+        const at = { ...from, x: s.x, y: s.y };
+        if (s.taken || s.from === null || (best && best.feet <= s.feet) || !behind(at) || !watch.some((f) => ((p) => p && feetApart(p, at) <= 60)(placeOf(f.personId)))) continue;
+        best = { at, feet: s.feet };
+      }
+      const way = best && wayTo(ways, feet, best.at);
+      if (best && way) add({ key: "hide", worth: gain(best.at) - best.feet * 0.02, takes: "bonus", says, run: () => {
+        if (walkWay(world, storyId, id, way)) hide();
+      } });
+    }
+  }
   if (board && feet && !feet.cannot && feet.feet > 0 && grips.length === 0) {
     const w = weigh(id);
     // Whoever fights from afar keeps away from whoever does not, and whoever is badly hurt keeps away from everybody.
@@ -778,16 +834,18 @@ function deedsOf(m: Mind): Deed[] {
       return way && most ? { way, gain: most.gain } : null;
     };
     const says = badly(w) ? `${me.name} falls back: another blow could bring them down.` : `${me.name} gets some distance from them.`;
-    if (here > 1 && (afar || badly(w))) {
+    // A goblin slips away from whoever it struck, hurt or not: it costs it nothing it would use otherwise (docs/rulebook.md R227).
+    const sly = spent && hasFeature(sheet.features, "quick-slip") && free(["bonus"]);
+    if (here > 1 && (afar || badly(w) || sly)) {
       const slip = feet.strikers.some((f) => feetApart(f, feet.walker) <= f.reach);
-      const takes = feet.hurry[0] === "bonus" ? "bonus" : "action";
+      const takes = feet.slinks || feet.hurry[0] === "bonus" ? "bonus" : "action";
       // With somebody at arm's length it takes the Disengage action, which is worth it to somebody badly hurt.
-      if (slip && feet.hurry.length > 0 && (takes === "bonus" ? spent : badly(w))) {
+      if (slip && canSlip(feet) && (takes === "bonus" ? spent : badly(w))) {
         const to = back(true);
-        if (to) add({ key: "back/slips", worth: to.gain * (takes === "bonus" ? 0.8 : 0.45), takes, says, run: () => void walkWay(world, storyId, id, to.way, { slips: true }) });
+        if (to) add({ key: sly ? "slips" : "back/slips", worth: to.gain * (takes === "bonus" ? 0.8 : 0.45), takes, says, run: () => void walkWay(world, storyId, id, to.way, { slips: true }) });
       }
       // On what is left of their feet, once nothing else is left to do.
-      if (spent && deeds.length === 0) {
+      if (spent && deeds.length === 0 && (afar || badly(w))) {
         const to = back(false);
         if (to && to.gain >= 1) add({ key: "back", worth: to.gain, takes: "free", says, run: () => void walkWay(world, storyId, id, to.way) });
       }

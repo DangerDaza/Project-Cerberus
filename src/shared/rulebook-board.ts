@@ -219,6 +219,8 @@ export interface WalkView {
    * ends, you can take that action again as a Bonus Action"). Left out when it is gone, or is in `hurry` already.
    */
   sprint?: true;
+  /** The same for the Disengage action alone: a goblin's Nimble Escape (docs/rulebook.md R227). */
+  slinks?: true;
   /** Who would strike at them as they leave their reach, and how far that is. */
   strikers: (Stand & { reach: number })[];
   /** Whoever's space or line counts in the way of a shot: everyone who is not dead. */
@@ -232,7 +234,9 @@ export interface WalkView {
 }
 
 /** Whether a walk can take the Dash action now, beside the Disengage action where it slips away as well. */
-export const canRun = (v: Pick<WalkView, "hurry" | "sprint">, slips: boolean): boolean => v.sprint === true || v.hurry.length > (slips ? 1 : 0);
+export const canRun = (v: Pick<WalkView, "hurry" | "sprint" | "slinks">, slips: boolean): boolean => (v.sprint === true && !(slips && v.slinks)) || v.hurry.length > (slips && !v.slinks ? 1 : 0);
+/** Whether a walk can take the Disengage action now. */
+export const canSlip = (v: Pick<WalkView, "hurry" | "slinks">): boolean => v.slinks === true || v.hurry.length > 0;
 
 /** Somebody of the player's side walks to a square. */
 export interface WalkRequest {
