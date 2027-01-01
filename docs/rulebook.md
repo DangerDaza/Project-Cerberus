@@ -13743,6 +13743,12 @@ takes all of it back (`closeCall` in `src/server/rulebook/closecall.ts`).
 - Only what the turn's action goes on is asked about (1406).
 - Twelve seconds is as long as a fight waits (1407).
 
-Not tried with a real AI yet.
+**With a real AI.** `npm run pick-test` gives the same few fights to different
+people, with the dice held still: a score to settle, a brother among the
+raiders, a healer and an old soldier beside the same hurt friend. One run on 1
+January 2027 (Opus 5.6, 21 requests): every answer could be read, all 18 that
+had a fitting pick were that one, whichever place it had on the list, and they
+took 1.2 seconds, 2.1 at most. It cost about 2.4 cents for each pick. Seven
+simple fights set up for it, so nothing is known yet of a long and crowded one.
 
 Tests: `tests/unit/rulebook-closecall.test.ts`, `tests/e2e/52-party-acts.spec.ts`.
