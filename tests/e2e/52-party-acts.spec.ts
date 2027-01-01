@@ -16,17 +16,17 @@ const button = (page: Page, name: string) => screen(page).getByRole("button", { 
 const vitals = { speed: 30, resist: [], immune: [], vulnerable: [], deathSaves: false };
 const longsword = { name: "Longsword", reach: "melee", span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides: 8, plus: 3, kind: "Slashing" }], rider: "" };
 
-async function ready(page: Page, request: APIRequestContext): Promise<string> {
+async function ready(page: Page, request: APIRequestContext, against = "Ogre", plus = 3): Promise<string> {
   const { worldId } = await openStory(page, request);
   const world = await json<WorldDetail>(await request.get(`/api/worlds/${worldId}`));
   const id = (name: string): number => world.people.find((p) => p.name === name)!.id;
   await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full", partyActs: true } }));
-  const sheet = (hpMax: number, initiative: number) => ({ vitals: { ...vitals, hpMax, ac: 15, initiative }, attacks: [longsword] });
+  const sheet = (hpMax: number, initiative: number) => ({ vitals: { ...vitals, hpMax, ac: 15, initiative }, attacks: [{ ...longsword, damage: [{ ...longsword.damage[0]!, plus }] }] });
   await json(await request.put(`/api/worlds/${worldId}/people/${id("Sam Calloway")}/sheet`, { data: sheet(40, 9) }));
   await json(await request.put(`/api/worlds/${worldId}/people/${id("Sarah")}/sheet`, { data: sheet(40, 8) }));
   await page.reload();
   await finished(page);
-  await composer(page).fill("I step into the yard. This comes to blows: against Ogre; beside Sarah; for an ambush in the yard.");
+  await composer(page).fill(`I step into the yard. This comes to blows: against ${against}; beside Sarah; for an ambush in the yard.`);
   await composer(page).press("Enter");
   await expect(screen(page)).toBeVisible({ timeout: 15_000 });
   await expect(turn(page)).toHaveText("Your turn");
@@ -82,6 +82,24 @@ test("the world's page has the switch", async ({ page, request }) => {
   await expect(tick).toBeChecked();
   await tick.click();
   await expect(tick).not.toBeChecked();
-  const view = await json<{ setting: { partyActs: boolean } }>(await request.get(`/api/worlds/${worldId}/rulebook`));
-  expect(view.setting.partyActs).toBe(false);
+  const foes = page.locator("[data-foes-think]");
+  await expect(foes).toBeChecked();
+  await foes.click();
+  await expect(foes).not.toBeChecked();
+  const view = await json<{ setting: { partyActs: boolean; foesPlain?: true } }>(await request.get(`/api/worlds/${worldId}/rulebook`));
+  expect(view.setting).toMatchObject({ partyActs: false, foesPlain: true });
+});
+
+test("a beast that is badly hurt runs, and the fight is over with nobody left against them (R210)", async ({ page, request }) => {
+  // A Wolf has 11 Hit Points, and the blow takes 9 of them.
+  await ready(page, request, "Wolf", 6);
+  await offMap(page);
+  await card(page, "Wolf").click();
+  await expect(card(page, "Wolf")).not.toContainText("Unhurt");
+  await button(page, "End turn").click();
+  await button(page, "Take over").click();
+  await button(page, "End turn").click();
+  await expect(screen(page)).toContainText("Wolf has had enough, and runs.", { timeout: 20_000 });
+  await expect(screen(page)).toContainText("Nobody against you is still standing.");
+  await page.screenshot({ path: test.info().outputPath("ran.png") });
 });

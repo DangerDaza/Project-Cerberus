@@ -353,7 +353,7 @@ describe("a preset in the narrator's prompt", () => {
       if (seen) giveCondition(t.world, { name: "Vengeful", rank: "drive", must: "Take one real step", cant: "Accept an apology", endsWhen: "They are even", changes: "", cause: "", target: "", how: "", strength: 2, seen, storyId: null }, { personId: personId(t.world, "Sarah"), origin: seen === "sealed" ? "knife" : "player", since: "" });
       const storyId = await startStory(t);
       const view = viewOf(storyId);
-      return { sent: sentParts.find((p) => p.label === "Conditions")!.text, shown: view.messages.at(-1)!.parts.find((p) => p.label === "Conditions")!.text, world: view.system.find((p) => p.label === "The world")!.text };
+      return { sent: sentParts.find((p) => p.label === "Tags and conditions")!.text, shown: view.messages.at(-1)!.parts.find((p) => p.label === "Tags and conditions")!.text, world: view.system.find((p) => p.label === "The world")!.text };
     };
 
     it("are apart from its notes on style", () => {
@@ -381,7 +381,7 @@ describe("a preset in the narrator's prompt", () => {
       expect(shown).not.toContain("a line above about one person");
       t.world.rules.all.list("condition").forEach((c) => t.world.rules.all.remove(c.id));
       const other = await startStory(t);
-      expect(viewOf(other).messages.at(-1)!.parts.find((p) => p.label === "Conditions")!.text).toBe(shown);
+      expect(viewOf(other).messages.at(-1)!.parts.find((p) => p.label === "Tags and conditions")!.text).toBe(shown);
     });
   });
 

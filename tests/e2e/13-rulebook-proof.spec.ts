@@ -67,14 +67,14 @@ test("a raging Berserker is refused the Frightened card by hand, with the reason
   await openElse(page, "Who is here");
   const give = async (): Promise<void> => {
     await castRow(page, "Sarah").hover();
-    await castRow(page, "Sarah").getByRole("button", { name: "Give Sarah a condition" }).click();
-    const dialog = page.getByRole("dialog", { name: "Give Sarah a condition" });
-    await told(dialog, "Condition", "book:Frightened").check();
+    await castRow(page, "Sarah").getByRole("button", { name: "Give Sarah a tag or condition" }).click();
+    const dialog = page.getByRole("dialog", { name: "Give Sarah a tag or condition" });
+    await told(dialog, "Tag or condition", "book:Frightened").check();
     await dialog.getByRole("button", { name: "Give it" }).click();
   };
   await give();
   // The card is not given: the form stays as it was filled in and says why, above its buttons.
-  const dialog = page.getByRole("dialog", { name: "Give Sarah a condition" });
+  const dialog = page.getByRole("dialog", { name: "Give Sarah a tag or condition" });
   await expect(dialog.getByRole("alert")).toHaveText("Sarah cannot be Frightened while they rage: Mindless Rage.");
   await expect(dialog.getByRole("alert")).toBeInViewport();
   await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -84,7 +84,7 @@ test("a raging Berserker is refused the Frightened card by hand, with the reason
   await json(await use("rage-end"));
   await page.reload();
   await give();
-  await expect(page.getByRole("dialog", { name: "Give Sarah a condition" })).toBeHidden();
+  await expect(page.getByRole("dialog", { name: "Give Sarah a tag or condition" })).toBeHidden();
   await expect(chips(page, "Sarah")).toHaveText(["Frightened"]);
 });
 

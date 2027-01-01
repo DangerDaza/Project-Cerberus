@@ -13100,8 +13100,8 @@ In Full worlds, in a fight:
   *Rule book* page.
 - No AI is asked, and nothing here costs anything.
 
-Enemies go by the plain rules, as before. So do a familiar, whoever follows a
-command, and whoever is ruled by somebody.
+A familiar, whoever follows a command and whoever is ruled by somebody go by the
+plain rules, as before. So did enemies, until R210.
 
 **Picks.**
 
@@ -13642,6 +13642,71 @@ Extended Spell, lasts the fight.
 Code: `src/shared/rulebook-minute.ts` (`heldFor`, `roundsHeld`), `timesUp` in
 `hold.ts`, and `write` in `fight.ts`, whose line carries the casters in `stops`.
 Tests: `tests/unit/rulebook-minute.test.ts`.
+
+## R210. Enemies think about their turns as well, each after its own nature
+
+The last step of Dazia's plan of 29 December for turns that make sense. An enemy
+went for whoever struck it last with the first attack on its sheet, never ran,
+and never thought of anything else. In Full worlds, in a fight, it now weighs
+what it could do as the party does (R179, R181): the same list, the same odds,
+the same scale. No AI is asked, and nothing of it costs anything.
+
+**What it makes of the list is its nature**, read off its sheet
+(`src/shared/rulebook-nature.ts`):
+
+- **Without a mind** (Undead, Constructs, Oozes, Plants and Elementals with an
+  Intelligence up to 6): it goes for whoever it holds, then whoever struck it
+  last, then whoever is nearest. It never runs, and looks after nobody.
+- **A beast** (every Beast, and whatever else has an Intelligence up to 4 and is
+  no Humanoid): it does not let go of whom it holds. Then it turns on whoever
+  struck it last, then on whoever is Bloodied, then on whoever is nearest. At a
+  quarter of its Hit Points it runs, unless it has hold of somebody.
+- **Anybody else** weighs everybody they can get at, and bears a grudge against
+  whoever struck them last. They heal, help each other, get out of a grip and
+  fall back.
+- **Somebody clever** (an Intelligence from 13) does the same, and is not so
+  easily drawn off. The party reckons with that when it weighs its own turns.
+
+And for all of them:
+
+- **They know what can be seen**: that somebody is Bloodied, never how many Hit
+  Points are left.
+- **Nobody who is down is struck at**, as before.
+- **Whoever is hidden is passed over** while somebody in sight can be got at.
+  With nobody else left, the Search action (R202) is weighed against striking at
+  where they might be. The party does the same, and so do enemies who go by the
+  plain rules, who always search.
+- **They run when they are losing**: Bloodied, with at least half of those they
+  came with down or gone, and no fewer against them than with them. They take
+  the Disengage action and are out of the fight.
+- **A line says why only where there is a reason to give**: they turn on somebody
+  new, or heal, or run. It holds no number, and the narrator is told it.
+
+A world can have them go by the plain rules again, on its *Rule book* page
+(`foesPlain`, there only once it is switched off).
+
+**Picks.**
+
+- It is on in every Full world unless switched off (1400).
+- Nobody strikes at somebody who is dying, however cruel they are (1401).
+- Undead, Constructs, Oozes and Plants never run, nor does a spirit that was
+  called, a companion or a familiar (1402).
+- Whoever came alone and is no beast stands to the end, so that the one enemy a
+  fight is about does not slip away from it (1403).
+- Running is sure once it is time for it, and not weighed against one more blow
+  (1404).
+
+Tried with 40 random fights of four characters against the book's creatures, most
+of them much too hard, each played both ways with real dice: the party won 28
+against 22 with the plain rules, 63 of theirs were down at the end against 75,
+and 9 dead against 13. So fights are no harder for it: enemies choose better and
+some of them run, 27 in those fights.
+
+Not covered: an enemy who yields, hides, or comes back with friends.
+
+Code: `src/shared/rulebook-nature.ts`, `src/server/rulebook/think.ts`, `playTurn`
+in `src/server/rulebook/fight.ts`. Tests: `tests/unit/rulebook-foes-think.test.ts`,
+`tests/e2e/52-party-acts.spec.ts`.
 
 ## R215. Getting ready
 
