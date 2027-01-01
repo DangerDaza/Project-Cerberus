@@ -36,7 +36,8 @@ export type Room = (typeof ROOMS)[number];
 export const MOTIONS = ["device", "less", "full"] as const;
 export type Motion = (typeof MOTIONS)[number];
 
-export const SAYS = ["nothing", "status", "reply"] as const;
+/** A screen reader is always told when a reply starts and ends. A device that kept "nothing" from before reads as "status". */
+export const SAYS = ["status", "reply"] as const;
 export type Say = (typeof SAYS)[number];
 
 export interface Comfort {
@@ -50,14 +51,14 @@ export interface Comfort {
   motion: Motion;
   /** A thick line round whatever the keyboard is on. */
   focus: boolean;
-  /** Finding your way by keyboard or screen reader: a way past the list of pages, the new page's heading taken to, the page named in the window's title. */
+  /** Finding your way by keyboard or screen reader: the new page's heading taken to, the page named in the window's title, Tab left alone in a story. */
   way: boolean;
-  /** What is said aloud to a screen reader as a reply is written. */
+  /** What is said aloud to a screen reader as a reply is written: that it starts and ends, or the finished reply too. */
   say: Say;
 }
 
-/** Everything switched off: the app exactly as it is without this file. */
-export const COMFORT_OFF: Comfort = { text: 100, room: "theme", easyFace: false, motion: "device", focus: false, way: false, say: "nothing" };
+/** Everything as it starts: nothing on any screen looks different. */
+export const COMFORT_OFF: Comfort = { text: 100, room: "theme", easyFace: false, motion: "device", focus: false, way: false, say: "status" };
 
 function oneOf<T extends string>(list: readonly T[], value: unknown, otherwise: T): T {
   return typeof value === "string" && (list as readonly string[]).includes(value) ? (value as T) : otherwise;

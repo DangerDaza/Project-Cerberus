@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { choose, ensureConnected, finished, json, newStreet } from "./helpers.ts";
+import { choose, ensureConnected, finished, json, newStreet, storyWord } from "./helpers.ts";
 
 // Goodberry (docs/rulebook.md R145). Sam casts it and holds ten berries. On the Hit Points screen "Eat a berry" is
 // one more thing that can happen: it restores 1 Hit Point and leaves nine. In a fight his card says what he holds,
@@ -65,7 +65,7 @@ async function berries(page: Page, request: APIRequestContext, at: At, hands: Ha
   // Nobody holds a berry yet: the Hit Points screen does not offer one.
   await page.reload();
   await finished(page);
-  await hands.press(page.getByRole("button", { name: "Hit Points", exact: true }));
+  await hands.press(await storyWord(page, "Hit Points"));
   await expect(hp(page)).toBeVisible();
   await expect(hp(page).getByRole("group", { name: "What happens", exact: true }).getByRole("button", { name: /^Eat a berry/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -79,7 +79,7 @@ async function berries(page: Page, request: APIRequestContext, at: At, hands: Ha
   await expect(page.locator(".book-line").last()).toContainText("Sam Calloway casts Goodberry");
 
   // On the Hit Points screen: one more thing that can happen, and what it will do before it is pressed.
-  await hands.press(page.getByRole("button", { name: "Hit Points", exact: true }));
+  await hands.press(await storyWord(page, "Hit Points"));
   await choose(hp(page), "Who", "Sam Calloway");
   await choose(hp(page), "What happens", "Eat a berry");
   await expect(hp(page).locator("[data-hp-now]")).toHaveText("Sam Calloway eats one of their 10 berries of Goodberry and regains 1 Hit Point.");

@@ -105,6 +105,7 @@ export const GUIDE: GuideGroup[] = [
           { p: "*Where you left off* is off until you switch it on in *Settings*. With it on, a story you open six hours or more after its last line begins with a few quiet lines over your own: how long ago you were here, what the scene before this one came to, your last line, and what is still open." },
           { h: "Under the line" },
           { p: "The words under the line come in three groups. The first row is for the story as it stands: send, or do something to the last reply. After it come what you can add to your own line, and what is rolled." },
+          { p: "On a phone three words stand there: *Roll*, *Fight* and *More*, as far as your world has them. *More* brings up all the others from the bottom of the screen. While a fight is on, *Attack* stands where *Roll* did." },
           {
             list: [
               "*Another version* has the narrator write the last reply again. The earlier versions are kept, and you can go back to one.",
@@ -632,7 +633,7 @@ export const GUIDE: GuideGroup[] = [
         title: "Comfort",
         line: "Bigger letters, more room, less motion, and help for a keyboard or a screen reader.",
         body: [
-          { p: "Seven choices that make Cerberus easier to read and to use. Every one is off until you switch it on, and they work in every theme. They are kept on the device you set them on, because a phone and a PC want different things: nothing changes for anyone else who plays from the same PC." },
+          { p: "Seven choices that make Cerberus easier to read and to use. Nothing looks different until you choose one, and they work in every theme. They are kept on the device you set them on, because a phone and a PC want different things: nothing changes for anyone else who plays from the same PC." },
           {
             list: [
               "*Size of the letters* makes every word bigger, up to twice the size. The column the story is read in grows a little with it.",
@@ -640,10 +641,11 @@ export const GUIDE: GuideGroup[] = [
               "*Read everything in Atkinson Hyperlegible* swaps the theme's typeface for one drawn so that letters are hard to mistake for one another.",
               "*Motion* decides whether the red wipe between pages, the blinking caret and words that glide are shown. To begin with Cerberus goes by what the device asks.",
               "*A thick line round whatever Tab has reached* makes it plain where you are when you play without a mouse.",
-              "*Find my way without a mouse, or with a screen reader* adds a way past the list of pages, takes the keyboard to each new page's heading, names the window after the page, and leaves Tab alone on the story page.",
-              "*Say aloud, to a screen reader, as a reply is written* tells a screen reader that the narrator is writing and when the reply is finished, and can then read the finished reply out. A reply is never read word by word as it arrives.",
+              "*Find my way without a mouse, or with a screen reader* takes the keyboard to each new page's heading, names the window after the page, and leaves Tab alone on the story page.",
+              "*Say aloud, to a screen reader, as a reply is written* A screen reader is always told that the narrator is writing and when the reply is finished; this can also have the finished reply read out. A reply is never read word by word as it arrives.",
             ],
           },
+          { p: "Two things are there for everyone, with nothing to switch on: the first press of Tab on a page offers *Skip to the page*, past the list of pages, and a screen reader is told when a reply starts and when it is finished." },
           { where: "*Settings*, under *Comfort*." },
           { young: "None of this has been tried with a real screen reader yet." },
         ],

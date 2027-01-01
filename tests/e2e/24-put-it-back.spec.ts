@@ -2,7 +2,7 @@
 // for good: now "Put it back" stands beside it until the story moves on.
 
 import { expect, test, type Page } from "@playwright/test";
-import { composer, finished, openStory, replies } from "./helpers.ts";
+import { composer, finished, openStory, replies, storyWord } from "./helpers.ts";
 
 const undo = (page: Page) => page.getByRole("button", { name: "Undo", exact: true });
 const putBack = (page: Page) => page.getByRole("button", { name: "Put it back", exact: true });
@@ -85,9 +85,10 @@ test("on a phone the words under the story still fit with Put it back among them
   await page.setViewportSize({ width: 390, height: 844 });
   await openStory(page, request);
   await say(page, "Sam hangs up his coat.");
-  await undo(page).click();
-  await expect(putBack(page)).toBeVisible();
+  await (await storyWord(page, "Undo")).click();
+  const back = await storyWord(page, "Put it back");
+  await expect(back).toBeVisible();
   expect(await sideways(page)).toBeLessThanOrEqual(0);
-  await putBack(page).click();
+  await back.click();
   await expect(replies(page)).toHaveCount(2);
 });

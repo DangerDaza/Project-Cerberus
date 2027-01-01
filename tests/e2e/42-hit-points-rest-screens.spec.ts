@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { PlayState } from "../../src/shared/types.ts";
 import type { StoryUsage } from "../../src/shared/usage.ts";
-import { choose, chosen, closeOver, composer, finished, json, openStory } from "./helpers.ts";
+import { choose, chosen, closeOver, composer, finished, json, openStory, storyWord } from "./helpers.ts";
 
 // Hit Points and Rest are done on screens of their own, filled in by the app
 // from what it already keeps. No AI is asked for either.
@@ -101,7 +101,7 @@ test.describe("on a phone", () => {
       await hurt(sam, 10);
       await again();
       await composer(page).fill(word === "Rest" ? "We stop for an hour." : "I take 4 fire damage.");
-      await press(page, word);
+      await (await storyWord(page, word)).click();
       const dialog = page.getByRole("dialog");
       await expect(page.getByRole("button", { name: go })).toBeInViewport({ ratio: 1 });
       expect((await dialog.locator(".roll-now").boundingBox())!.height).toBeLessThan(230);

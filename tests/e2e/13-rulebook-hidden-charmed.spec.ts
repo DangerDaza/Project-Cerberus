@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { DiceRoll, PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { composer, finished, json, openStory } from "./helpers.ts";
+import { composer, finished, json, openStory, storyWord } from "./helpers.ts";
 
 // Charm Person and Invisibility played by the app (docs/rulebook.md R101): cast with no fight on, each is kept on its
 // target. Whoever is charmed is refused an attack on the caster, and the app's own turn for them strikes at nobody
@@ -56,7 +56,7 @@ async function played(page: Page, request: APIRequestContext, at: At, press: (at
 
   // No fight is on. The Cast screen says what the app keeps of Charm Person, and what it holds the target to.
   await composer(page).fill("I cast Charm Person at Sarah.");
-  await press(page.getByRole("button", { name: "Cast", exact: true }));
+  await press(await storyWord(page, "Cast"));
   await expect(cast(page).locator("[data-cast-now]")).toHaveText("Sam Calloway: Charm Person, at Sarah");
   const keeps = cast(page).locator("[data-cast-keeps]");
   await expect(keeps).toContainText("On a failed saving throw: The target is Charmed for an hour, until whoever did it or someone on their side damages them.");

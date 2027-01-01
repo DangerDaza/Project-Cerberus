@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { PlayState } from "../../src/shared/types.ts";
 import type { StoryUsage } from "../../src/shared/usage.ts";
-import { chosen, closeOver, composer, finished, json, openStory } from "./helpers.ts";
+import { chosen, closeOver, composer, finished, json, openStory, storyWord } from "./helpers.ts";
 
 // Features, Belongings, Experience and a fight about to begin are done on
 // screens of their own, filled in by the app from what it already keeps. No AI
@@ -132,7 +132,7 @@ test.describe("on a phone", () => {
     test(`${word}: scrolls to its end and stays there, everything big enough for a finger`, async ({ page, request }, info) => {
       await fullStory(page, request);
       await composer(page).fill(line);
-      await press(page, word);
+      await (await storyWord(page, word)).click();
       const dialog = page.getByRole("dialog");
       const reach = async () => {
         if (go) await expect(page.getByRole("button", { name: go, exact: true })).toBeInViewport({ ratio: 1 });

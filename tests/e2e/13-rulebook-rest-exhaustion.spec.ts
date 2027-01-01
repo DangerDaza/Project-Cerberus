@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { DiceRoll, PlayState, WorldDetail } from "../../src/shared/types.ts";
 import { addHours } from "../../src/shared/time.ts";
-import { choose, ensureConnected, finished, json, newStreet } from "./helpers.ts";
+import { choose, ensureConnected, finished, json, newStreet, storyWord } from "./helpers.ts";
 
 // A rest takes a level of Exhaustion off by itself (docs/rulebook.md R125). Sarah has an Exhaustion 3 card and Sam an
 // Exhaustion card. The Rest screen says what a Long Rest will do to each, the rest changes the cards, Undo gives the
@@ -64,7 +64,7 @@ async function home(page: Page, request: APIRequestContext, cards: { sam?: strin
 
 /** The Rest screen opened on that rest. */
 async function open(page: Page, kind: "Short Rest" | "Long Rest", press: (at: ReturnType<Page["locator"]>) => Promise<void> = (x) => x.click()): Promise<void> {
-  await press(page.getByRole("button", { name: "Rest", exact: true }));
+  await press(await storyWord(page, "Rest"));
   await expect(form(page)).toBeVisible();
   await choose(form(page), "Which rest", kind);
 }

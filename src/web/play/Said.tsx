@@ -1,5 +1,5 @@
-// What a screen reader is told as a reply is written (Settings, Comfort; off
-// until switched on).
+// What a screen reader is told as a reply is written (always, whatever
+// Settings, Comfort says).
 //
 // A reply arrives a few words at a time. Read out as it arrives it comes in
 // broken pieces, so nothing here follows the words. One line, out of sight
@@ -17,7 +17,7 @@ export function Said({
   live,
   names,
 }: {
-  say: Exclude<Say, "nothing">;
+  say: Say;
   messages: readonly StoryMessage[];
   live: LiveInfo | null;
   /** The names a reply's paragraphs are split by, so "Name says:" is said as the page shows it. */

@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { choose, finished, json, makeFrom, makerPage, openStory, openPerson } from "./helpers.ts";
+import { choose, finished, json, makeFrom, makerPage, openPerson, openStory, storyWord } from "./helpers.ts";
 
 // The rule book: classes at levels 6 to 20. A tick on an attack that deals a
 // damage type of the player's choosing, an Evoker's Overchannel on the Cast
@@ -250,7 +250,7 @@ test.describe("on a small touch screen", () => {
         return { short, over, wide: document.documentElement.scrollWidth - side };
       });
 
-    await page.getByRole("button", { name: "Attack", exact: true }).click();
+    await (await storyWord(page, "Attack")).click();
     const extras = page.getByRole("form", { name: "Attack" }).locator("[data-attack-extras]");
     await expect(extras).toContainText("deals 2d8 more Cold, Fire, Lightning or Thunder damage.");
     await expect(extras.locator('[data-attack-extra-kind="primal-strike"] option')).toHaveText(["Cold", "Fire", "Lightning", "Thunder"]);
@@ -263,7 +263,7 @@ test.describe("on a small touch screen", () => {
     await become(request, worldId, id("Sam Calloway"), "wizard", 14, { casting }, { subclass: true });
     await page.reload();
     await finished(page);
-    await page.getByRole("button", { name: "Cast", exact: true }).click();
+    await (await storyWord(page, "Cast")).click();
     const form = page.getByRole("form", { name: "Cast" });
     await choose(form, "Which spell", "Fireball");
     const tick = form.locator("label.check").filter({ has: page.locator("[data-cast-overchannel]") });
