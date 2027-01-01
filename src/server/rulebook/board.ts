@@ -24,7 +24,7 @@ import { isIn, walkedGround, zonesOf, type Zone } from "../../shared/rulebook-zo
 import { costOf, coverOf, feetApart, freeNear, keyOf, reachOf, sameSquare, squaresApart, terrainAt, type Ground, type Other, type Square, type Stand, type Step } from "../../shared/rulebook-map.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
 import { slowedBy, tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
-import { feetLeft, stepFeet, type Cost, type Spends } from "../../shared/rulebook-turn.ts";
+import { feetLeft, hurriesOf, hurryCosts, stepFeet, type Cost, type Spends } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
@@ -206,7 +206,7 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
   const theirs = classStateOf(sheetOf(world, personId));
   const quick = levelIn(theirs, "rogue") >= 2 || levelIn(theirs, "monk") >= 2;
   const can = !!left && !cannot && !turn?.holder && actsNow(world, storyId, personId);
-  const hurry: Cost[] = !left || !can ? [] : [...(quick && left.bonus ? (["bonus"] as const) : []), ...(left.actions > 0 ? (["action"] as const) : left.haste ? (["haste"] as const) : [])];
+  const hurry: Cost[] = !left || !can ? [] : hurriesOf(left, quick);
   // spells/spell-descriptions/expeditious-retreat: "until the spell ends, you can take that action again as a Bonus
   // Action." That action is the Dash action alone: slipping away stays what it was.
   const sprint = can && left?.bonus === true && !hurry.includes("bonus") && lastingSprint(lasting, personId);
@@ -325,11 +325,8 @@ export function walkWay(world: WorldDb, storyId: number, personId: number, way: 
   if (!board || !v || !fight || !me) throw new UserError("They are on no map.", 409);
   if (way.path.length === 0) return true;
   const runs = way.feet > v.feet;
-  const costs: Cost[] = [];
-  const quick = [...v.hurry];
-  if (how.slips) costs.push(...quick.splice(0, 1));
-  if (runs) costs.push(...(v.sprint ? (["bonus"] as const) : quick.splice(0, 1)));
-  if (costs.length < (how.slips ? 1 : 0) + (runs ? 1 : 0)) throw new UserError(`${me.name} has nothing left this turn to ${how.slips ? "take the Disengage action" : "take the Dash action"} with.`, 409);
+  const costs = hurryCosts(v.hurry, { dash: runs, slips: how.slips === true }, v.sprint === true);
+  if (!costs) throw new UserError(`${me.name} has nothing left this turn to ${how.slips ? "take the Disengage action" : "take the Dash action"} with.`, 409);
   /** What each step of it costs. Whoever is stopped on the way has spent the feet as far as they got. */
   let each = costOf(walkedGround(board.ground, v.areas), v.walker, v.others, way.path) ?? way.path.map(() => way.feet / way.path.length);
   const held = holding(lastingNow(world, storyId), personId).flatMap((h) => standOf(board, h.personId) ?? []);

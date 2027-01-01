@@ -39,7 +39,7 @@ const APP_PARTS: Record<"top" | Place | "end", { name: string; about: string }[]
       name: "What Cerberus adds for this reply",
       about: "What is remembered for this moment, the hour and the place, what people here know and carry, and what is going on in the world. It is put together anew for every reply.",
     },
-    { name: "What the people here must and cannot do for now", about: "The conditions of each person in the scene. Your panels below are read in one place with them, and a person's own condition wins." },
+    { name: "What the people here must and cannot do for now", about: "The tags of each person in the scene, and by the rule book their conditions. Your panels below are read in one place with them, and a person's own wins." },
   ],
   people: [{ name: "Fights, spells and what happens next", about: "In a world played by the rule book, what the dice have decided. In any world, what happens in this reply when something has been set to happen." }],
   last: [],

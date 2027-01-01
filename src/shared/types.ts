@@ -34,7 +34,6 @@ export interface ConnectionInput {
 }
 
 export type Effort = "default" | "low" | "medium" | "high" | "xhigh" | "max";
-export type ReplyLength = "short" | "medium" | "long";
 
 /**
  * How much of a story the narrator rereads word for word. Scenes older than
@@ -48,7 +47,11 @@ export interface NarratorJob {
   /** Empty means "use the connection's default model". */
   model: string;
   effort: Effort;
-  replyLength: ReplyLength;
+  /** The range of words a reply is asked for (replylength.ts). */
+  minWords: number;
+  maxWords: number;
+  /** Whether an opening that only hands the player's words back is cut (narrator/echo.ts). */
+  cutEchoes: boolean;
   fullScenes: FullScenes;
 }
 
@@ -506,7 +509,7 @@ export interface DiceRoll {
   rolled: number;
   bonus: number;
   total: number;
-  /** Whose held spell this line ended for them, by a spell of somebody else's (docs/rulebook.md R171). */
+  /** Whose held spell this line ended for them: by a spell of somebody else's (docs/rulebook.md R171), in a rest it did not outlast, or as its time ran out in a fight (R204). */
   stops?: number[];
   /** The damage of this line is a spell area's, dealt with no saving throw: whose area it is, and what it is of (docs/rulebook.md R200). */
   harms?: { by: number; source: string };
@@ -883,6 +886,8 @@ export interface QuestsView {
 
 /** What the narrator was sent for one reply, in a form a person can read. */
 export interface PromptView {
+  /** What the app cut from the beginning of this reply. Known only while the request is in the prompt log. */
+  cut?: string[];
   connectionName: string;
   model: string;
   system: { label: string; text: string; cached: boolean }[];

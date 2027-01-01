@@ -251,6 +251,24 @@ export function WorldRulebook({ world }: { world: WorldDetail }) {
                 <label className="check">
                   <input
                     type="checkbox"
+                    checked={!view.setting.foesPlain}
+                    disabled={busy}
+                    data-foes-think
+                    onChange={(e) => change(() => api.setWorldRulebook(world.id, { foesPlain: !e.target.checked }))}
+                  />
+                  <span>
+                    Enemies think about their turns
+                    <span className="field-hint" style={{ display: "block" }}>
+                      On, as it starts: each fights after its own nature. A beast holds on to its prey, a mage picks a target, and bandits run
+                      when they are losing. Off: they attack whoever struck them last, and never run.
+                    </span>
+                  </span>
+                </label>
+              )}
+              {full && (
+                <label className="check">
+                  <input
+                    type="checkbox"
                     checked={!view.setting.shotsFree}
                     disabled={busy}
                     data-close-shots

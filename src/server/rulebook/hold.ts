@@ -14,6 +14,7 @@ import { META_WORDS } from "../../shared/rulebook-metamagic.ts";
 import { planCheck, type RollLean } from "../../shared/rulebook-play.ts";
 import { isMark } from "../../shared/rulebook-held.ts";
 import { shownIn } from "../../shared/rulebook-lasting.ts";
+import { heldFor, roundsHeld, timeIsUp } from "../../shared/rulebook-minute.ts";
 import { SMITE } from "../../shared/rulebook-strikes.ts";
 import { castingOf, concentrationDc, heldSpells, type CastingState, type Held, type HeldSpell, type SpellEvent } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -21,7 +22,8 @@ import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { bookDice, countedConditions, sheetOf } from "./light.ts";
 import { dieOf } from "./dice.ts";
 import { checkFor, evenOut } from "./throw.ts";
-import { d4sNow } from "./stance.ts";
+import { d4sNow, linesNow } from "./stance.ts";
+import { spellNamed } from "./library.ts";
 import { ownPoint } from "../../shared/rulebook-subplay.ts";
 import { sheetIn } from "./shape.ts";
 
@@ -100,6 +102,23 @@ export function spellEvents(world: WorldDb, storyId: number): SpellEvent[] {
 /** Every spell held with Concentration now, with whom it is on and what was chosen with it (src/shared/rulebook-held.ts). */
 export function heldNow(world: WorldDb, storyId: number, events = spellEvents(world, storyId)): HeldSpell[] {
   return heldSpells(events, isMark);
+}
+
+/**
+ * Whose held spell has run its time as a fight hands over the turn with this event, the newest of all and not yet in
+ * the story (docs/rulebook.md R204).
+ */
+export function timesUp(world: WorldDb, storyId: number, fight: NonNullable<DiceRoll["fight"]>): { personId: number; who: string; spell: string; words: string }[] {
+  const held = heldSpells(spellEvents(world, storyId));
+  if (held.length === 0) return [];
+  const { by, turn } = roundsHeld([...linesNow(world, storyId), { fight }]);
+  return held.flatMap((h) => {
+    const entry = spellNamed(h.spell);
+    const length = entry ? heldFor(entry, h.slot, h.extended) : null;
+    const rounds = by.get(h.by);
+    if (!length || rounds === undefined || !timeIsUp(rounds, length.rounds, turn.includes(h.by))) return [];
+    return [{ personId: h.by, who: world.getPerson(h.by)?.name ?? "", spell: h.spell, words: length.words }];
+  });
 }
 
 /** A lean with the Advantage Extended Spell gives on keeping the spell it was used on. */

@@ -11,6 +11,8 @@
 //   stand-in-fails      cannot be reached
 //   stand-in-tools      calls for a roll with the tool it was handed, not with a line
 //   stand-in-runs-on    writes on past its own request for a roll
+//   stand-in-echoes     opens by asking the player's own words back
+//   stand-in-rambles    writes on and on, far past any length
 //
 // It can also stand in for the note-taker. It has no understanding, so it
 // follows a script anyone can predict: every sentence the player wrote becomes
@@ -78,6 +80,8 @@ export const STANDIN_MODELS = [
   "stand-in-fails",
   "stand-in-tools",
   "stand-in-runs-on",
+  "stand-in-echoes",
+  "stand-in-rambles",
   "stand-in-bad-notes",
   "stand-in-unreadable-notes",
   "stand-in-one-bad-note",
@@ -757,6 +761,7 @@ export function standinTalk(req: AiRequest): string {
  * NAME" or "distract NAME" is the Help action against that enemy, "help NAME"
  * for one of the player's side is a hand lent with a task, "hide" is the Hide
  * action (behind three-quarters cover when it comes with "behind the cart"),
+ * "look for" is the Search action for whoever is hidden,
  * "guard" guards, "dash" is the Dash action,
  * "I send" has a companion move, and "grab", "shove down", "break free" and
  * "let go" do that with NAME.
@@ -765,7 +770,7 @@ export function standinTalk(req: AiRequest): string {
 export function standinTell(req: AiRequest): string {
   const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
   const part = (head: string): string => new RegExp(`# ${head}[^\\n]*\\n([\\s\\S]*?)(?=\\n\\n# |$)`).exec(text)?.[1] ?? "";
-  const people = (block: string): string[] => [...block.matchAll(/^(?!Within reach of:|Attacks:|Spells:|Carries:)([^:\n]+?)(?: \(the player's character\))?: /gm)].map((m) => m[1] ?? "");
+  const people = (block: string): string[] => [...block.matchAll(/^(?!Out of sight:|Within reach of:|Attacks:|Spells:|Carries:)([^:\n]+?)(?: \(the player's character\))?: /gm)].map((m) => m[1] ?? "");
   const own = /^([^:\n]+?) \(the player's character\): /m.exec(text)?.[1] ?? "";
   const line = part("The player tells you").trim();
   const said = line.toLowerCase();
@@ -789,6 +794,7 @@ export function standinTell(req: AiRequest): string {
   else if (said.includes("scare") && named) answer.does = [{ do: "leaves", who: named }];
   else if (said.includes("strike") && named) answer.does = [{ do: "attack", who: turn, target: named, with: new RegExp(`^${turn}[^\\n]*\\nAttacks: ([^,.\\n]+)`, "m").exec(text)?.[1] ?? "" }];
   else if (hides) answer.does = [{ do: "hide", who: turn }];
+  else if (said.includes("look for")) answer.does = [{ do: "search", who: turn }];
   else if (/help|distract/.test(said) && foe) answer.does = [{ do: "help", who: turn, target: foe }];
   // A hand lent to a friend with something that is no attack: the action, and nothing the app does about it.
   else if (said.includes("help") && named) answer.uses = "action";
@@ -971,6 +977,12 @@ export class StandinConnector implements Connector {
         full = full.replace(whole, "").trimEnd();
       }
       if (line && req.model === "stand-in-runs-on") full += "\n\nAnd it goes perfectly, with nobody the wiser.";
+      if (req.model === "stand-in-echoes") {
+        const { speaker } = findSpeaker(req);
+        const said = /([^.!?"\n]+)[.!?"]*\s*$/.exec(req.prompt.messages.flatMap((m) => m.parts).filter((p) => p.label === "Player").at(-1)?.text ?? "")?.[1]?.trim();
+        if (said) full = `[${speaker || "Someone"}] "${said}? I had not thought of that."\n\n${full}`;
+      }
+      if (req.model === "stand-in-rambles") full += `\n\n${"The rain goes on, and so does this sentence. ".repeat(400)}`;
       if (req.model === "stand-in-cut-off") full = full.slice(0, Math.floor(full.length / 2));
 
       const words = full.split(/(?<=\s)/);

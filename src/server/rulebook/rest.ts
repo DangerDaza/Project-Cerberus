@@ -7,11 +7,12 @@
 // the story's lines, so Undo takes a rest back whole. So are the hours it put on
 // the story's clock (src/server/db/trackdb.ts), and what broke it if anything did.
 
-import { applyEvent, eventLine, standingOf, vitalsOf, type BookEvent } from "../../shared/rulebook-full.ts";
+import { applyEvent, eventLine, vitalsOf, type BookEvent } from "../../shared/rulebook-full.ts";
 import { TOOLS, abilityModifier, bookCondition, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import { BETWEEN_LONG, BREAKS, REST_NAME, restHours, restedWords, type BrokenRest, easedBy, easedSays, diceOrder, exhaustionName, restHead, spendHitDice, type RestKind, type RestResult, type RestRoll, type RestView } from "../../shared/rulebook-rest.ts";
-import { castingOf, heldSpells, lastsWith } from "../../shared/rulebook-spells.ts";
-import { extendedDuration } from "../../shared/rulebook-metamagic.ts";
+import { castingOf, heldSpells } from "../../shared/rulebook-spells.ts";
+import { MINUTE_ROUNDS } from "../../shared/rulebook-lasting.ts";
+import { heldFor } from "../../shared/rulebook-minute.ts";
 import { sleepless } from "../../shared/rulebook-played.ts";
 import { addHours, hoursBetween, minuteOfDay } from "../../shared/time.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -19,10 +20,10 @@ import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { bookPartSpells, playViewSpells } from "./cast.ts";
 import { fightNow } from "./fight.ts";
-import { bookEvents, hitDiceLeftIn, requireFull, sceneIds } from "./full.ts";
+import { bookEvents, hitDiceLeftIn, requireFull, sceneIds, standingNow } from "./full.ts";
 import { spellEvents } from "./hold.ts";
 import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
-import { restBrings, useEvents, usesNow } from "./used.ts";
+import { hpRaised, restBrings, useEvents, usesNow, vitalsNow } from "./used.ts";
 import { packFor } from "./goods.ts";
 import { spellNamed } from "./library.ts";
 import { recoveredNow } from "./uses.ts";
@@ -125,8 +126,6 @@ function brokenNow(world: WorldDb, storyId: number, people: readonly number[], f
   return gone === null || gone <= 1 + broken.hours ? broken : undefined;
 }
 
-const LENGTHS: Record<string, number> = { minute: 1, hour: 60, day: 1440 };
-
 /** Everyone in the scene whose held spell has run its time once this many minutes more have gone by, with the spell. */
 function runOut(world: WorldDb, storyId: number, minutes: number, from: string): Map<number, string> {
   const out = new Map<number, string>();
@@ -134,16 +133,15 @@ function runOut(world: WorldDb, storyId: number, minutes: number, from: string):
   for (const held of heldSpells(spellEvents(world, storyId))) {
     const entry = spellNamed(held.spell);
     if (!entry || !here.includes(held.by)) continue;
-    const plain = lastsWith(entry, held.slot);
-    const m = /(\d+) (minute|hour|day)s?\b/i.exec(held.extended ? (extendedDuration(plain) ?? plain) : plain);
-    if (!m) continue;
+    const length = heldFor(entry, held.slot, held.extended);
+    if (!length) continue;
     const cast = world.listMessages(storyId).findLast((x) => {
       const c = x.kind === "dice" && x.data?.includes('"cast"') ? parseJson<DiceRoll>(x.data)?.cast : undefined;
       return c?.personId === held.by && c.spell === held.spell && c.how !== "again";
     });
     const row = cast ? world.rawScene(cast.scene_id) : undefined;
     const gone = cast && row ? (hoursBetween(world.track.clockAt(storyId, cast.scene_id, row, cast.id), from) ?? 0) : 0;
-    if (Math.max(0, gone) * 60 + minutes >= Number(m[1]) * LENGTHS[m[2]!.toLowerCase()]!) out.set(held.by, held.spell);
+    if (Math.max(0, gone) * 60 + minutes >= length.rounds / MINUTE_ROUNDS) out.set(held.by, held.spell);
   }
   return out;
 }
@@ -182,8 +180,9 @@ export function restView(world: WorldDb, storyId: number): RestView[] {
     const person = world.getPerson(personId);
     if (!person) continue;
     const sheet = sheetOf(world, personId);
-    const vitals = vitalsOf(sheet);
-    const standing = standingOf(events, personId, vitals.hpMax);
+    // Their Hit Point maximum as it is now: what a spell added to it counts (Aid).
+    const vitals = { ...vitalsOf(sheet), hpMax: vitalsNow(world, storyId, personId).hpMax };
+    const standing = standingNow(world, storyId, personId, events);
     const hd = vitals.hitDice;
     const pool = hd && hitDiceLeftIn(world, storyId, personId, hd);
     const tired = tiredCard(world, storyId, personId);
@@ -335,8 +334,11 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
     if (!inScene.includes(personId)) throw new UserError(`${person.name} is not in the scene.`);
     const sheet = sheetOf(world, personId);
     const vitals = vitalsOf(sheet);
-    const max = vitals.hpMax;
-    const before = standingOf(events, personId, max);
+    // A Short Rest's Hit Point Dice fill up to the maximum as it is now. A Long Rest is as long as Aid lasts (8
+    // hours): the spell is over with it, so the rest fills them to their own maximum and they keep no more than that.
+    const now = vitalsNow(world, storyId, personId).hpMax;
+    const max = kind === "long" ? now - hpRaised(world, storyId, personId) : now;
+    const before = standingNow(world, storyId, personId, events);
     const why = cannotRest(person.name, before);
     if (why) throw new UserError(why, 409);
     const hd = vitals.hitDice;

@@ -30,13 +30,13 @@ import {
   type AttackRoll,
   type DamageRolled,
 } from "../../shared/rulebook-attack.ts";
-import { applyEvent, damageAgainst, eventLine, standingOf, vitalsOf, type BookEvent, type DamageType, type Stood, type Standing } from "../../shared/rulebook-full.ts";
+import { applyEvent, damageAgainst, eventLine, vitalsOf, type BookEvent, type DamageType, type Stood, type Standing } from "../../shared/rulebook-full.ts";
 import type { Apart } from "../../shared/rulebook-tell.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { RollLean, Sheet } from "../../shared/rulebook-play.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
-import { bookEvents, fateOf, hitDiceLeftIn, requireFull, sceneIds } from "./full.ts";
+import { bookEvents, fateOf, hitDiceLeftIn, requireFull, sceneIds, standingNow } from "./full.ts";
 import { endureOf } from "./full.ts";
 import { giftDamage, giftDone, giftIdle, giftReady } from "./gift.ts";
 import { beginRoll, diceSoFar, dieOf, noTape, withMend, writeRoll } from "./dice.ts";
@@ -98,7 +98,7 @@ const id = (v: unknown): number => (typeof v === "number" && Number.isInteger(v)
 export function pressedBy(world: WorldDb, storyId: number, stance: Stance, personId: number): boolean {
   const events = bookEvents(world, storyId);
   return [...(stance.near.get(personId) ?? [])].some((id) => {
-    if (standingOf(events, id, vitalsNow(world, storyId, id).hpMax).state !== "up") return false;
+    if (standingNow(world, storyId, id, events).state !== "up") return false;
     // playing-the-game/combat/ranged-attacks: "an enemy who can see you and doesn't have the Incapacitated condition".
     if (countedConditions(world, storyId, id).some((c) => /^blinded$/i.test(c.name.trim()) || ATTACK_EFFECTS[bookCondition(c.name)?.key ?? ""]?.noAction)) return false;
     // Nor one who is above or below them, farther than 5 feet (docs/rulebook.md R159).
@@ -199,7 +199,7 @@ export function mapAim(world: WorldDb, storyId: number, by: number, target: { id
   const to = board && standOf(board, target.id);
   if (!board || !from || !to) return null;
   const events = bookEvents(world, storyId);
-  const bodies = board.stands.filter((s) => standingOf(events, s.personId, vitalsNow(world, storyId, s.personId).hpMax).state !== "dead");
+  const bodies = board.stands.filter((s) => standingNow(world, storyId, s.personId, events).state !== "dead");
   return aimAt(board.ground, from, to, attack, how, bodies, { target: target.name }, gapOf(lastingNow(world, storyId), by, target.id));
 }
 
@@ -244,7 +244,7 @@ function chainOf(world: WorldDb, storyId: number, link: NonNullable<Sheet["famil
   const theirs = sheetIn(world, storyId, holder.id);
   const state = classStateOf(theirs);
   if (!hasChain(state)) return null;
-  const up = standingOf(bookEvents(world, storyId), holder.id, vitalsOf(theirs).hpMax).state === "up";
+  const up = standingNow(world, storyId, holder.id).state === "up";
   const stuck = countedConditions(world, storyId, holder.id).find((c) => ATTACK_EFFECTS[bookCondition(c.name)?.key ?? ""]?.noAction);
   const cannot = !up ? `${holder.name} is down, and gives no attack up for a familiar.` : stuck ? `${holder.name} cannot act, so they give no attack up for a familiar.` : "";
   return { holder: { id: holder.id, name: holder.name }, has: hasInvestment(state), invested: isInvested(state, link), attacks: Math.max(1, ...attacksOf(theirs).map((a) => attacksWith(theirs, a))), cannot };
@@ -293,8 +293,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // A raging Barbarian takes half of Bludgeoning, Piercing and Slashing damage.
   const targetVitals = vitalsNow(world, storyId, target.id);
   const max = targetVitals.hpMax;
-  const before = standingOf(events, target.id, max);
-  const own = standingOf(events, attacker.id, vitalsOf(sheet).hpMax);
+  const before = standingNow(world, storyId, target.id, events);
+  const own = standingNow(world, storyId, attacker.id, events);
   if (own.state === "dead") throw new UserError(`${attacker.name} is dead, and attacks nobody.`, 409);
   if (before.state === "dead") throw new UserError(`${target.name} is dead already.`, 409);
   // What is left of their turn before this attack, when a fight is on and they are in it.
@@ -938,7 +938,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   let drankSays = "";
   if (thrown.hit && strike.drink && hitPointDice && dicePool && counted.includes(LIFEDRINKER) && counted.includes(LIFEDRINKER_HEAL)) {
     const ownMax = vitalsNow(world, storyId, attacker.id).hpMax;
-    const own = standingOf(bookEvents(world, storyId), attacker.id, ownMax);
+    const own = standingNow(world, storyId, attacker.id);
     if (own.hp >= ownMax) made.because.push(`Lifedrinker: ${attacker.name} is at their Hit Point maximum, and no Hit Point Die is spent.`);
     else {
       const con = abilityModifier(sheetOf(world, attacker.id).scores.con);
@@ -1120,7 +1120,7 @@ function sweep(world: WorldDb, storyId: number, sceneId: number, by: { id: numbe
   };
   if (!second || second.id === firstId || second.id === by.id || !sceneIds(world, storyId).includes(second.id)) return start(`${by.name}'s swing goes wide, and nobody else is caught by it.`);
   const v = vitalsNow(world, storyId, second.id);
-  const before = standingOf(bookEvents(world, storyId), second.id, v.hpMax);
+  const before = standingNow(world, storyId, second.id);
   if (before.state === "dead" || !(sure || total >= v.ac)) return start(`${by.name}'s swing carries on toward ${second.name}, and does not touch them.`);
   const dice = Array.from({ length: x.dice!.count }, () => dieOf(by.id, x.dice!.sides));
   // It is a damage roll of its own: someone enfeebled takes their d8 off it as well.

@@ -144,6 +144,13 @@ export function isOn(world: WorldDb, storyId: number, personId: number, id: stri
 }
 
 /**
+ * How much higher somebody's Hit Point maximum is now from what lasts on them (Aid; "hp-max",
+ * src/shared/rulebook-lasting.ts). `vitalsNow` has it in its `hpMax` already. Whoever works out a standing hands it to
+ * `standingOf` as well, since they began the story without it (`standingIn` in full.ts does).
+ */
+export const hpRaised = (world: WorldDb, storyId: number, personId: number): number => Math.max(0, lastingAmount(lastingNow(world, storyId), personId, "hp-max"));
+
+/**
  * Someone's defences as they stand now: the sheet's, and what a feature that
  * is switched on adds. A raging Barbarian has "Resistance to Bludgeoning,
  * Piercing, and Slashing damage" (classes/barbarian/barbarian-class-features/level-1-rage);
@@ -194,7 +201,11 @@ export function vitalsNow(world: WorldDb, storyId: number, personId: number, eve
   // spells/spell-descriptions/fly: "a Fly Speed of 60 feet". They go by whichever takes them farther, on the ground or off it.
   const speed = held ? 0 : withWings(given, personId, walks, lastingAmount(given, personId, "speed") - tired);
   const weak = own.vulnerable.filter((kind) => !vitals.vulnerable.includes(kind));
-  return added.length > 0 || weak.length > 0 || speed !== vitals.speed || ac !== vitals.ac ? { ...vitals, ac, speed: Math.max(0, speed), resist: [...vitals.resist, ...added], vulnerable: [...vitals.vulnerable, ...weak] } : vitals;
+  // spells/spell-descriptions/aid: "Each target's Hit Point maximum and current Hit Points increase by 5 for the duration."
+  const hpMax = vitals.hpMax + Math.max(0, lastingAmount(given, personId, "hp-max"));
+  return added.length > 0 || weak.length > 0 || speed !== vitals.speed || ac !== vitals.ac || hpMax !== vitals.hpMax
+    ? { ...vitals, hpMax, ac, speed: Math.max(0, speed), resist: [...vitals.resist, ...added], vulnerable: [...vitals.vulnerable, ...weak] }
+    : vitals;
 }
 
 /** What a rest brings back of someone's class features, in words for the player's screen. */

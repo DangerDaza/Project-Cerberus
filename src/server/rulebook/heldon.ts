@@ -27,9 +27,9 @@ export function easeNow(world: WorldDb, storyId: number, target: { id: number },
   return { taken: taken - eased, eased, die: d, because: [`Resistance: 1d4 off damage that is ${kind}, a ${d}.`] };
 }
 
-/** The spellcasting ability modifier of whoever holds a Heroism on someone: the highest, when more than one does. */
-export function heartenAmount(world: WorldDb, storyId: number, personId: number): number {
-  const by = heartenedBy(heldNow(world, storyId), personId);
+/** The spellcasting ability modifier of whoever holds a Heroism on someone: the highest, when more than one does. `but`: whose ends now. */
+export function heartenAmount(world: WorldDb, storyId: number, personId: number, but: readonly number[] = []): number {
+  const by = heartenedBy(heldNow(world, storyId), personId).filter((id) => !but.includes(id));
   return Math.max(0, ...by.map((id) => {
     const sheet = sheetOf(world, id);
     const ability = abilityFor(sheet, "Heroism");
@@ -42,8 +42,8 @@ export function heartenAmount(world: WorldDb, storyId: number, personId: number)
  * modifier at the start of each of its turns". Asked as a fight hands someone the turn; what it answers goes on the
  * line that hands it over. Temporary Hit Points are never added together: the higher number stays.
  */
-export function heartenAtTurn(world: WorldDb, storyId: number, personId: number, standing: Standing, max: number): { book: BookEvent; stood: Stood } | null {
-  const amount = heartenAmount(world, storyId, personId);
+export function heartenAtTurn(world: WorldDb, storyId: number, personId: number, standing: Standing, max: number, but: readonly number[] = []): { book: BookEvent; stood: Stood } | null {
+  const amount = heartenAmount(world, storyId, personId, but);
   if (amount <= 0 || standing.state === "dead" || standing.temp >= amount) return null;
   const book: BookEvent = { type: "temp", personId, who: world.getPerson(personId)?.name ?? "", amount };
   return { book, stood: { before: standing, after: applyEvent(standing, book), max } };

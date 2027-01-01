@@ -8,12 +8,11 @@
 // condition or if your Speed is 0."
 
 import { conditionsFor } from "../../shared/rulebook-attack.ts";
-import { standingOf } from "../../shared/rulebook-full.ts";
 import { pinned } from "../../shared/rulebook-lasting.ts";
 import { incapacitated } from "../../shared/rulebook-play.ts";
 import { DODGE_WORDS, type Stance } from "../../shared/rulebook-tell.ts";
 import type { WorldDb } from "../db/worlddb.ts";
-import { bookEvents } from "./full.ts";
+import { bookEvents, standingNow } from "./full.ts";
 import { countedConditions } from "./light.ts";
 import { cannotSee } from "./sight.ts";
 import { lastingNow, stanceNow } from "./stance.ts";
@@ -26,7 +25,7 @@ import { vitalsNow } from "./used.ts";
 export function dodgeLost(world: WorldDb, storyId: number, person: { id: number; name: string }): string {
   const vitals = vitalsNow(world, storyId, person.id);
   // Whoever is at 0 Hit Points is Unconscious, and so Incapacitated.
-  const names = conditionsFor(countedConditions(world, storyId, person.id).map((c) => c.name), standingOf(bookEvents(world, storyId), person.id, vitals.hpMax));
+  const names = conditionsFor(countedConditions(world, storyId, person.id).map((c) => c.name), standingNow(world, storyId, person.id));
   if (incapacitated(names)) return DODGE_WORDS.helpless(person.name);
   if (vitals.speed === 0 || pinned(lastingNow(world, storyId), person.id)) return DODGE_WORDS.still(person.name);
   return "";

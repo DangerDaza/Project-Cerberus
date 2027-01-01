@@ -10,11 +10,10 @@ import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
 import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
-import { standingOf, vitalsOf } from "../../shared/rulebook-full.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
 import { ownMenders } from "../../shared/rulebook-subplay.ts";
-import { bookEvents, sceneIds } from "./full.ts";
-import { countedConditions, sheetOf } from "./light.ts";
+import { bookEvents, sceneIds, standingNow } from "./full.ts";
+import { countedConditions } from "./light.ts";
 import { linesNow, turnLeftNow } from "./stance.ts";
 import { usesNow } from "./used.ts";
 
@@ -54,9 +53,8 @@ export function mendersNow(world: WorldDb, storyId: number, personId: number, at
     const ways = theirs ? ownMenders(theirs.cls, { left: leftOf(theirs.resources, theirs.state), on: theirs.state.on }, by === personId).filter((w) => (w.spoils === true) === (at.spoils === true)) : [];
     const counter = theirs && !at.spoils ? counterCharm({ key: "bard", level: levelIn(theirs.cls, "bard") }) : null;
     if (ways.length === 0 && !counter) continue;
-    const { hpMax } = vitalsOf(sheetOf(world, by));
     const stuck = countedConditions(world, storyId, by).some((c) => ATTACK_EFFECTS[bookCondition(c.name)?.key ?? ""]?.noAction);
-    const able = standingOf(bookEvents(world, storyId), by, hpMax).state === "up" && !stuck && (turnLeftNow(world, storyId, by, at.passed ? 1 : 0)?.left.reaction ?? true);
+    const able = standingNow(world, storyId, by).state === "up" && !stuck && (turnLeftNow(world, storyId, by, at.passed ? 1 : 0)?.left.reaction ?? true);
     const from = world.getPerson(by)?.name ?? "";
     for (const w of counter ? [...ways, counter] : ways) if (!w.reaction || able) out.push(by === personId ? w : { ...w, by, from });
   }

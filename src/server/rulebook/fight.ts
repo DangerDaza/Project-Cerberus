@@ -66,7 +66,8 @@ import { actsTwice, classStateOf } from "../../shared/rulebook-classes.ts";
 import { castingOf, effectDice, pickSlot } from "../../shared/rulebook-spells.ts";
 // cast.ts reads this file as well. Neither calls the other while it is being loaded.
 import { castSpell, castingView } from "./cast.ts";
-import { spellEvents } from "./hold.ts";
+import { spellEvents, timesUp } from "./hold.ts";
+import { timeUpLine } from "../../shared/rulebook-minute.ts";
 import { heartenAtTurn } from "./heldon.ts";
 import { spellNamed, spellText } from "./library.ts";
 // callfight.ts reads this file as well. Neither calls the other while it is being loaded.
@@ -80,6 +81,7 @@ import { READY, readied, type OwnDone } from "../../shared/rulebook-subplay.ts";
 import { addToRoll } from "./full.ts";
 import { d20For } from "./throw.ts";
 import { usesNow, vitalsNow } from "./used.ts";
+import { searchOut, searchView } from "./search.ts";
 import { sheetIn } from "./shape.ts";
 import { wieldable } from "./wield.ts";
 import { NO_GROUND, beginsOn, boardNow, groundAsked, groundBefore, joinsAt, mapView, runsNearer, setGround, spotFor, stepUp, walkOf, walkWay } from "./board.ts";
@@ -207,21 +209,23 @@ function calledBy(world: WorldDb, storyId: number, holder: Fighter, but: readonl
 /**
  * Put one thing a fight did into the story. When it hands the turn to someone
  * who is dying, their Death Saving Throw is rolled with it, as the book has
- * it at the start of their turn, and the one line carries both.
+ * it at the start of their turn, and the one line carries both. So it does
+ * when a spell somebody holds has run its time as that turn begins.
  */
 function write(world: WorldDb, storyId: number, sceneId: number, fight: FightEvent, turnTo: number | null, owns: OwnDone[] = [], board?: OnMap): DiceRoll {
   let book: ReturnType<typeof rollDeathSave> | undefined;
   let stood: Stood | undefined;
   // A Heroism held on them gives its Temporary Hit Points as their turn begins (heldon.ts).
   let gain: ReturnType<typeof heartenAtTurn> = null;
+  const over = turnTo === null ? [] : timesUp(world, storyId, fight);
   if (turnTo !== null) {
     const { standing, max } = standingIn(world, storyId, turnTo);
     if (standing.state === "dying") {
       book = rollDeathSave(world, storyId, { id: turnTo, name: world.getPerson(turnTo)?.name ?? "" });
       stood = { before: standing, after: applyEvent(standing, book), max };
-    } else gain = heartenAtTurn(world, storyId, turnTo, standing, max);
+    } else gain = heartenAtTurn(world, storyId, turnTo, standing, max, over.map((x) => x.personId));
   }
-  const text = `${fightLine(fight)}${book && stood ? ` ${eventLine(book, stood)}` : gain ? ` ${eventLine(gain.book, gain.stood)}` : ""}`;
+  const text = `${fightLine(fight)}${book && stood ? ` ${eventLine(book, stood)}` : gain ? ` ${eventLine(gain.book, gain.stood)}` : ""}${over.map((x) => ` ${timeUpLine(x.who, x.spell, x.words)}`).join("")}`;
   const roll: DiceRoll = {
     label: "",
     sides: book ? 20 : 0,
@@ -232,6 +236,7 @@ function write(world: WorldDb, storyId: number, sceneId: number, fight: FightEve
     ...(book && stood ? { book, stood } : gain ? gain : {}),
     ...(owns.length > 0 ? { own: owns } : {}),
     ...(board ? { board } : {}),
+    ...(over.length > 0 ? { stops: over.map((x) => x.personId) } : {}),
   };
   writeRoll(world, { storyId, sceneId, text, data: roll });
   // What lasts on whoever the turn was handed to does what it does as a turn begins (breakfree.ts).
@@ -453,7 +458,10 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
   const low = others.some((f) => !high(f.personId));
   const picked = (id: number): boolean => free(id) && (!low || !high(id)) && (!close || near.has(id)) && (!open || !guarded(id)) && (!safe || !fells(id));
   // Whoever they can get at now comes before whoever they would have to run to.
-  const foe = (id: number): boolean => picked(id) && (!onMap || gets(id) || !state.fighters.some((f) => f.side !== me.side && picked(f.personId) && gets(f.personId)));
+  const atHand = (id: number): boolean => picked(id) && (!onMap || gets(id) || !state.fighters.some((f) => f.side !== me.side && picked(f.personId) && gets(f.personId)));
+  // Whoever is hidden is passed over while somebody in sight can be got at (docs/rulebook.md R202, R210).
+  const unseen = stanceNow(world, storyId).hidden;
+  const foe = (id: number): boolean => atHand(id) && (!unseen.has(id) || !state.fighters.some((f) => f.side !== me.side && !unseen.has(f.personId) && atHand(f.personId)));
   const reaches = (a: Attack, at: number): boolean => (onMap ? spot(at, a) : ((!far && !barred) || a.reach === "ranged") && touches(a, at));
   const spares = (): string => {
     const one = state.fighters.find((f) => f.side !== me.side && up(f.personId) && dear.includes(f.personId));
@@ -468,15 +476,16 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
   // Somebody who follows a suggestion to leave is out of the fight once they are away.
   if (told && up(me.personId) && awayNow(world, storyId, me.personId)) return fightDo(world, storyId, { do: "leave", personId: me.personId }, opts) as void;
   const serves = !told && up(me.personId) && familiarLinks(world).has(me.personId);
-  // Somebody on the player's side decides for themselves what is best (think.ts, docs/rulebook.md R179). Whoever is
-  // ruled does what they are told to, and an enemy goes by the plain rules below.
-  const thinks = me.side === "with" && ordered === undefined;
+  // Whoever takes their own turn decides for themselves what is best (think.ts, docs/rulebook.md R179), an enemy as far
+  // as its nature goes (R210). Whoever is ruled does what they are told to, and goes by the plain rules below.
+  const ours = me.side === "with";
+  const thinks = ordered === undefined && (ours || getSetting(world).foesPlain !== true);
   const from = world.listMessages(storyId).length;
   const did = told ? "" : serves ? familiarGuards(me.name) : up(me.personId) ? (thinks ? decides() : act()) : `${me.name} cannot act this turn.`;
   // Somebody who left a lost fight has handed the turn on as they went.
   if (thinks && fightNow(world, storyId)?.fighters.every((f) => f.personId !== me.personId) !== false) {
     const lines = world.listMessages(storyId).slice(from);
-    if (lines[0]) markTell(world, storyId, lines[0].id, lines.length);
+    if (ours && lines[0]) markTell(world, storyId, lines[0].id, lines.length);
     return;
   }
   // Whoever broke free with their action has their feet still, and gets out with them.
@@ -486,7 +495,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
   // passed, and asked to play it again the app carries on with what the turn has left.
   if (note !== WAITS) passTurn(world, storyId, sceneId, really, note, serves ? [{ personId: me.personId, who: me.name }] : []);
   // Everything somebody did of themselves comes off in one press of "Take it back", and the turn is the player's to make.
-  const done = thinks ? world.listMessages(storyId).slice(from) : [];
+  const done = thinks && ours ? world.listMessages(storyId).slice(from) : [];
   if (done[0]) markTell(world, storyId, done[0].id, done.length);
 
   /** The blows of whoever acts in their turn, with what the turn has left to tell it with. */
@@ -568,6 +577,15 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
     const told = toldTo(id);
     const target = pickTarget(state, id, foe, struckBy, told);
     if (!target) return spares() || `${me!.name} has nobody left standing to attack.`;
+    // With nobody in sight left to go for, they look for whoever is hidden.
+    if (unseen.has(target.personId) && searchView(world, storyId, id)) {
+      try {
+        searchOut(world, storyId, { personId: id }, opts);
+        return "";
+      } catch (err) {
+        if (!(err instanceof UserError)) throw err;
+      }
+    }
     const sheet = sheetIn(world, storyId, id);
     // What they cannot use as they stand (a bow with a Shield on, or with nothing left to shoot) is passed over (wield.ts).
     const theirs = attacksOf(sheet).filter((a) => reaches(a, target.personId));
@@ -892,8 +910,8 @@ export function linesToTakeBack(world: WorldDb, storyId: number): number {
     const reacted = roll?.cast?.personId ?? roll?.use?.personId;
     const back = (roll?.attack && state?.fighters.find((f) => f.personId === roll.attack!.personId)?.side === "with") || (reacted !== undefined && state?.fighters.find((f) => f.personId === reacted)?.side === "with");
     // A command an enemy followed is the app's doing, not the player's, and so are what a turn's beginning did and
-    // the way out of a spell's area that the app's own fighter took (area.ts).
-    if (roll?.fight?.type !== "start" && i > within && !roll?.began && (roll?.talk || (roll?.tell && !roll.tell.obeys && !roll.tell.out && !roll.tell.into && !(roll.tell.moved?.path && turn?.side !== "with")) || back || turn?.side === "with")) last = i;
+    // the way out of a spell's area that the app's own fighter took (area.ts), and what an enemy thought of in its turn.
+    if (roll?.fight?.type !== "start" && i > within && !roll?.began && (roll?.talk || (roll?.tell && !roll.tell.obeys && !roll.tell.out && !roll.tell.into && !(turn?.side !== "with" && (roll.tell.moved ? roll.tell.moved.path : roll.tell.you === ""))) || back || turn?.side === "with")) last = i;
     // A walk of several stretches is one doing from its first line: a later stretch of it ends it no sooner. A turn somebody took of themselves is one doing too.
     if (i > within || roll?.tell) within = Math.max(within, i + (marks.get(m.id) ?? 1) - 1);
     if (roll?.fight) state = applyFight(state, roll.fight);

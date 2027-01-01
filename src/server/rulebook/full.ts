@@ -40,7 +40,7 @@ import { heldNow, holdCheck } from "./hold.ts";
 import { easeNow } from "./heldon.ts";
 import { bookDice, bookPart, calledLinks, companionLinks, countedConditions, familiarLinks, getSetting, playView, rollCheck, sheetOf } from "./light.ts";
 import { familiarGone } from "../../shared/rulebook-familiar.ts";
-import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
+import { hpRaised, isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
 import { d20For } from "./throw.ts";
 import { classStateOf } from "../../shared/rulebook-classes.ts";
 import { diceShape, ownCheck, ownPoint, type OwnDone } from "../../shared/rulebook-subplay.ts";
@@ -179,9 +179,14 @@ export function sceneIds(world: WorldDb, storyId: number): number[] {
 
 /** How one person stands in a story. */
 export function standingIn(world: WorldDb, storyId: number, personId: number, events = bookEvents(world, storyId)): { standing: Standing; max: number } {
-  const max = vitalsOf(sheetOf(world, personId)).hpMax;
-  return { standing: standingOf(events, personId, max), max };
+  // What a spell added to their Hit Point maximum counts (Aid): they began the story without it.
+  const raised = hpRaised(world, storyId, personId);
+  const max = vitalsOf(sheetOf(world, personId)).hpMax + raised;
+  return { standing: standingOf(events, personId, max, raised), max };
 }
+
+/** How somebody stands now, with a Hit Point maximum a spell raised counted. Every line that asks goes through here. */
+export const standingNow = (world: WorldDb, storyId: number, personId: number, events: readonly BookEvent[] = bookEvents(world, storyId)): Standing => standingIn(world, storyId, personId, events as BookEvent[]).standing;
 
 /** How everyone in the scene stands, the player's own character first. */
 export function standingView(world: WorldDb, storyId: number): StandingView[] {
@@ -344,7 +349,7 @@ export function hurtNow(world: WorldDb, storyId: number, personId: number, amoun
   if (!person || !(amount >= 1 && amount <= DAMAGE_HIGH)) return null;
   const vitals = vitalsNow(world, storyId, person.id);
   const max = vitals.hpMax;
-  const before = standingOf(bookEvents(world, storyId), person.id, max);
+  const before = standingNow(world, storyId, person.id);
   if (before.state === "dead") return null;
   const book = damageTo(world, storyId, person, vitals, amount, kind, more);
   const after = applyEvent(before, book);
@@ -395,7 +400,7 @@ export function changeHitPoints(
   // A raging Barbarian takes half of Bludgeoning, Piercing and Slashing damage.
   const vitals = vitalsNow(world, storyId, person.id);
   const max = vitals.hpMax;
-  const before = standingOf(bookEvents(world, storyId), person.id, max);
+  const before = standingNow(world, storyId, person.id);
   const who = person.name;
   const amount = count(r.amount);
   const fate = fateOf(world, storyId, person.id);

@@ -9,6 +9,7 @@ import type { AiOptions } from "../shared/aioptions.ts";
 import type { PresetInput } from "../shared/presets.ts";
 import type { DoorInfo, LoginResult, RemoteStatus } from "../shared/remote.ts";
 import type { StoryLook } from "../shared/storylook.ts";
+import type { LoggedRequest, LogView } from "../shared/promptlog.ts";
 import type { ThinkingState } from "../shared/thinking.ts";
 import type { ServicesView, WindowChoices } from "../shared/services.ts";
 import type { BackupsInfo, KeyLockInfo } from "../shared/backups.ts";
@@ -405,6 +406,10 @@ export const api = {
   removeScenePicture: (worldId: string, storyId: number, messageId: number) => call<PlayState>("DELETE", `${storyPath(worldId, storyId)}/messages/${messageId}/picture`),
   prompt: (worldId: string, storyId: number, messageId: number, versionId: number) =>
     call<PromptView>("GET", `${storyPath(worldId, storyId)}/messages/${messageId}/versions/${versionId}/prompt`),
+  promptLog: () => call<LogView>("GET", "/api/prompt-log"),
+  loggedRequest: (id: string) => call<LoggedRequest>("GET", `/api/prompt-log/${id}`),
+  setPromptLog: (on: boolean) => call<LogView>("PUT", "/api/prompt-log", { on }),
+  clearPromptLog: () => call<LogView>("DELETE", "/api/prompt-log"),
   /** What the narrator thought before one version of a reply. Empty when none was kept. */
   thinking: (worldId: string, storyId: number, messageId: number, versionId: number) =>
     call<{ text: string }>("GET", `${storyPath(worldId, storyId)}/messages/${messageId}/versions/${versionId}/thinking`),
@@ -442,7 +447,7 @@ export const api = {
   rulebookEntry: (id: string) => call<RuleEntryView>("GET", `/api/rulebook/entry?id=${encodeURIComponent(id)}`),
   rulebookSection: async (id: string) => (await ownSection(id)) ?? call<RuleSectionView>("GET", `/api/rulebook/section?id=${encodeURIComponent(id)}`),
   worldRulebook: (worldId: string) => call<RulebookWorldView>("GET", `${worldPath(worldId)}/rulebook`),
-  setWorldRulebook: (worldId: string, change: Partial<Omit<RulebookSetting, "shotsFree"> & { shotsFree: boolean }>) => call<RulebookWorldView>("PUT", `${worldPath(worldId)}/rulebook`, change),
+  setWorldRulebook: (worldId: string, change: Partial<Omit<RulebookSetting, "shotsFree" | "foesPlain"> & { shotsFree: boolean; foesPlain: boolean }>) => call<RulebookWorldView>("PUT", `${worldPath(worldId)}/rulebook`, change),
   setSheet: (worldId: string, personId: number, sheet: Sheet, remade = false) =>
     call<RulebookWorldView>("PUT", `${worldPath(worldId)}/people/${personId}/sheet`, remade ? { ...sheet, remade } : sheet),
   clearSheet: (worldId: string, personId: number) => call<RulebookWorldView>("DELETE", `${worldPath(worldId)}/people/${personId}/sheet`),

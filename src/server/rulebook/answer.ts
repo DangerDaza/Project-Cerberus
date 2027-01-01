@@ -15,7 +15,6 @@
 
 import { ANSWER_IDS, withDie, type Drawn, type AnswerChoice, type AnswerId, type AnswerOffer, type HitAnswer } from "../../shared/rulebook-answers.ts";
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
-import { standingOf, vitalsOf } from "../../shared/rulebook-full.ts";
 import { OWN, ownAnswerUses } from "../../shared/rulebook-subplay.ts";
 import { classStateOf, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { abilityModifier, bookCondition } from "../../shared/rulebook-play.ts";
@@ -32,7 +31,7 @@ import { blowOn } from "./blow.ts";
 import { castCountered, castSpell, castingView } from "./cast.ts";
 import { withDice } from "./dice.ts";
 import { fightNow } from "./fight.ts";
-import { bookEvents, requireFull } from "./full.ts";
+import { bookEvents, requireFull, standingNow } from "./full.ts";
 import { spellNamed } from "./library.ts";
 import { countedConditions, familiarLinks, sheetOf } from "./light.ts";
 import { feetNow } from "./react.ts";
@@ -318,7 +317,7 @@ export function playViewAnswer(world: WorldDb, storyId: number): RulebookPlay | 
 const isAnswer = (v: unknown): v is AnswerId => (ANSWER_IDS as readonly unknown[]).includes(v) || (typeof v === "string" && v.startsWith(OWN));
 
 /** Whether someone is on their feet. */
-const usable = (world: WorldDb, storyId: number, personId: number): boolean => standingOf(bookEvents(world, storyId), personId, vitalsOf(sheetOf(world, personId)).hpMax).state === "up";
+const usable = (world: WorldDb, storyId: number, personId: number): boolean => standingNow(world, storyId, personId).state === "up";
 
 /**
  * Answer what waits. A Reaction that comes after it is one line more. One that

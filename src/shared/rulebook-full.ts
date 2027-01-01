@@ -475,7 +475,11 @@ export type BookEvent =
       /** What dealt it, where the app did so by itself and no attack or spell stands in the same line: a spell's name. */
       from?: string;
     }
-  | { type: "heal"; personId: number; who: string; amount: number; max: number }
+  /**
+   * With `raised`, it is no healing: a spell raised their Hit Point maximum by that much and their Hit Points with
+   * it (Aid), and `max` is the maximum as it raised it. The line says so in place of "is healed".
+   */
+  | { type: "heal"; personId: number; who: string; amount: number; max: number; raised?: number }
   | { type: "temp"; personId: number; who: string; amount: number }
   | { type: "set"; personId: number; who: string; hp: number; max: number }
   | {
@@ -640,6 +644,9 @@ export function applyEvent(s: Standing, e: BookEvent): Standing {
   if (s.state === "dead") return s;
   switch (e.type) {
     case "damage": {
+      // The line's maximum is theirs as it stood then. Where a spell had raised it and has ended since, they kept no
+      // more Hit Points than that (Aid: the increase is "for the duration"), and the damage comes off what was left.
+      if (e.max >= 1 && s.hp > e.max) s = { ...s, hp: e.max };
       // "If you have Temporary Hit Points and take damage, those points are lost first."
       const fromTemp = Math.min(s.temp, e.taken);
       const left = e.taken - fromTemp;
@@ -710,9 +717,13 @@ export function applyEvent(s: Standing, e: BookEvent): Standing {
   }
 }
 
-/** How someone stands now: everything that happened to them in the story, in order, from uninjured. */
-export function standingOf(events: readonly BookEvent[], personId: number, max: number): Standing {
-  let s = freshStanding(max);
+/**
+ * How someone stands now: everything that happened to them in the story, in order, from uninjured. `raised` is how
+ * much of `max` something that lasts on them gave (Aid): they began the story without it, and the line that gave it
+ * carries the Hit Points that came with it.
+ */
+export function standingOf(events: readonly BookEvent[], personId: number, max: number, raised = 0): Standing {
+  let s = freshStanding(max - raised);
   let touched = false;
   for (const e of events) {
     if (e.personId !== personId) continue;
@@ -835,8 +846,11 @@ export function eventLine(e: BookEvent, stood: Stood): string {
       }
       return `${head} ${e.who} is now ${now}.`;
     }
-    case "heal":
-      return before.hp > 0 && before.state === "up" ? `${e.who} is healed. ${e.who} is now ${now}.` : `${e.who} is healed and comes round. ${e.who} is now ${now}.`;
+    case "heal": {
+      const up = before.hp > 0 && before.state === "up";
+      if (e.raised) return `${e.who} ${up ? "" : "comes round and "}is hardier for hours to come, and can take more harm before they fall. ${e.who} is now ${now}.`;
+      return up ? `${e.who} is healed. ${e.who} is now ${now}.` : `${e.who} is healed and comes round. ${e.who} is now ${now}.`;
+    }
     case "temp":
       return e.amount > 0 ? `${e.who} is shielded against the next harm that comes (it is not healing). ${e.who} is ${now}.` : `What shielded ${e.who} against harm is gone. ${e.who} is ${now}.`;
     case "set":
@@ -874,7 +888,7 @@ export function eventNumbers(e: BookEvent, stood: Stood): string {
   const saves = after.state === "dying" ? `Death Saving Throws: ${after.successes} succeeded, ${after.failures} failed` : "";
   let did = "";
   if (e.type === "damage") did = `${e.taken === e.amount ? `${e.taken} damage` : `${e.amount} dealt, ${e.taken} taken`}${!endures(stood.before, e) ? "" : e.page ? `. Gift of the Protectors: 1 Hit Point instead of 0, and the page's magic is spent until ${e.page.who} finishes a Long Rest` : ". Relentless Endurance: 1 Hit Point instead of 0, and it is spent until a Long Rest"}`;
-  else if (e.type === "heal") did = `${e.amount} healed`;
+  else if (e.type === "heal") did = e.raised ? `Hit Points and their maximum ${e.raised} higher` : `${e.amount} healed`;
   else if (e.type === "temp") did = `${e.amount} Temporary Hit Points`;
   return [did, left, saves].filter(Boolean).join(". ");
 }
