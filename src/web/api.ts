@@ -5,6 +5,7 @@ import type { Bond, BondType, PastView, WebView } from "../shared/links.ts";
 import type { OwnGround } from "../shared/rulebook-own-ground.ts";
 import type { DayLineInput, DaysIdeas, DaysView, HourView } from "../shared/days.ts";
 import type { WaysView } from "../shared/fresh.ts";
+import type { SibylJob } from "../shared/sibyl.ts";
 import type { SeedAnswer, SeedKeep, SeedKept } from "../shared/seeds.ts";
 import type { AiOptions } from "../shared/aioptions.ts";
 import type { PresetInput } from "../shared/presets.ts";
@@ -320,6 +321,7 @@ export const api = {
   setDay: (worldId: string, id: number, input: { lines?: DayLineInput[]; paused?: boolean }) => call<DaysView>("PUT", `${worldPath(worldId)}/days/${id}`, input),
   writeDays: (worldId: string, people: number[]) => call<DaysIdeas>("POST", `${worldPath(worldId)}/days/write`, { people }),
   hour: (worldId: string, storyId: number) => call<HourView>("GET", `${storyPath(worldId, storyId)}/hour`),
+  setSibyl: (job: SibylJob) => call<AppState>("PUT", "/api/sibyl", job),
   setSeeds: (on: boolean) => call<AppState>("PUT", "/api/seeds", { on }),
   suggestSeeds: (worldId: string, line: string, starts: string) => call<SeedAnswer>("POST", `/api/worlds/${worldId}/seeds`, { line, starts }),
   keepSeeds: (worldId: string, keep: SeedKeep) => call<{ kept: SeedKept; world: WorldDetail }>("POST", `/api/worlds/${worldId}/seeds/keep`, keep),

@@ -1,5 +1,6 @@
 // Settings: which AIs Cerberus can reach, and which one does each job.
 
+import { SibylJobForm } from "../sibyl/SibylJobForm.tsx";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type {
   ConnectionInfo,
@@ -34,7 +35,7 @@ import { CoreSection } from "./Core.tsx";
 import { ExtensionsSection } from "./Extensions.tsx";
 import { UpdateSection } from "./Update.tsx";
 import { PicturesSection } from "./Pictures.tsx";
-import { EFFORTS } from "./efforts.ts";
+import { EFFORTS, FULL_SCENES } from "../../shared/choices.ts";
 import { ThinkingForm } from "./Thinking.tsx";
 import { VoicesSection } from "./Voices.tsx";
 import { groupsFor, partIn } from "./settingsOrder.ts";
@@ -71,12 +72,6 @@ function usePartInAddress(base: string): string | null {
   }, [base]);
   return part;
 }
-
-const FULL_SCENES: [FullScenes, string][] = [
-  ["previous", "This scene and the one before it"],
-  ["current", "Only the scene being played"],
-  ["all", "Every scene, however long the story gets"],
-];
 
 export function Settings() {
   const { app, setApp, refreshApp } = useApp();
@@ -400,6 +395,13 @@ export function Settings() {
                 />
                 <span>Offer material to start from on a world's pages</span>
               </label>
+            </section>
+          </Part>
+
+          <Part id="sibyl">
+            <section className="section" id="settings-sibyl" data-settings="sibyl">
+              <h3>Sibyl</h3>
+              <SibylJobForm key={app.connections.length} />
             </section>
           </Part>
 

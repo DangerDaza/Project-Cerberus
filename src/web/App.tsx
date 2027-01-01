@@ -29,7 +29,7 @@ import { WIPE_COVER_MS, WIPE_REVEAL_MS, wipeSlab } from "./wipe.ts";
 // ---- which screen -------------------------------------------------------------
 
 /** The pages of a world. */
-export const WORLD_SECTIONS = ["stories", "people", "places", "web", "things", "revenge", "days", "happened", "plots", "talk", "material", "rulebook", "lore", "start", "about", "memory"] as const;
+export const WORLD_SECTIONS = ["stories", "people", "places", "web", "things", "revenge", "days", "happened", "plots", "talk", "material", "rulebook", "lore", "sibyl", "start", "about", "memory"] as const;
 export type WorldSection = (typeof WORLD_SECTIONS)[number];
 
 /** Everything a story has besides its words. */
@@ -246,6 +246,8 @@ export interface IndexWord {
   /** The word saves a file instead of going somewhere. */
   download?: boolean;
   title?: string;
+  /** What a plain press does instead of going there. The address still works: in a new tab, or come to from elsewhere. */
+  onPick?: () => void;
 }
 
 /**
@@ -331,7 +333,18 @@ export function Frame({
           {words.map((group, i) => (
             <div key={i} className="frame-words">
               {group.map((w) => (
-                <a key={w.to} href={w.to} aria-current={w.current ? "page" : undefined} download={w.download} title={w.title}>
+                <a
+                  key={w.to}
+                  href={w.to}
+                  aria-current={w.current ? "page" : undefined}
+                  download={w.download}
+                  title={w.title}
+                  onClick={(e) => {
+                    if (!w.onPick || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+                    e.preventDefault();
+                    w.onPick();
+                  }}
+                >
                   {w.word}
                   {w.note && <small>{w.note}</small>}
                 </a>

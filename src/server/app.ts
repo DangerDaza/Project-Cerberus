@@ -74,6 +74,7 @@ import type { ChangesPage } from "../shared/world.ts";
 import { KEY_AGAIN, sameService } from "./errors.ts";
 import { Play, UserError } from "./play.ts";
 import { loreRoutes } from "./lore/routes.ts";
+import { sibylRoutes } from "./sibyl/routes.ts";
 import { chatRoutes } from "./chatimport.ts";
 import { introRoutes, listIntros } from "./intros.ts";
 import { INTRO_LIMITS } from "../shared/stintro.ts";
@@ -552,6 +553,7 @@ export function createApp(deps: AppDeps): Hono {
     evil: appDb.getHead("evil"),
     chaos: appDb.getHead("chaos"),
     pretend: appDb.getPretend(),
+    sibyl: appDb.getSibyl(),
     pretendIsNarrator: play.second.sameAsNarrator(),
     ideas: getSuggest(appDb),
     truth: getTruth(appDb),
@@ -953,7 +955,7 @@ export function createApp(deps: AppDeps): Hono {
       const row = appDb.getConnection(tracker.connectionId) ?? null;
       return { row, model: row ? resolveModel(row, typed || (row.id === notes.row?.id ? notes.model : "")) : "", effort: tracker.effort };
     }
-    const own = id === "noteTaker" ? appDb.getNoteTaker() : id === "pretend" ? appDb.getPretend() : appDb.getHead(id);
+    const own = id === "noteTaker" ? appDb.getNoteTaker() : id === "pretend" ? appDb.getPretend() : id === "sibyl" ? appDb.getSibyl() : appDb.getHead(id);
     const connectionId = own.connectionId ?? narrator.connectionId;
     const row = connectionId === null ? null : (appDb.getConnection(connectionId) ?? null);
     const same = connectionId === narrator.connectionId;
@@ -1076,6 +1078,15 @@ export function createApp(deps: AppDeps): Hono {
       effort: oneOf(b, "effort", EFFORTS, "low"),
     };
     appDb.setNoteTaker(job);
+    return c.json(state());
+  });
+
+  /** Which AI Sibyl is. She has no switch: nothing asks her anything but the player. */
+  hono.put("/api/sibyl", async (c) => {
+    const b = await body(c);
+    const connectionId = b.connectionId === null || b.connectionId === undefined ? null : int(b, "connectionId");
+    if (connectionId !== null && !appDb.getConnection(connectionId)) throw new UserError("That connection doesn't exist.", 404);
+    appDb.setSibyl({ connectionId, model: str(b, "model", 200).trim(), effort: oneOf(b, "effort", EFFORTS, "medium") });
     return c.json(state());
   });
 
@@ -2526,6 +2537,8 @@ export function createApp(deps: AppDeps): Hono {
 
   // The world's lorebooks have their addresses in a file of their own.
   loreRoutes(hono, { world, id, otherWorld: (worldId) => worlds.get(worldId), lore: play.lore });
+  // Sibyl: the helper that suggests changes to a world, and the one place they are kept.
+  sibylRoutes(hono, { world, sibyl: play.sibyl });
   chatRoutes(hono, { world, id, notes: play.notes, fullWorld });
   introRoutes(hono, { world, id, fullWorld });
   // Voices: reading a story aloud. Everything about them is in src/server/voice.
