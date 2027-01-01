@@ -13,6 +13,7 @@ import { martialArtsEnded, type Worn } from "./rulebook-armor.ts";
 import { weaponOf } from "./rulebook-mastery.ts";
 import { classKeyOf } from "./rulebook-classes.ts";
 import { twoHands } from "./rulebook-hits.ts";
+import { tiedUp } from "./rulebook-clings.ts";
 import type { Attack } from "./rulebook-attack.ts";
 import type { Given } from "./rulebook-lasting.ts";
 import type { ReadyOn } from "./rulebook-ready.ts";
@@ -95,6 +96,9 @@ const freeHands = (worn: Worn | undefined, on: readonly Given[], personId: numbe
 
 /** Why somebody has no hand for a weapon while they hold somebody, or nothing. A blow with the body needs none. */
 export function handsWhy(sheet: Pick<Sheet, "worn">, on: readonly Given[], personId: number, attack: Pick<Attack, "name" | "damage">, how: "melee" | "ranged"): string {
+  // What clings to somebody, or has closed around them, can make no such attack meanwhile (docs/rulebook.md R222).
+  const tied = tiedUp(on, personId, attack.name);
+  if (tied) return tied;
   const held = holding(on, personId).filter((g) => g.source === GRAPPLE);
   const weapon = weaponOf(attack);
   if (held.length === 0 || !weapon) return "";
@@ -134,13 +138,16 @@ export interface RiderDone {
   escape?: number;
   /** "and it has the Restrained condition until the grapple ends". */
   restrained?: true;
+  /** The attack of its own that it cannot aim at them meanwhile: "can't be targeted by the crocodile's Tail" (docs/rulebook.md R222). */
+  bars?: string;
   /** How many it can hold so at once: "from one of two claws". */
   most?: number;
 }
 
 const HOLDS = /(?:If the target is an? (\w+) or smaller creature, it|(?:And the|The) target) has the (?:Grappled condition \(escape DC (\d+)\)(, and it has the Restrained condition until the grapple ends)?(?: from (one of|both|all)\b[^.]*?(two|four|eight)?[^.]*)?|Prone condition)\./;
 const NUMBERS: Readonly<Record<string, number>> = { two: 2, four: 4, eight: 8 };
-/** The same said in a sentence of its own, the Crocodile's: "While Grappled, the target has the Restrained condition and can't be targeted by the crocodile's Tail." What follows the "and" stays words. */
+/** The same said in a sentence of its own, the Crocodile's: "While Grappled, the target has the Restrained condition and can't be targeted by the crocodile's Tail." What follows the "and" is an attack it cannot aim at them, and anything else stays words. */
+const BARS = /^can[\u2019']t be targeted by the [\w ]+?[\u2019']s (\w+)$/;
 const HELD_FAST = /^(While Grappled|Until the grapple ends), the target has the Restrained condition(?: and (can[\u2019']t [^.]+))?\./;
 
 /** Reads one of the two from an attack's rider, and what of the rider is left to the player. Nothing when it says neither plainly. */
@@ -153,11 +160,12 @@ export function riderDone(rider: string): { does: RiderDone; left: string; words
   const grip = m[2] !== undefined;
   const after = rider.slice(m.index + m[0].length).trim();
   const fast = grip ? HELD_FAST.exec(after) : null;
-  const rest = fast ? `${fast[2] ? `${fast[1]}, the target ${fast[2]}.` : ""}${after.slice(fast[0].length)}` : after;
+  const bars = fast?.[2] ? BARS.exec(fast[2])?.[1] : undefined;
+  const rest = fast ? `${fast[2] && !bars ? `${fast[1]}, the target ${fast[2]}.` : ""}${after.slice(fast[0].length)}` : after;
   const count = NUMBERS[/\b(two|four|eight)\b/.exec(m[0].split(" from ")[1] ?? "")?.[1] ?? ""];
   return {
-    does: { what: grip ? "grappled" : "prone", ...(size ? { size } : {}), ...(grip ? { escape: Number(m[2]) } : {}), ...(m[3] || fast ? { restrained: true as const } : {}), ...(m[4] ? { most: m[4] === "one of" ? (count ?? 1) : 1 } : {}) },
+    does: { what: grip ? "grappled" : "prone", ...(size ? { size } : {}), ...(grip ? { escape: Number(m[2]) } : {}), ...(m[3] || fast ? { restrained: true as const } : {}), ...(bars ? { bars } : {}), ...(m[4] ? { most: m[4] === "one of" ? (count ?? 1) : 1 } : {}) },
     left: `${rider.slice(0, m.index)} ${rest}`.replace(/\s+/g, " ").trim(),
-    words: `${m[0]}${fast ? ` ${fast[1]}, the target has the Restrained condition.` : ""}`,
+    words: `${m[0]}${fast ? (bars ? ` ${fast[0]}` : ` ${fast[1]}, the target has the Restrained condition.`) : ""}`,
   };
 }

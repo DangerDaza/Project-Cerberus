@@ -16,6 +16,7 @@ import { DAMAGE_TYPES, enduredBy, vitalsOf, type BookEvent, type DamageType, typ
 import { inAura } from "./wards.ts";
 import { SPEED_ZERO, lastingAmount, lastingBase, lastingLeast, lastingResists, rolledIn, type Given } from "../../shared/rulebook-lasting.ts";
 import { outside } from "../../shared/rulebook-wards.ts";
+import { clingsTo } from "../../shared/rulebook-clings.ts";
 import { SHIELD_BONUS, armorNamed, trainingOf } from "../../shared/rulebook-armor.ts";
 import { SPARED } from "../../shared/rulebook-hits.ts";
 import { hitsOf } from "./hits.ts";
@@ -196,7 +197,8 @@ export function vitalsNow(world: WorldDb, storyId: number, personId: number, eve
   // character-origins/character-species/species-descriptions/goliath, Large Form: "your Speed increases by 10 feet".
   // "Your Speed is 0 and can't increase": Grappled, Restrained, and whoever cannot move at all.
   const counted = countedConditions(world, storyId, personId);
-  const held = outside(given, personId) || counted.some((c) => SPEED_ZERO.has(bookCondition(c.name)?.key ?? "") && !(ungripped && bookCondition(c.name)?.key === "grappled"));
+  // "Its Speed becomes 0, it can't benefit from any bonus to its Speed, and it moves with the target." (a Darkmantle; docs/rulebook.md R222)
+  const held = outside(given, personId) || clingsTo(given, personId)?.ties === "only" || counted.some((c) => SPEED_ZERO.has(bookCondition(c.name)?.key ?? "") && !(ungripped && bookCondition(c.name)?.key === "grappled"));
   // rules-glossary/rules-definitions/exhaustion-condition: "Your Speed is reduced by a number of feet equal to 5
   // times your Exhaustion level." Never below 0 (the line that answers).
   const tired = tiredFeet(counted.map((c) => c.name));

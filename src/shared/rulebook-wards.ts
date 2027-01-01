@@ -64,7 +64,7 @@ export function meleeOn(l: LastingLine, personId: number): number[] {
 export const wardSpent = (l: LastingLine, personId: number): boolean => blows(l).some((b) => b.book?.type === "damage" && b.book.personId === personId && b.book.ward === true && b.stood?.after.state === "up" && (b.book.taken ?? 0) - (b.stood.before.temp ?? 0) >= (b.stood.before.hp ?? 0));
 
 /** What a line leaves one of these spells owing: the damage its caster takes as well, or whoever struck by hand and has not had the answer yet. */
-export const owesFor = (g: Given, l: LastingLine): number[] => (g.what === "bonded" ? takenIn(l, g.personId) : g.what === "flames" || g.what === "hallowed" || g.what === "barbed" ? meleeOn(l, g.personId) : g.what === "oiled" && firedOn(l, g.personId) ? [OIL_BURNS] : []);
+export const owesFor = (g: Given, l: LastingLine): number[] => (g.what === "bonded" ? takenIn(l, g.personId) : g.shares ? takenIn(l, g.by) : g.what === "flames" || g.what === "hallowed" || g.what === "barbed" ? meleeOn(l, g.personId) : g.what === "oiled" && firedOn(l, g.personId) ? [OIL_BURNS] : []);
 
 /** The bond between two is over for each of them when either is in a new one: "It also ends if the spell is cast again on either of the connected creatures." */
 export const bondShared = (a: Given, b: Given): boolean => a.what === "bonded" && b.what === "bonded" && [a.by, a.personId].some((x) => x === b.by || x === b.personId);

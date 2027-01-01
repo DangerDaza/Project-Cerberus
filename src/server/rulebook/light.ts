@@ -59,6 +59,7 @@ import {
   type RulebookWorldView,
   type Sheet,
   type SkillId,
+  EXHAUSTION_MAX,
 } from "../../shared/rulebook-play.ts";
 import type { Ability } from "../../shared/rulebook.ts";
 import { readAttacks } from "../../shared/rulebook-attack.ts";
@@ -91,6 +92,8 @@ import { ownSpells } from "./ownspells.ts";
 import { ownGrounds } from "./grounds.ts";
 import { ownSubclasses } from "./subclasses.ts";
 import { lastingConditions, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { chokedLevels } from "../../shared/rulebook-clings.ts";
+import { exhaustionName } from "../../shared/rulebook-rest.ts";
 import type { SpellEntry } from "../../shared/rulebook.ts";
 import { d4sNow, lastingNow } from "./stance.ts";
 import { heldNow } from "./hold.ts";
@@ -663,9 +666,13 @@ export function allConditions(world: WorldDb, storyId: number, personId: number)
   const clock = world.currentScene(storyId)?.storyTime ?? "";
   const cards = listConditions(world.rules.open, { personId }).filter((c) => countsAt(c, storyId, clock) && !(apart && c.origin !== "player" && c.storyId !== null && c.storyId !== storyId));
   // What a line of the fight left on them until a turn comes round. A card that says the same already says it.
-  const lines = getSetting(world).mode === "full" ? lastingConditions(lastingNow(world, storyId), personId) : [];
+  const lasting = getSetting(world).mode === "full" ? lastingNow(world, storyId) : [];
+  const lines = lastingConditions(lasting, personId);
   const more = lines.filter((key) => !cards.some((c) => bookCondition(c.name)?.key === key)).map((key) => ({ name: `${key[0]!.toUpperCase()}${key.slice(1)}` }));
-  return [...cards, ...more];
+  // The levels of Exhaustion a fight's lines have on them for want of breath come on top of a card's: "This condition is
+  // cumulative" (docs/rulebook.md R222).
+  const breathless = Math.min(EXHAUSTION_MAX, chokedLevels(lasting, personId));
+  return [...cards, ...more, ...(breathless > 0 ? [{ name: exhaustionName(breathless) }] : [])];
 }
 
 /**

@@ -110,8 +110,11 @@ const PUSH_FEET = 10;
 /** Whose doing a line is. */
 const byOf = (line: BoardLine): number | undefined => line.attack?.personId ?? line.cast?.personId ?? line.use?.personId;
 
-/** Where a line leaves those it shoves or draws near. Empty when it moves nobody, or the fight is on no map. */
-export function shovedBy(board: Board | null, line: BoardLine): Stand[] {
+/**
+ * Where a line leaves those it shoves or draws near, and what clings to one of them, by `clingers`, which goes along
+ * (docs/rulebook.md R222). Empty when it moves nobody, or the fight is on no map.
+ */
+export function shovedBy(board: Board | null, line: BoardLine, clingers: (personId: number) => readonly number[] = () => []): Stand[] {
   if (!board) return [];
   const by = byOf(line);
   const moves: Apart[] = [...(line.attack?.mastery?.name === "Push" && line.attack.targetId !== undefined ? [{ personId: line.attack.targetId, feet: PUSH_FEET }] : []), ...(line.away ?? [])];
@@ -134,6 +137,14 @@ export function shovedBy(board: Board | null, line: BoardLine): Stand[] {
     const stand = { personId: me.personId, x: to.x, y: to.y, size: me.size };
     out.set(me.personId, stand);
     stands = [...others, stand];
+    for (const id of clingers(me.personId)) {
+      const c = stands.find((s) => s.personId === id);
+      const rest = stands.filter((s) => s.personId !== id);
+      const at = c && freeNear(board.ground, { x: c.x + to.x - me.x, y: c.y + to.y - me.y }, c.size, rest, (s) => squaresApart({ ...s, size: c.size }, stand) === 1);
+      if (!c || !at) continue;
+      out.set(id, { personId: id, x: at.x, y: at.y, size: c.size });
+      stands = [...rest, out.get(id)!];
+    }
   }
   return [...out.values()];
 }

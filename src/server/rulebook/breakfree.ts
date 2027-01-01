@@ -7,7 +7,7 @@
 
 import { mindBegins } from "./mind.ts";
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
-import { BREAK_FREE, BREAK_FREE_ID, breakable, breakCame, breakRule, breakTries, notTheirSide, startsCame, startsLabel, startsWhy } from "../../shared/rulebook-breakfree.ts";
+import { BREAK_FREE, BREAK_FREE_ID, breakable, breakCame, breakRule, breakTries, notTheirSide, pullCame, pullTries, startsCame, startsLabel, startsWhy } from "../../shared/rulebook-breakfree.ts";
 import { useSaveLine, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { ledBy } from "../../shared/rulebook-fight.ts";
 import { BURNING } from "../../shared/rulebook-fire.ts";
@@ -18,12 +18,14 @@ import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { areaBegins } from "./area.ts";
+import { clingsBegins } from "./clings.ts";
 import { sentAway } from "./away.ts";
 import { beginRoll, dieOf, writeRoll } from "./dice.ts";
 import { fightNow } from "./fight.ts";
 import { bookEvents, changeHitPoints, requireFull, rollCheckNow, sceneIds, standingIn, standingNow } from "./full.ts";
 import { roll, toldToFree } from "./grapple.ts";
 import { spellEvents } from "./hold.ts";
+import { mapAim } from "./attack.ts";
 import { countedConditions } from "./light.ts";
 import { lastingNow, pay, turnLeftNow } from "./stance.ts";
 
@@ -58,9 +60,11 @@ export function breakFree(world: WorldDb, storyId: number, raw: unknown, opts: {
   const rule = breakRule(hold.source);
   if (person.id !== held.id) {
     if (!rule.others) throw new UserError(`${hold.source} is broken free of by whoever it holds, and by nobody for them.`, 409);
-    // "The target or a creature within reach of it": the app keeps who stands within reach of an enemy, not of a
-    // friend, so asking for it is the player's word that they stand there.
+    // "The target or a creature within reach of it": a map knows how far apart they are. With none the app keeps who
+    // stands within reach of an enemy, not of a friend, so asking for it is the player's word that they stand there.
     if (fighters.find((f) => f.personId === person.id)?.side !== fighters.find((f) => f.personId === held.id)?.side) throw new UserError(notTheirSide(person.name, held.name), 409);
+    const far = mapAim(world, storyId, person.id, held, { span: "" }, "melee");
+    if (far?.problem) throw new UserError(far.problem, 409);
   }
 
   const state = standingNow(world, storyId, person.id).state;
@@ -74,18 +78,27 @@ export function breakFree(world: WorldDb, storyId: number, raw: unknown, opts: {
   const paid = holder
     ? toldToFree(world, storyId, holder, person)
     : pay(world, storyId, person, "action");
+  // Something that clings comes off whole, and a Stirge with no roll at all (docs/rulebook.md R222).
+  const puller = hold.what === "attached" ? (world.getPerson(hold.by)?.name ?? "") : "";
+  const free = (success: boolean): Lift[] => (success ? on.filter((g) => g.personId === held.id && g.by === hold.by && g.source === hold.source && g.what !== "within").map((g) => ({ personId: held.id, what: g.what, by: g.by, source: g.source })) : []);
+  if (rule.sure) {
+    const use: UseRoll = { personId: person.id, who: person.name, action: BREAK_FREE_ID, name: BREAK_FREE, spent: [], notes: [] };
+    const data: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...paid, lifts: free(true) };
+    writeRoll(world, { storyId, sceneId: scene.id, text: `${pullTries(person.name, held.name, puller)} ${pullCame(held.name, puller, true)}`, data });
+    return data;
+  }
   const tries = rule.tries;
-  const check = roll(world, storyId, person, tries?.kind ?? "check", hold.breaks!, tries ? hold.what : "restrained", hold.by, [tries ? { ability: tries.ability, skill: tries.skill ?? "" } : { ability: "str", skill: "athletics" }]);
+  const check = roll(world, storyId, person, tries?.kind ?? "check", hold.breaks!, tries ? hold.what : puller ? "" : "restrained", hold.by, [tries ? { ability: tries.ability, skill: tries.skill ?? "" } : { ability: "str", skill: "athletics" }]);
   // "On a success, the spell ends": whoever cast it holds it no longer, and the line says so as one let go does.
   const caster = world.getPerson(hold.by);
   const ends = check.success && rule.ends === true && castingOf(spellEvents(world, storyId), hold.by).holding === hold.source;
   const stopped: Held | undefined = ends ? { personId: hold.by, who: caster?.name ?? "", spell: hold.source, why: "stopped", mode: "normal", dice: [], bonus: 0, penalty: 0, dc: 0, kept: false, because: [] } : undefined;
   // Everything that casting left on them goes with it, but not where they stand: free of the webs' hold, they are in
   // the webs still (src/shared/rulebook-area.ts).
-  const lifts: Lift[] = check.success ? on.filter((g) => g.personId === held.id && g.by === hold.by && g.source === hold.source && g.what !== "within").map((g) => ({ personId: held.id, what: g.what, by: g.by, source: g.source })) : [];
+  const lifts = free(check.success);
   const use: UseRoll = { personId: person.id, who: person.name, action: BREAK_FREE_ID, name: tries?.button ?? BREAK_FREE, spent: [], notes: [], saves: [check] };
   const data: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...paid, ...(lifts.length > 0 ? { lifts } : {}), ...(stopped ? { held: stopped } : {}) };
-  writeRoll(world, { storyId, sceneId: scene.id, text: `${tries ? tries.says(person.name) : breakTries(person.name, held.name, hold.source)} ${useSaveLine(check, ABILITY_NAME[check.ability])} ${tries ? tries.came(held.name, check.success) : breakCame(held.name, hold.source, check.success, rule.ends === true)}`, data });
+  writeRoll(world, { storyId, sceneId: scene.id, text: `${tries ? tries.says(person.name) : puller ? pullTries(person.name, held.name, puller) : breakTries(person.name, held.name, hold.source)} ${useSaveLine(check, ABILITY_NAME[check.ability])} ${tries ? tries.came(held.name, check.success) : puller ? pullCame(held.name, puller, check.success) : breakCame(held.name, hold.source, check.success, rule.ends === true)}`, data });
   return data;
 }
 
@@ -98,6 +111,8 @@ export function turnBegins(world: WorldDb, storyId: number): void {
   const fight = fightNow(world, storyId);
   if (!fight) return;
   for (const personId of [fight.turn, ...ledBy(fight, fight.turn).map((f) => f.personId)]) {
+    // What clings to somebody hurts them as its own turn begins (clings.ts; docs/rulebook.md R222).
+    clingsBegins(world, storyId, personId);
     for (const g of lastingNow(world, storyId).filter((x) => x.personId === personId && x.starts !== undefined && !(x.what === "lays" || x.what === "emanates" || x.safe))) {
       hurtAtStart(world, storyId, g);
       // Searing Smite: "the target takes 1d6 Fire damage and then makes a Constitution saving throw."
@@ -188,8 +203,8 @@ function hurtAtStart(world: WorldDb, storyId: number, g: Given): void {
   const fire = g.what === "burning";
   const feeble = fire ? undefined : lastingFeeble(lastingNow(world, storyId), g.by);
   const off = feeble ? dieOf(g.by, ENFEEBLED_DIE) : 0;
-  const amount = Math.max(0, dice.reduce((a, b) => a + b, 0) - off);
-  const why = [startsWhy(fire ? BURNING : g.source, dice, starts.sides), ...(feeble ? [feebleDamageWhy(feeble.source, off)] : [])];
+  const amount = Math.max(0, dice.reduce((a, b) => a + b, starts.plus ?? 0) - off);
+  const why = [startsWhy(fire ? BURNING : g.source, dice, starts.sides, starts.plus), ...(feeble ? [feebleDamageWhy(feeble.source, off)] : [])];
   try {
     if (amount > 0) changeHitPoints(world, storyId, { personId: g.personId, action: "damage", amount, kind: starts.kind }, { writing: false, why, began: true, from: fire ? BURNING : g.source });
     else writeRoll(world, { storyId, sceneId: scene.id, text: `${why.join(" ")} It does ${g.who} no harm.`, data: { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, began: true, tell: { who: "", you: "", says: `${why.join(" ")} It does ${g.who} no harm.` } } });

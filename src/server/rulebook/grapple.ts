@@ -5,6 +5,8 @@
 
 import { SLIP_FEET, slipSays, unboundOf } from "../../shared/rulebook-wards.ts";
 import { mustReach } from "./wards.ts";
+import { clingsTo } from "../../shared/rulebook-clings.ts";
+import { detaches } from "./clings.ts";
 import { douse } from "./fire.ts";
 import { giveOrder, shakeAwake } from "./mind.ts";
 import { sizeNow } from "../../shared/rulebook-mind.ts";
@@ -143,6 +145,12 @@ export function grab(world: WorldDb, storyId: number, raw: unknown, opts: { writ
   };
 
   if (way.id === "release") {
+    // Something that clings lets go for 5 feet of its movement (clings.ts; docs/rulebook.md R222).
+    const clung = clingsTo(on, person.id);
+    if (clung && clung.personId === target.id) {
+      noTape();
+      return write(`${person.name} lets go of ${target.name}.`, {}, detaches(world, storyId, person, clung));
+    }
     const grips = holding(on, person.id).filter((g) => g.personId === target.id);
     if (grips.length === 0) throw new UserError(`${person.name} is not holding ${target.name}.`, 409);
     noTape();

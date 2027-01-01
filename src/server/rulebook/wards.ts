@@ -14,6 +14,7 @@ import { OIL, oilSays } from "../../shared/rulebook-carried.ts";
 import { tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { AURA, AURA_FEET, AURA_KINDS, BANISH, BLINK, BOND, BOND_FEET, FLAMES, auraSays, blinkSays, bondOver, bondSays, flamesSay, goneFrom, outOfReach, shieldBurns } from "../../shared/rulebook-wards.ts";
+import { halvesSays } from "../../shared/rulebook-clings.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { sentAway } from "./away.ts";
@@ -94,6 +95,13 @@ function answers(world: WorldDb, storyId: number, g: Given): void {
     // "each time it takes damage, you take the same amount of damage": of no type, so no Resistance of theirs takes from it.
     if (alive(world, storyId, g.by) && hurts(world, storyId, g.by, owed, "", { why: [bondSays(nameOf(world, g.by))], from: BOND, settled })) return;
     tells(world, storyId, `${nameOf(world, g.by)} takes no harm through the bond.`, { settled });
+    return;
+  }
+  if (g.shares) {
+    // "the cloaker halves the damage it takes (round down), and the target takes the same amount of damage": of no type,
+    // so no Resistance of theirs takes from it (docs/rulebook.md R222).
+    if (alive(world, storyId, g.personId) && hurts(world, storyId, g.personId, owed, "", { why: [halvesSays(g.who, nameOf(world, g.by))], from: g.source, settled })) return;
+    tells(world, storyId, `${g.who} takes no harm from what ${nameOf(world, g.by)} took.`, { settled });
     return;
   }
   if (g.what === "oiled") {

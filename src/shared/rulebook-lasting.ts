@@ -10,7 +10,7 @@
 
 import { ownDoes } from "./rulebook-own-now.ts";
 import { DAMAGE_TYPES } from "./rulebook-full.ts";
-import { BOND_PLUS, bondOf, bondShared, outside, owesFor, shieldBurns, unboundOf, wardSpent, whereGone } from "./rulebook-wards.ts";
+import { BOND_PLUS, bondOf, bondShared, outside, owesFor, shieldBurns, takenIn, unboundOf, wardSpent, whereGone } from "./rulebook-wards.ts";
 import { RIDES } from "./rulebook-mind.ts";
 import { breakAsks, breakRule } from "./rulebook-breakfree.ts";
 import { areaOf, hurtsDice } from "./rulebook-area.ts";
@@ -294,6 +294,11 @@ export const GIVEN_IDS = [
   "drained",
   /** They are covered in oil: the next Fire damage they take does 5 more, and the oil is gone with it (docs/rulebook.md R220). It is no condition. */
   "oiled",
+  // What a monster that clings leaves (docs/rulebook.md R222).
+  /** Whoever did it clings to them and goes where they go (a Stirge, a Darkmantle, a Cloaker). `breaks` is what getting it off is rolled against, `ties` what it can do meanwhile. It is no condition. */
+  "attached",
+  /** They cannot breathe: a level of Exhaustion as each of their turns ends, `amount` of them so far, all gone when they can breathe again. It is no condition. */
+  "choking",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -431,9 +436,25 @@ export interface Given {
   rest?: true;
   /**
    * It rides on this condition, from the same one by the same thing, and goes when that goes, however it ended: "While
-   * Poisoned, the target also has the Paralyzed condition." (a Phase Spider's Bite).
+   * Poisoned, the target also has the Paralyzed condition." (a Phase Spider's Bite). Or on whoever did it clinging to
+   * them: "While the cloaker is attached, the target has the Blinded condition".
    */
-  upon?: GivenCondition;
+  upon?: GivenCondition | "attached";
+  /**
+   * What whoever did it can do for as long as it lasts (docs/rulebook.md R222). "self": not the attack it came of at all
+   * ("While attached, the stirge can't make Proboscis attacks"). "others": not that attack at anybody else ("the cloaker
+   * can't make Attach attacks against other targets"). "only": no attack at anybody else ("the darkmantle can attack
+   * only the target but has Advantage on its attack rolls").
+   */
+  ties?: "self" | "others" | "only";
+  /** Damage they take as each turn of whoever did it begins (a Stirge: "takes 5 (2d4) Necrotic damage at the start of each of the stirge's turns"). */
+  saps?: { count: number; sides: number; plus?: number; kind: string };
+  /** Whoever did it takes half of any damage, and they take as much ("the cloaker halves the damage it takes (round down), and the target takes the same amount of damage"). What of that is still to come is `owed`. */
+  shares?: true;
+  /** Whoever did it is down, and it is there only for what is still `owed`. Read from the lines, never written. */
+  loose?: true;
+  /** For a grip: the attack whoever has hold of them cannot aim at them meanwhile, by its name ("While Grappled, the target ... can't be targeted by the crocodile's Tail."). */
+  bars?: string;
   /** For a grip: "Ability checks made to escape this grapple have Disadvantage" (a Mimic's). */
   tight?: true;
   /**
@@ -455,7 +476,7 @@ export interface Given {
    * throw they make after it, and a success ends everything that casting left on them (Searing Smite). A `dc` of 0
    * where no number is known yet: the words a form says beforehand.
    */
-  starts?: { count: number; sides: number; kind: string; save?: { ability: string; dc: number } };
+  starts?: { count: number; sides: number; plus?: number; kind: string; save?: { ability: string; dc: number } };
   /**
    * For "within": the saving throw they make as each of their turns begins there, against the spell save DC of whoever
    * did it, and what a failure leaves on them (Web: "starts its turn there, it must succeed on a Dexterity saving
@@ -586,7 +607,7 @@ export interface LastingLine extends Blow {
   own?: readonly { done: readonly { save?: unknown }[] }[];
   rest?: { kind?: string; lasted?: number; results?: readonly (Blow & { personId?: number })[]; people?: readonly number[]; broken?: unknown };
   /** Who was moved, and beside whom they are now. */
-  away?: readonly { personId: number; near?: number }[];
+  away?: readonly { personId: number; near?: number; along?: number }[];
 }
 
 /** The conditions that keep someone from acting, as rulebook-play.ts has them. */
@@ -599,6 +620,9 @@ export const hurtIn = (l: LastingLine): number[] => blowsOf(l).flatMap((b) => (b
 
 /** Everyone a line took from their feet: down at 0 Hit Points, or dead. */
 const downIn = (l: LastingLine): number[] => blowsOf(l).flatMap((b) => (b.book?.personId !== undefined && b.stood && b.stood.before.state === "up" && b.stood.after.state !== "up" ? [b.book.personId] : []));
+
+/** Whether somebody is dead once a line has been read. */
+const diesIn = (l: LastingLine, personId: number): boolean => blowsOf(l).some((b) => b.book?.personId === personId && b.stood?.after.state === "dead");
 
 /** Everyone who threw a d20 in a line: an attack roll, a check or a saving throw, a spell held on to among them. */
 export const rolledIn = (l: LastingLine): number[] => [
@@ -720,6 +744,17 @@ function parts(l: LastingLine, a: number, b: number): boolean {
   );
 }
 
+/**
+ * Whether a line took whoever clings to somebody off them (docs/rulebook.md R222): it was driven away itself, one of the
+ * two was somewhere else in a blink, or one of them left the fight. A shove of the one it clings to takes it along.
+ */
+function torn(l: LastingLine, by: number, on: number): boolean {
+  const doer = l.attack?.personId ?? l.cast?.personId ?? l.use?.personId;
+  const { attack, ...rest } = l;
+  const away = (l.away ?? []).filter((x) => x.personId !== on || x.along !== undefined || x.personId === doer);
+  return parts({ ...rest, away, ...(attack && attack.targetId !== on ? { attack } : {}) }, by, on);
+}
+
 /** The conditions that say "Your Speed is 0 and can't increase" (rules-glossary/rules-definitions). */
 export const SPEED_ZERO: ReadonlySet<string> = new Set(["grappled", "paralyzed", "petrified", "restrained", "unconscious"]);
 /** Whether something left on somebody holds their Speed at 0. Prone is then not got rid of: "If your Speed is 0, you can't right yourself." */
@@ -836,8 +871,11 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
     if (on.length > 0) {
       const hurt = hurtIn(l);
       const letGo = letGoIn(l);
-      const down = [...downIn(l), ...(l.gives ?? []).filter((g) => NO_ACTION.has(g.what)).map((g) => g.personId)];
-      on = on.filter((g) => !(g.hurt && hurt.includes(g.personId)) && !(g.spell !== undefined && letGo.includes(g.by)) && !(g.bound && down.includes(g.by)) && !(l.lifts ?? []).some((x) => lifted(g, x)));
+      const fell = downIn(l);
+      const down = [...fell, ...(l.gives ?? []).filter((g) => NO_ACTION.has(g.what)).map((g) => g.personId)];
+      // Whoever goes halves with what clings to them takes their half of the very blow that brings it down, and only then is it off them.
+      const halves = (g: Given): boolean => g.shares === true && fell.includes(g.by) && takenIn(l, g.by).length > 0;
+      on = on.filter((g) => !(g.hurt && hurt.includes(g.personId)) && !(g.spell !== undefined && letGo.includes(g.by)) && !(g.bound && down.includes(g.by) && !halves(g)) && !(g.what === "attached" && ((fell.includes(g.by) && !halves(g)) || diesIn(l, g.personId))) && !(l.lifts ?? []).some((x) => lifted(g, x)));
       // "Until you or your allies damage it": whoever did it, or someone on their side of the fight that is on.
       // Damage nobody is named for (set by hand) ends nothing, and neither does their own.
       const dealer = dealtBy(l);
@@ -848,9 +886,9 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
       // Death Ward: "the target instead drops to 1 Hit Point, and the spell ends."
       on = on.filter((g) => !(g.what === "deathward" && wardSpent(l, g.personId)));
       // Warding Bond: "The spell ends if you drop to 0 Hit Points".
-      const fell = downIn(l);
       on = on.filter((g) => !(g.what === "bonded" && fell.includes(g.by)));
       for (const g of on) {
+        if (halves(g)) g.loose = true;
         const more = owesFor(g, l);
         if (more.length > 0) g.owed = [...(g.owed ?? []), ...more];
         if (l.settled && g.owed && l.settled.what === g.what && l.settled.personId === g.personId && l.settled.by === g.by) g.owed = g.owed.slice(1);
@@ -858,7 +896,7 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
         // Barbs are there for as long as the Temporary Hit Points are, and the blow that took the last of them is answered yet.
         for (const b of blowsOf(l)) if (b.book?.personId === g.personId && b.stood?.after.temp !== undefined) g.bare = b.stood.after.temp === 0;
       }
-      on = on.filter((g) => !(g.what === "barbed" && g.bare && (g.owed?.length ?? 0) === 0));
+      on = on.filter((g) => !(((g.what === "barbed" && g.bare) || g.loose) && (g.owed?.length ?? 0) === 0));
       // The oil burns once: the line that says so is Fire damage as well, and sets off nothing more.
       if (l.settled?.what === "oiled") on = on.filter((g) => !(g.what === "oiled" && g.personId === l.settled!.personId && g.by === l.settled!.by));
       // Dominate: "Whenever the target takes damage, it repeats the save", once for each time.
@@ -871,6 +909,7 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
       }
     }
     if (on.some((g) => g.escape !== undefined)) on = on.filter((g) => g.escape === undefined || !parts(l, g.by, g.personId));
+    if (on.some((g) => g.what === "attached")) on = on.filter((g) => g.what !== "attached" || !torn(l, g.by, g.personId));
     // "When the spell ends": what follows it takes hold as it goes, and lasts by its own rule from here.
     for (const g of leaving) if (!on.includes(g)) on.push(...g.after!.map((a) => ({ ...a, begun: false, round })));
     // The same thing given again by the same person with the same means takes the place of the first.
@@ -903,7 +942,7 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
       }
     }
     // Whoever is taken to another plane or shut in a sphere is in nobody's grip, and has nobody in theirs.
-    if (on.some((g) => g.escape !== undefined)) on = on.filter((g) => g.escape === undefined || (!outside(on, g.personId) && !outside(on, g.by)));
+    if (on.some((g) => g.escape !== undefined || g.what === "attached")) on = on.filter((g) => (g.escape === undefined && g.what !== "attached") || (!outside(on, g.personId) && !outside(on, g.by)));
     // "While Frightened in this way": what rides on a fright goes with it, however that ended.
     if (on.some((g) => g.what === "one-thing")) on = on.filter((g) => g.what !== "one-thing" || on.some((h) => h.what === "frightened" && h.personId === g.personId && h.by === g.by && h.source === g.source));
     // "While Charmed", "the Frightened target": and with what a spell that rules a mind has ride on one of the two.
@@ -1033,6 +1072,8 @@ const kindsListed = (kinds: readonly string[]): string => {
  */
 export const lastingResists = (on: readonly Given[], personId: number): string[] => [
   ...new Set(on.filter((g) => g.personId === personId).flatMap((g) => (g.what === "resists" ? (g.kinds ?? []) : g.what === "bonded" ? DAMAGE_TYPES : []))),
+  // "the cloaker halves the damage it takes (round down)": whoever it clings to takes the other half (docs/rulebook.md R222).
+  ...(on.some((g) => g.shares && !g.loose && g.by === personId) ? DAMAGE_TYPES : []),
 ];
 
 /**
@@ -1263,6 +1304,8 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   unhealed: (g) => `${g.who} cannot regain Hit Points`,
   burning: (g) => `${g.who} is on fire, and can put it out with an action, going to the ground`,
   oiled: (g) => `${g.who} is covered in oil, and the next Fire damage they take does 5 more`,
+  attached: (g) => `something clings to ${g.who} and goes where they go`,
+  choking: (g) => `${g.who} cannot breathe, and takes a level of Exhaustion as each of their turns ends${g.amount ? ` (${g.amount} so far)` : ""}`,
   drained: (g) => `${g.who}'s ${ABILITY_WORDS[g.ability ?? ""] ?? ""} is ${Math.abs(g.amount ?? 0)} lower`,
   berries: (g) => `${g.who} holds ${g.amount ?? 0} ${g.amount === 1 ? "berry" : "berries"} (eating one takes a Bonus Action and restores 1 Hit Point)`,
   honed: (g) => `${g.who}'s ${g.word ?? "weapon"} is a magic weapon, with +${g.amount ?? 1} to its attack rolls and damage rolls`,
@@ -1299,14 +1342,29 @@ export function givenWords(g: Given): string {
         : `with a saving throw to end it as each of their turns ends${g.save.wounds ? `, and ${g.save.wounds.count}d${g.save.wounds.sides} ${g.save.wounds.kind} damage on a failed one` : ""}`
       : "",
     g.banishes ? `with a ${ABILITY_WORDS[g.banishes.ability] ?? ""} saving throw as the next turn of whoever did it begins, which ends it, and sends them to another plane if it fails` : "",
-    g.breaks !== undefined ? `with an action and ${breakAsks(g.source)} against ${g.breaks || "the caster's spell save DC"} to ${breakRule(g.source).tries ? "end it" : "break free"}` : "",
+    g.saps ? `taking ${hurtsDice(g.saps)} ${g.saps.kind} damage as each turn of whoever did it begins` : "",
+    g.shares ? "taking as much as whoever did it takes, which is half of any damage dealt to that one" : "",
+    g.what === "attached"
+      ? breakRule(g.source).sure
+        ? "until an action pulls it off, with no roll"
+        : `with an action and ${breakAsks(g.source)} against ${g.breaks ?? 0} to get it off`
+      : g.breaks !== undefined
+        ? `with an action and ${breakAsks(g.source)} against ${g.breaks || "the caster's spell save DC"} to ${breakRule(g.source).tries ? "end it" : "break free"}`
+        : "",
     g.starts
-      ? `taking ${g.starts.count}d${g.starts.sides} ${g.starts.kind} damage as each of their turns begins${
+      ? `taking ${hurtsDice(g.starts)} ${g.starts.kind} damage as each of their turns begins${
           g.starts.save ? `, and then making ${g.starts.save.ability === "int" ? "an" : "a"} ${ABILITY_WORDS[g.starts.save.ability] ?? ""} saving throw against ${g.starts.save.dc || "the caster's spell save DC"} that ends it on a success` : ""
         }`
       : "",
   ].filter(Boolean);
-  if (g.escape !== undefined) return `${what} until they get free, against ${g.escape}, or are let go.`;
+  if (g.escape !== undefined) {
+    const meanwhile = [
+      g.starts ? `They take ${hurtsDice(g.starts)} ${g.starts.kind} damage as each of their turns begins.` : "",
+      g.shares ? "Whoever holds them takes half of any damage, and they take as much." : "",
+      g.bars ? `Whoever holds them cannot aim ${g.bars} at them.` : "",
+    ].filter(Boolean);
+    return [`${what} until they get free, against ${g.escape}, or are let go.`, ...meanwhile].join(" ");
+  }
   // A command says its own turn, and what that turn holds.
   if (g.what === "commanded") return what;
   // Where they stand, and what standing there asks of them.

@@ -66,6 +66,15 @@ export type RiderDoes =
   /** Driven straight away from the attacker, or drawn straight toward them. */
   | { does: "push" | "pull"; feet: number; size: CreatureSize; prone?: true }
   /**
+   * The attacker clings to whoever it hit (docs/rulebook.md R222). `size`: no larger than this, or it does not. `ties`:
+   * what it can do meanwhile. `what` and `chokes`: what they have for as long as it does, with `covers` only where the
+   * roll had Advantage and they are no larger than that. `saps`: damage as each of its turns begins. `shares`: it takes
+   * half of any damage and they as much. `dc`: what getting it off is rolled against, 0 where nothing is rolled.
+   */
+  | { does: "clings"; ties: "self" | "others" | "only"; dc: number; size?: CreatureSize; what?: GivenCondition[]; chokes?: true; covers?: CreatureSize; saps?: DamagePart; shares?: true }
+  /** In place of its damage it closes around whoever it hit, who is in its grip and hurt as each of their own turns begins. */
+  | { does: "smothers"; size: CreatureSize; escape: number; starts: DamagePart }
+  /**
    * Nothing to do: what is thrown is in the thrower's hand again, as the app has it anyway; or the words are about a
    * thing that lies there, and an attack in the app is always at somebody.
    */
@@ -193,6 +202,42 @@ const SHAPES: readonly { says: RegExp; reads: (m: RegExpExecArray) => RiderDoes 
     reads: (m) => {
       const size = sizeOf(m[1]);
       return size ? { does: m[2] === "pushes" ? "push" : "pull", feet: Number(m[3]), size, ...(m[4] ? { prone: true as const } : {}) } : null;
+    },
+  },
+  {
+    // A Stirge's Proboscis.
+    says: new RegExp(
+      String.raw`And the [\w ]+? attaches to the target\. While attached, the [\w ]+? can[\u2019']t make \w+ attacks, and the target takes ${DICE} at the start of each of the [\w ]+?[\u2019']s turns\. The [\w ]+? can detach itself by spending 5 feet of its movement\. The target or a creature within 5 feet of it can detach the [\w ]+? as an action\.`,
+    ),
+    reads: (m) => {
+      const saps = dice(m, 1);
+      return saps && { does: "clings", ties: "self", dc: 0, saps };
+    },
+  },
+  {
+    // A Darkmantle's Crush.
+    says: /And the [\w ]+? attaches to the target\. If the target is an? (\w+) or smaller creature and the [\w ]+? had Advantage on the attack roll, it covers the target, which has the (\w+) condition and is suffocating while the [\w ]+? is attached in this way\. While attached to a target, the [\w ]+? can attack only the target but has Advantage on its attack rolls\. Its Speed becomes 0, it can[\u2019']t benefit from any bonus to its Speed, and it moves with the target\. A creature can take an action to try to detach the [\w ]+? from itself, doing so with a successful DC (\d+) Strength \(Athletics\) check\. On its turn, the [\w ]+? can detach itself by using 5 feet of movement\./,
+    reads: (m) => {
+      const [covers, what] = [sizeOf(m[1]), conditionsOf(m[2]!)];
+      return covers && what ? { does: "clings", ties: "only", dc: Number(m[3]), covers, what, chokes: true } : null;
+    },
+  },
+  {
+    // A Cloaker's Attach.
+    says: /If the target is an? (\w+) or smaller creature, the [\w ]+? attaches to it\. While the [\w ]+? is attached, the target has the (\w+) condition, and the [\w ]+? can[\u2019']t make \w+ attacks against other targets\. In addition, the [\w ]+? halves the damage it takes \(round down\), and the target takes the same amount of damage\. The [\w ]+? can detach itself by spending 5 feet of movement\. The target or a creature within 5 feet of it can take an action to try to detach the [\w ]+?, doing so by succeeding on a DC (\d+) Strength \(Athletics\) check\./,
+    reads: (m) => {
+      const [size, what] = [sizeOf(m[1]), conditionsOf(m[2]!)];
+      return size && what ? { does: "clings", ties: "others", dc: Number(m[3]), size, what, shares: true } : null;
+    },
+  },
+  {
+    // An Animated Rug's Smother.
+    says: new RegExp(
+      String.raw`If the target is an? (\w+) or smaller creature, the [\w ]+? can give it the Grappled condition \(escape DC (\d+)\) instead of dealing damage\. Until the grapple ends, the target has the Blinded and Restrained conditions, is suffocating, and takes ${DICE} at the start of each of its turns\. The [\w ]+? can smother only one creature at a time\. While grappling the target, the [\w ]+? can[\u2019']t take this action, the [\w ]+? halves the damage it takes \(round down\), and the target takes the same amount of damage\.`,
+    ),
+    reads: (m) => {
+      const [size, starts] = [sizeOf(m[1]), dice(m, 3)];
+      return size && starts ? { does: "smothers", size, escape: Number(m[2]), starts } : null;
     },
   },
   { says: /Hit or Miss: The \w+ magically returns to the [\w ]+?[\u2019']s hand (?:or hovers within 5 feet of the [\w ]+? )?immediately after a ranged attack\./, reads: () => ({ does: "returns" }) },

@@ -30,7 +30,8 @@ import { ReadyChoices, type ReadyAsk } from "./ReadyChoices.tsx";
 import { areaOf, standsIn, walkCosts, walkShort } from "../../shared/rulebook-area.ts";
 import { areaAt, areaWhy, areaWords, bestArea, isAimed, isIn, spellArea, squaresIn } from "../../shared/rulebook-zone.ts";
 import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
-import { breakAsks, breakButton, breakable, freeable } from "../../shared/rulebook-breakfree.ts";
+import { breakAsks, breakButton, breakable, breakRule, freeable } from "../../shared/rulebook-breakfree.ts";
+import { DETACH_FEET, clingsTo } from "../../shared/rulebook-clings.ts";
 import { SWAPS, canSwap, isCrossbow, isRangedWeapon, masteryOf, propertiesOf } from "../../shared/rulebook-mastery.ts";
 import { attackCost, attacksWith, cantripCost, feetLeft, isLong, lastStriker, missing, noneWords, oneWords, slowWords, spellCost, strikeAtBlow, toldWords, turnsLeft, warcastCost } from "../../shared/rulebook-turn.ts";
 import { commandHint } from "../../shared/rulebook-command.ts";
@@ -572,6 +573,8 @@ export function FightScreen({
   /** Whose grip the one whose turn it is could try to get out of, and whom anyone on the player's side holds and could let go of at any time. */
   const grips = heldBy(lasting, fight.turn);
   const grasped = fight.fighters.filter((f) => f.side === "with").flatMap((f) => holding(lasting, f.personId).map((g) => ({ by: f, g })));
+  /** And whom they cling to, which takes feet of their own to end (docs/rulebook.md R222). */
+  const clung = clingsTo(lasting, fight.turn);
   const grab = (personId: number, targetId: number, does: Grab | "help" | "hide" | "search"): void =>
     void byPlayer(() => actions.grab({ personId, targetId, does })).then((ok) => {
       if (!ok) return;
@@ -617,6 +620,9 @@ export function FightScreen({
   const wake = (targetId: number): void => void byPlayer(() => actions.grab({ personId: fight.turn, targetId, does: "wake" }));
   /** What a spell holds the one whose turn it is with, and whom of their side beside them they could free, where the spell lets another try (docs/rulebook.md R106). */
   const holds = breakable(lasting, fight.turn);
+  /** What a try at it is, in the words of the book, and whose grip it is where somebody clings (docs/rulebook.md R222). */
+  const pulls = (g: Given): string => (g.what === "attached" ? nameOf(g.by) : "");
+  const triedBy = (g: Given): string => (breakRule(g.source).sure ? "no roll" : `${breakAsks(g.source)} against ${g.breaks}`);
   const frees = freeable(lasting, fight.fighters.filter((f) => f.side === now?.side && f.personId !== fight.turn).map((f) => f.personId));
   const breakOut = (personId: number, g: Given): void =>
     void byPlayer(() => actions.grab({ personId, targetId: g.personId, does: "break", by: g.by, source: g.source })).then((ok) => {
@@ -1277,8 +1283,8 @@ export function FightScreen({
           </Button>
         ))}
         {holds.map((g) => (
-          <Button key={`break/${g.by}/${g.source}`} disabled={held || left.actions <= 0} title={`Their action: ${breakAsks(g.source)} against ${g.breaks}`} onClick={() => breakOut(fight.turn, g)} data-grab="break">
-            {breakButton(g.source)}
+          <Button key={`break/${g.by}/${g.source}`} disabled={held || left.actions <= 0} title={`Their action: ${triedBy(g)}`} onClick={() => breakOut(fight.turn, g)} data-grab="break">
+            {breakButton(g.source, pulls(g))}
           </Button>
         ))}
         {ruled.map((g) => {
@@ -1339,8 +1345,8 @@ export function FightScreen({
           );
         })}
         {frees.map((g) => (
-          <Button key={`free/${g.personId}/${g.by}/${g.source}`} disabled={held || left.actions <= 0} title={`Their action: a Strength (Athletics) check against ${g.breaks}, to free ${nameOf(g.personId)}`} onClick={() => breakOut(fight.turn, g)} data-grab="break-other">
-            Free {nameOf(g.personId)} of {g.source}
+          <Button key={`free/${g.personId}/${g.by}/${g.source}`} disabled={held || left.actions <= 0} title={`Their action: ${triedBy(g)}, to free ${nameOf(g.personId)}`} onClick={() => breakOut(fight.turn, g)} data-grab="break-other">
+            {pulls(g) ? `Pull ${pulls(g)} off ${nameOf(g.personId)}` : `Free ${nameOf(g.personId)} of ${g.source}`}
           </Button>
         ))}
         {(map ? [] : areas).map((g) => {
@@ -1368,8 +1374,8 @@ export function FightScreen({
         {commandsQuick(classStateOf(sheet)) &&
           pets.flatMap((p) =>
             breakable(lasting, p.f.personId).map((g) => (
-              <Button key={`break/${p.f.personId}/${g.by}/${g.source}`} disabled={held || !left.bonus || p.left.actions <= 0} title={`A Bonus Action: ${p.f.name} makes ${breakAsks(g.source)} against ${g.breaks}`} onClick={() => breakOut(p.f.personId, g)} data-grab="companion-break">
-                {p.f.name}: {breakButton(g.source)}
+              <Button key={`break/${p.f.personId}/${g.by}/${g.source}`} disabled={held || !left.bonus || p.left.actions <= 0} title={`A Bonus Action: ${breakRule(g.source).sure ? "no roll" : `${p.f.name} makes ${triedBy(g)}`}`} onClick={() => breakOut(p.f.personId, g)} data-grab="companion-break">
+                {p.f.name}: {breakButton(g.source, pulls(g)).replace(/^Pull/, "pull")}
               </Button>
             )),
           )}
@@ -2058,8 +2064,13 @@ export function FightScreen({
             ))}
           </div>
         )}
-        {move !== "end" && !over && grasped.length > 0 && (
+        {move !== "end" && !over && (grasped.length > 0 || (mine && clung)) && (
           <div className="fight-moves" data-grips>
+            {mine && clung && (
+              <Button disabled={held || (clung.ties !== "only" && feetLeft(left, walks) < DETACH_FEET)} title={`${DETACH_FEET} feet of movement`} onClick={() => grab(fight.turn, clung.personId, "release")} data-grab="release">
+                {now.own ? `Let go of ${clung.who}` : `${now.name} lets go of ${clung.who}`}
+              </Button>
+            )}
             {grasped.map(({ by, g }) => (
               <Button key={`${by.personId}/${g.personId}/${g.source}`} disabled={held} onClick={() => grab(by.personId, g.personId, "release")} data-grab="release">
                 {by.own ? `Let go of ${g.who}` : `${by.name} lets go of ${g.who}`}

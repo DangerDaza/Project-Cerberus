@@ -28,6 +28,7 @@ import { charmersNow, sparesWords } from "./charmed.ts";
 import { ragesAtTurnEnd } from "./rage.ts";
 import { restoresAtTurnEnd } from "./restore.ts";
 import { savesAtTurnEnd } from "./lasting.ts";
+import { chokesAtTurnEnd } from "./clings.ts";
 import { ATTACK_EFFECTS, attacksOf, conditionsFor, type Attack, type AttackRoll, type DamagePart } from "../../shared/rulebook-attack.ts";
 import {
   FIGHTERS_MOST,
@@ -271,6 +272,8 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   ragesAtTurnEnd(world, storyId, sceneId, state);
   // A saving throw that is made again as a turn ends is made now (lasting.ts).
   savesAtTurnEnd(world, storyId, state);
+  // Whoever has no breath is a level of Exhaustion worse as their turn ends (clings.ts; docs/rulebook.md R222).
+  chokesAtTurnEnd(world, storyId, state);
   // A Monk ends Charmed, Frightened or Poisoned on themself as their turn ends (restore.ts).
   restoresAtTurnEnd(world, storyId, state);
   // A companion that was told nothing does no more than Dodge.

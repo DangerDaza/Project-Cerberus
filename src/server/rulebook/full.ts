@@ -444,7 +444,8 @@ export function changeHitPoints(
       event = { type: "aid", personId: person.id, who };
       break;
     case "dead":
-      event = { type: "dead", personId: person.id, who };
+      // The player's word is the player's. What the app finds somebody dead of spares whoever the world spares.
+      event = { type: "dead", personId: person.id, who, ...(opts.began && fate === "spared" ? { fate } : {}) };
       break;
     case "revive": {
       if (before.state !== "dead") throw new UserError(`${who} is not dead.`, 409);

@@ -55,6 +55,7 @@ import { leavesSays, partWords, readRider, riderHolds, riderPlayed, riderWhy, st
 import { kindOf } from "../../shared/rulebook-kind.ts";
 import { bornOf } from "../../shared/rulebook-played.ts";
 import { GRAPPLE, grabDc, grabWhy, handsWhy, heldBy, holding, riderDone, sizesOver, type RiderDone } from "../../shared/rulebook-grapple.ts";
+import { clingSays, clingsTo, smotherSays, tiedWhy } from "../../shared/rulebook-clings.ts";
 import { LIFEDRINKER, LIFEDRINKER_HEAL, SMITE, strikeOf } from "../../shared/rulebook-strikes.ts";
 import { hitDieHeals } from "../../shared/rulebook-rest.ts";
 import { QUICK_ATTACK, chainCost, chainForgone, chainFree, chainKind, chainQuick, chainTurned, chainTurns, castAgain, hasChain, hasInvestment, isChainTick, isInvested, noAttack } from "../../shared/rulebook-familiar.ts";
@@ -84,7 +85,7 @@ import { SNEAK, packWhy, sneakWhy } from "../../shared/rulebook-sneak.ts";
 import { isCrossbow, isRangedWeapon, propertiesOf, weaponOf } from "../../shared/rulebook-mastery.ts";
 import { attackFor, checkFor, evenOut } from "./throw.ts";
 import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
-import { ENFEEBLED_DIE, chargeWhy, feebleDamageWhy, feebleRollWhy, lastingCharge, lastingFeeble, lastingPlus, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { ENFEEBLED_DIE, chargeWhy, feebleDamageWhy, feebleRollWhy, lastingCharge, lastingFeeble, lastingPlus, type Given, type GivenCondition, type Lift } from "../../shared/rulebook-lasting.ts";
 import { FOLLOW, STAGGERED_WHY, STAGGERING, brutalDone, isBrutalTick, type BrutalId } from "../../shared/rulebook-brutal.ts";
 import { slowedBy } from "../../shared/rulebook-tell.ts";
 import { ownBolts, ownPoint, ownShot, ownSoaks, ownFury, ownRethrows, pierced, rethrown, rethrownWhy, OWN, strikeOrders, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
@@ -324,6 +325,9 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const grips = heldBy(lastingHere, attacker.id);
   const hands = handsWhy(sheet, lastingHere, attacker.id, onSheet, howOf(onSheet, r.how === "ranged" ? "ranged" : "melee"));
   if (hands) throw new UserError(hands, 409);
+  // What clings to somebody is held to them, and a crocodile's Tail is for nobody in its jaws (docs/rulebook.md R222).
+  const tied = tiedWhy(lastingHere, attacker, target, onSheet.name);
+  if (tied) throw new UserError(tied, 409);
   const waits = strikeWaits(has?.cls, has?.state.on ?? [], onSheet.name);
   if (waits) throw new UserError(`${onSheet.name} is only there while ${waits} is on.`, 409);
 
@@ -448,6 +452,9 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const wild: string[] = [];
   if (turn && hits.reckless.has(attacker.id) && strength) wild.push("Reckless Attack: Advantage on their attacks made with Strength until their next turn begins.");
   if (hits.fighting && hits.reckless.has(target.id)) wild.push(wildAgainst(target.name));
+  // "While attached to a target, the darkmantle can attack only the target but has Advantage on its attack rolls."
+  const clung = clingsTo(lastingHere, attacker.id);
+  if (clung?.ties === "only" && clung.personId === target.id) wild.push(`${clung.source}: Advantage while it clings to ${target.name}.`);
   // A stat block's Pack Tactics (docs/rulebook.md R217).
   if (turn && hasFeature(sheet.features, "pack-tactics") && allyBeside(world, storyId, stance, attacker.id, target.id)) wild.push(packWhy(target.name));
   // What a stat block's own words ask about whoever is attacked, and about whoever attacks (docs/rulebook.md R218).
@@ -584,7 +591,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // already, which the app knows from the blows struck and the moves told. A blow outside their turn answers
   // somebody who is there, and one said to strike from farther off is the player's word for where they stand. It
   // comes after what the attack itself refuses, so that someone who cannot act at all is told that first.
-  if (!aim && turn && !back && madeHow === "melee" && r.close !== false && !stance.near.get(attacker.id)?.has(target.id) && vitalsNow(world, storyId, attacker.id).speed <= 0) {
+  if (!aim && turn && !back && madeHow === "melee" && r.close !== false && clung?.personId !== target.id && !stance.near.get(attacker.id)?.has(target.id) && vitalsNow(world, storyId, attacker.id).speed <= 0) {
     const near = [...(stance.near.get(attacker.id) ?? [])].filter((id) => here.includes(id)).map((id) => world.getPerson(id)?.name ?? "").filter(Boolean);
     throw new UserError(cannotWalkUp(attacker.name, target.name, near), 409);
   }
@@ -832,6 +839,11 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     rolled = rolled.map((d) => ({ ...d, total: d.total * 2 }));
     ownWhy.push(`${x.name}: the damage is doubled.`);
   }
+  // "the rug can give it the Grappled condition (escape DC 13) instead of dealing damage": it does wherever it can
+  // (docs/rulebook.md R222). Whoever is too large for it, or cannot be Grappled, takes the damage.
+  const smothers = thrown.hit && turn ? parts.flatMap((p) => (p.does?.does === "smothers" ? [p.does] : []))[0] : undefined;
+  const wraps = smothers && !runs && before.state === "up" && sizesOver(sizedSheet(world, storyId, target.id), { size: smothers.size }) <= 0 && !keptOff(world, storyId, target.id, "grappled", attacker.id) ? smothers : undefined;
+  if (wraps) rolled = [];
   // The ticks that counted, kept with the line: what is once a turn is read back from them.
   const offered = offers.map((t) => t.id as string);
   const counted = [...new Set(ticked.map((t) => t.split(":")[0] ?? "").filter((t) => offered.includes(t)))]
@@ -1120,10 +1132,36 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     if (does.most !== undefined && mine.length >= does.most) return "";
     const slips = off("grappled");
     if (slips) return slips;
-    gives.push({ ...base, what: "grappled", bound: true, escape: does.escape! });
+    gives.push({ ...base, what: "grappled", bound: true, escape: does.escape!, ...(does.bars ? { bars: does.bars } : {}) });
     // Held all the same where only the Restrained condition is kept off them.
     if (does.restrained && !off("restrained")) gives.push({ ...base, what: "restrained", bound: true, escape: does.escape! });
     return `${attacker!.name} has hold of ${target!.name}, who cannot move away.`;
+  }
+  /** What is over somebody's face for as long as something clings to them or holds them so: what of it takes hold (docs/rulebook.md R222). */
+  function covers(what: readonly GivenCondition[], chokes: boolean, upon: "attached" | "grappled"): { blinded: boolean; chokes: boolean } {
+    const base = { personId: target!.id, who: target!.name, by: attacker!.id, source: onSheet!.name, until: "fight" as const, upon };
+    const on = (key: string): boolean => lastingHere.some((g) => g.what === key && g.personId === target!.id && g.by === attacker!.id && g.source === onSheet!.name);
+    const takes = what.filter((key) => !on(key) && !keptOff(world, storyId, target!.id, key, attacker!.id));
+    // "it gains 1 Exhaustion level at the end of each of its turns": nothing to whoever has Immunity to Exhaustion.
+    const air = chokes && !on("choking") && !keptOff(world, storyId, target!.id, "exhaustion", attacker!.id);
+    gives.push(...takes.map((key) => ({ ...base, what: key })), ...(air ? [{ ...base, what: "choking" as const, amount: 0 }] : []));
+    return { blinded: takes.includes("blinded"), chokes: air };
+  }
+  /** Something takes hold of whoever it hit and stays there (docs/rulebook.md R222). */
+  function clings(does: Extract<RiderDoes, { does: "clings" }>, fits: (size: CreatureSize) => boolean): string {
+    const [me, them] = [attacker!, target!];
+    // Whoever runs is out of the fight, and whoever it killed is not clung to.
+    if (runs || stood?.after.state === "dead") return "";
+    if (does.size && !fits(does.size)) return `${them.name} is too large for ${me.name} to cling to.`;
+    const there = clingsTo(lastingHere, me.id)?.personId === them.id;
+    if (!there) {
+      const { plus = 0, ...saps } = does.saps ?? { count: 0, sides: 0, kind: "" };
+      gives.push({ what: "attached", personId: them.id, who: them.name, by: me.id, source: onSheet!.name, until: "fight", ties: does.ties, breaks: does.dc, ...(does.saps ? { saps: { ...saps, ...(plus ? { plus } : {}) } } : {}), ...(does.shares ? { shares: true as const } : {}) });
+    }
+    // "If the target is a Medium or smaller creature and the darkmantle had Advantage on the attack roll, it covers the target".
+    const over = does.covers ? fits(does.covers) && plan.mode === "advantage" : true;
+    const took = over ? covers(does.what ?? [], does.chokes === true, "attached") : { blinded: false, chokes: false };
+    return there && !took.blinded && !took.chokes ? `${me.name} still clings to ${them.name}.` : clingSays(me.name, them.name, took);
   }
   /** Does what a stat block's words add to a hit besides damage, and answers with the sentence for it (docs/rulebook.md R218). */
   function bears(does: RiderDoes): string {
@@ -1174,6 +1212,16 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       return "It is a grip that is hard to get out of.";
     }
     const fits = (size: CreatureSize): boolean => sizesOver(sizedSheet(world, storyId, them.id), { size }) <= 0;
+    if (does.does === "clings") return clings(does, fits);
+    if (does.does === "smothers") {
+      if (!wraps) return "";
+      const grip = { ...base, until: "fight" as const, bound: true as const, escape: does.escape };
+      const { plus, ...starts } = does.starts;
+      gives.push({ ...grip, what: "grappled", ties: "self", shares: true, starts: { ...starts, ...(plus ? { plus } : {}) } });
+      const restrained = !keptOff(world, storyId, them.id, "restrained", me.id);
+      if (restrained) gives.push({ ...grip, what: "restrained" });
+      return smotherSays(me.name, them.name, { restrained, ...covers(["blinded"], true, "grappled") });
+    }
     if (does.does === "charge") return charged(does) ? layOn({ what: "prone", size: does.size }) : "";
     if (does.does === "opens") {
       gives.push({ ...base, what: "marked", until: "start" });

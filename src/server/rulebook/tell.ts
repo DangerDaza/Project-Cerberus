@@ -8,6 +8,7 @@ import { letsPass } from "../../shared/rulebook-mind.ts";
 import { moveFirst, standsIn } from "../../shared/rulebook-area.ts";
 import { attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { classKeyOf, classStateOf, fastHands } from "../../shared/rulebook-classes.ts";
+import { clingersOf, clingsTo } from "../../shared/rulebook-clings.ts";
 import { berriesCarried, berriesHeld } from "../../shared/rulebook-berries.ts";
 import { goodsWords, noGoods, thingKey } from "../../shared/rulebook-goods.ts";
 import { takesHold } from "./proof.ts";
@@ -82,6 +83,9 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
       holds: holding(lasting, f.personId).map((g) => g.who),
       hidden: stance.hidden.has(f.personId),
       burning: onFire(lasting, f.personId),
+      clung: clingersOf(lasting, f.personId).flatMap((g) => state.fighters.find((x) => x.personId === g.by)?.name ?? []),
+      clings: clingsTo(lasting, f.personId)?.who ?? "",
+      chokes: lasting.some((g) => g.what === "choking" && g.personId === f.personId),
       ready: waits.get(f.personId) ? readyFor(waits.get(f.personId)!) : "",
       // The berries of Goodberry they hold are told with what they carry: the narrator needs no other word for them.
       carries: [goods && !noGoods(goods) ? goodsWords(goods) : "", mine && berriesHeld(lasting, f.personId) > 0 ? berriesCarried(berriesHeld(lasting, f.personId)) : ""].filter(Boolean).join(", "),
@@ -320,9 +324,12 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
       attackWith(world, storyId, { personId: deed.who, targetId: deed.target, attack: attack.name, how: attack.reach === "ranged" ? "ranged" : "melee" }, opts);
       return;
     }
-    case "grab":
-      grab(world, storyId, { personId: deed.who, targetId: deed.target, does: deed.does }, opts);
+    case "grab": {
+      // What clings to them, or to a friend beside them, is pulled off in the same word (docs/rulebook.md R222).
+      const clung = deed.does === "escape" ? clingsTo(lastingNow(world, storyId), deed.target) : undefined;
+      grab(world, storyId, clung ? { personId: deed.who, targetId: clung.personId, does: "break", by: clung.by, source: clung.source } : { personId: deed.who, targetId: deed.target, does: deed.does }, opts);
       return;
+    }
     case "search":
       grab(world, storyId, { personId: deed.who, targetId: deed.who, does: "search" }, opts);
       return;
