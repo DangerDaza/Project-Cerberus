@@ -16,6 +16,7 @@ import { CHAOS_RULES, EVIL_RULES } from "./rules/heads.ts";
 import { KEEPER_RULES } from "./rules/keeper.ts";
 import { NEWCOMER_RULES } from "./newcomers/newcomers.ts";
 import { PICTURE_RULES, PORTRAIT_RULES } from "./pictures/describe.ts";
+import { BANTER_RULES } from "./dungeon/stock.ts";
 import { PICK_RULES } from "./rulebook/closecall.ts";
 import { FOUGHT_RULES, TALK_RULES } from "./rulebook/fightwords.ts";
 import { TELL_RULES } from "./rulebook/tellwords.ts";
@@ -216,6 +217,13 @@ export const PROMPT_LIST: readonly Listed[] = [
     about: "How an AI picks between moves that are about as good as each other for somebody who fights beside you. Only in a world played the Full way where that is switched on, on the world's Rule book page.",
     leansOn: "The answer must be one number inside <pick></pick>. Anything else, or a number that is not on the list, is not used, and the app does what it thinks best.",
     theDefault: PICK_RULES,
+  },
+  {
+    id: "dungeonLines",
+    name: "The rules for what the party says in a dungeon",
+    about: "How the short lines are written that appear over the heads of those who walk a dungeon with you. They are written once, as you go in. Only in a world played the Full way.",
+    leansOn: "The answer must be JSON with a list called lines, each with who, when and line. A line in any other form is not used, and with none the party walks in silence.",
+    theDefault: BANTER_RULES,
   },
   {
     id: "fightTell",

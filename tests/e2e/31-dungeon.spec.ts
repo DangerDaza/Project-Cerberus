@@ -1,0 +1,97 @@
+// A dungeon on its map: going in with somebody, walking by tap and by key, a door, what is said over a head, talking,
+// and the way to the story and back.
+
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import type { PlayState } from "../../src/shared/types.ts";
+import { json, openStory, storyWord } from "./helpers.ts";
+
+const map = (page: Page) => page.locator("[data-dungeon-at]");
+const stands = (page: Page, at: string) => expect(map(page)).toHaveAttribute("data-dungeon-at", at);
+const now = async (request: APIRequestContext, s: { worldId: string; storyId: number }) => (await json<PlayState>(await request.get(`/api/worlds/${s.worldId}/stories/${s.storyId}`))).dungeon!.now!;
+
+/** Presses the square that is this far from the one the party's leader stands on, which the map has in its middle away from its edges. */
+async function tap(page: Page, dx: number, dy: number, cell: number, lead: { x: number; y: number }, wide = 35, high = 27): Promise<void> {
+  const box = (await map(page).boundingBox())!;
+  const mid = (at: number, all: number, long: number): number => (all <= long ? all / 2 : Math.min(Math.max(at, long / 2), all - long / 2));
+  const [cx, cy] = [mid(lead.x + 0.5, wide, box.width / cell), mid(lead.y + 0.5, high, box.height / cell)];
+  await page.mouse.click(box.x + box.width / 2 + (lead.x + dx + 0.5 - cx) * cell, box.y + box.height / 2 + (lead.y + dy + 0.5 - cy) * cell);
+}
+
+async function goIn(page: Page, request: APIRequestContext) {
+  const story = await openStory(page, request);
+  await json(await request.put(`/api/worlds/${story.worldId}/rulebook`, { data: { mode: "full" } }));
+  await page.reload();
+  await (await storyWord(page, "Go into a dungeon")).click();
+  await expect(page.getByRole("checkbox", { name: "Sarah" })).toBeChecked();
+  await page.getByRole("button", { name: "Go in" }).click();
+  await expect(map(page)).toHaveAttribute("data-ready", "");
+  return story;
+}
+
+test("the crypt is walked with the mouse and the keys, and the map stands still while somebody talks", async ({ page, request }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  const story = await goIn(page, request);
+  await stands(page, "17,22");
+
+  // A tap walks there, and Sarah comes after.
+  await tap(page, 2, 1, 64, { x: 17, y: 22 });
+  await stands(page, "19,23");
+  await expect.poll(async () => (await now(request, story)).at).toEqual({ x: 19, y: 23 });
+  await expect(page.locator(".dungeon-bubble")).toContainText("has something to say (start)");
+
+  // A tap on a door goes up to it and opens it.
+  await page.waitForTimeout(500);
+  await tap(page, -2, -4, 64, { x: 19, y: 23 });
+  await stands(page, "17,20");
+  await expect.poll(async () => (await now(request, story)).open).toEqual(["hall-door"]);
+
+  // The keys walk on through it, into a room that is then told of.
+  await page.keyboard.down("w");
+  await expect(page.locator(".dungeon-log")).toContainText("hooded stone saints");
+  await page.keyboard.up("w");
+  await page.keyboard.down("ArrowUp");
+  await stands(page, "17,11");
+  await page.keyboard.up("ArrowUp");
+
+  // The gate is locked. Nothing is written but what somebody says of it.
+  await page.getByRole("button", { name: "Open: the iron gate" }).click();
+  await expect(page.getByText("The gate is locked.")).toBeVisible();
+  expect((await now(request, story)).open).toEqual(["hall-door"]);
+
+  // A bubble is answered from the line, which the narrator takes up, and the map goes on after.
+  await page.locator(".dungeon-bubble").first().click();
+  const line = page.getByRole("textbox", { name: /does or says/ });
+  await expect(line).toBeFocused();
+  await expect(line).toHaveAttribute("placeholder", "Answer Sarah");
+  await line.fill("Stay close to me.");
+  await line.press("Enter");
+  await expect(page.locator(".dungeon-log .msg-narrator")).toContainText("speaker tags are working");
+  await expect(page.locator(".dungeon-bubble")).toContainText("speaker tags are working");
+  await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+
+  // Out to the story, where all of it stands, and back to the same square.
+  await page.getByRole("link", { name: "Into the story" }).click();
+  await expect(page.getByText("hooded stone saints")).toBeVisible();
+  await page.getByRole("link", { name: "Back to the map" }).click();
+  await stands(page, "17,11");
+  expect(errors).toEqual([]);
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test("the map is above and the chat below, and the stairs lead back out", async ({ page, request }) => {
+    const story = await goIn(page, request);
+    const [m, c] = [(await map(page).boundingBox())!, (await page.locator(".dungeon-chat").boundingBox())!];
+    expect(m.width).toBeGreaterThan(385);
+    expect(c.y).toBeGreaterThanOrEqual(m.y + m.height - 1);
+    expect(c.y + c.height).toBeLessThanOrEqual(845);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    await tap(page, -2, -2, 52, { x: 17, y: 22 });
+    await stands(page, "15,20");
+    await page.getByRole("button", { name: "Leave: the stairs up" }).click();
+    await expect(page.getByText("comes back up out of The Lantern Crypt")).toBeVisible();
+    const state = await json<PlayState>(await request.get(`/api/worlds/${story.worldId}/stories/${story.storyId}`));
+    expect(state.dungeon!.now).toBeNull();
+  });
+});

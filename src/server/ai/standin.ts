@@ -65,6 +65,7 @@ import { ATTACK_RULES_LABEL, CAST_RULES_LABEL } from "../rulebook/whichblow.ts";
 import { WHICH_RULES_LABEL } from "../rulebook/whichroll.ts";
 import { SKILLS } from "../../shared/rulebook-play.ts";
 import { FILL_LIST_LABEL, FILL_RULES_LABEL } from "../rulebook/fromstory.ts";
+import { BANTER_RULES_LABEL } from "../dungeon/stock.ts";
 import { SEED_RULES_LABEL } from "../seeds/seeds.ts";
 import { SUGGEST_RULES_LABEL } from "../suggest.ts";
 import { DAY_PLAN_RULES_LABEL } from "../rules/dayplan.ts";
@@ -731,6 +732,15 @@ export function standinIdeas(req: AiRequest): string {
   return JSON.stringify({ moves: moves.map((move) => ({ leaves: "what comes of it", move })) });
 }
 
+/** One line for each moment from everyone in the party, each naming who says it and when. */
+export function standinBanter(req: AiRequest): string {
+  const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
+  const party = /# The party\n[^\n]*\n\n([\s\S]*?)(?=\n\n# )/.exec(text)?.[1] ?? "";
+  const who = party.split("\n\n").map((p) => p.split(":")[0]!.trim()).filter(Boolean);
+  const moments = [...(/# The moments\n([\s\S]*?)\n\n/.exec(text)?.[1] ?? "").matchAll(/^(\w+): /gm)].map((m) => m[1]!);
+  return JSON.stringify({ lines: moments.flatMap((when) => who.map((name) => ({ who: name, when, line: `${name.split(" ")[0]} has something to say (${when}).` }))) });
+}
+
 /** The scripted account of a scene: what the player wrote in it, and nothing else. */
 export function standinAccount(req: AiRequest): string {
   const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
@@ -882,6 +892,10 @@ export class StandinConnector implements Connector {
       const job = req.prompt.system[0]?.label;
       if (job === SUGGEST_RULES_LABEL) {
         const answer = req.model === "stand-in-unreadable-notes" ? "I have no ideas in the form you asked for." : standinIdeas(req);
+        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
+      }
+      if (job === BANTER_RULES_LABEL) {
+        const answer = req.model === "stand-in-unreadable-notes" ? "They say nothing." : standinBanter(req);
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
       if (job === TELL_RULES_LABEL) {

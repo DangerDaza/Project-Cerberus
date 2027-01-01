@@ -1,6 +1,7 @@
 // Types shared by the server and the screen. Nothing here may import from
 // either side, so both can depend on it.
 
+import type { DungeonDeed, DungeonView } from "./dungeon.ts";
 import type { AiJobId, AiOptions, Takes } from "./aioptions.ts";
 import type { Preset } from "./presets.ts";
 import type { ThinkingState } from "./thinking.ts";
@@ -455,7 +456,7 @@ export interface NewStoryInput {
 }
 
 export type MessageRole = "player" | "narrator" | "event";
-export type EventKind = "scene" | "cast" | "dice";
+export type EventKind = "scene" | "cast" | "dice" | "dungeon";
 export type VariantStatus = "writing" | "done" | "stopped" | "failed";
 
 export interface Usage {
@@ -610,6 +611,8 @@ export interface StoryMessage {
    */
   note: string;
   dice: DiceRoll | null;
+  /** For a line that was played on a dungeon's map: what it did there. */
+  deed?: DungeonDeed;
   /** For the line that opens a scene: where and when it began. */
   sceneStart: SceneInput | null;
   /** Which version is showing, counted from 0, and how many exist. */
@@ -816,6 +819,8 @@ export interface SinceScene {
 }
 
 export interface PlayState {
+  /** The dungeon the party is in, or those it could go into. Null in a world that is not played the Full way. */
+  dungeon: DungeonView | null;
   world: { id: string; name: string };
   story: { id: number; title: string; playerId: number; opening: string };
   scenes: Scene[];

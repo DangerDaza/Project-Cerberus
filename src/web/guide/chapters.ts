@@ -612,6 +612,18 @@ export const GUIDE: GuideGroup[] = [
         ],
       },
       {
+        id: "dungeon",
+        title: "Dungeons on a map",
+        line: "Walk your party through a dungeon seen from above, and talk to them on the way.",
+        body: [
+          { p: "In a world played by the *Full* rules, *Go into a dungeon* under the line you write on opens a map. Say who comes along, three at most out of those in the scene, and press *Go in*." },
+          { p: "Press a square and you walk there, with the others behind you. On a keyboard the arrow keys or W, A, S and D walk too. Press a door or a thing and you walk up to it, and the button that comes up opens it, reads it or searches it. Drag the map to look around, and make it larger with two fingers or the wheel." },
+          { p: "Your party talks as you go, in bubbles over their heads. Answer them, or say anything else, on the line under the map: the narrator answers, and knows where you are and what you have found. Walking itself asks no AI. One request as you go in writes what they may say, so for the first moments they can be quiet." },
+          { p: "*Into the story* shows the same moment as a page of the story, for anything small figures can't show, and *Back to the map* leads back. *Undo* takes back a door or a find as it does a reply. The stairs lead out." },
+          { where: "In a story, *Go into a dungeon* under the line you write on. Only in worlds whose *Rule book* page is set to *Full*: see [[rulebook|The rule book]]." },
+        ],
+      },
+      {
         id: "themes",
         title: "Themes",
         line: "Twelve looks, and a way to make your own.",

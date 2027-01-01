@@ -5,6 +5,8 @@
 // it. The screen listens on a separate stream, so closing the tab or locking a
 // phone never stops a reply, and the screen can catch up when it comes back.
 
+import type { DungeonDeed } from "../shared/dungeon.ts";
+import { dungeonLines, dungeonView } from "./dungeon/dungeon.ts";
 import { randomInt } from "node:crypto";
 import { speakersIn } from "../shared/blocks.ts";
 import type { CastEventData, SceneEventData } from "../shared/events.ts";
@@ -416,6 +418,7 @@ export class Play {
         text: plainLine(m.text, dice),
         note,
         dice,
+        ...(m.kind === "dungeon" ? { deed: parseJson<DungeonDeed>(m.data) ?? undefined } : {}),
         sceneStart: m.kind === "scene" ? sceneStartOf(m, scenes) : null,
         variantIndex,
         variantCount,
@@ -464,6 +467,7 @@ export class Play {
       now: this.sceneNow(world, storyId),
       rulebook: withForced(world, storyId, withGoods(world, storyId, playViewMend(world, storyId))),
       pictures: this.studio.view(world, storyId),
+      dungeon: dungeonView(world, storyId),
     };
   }
 
@@ -792,6 +796,7 @@ export class Play {
       sheets: sheetLines(world, storyId),
       hurt: hurtLines(world, storyId),
       fight: fightLines(world, storyId),
+      dungeon: dungeonLines(world, storyId, history),
       fresh: freshWays,
       spells: spellLines(world, storyId),
     });

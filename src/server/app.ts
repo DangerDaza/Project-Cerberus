@@ -50,6 +50,7 @@ import { keptOf, seedStarter, starterInfo, starterOf, STARTERS } from "./db/star
 import { Welcome } from "./welcome.ts";
 import { parseJson, type WorldDb } from "./db/worlddb.ts";
 import { inWorld } from "./rulebook/ownspells.ts";
+import { dungeonDo } from "./dungeon/dungeon.ts";
 import { addRulebookRoutes } from "./rulebook/routes.ts";
 import { cardRefused } from "./rulebook/proof.ts";
 import { BackupError, type Worlds } from "./db/worlds.ts";
@@ -1955,6 +1956,16 @@ export function createApp(deps: AppDeps): Hono {
   const base = "/api/worlds/:world/stories/:story";
 
   hono.get(base, (c) => c.json(play.getState(world(c), id(c, "story"))));
+
+  /** One thing done on a dungeon's map. */
+  hono.post(`${base}/dungeon`, async (c) => {
+    const w = world(c);
+    const storyId = id(c, "story");
+    const changed = (): void => play.nudge(w, storyId);
+    dungeonDo(appDb, w, storyId, await body(c), { writing: play.isWriting(w, storyId), changed });
+    changed();
+    return c.json(play.getState(w, storyId));
+  });
 
   /**
    * Only what changes from moment to moment: the reply being written, and a
