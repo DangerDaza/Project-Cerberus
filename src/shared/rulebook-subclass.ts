@@ -348,6 +348,8 @@ export interface SubUse extends Needs {
   who?: "self" | "other" | "any" | "many";
   /** Of several: so many at most, and whoever does it can be one of them. */
   upTo?: number;
+  /** How many feet away whoever it is used on may be (docs/rulebook.md R221). Left out, it is read from what `says` says of it; 0 is no distance at all. */
+  within?: number;
   roll?: Dice;
   /** What the roll does to whom it is used on. "raise" brings someone dead back to life with that many Hit Points. "less" takes it off the blow that has just hurt them, and "stand" leaves someone it brought down with that many Hit Points. Of an attack roll that hit them, "miss" makes it a miss, "armor" holds it against that much more Armor Class, "again" has it rolled with Disadvantage, and "half" halves the damage of any blow. */
   does?: "heal" | "temp" | "harm" | "raise" | "less" | "stand" | "miss" | "armor" | "again" | "half" | /** Someone down has half of their most Hit Points again. */ "rouse";
@@ -845,7 +847,7 @@ const pickAt = (raw: unknown, where: string): SubPick => {
   return options.length > 0 ? { id: idAt(r.id, where), says: words(r.says, where, 300), count: numAt(r.count, where), options, ...(r.swaps === undefined ? {} : { swaps: oneOf(r.swaps, SWAPS, where) }) } : bad(where, "a choice needs something to choose from.");
 };
 const useAt = (raw: unknown, where: string): SubUse => {
-  const r = known(objectAt(raw, where), where, [...NEEDS, "id", "name", "takes", "says", "line", "once", "acted", "spoils", "group", "keeps", "draws", "chooses", "slotBack", "auto", "again", "cost", "follows", "passes", "after", "answers", "who", "roll", "does", "kinds", "lifts", "table", "mends", "foe", "save", "gives", "starts", "stops", "turn", "orders", "away", "tells", "back", "pierces", "share", "inspired", "rolls", "skilled", "brings", "wakes", "commands", "rethrows", "theirs", "kit", "makes", "upTo", "fells"]);
+  const r = known(objectAt(raw, where), where, [...NEEDS, "id", "name", "takes", "says", "line", "once", "acted", "spoils", "group", "keeps", "draws", "chooses", "slotBack", "auto", "again", "cost", "follows", "passes", "after", "answers", "who", "roll", "does", "kinds", "lifts", "table", "mends", "foe", "save", "gives", "starts", "stops", "turn", "orders", "away", "tells", "back", "pierces", "share", "inspired", "rolls", "skilled", "brings", "wakes", "commands", "rethrows", "theirs", "kit", "makes", "upTo", "within", "fells"]);
   const out: SubUse = {
     id: idAt(r.id, where),
     name: words(r.name, where, 60),
@@ -901,6 +903,7 @@ const useAt = (raw: unknown, where: string): SubUse => {
       pierces: yes,
       share: yes,
       upTo: (x, w) => whole(x, w, 1, 12),
+      within: (x, w) => whole(x, w, 0, 5280),
       inspired: yes,
       skilled: yes,
       away: awayAt,

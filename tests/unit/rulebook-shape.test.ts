@@ -175,12 +175,12 @@ describe("Wild Shape, by the book", () => {
     expect(shaped.skills).toHaveLength(4);
     expect(shaped.saves).toEqual(["int", "wis"]);
     expect(shaped.tools).toEqual([]);
-    // Class, spellcasting and Experience Points stay; what is worn is merged into the form; a species' trait is no class feature and no feat.
+    // Class, spellcasting and Experience Points stay; what is worn is merged into the form; a species' trait is no class feature and no feat. The Wolf's own trait comes with its stat block.
     expect(shaped.character).toEqual(own.character);
     expect(shaped.casting).toEqual(own.casting);
     expect(shaped.experience).toBe(900);
     expect(shaped.worn).toBeUndefined();
-    expect(shaped.features).toEqual(["magician"]);
+    expect(shaped.features).toEqual(["magician", "pack-tactics"]);
     expect(shaped.challenge).toBeUndefined();
     expect(shaped.shape).toEqual({ id: "creature:wolf", name: "Wolf", saves: wolf.saves, skills: wolf.skills });
     expect(classStateOf(shaped)).toMatchObject({ cls: "class:druid", level: 3 });

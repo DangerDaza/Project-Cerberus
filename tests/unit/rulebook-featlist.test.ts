@@ -23,6 +23,7 @@ import { lastingNow, linesNow, turnLeftNow } from "../../src/server/rulebook/sta
 import { sheetIn } from "../../src/server/rulebook/shape.ts";
 import { usesNow, vitalsNow } from "../../src/server/rulebook/used.ts";
 import { useFeature, usesView } from "../../src/server/rulebook/uses.ts";
+import { mendersNow } from "../../src/server/rulebook/menders.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 import { offMap } from "../helpers/offmap.ts";
 
@@ -262,6 +263,23 @@ describe("in a story", () => {
     mendRoll(t.world, s, offer, quiet);
     expect(linesNow(t.world, s).at(-1)).toMatchObject({ mended: { made: false, plus: -4, spoils: true }, attack: { hit: false } });
     expect(said(s)).toContain("it misses after all");
+  });
+
+  it("Fate reaches 60 feet on a fight's map, and no farther", async () => {
+    people("fighter", 19, { 19: { id: "boon-of-fate", ability: "str" } });
+    const s = await startStory(t, ["Sarah", "Walter Brask"]);
+    fightDo(t.world, s, { do: "start", ground: "open", fighters: [[sam(), "with"], [sarah(), "with"], [walter(), "against"]].map(([personId, side]) => ({ personId, side, surprised: false })) } as never, quiet);
+    const stand = (x: number): void => {
+      const stands = [{ personId: sam(), x: 1, y: 8 }, { personId: sarah(), x: 2, y: 8 }, { personId: walter(), x, y: 8 }].map((p) => ({ ...p, size: "medium" as const }));
+      t.world.addMessage({ storyId: s, sceneId: t.world.currentScene(s)!.id, turnId: null, role: "event", kind: "dice", text: "They stand elsewhere.", data: { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, board: { stands } } });
+    };
+    const fate = (who: number, spoils: boolean): string[] => mendersNow(t.world, s, who, { spoils }).map((m) => m.id).filter((id) => id.includes("fate"));
+    stand(13);
+    expect(fate(walter(), true)).toHaveLength(1);
+    expect(fate(sarah(), false)).toHaveLength(1);
+    stand(14);
+    expect(fate(walter(), true)).toEqual([]);
+    expect(fate(sarah(), false)).toHaveLength(1);
   });
 
   it("Spell Recall keeps the slot when the d4 shows its level", async () => {

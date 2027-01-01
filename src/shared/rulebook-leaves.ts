@@ -48,8 +48,8 @@ export interface Leaves {
   against?: string;
   /** For "enhanced": the ability their checks have Advantage with, by key. */
   ability?: string;
-  /** An action and a Strength (Athletics) check against the spell save DC of whoever did it ends it (src/shared/rulebook-breakfree.ts). */
-  breaks?: true;
+  /** An action and a Strength (Athletics) check against the spell save DC of whoever did it ends it (src/shared/rulebook-breakfree.ts). A number is the DC itself: a Net's 10. */
+  breaks?: true | number;
   /**
    * Damage they take as each of their turns begins while it lasts; `more` dice for each spell slot level above the
    * spell's own. `save`: after that damage they make this saving throw against the spell save DC of whoever did it,
@@ -97,6 +97,8 @@ export interface Leaves {
   near?: number;
   /** It is theirs for as long as they are in the same spell's area. */
   rides?: true;
+  /** For "charged": it is used up by a hit, or by the shot (Basic Poison; `Given.coat`). */
+  coat?: Given["coat"];
 }
 
 /**
@@ -164,7 +166,8 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     ...(l.kinds !== undefined ? { kinds: [...l.kinds] } : {}),
     ...(l.against !== undefined ? { against: l.against } : {}),
     ...(l.ability !== undefined ? { ability: l.ability } : {}),
-    ...(l.breaks ? { breaks: spell?.dc ?? save?.dc ?? 0 } : {}),
+    ...(l.breaks ? { breaks: l.breaks === true ? (spell?.dc ?? save?.dc ?? 0) : l.breaks } : {}),
+    ...(l.coat ? { coat: { ...l.coat } } : {}),
     ...(l.starts
       ? { starts: { count: l.starts.count + (l.starts.more ?? 0) * (spell?.above ?? 0), sides: l.starts.sides, kind: l.starts.kind, ...(l.starts.save ? { save: { ability: l.starts.save, dc: spell?.dc ?? save?.dc ?? 0 } } : {}) } }
       : {}),

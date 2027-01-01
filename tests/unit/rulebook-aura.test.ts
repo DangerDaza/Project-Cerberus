@@ -171,9 +171,9 @@ describe("who stands in whose aura", () => {
     expect(note("Aura of Protection").does).toContain("under Features, say who stands in the aura");
     for (const name of ["Aura of Courage", "Aura of Devotion"]) {
       expect(note(name).ways).toEqual(["roll"]);
-      expect(note(name).does).toContain("Nor can the allies said to stand in their aura");
+      expect(note(name).does).toContain("Nor can the allies who stand in their aura");
     }
-    expect(note("Aura Expansion").does).toBe("The Aura of Protection reaches 30 feet: that is how far off an ally can be said to stand in it.");
+    expect(note("Aura Expansion").does).toBe("The Aura of Protection reaches 30 feet: that is how far off an ally can stand in it.");
     // Saying who stands where is nothing the Paladin does: being kept from acting does not stop it.
     expect([AURA, AURA_CLEAR].map(usableStill)).toEqual([true, true]);
   });

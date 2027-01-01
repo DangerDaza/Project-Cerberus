@@ -7725,11 +7725,20 @@ makes it a step of one point at most, slower up than down. A score of 1 is a
 betrayal, three points at once, and a grudge that stays until it is let go or
 the person has the tag Forgiving.
 
-**Rl6. An old grudge is kept without its anger.** 2027-01-01. Past sixty days of
-story time the narrator is told that it is neither forgotten nor forgiven, and
-that the anger of the day is over. The notes say both that old moods fade and
-that a grudge does not. Two real-AI plays had someone pick up the same quarrel
-word for word after fifteen months.
+**Rl6. Met again after a long time.** 2027-01-01. The owner's: how someone takes
+it is based on who they are as a character, and only when that can't be told is
+it a roll on six, as they show up: forgiven, still angry, nice to your face
+while plotting, cold, wanting something first, or hurt. Tags tilt the roll. A
+long time is thirty days of story time since they last met (picked here). An AI
+that names a way has to copy the words on the page it rests on, or the dice
+decide. It takes the place of a grudge that faded by itself for the tag
+Forgiving, which tilts the roll now.
+
+**Rl7. Nothing tells a plotter from a friend.** 2027-01-01. The narrator is told
+the same words for someone who has forgiven and someone who only says so, so
+neither the story nor a screen that shows a prompt gives it away. What they do
+about it is a Knife. Someone who has a secret of that kind already is cold
+instead: a second one would take the first away.
 
 **Rl3. Only the steps are kept.** 2027-01-01. A number is worked out from where
 the pair began and every step since, so undoing a scene takes its steps back,
@@ -7918,6 +7927,13 @@ in last, and are put back if anything in the same lot fails.
 **Si14. What she can't change she shows the way to.** 2027-01-01. Under her
 answer stands a link to that part of Settings. Bigger letters are the plainest
 case: Comfort is kept on each device by itself, so the PC can't set it.
+
+**Si15. She stands on the box you write in, small.** 2027-01-01. A pixel
+figure, 118 by 84, at the end of the line that asks, drawn dot for dot and never
+enlarged. She breathes and blinks while she waits, and her orb flares while she
+works, which the words beside Stop say too: the figure is only to look at, and
+a screen reader passes it by. With less motion asked for she stands still. The
+sheet is one file, `src/web/sibyl/figure.webp`, made with Pixel Lab.
 
 ## Assumed, not yet confirmed by the owner
 

@@ -98,6 +98,8 @@ export interface Mender {
   better?: true;
   /** Only for a saving throw against something that leaves one of these conditions, by key. */
   against?: readonly string[];
+  /** How many feet away from whoever gives it the one who rolled may be (docs/rulebook.md R221). */
+  feet?: number;
 }
 
 /** What a line made again keeps of how it was mended. */
@@ -287,6 +289,8 @@ export function mendersOf(theirs: MendClass | readonly MendClass[] | null, left:
 
 /** The level a Bard has Countercharm from. */
 export const COUNTERCHARM_LEVEL = 7;
+/** "If you or a creature within 30 feet of you fails a saving throw" */
+export const COUNTERCHARM_FEET = 30;
 /** The conditions Countercharm answers a failed saving throw against. */
 export const COUNTERCHARM_AGAINST = ["charmed", "frightened"] as const;
 
@@ -297,7 +301,7 @@ export const COUNTERCHARM_AGAINST = ["charmed", "frightened"] as const;
  */
 export function counterCharm(cls: { key: string | null; level: number } | null): Mender | null {
   if (!cls || cls.key !== "bard" || cls.level < COUNTERCHARM_LEVEL) return null;
-  return { id: "countercharm", name: "Countercharm", kinds: ["save"], anew: true, better: true, reaction: true, against: COUNTERCHARM_AGAINST };
+  return { id: "countercharm", name: "Countercharm", kinds: ["save"], anew: true, better: true, reaction: true, against: COUNTERCHARM_AGAINST, feet: COUNTERCHARM_FEET };
 }
 
 /** "A d6 from Sarah, for one roll of theirs that fails within the hour." */

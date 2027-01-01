@@ -9,7 +9,7 @@ import type { AttackRoll, Cover } from "./rulebook-attack.ts";
 import { areaOf, reachFeet } from "./rulebook-area.ts";
 import type { FightEvent, FightState } from "./rulebook-fight.ts";
 import { blinksWith } from "./rulebook-lasting.ts";
-import { SQUARE_FEET, coverOf, drivenFrom, feetApart, freeNear, leavesReach, pathTo, reachOf, sameSquare, squaresApart, wideOf, type AreaAt, type Ground, type Other, type Square, type Stand, type Step, type Walker } from "./rulebook-map.ts";
+import { SQUARE_FEET, coverOf, drawnTo, drivenFrom, feetApart, freeNear, leavesReach, pathTo, reachOf, sameSquare, squaresApart, wideOf, type AreaAt, type Ground, type Other, type Square, type Stand, type Step, type Walker } from "./rulebook-map.ts";
 import type { Apart } from "./rulebook-tell.ts";
 import type { Cost } from "./rulebook-turn.ts";
 import { isIn, walkedGround, type AreaMet, type AreaView } from "./rulebook-zone.ts";
@@ -110,8 +110,11 @@ const PUSH_FEET = 10;
 /** Whose doing a line is. */
 const byOf = (line: BoardLine): number | undefined => line.attack?.personId ?? line.cast?.personId ?? line.use?.personId;
 
-/** Where a line leaves those it shoves or draws near. Empty when it moves nobody, or the fight is on no map. */
-export function shovedBy(board: Board | null, line: BoardLine): Stand[] {
+/**
+ * Where a line leaves those it shoves or draws near, and what clings to one of them, by `clingers`, which goes along
+ * (docs/rulebook.md R222). Empty when it moves nobody, or the fight is on no map.
+ */
+export function shovedBy(board: Board | null, line: BoardLine, clingers: (personId: number) => readonly number[] = () => []): Stand[] {
   if (!board) return [];
   const by = byOf(line);
   const moves: Apart[] = [...(line.attack?.mastery?.name === "Push" && line.attack.targetId !== undefined ? [{ personId: line.attack.targetId, feet: PUSH_FEET }] : []), ...(line.away ?? [])];
@@ -124,7 +127,9 @@ export function shovedBy(board: Board | null, line: BoardLine): Stand[] {
     const others = stands.filter((s) => s.personId !== me.personId);
     let to: Square | undefined;
     const goal = others.find((s) => s.personId === (a.near ?? a.after));
-    if (goal && a.near !== undefined) to = squaresApart(me, goal) <= 1 ? me : freeNear(board.ground, me, me.size, others, (s) => squaresApart({ ...s, size: me.size }, goal) === 1);
+    // So many feet straight toward somebody, and no farther than beside them.
+    if (goal && a.near !== undefined && a.feet !== undefined) to = drawnTo(board.ground, me, goal, others, a.feet);
+    else if (goal && a.near !== undefined) to = squaresApart(me, goal) <= 1 ? me : freeNear(board.ground, me, me.size, others, (s) => squaresApart({ ...s, size: me.size }, goal) === 1);
     // Straight after somebody: the free square nearest to them that the feet get to.
     else if (goal) to = freeNear(board.ground, goal, me.size, others, (s) => feetApart(me, { ...s, size: me.size }) <= (a.feet ?? 0));
     else if (from && from.personId !== me.personId) to = drivenFrom(board.ground, me, from, others, a.feet ?? PUSH_FEET);
@@ -132,6 +137,14 @@ export function shovedBy(board: Board | null, line: BoardLine): Stand[] {
     const stand = { personId: me.personId, x: to.x, y: to.y, size: me.size };
     out.set(me.personId, stand);
     stands = [...others, stand];
+    for (const id of clingers(me.personId)) {
+      const c = stands.find((s) => s.personId === id);
+      const rest = stands.filter((s) => s.personId !== id);
+      const at = c && freeNear(board.ground, { x: c.x + to.x - me.x, y: c.y + to.y - me.y }, c.size, rest, (s) => squaresApart({ ...s, size: c.size }, stand) === 1);
+      if (!c || !at) continue;
+      out.set(id, { personId: id, x: at.x, y: at.y, size: c.size });
+      stands = [...rest, out.get(id)!];
+    }
   }
   return [...out.values()];
 }
@@ -398,20 +411,49 @@ export function lastMoved(lines: readonly ((BoardLine & { tell?: { moved?: { per
   let out: Square[][] = [];
   for (const l of lines) {
     if (!l) continue;
-    const was = reader.now();
+    // Where they stood before this line: taking it in moves them.
+    const was = [...(reader.now()?.stands ?? [])];
     reader.take(l);
     if (l.board?.ground !== undefined || !l.board?.stands?.length) {
       if (l.board?.ground !== undefined) out = [];
       continue;
     }
     out = l.board.stands.flatMap((s) => {
-      const from = was && standOf(was, s.personId);
+      const from = was.find((x) => x.personId === s.personId);
       const path = l.tell?.moved?.personId === s.personId && l.tell.moved.path?.length ? l.tell.moved.path : [{ x: s.x, y: s.y }];
       const half = (wideOf(s.size) - 1) / 2;
       return from ? [[from, ...path].map((p) => ({ x: p.x + half, y: p.y + half }))] : [];
     });
   }
   return out;
+}
+
+/**
+ * How many feet somebody came straight at somebody else right before now, for what "moved 20+ feet straight toward it
+ * immediately before the hit" asks for (docs/rulebook.md R218). Each step of it took them 5 feet nearer, with no way
+ * round, and nothing else they did came between it and now. Nothing where no fight is on a map, which alone can say.
+ */
+export function ranAt(lines: readonly ((BoardLine & { tell?: { moved?: { personId: number; path?: readonly Square[] } } }) | null)[], personId: number, targetId: number): number | undefined {
+  const reader = boardReader();
+  let way: Square[] = [];
+  for (const l of lines) {
+    if (!l) continue;
+    // Where they stood before this line: taking it in moves them.
+    const from = reader.now()?.stands.find((s) => s.personId === personId);
+    reader.take(l);
+    const moved = l.tell?.moved?.personId === personId ? l.tell.moved.path : undefined;
+    if (l.fight || byOf(l) === personId) way = [];
+    else if (moved?.length && from) way = [...(way.length > 0 ? way : [from]), ...moved];
+    // Put somewhere else by what somebody did to them.
+    else if (l.board?.stands?.some((s) => s.personId === personId)) way = [];
+  }
+  const board = reader.now();
+  const [me, target] = board ? [standOf(board, personId), standOf(board, targetId)] : [];
+  if (!me || !target) return undefined;
+  const far = way.map((s) => squaresApart({ ...me, x: s.x, y: s.y }, target));
+  let steps = 0;
+  while (steps + 1 < far.length && far[far.length - 2 - steps] === far[far.length - 1 - steps]! + 1) steps += 1;
+  return steps * SQUARE_FEET;
 }
 
 /** The line of a walk. `beside`: who of the other side they end beside. `feet`: what it cost them, where that is more than the way is long. */
