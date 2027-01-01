@@ -468,15 +468,16 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
   // Somebody who follows a suggestion to leave is out of the fight once they are away.
   if (told && up(me.personId) && awayNow(world, storyId, me.personId)) return fightDo(world, storyId, { do: "leave", personId: me.personId }, opts) as void;
   const serves = !told && up(me.personId) && familiarLinks(world).has(me.personId);
-  // Somebody on the player's side decides for themselves what is best (think.ts, docs/rulebook.md R179). Whoever is
-  // ruled does what they are told to, and an enemy goes by the plain rules below.
-  const thinks = me.side === "with" && ordered === undefined;
+  // Whoever takes their own turn decides for themselves what is best (think.ts, docs/rulebook.md R179), an enemy as far
+  // as its nature goes (R210). Whoever is ruled does what they are told to, and goes by the plain rules below.
+  const ours = me.side === "with";
+  const thinks = ordered === undefined && (ours || getSetting(world).foesPlain !== true);
   const from = world.listMessages(storyId).length;
   const did = told ? "" : serves ? familiarGuards(me.name) : up(me.personId) ? (thinks ? decides() : act()) : `${me.name} cannot act this turn.`;
   // Somebody who left a lost fight has handed the turn on as they went.
   if (thinks && fightNow(world, storyId)?.fighters.every((f) => f.personId !== me.personId) !== false) {
     const lines = world.listMessages(storyId).slice(from);
-    if (lines[0]) markTell(world, storyId, lines[0].id, lines.length);
+    if (ours && lines[0]) markTell(world, storyId, lines[0].id, lines.length);
     return;
   }
   // Whoever broke free with their action has their feet still, and gets out with them.
@@ -486,7 +487,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
   // passed, and asked to play it again the app carries on with what the turn has left.
   if (note !== WAITS) passTurn(world, storyId, sceneId, really, note, serves ? [{ personId: me.personId, who: me.name }] : []);
   // Everything somebody did of themselves comes off in one press of "Take it back", and the turn is the player's to make.
-  const done = thinks ? world.listMessages(storyId).slice(from) : [];
+  const done = thinks && ours ? world.listMessages(storyId).slice(from) : [];
   if (done[0]) markTell(world, storyId, done[0].id, done.length);
 
   /** The blows of whoever acts in their turn, with what the turn has left to tell it with. */
@@ -892,8 +893,8 @@ export function linesToTakeBack(world: WorldDb, storyId: number): number {
     const reacted = roll?.cast?.personId ?? roll?.use?.personId;
     const back = (roll?.attack && state?.fighters.find((f) => f.personId === roll.attack!.personId)?.side === "with") || (reacted !== undefined && state?.fighters.find((f) => f.personId === reacted)?.side === "with");
     // A command an enemy followed is the app's doing, not the player's, and so are what a turn's beginning did and
-    // the way out of a spell's area that the app's own fighter took (area.ts).
-    if (roll?.fight?.type !== "start" && i > within && !roll?.began && (roll?.talk || (roll?.tell && !roll.tell.obeys && !roll.tell.out && !roll.tell.into && !(roll.tell.moved?.path && turn?.side !== "with")) || back || turn?.side === "with")) last = i;
+    // the way out of a spell's area that the app's own fighter took (area.ts), and what an enemy thought of in its turn.
+    if (roll?.fight?.type !== "start" && i > within && !roll?.began && (roll?.talk || (roll?.tell && !roll.tell.obeys && !roll.tell.out && !roll.tell.into && !(turn?.side !== "with" && (roll.tell.moved ? roll.tell.moved.path : roll.tell.you === ""))) || back || turn?.side === "with")) last = i;
     // A walk of several stretches is one doing from its first line: a later stretch of it ends it no sooner. A turn somebody took of themselves is one doing too.
     if (i > within || roll?.tell) within = Math.max(within, i + (marks.get(m.id) ?? 1) - 1);
     if (roll?.fight) state = applyFight(state, roll.fight);
