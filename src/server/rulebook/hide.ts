@@ -7,7 +7,7 @@
 
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
 import { useSaveLine, type UseRoll } from "../../shared/rulebook-classes.ts";
-import { canAct, standingOf } from "../../shared/rulebook-full.ts";
+import { canAct } from "../../shared/rulebook-full.ts";
 import { HIDE, HIDE_DC, HIDE_ID, hideAlready, hideCame, hideNowhere, hideTries } from "../../shared/rulebook-hide.ts";
 import { ABILITY_NAME, bookCondition } from "../../shared/rulebook-play.ts";
 import { obscuring } from "../../shared/rulebook-sight.ts";
@@ -18,12 +18,11 @@ import { UserError } from "../errors.ts";
 import { coveredNow } from "./board.ts";
 import { beginRoll, writeRoll } from "./dice.ts";
 import { fightNow } from "./fight.ts";
-import { bookEvents, requireFull, sceneIds, standingView } from "./full.ts";
+import { bookEvents, requireFull, sceneIds, standingView, standingNow } from "./full.ts";
 import { roll } from "./grapple.ts";
 import { countedConditions } from "./light.ts";
 import { unseenNow } from "./sight.ts";
 import { charge, lastingNow, stanceNow, turnLeftNow } from "./stance.ts";
-import { vitalsNow } from "./used.ts";
 
 const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
 
@@ -74,7 +73,7 @@ export function hideOut(world: WorldDb, storyId: number, raw: unknown, opts: { w
   // Without turns there is nobody's attack for it to count against: outside a fight a check is rolled as any other.
   if (!(fightNow(world, storyId)?.fighters ?? []).some((f) => f.personId === person.id)) throw new UserError(`${person.name} is not in a fight. Outside one, tell it in the story, and a check settles it.`, 409);
 
-  const state = standingOf(bookEvents(world, storyId), person.id, vitalsNow(world, storyId, person.id).hpMax).state;
+  const state = standingNow(world, storyId, person.id).state;
   if (state !== "up") throw new UserError(`${person.name} is ${state === "dead" ? "dead" : "down, and can do nothing until they are on their feet again"}.`, 409);
   const stuck = countedConditions(world, storyId, person.id).map((c) => c.name).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
   if (stuck) throw new UserError(`${stuck.trim()}: ${person.name} can take no action, Bonus Action or Reaction.`, 409);

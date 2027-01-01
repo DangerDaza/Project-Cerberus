@@ -24,6 +24,7 @@ import {
   usableDown,
   usableStill,
   useAction,
+  saveTotal,
   useSaveLine,
   type Resource,
   type UseNow,
@@ -38,7 +39,7 @@ import {
   attacksATurn,
   fleetSteps,
 } from "../../shared/rulebook-classes.ts";
-import { applyEvent, damageAgainst, endures, eventLine, noneEndured, onceEndured, standingOf, standingWords, vitalsOf, type BookEvent, type Standing } from "../../shared/rulebook-full.ts";
+import { applyEvent, damageAgainst, endures, eventLine, noneEndured, onceEndured, standingWords, vitalsOf, type BookEvent, type Standing } from "../../shared/rulebook-full.ts";
 import { classWord } from "../../shared/rulebook-levels.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
 import { abilityModifier, ABILITY_NAME, bookCondition, incapacitated, planCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
@@ -62,7 +63,7 @@ import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { kitsUsed, packFor } from "./goods.ts";
-import { bookEvents, hitDiceSpentIn, endureOf, fateOf, pagesNow, requireFull, sceneIds } from "./full.ts";
+import { bookEvents, hitDiceSpentIn, endureOf, fateOf, pagesNow, requireFull, sceneIds, standingNow } from "./full.ts";
 import { OWN, ownAnswers, ownAttacks, ownAuto, ownRises, ownWants, ownStates, ownSteady, pierced } from "../../shared/rulebook-subplay.ts";
 import { SPARED } from "../../shared/rulebook-hits.ts";
 import { attackWith, strongestAttack } from "./attack.ts";
@@ -108,9 +109,10 @@ function peopleOf(world: WorldDb, storyId: number, events: readonly BookEvent[],
   for (const personId of sceneIds(world, storyId)) {
     const person = world.getPerson(personId);
     if (!person) continue;
-    const { hpMax: max, hitDice: hd } = vitalsOf(sheetOf(world, personId));
-    const { resist, immune, vulnerable } = vitalsNow(world, storyId, personId);
-    const standing = standingOf(events, personId, max);
+    const { hitDice: hd } = vitalsOf(sheetOf(world, personId));
+    // Their Hit Point maximum as it is now: what a spell added to it counts (Aid).
+    const { hpMax: max, resist, immune, vulnerable } = vitalsNow(world, storyId, personId);
+    const standing = standingNow(world, storyId, personId, events);
     const blow = blowOn(world, storyId, personId);
     const die = dice.find((d) => d.personId === personId);
     const conditions = [...new Set(countedConditions(world, storyId, personId).flatMap((c) => bookCondition(c.name)?.key ?? []))];
@@ -222,7 +224,7 @@ function servedBy(world: WorldDb, storyId: number, holderId: number): Pick<UseNo
 function companionOf(world: WorldDb, storyId: number, holderId: number, events: readonly BookEvent[]): Pick<UseNow, "companion"> {
   const c = companionNow(world, storyId, holderId);
   if (!c) return {};
-  const state = standingOf(events, c.personId, vitalsOf(sheetOf(world, c.personId)).hpMax).state;
+  const state = standingNow(world, storyId, c.personId, events).state;
   const left = turnLeftNow(world, storyId, c.personId)?.left;
   const fighters = fightOf(linesNow(world, storyId).flatMap((l) => (l.fight ? [l.fight] : [])))?.fighters ?? [];
   const side = fighters.find((f) => f.personId === c.personId)?.side;
@@ -348,10 +350,11 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
   if (!uses) throw new UserError(`${person.name}'s sheet does not say which class they are. Give them a class on their own page first.`, 409);
 
   const events = bookEvents(world, storyId);
-  const maxOf = (id: number): number => vitalsOf(sheetOf(world, id)).hpMax;
+  // Their Hit Point maximum as it is now: what a spell added to it counts (Aid).
+  const maxOf = (id: number): number => vitalsNow(world, storyId, id).hpMax;
   // How everyone stands as the line goes on: one use can touch the same person twice.
   const standing = new Map<number, Standing>();
-  const stands = (id: number): Standing => standing.get(id) ?? standingOf(events, id, maxOf(id));
+  const stands = (id: number): Standing => standing.get(id) ?? standingNow(world, storyId, id, events);
   const names = (id: number): string[] => countedConditions(world, storyId, id).map((c) => c.name);
 
   const own = stands(person.id);
@@ -544,6 +547,8 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
       success: thrown.success,
       because: [...plan.because, ...thrown.notes],
     };
+    // A die or a total that a feature counts as higher (Reliable Talent): the line says what it came to.
+    if (thrown.dice.length > 0 && thrown.total !== saveTotal(save)) save.total = thrown.total;
     saves.push(save);
     if (!save.success) {
       gives.push(...(ask.gives ?? []));
