@@ -12,7 +12,7 @@ import { justNow } from "../../src/shared/rulebook-takes.ts";
 import type { DiceRoll } from "../../src/shared/types.ts";
 import { aurasNow } from "../../src/server/rulebook/aura.ts";
 import { fightDo } from "../../src/server/rulebook/fight.ts";
-import { rollCheckNow, standingIn } from "../../src/server/rulebook/full.ts";
+import { changeHitPoints, rollCheckNow, standingIn } from "../../src/server/rulebook/full.ts";
 import { bookDice, setSetting, setSheet } from "../../src/server/rulebook/light.ts";
 import { mendersNow } from "../../src/server/rulebook/menders.ts";
 import { feetNow } from "../../src/server/rulebook/react.ts";
@@ -336,6 +336,31 @@ describe("in a fight on a map", () => {
     expect(action("dark-ones-blessing").why).toBe("It is for an enemy who falls, and that was none of theirs.");
     fall(sarah, callum);
     expect(action("dark-ones-blessing").why).toBe("");
+  });
+
+  it("somebody of the party who acts by themselves walks up first, and is not stopped by who is too far", async () => {
+    await begin("fighter", 3, { sam: { x: 2, y: 2 }, sarah: { x: 2, y: 8 }, walter: { x: 16, y: 14 }, callum: { x: 17, y: 14 } });
+    const own = (cls: string, level: number): void =>
+      void setSheet(t.world, sarah, { scores: SCORES, proficiency: 2, vitals: vitals(5), attacks: [fists], character: { cls: `class:${cls}`, level, species: null, background: null, choices: { method: "own", scores: SCORES } } } as never);
+    const plays = (): string[] => {
+      const before = t.world.listMessages(storyId).length;
+      fightDo(t.world, storyId, { do: "play" } as never, quiet);
+      return t.world.listMessages(storyId).slice(before).map((m) => m.text);
+    };
+    own("paladin", 3);
+    changeHitPoints(t.world, storyId, { personId: sam, action: "damage", amount: 55 }, quiet);
+    fightDo(t.world, storyId, { do: "next" } as never, quiet);
+    const healed = plays();
+    expect(healed.some((l) => l.includes("lays their hands on Sam Calloway"))).toBe(true);
+
+    // A Bard whose only friend is out of earshot keeps the die, and their turn goes on.
+    own("bard", 3);
+    put({ sam: { x: 1, y: 1 }, sarah: { x: 16, y: 13 }, walter: { x: 16, y: 14 }, callum: { x: 17, y: 14 } });
+    for (let n = 0; n < 3; n++) fightDo(t.world, storyId, { do: "next" } as never, quiet);
+    const turn = plays();
+    expect(turn.some((l) => l.includes("Bardic Inspiration"))).toBe(false);
+    expect(turn.some((l) => l.startsWith("Attack roll for Sarah"))).toBe(true);
+    expect(usesView(t.world, storyId).find((u) => u.personId === sarah)!.counted.find((c) => c.id === "bardic-inspiration")!.left).toBe(3);
   });
 
   it("how high up somebody is counts as far as the squares do", async () => {

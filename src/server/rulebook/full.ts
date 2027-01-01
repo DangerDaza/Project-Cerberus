@@ -206,7 +206,7 @@ export function standingView(world: WorldDb, storyId: number): StandingView[] {
  * Test, you can reroll the die, and you must use the new roll"; the app always
  * does, since a 1 here is two failures), and Exhaustion takes its 2 a level
  * off the roll. It is tied to no ability score, so nothing of their own is
- * added. A Paladin's Aura of Protection they are said to stand in is: "You
+ * added. A Paladin's Aura of Protection they stand in is: "You
  * and your allies in the aura gain a bonus to saving throws".
  */
 export function rollDeathSave(world: WorldDb, storyId: number, person: { id: number; name: string }, /** The turn that is passing to them, when it is rolled for that: what ends with the one before is over by then. */ passing?: DiceRoll): Extract<BookEvent, { type: "death-save" }> {

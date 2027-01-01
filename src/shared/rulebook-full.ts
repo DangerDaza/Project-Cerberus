@@ -478,7 +478,7 @@ export type BookEvent =
       lucky?: boolean;
       /** What Exhaustion takes off the roll. Left out when it takes nothing. */
       off?: number;
-      /** What a Paladin's Aura of Protection they are said to stand in adds to the roll, and whose it is (rulebook-aura.ts). Left out when they stand in none. */
+      /** What a Paladin's Aura of Protection they stand in adds to the roll, and whose it is (rulebook-aura.ts). Left out when they stand in none. */
       plus?: { amount: number; by: string };
       /**
        * A Champion's Defy Death: both dice of the Advantage as they fell. `rolled` is then the one that counts, and

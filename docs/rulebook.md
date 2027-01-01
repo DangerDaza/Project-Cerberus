@@ -1675,7 +1675,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
 297. When it can be used for somebody else's roll, in a fight only for those on
     the same side, and only by someone on their feet who can act and, when it
     takes a Reaction, has theirs left. Outside a fight, for anyone in the
-    scene. How near they stand is not asked: the app keeps no map.
+    scene. How near they stand was not asked while the app had no map; on a
+    fight's map it is, since R221.
 298. A subclass's own answer to a hit is offered at the hit (R70) with the
     book's four. It works on the blow as it landed and the attack is not made
     again. One whose price can be more than one is offered once for each
@@ -2371,8 +2372,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
     hand (an older rule of the app's own), so their Immunity to Charmed
     and Frightened shows in a fight's lines and in what a Rage ends.
     Poisoned is a card of the body, and is refused them by hand.
-511. Who stands in a Paladin's aura is said by the player, since the app
-    keeps no map: under the Paladin's Features, "Aura of Protection: who
+511. Who stands in a Paladin's aura is said by the player where a fight has
+    no map, and over the story (on a map the app measures it, R221): under the Paladin's Features, "Aura of Protection: who
     stands in it" ticks the allies within 10 feet of them, 30 from level
     18 ("Your Aura of Protection is now a 30-foot Emanation."). What was
     last said is how things stand, until it is said anew, "nobody stands
@@ -5220,7 +5221,9 @@ or none.
 - `uses`: things pressed under Features, with what they take of a turn. They
   heal, give Temporary Hit Points, harm, ask for a saving throw, take back
   part of the blow that just landed, give Armor Class or a condition until a
-  turn comes round, have an ally strike, tell a creature's defences.
+  turn comes round, have an ally strike, tell a creature's defences. `within`
+  is how many feet off somebody else can be (0 for any distance); without it
+  the app reads it from the words of `says` (R221).
 - `hits`: ticks beside an attack: dice on a hit, dice on a miss, a second
   person caught by the swing, a blow back at whoever missed.
 - `checks`: dice on a skill or on Initiative.
@@ -7344,7 +7347,8 @@ rigid as possible then make them lose not the other way around". Picks
 **Who stands in it** (`aura` and `aura-clear` among the actions in
 `src/shared/rulebook-classes.ts`; `auraNames` in
 `src/shared/rulebook-aura.ts`; `aurasNow` in
-`src/server/rulebook/aura.ts`). The app keeps no map, so the player says
+`src/server/rulebook/aura.ts`). On a fight's map the app
+measures it (R221). Anywhere else the player says
 it. Under the Paladin's Features, "Aura of Protection: who stands in it"
 lists everyone else in the scene with a tick each; the line reads "Sarah
 and Walter Brask stand within 10 feet of Sam Calloway, in their Aura of
@@ -7385,8 +7389,8 @@ Hypnotic Pattern has ride on its charm. A card given by hand is given and
 waits, as under Heroism.
 
 **The notes.** Aura of Protection, Aura of Courage and Aura of Devotion
-are "roll" and no longer "yours". Aura Expansion stays "story": it is how
-far off an ally can be said to stand.
+are "roll" and no longer "yours". Aura Expansion was "story", how far off
+an ally can be said to stand; since R221 it is "roll" too.
 
 **Not done.** The Roll screen's line of what a saving throw will add,
 shown before it is rolled, has the roller's own numbers only: an ally's
@@ -7629,7 +7633,7 @@ Inspiration die do not both go on one roll. An enemy's failed saving
 throw with a Bard on its side is offered to the player like any other,
 who lets it stand or not. The Roll screen's line of what a saving throw
 will add, shown before it is rolled, knows nothing of it. "within 30
-feet" is not measured: there is no map.
+feet" was not measured here. (Since R221 it is, on a fight's map.)
 
 Tests: `tests/unit/rulebook-countercharm.test.ts` (23),
 `tests/e2e/13-rulebook-countercharm.spec.ts` (2).
@@ -14014,3 +14018,63 @@ Code: `src/shared/rulebook-carried.ts`, `src/server/rulebook/carried.ts`, `oiled
 `tests/unit/rulebook-carried.test.ts` (each thing held against the book’s own sentence),
 `tests/e2e/13-rulebook-carried.spec.ts`. With the stand-in only: no real AI has told a fight
 with one of these.
+
+## R221. What a class gives reaches as far as the book says
+
+On a fight’s map a blow was held to its reach and a spell to its range, and what a class gives
+was held to nothing: a Paladin could lay hands on somebody across the field, and who stood in
+their aura was still ticked by hand.
+
+Now *Features* offers, in a fight on a map, only those who are near enough, names the ones who
+are not, and refuses them in words: “Sarah is 20 feet away, too far to touch. Walk up first.”
+Nothing is spent on a try that is refused. Telling the narrator goes the same way.
+
+- **A touch.** Lay On Hands (its healing, its cure and Restoring Touch): “As a Bonus Action,
+  you can touch a creature”. Whoever stands beside them, within 5 feet.
+- **30 feet.** Divine Spark, at “another creature you can see within 30 feet of yourself”; Turn
+  Undead and Preserve Life; Intimidating Presence, which goes out from the Berserker and stops
+  at a wall.
+- **60 feet.** Bardic Inspiration, “another creature within 60 feet of yourself who can see or
+  hear you”; Potent Vitality; Abjure Foes, at those they can see.
+- **From somebody else.** A Ranger’s Superior Hunter’s Prey leaps to another within 30 feet of
+  the one who was hit, and never back to that one. Deflected attacks go 5 feet where the blow
+  was by hand, and 60 where it was shot.
+- **Shapes.** A Dragonborn breathes “in either a 15-foot Cone or a 30-foot Line that is 5 feet
+  wide (choose the shape each time)”, and Land’s Aid fills a Sphere. The app puts the shape
+  where it has everybody who was ticked in it, as it does for a spell, and where several places
+  do, the one with the most enemies and then the fewest friends. Whoever else stands there is
+  caught as well (pick 1451).
+- **The aura.** Who stands in a Paladin’s Aura of Protection is read from the map whenever a
+  saving throw is rolled, 10 feet out or 30 from level 18, with nothing solid in between. The
+  two uses that said it by hand wait while the map says it. An ally with no place on the map
+  stays where the player said they were (pick 1452). Holy Nimbus burns those who stand in it.
+- **Falls.** Dark One’s Blessing comes with a fall of the Warlock’s own doing anywhere, and by
+  another’s hand within 10 feet: “You also gain this benefit if someone else reduces an enemy
+  within 10 feet of you to 0 Hit Points.” Who did it is not known of a number typed in, and
+  then it is not asked (pick 1453). It is for enemies only.
+- **Mending a roll.** Countercharm reaches 30 feet, and Improve Fate 60.
+
+How high up somebody is counts, as it does for a spell: a touch does not reach a flier 20 feet
+up. What has to be seen or touched does not go past something solid, and somebody who cannot be
+seen is not offered for what has to be seen. Where the book names only a distance (Bardic
+Inspiration, Preserve Life), only the distance counts (pick 1454).
+
+**A world’s own subclasses** have it too. The app reads the distance from what a use says of
+itself (“a creature within 30 feet”, “a creature they touch”), or from `within` in its file.
+Words that measure from somebody else (“within 5 feet of the target”) are not read as how far
+off that somebody can be (pick 1455).
+
+With no map, and over the story, nothing is measured and the player judges it, as before. Party
+members who act by themselves walk up to lay hands on somebody, and a Bard of theirs whose
+friend is out of range does something else.
+
+Not done: where a breath goes is not pointed at on the map, only who is to be caught by it. A
+Bardic Inspiration is held to its 60 feet, and “who can see or hear you” is not asked. A name is
+written on a Warlock’s page without a touch.
+
+Code: `src/shared/rulebook-reach.ts`, `src/server/rulebook/reaches.ts`, `reach` on a use in
+`src/shared/rulebook-classes.ts`, `src/server/rulebook/aura.ts`, `standsAround` in
+`src/shared/rulebook-zone.ts`, `ownReach` in `src/shared/rulebook-subplay.ts` and
+`src/web/rulebook/Features.tsx`. Tests: `tests/unit/rulebook-reach.test.ts`,
+`tests/e2e/13-rulebook-reach.spec.ts`. With the stand-in only: no real AI has told a fight with
+one of these.

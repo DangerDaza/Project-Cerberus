@@ -1272,7 +1272,7 @@ export interface UseNow {
   familiar?: { personId: number; name: string; here: boolean; invested: boolean };
   /** The names on the page of their Book of Shadows, in the order they were written: a Warlock's Gift of the Protectors. */
   page?: readonly { personId: number; name: string }[];
-  /** Who is said to stand in their Aura of Protection, besides themself: a Paladin's. */
+  /** Who stands in their Aura of Protection, besides themself: a Paladin's. Measured on a fight's map, and said by the player elsewhere. */
   aura?: readonly { personId: number; name: string }[];
   /** In a fight that is on, who fights on the other side from them. */
   foes?: readonly number[];

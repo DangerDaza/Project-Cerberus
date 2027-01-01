@@ -38,7 +38,7 @@ export function proofNow(world: WorldDb, storyId: number, personId: number, raw:
   const free = unboundOf(lastingNow(world, storyId), personId);
   if (free) out.push(...["paralyzed", "restrained"].map((key) => ({ key, by: free.source, when: "until the spell ends", own: false })));
   // Aura of Courage, Aura of Devotion: "You and your allies have Immunity ... while in your Aura of Protection." The
-  // Paladin's own is their class's, below; this is for whoever is said to stand in it. Theirs waits too: "If a
+  // Paladin's own is their class's, below; this is for whoever stands in it. Theirs waits too: "If a
   // Frightened ally enters the aura, that condition has no effect on that ally while there."
   out.push(...auraProof(aurasNow(world, storyId), personId));
   // A stat block's own: "Immunities Poison; Exhaustion, Poisoned". In a Beast's form, the Beast's.
