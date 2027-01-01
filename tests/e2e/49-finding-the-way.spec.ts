@@ -2,7 +2,9 @@
 // phone and on a computer, and each page headed with its own name.
 
 import { expect, test } from "@playwright/test";
-import { composer, elseList, finished, json, openStory } from "./helpers.ts";
+import { composer, elseList, finished, json, openStory, pastTheGate } from "./helpers.ts";
+
+test.beforeEach(({ page }) => pastTheGate(page));
 
 const PHONE = { width: 390, height: 844 };
 

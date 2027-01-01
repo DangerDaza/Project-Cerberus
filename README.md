@@ -322,6 +322,15 @@ two for an upright one, over a grain (`texture.webp`). The few colours are the
 `--intro-*` names in the stylesheet, the same in every theme; the drawings
 carry the same red written out, so change both together.
 
+Opening a window of Cerberus there starts at the gate: three pairs of eyes in
+the dark, two fires catch, and Cerberus growls, barks and roars the gate open
+before the picture runs off the page. It takes seven and a half seconds. A
+press, or Escape, Enter or Space, sends it on its way, and a second one ends it
+at once. It is shown once in each window, has no sound, and is never shown
+where less motion is asked for (Settings, Comfort, or the device itself). The
+page loads behind it, and if its pictures take more than two seconds to come
+it is left out.
+
 ## The screens
 
 A story is one column of rows, drawn like the Doom Scroll. Out of the box it
@@ -385,8 +394,8 @@ A person's picture is chosen on their page, under People in their world. It
 is kept in the world's file, so it goes along when the world is saved as one
 file. PNG, JPEG and WebP pictures can be used, and a large one is made
 smaller before it is saved. Until someone has a picture, the first letter of
-their name stands in. Pictures are shown in greys, unless a theme of your own
-says otherwise.
+their name stands in. Pictures are shown in their own colours, unless a theme
+of your own says greys.
 
 Under the line you write on are the words for what can be done next, in
 three groups. The first row is for the story as it stands: Send, and what can

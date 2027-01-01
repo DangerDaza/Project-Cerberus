@@ -83,7 +83,7 @@ export type FaceShape = (typeof FACE_SHAPES)[number];
 export const HEAD_CASES = ["none", "upper", "lower"] as const;
 export type HeadCase = (typeof HEAD_CASES)[number];
 
-export const PICTURES = ["grey", "colour"] as const;
+export const PICTURES = ["colour", "grey"] as const;
 export type Pictures = (typeof PICTURES)[number];
 
 /**
@@ -242,7 +242,7 @@ export const BLACK: Theme = {
   mark: "›",
   faceSize: 46,
   faceShape: "tall",
-  pictures: "grey",
+  pictures: "colour",
   dress: "plain",
 };
 

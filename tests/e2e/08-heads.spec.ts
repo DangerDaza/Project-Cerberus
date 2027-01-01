@@ -279,3 +279,22 @@ test("Settings chooses which AI thinks for each head", async ({ page, request })
   await page.locator('[data-head-job="evil"]').getByRole("checkbox", { name: "Let Evil act" }).check();
   await page.locator('[data-head-job="evil"]').getByLabel("Effort").selectOption("medium");
 });
+
+test("two quick changes to a head are saved in the order they were made, however slow the first one is", async ({ page, request }) => {
+  await ensureConnected(request);
+  await page.goto("/#/settings/heads");
+  const evil = page.locator('[data-head-job="evil"]');
+  await page.route("**/api/heads/evil", async (route) => {
+    if (route.request().postData()?.includes('"enabled":true')) await new Promise((done) => setTimeout(done, 600));
+    await route.continue();
+  });
+  const before = page.waitForResponse((r) => r.request().postData()?.includes('"enabled":true') === true);
+  const after = page.waitForResponse((r) => r.request().postData()?.includes('"enabled":false') === true);
+  await evil.getByLabel("Effort").selectOption("high");
+  await evil.getByRole("checkbox", { name: "Let Evil act" }).uncheck();
+  await Promise.all([before, after]);
+  const kept = (await (await request.get("/api/state")).json()) as { evil: { enabled: boolean; effort: string; connectionId: number | null; model: string } };
+  expect(kept.evil).toMatchObject({ enabled: false, effort: "high" });
+  // Put it back for the tests that follow.
+  await request.put("/api/heads/evil", { data: { ...kept.evil, enabled: true, effort: "medium" } });
+});
