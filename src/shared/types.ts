@@ -34,7 +34,6 @@ export interface ConnectionInput {
 }
 
 export type Effort = "default" | "low" | "medium" | "high" | "xhigh" | "max";
-export type ReplyLength = "short" | "medium" | "long";
 
 /**
  * How much of a story the narrator rereads word for word. Scenes older than
@@ -48,7 +47,11 @@ export interface NarratorJob {
   /** Empty means "use the connection's default model". */
   model: string;
   effort: Effort;
-  replyLength: ReplyLength;
+  /** The range of words a reply is asked for (replylength.ts). */
+  minWords: number;
+  maxWords: number;
+  /** Whether an opening that only hands the player's words back is cut (narrator/echo.ts). */
+  cutEchoes: boolean;
   fullScenes: FullScenes;
 }
 
@@ -883,6 +886,8 @@ export interface QuestsView {
 
 /** What the narrator was sent for one reply, in a form a person can read. */
 export interface PromptView {
+  /** What the app cut from the beginning of this reply. Known only while the request is in the prompt log. */
+  cut?: string[];
   connectionName: string;
   model: string;
   system: { label: string; text: string; cached: boolean }[];

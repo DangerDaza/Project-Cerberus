@@ -7500,6 +7500,40 @@ Making that line required is a setting of the repository and the owner's to
 switch on, once it has shown for a few pull requests that it fails only for
 good reason.
 
+## Tags, length, echoes and the prompt log
+
+From the owner's session notes of 2026-12-31; they said on 2027-01-01 to start
+building. What each does is theirs. How is mine where it says so.
+
+**Tg1. Conditions are called tags.** 2027-01-01. Everywhere a player reads.
+The rule book's own, such as Poisoned, stay conditions, because that is the
+book's word. Names in the code, in saved worlds and in the prompt's own marks
+did not change, so no world needs converting.
+
+**Le1. Length is a range of words.** 2027-01-01. Two sliders, and the
+paragraphs are worked out by code. Short, medium and long are read as ranges,
+so nobody's setting is lost. The start is 120 to 220 words.
+
+**Le2. A reply is never cut for running over.** 2027-01-01. Only past three
+times the most, and at least 600 words, is it stopped. The app counts the
+words itself and sets no limit at the AI's side, because thinking would count
+against such a limit.
+
+**Ec1. An opening that repeats the player is cut by code.** 2027-01-01. Only
+the first sentence, only a question, only when most of its words are the
+player's own, and only if something follows it. The beginning of a reply is
+held back until that is settled, so nobody sees it go. The saved story has the
+shorter reply. It can be switched off.
+
+**Pl1. The log keeps what was sent, not what would be.** 2027-01-01. Written
+when the request is made. "What the narrator was sent" reads from it where it
+can. The newest 300 requests, on the PC only, in no backup. My number.
+
+**Pl2. The log is no way round a seal.** 2027-01-01. Each caller says what may
+be shown, and a caller that says nothing is not logged. The keeper, a Knife's
+hand and the grapevine are never logged, because that they ran is already a
+hint. A request with something sealed in it is kept as the screen may see it.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

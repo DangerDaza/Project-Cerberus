@@ -56,8 +56,8 @@ function clean(text: string, max: number): string {
 /** Checks a card that came from outside and puts it in shape. Throws in plain words if it cannot be used. */
 export function checkConditionInput(raw: ConditionInput): ConditionInput {
   const name = clean(raw.name, 40);
-  if (!name) throw new UserError("Give the condition a name.");
-  if (!RANKS.has(raw.rank)) throw new UserError("Choose what kind of condition it is.");
+  if (!name) throw new UserError("Give the tag a name.");
+  if (!RANKS.has(raw.rank)) throw new UserError("Choose what kind of tag it is.");
   const always = raw.rank === "always";
   const card: ConditionInput = {
     name,
@@ -73,9 +73,9 @@ export function checkConditionInput(raw: ConditionInput): ConditionInput {
     seen: SEEN.has(raw.seen) ? raw.seen : "open",
     storyId: raw.storyId ?? null,
   };
-  if (always && !card.changes) throw new UserError("Say what this always-on condition changes in how they act.");
-  if (!always && !card.must && !card.cant) throw new UserError("A condition needs a must, a can't, or both.");
-  if (!always && !card.endsWhen) throw new UserError("Say what ends it. A condition with no ending never leaves.");
+  if (always && !card.changes) throw new UserError("Say what this always-on tag changes in how they act.");
+  if (!always && !card.must && !card.cant) throw new UserError("A tag needs a must, a can't, or both.");
+  if (!always && !card.endsWhen) throw new UserError("Say what ends it. A tag with no ending never leaves.");
   return card;
 }
 
@@ -175,7 +175,7 @@ export function giveCondition(world: WorldDb, input: ConditionInput, opts: GiveO
   const card = checkConditionInput(input);
   if (person.role === "player" && card.rank !== "body") {
     return refuse(
-      `${person.name} is a character you play, and the app does not decide how your own character feels. Only conditions of the body, such as Hurt or Exhausted, can be given to them.`,
+      `${person.name} is a character you play, and the app does not decide how your own character feels. Only tags of the body, such as Hurt or Exhausted, can be given to them.`,
     );
   }
   // What the player may be told about is only what the player can see, and a
@@ -184,14 +184,14 @@ export function giveCondition(world: WorldDb, input: ConditionInput, opts: GiveO
   // in June can still be hurt in a story set in March.
   const visible = listConditions(byHand || card.seen !== "sealed" ? world.rules.open : world.rules.all, { personId: person.id, ignoreRuns: opts.ignoreRuns }).filter((c) => countsAt(c, card.storyId ?? null, opts.since));
   if (visible.some((c) => c.name.toLowerCase() === card.name.toLowerCase())) {
-    return refuse(`${person.name} is already ${card.name}. The same condition does not stack with itself.`);
+    return refuse(`${person.name} is already ${card.name}. The same one does not stack with itself.`);
   }
   const sameSort = visible.filter((c) => (c.rank === "always") === (card.rank === "always"));
   if (card.rank === "always" && sameSort.length >= MAX_ALWAYS_ON) {
-    return refuse(`${person.name} already has ${MAX_ALWAYS_ON} always-on conditions. Take one away first.`);
+    return refuse(`${person.name} already has ${MAX_ALWAYS_ON} always-on tags. Take one away first.`);
   }
   if (card.rank !== "always" && sameSort.length >= MAX_TEMPORARY) {
-    return refuse(`${person.name} is already under ${MAX_TEMPORARY} conditions. End one first, or they stop being a person and become a list of rules.`);
+    return refuse(`${person.name} already has ${MAX_TEMPORARY} tags. End one first, or they stop being a person and become a list of rules.`);
   }
   const body: ConditionBody = {
     name: card.name,
