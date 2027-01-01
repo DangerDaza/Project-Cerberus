@@ -7605,6 +7605,302 @@ be shown, and a caller that says nothing is not logged. The keeper, a Knife's
 hand and the grapevine are never logged, because that they ran is already a
 hint. A request with something sealed in it is kept as the screen may see it.
 
+## The test scenes
+
+**Ts1. Five scenes, played again after each change.** 2027-01-01. The five are
+the owner's. The player's lines, the questions and the loaded dice are mine.
+A run is compared with the one before and never passes or fails, because the
+same AI writes another scene each time.
+
+**Ts2. The hidden note stands in for a head's.** 2027-01-01. The lying
+innkeeper gets his lie in the note a player may give for one reply. It goes the
+way a head's note goes, and is there every time, where a head may not act.
+
+## Who a reply is about, and how much goes with it
+
+From the same notes. The order of who comes first, the two tiers and the size
+slider are the owner's. The rest is mine.
+
+**Fo1. Whole cards for at most four.** 2027-01-01. Once a story has more people
+than that, whoever the player named comes first, then whoever a head's note is
+about, then whoever acted in the last two replies. Places left over go to the
+others who are here. Everyone else in the story is one line: who they are, what
+they want, and what they never do.
+
+**Fo2. Nothing moves while they are few.** 2027-01-01. Up to the limit every
+card stands at the start, as before, where it is re-read at the cheap rate.
+Past it the chosen cards come with the reply and are paid for in full, but
+fewer words are sent and the story is not crowded out.
+
+**Fo3. The newest 20 to 29 messages word for word.** 2027-01-01. Older ones are
+told in short: a finished scene by its account, the earlier part of a long one
+by the notes already taken from it, so there is no new request and no wait.
+They leave ten at a time, or every reply would begin differently and nothing
+could be re-read cheaply. Where there are no notes nothing leaves, because
+nothing would stand in for it.
+
+**Fo4. A size for the whole request.** 2027-01-01. About 60,000 tokens to begin
+with, which few stories reach once Fo3 holds. The oldest messages go first and
+the newest six always stay. Tokens are reckoned from letters, on the high side.
+
+## The heads' new triggers, and what a villain does when found out
+
+From the same notes. What sets each head off, the sliders, the tie, writing a
+villain's line beforehand and looking for windups are the owner's. The numbers
+to begin with, and how each thing is done, are mine.
+
+**Hv1. Two scores, two counts.** 2027-01-01. Replaces C55 and C56. Chaos counts
+replies while tension is 3 or less and acts after 3 more; Evil counts while
+things go 8 or better for the player's character and acts after 4 more, or on
+2 in 100 by dice. They rest for 6 and 12 replies. Single scores count, not the
+average of three, as in the notes' own example. Evil's rest holds its dice
+back too, or two disasters could land one after the other, and for the same
+reason anything either head did starts both counts over. A look that came to
+nothing costs no rest, only the count. "How well it goes" comes with the notes
+that are taken anyway, so it costs no request and no wait.
+
+**Hv2. When a head is due, something happens.** 2027-01-01. The two lots for
+"nothing" are gone from the draw (C59). They were there because Evil looked
+often. Now it looks when something should happen.
+
+**Hv3. Made up only when there is nothing to use.** 2027-01-01. Changes C58. In
+the one real count, ideas from material repeated 4 times in 20 and ideas from
+a blank page 14 times in 20, so material comes first. A head with an empty
+hand offers three ideas of different kinds, and everything code checks still
+holds.
+
+**Hv4. No windups.** 2027-01-01. Words that only lead up to something are looked
+for by code, outside of what people say aloud. Such ideas go back in one
+request to be written as done, and what still winds up is thrown out.
+
+**Hv5. What someone does is written with what they hide.** 2027-01-01. It belongs
+to the secret and not to the person, because Cerberus already knows when a
+secret has come out, by proof, by their own words or by hand. Two lines; an AI
+says only which are impossible, and with no answer the first one stands. It
+waits for no scene, goes ahead of anything a head has waiting, and happens
+once. It is counted as Evil's doing, so Evil rests after it, and with the
+heads asleep or Evil switched off it does not happen.
+
+**Hv6. Written again once, and only for this.** 2027-01-01. A reply that left it
+out is written a second time if it is still the newest. Both versions stay.
+For what a head thought up, being told again with the next reply is enough:
+a second telling costs a second reply and a wait.
+
+## How people get on, a person as a file, and the clock set right
+
+From the owner's notes of 31 December: numbers the code keeps, never the AI.
+
+**Rl1. Three numbers a side.** 2027-01-01. Familiarity, trust and liking, 1 to
+10, kept apart for each side of a pair. The player's own character has none:
+how they feel is the player's to say.
+
+**Rl2. A blind score, and steps by code.** 2027-01-01. A reader scores how a
+scene went for each side and is told nothing of what the score is for. The code
+makes it a step of one point at most, slower up than down. A score of 1 is a
+betrayal, three points at once, and a grudge that stays until it is let go or
+the person has the tag Forgiving.
+
+**Rl6. An old grudge is kept without its anger.** 2027-01-01. Past sixty days of
+story time the narrator is told that it is neither forgotten nor forgiven, and
+that the anger of the day is over. The notes say both that old moods fade and
+that a grudge does not. Two real-AI plays had someone pick up the same quarrel
+word for word after fifteen months.
+
+**Rl3. Only the steps are kept.** 2027-01-01. A number is worked out from where
+the pair began and every step since, so undoing a scene takes its steps back,
+and the line over time needs no record of its own. A pair begins from what ties
+them and from scenes they already shared.
+
+**Rl4. The narrator is never told a number.** 2027-01-01. It gets how this
+person is with a stranger, someone familiar or someone close, and a line on the
+last time they met.
+
+**Rl5. Tags change the speed.** 2027-01-01. Seven of them do, each with a line
+saying how, beside its name where it is picked. A tag the player made has none.
+
+**Pf1. A person's file is a SillyTavern card.** 2027-01-01. With a part of
+Cerberus's own in it, and a format number. It opens in both. Secrets go along,
+and the form says so before the person is saved.
+
+**Pf2. What stays behind.** 2027-01-01. The player's own notes, passing tags,
+numbers with other people, and whatever a story did. A rule book sheet stays
+too, for now.
+
+**Ck6. The clock is set right by more or less time.** 2027-01-01. Never by a
+date. Going back does not undo what the world did in between.
+
+## Cerberus Core, the bug report, and a saved key that stays
+
+**Cc1. Core is five pieces that already had switches.** 2027-01-01. Memory, the
+clock and scene, links, how people get on, and made-up people: what is on from
+the start and works behind a story. Their switches are the ones they had, so a
+piece's own part of Settings and the Core page cannot disagree. What a player
+turns on for themselves is not Core, and neither are the heads.
+
+**Cc2. A warning that says what stops.** 2027-01-01. Before each piece and
+before all of them. One switch turns all off and brings back those that were on.
+
+**Cc3. Pulling the built-in pieces onto hooks comes later,** 2027-01-01, one at
+a time. The switches and the report are what a player has a use for now.
+
+**Bg1. A bug report is a list of what goes in.** 2027-01-01. Never everything
+with parts taken out, so a setting added later is left out until somebody
+decides. Nothing typed by a player is in it; an address is called "this PC", a
+known service, or "an address of their own".
+
+**Bg2. Changed files come from git.** 2027-01-01. Against the place where this
+copy and the main version last agreed. A copy made by the installer has nothing
+to compare with yet, and the report says so; a list of fingerprints can come
+with the first release.
+
+**Kg1. A saved key goes only to the service it was saved for.** 2027-01-01.
+This was the rule for other devices (the phone) and now holds at the PC too, so
+that nothing that runs in the page can send a key to an address of its own. The
+same host and port is the same service, so "/v1" can still be added.
+
+**Ex1. An extension runs in a closed-off frame.** 2027-01-01. The browser
+treats it as a page from nowhere: no address of Cerberus answers it, it has no
+way to the internet, to storage, or to the page round it, and it can't be sent
+off to another site. What is left is messages to the page, and the page answers
+only what its `cerberus.json` asked for.
+
+**Ex2. What one may use is read before it is put in.** 2027-01-01. Three
+things: read the story that is open, change a message before it is sent, ask an
+AI. A newer version that asks for more says what is new. Nothing comes in or
+changes by itself.
+
+**Ex3. It never sees a key, and has a limit a day.** 2027-01-01. It hands over
+words, Cerberus asks the AI that does the helpers' work, and the words of the
+answer come back. Fifty cents a day to start with, the player's to change, and
+at most 200 questions. Where a price isn't known, only the count stops it.
+
+**Ex4. A player's private notes stay private from it.** 2027-01-01. So does
+everything the story keeps sealed: it gets what stands on the player's screen.
+
+**Ex5. Put in by an exact version.** 2027-01-01. The link is looked up once,
+what is shown is what goes in, and a later change on GitHub changes nothing
+here until the player looks for it. Finding some goes by the topic
+`cerberus-extension`, and the list says that nobody has checked any.
+
+**Ex6. One file of code and one style sheet.** 2027-01-01. Enough for a first
+version, and small enough that somebody can read all of it.
+
+**Ex7. Extensions belong to this PC, not to a world.** 2027-01-01. They are in
+no backup of a world and never travel with one.
+
+**Tr1. A mystery has its answer before its first clue.** 2027-01-01. The idea
+notes ask for the truth file first, with one mystery in it. Who did it, why, what
+they say instead and what settles it are written down before anything is shown,
+so a clue can't point at a thing the story never decided. One at a time in a
+story, and the whole of it is off until ticked in Settings.
+
+**Tr2. It is built on what people already hide.** 2027-01-01. A mystery is a
+hidden matter of one person in the world, with things to find. The code that
+keeps a matter hidden, offers a find where it lies, and says when it is out was
+there and is tested, so a mystery adds who made it up and nothing about how it
+is kept. It belongs to one story: another story in the world is told nothing of it.
+
+**Tr3. A plan is checked twice before it goes in.** 2027-01-01. First by code:
+the person and the places exist, there are four clues, one comes by itself, one
+settles it, and nothing promised is left undone. Then by a second request that
+looks only for faults and says of each whether it breaks the plan or is small.
+One that breaks it sends the plan back to be mended, three times at most. Told
+only to find faults, a real AI turned down three plans out of three, which is why
+each has a weight now.
+
+**Tr4. The player sees the question, and what has been found.** 2027-01-01. The
+answer is sealed: not on the page, not in the prompt log, not in a bug report.
+The player may ask for it, and is asked once whether they mean it. Their
+character still doesn't know.
+
+**Tr5. What a head made up becomes true once it is shown.** 2027-01-01. With the
+truth file on, the narrator is given the last of them in a short list, so an
+invented thing isn't contradicted a few scenes on. Everything else the narrator
+adds while a mystery is open is scenery, and may not pass for a clue.
+
+**Tr6. No timeline yet.** 2027-01-01. The notes say to add one only if the truth
+file helps. Whether it does is for real play to show.
+
+## Sibyl, who makes things when asked
+
+Asked for by the owner on 2026-12-30: an AI inside the app that can build
+things in it. The name is the owner's, for now. How she works is my choice. So
+far she makes, changes and deletes lorebooks and their entries, people and
+places.
+
+**Si1. She suggests, and the app does.** 2027-01-01. Her answer is a list of
+changes from a fixed set. The app checks each and shows it as a card, and it
+writes nothing before Keep. What is not in the set can't be asked for by any
+wording, in a lorebook's text or anywhere else. What is left out is said, with
+the reason.
+
+**Si2. One form of answer for every AI.** 2027-01-01. JSON in plain text, as the
+other helpers give it, and not tool calls: those differ between services, and
+some local models have none. She may ask to look things up, four times at
+most, before she answers.
+
+**Si3. She sees what the player sees.** 2027-01-01. She reads through the door
+the screens read through, so nothing sealed can reach her, or come out through
+her. The player's private notes, and the note on a lorebook, are not sent.
+
+**Si4. Undo is for everything kept in one go.** 2027-01-01. A whole copy from
+before is saved with the world. A thing changed by hand since is never written
+over without a question that shows both. The last 20 are remembered, and
+starting a new talk ends them.
+
+**Si5. Deleting stands apart.** 2027-01-01. It is a card of its own, and "Keep
+all" never includes it.
+
+**Si6. A card can go stale.** 2027-01-01. Keep says what the card was drawn
+from. If that was changed meanwhile, nothing is kept and the card is drawn
+again.
+
+**Si7. She never acts by herself.** 2027-01-01. No request is made until the
+player writes to her, so there is no switch to turn her off. She is the
+narrator's AI unless another is chosen, and counted in "Spent so far".
+
+**Si8. A person, by their written lines only.** 2027-01-01. Name, looks, talk,
+wants and the rest of what the form asks. Private notes, picture, colour,
+phases, what they hide and their rule book sheet are not among her lines, so
+she can't write over them, and Undo leaves them alone. Writing phases by hand
+would take the place of a sealed set.
+
+**Si9. No second of anyone.** 2027-01-01. A new person or place with a name the
+world has is refused. One with a near name ("Mara", "Mara Venn") is shown with
+a line that says so, because two people can share a name.
+
+**Si10. Undo deletes, and never wipes, someone she made.** 2027-01-01. A story
+may have met them since. They go where the People page puts the deleted. Who is
+played in a story stays. Keeping the card again brings the same one back.
+
+**Si11. She can read the end of a story.** 2027-01-01. The last 24,000 letters
+of one the player can open, when she asks for it, so that someone from it can
+be written down as they were shown.
+
+**Si12. Settings go by a list of their own.** 2027-01-01. Sibyl can change only
+the settings named in `src/server/sibyl/settings.ts`, each to a value its page
+offers. A new setting is out of her reach until it has a line there. Left out on
+purpose: AI connections and keys, which AI or model does a job, the phone link,
+updates, backups, the wording of prompts, an AI's own switches, pictures, and
+search by meaning, which fetches files.
+
+**Si13. A setting is a card like any other.** 2027-01-01. It shows what is set
+now and what it would be, whether that holds for every world or this one, and
+what it costs or spoils where it does. Undo puts it back, and asks first when it
+was changed by hand since. Most settings are kept outside the world, so they go
+in last, and are put back if anything in the same lot fails.
+
+**Si14. What she can't change she shows the way to.** 2027-01-01. Under her
+answer stands a link to that part of Settings. Bigger letters are the plainest
+case: Comfort is kept on each device by itself, so the PC can't set it.
+
+**Si15. She stands on the box you write in, small.** 2027-01-01. A pixel
+figure, 118 by 84, at the end of the line that asks, drawn dot for dot and never
+enlarged. She breathes and blinks while she waits, and her orb flares while she
+works, which the words beside Stop say too: the figure is only to look at, and
+a screen reader passes it by. With less motion asked for she stands still. The
+sheet is one file, `src/web/sibyl/figure.webp`, made with Pixel Lab.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

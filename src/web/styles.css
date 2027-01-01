@@ -1210,6 +1210,7 @@ dialog.modal.modal-sheet::backdrop {
 }
 
 @media (pointer: coarse) {
+  .clock-shift > summary,
   .word-more > summary,
   .past-fold > summary {
     padding-block: 9px;
@@ -8872,7 +8873,7 @@ button.track-value:hover {
 @media (min-width: 1100px) {
   :root:not([data-letters="roomy"]) .frame-main:has(> .page > .section > .people-wall) {
     max-width: none;
-    margin-right: calc(-1 * clamp(0px, (100vw - 1080px) / 2, 420px));
+    margin-right: calc(-1 * clamp(0px, (100vw - var(--beside, 0px) - 1080px) / 2, 420px));
   }
 }
 
@@ -9436,4 +9437,147 @@ dialog.modal > .modal-box:has(> .modal-body > .workshop) {
 :root[data-dress="block"][data-letters="roomy"] .pressable.pressable.pressable .btn.btn.btn,
 :root[data-dress="block"][data-letters="roomy"] .map-look button {
   letter-spacing: inherit;
+}
+
+/* How someone gets on with the others (people/Between.tsx). Three lines of one ink, each on its own scale from 1 to 10. */
+[data-between] > * + * {
+  margin-top: var(--words);
+}
+[data-between] > .between-side + .between-side,
+[data-between] > .between-side {
+  margin-top: 0;
+}
+.between-side {
+  border-top: var(--rule) solid var(--hair);
+  padding: var(--para) 0;
+}
+.between-side > summary {
+  cursor: pointer;
+}
+.between-side > * + * {
+  margin-top: var(--para);
+}
+.between-lines {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--words);
+}
+.between-line {
+  margin: 0;
+}
+.between-line svg {
+  display: block;
+  width: 100%;
+  touch-action: pan-y;
+}
+.between-edge {
+  stroke: var(--hair);
+  stroke-width: 1;
+}
+.between-at {
+  stroke: var(--edge);
+  stroke-width: 1;
+}
+.between-path {
+  fill: none;
+  stroke: var(--k1);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.between-dot {
+  fill: var(--now);
+  stroke: var(--ground);
+  stroke-width: 2;
+}
+.between-steps {
+  overflow-x: auto;
+}
+.between-steps table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--small);
+}
+.between-steps th,
+.between-steps td {
+  text-align: left;
+  vertical-align: top;
+  padding: 4px 10px 4px 0;
+  border-bottom: var(--rule) solid var(--hair);
+}
+.between-set {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--para);
+}
+.between-grudge {
+  justify-content: space-between;
+}
+
+/* More or less time passed, under the scene's time. */
+.clock-shift .row {
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 0.35rem;
+}
+
+/* The pieces of Cerberus Core, under the switch for all of them. */
+.core-pieces {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0 0 0 1.5rem;
+}
+.core-pieces li + li {
+  margin-top: 0.75rem;
+}
+.core-pieces .fine {
+  margin: 0.15rem 0 0 1.75rem;
+}
+
+/* The frames extensions run in. Out of sight, and still running, until the
+   page "Extensions" makes room for one; then it is laid over that room. */
+.ext-frame {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 320px;
+  height: 320px;
+  border: var(--rule) solid var(--edge);
+  background: var(--ground);
+  visibility: hidden;
+  pointer-events: none;
+}
+.ext-frame[data-open] {
+  visibility: visible;
+  pointer-events: auto;
+}
+.ext-room {
+  height: max(20rem, calc(100dvh - 18rem));
+}
+
+/* Settings, Extensions: each one that is here, what it may use, and its buttons. */
+.ext-list {
+  list-style: none;
+  margin: 1rem 0;
+  padding: 0;
+}
+.ext-list > li + li {
+  margin-top: 1.5rem;
+}
+.ext-uses {
+  list-style: disc;
+  margin: 0.5rem 0;
+  padding-left: 1.25rem;
+}
+.ext-uses li + li {
+  margin-top: 0.35rem;
+}
+.ext-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-top: 0.5rem;
+}
+.ext-row input[type="number"] {
+  width: 6rem;
 }

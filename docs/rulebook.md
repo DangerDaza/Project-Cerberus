@@ -955,11 +955,12 @@ Fully playable classes (R38 to R42):
     the Blade's weapon and Pact of the Tome's spells were added by hand;
     since R87 the steps ask for them.
 86. What a class adds to a hit is a tick on the Attack panel, because each
-    turns on something the app cannot see (an ally beside the target for
-    Sneak Attack). Only the two that follow from something switched on start
-    ticked: Rage Damage for a blow by hand, and Sacred Weapon. Since R60 a
-    tick is held to what the app can see: once a turn, the right weapon, a
-    Reckless Attack before Frenzy, and Rage Damage by the weapon's ability.
+    turns on something the app cannot see outside a fight (an ally beside the
+    target for Sneak Attack). Since R60 a tick is held to what the app can see:
+    once a turn, the right weapon, a Reckless Attack before Frenzy, and Rage
+    Damage by the weapon's ability. What costs nothing starts ticked: Rage
+    Damage for a blow by hand, Sacred Weapon and, since R216, whatever is once
+    a turn, with a Sneak Attack only while a fight is on.
 87. A tick that is sent for someone whose class does not give it is left
     out without a word, so a request cannot give anyone what their class
     does not.
@@ -1672,7 +1673,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
 297. When it can be used for somebody else's roll, in a fight only for those on
     the same side, and only by someone on their feet who can act and, when it
     takes a Reaction, has theirs left. Outside a fight, for anyone in the
-    scene. How near they stand is not asked: the app keeps no map.
+    scene. How near they stand was not asked while the app had no map; on a
+    fight's map it is, since R221.
 298. A subclass's own answer to a hit is offered at the hit (R70) with the
     book's four. It works on the blow as it landed and the attack is not made
     again. One whose price can be more than one is offered once for each
@@ -2368,8 +2370,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
     hand (an older rule of the app's own), so their Immunity to Charmed
     and Frightened shows in a fight's lines and in what a Rage ends.
     Poisoned is a card of the body, and is refused them by hand.
-511. Who stands in a Paladin's aura is said by the player, since the app
-    keeps no map: under the Paladin's Features, "Aura of Protection: who
+511. Who stands in a Paladin's aura is said by the player where a fight has
+    no map, and over the story (on a map the app measures it, R221): under the Paladin's Features, "Aura of Protection: who
     stands in it" ticks the allies within 10 feet of them, 30 from level
     18 ("Your Aura of Protection is now a 30-foot Emanation."). What was
     last said is how things stand, until it is said anew, "nobody stands
@@ -2776,8 +2778,8 @@ refuses a Charmed creature's attack on its charmer, where a line of the
 story says who charmed them.)
 
 Not played by the app in a fight: positions and distance on a map (who is
-within reach is known from blows, R58), the Ready action, one roll for a group of identical creatures, and Initiative scores
-in place of rolls.
+within reach is known from blows, R58), one roll for a group of identical creatures, and Initiative scores
+in place of rolls. (Since R215 it plays the Ready action.)
 
 Not played by the app for a spell: areas and who is inside one, components
 and their cost, casting times longer than the moment and one spell slot a
@@ -2791,14 +2793,14 @@ Heroism.) Which spells a class may prepare, and how
 many, is checked in the steps and when going up a level (R41); the sheet's
 own boxes, for changes by hand, hold whichever spells they are given.
 
-Not played by the app in a rest: a Hit Point maximum or an ability score
-that a rest returns to normal, and the passing of the hour or the night on
-the story's clock, which the narrator is told to move.
+Not played by the app in a rest: the passing of the hour or the night on
+the story's clock, which the narrator is told to move. (A Hit Point maximum
+or an ability score that a rest returns to normal was on this list until R219.)
 
 Not played by the app among features: what R43 lists as the player's at
-levels 6 to 20; a stat block's Pack Tactics (18 stat blocks) and Legendary
-Resistance (32), which turn on where allies stand and on a choice. (The
-Halfling's Brave and the Elf's Fey Ancestry were on this list until R55, the
+levels 6 to 20; a stat block's Legendary Resistance (32 stat blocks), which
+turns on a choice. (Its Pack Tactics was on this list until R217, the
+Halfling's Brave and the Elf's Fey Ancestry until R55, the
 half of Remarkable Athlete that moves someone after a Critical Hit until R58,
 a Dragonborn's and a Tiefling's Resistance until R59.)
 
@@ -2810,8 +2812,8 @@ creature.
 
 A Stable creature's own waking after 1d4 hours
 is left to the player (heal them 1). Spare the Dying did nothing by
-itself until R139. A Hit Point maximum lowered by a
-draining effect is changed on the sheet by hand.
+itself until R139. A Hit Point maximum lowered by a draining effect was
+changed on the sheet by hand until R219.
 
 Full has been played once with a real AI, by its own test of one fight, and
 passed (R32). Everything else in it has met the scripted stand-in only.
@@ -2831,7 +2833,8 @@ sheet, at most twelve. `reach` is melee, ranged, or either (a Dagger, a
 Spear: the panel then asks which way it is made). `damage` is up to four
 parts, each its dice, the number added and one of the book's thirteen types.
 A part with no dice is a fixed amount, which the book has too. `rider` is
-everything else the book prints for the attack, word for word.
+everything else the book prints for the attack, word for word. (Since R218
+the app reads it and does most of what it says.)
 
 **Where attacks come from.** Three ways, and nothing is saved until Save.
 
@@ -3679,7 +3682,7 @@ button shows the roll with it before it is made:
 | Reckless Attack | A Barbarian from level 2 (R60) | Advantage, and Advantage for whoever attacks them. |
 | Made with Strength | A Barbarian while raging | Rage Damage by the table: 2, 3 or 4 more. |
 | Frenzy | A Berserker while raging | As many d6 as their Rage Damage. |
-| Sneak Attack | A Rogue | The d6s their level gives. |
+| Sneak Attack | A Rogue, with Advantage or an ally beside the target (R216) | The d6s their level gives. |
 | Cunning Strike | A Rogue from level 5 | One Sneak Attack die fewer. |
 | Colossus Slayer | A Hunter who chose it | 1d8, only against someone already hurt. |
 | With the Sacred Weapon | A Devotion Paladin while it lasts | Their Charisma modifier, at least 1, on the attack roll. |
@@ -4529,8 +4532,8 @@ them. Picks 1063 to 1074. Full worlds only; no new kind of line.
 - **Height is kept in a fight** (1074). Outside one the narrator tells it.
 
 **Not done.** Feather Fall catches nobody by itself. A grip is not broken by
-being lifted. An ally in the air still counts as beside somebody for Sneak
-Attack on a map.
+being lifted. (An ally in the air counted as beside somebody for Sneak Attack
+on a map until R216.)
 
 ## R160. Dimension Door goes its own distance
 
@@ -4733,8 +4736,8 @@ level", "The Charmed or Petrified condition", "A curse", and two more.
 - **The curses are Bestow Curse, Hex and any card with the word in it** (1116).
 
 **Not done.** A spell's area on the ground, and a thing with magic on it, are
-dispelled in the story. So are an ability score or a Hit Point maximum made
-lower, and a cursed item.
+dispelled in the story, and so is a cursed item. (An ability score or a Hit
+Point maximum made lower is given back by Greater Restoration since R219.)
 
 ## R172. Banishment, Maze, Blink and Resilient Sphere
 
@@ -5032,7 +5035,8 @@ except a Brutal Strike, which is spent on the roll.
 **The right weapon.** Sneak Attack is offered with a Finesse or a Ranged
 weapon and with an attack the book has no name for, and not with any other of
 the book's weapons or an Unarmed Strike. It is left out of an attack rolled
-with Disadvantage (pick 177).
+with Disadvantage (pick 177), and in a fight of one with neither Advantage nor
+an ally beside the target (R216).
 
 **A Barbarian's Reckless Attack** is a tick on the Attack panel and a press
 on the fight's screen, from level 2. "When you make your first attack roll on
@@ -5051,10 +5055,10 @@ Held against the book by `tests/unit/rulebook-hits.test.ts` (the two tables,
 each sentence quoted here, and each rule in a story and in a fight) and
 `tests/e2e/13-rulebook-hits.spec.ts` (desk and phone).
 
-Still the player's, of what an attack's damage holds: whether an ally stands
-beside the target for a Sneak Attack, which the tick says; which creature a
-Hunter marked; whether a Lance is used from a mount; and a stat block's
-damage that comes only under a condition.
+Still the player's, of what an attack's damage holds: outside a fight, whether
+an ally stands beside the target for a Sneak Attack, which the tick says; which
+creature a Hunter marked; whether a Lance is used from a mount; and a stat
+block's damage that comes only under a condition.
 
 ## R61. A Rage as long as the book has it, and two features that know what they answer
 
@@ -5215,7 +5219,9 @@ or none.
 - `uses`: things pressed under Features, with what they take of a turn. They
   heal, give Temporary Hit Points, harm, ask for a saving throw, take back
   part of the blow that just landed, give Armor Class or a condition until a
-  turn comes round, have an ally strike, tell a creature's defences.
+  turn comes round, have an ally strike, tell a creature's defences. `within`
+  is how many feet off somebody else can be (0 for any distance); without it
+  the app reads it from the words of `says` (R221).
 - `hits`: ticks beside an attack: dice on a hit, dice on a miss, a second
   person caught by the swing, a blow back at whoever missed.
 - `checks`: dice on a skill or on Initiative.
@@ -6116,8 +6122,8 @@ on the story's page and on the fight's screen, and the forms chosen in the
 sheet's steps).
 
 Still the player's: a Beast's traits and what its attacks do beyond their
-damage (a Wolf's Pack Tactics, the Prone its Bite can leave), which the
-narrator reads in the stat block; "the GM decides whether it's practical
+damage (the Prone a Wolf's Bite can leave), which the narrator reads in the
+stat block, but for its Pack Tactics, which the app plays since R217; "the GM decides whether it's practical
 for the new form to wear a piece of equipment" (pick 289); and forms from
 "other sources", which the book leaves to the Game Master.
 
@@ -7339,7 +7345,8 @@ rigid as possible then make them lose not the other way around". Picks
 **Who stands in it** (`aura` and `aura-clear` among the actions in
 `src/shared/rulebook-classes.ts`; `auraNames` in
 `src/shared/rulebook-aura.ts`; `aurasNow` in
-`src/server/rulebook/aura.ts`). The app keeps no map, so the player says
+`src/server/rulebook/aura.ts`). On a fight's map the app
+measures it (R221). Anywhere else the player says
 it. Under the Paladin's Features, "Aura of Protection: who stands in it"
 lists everyone else in the scene with a tick each; the line reads "Sarah
 and Walter Brask stand within 10 feet of Sam Calloway, in their Aura of
@@ -7380,8 +7387,8 @@ Hypnotic Pattern has ride on its charm. A card given by hand is given and
 waits, as under Heroism.
 
 **The notes.** Aura of Protection, Aura of Courage and Aura of Devotion
-are "roll" and no longer "yours". Aura Expansion stays "story": it is how
-far off an ally can be said to stand.
+are "roll" and no longer "yours". Aura Expansion was "story", how far off
+an ally can be said to stand; since R221 it is "roll" too.
 
 **Not done.** The Roll screen's line of what a saving throw will add,
 shown before it is rolled, has the roller's own numbers only: an ally's
@@ -7624,7 +7631,7 @@ Inspiration die do not both go on one roll. An enemy's failed saving
 throw with a Bard on its side is offered to the player like any other,
 who lets it stand or not. The Roll screen's line of what a saving throw
 will add, shown before it is rolled, knows nothing of it. "within 30
-feet" is not measured: there is no map.
+feet" was not measured here. (Since R221 it is, on a fight's map.)
 
 Tests: `tests/unit/rulebook-countercharm.test.ts` (23),
 `tests/e2e/13-rulebook-countercharm.spec.ts` (2).
@@ -13540,8 +13547,8 @@ Hit Points increase by 5 for each spell slot level above 2."
   it (pick 1312). The narrator is told that somebody is hardier for hours to
   come, with no number; the numbers are on the player's screen.
 
-Not done: a Hit Point maximum that something lowers. Party members never cast
-Aid by themselves in a fight.
+Party members never cast Aid by themselves in a fight. (A Hit Point maximum
+that something lowers is R219.)
 
 Code: `hp-max` in `rulebook-lasting.ts`, `raised` on a healing line in
 `rulebook-full.ts`, `aidAmount` in `rulebook-spell-leaves.ts` (`src/shared`);
@@ -13828,6 +13835,419 @@ took 1.2 seconds, 2.1 at most. It cost about 2.4 cents for each pick. Seven
 simple fights set up for it, so nothing is known yet of a long and crowded one.
 
 Tests: `tests/unit/rulebook-closecall.test.ts`, `tests/e2e/52-party-acts.spec.ts`.
+
+## R215. Getting ready
+
+"You take the Ready action to wait for a particular circumstance before you act. To
+do so, you take this action on your turn, which lets you act by taking a Reaction
+before the start of your next turn." Until now a player could only tell the
+narrator so, and nothing came of it.
+
+- In a fight, whoever has their action and their Reaction can get ready: one attack
+  of theirs, or a spell, for when one enemy or any of them comes within reach, moves,
+  attacks or casts a spell. Those four are what the app can see happen (pick 1326).
+- The app does it the first time that happens, without asking, as it makes an
+  Opportunity Attack: what to wait for was the player's choice. It takes the
+  Reaction, and it is used up (pick 1327).
+- "When the trigger occurs, you can either take your Reaction right after the
+  trigger finishes or ignore the trigger." So it comes before the next thing anybody
+  does: after the whole move, attack or spell it waited for. Only somebody who comes
+  within reach is met on the way: on a map at the very square, where they stop if it
+  brings them down, and with no map before the blow they came for (pick 1328).
+- "First, you decide what perceivable circumstance will trigger your Reaction." What
+  somebody hidden does sets off nothing. Where it cannot be done just then (no
+  Reaction left, nobody in reach of the blade, a condition that keeps them from
+  acting) the moment passes and they stay ready.
+- It lasts until their next turn begins, they do it, or the fight is over.
+- An attack got ready is one blow, whatever their Extra Attack: "You can attack
+  twice instead of once whenever you take the Attack action on your turn." What of
+  their class goes with every such blow and costs nothing goes with it by itself
+  (pick 1329).
+- "When you Ready a spell, you cast it as normal (expending any resources used to
+  cast it) but hold its energy, which you release with your Reaction when the
+  trigger occurs." Its spell slot goes at once, and letting go of it takes no other.
+  "To be readied, a spell must have a casting time of an action, and holding on to the spell’s magic requires Concentration, which you can maintain up to the start of your next turn."
+  So what they held before ends, damage can break it, and a spell nothing set off is
+  gone as their next turn begins. The line that hands over the turn says so.
+- A spell can be got ready when the app rolls for it and it is aimed at a creature
+  with nothing else to choose: it is let go of at whoever set it off (pick 1430). A
+  spell that asks for Concentration of its own is held on from there.
+- The action Haste gives is not for this.
+- Told to the narrator, "I ready my bow for when the guard moves" does the same. The
+  narrator is told who holds back, and with what.
+
+Not done: moving up to their Speed in place of an attack; a spell that fills an area,
+heals, or has something to choose; any other action got ready; something else to wait
+for, which stays the narrator's; opponents and party members who get ready by
+themselves.
+
+Code: `src/shared/rulebook-ready.ts` (`readiedOf`, `deedNow`), `src/server/rulebook/ready.ts`
+(`readyUp`, `settleReady`, `metComing`, `metOn`). The line of the Ready action carries
+`readied`, and the line of what came of it `fires`. Tests: `tests/unit/rulebook-ready.test.ts`,
+`tests/e2e/13-rulebook-ready.spec.ts`.
+
+## R216. Sneak Attack held to the book, and what goes with a hit by itself
+
+A Rogue could tick Sneak Attack against anybody: only Disadvantage was looked at, and
+the rest stood on the tick for the player to mind. And a blow that nobody ticks
+anything on had none at all: one told in words, one made for an Opportunity Attack, a
+party member's own.
+
+"Once per turn, you can deal an extra 1d6 damage to one creature you hit with an attack
+roll if you have Advantage on the roll and the attack uses a Finesse or a Ranged
+weapon." "You don’t need Advantage on the attack roll if at least one of your allies is
+within 5 feet of the target, the ally doesn’t have the Incapacitated condition, and you
+don’t have Disadvantage on the attack roll."
+
+- In a fight the app looks for both itself. With neither, the Sneak Attack is left out
+  with a line that says why, the attack is made all the same, and nothing of the turn is
+  used up (pick 1431). What a Cunning Strike was to be paid with goes with it.
+- An ally is anybody on the same side of the fight who is on their feet and can act: a
+  party member, an animal, something called up. On a map, beside the target is the next
+  square, and not ten feet above it; with no map it is who has stepped up to the target
+  or been struck by hand by it (pick 1432).
+- Advantage and Disadvantage at once are neither, as everywhere (pick 177): then an ally
+  beside the target is enough.
+- Outside a fight nobody keeps who stands where, so the tick stays the player's there,
+  and starts unticked as before.
+- What is once a turn, costs nothing and asks for no choice goes with the first hit it
+  fits, without being asked for: Sneak Attack, a Hunter's Colossus Slayer, a Cleric's
+  Divine Strike and a Druid's Primal Strike, with the first kind of damage they offer
+  (pick 1433). On the fight's screen each starts pressed, for as long as the turn has not
+  had it, and can be pressed off.
+- So does a Berserker's Frenzy: "If you use Reckless Attack while your Rage is active, you
+  deal extra damage to the first target you hit on your turn with a Strength-based
+  attack." It was never a choice, and nothing is said where it does not apply (pick 1434).
+  Its tick goes on and off with the Reckless Attack's, so neither screen foretells
+  damage that will not come.
+- The same goes with every blow struck without the screen: told to the narrator, an
+  Opportunity Attack, an attack got ready, a party member who plays their own turn.
+- "Once on each of your turns" is not "Once per turn": a Divine Strike, a Primal Strike and
+  a Frenzy go with no blow struck in somebody else's turn. A Sneak Attack and a Colossus
+  Slayer may.
+
+Not done: a subclass of a world's own that gives a Sneak Attack where the book does not
+has no way to say so yet.
+
+Code: `src/shared/rulebook-sneak.ts` (`sneakWhy`), `allyBeside` in
+`src/server/rulebook/attack.ts`, `freeTicks` in `src/shared/rulebook-strikes.ts` and
+`heldTicks` in `src/shared/rulebook-hits.ts`. Tests: `tests/unit/rulebook-sneak.test.ts`,
+`tests/unit/rulebook-hits.test.ts`, `tests/e2e/13-rulebook-hits.spec.ts`.
+
+## R217. Pack Tactics
+
+Eighteen stat blocks have it, the Wolf and the Kobold Warrior among them, and the app
+left it to the narrator, who rolls no attack in a fight. "The wolf has Advantage on
+attack rolls against a creature if at least one of the wolf’s allies is within 5 feet of
+the creature and the ally doesn’t have the Incapacitated condition."
+
+- It is a feature a sheet can have, like Magic Resistance, and is taken over with the
+  stat block: for an opponent out of the book, for an animal or a spirit that fights
+  beside the party, and for a Druid in a Beast's form (pick 1435).
+- In a fight every attack they make has Advantage while an ally of theirs who can act is
+  within 5 feet of the target, and the line says so. Who counts as one is as in R216.
+- The first of a pack to reach somebody has none, unless another stands there already.
+- Outside a fight nobody keeps who stands where: the player says so on the attack.
+
+Not done: an opponent whose sheet was filled from the book before this has it only once
+it is filled again, or ticked under Features on the sheet. The choice of whom a pack goes
+for, to make the most of it, is the fight's own thinking and was left as it is.
+
+Code: `pack-tactics` in `src/shared/rulebook-features.ts`, `packWhy` in
+`src/shared/rulebook-sneak.ts`, and `attackWith` in `src/server/rulebook/attack.ts`.
+Tests: `tests/unit/rulebook-sneak.test.ts`, `tests/unit/rulebook-features.test.ts`.
+
+## R218. What a monster’s hit does beyond its damage
+
+A stat block’s attack often goes on after its damage: a goblin deals more with
+Advantage, a boar that ran at somebody throws them down, a centipede’s bite poisons, a
+ghoul’s claw paralyzes. The app kept those words and showed them after the hit as "The
+book adds, for you to see to". Of the 423 attacks it reads, 113 still had something left
+for the player that way, and an opponent’s were as good as never played.
+
+The words are read now, sentence by sentence, and what one says is done as the attack
+is made (`readRider` in `src/shared/rulebook-rider.ts`). Seventy-one of the 113 have
+nothing left.
+
+- **Damage that turns on something.** "plus 2 (1d4) Slashing damage if the attack roll had
+  Advantage." "or 2 (1d4) Piercing damage if the swarm is Bloodied." "or 6 (1d8 + 2)
+  Piercing damage if the target is Bloodied." Its dice are thrown with the attack’s, and
+  twice on a Critical Hit. The line says what it turned on.
+- **Advantage that turns on something.** "with Advantage if the target doesn’t have all its
+  Hit Points", "with Advantage if the target is Grappled by the bugbear", "with Advantage
+  during the first round of each combat".
+- **A run at somebody.** "If the target is a Medium or smaller creature and the boar moved
+  20+ feet straight toward it immediately before the hit, the target takes an extra 3 (1d6)
+  Piercing damage and has the Prone condition." The map says how far somebody came: each
+  step has to have brought them five feet nearer, and another attack between ends it, so
+  only the first blow after a run has anything of it (pick 1436). Where a fight has no map
+  nobody can say, and the sentence stays the player’s.
+- **What is left on them for a while.** "and the target has the Poisoned condition until the
+  start of the centipede’s next turn." Blinded and Deafened, less Speed, Disadvantage on
+  their next attack, Advantage on the next attack against them and no Reactions come the
+  same way, and end at the turn the book names. Somebody who cannot have a condition is
+  left alone, and the line says why.
+- **A saving throw first.** A Ghoul’s: "If the target is a creature that isn’t an Undead or
+  elf, it is subjected to the following effect." What kind of creature somebody is comes
+  from their sheet, and an elf is one by their species (pick 1437).
+- **Driven off or drawn in.** "If the target is a Large or smaller creature, the merrow pulls
+  the target up to 15 feet straight toward itself." On a map they stand where that leaves
+  them. "Up to" goes as far as it can, and ends at whatever is in the way (pick 1438).
+- It is so for everybody whose sheet has the attack: an opponent, an animal or a spirit that
+  fights beside the party, a Druid in a Beast’s form, and somebody a player gave it to.
+- Nobody who was brought down by the blow has any more of it.
+- Outside a fight there are no turns to last by and no ground, so there only the damage and
+  the Advantage are played, and the rest stays words (pick 1439).
+- The attack’s panel says before the roll which sentences the app sees to, and keeps "for you
+  to see to" for the rest.
+
+A saving throw that brings more than one thing is not half done: where the book goes on
+with "Failure by 5 or More", a second saving throw or a curse, all of it stays words (pick
+1440).
+
+Mended with it: the map drew the way somebody came from where they ended and not from where
+they had stood, so its first step was missing.
+
+Not done, 42 attacks: fourteen of them are R219, and what is left of the others is listed
+there.
+
+Code: `src/shared/rulebook-rider.ts`, `ranAt` in `src/shared/rulebook-board.ts`, `drawnTo` in
+`src/shared/rulebook-map.ts`, `attackWith` in `src/server/rulebook/attack.ts`, and the panel in
+`src/web/rulebook/Attack.tsx`. Tests: `tests/unit/rulebook-rider.test.ts` (each sentence held
+against the stat block it is from), `tests/unit/rulebook-board.test.ts`,
+`tests/e2e/13-rulebook-rider.spec.ts`. With the stand-in only: no real AI has told a fight with
+one of these.
+
+## R219. What goes on working after the blow
+
+Some hits are not over with their damage. Nothing heals whoever Chill Touch has hold of, a
+Magmin’s touch burns on, and what a Specter takes is gone until a Long Rest. The app kept
+the words of these, and left them to the player; Chill Touch’s it did not play at all.
+
+- **Nothing heals them.** Chill Touch: "it can’t regain Hit Points until the end of your next
+  turn." Every healing asks for it now: a spell, a potion, a feature, a berry, and the
+  buttons under "Hit Points". The healing is made and spent, no Hit Point comes of it, and
+  the line says what keeps the wounds open. A 20 on a Death Saving Throw is then a success
+  like any other, since the Hit Point it would give is not theirs to have (pick 1441). A
+  Bearded Devil’s and a Bone Devil’s poison do the same, for as long as the poison lasts:
+  "While Poisoned, the target can’t regain Hit Points." Cured of the one they are free of
+  the other.
+- **On fire.** "A burning creature or object takes 1d4 Fire damage at the start of each of its
+  turns." A Magmin and a Fire Elemental light whoever they hit. It is one fire however often
+  they are hit. "As an action, you can extinguish fire on yourself by giving yourself the
+  Prone condition and rolling on the ground": a button on their turn, or told in words.
+  Somebody of their side within 5 feet can smother it with an action of their own, and goes
+  to the ground for nobody: the book says a fire goes out when it is "suffocated", and not
+  who may do that (pick 1442). The fire is over with the fight (pick 1443).
+- **Taken until a Long Rest.** A Specter’s and a Wraith’s hit lowers the Hit Point maximum "by
+  an amount equal to the damage taken", a Clay Golem’s by the Acid in it alone. A Shadow’s
+  lowers Strength by 1d4, and with it every check, saving throw and blow made with it. What
+  comes on top adds up. It goes past the fight, into the next scene and through a Short Rest,
+  and a Long Rest that was not broken off gives it back: "If your Hit Point maximum was
+  reduced, it returns to normal." So does Greater Restoration. Temporary Hit Points that
+  stood in the way were damage taken all the same (pick 1444), and no maximum goes under 1
+  (pick 1445).
+- **Dead of it.** "The target dies if this reduces that score to 0", however hale they are. The
+  player’s own character, where the world keeps the dice from killing them, is left at
+  death’s door instead, as with any other blow (R26).
+- **Worse the second time.** A Cockatrice’s bite holds them, and as their next turn ends they
+  make the saving throw again: a failed one turns them to stone for 24 hours. A Homunculus’s
+  leaves them sick, and with "Failure by 5 or More" asleep for a minute, until something
+  hurts them.
+- **How they fall.** Whoever a Phase Spider or a Vampire Familiar brings to 0 Hit Points is
+  Stable, and cannot move for an hour even when woken. Whoever a Mummy or a Gibbering
+  Mouther brings there is dead, and Relentless Endurance does not answer it, since that is
+  killed outright; a Death Ward does. A blow hard enough to kill outright still kills, whatever
+  the spider’s poison would have done (pick 1446).
+- **A grip that is hard to leave.** "Ability checks made to escape this grapple have
+  Disadvantage": a Mimic’s.
+- A Horned Devil’s fire and a Barbed Devil’s light "a flammable object", and an attack in the
+  app is always at somebody: there is nothing left for the player to see to.
+
+An enemy or a party member who acts alone does not put out a fire on themselves yet.
+
+Not done, 22 attacks (what clings is R222): armor eaten away (the oozes); a wound or a curse that grows day by day (a Death Dog, an
+Otyugh, a Mummy, the lycanthropes, a Rakshasa, an Incubus); and a few of one creature alone.
+The flasks that burn when they are thrown are R220.
+
+Code: `unhealed`, `burning`, `drained` and what has `rest` in `src/shared/rulebook-lasting.ts`,
+`weakened` in `src/shared/rulebook-hits.ts`, `at0` and `spent` in `src/shared/rulebook-full.ts`,
+`src/shared/rulebook-fire.ts`, `src/shared/rulebook-rider.ts`, `src/server/rulebook/mends.ts`,
+`src/server/rulebook/fire.ts`, `src/server/rulebook/shape.ts` and `attackWith` in
+`src/server/rulebook/attack.ts`. Tests: `tests/unit/rulebook-after-the-blow.test.ts`,
+`tests/e2e/13-rulebook-rider.spec.ts`. With the stand-in only: no real AI has told a fight with
+one of these.
+
+## R220. Things carried, used with a button
+
+What somebody carries was a list, and only a potion of healing and a Healer’s Kit did
+anything, told in words or by the Hit Points panel. The things of the equipment list that a
+level 1 character buys for a fight were words the app could not play.
+
+They have a button each now: "Items" among the moves of a fight, and in with "Features"
+over the story. Only what is in the pack is offered, and using it takes it out of the pack;
+"Take it back" and Undo put it back in.
+
+- **Potions of healing.** "As a Bonus Action, you can drink it or administer it to another
+  creature within 5 feet of yourself." All four kinds, however the pack has them written
+  ("2 healing potions"). On a map only those beside them are offered. It wakes whoever is
+  down.
+- **Antitoxin.** "As a Bonus Action, you can drink a vial of Antitoxin to gain Advantage on
+  saving throws to avoid or end the Poisoned condition for 1 hour." The hour goes by the
+  story’s clock, and past the end of a fight.
+- **Thrown in place of an attack.** "When you take the Attack action, you can replace one of
+  your attacks with throwing a vial of Acid." Alchemist’s Fire, Holy Water, Oil and a Net
+  are the same, so a Fighter of level 5 throws one and still has a blow. The saving throw is
+  a Dexterity one against "DC 8 plus your Dexterity modifier and Proficiency Bonus", and the
+  app rolls it. In a fight they are thrown at somebody who is in it, within 20 feet on a map
+  (a Net 15), and but for the Oil at somebody the thrower can see.
+  - Acid does 2d6, and is over.
+  - Alchemist’s Fire does 1d4, and they burn until it is put out (R219).
+  - Holy Water harms "a Fiend or an Undead", and is only water to anybody else. Whoever has
+    no kind on their sheet is taken at the thrower’s word (pick 1447).
+  - Oil covers them for a minute: "If the target takes Fire damage before the oil dries
+    (after 1 minute), the target takes an extra 5 Fire damage from burning oil." It burns
+    once (pick 1448).
+  - A Net holds them Restrained. "The target succeeds automatically if it is Huge or larger."
+    Getting out is an action and a DC 10 Strength (Athletics) check, by themself or by a
+    friend beside them, under the same button as any other grip.
+- **Basic Poison.** "As a Bonus Action, you can use a vial of Basic Poison to coat one weapon
+  or up to three pieces of ammunition." The next hit with that weapon does 1d4 Poison damage
+  more, and then it is gone; a miss with a blade keeps it. On ammunition it is good for three
+  shots, and a shot that misses is spent (pick 1449). Only a weapon that cuts or pierces is
+  offered, and only once a fight has begun, since it lasts a minute.
+- **First aid.** "You can take the Help action to try to stabilize a creature with 0 Hit
+  Points, which requires a successful DC 10 Wisdom (Medicine) check." It is there while
+  somebody lies dying, for whoever stands beside them, and the app rolls the check. With a
+  Healer’s Kit there is no check, and it takes one of "ten uses"; the tenth takes the kit
+  out of the pack.
+
+Told to the narrator in a fight, *I throw the acid at him* is the same throw, with the same
+cost, and a thing nobody carries is not thrown.
+
+The line of a use begins "From the pack", and of first aid "First aid", so that the narrator
+does not write a flask as something somebody was trained in (pick 1450).
+
+Not done: a thing is offered to somebody with a class and to nobody else; the narrator’s words
+still give them a potion. A net that has held somebody is gone, where the book has it lie
+there to be picked up, and it is not cut apart. Caltrops, Ball Bearings, a Hunting Trap,
+Manacles, Chain, Rope and a Torch have no button. Party members who act by themselves drink
+potions, as they did, and throw nothing yet.
+
+Code: `src/shared/rulebook-carried.ts`, `src/server/rulebook/carried.ts`, `oiled` and `coat` in
+`src/shared/rulebook-lasting.ts`, `src/server/rulebook/uses.ts`, `src/server/rulebook/wards.ts`,
+`src/server/rulebook/tell.ts` and `src/web/rulebook/Features.tsx`. Tests:
+`tests/unit/rulebook-carried.test.ts` (each thing held against the book’s own sentence),
+`tests/e2e/13-rulebook-carried.spec.ts`. With the stand-in only: no real AI has told a fight
+with one of these.
+
+## R221. What a class gives reaches as far as the book says
+
+On a fight’s map a blow was held to its reach and a spell to its range, and what a class gives
+was held to nothing: a Paladin could lay hands on somebody across the field, and who stood in
+their aura was still ticked by hand.
+
+Now *Features* offers, in a fight on a map, only those who are near enough, names the ones who
+are not, and refuses them in words: “Sarah is 20 feet away, too far to touch. Walk up first.”
+Nothing is spent on a try that is refused. Telling the narrator goes the same way.
+
+- **A touch.** Lay On Hands (its healing, its cure and Restoring Touch): “As a Bonus Action,
+  you can touch a creature”. Whoever stands beside them, within 5 feet.
+- **30 feet.** Divine Spark, at “another creature you can see within 30 feet of yourself”; Turn
+  Undead and Preserve Life; Intimidating Presence, which goes out from the Berserker and stops
+  at a wall.
+- **60 feet.** Bardic Inspiration, “another creature within 60 feet of yourself who can see or
+  hear you”; Potent Vitality; Abjure Foes, at those they can see.
+- **From somebody else.** A Ranger’s Superior Hunter’s Prey leaps to another within 30 feet of
+  the one who was hit, and never back to that one. Deflected attacks go 5 feet where the blow
+  was by hand, and 60 where it was shot.
+- **Shapes.** A Dragonborn breathes “in either a 15-foot Cone or a 30-foot Line that is 5 feet
+  wide (choose the shape each time)”, and Land’s Aid fills a Sphere. The app puts the shape
+  where it has everybody who was ticked in it, as it does for a spell, and where several places
+  do, the one with the most enemies and then the fewest friends. Whoever else stands there is
+  caught as well (pick 1451).
+- **The aura.** Who stands in a Paladin’s Aura of Protection is read from the map whenever a
+  saving throw is rolled, 10 feet out or 30 from level 18, with nothing solid in between. The
+  two uses that said it by hand wait while the map says it. An ally with no place on the map
+  stays where the player said they were (pick 1452). Holy Nimbus burns those who stand in it.
+- **Falls.** Dark One’s Blessing comes with a fall of the Warlock’s own doing anywhere, and by
+  another’s hand within 10 feet: “You also gain this benefit if someone else reduces an enemy
+  within 10 feet of you to 0 Hit Points.” Who did it is not known of a number typed in, and
+  then it is not asked (pick 1453). It is for enemies only.
+- **Mending a roll.** Countercharm reaches 30 feet, and Improve Fate 60.
+
+How high up somebody is counts, as it does for a spell: a touch does not reach a flier 20 feet
+up. What has to be seen or touched does not go past something solid, and somebody who cannot be
+seen is not offered for what has to be seen. Where the book names only a distance (Bardic
+Inspiration, Preserve Life), only the distance counts (pick 1454).
+
+**A world’s own subclasses** have it too. The app reads the distance from what a use says of
+itself (“a creature within 30 feet”, “a creature they touch”), or from `within` in its file.
+Words that measure from somebody else (“within 5 feet of the target”) are not read as how far
+off that somebody can be (pick 1455).
+
+With no map, and over the story, nothing is measured and the player judges it, as before. Party
+members who act by themselves walk up to lay hands on somebody, and a Bard of theirs whose
+friend is out of range does something else.
+
+Not done: where a breath goes is not pointed at on the map, only who is to be caught by it. A
+Bardic Inspiration is held to its 60 feet, and “who can see or hear you” is not asked. A name is
+written on a Warlock’s page without a touch.
+
+Code: `src/shared/rulebook-reach.ts`, `src/server/rulebook/reaches.ts`, `reach` on a use in
+`src/shared/rulebook-classes.ts`, `src/server/rulebook/aura.ts`, `standsAround` in
+`src/shared/rulebook-zone.ts`, `ownReach` in `src/shared/rulebook-subplay.ts` and
+`src/web/rulebook/Features.tsx`. Tests: `tests/unit/rulebook-reach.test.ts`,
+`tests/e2e/13-rulebook-reach.spec.ts`. With the stand-in only: no real AI has told a fight with
+one of these.
+
+## R222. Monsters that cling, and the rug that closes around somebody
+
+Four stat blocks attach to whoever they hit, and the app dealt the damage and left the rest of
+their words on the screen for the player: a Stirge, a Darkmantle, a Cloaker and an Animated Rug
+of Smothering. Now a fight keeps who clings to whom.
+
+- **It goes where they go.** On a map whatever clings walks along with them, beside them, and
+  strikes at nobody who takes it along. By itself it goes nowhere until it lets go: “The stirge
+  can detach itself by spending 5 feet of its movement.” A shove of the one it clings to takes it
+  along, and a shove of itself tears it off, as does a blink of either (pick 1456).
+- **The Stirge.** “While attached, the stirge can’t make Proboscis attacks, and the target takes
+  5 (2d4) Necrotic damage at the start of each of the stirge’s turns.” The app deals it as that
+  turn begins.
+- **The Darkmantle.** “While attached to a target, the darkmantle can attack only the target but
+  has Advantage on its attack rolls.” Where it struck with Advantage it covers them: they are
+  Blinded, and have no breath. So the first blow clings and the next one covers.
+- **The Cloaker.** They are Blinded, and “the cloaker halves the damage it takes (round down), and
+  the target takes the same amount of damage”. The app gives it Resistance to every type and deals
+  them what got through, of no type, so that nothing of theirs takes from it (pick 1457). The blow
+  that fells it is shared like any other. Damage typed in with no type is not halved.
+- **The Rug.** It “can give it the Grappled condition (escape DC 13) instead of dealing damage”,
+  and the app always has it do so where it can (pick 1458). They are held, Blinded and Restrained,
+  have no breath, and take 2d6 + 3 as each of their turns begins. It is halved with them as well.
+- **Getting it off.** A button, *Pull Stirge off*, takes an action. A Stirge comes off with no
+  roll, a Cloaker against 14, and either by “the target or a creature within 5 feet of it”, which a
+  map measures now; that holds for a Net and an Ensnaring Strike too. A Darkmantle only the one it
+  clings to gets off, against 13. Out of the Rug they get as out of any grip. Told to the narrator,
+  “I pull the stirge off Sarah” does the same.
+- **No breath.** “When a creature runs out of breath or is choking, it gains 1 Exhaustion level at
+  the end of each of its turns. When a creature can breathe again, it removes all levels of Exhaustion it gained from suffocating.”
+  They come on top of a card’s, and “You die if your Exhaustion level is 6.” Somebody the world
+  spares lies there at 0 instead, and it goes no further.
+- It holds on with all of itself, so a Stirge that clings and a Rug that has somebody make no
+  Unarmed Strike beside it (pick 1459). An enemy the app plays lets go of whoever is down and looks
+  for another (pick 1460). Whoever leaves the fight is rid of it.
+- While a crocodile or a tyrannosaurus has somebody in its jaws, its tail is for somebody else:
+  “While Grappled, the target has the Restrained condition and can’t be targeted by the crocodile’s Tail.”
+
+Not done: holding one’s breath before it runs out, since all of these take it at once; a party
+member who acts alone pulls nothing off a friend yet; a Stirge flies and a Darkmantle too, and the
+app has them go by the Speed on their sheet.
+
+Code: `src/shared/rulebook-clings.ts`, `src/server/rulebook/clings.ts`, `attached` and `choking` in
+`src/shared/rulebook-lasting.ts`, `clings` and `smothers` in `src/shared/rulebook-rider.ts`, `sure`
+in `src/shared/rulebook-breakfree.ts`. Tests: `tests/unit/rulebook-clinging.test.ts`,
+`tests/e2e/13-rulebook-clinging.spec.ts`. With the stand-in only: no real AI has told a fight with
+one of these.
 
 ## R223. A fight on a map opens with its doors
 

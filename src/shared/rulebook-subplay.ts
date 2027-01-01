@@ -7,6 +7,7 @@
 import { packHas, thingWords } from "./rulebook-goods.ts";
 import { plainName } from "./rulebook-held.ts";
 import type { Mender } from "./rulebook-mend.ts";
+import { reachSaid, type Reach } from "./rulebook-reach.ts";
 import { type ActionDef, type Ask, type ClassState, type Resource, type SaveAsk, type UseEffect, type UseInput, type UseNow, type UsePerson, type UsesView } from "./rulebook-classes.ts";
 import { BEGUN, DID, SPARED, TURNED } from "./rulebook-hits.ts";
 import type { Ability } from "./rulebook.ts";
@@ -504,6 +505,7 @@ export function ownMenders(s: ClassState, purse: Purse, self: boolean): Mender[]
         ...(x.mends === "kept" ? { ifMade: true as const } : {}),
         ...(x.takes === "reaction" ? { reaction: true as const } : {}),
         ...(x.skilled ? { skilled: true as const } : {}),
+        ...(ownReach(x) ? { feet: ownReach(x)!.feet } : {}),
       },
     ];
   });
@@ -529,6 +531,7 @@ export function ownActions(s: ClassState, now: UseNow, auto = false): ActionDef[
       takes: x.takes,
       ...(paid.cost ? { cost: paid.cost } : {}),
       says: () => `${TAKES_WORDS[x.takes]}: ${x.says}${paid.spared ? ` ${spareOf(s)!.name}: a d${paid.sides}, and nothing is spent.` : slot ? ` It takes a level ${slot.level} spell slot now.` : x.cost?.or && paid.cost && paid.cost.id !== countId(s, x.cost.id) ? ` It takes ${paid.cost.by} ${countName(s, paid.cost.id)} now.` : ""}`,
+      reach: () => ownReach(x),
       asks: () => [...asksOf(s, x, now), ...(x.cost?.most !== undefined && !x.cost.fit && paid.cost ? [{ kind: "amount" as const, label: "How many are spent", min: paid.cost.by, max: mostOf(s, now, x.cost, paid.cost), start: paid.cost.by }] : [])],
       blocked: () => (paid.slot !== undefined && !slot ? `Nothing is left to pay for it, and no spell slot of level ${paid.slot} or higher.` : blockedBy(s, own, x, now)),
       run: ({ input, roll }) => runUse(s, own, x, now, paid, input, roll),
@@ -599,6 +602,12 @@ const slotId = (x: { level: number; pact: boolean }): string => `${x.pact ? "pac
 function slotsBack(x: SubUse, now: UseNow): UseNow["slots"] {
   const cast = x.after ? followable(x.after, now.casts ?? []).at(-1) : undefined;
   return now.slots.filter((y) => y.left < y.of && y.level < (cast?.level ?? 0) && y.level <= (x.slotBack ?? 0));
+}
+
+/** How far it reaches, for what is used on somebody else: as its file counts it, else as its words say it. `within: 0` is no distance at all. */
+export function ownReach(x: Pick<SubUse, "who" | "within" | "says">): Reach | undefined {
+  if ((x.who ?? "self") === "self" || x.within === 0) return undefined;
+  return x.within === undefined ? reachSaid(x.says) : { feet: x.within };
 }
 
 function asksOf(s: Of, x: SubUse, now: UseNow): Ask[] {

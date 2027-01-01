@@ -22,7 +22,8 @@ import type { MessageRow, WorldDb } from "../db/worlddb.ts";
 import { endCards } from "./cards.ts";
 import { bookDice } from "./light.ts";
 import { mendersNow } from "./menders.ts";
-import { linesNow } from "./stance.ts";
+import { lastingNow, linesNow } from "./stance.ts";
+import { clingersOf } from "../../shared/rulebook-clings.ts";
 import { usesNow } from "./used.ts";
 import { answersNow } from "./answer.ts";
 import { settleAreas } from "./zones.ts";
@@ -116,7 +117,7 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
       [...new Set(made.tests.filter((t) => t.ok && !t.flat && t.count > 0).map((t) => t.who))].some((who) => mendersNow(world, line.storyId, who, { spoils: true }).length > 0));
   // In a fight on a map, whoever the line drives off or draws near stands somewhere else after it (docs/rulebook.md R131).
   const moves = !line.data.board?.stands && (line.data.away?.length || line.data.attack?.mastery?.name === "Push");
-  const shoved = moves ? shovedBy(boardOf(linesNow(world, line.storyId)), line.data) : [];
+  const shoved = moves ? shovedBy(boardOf(linesNow(world, line.storyId)), line.data, (id) => clingersOf(lastingNow(world, line.storyId), id).map((g) => g.by)) : [];
   const data: DiceRoll = {
     ...line.data,
     ...(shoved.length > 0 ? { board: { ...line.data.board, stands: shoved } } : {}),

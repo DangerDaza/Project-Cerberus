@@ -347,6 +347,10 @@ describe("in a story", () => {
     const storyId = await brawl();
     expect(refusal(storyId, "cunning-strike-save", { target: walter(), choice: "poison" })).toBe("It follows a hit with a Cunning Strike, and none was ticked on a hit of theirs this turn.");
     // Sarah stands beside Walter, so the Sneak Attack is there to give a die up from.
+    next(storyId);
+    strike(storyId, sarah(), walter(), "Fists");
+    next(storyId);
+    next(storyId);
     const hit = strike(storyId, sam(), walter(), "Shortsword", { extras: ["sneak-attack", "cunning-strike"] });
     expect(hit.attack!.extras).toEqual(["sneak-attack", "cunning-strike"]);
     const made = use(storyId, "cunning-strike-save", { target: walter(), choice: "poison" });

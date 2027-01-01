@@ -800,11 +800,11 @@ describe("the two doors", () => {
       }
       expect(server.requests).toHaveLength(0);
       expect(t.app.getConnection(id)).toMatchObject({ kind: "anthropic", base_url: "http://localhost:42068", api_key: KEY });
-      // Typed again, it goes where it is told; and at the PC nothing has changed.
+      // Typed again, it goes where it is told. At the PC the rule is the same.
       expect((await phone("PUT", `/api/connections/${id}`, { ...saved, baseUrl: "http://localhost:1", apiKey: "sk-typed-again" })).status).toBe(200);
       expect(t.app.getConnection(id)).toMatchObject({ base_url: "http://localhost:1", api_key: "sk-typed-again" });
-      expect((await pc("PUT", `/api/connections/${id}`, { ...saved, baseUrl: "http://localhost:2" })).status).toBe(200);
-      expect(t.app.getConnection(id)).toMatchObject({ base_url: "http://localhost:2", api_key: "sk-typed-again" });
+      expect((await pc("PUT", `/api/connections/${id}`, { ...saved, baseUrl: "http://localhost:2" })).status).toBe(409);
+      expect(t.app.getConnection(id)).toMatchObject({ base_url: "http://localhost:1", api_key: "sk-typed-again" });
     });
 
     it("brings in a world file from another device", async () => {

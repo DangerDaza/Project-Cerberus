@@ -13,6 +13,7 @@ import { NARRATOR_RULES } from "./narrator/rules.ts";
 import { PRETEND_RULES } from "./pretend.ts";
 import { SUGGEST_RULES } from "./suggest.ts";
 import { CHAOS_RULES, EVIL_RULES } from "./rules/heads.ts";
+import { MYSTERY_CHECK, MYSTERY_RULES } from "./rules/truth.ts";
 import { KEEPER_RULES } from "./rules/keeper.ts";
 import { NEWCOMER_RULES } from "./newcomers/newcomers.ts";
 import { PICTURE_RULES, PORTRAIT_RULES } from "./pictures/describe.ts";
@@ -23,6 +24,7 @@ import { FILL_RULES } from "./rulebook/fromstory.ts";
 import { ATTACK_RULES, CAST_RULES } from "./rulebook/whichblow.ts";
 import { WHICH_RULES } from "./rulebook/whichroll.ts";
 import { SEED_RULES } from "./seeds/seeds.ts";
+import { SIBYL_RULES } from "./sibyl/asking.ts";
 import { STOCK_RULES } from "./fresh/stock.ts";
 import { LINK_RULES, LINK_START_RULES } from "./links/reader.ts";
 import { TRACKER_RULES } from "./rules/tracker-reader.ts";
@@ -107,6 +109,13 @@ export const PROMPT_LIST: readonly Listed[] = [
     about: "How people, places, Knives, chance cards and plots are suggested for a new world from a line or two about it. Only used when starting material is switched on in Settings, and only when you press the button.",
     leansOn: `${JSON_SHAPE} The first letter of each person's name is dealt by the app. Anything that names someone the world already has is thrown away, and nothing is added until you pick it.`,
     theDefault: SEED_RULES,
+  },
+  {
+    id: "sibyl",
+    name: "Sibyl's rules",
+    about: "How Sibyl helps you build a world: what she may suggest, and how she writes a lorebook entry. Only used when you ask her something.",
+    leansOn: `${JSON_SHAPE} The names of the changes ("make_entry" and the rest) are fixed, and one that is not on the app's own list never becomes a card, whatever is written here. Nothing she writes is saved until you keep it.`,
+    theDefault: SIBYL_RULES,
   },
   {
     id: "opponents",
@@ -202,6 +211,20 @@ export const PROMPT_LIST: readonly Listed[] = [
     about: "How the app writes three things your character could do, when you ask for ideas. Off until switched on in Settings.",
     leansOn: "The answer must be one JSON object with a list called moves, each a line of text or an object with the line under move. Anything else is read as no ideas.",
     theDefault: SUGGEST_RULES,
+  },
+  {
+    id: "mystery",
+    name: "The rules for a mystery",
+    about: "How a story's mystery is thought up, its answer first. Off until switched on in Settings.",
+    leansOn: `${JSON_SHAPE} A plan needs at least four clues, each at a place or with a person of the world, with exactly one that comes by itself and one that settles it.`,
+    theDefault: MYSTERY_RULES,
+  },
+  {
+    id: "mysteryCheck",
+    name: "The rules for checking a mystery",
+    about: "What a second request looks for in the plan of a mystery. One that fails is thrown out and another is written.",
+    leansOn: "The answer must be one JSON object with a list called fails, empty when the plan holds. Anything else counts as not passed.",
+    theDefault: MYSTERY_CHECK,
   },
   {
     id: "fightTalk",

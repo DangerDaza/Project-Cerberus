@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { PlayState, PromptView, WorldDetail } from "../../src/shared/types.ts";
-import { choose, chosen, closeOver, finished, json, openRoll, openSheet, openStory, say, told, openPerson } from "./helpers.ts";
+import { atRest, choose, chosen, closeOver, finished, json, openRoll, openSheet, openStory, say, told, openPerson } from "./helpers.ts";
 
 // The rule book, the Full way: a world's switch has a third position, a sheet
 // says what a fight needs, and the app keeps Hit Points through a story.
@@ -43,6 +43,7 @@ test("Full is a third position on a world's switch, and a sheet then says what a
   const sheet = await openSheet(page, worldId, "Sam Calloway");
   await expect(sheet.locator("[data-sheet-fight]")).toHaveCount(0);
   await sheet.getByRole("button", { name: "Cancel" }).click();
+  await atRest(page);
 
   await page.goto(`/#/world/${worldId}/rulebook`);
   await told(page, "How this world is played", "full").click();
@@ -680,7 +681,7 @@ test("features that change a roll are ticked on a sheet, named before the roll, 
   const ticked = features.locator("[data-sheet-features-ticked]");
   await expect(ticked).toHaveText("None");
   await features.locator("> summary").click();
-  await expect(features.locator("[data-feature]")).toHaveCount(25);
+  await expect(features.locator("[data-feature]")).toHaveCount(26);
   await expect(features.locator('[data-feature="blindsight"]')).toContainText("Blindsight (30 feet or more)");
   await expect(features.locator('[data-feature="blindsight-close"]')).toContainText("Blindsight (10 feet)");
   await expect(features.locator('[data-feature="reliable-talent"]')).toContainText("Rogue, level 7. ");

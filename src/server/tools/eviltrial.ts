@@ -32,7 +32,7 @@ import { beginScript } from "./scripted.ts";
  * three calm replies and leaves three alone after it has looked, so in
  * fourteen lines it gets two or three turns. Chaos never rolls.
  */
-export const TRIAL_TUNING: HeadsTuning = { on: true, evilAt: 8, chaosChance: 0, chaosCooldown: 2, rest: 3 };
+export const TRIAL_TUNING: HeadsTuning = { on: true, evilFrom: 5, evilWait: 2, evilRest: 3, evilDice: 0, chaosFrom: 1, chaosWait: 20, chaosRest: 40 };
 
 /** One AI that may think for Evil. */
 export interface Thinker {

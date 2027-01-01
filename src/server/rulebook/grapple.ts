@@ -5,6 +5,9 @@
 
 import { SLIP_FEET, slipSays, unboundOf } from "../../shared/rulebook-wards.ts";
 import { mustReach } from "./wards.ts";
+import { clingsTo } from "../../shared/rulebook-clings.ts";
+import { detaches } from "./clings.ts";
+import { douse } from "./fire.ts";
 import { giveOrder, shakeAwake } from "./mind.ts";
 import { sizeNow } from "../../shared/rulebook-mind.ts";
 import { UNARMED, ATTACK_EFFECTS, attacksOf, conditionsFor, PLAIN_ATTACK, planAttack } from "../../shared/rulebook-attack.ts";
@@ -30,6 +33,7 @@ import { fightNow } from "./fight.ts";
 import { bookEvents, requireFull, sceneIds, standingNow } from "./full.ts";
 import { rollLean } from "./lean.ts";
 import { searchOut } from "./search.ts";
+import { readyUp } from "./ready.ts";
 import { countedConditions, familiarLinks } from "./light.ts";
 import { keptOff, keptOffWhy } from "./proof.ts";
 import { sheetIn } from "./shape.ts";
@@ -63,12 +67,16 @@ export interface RollWay {
 export function bestWay(world: WorldDb, storyId: number, who: { id: number; name: string }, kind: "save" | "check", dc: number, against: string, by: number, only?: readonly RollWay[]): RollWay & ReturnType<typeof planCheckBest> & { chance: number } {
   const sheet = sheetIn(world, storyId, who.id);
   const names = conditionsFor(countedConditions(world, storyId, who.id).map((c) => c.name), standingNow(world, storyId, who.id));
+  // A Mimic's grip: "Ability checks made to escape this grapple have Disadvantage."
+  const tight = kind === "check" && against === "grappled" ? heldBy(lastingNow(world, storyId), who.id).find((g) => g.by === by && g.tight) : undefined;
   const ways = (only ?? (kind === "save" ? SAVES : CHECKS)).map((w) => {
     const at = { kind, ...w, against: [against] };
+    const lean = rollLean(world, storyId, who.id, { ...at, by });
+    if (tight) lean.worse.push(`${tight.source}: the grip is hard to get out of. Disadvantage.`);
     const best = planCheckBest(
       sheet,
       names,
-      { ...at, raging: isOn(world, storyId, who.id, "rage"), large: isOn(world, storyId, who.id, "large-form"), lean: rollLean(world, storyId, who.id, { ...at, by }), advantage: false, disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false },
+      { ...at, raging: isOn(world, storyId, who.id, "rage"), large: isOn(world, storyId, who.id, "large-form"), lean, advantage: false, disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false },
       dc,
     );
     evenOut(world, storyId, who.id, best.plan);
@@ -107,9 +115,13 @@ export function grab(world: WorldDb, storyId: number, raw: unknown, opts: { writ
   if (r.does === "hide") return hideOut(world, storyId, raw, opts);
   // And the Search action (search.ts): an action and a Wisdom (Perception) check, for whoever is hidden from them.
   if (r.does === "search") return searchOut(world, storyId, raw, opts);
+  // And the Ready action (ready.ts): an action, with no die in it until what it waits for happens.
+  if (r.does === "ready") return readyUp(world, storyId, raw, opts);
   // And going up or down in the air (height.ts): feet of movement, with no die in it.
   if (r.does === "order") return giveOrder(world, storyId, raw, opts);
   if (r.does === "wake") return shakeAwake(world, storyId, raw, opts);
+  // And putting out a fire on somebody (fire.ts): an action, with no die in it.
+  if (r.does === "douse") return douse(world, storyId, raw, opts);
   if (r.does === "height") return toHeight(world, storyId, raw, opts);
   const way = GRABS.find((g) => g.id === r.does);
   const scene = world.currentScene(storyId);
@@ -133,6 +145,12 @@ export function grab(world: WorldDb, storyId: number, raw: unknown, opts: { writ
   };
 
   if (way.id === "release") {
+    // Something that clings lets go for 5 feet of its movement (clings.ts; docs/rulebook.md R222).
+    const clung = clingsTo(on, person.id);
+    if (clung && clung.personId === target.id) {
+      noTape();
+      return write(`${person.name} lets go of ${target.name}.`, {}, detaches(world, storyId, person, clung));
+    }
     const grips = holding(on, person.id).filter((g) => g.personId === target.id);
     if (grips.length === 0) throw new UserError(`${person.name} is not holding ${target.name}.`, 409);
     noTape();

@@ -43,7 +43,7 @@ import {
 } from "../../shared/voice.ts";
 import type { AppDb } from "../db/appdb.ts";
 import type { WorldDb } from "../db/worlddb.ts";
-import { KEY_AGAIN, UserError } from "../errors.ts";
+import { KEY_AGAIN, sameService, UserError } from "../errors.ts";
 import type { Play } from "../play.ts";
 import type { BuiltinVoice } from "./builtin.ts";
 import { customVoiceRoutes } from "./custom-routes.ts";
@@ -184,10 +184,10 @@ export function voiceRoutes(hono: Hono, deps: VoiceRouteDeps): void {
     };
   };
 
-  /** From another device a saved key goes to the address it was saved for and no other. */
+  /** A saved key goes to the service it was saved for and no other, whoever asks. */
   const keyStays = (saved: VoiceService | undefined, input: VoiceServiceInput): void => {
-    if (!outside || !saved?.apiKey || input.apiKey?.trim()) return;
-    if (saved.kind !== input.kind || saved.baseUrl !== input.baseUrl.trim().replace(/\/+$/, "")) throw new UserError(KEY_AGAIN, 409);
+    if (!saved?.apiKey || input.apiKey?.trim()) return;
+    if (saved.kind !== input.kind || !sameService(saved.baseUrl, input.baseUrl)) throw new UserError(KEY_AGAIN, 409);
   };
 
   const serviceOf = (pick: VoicePick | null | undefined): VoiceService | undefined => (pick ? getVoiceService(app, pick.service) : undefined);

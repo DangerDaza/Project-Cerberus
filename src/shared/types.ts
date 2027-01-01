@@ -1,6 +1,8 @@
 // Types shared by the server and the screen. Nothing here may import from
 // either side, so both can depend on it.
 
+import type { BetweenTuning } from "./between.ts";
+import type { SibylJob } from "./sibyl.ts";
 import type { AiJobId, AiOptions, Takes } from "./aioptions.ts";
 import type { Preset } from "./presets.ts";
 import type { ThinkingState } from "./thinking.ts";
@@ -42,7 +44,7 @@ export type Effort = "default" | "low" | "medium" | "high" | "xhigh" | "max";
 export type FullScenes = "current" | "previous" | "all";
 
 /** Which AI does the narrator's job, and how. */
-export interface NarratorJob {
+export interface NarratorJob extends ContextLimits {
   connectionId: number | null;
   /** Empty means "use the connection's default model". */
   model: string;
@@ -149,6 +151,8 @@ export interface AppState {
   newcomers: boolean;
   /** Whether links between people, places, factions and things are kept from what stories show. On unless switched off in Settings. */
   links: boolean;
+  /** Whether how people get on is kept after each scene, and how far a number moves for one. */
+  between: BetweenTuning;
   /** Whether the narrator is told what the people in a scene could have heard of the player's character. Off until switched on in Settings. */
   word: boolean;
   /** Whether the people of a world can have a day of their own. Off until switched on in Settings. */
@@ -161,10 +165,14 @@ export interface AppState {
   chaos: HeadJob;
   /** Which AI plays the pretend player of a second story. */
   pretend: PretendJob;
+  /** Which AI Sibyl is. */
+  sibyl: SibylJob;
   /** True when that would be the very AI that narrates. */
   pretendIsNarrator: boolean;
   /** Whether the play screen offers ideas for what to do next. Off until switched on in Settings. */
   ideas: boolean;
+  /** Whether a story can have a mystery whose answer is settled first. Off until switched on in Settings. */
+  truth: boolean;
   /** Whether a story keeps the turns you leave when you Undo and play on differently. Off until switched on in Settings. */
   keepTellings: boolean;
   /** Whether a story opened after hours away says where it was left. Off until switched on in Settings. */
@@ -419,12 +427,14 @@ import type { Mended } from "./rulebook-mend.ts";
 import type { Apart, FightTell } from "./rulebook-tell.ts";
 import type { OnMap } from "./rulebook-board.ts";
 import type { Spends, Turned } from "./rulebook-turn.ts";
+import type { Readied } from "./rulebook-ready.ts";
 import type { RestRoll } from "./rulebook-rest.ts";
 import type { GoodsChange } from "./rulebook-goods.ts";
 import type { UseRoll } from "./rulebook-classes.ts";
 import type { CastRoll, Held } from "./rulebook-spells.ts";
 import type { BookEvent, Stood } from "./rulebook-full.ts";
 import type { PretendJob } from "./world.ts";
+import type { ContextLimits } from "./context.ts";
 import type { Arc, Condition, Cover, HeadMark, HeadsNow, HeadsTuning, Quest, QuestKind, QuestsNow } from "./rules.ts";
 import type { SceneNow } from "./tracker.ts";
 export type { Arc, Condition, ConditionCard, ConditionInput, ConditionRank, Cover, CoverCard, CoverInput, LiarSkill, PhaseCard, PhaseMove, Quest, QuestEnd, QuestKind, QuestNote, QuestOffer, QuestsNow, Seen, Telling } from "./rules.ts";
@@ -519,6 +529,10 @@ export interface DiceRoll {
   total: number;
   /** Whose held spell this line ended for them: by a spell of somebody else's (docs/rulebook.md R171), in a rest it did not outlast, or as its time ran out in a fight (R204). */
   stops?: number[];
+  /** What somebody got ready for with the Ready action, on that action's line (src/shared/rulebook-ready.ts; docs/rulebook.md R215). */
+  readied?: Readied;
+  /** Whose readied attack or spell this line is: what it waited for has happened, and it is used up. */
+  fires?: number;
   /** The damage of this line is a spell area's, dealt with no saving throw: whose area it is, and what it is of (docs/rulebook.md R200). */
   harms?: { by: number; source: string };
   /** Set when the roll was a check or a saving throw made by the rule book: how it was worked out and how it came out. */

@@ -4,6 +4,7 @@
 // the app, one after another, slowly enough to follow. The server rolls and
 // keeps everything; this only asks and shows.
 
+import { DOUSE, douseDoes, onFire } from "../../shared/rulebook-fire.ts";
 import { COMPULSION, DRIVES, EYEBITE, sizeNow, sleepOf } from "../../shared/rulebook-mind.ts";
 import { gapOf, heightOf, HIGHEST, LIFT_FEET, liftedAlready, liftedBy, wingsOf, withWings } from "../../shared/rulebook-aloft.ts";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -24,10 +25,13 @@ import { HELP, HELP_DOES } from "../../shared/rulebook-help.ts";
 import { BERRY_DOES, berryFrom, berryMay } from "../../shared/rulebook-berries.ts";
 import { HIDE, HIDE_DOES } from "../../shared/rulebook-hide.ts";
 import { SEARCH, searchDoes } from "../../shared/rulebook-search.ts";
+import { READY, READY_DOES, readyNote } from "../../shared/rulebook-ready.ts";
+import { ReadyChoices, type ReadyAsk } from "./ReadyChoices.tsx";
 import { areaOf, standsIn, walkCosts, walkShort } from "../../shared/rulebook-area.ts";
 import { areaAt, areaWhy, areaWords, bestArea, isAimed, isIn, spellArea, squaresIn } from "../../shared/rulebook-zone.ts";
 import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
-import { breakAsks, breakButton, breakable, freeable } from "../../shared/rulebook-breakfree.ts";
+import { breakAsks, breakButton, breakable, breakRule, freeable } from "../../shared/rulebook-breakfree.ts";
+import { DETACH_FEET, clingsTo } from "../../shared/rulebook-clings.ts";
 import { SWAPS, canSwap, isCrossbow, isRangedWeapon, masteryOf, propertiesOf } from "../../shared/rulebook-mastery.ts";
 import { attackCost, attacksWith, cantripCost, feetLeft, isLong, lastStriker, missing, noneWords, oneWords, slowWords, spellCost, strikeAtBlow, toldWords, turnsLeft, warcastCost } from "../../shared/rulebook-turn.ts";
 import { commandHint } from "../../shared/rulebook-command.ts";
@@ -38,7 +42,9 @@ import { OWN, SPARE, commandsQuick, strikeOrders, isAnswer, ownAnswers, ownGiven
 import { GAZE_FEET, SPEED_ZERO, gazedBy, givenWords, lastingAmount, lastingOf, lastingSprint, type Given } from "../../shared/rulebook-lasting.ts";
 import { takingHold } from "../../shared/rulebook-proof.ts";
 import { heldWords, type MendRequest } from "../../shared/rulebook-mend.ts";
-import { giftTick, giftsLeft, hitDiceOf, strikeTicks } from "../../shared/rulebook-strikes.ts";
+import { hitsNow } from "../../shared/rulebook-hits.ts";
+import { SNEAK } from "../../shared/rulebook-sneak.ts";
+import { giftTick, giftsLeft, hitDiceOf, startsOn, strikeTicks } from "../../shared/rulebook-strikes.ts";
 import { casterScene, honedAttack, honedOn } from "../../shared/rulebook-spell-weapons.ts";
 import { heatedBy, letGoOf } from "../../shared/rulebook-heat-metal.ts";
 import { droppedThisTurn, plainName } from "../../shared/rulebook-held.ts";
@@ -63,6 +69,7 @@ import { AttackForm } from "./Attack.tsx";
 import { CastForm } from "./Cast.tsx";
 import { InspireStrip } from "./Inspire.tsx";
 import { mendRequest, mendRows } from "./Mend.tsx";
+import { CARRIED } from "../../shared/rulebook-carried.ts";
 import { FeaturesForm } from "./Features.tsx";
 import { FightForm } from "./Fight.tsx";
 import { FightMap, GroundForm, shortNames, type Lit, type Token } from "./FightMap.tsx";
@@ -103,10 +110,10 @@ export interface FightActions {
   finish: (outcome: Outcome, words: string) => Promise<boolean>;
 }
 
-type Move = "attack" | "cast" | "features" | "more" | "end" | "attack-form" | "cast-form" | "ground" | null;
+type Move = "attack" | "cast" | "ready" | "features" | "carried" | "more" | "end" | "attack-form" | "cast-form" | "ground" | null;
 
 /** The moves whose form stands where the log is. */
-const FORMS: readonly Move[] = ["attack-form", "cast-form", "features", "more", "ground"];
+const FORMS: readonly Move[] = ["attack-form", "cast-form", "features", "carried", "more", "ground"];
 
 const SIDE_HEAD: Record<Side, string> = { with: "With you", against: "Against you" };
 
@@ -274,6 +281,8 @@ export function FightScreen({
     return book.map && last?.cast && last.board?.area && !book.map.zones.some((z) => z.source === last.cast!.spell) ? squaresIn(book.map.ground, last.board.area) : null;
   }, [book.map, state.messages]);
   const stance = stanceOf(lines.map((m) => m.dice));
+  /** What somebody has had of what is once a turn, since the turn that is on began. */
+  const had = hitsNow(lines.map((m) => m.dice)).used;
   /** What a line of this fight left on somebody until a turn comes round. */
   // What a spell left by the minute comes from the server: it may have been cast before this fight began.
   // A condition their own sheet keeps off somebody counts for nothing here either (docs/rulebook.md R115).
@@ -549,6 +558,8 @@ export function FightScreen({
       fight.turn,
     ),
   );
+  /** The Ready action (docs/rulebook.md R215): their own action, and not the one Haste gives. */
+  const noReady = noSearch;
   const noBerry = missing(left, true, ["bonus"]);
   const eat = (personId: number, from: number): void =>
     void byPlayer(() => actions.hp({ personId, action: "berry", from })).then((ok) => {
@@ -565,11 +576,18 @@ export function FightScreen({
   /** Whose grip the one whose turn it is could try to get out of, and whom anyone on the player's side holds and could let go of at any time. */
   const grips = heldBy(lasting, fight.turn);
   const grasped = fight.fighters.filter((f) => f.side === "with").flatMap((f) => holding(lasting, f.personId).map((g) => ({ by: f, g })));
+  /** And whom they cling to, which takes feet of their own to end (docs/rulebook.md R222). */
+  const clung = clingsTo(lasting, fight.turn);
   const grab = (personId: number, targetId: number, does: Grab | "help" | "hide" | "search"): void =>
     void byPlayer(() => actions.grab({ personId, targetId, does })).then((ok) => {
       if (!ok) return;
       setMove(null);
       setHands("");
+    });
+  /** The Ready action (docs/rulebook.md R215), with what its choices say. */
+  const getReady = (ask: ReadyAsk): void =>
+    void byPlayer(() => actions.grab({ personId: fight.turn, targetId: fight.turn, does: "ready", ...ask })).then((ok) => {
+      if (ok) setMove(null);
     });
   // Up in the air (docs/rulebook.md R159): whoever flies goes up and down on their feet, and whoever holds Levitate moves whom they have up.
   const floats = liftedBy(lasting, fight.turn);
@@ -595,6 +613,9 @@ export function FightScreen({
   const [biddings, setBiddings] = useState<Record<number, string>>({});
   const compelled = lasting.filter((g) => g.what === "charmed" && g.source === COMPULSION && g.by === fight.turn);
   const sleepers = fight.fighters.filter((f) => f.personId !== fight.turn && f.side === now?.side && sleepOf(lasting, f.personId) !== undefined);
+  // Who is on fire: the one whose turn it is, and whoever of their side they could go to (docs/rulebook.md R219).
+  const ablaze = fight.fighters.filter((f) => (f.personId === fight.turn || f.side === now?.side) && onFire(lasting, f.personId)).sort((a, b) => Number(b.personId === fight.turn) - Number(a.personId === fight.turn));
+  const putOut = (targetId: number): void => void byPlayer(() => actions.grab({ personId: fight.turn, targetId, does: "douse" }));
   const tellRuled = (targetId: number, told: string): void => {
     const at = told.startsWith("at/") ? Number(told.slice(3)) : undefined;
     void byPlayer(() => actions.grab({ personId: fight.turn, targetId, does: "order", word: at === undefined ? told : "fight", ...(at === undefined ? {} : { at }) }));
@@ -602,6 +623,9 @@ export function FightScreen({
   const wake = (targetId: number): void => void byPlayer(() => actions.grab({ personId: fight.turn, targetId, does: "wake" }));
   /** What a spell holds the one whose turn it is with, and whom of their side beside them they could free, where the spell lets another try (docs/rulebook.md R106). */
   const holds = breakable(lasting, fight.turn);
+  /** What a try at it is, in the words of the book, and whose grip it is where somebody clings (docs/rulebook.md R222). */
+  const pulls = (g: Given): string => (g.what === "attached" ? nameOf(g.by) : "");
+  const triedBy = (g: Given): string => (breakRule(g.source).sure ? "no roll" : `${breakAsks(g.source)} against ${g.breaks}`);
   const frees = freeable(lasting, fight.fighters.filter((f) => f.side === now?.side && f.personId !== fight.turn).map((f) => f.personId));
   const breakOut = (personId: number, g: Given): void =>
     void byPlayer(() => actions.grab({ personId, targetId: g.personId, does: "break", by: g.by, source: g.source })).then((ok) => {
@@ -659,8 +683,10 @@ export function FightScreen({
   // What goes with a familiar's attack is the Warlock's to tick, and nothing of their class's own goes with it.
   const ofOwn = pet?.chain ? [] : ownTicks(classStateOf(sheet), purseOf(usesOfTurn), { how, name: attack.name, bare: attack.name === UNARMED, props: propertiesOf(attack), deals: attack.damage[0]?.kind ?? "", used: usesOfTurn?.used ?? [], opening: fight.round === 1, held: caster?.holding ?? "", ...(pet ? { companion: true } : {}) }).filter((t) => !isAnswer(t.when));
   const ofChain = pet?.chain ? chainTicks(classStateOf(sheet), pet.sheet.familiar, { fighting: true, bonus: left.bonus, attack: (left.attacks > 0 || left.actions > 0) && pet.left.reaction, kinds: attack.damage.map((d) => d.kind) }) : [];
-  const ticks = [...(pet ? [] : strikeTicks(classStateOf(sheet), usesOfTurn?.on.map((o) => o.id) ?? [], how, { attack: attack.name, ...casterScene(caster), gifts: giftsLeft(usesOfTurn), ...hitDiceOf(book, fight.turn) })), ...ofOwn, ...ofChain];
-  const ticked = ticks.filter((t) => extras[t.id] ?? t.start);
+  const ticks = [...(pet ? [] : strikeTicks(classStateOf(sheet), usesOfTurn?.on.map((o) => o.id) ?? [], how, { attack: attack.name, fighting: true, ...casterScene(caster), gifts: giftsLeft(usesOfTurn), ...hitDiceOf(book, fight.turn) })), ...ofOwn, ...ofChain];
+  /** Ticked from the start, for as long as this turn has not had it. */
+  const starts = (t: { id: string; start: boolean; after?: string }): boolean => startsOn(t, had(fight.turn), (id) => extras[id] === true);
+  const ticked = ticks.filter((t) => extras[t.id] ?? starts(t));
   const kindOf = (t: { id: string; kinds?: readonly string[] }): string => kinds[t.id] ?? t.kinds?.[0] ?? "";
   const swings = ofOwn.some((t) => t.second && ticked.includes(t));
   const besides = fight.fighters.filter((f) => f.side === "against" && up(f.personId));
@@ -1019,6 +1045,13 @@ export function FightScreen({
             {grounded(f.personId) && ", on the ground"}
             {stance.hidden.has(f.personId) && ", hidden"}
             {stance.guard.has(f.personId) && up(f.personId) && ", guards themselves"}
+            {(book.readied ?? [])
+              .filter((r) => r.personId === f.personId)
+              .map((r) => (
+                <span key="ready" className="fighter-given" title={readyNote(r)} data-fighter-ready>
+                  , ready
+                </span>
+              ))}
             {f.side === "against" && up(f.personId) && beside.has(f.personId) && !outside(lasting, f.personId) && `, within reach${whom?.own ? "" : ` of ${whom?.name}`}`}
             {(book.bardic ?? [])
               .filter((d) => d.personId === f.personId)
@@ -1031,7 +1064,7 @@ export function FightScreen({
               .filter((g) => g.personId === f.personId && g.what !== "prone")
               .map((g, i) => (
                 <span key={i} className="fighter-given" title={givenWords(g)}>
-                  , {givenShort(g)}
+                  , {g.what === "attached" ? `${nameOf(g.by)} clings to them` : givenShort(g)}
                   {g.what === "grappled" && g.escape !== undefined && ` by ${nameOf(g.by)}`}
                 </span>
               ))}
@@ -1113,6 +1146,7 @@ export function FightScreen({
     if (move === "cast" && spell && strike) return hitWaits(spell) ? "It waits for a hit of theirs." : "It is for the one who was hit: cast it.";
     if (move === "cast" && spell) return atOnce ? "Press whom to cast it at." : rolls ? "Press everyone it is for, then cast it." : "Press whom it is for, if anyone, then cast it.";
     if (move === "cast") return "Which spell?";
+    if (move === "ready") return "What to do, and what to wait for.";
     if (spot) return "";
     if (blinks) return "Press the square they are on now.";
     // spells/spell-descriptions/sanctuary: "either choose a new target or lose the attack or spell".
@@ -1216,9 +1250,14 @@ export function FightScreen({
             Cast
           </Button>
         )}
-        {(usesOfTurn?.actions.length ?? 0) > 0 && (
+        {usesOfTurn?.actions.some((a) => a.feature !== CARRIED) && (
           <Button disabled={held} aria-pressed={move === "features"} onClick={pressed("features")}>
             Features
+          </Button>
+        )}
+        {usesOfTurn?.actions.some((a) => a.feature === CARRIED) && (
+          <Button disabled={held} aria-pressed={move === "carried"} onClick={pressed("carried")}>
+            Items
           </Button>
         )}
         {book.hide?.personId === fight.turn && (
@@ -1229,6 +1268,11 @@ export function FightScreen({
         {book.search?.personId === fight.turn && (
           <Button disabled={held || noSearch !== ""} title={noSearch || searchDoes(book.search.whom)} onClick={() => grab(fight.turn, fight.turn, "search")} data-grab="search">
             {SEARCH}
+          </Button>
+        )}
+        {book.ready?.personId === fight.turn && (
+          <Button disabled={held || noReady !== ""} title={noReady || READY_DOES} aria-pressed={move === "ready"} onClick={pressed("ready")} data-grab="ready">
+            {READY}
           </Button>
         )}
         {berryOf !== null && (
@@ -1242,8 +1286,8 @@ export function FightScreen({
           </Button>
         ))}
         {holds.map((g) => (
-          <Button key={`break/${g.by}/${g.source}`} disabled={held || left.actions <= 0} title={`Their action: ${breakAsks(g.source)} against ${g.breaks}`} onClick={() => breakOut(fight.turn, g)} data-grab="break">
-            {breakButton(g.source)}
+          <Button key={`break/${g.by}/${g.source}`} disabled={held || left.actions <= 0} title={`Their action: ${triedBy(g)}`} onClick={() => breakOut(fight.turn, g)} data-grab="break">
+            {breakButton(g.source, pulls(g))}
           </Button>
         ))}
         {ruled.map((g) => {
@@ -1277,6 +1321,11 @@ export function FightScreen({
             Shake {x.name} awake
           </Button>
         ))}
+        {ablaze.map((x) => (
+          <Button key={`douse/${x.personId}`} disabled={held || left.actions <= 0} title={douseDoes(x.personId === fight.turn)} onClick={() => putOut(x.personId)} data-grab="douse">
+            {x.personId === fight.turn ? DOUSE : `Put out the fire on ${x.name}`}
+          </Button>
+        ))}
         {airs.map(({ id, wings }) => {
           const to = airTo(id, wings);
           const at = heightOf(lasting, id);
@@ -1299,8 +1348,8 @@ export function FightScreen({
           );
         })}
         {frees.map((g) => (
-          <Button key={`free/${g.personId}/${g.by}/${g.source}`} disabled={held || left.actions <= 0} title={`Their action: a Strength (Athletics) check against ${g.breaks}, to free ${nameOf(g.personId)}`} onClick={() => breakOut(fight.turn, g)} data-grab="break-other">
-            Free {nameOf(g.personId)} of {g.source}
+          <Button key={`free/${g.personId}/${g.by}/${g.source}`} disabled={held || left.actions <= 0} title={`Their action: ${triedBy(g)}, to free ${nameOf(g.personId)}`} onClick={() => breakOut(fight.turn, g)} data-grab="break-other">
+            {pulls(g) ? `Pull ${pulls(g)} off ${nameOf(g.personId)}` : `Free ${nameOf(g.personId)} of ${g.source}`}
           </Button>
         ))}
         {(map ? [] : areas).map((g) => {
@@ -1328,8 +1377,8 @@ export function FightScreen({
         {commandsQuick(classStateOf(sheet)) &&
           pets.flatMap((p) =>
             breakable(lasting, p.f.personId).map((g) => (
-              <Button key={`break/${p.f.personId}/${g.by}/${g.source}`} disabled={held || !left.bonus || p.left.actions <= 0} title={`A Bonus Action: ${p.f.name} makes ${breakAsks(g.source)} against ${g.breaks}`} onClick={() => breakOut(p.f.personId, g)} data-grab="companion-break">
-                {p.f.name}: {breakButton(g.source)}
+              <Button key={`break/${p.f.personId}/${g.by}/${g.source}`} disabled={held || !left.bonus || p.left.actions <= 0} title={`A Bonus Action: ${breakRule(g.source).sure ? "no roll" : `${p.f.name} makes ${triedBy(g)}`}`} onClick={() => breakOut(p.f.personId, g)} data-grab="companion-break">
+                {p.f.name}: {breakButton(g.source, pulls(g)).replace(/^Pull/, "pull")}
               </Button>
             )),
           )}
@@ -1406,9 +1455,9 @@ export function FightScreen({
             </button>
           )}
           {(grabbing ? [] : ticks).map((t) => (
-            <button key={t.id} type="button" className="fight-choice" title={t.says} aria-pressed={ticked.includes(t)} onClick={() => setExtras({ ...extras, [t.id]: !(extras[t.id] ?? t.start) })}>
+            <button key={t.id} type="button" className="fight-choice" title={t.says} aria-pressed={ticked.includes(t)} onClick={() => setExtras({ ...extras, [t.id]: !(extras[t.id] ?? starts(t)) })}>
               <b>{t.name}</b>
-              <span>{t.kinds ? kindOf(t) : t.id === QUICK_ATTACK ? "For their Bonus Action" : t.id === gift?.id ? "From the giants" : t.id.startsWith(OWN) ? "From their subclass" : "From their class"}</span>
+              <span>{t.kinds ? kindOf(t) : t.id === QUICK_ATTACK ? "For their Bonus Action" : t.id === gift?.id ? "From the giants" : t.id.startsWith(OWN) ? "From their subclass" : t.id === SNEAK ? "Advantage, or an ally beside them" : "From their class"}</span>
             </button>
           ))}
           {(grabbing ? [] : ticks)
@@ -1453,6 +1502,9 @@ export function FightScreen({
           />
         </div>
       );
+    }
+    if (move === "ready" && canMove && book.ready?.personId === fight.turn) {
+      return <ReadyChoices key={`ready/${fight.turn}`} view={book.ready} who={nameOf(fight.turn)} foes={fight.fighters.filter((f) => f.side !== now?.side && !dead(f.personId))} held={held} why={noReady} onReady={getReady} />;
     }
     if (move === "cast" && canMove) {
       return (
@@ -1672,9 +1724,10 @@ export function FightScreen({
 
   const form = ((): ReactNode => {
     if (held) return null;
-    if (move === "attack-form") return <AttackForm book={book} onAttack={actions.attack} onClose={close} />;
+    if (move === "attack-form") return <AttackForm book={book} had={had} onAttack={actions.attack} onClose={close} />;
     if (move === "cast-form") return <CastForm book={book} onCast={actions.cast} onClose={close} />;
-    if (move === "features") return <FeaturesForm book={book} onUse={actions.use} onClose={close} />;
+    if (move === "features") return <FeaturesForm key="own" book={book} only="own" onUse={actions.use} onClose={close} />;
+    if (move === "carried") return <FeaturesForm key="carried" book={book} only="carried" onUse={actions.use} onClose={close} />;
     if (move === "ground") return <GroundForm worldId={worldId} ground={map?.ground} own={book.grounds ?? []} onDo={(ground) => actions.fight({ do: "map", ground })} onClose={close} />;
     if (move === "more") return <FightForm book={book} onDo={actions.fight} onOpponents={actions.opponents} onClose={close} />;
     return null;
@@ -1844,7 +1897,7 @@ export function FightScreen({
         <p aria-live="polite">
           <b>{looked.name}.</b> {cardWords(stands(looked.personId))}
           {grounded(looked.personId) && ", on the ground"}
-          {lasting.filter((g) => g.personId === looked.personId && g.what !== "prone").map((g) => `, ${givenShort(g)}`)}
+          {lasting.filter((g) => g.personId === looked.personId && g.what !== "prone").map((g) => `, ${g.what === "attached" ? `${nameOf(g.by)} clings to them` : givenShort(g)}`)}
           {me && to && looked.personId !== fight.turn && `, ${feetApart(me, to)} feet from ${now?.own ? "you" : nameOf(fight.turn)}`}.
         </p>
         <div className="fight-moves">
@@ -2014,8 +2067,13 @@ export function FightScreen({
             ))}
           </div>
         )}
-        {move !== "end" && !over && grasped.length > 0 && (
+        {move !== "end" && !over && (grasped.length > 0 || (mine && clung)) && (
           <div className="fight-moves" data-grips>
+            {mine && clung && (
+              <Button disabled={held || (clung.ties !== "only" && feetLeft(left, walks) < DETACH_FEET)} title={`${DETACH_FEET} feet of movement`} onClick={() => grab(fight.turn, clung.personId, "release")} data-grab="release">
+                {now.own ? `Let go of ${clung.who}` : `${now.name} lets go of ${clung.who}`}
+              </Button>
+            )}
             {grasped.map(({ by, g }) => (
               <Button key={`${by.personId}/${g.personId}/${g.source}`} disabled={held} onClick={() => grab(by.personId, g.personId, "release")} data-grab="release">
                 {by.own ? `Let go of ${g.who}` : `${by.name} lets go of ${g.who}`}
