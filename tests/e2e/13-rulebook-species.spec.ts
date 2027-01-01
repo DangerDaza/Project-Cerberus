@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { closeOver, closeRoll, finished, json, openRoll, openStory, replies, say } from "./helpers.ts";
+import { closeOver, closeRoll, finished, json, openRoll, openStory, replies, say, storyWord } from "./helpers.ts";
 
 // The rule book: what a species gives, held by the app and not left to the
 // player. A roll knows which condition it is made against, an Orc is kept on
@@ -188,7 +188,7 @@ test.describe("on a small touch screen", () => {
     await closeRoll(page);
 
     // Stonecunning, as many times as their Proficiency Bonus, back with a Long Rest.
-    await page.getByRole("button", { name: "Features", exact: true }).click();
+    await (await storyWord(page, "Features")).click();
     const uses = page.getByRole("group", { name: "Class features" });
     await expect(uses.locator('[data-counted="stonecunning"] b')).toHaveText(/^2 of 2/);
     await uses.locator('[data-action="stonecunning"] .use-name').click();
@@ -198,7 +198,7 @@ test.describe("on a small touch screen", () => {
     expect(panel.wide).toBeLessThanOrEqual(0);
     await uses.locator("[data-use-go]").click();
     await expect(uses).toHaveCount(0);
-    await page.getByRole("button", { name: "Features", exact: true }).click();
+    await (await storyWord(page, "Features")).click();
     await expect(uses.locator('[data-counted="stonecunning"] b')).toHaveText(/^1 of 2/);
   });
 });

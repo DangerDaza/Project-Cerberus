@@ -1,0 +1,88 @@
+# Every test, on every pull request into the version that is played.
+#
+# The browser tests share one server and one narrator, so on one machine they
+# run one after another. Here they are dealt out over four machines instead.
+# "All tests" at the end is the one line to look at: it is green only when
+# every part is, and it is the one to make required before a merge.
+
+name: Tests
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - Graph-Database
+  push:
+    branches:
+      - Graph-Database
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: Types and unit tests (${{ matrix.part }} of 2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Fetch the packages
+        run: npm ci --no-audit --no-fund
+      - name: Check the types
+        if: matrix.part == 1
+        run: npm run typecheck
+      - name: The unit tests
+        run: npx vitest run --shard=${{ matrix.part }}/2
+
+  browser:
+    name: Browser tests (${{ matrix.part }} of 4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Fetch the packages
+        run: npm ci --no-audit --no-fund
+      - name: Build
+        run: npm run build
+      - name: Fetch the browser
+        run: npx playwright install --with-deps chromium
+      - name: The browser tests
+        run: npx playwright test --shard=${{ matrix.part }}/4
+      - name: Keep what the failed tests left
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: what-failed-${{ matrix.part }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  all:
+    name: All tests
+    if: always()
+    needs: [unit, browser]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part passed
+        run: test "${{ needs.unit.result }}" = success && test "${{ needs.browser.result }}" = success

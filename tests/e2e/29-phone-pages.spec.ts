@@ -62,6 +62,8 @@ function hardToPress(page: Page): Promise<string[]> {
     const name = (el: Element): string => `${el.tagName.toLowerCase()} "${(el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 40)}"`;
     for (const el of document.querySelectorAll("a[href], button, summary, select, textarea, input, [role=button]")) {
       if (!el.checkVisibility({ visibilityProperty: true }) || el.classList.contains("sr-only")) continue;
+      // The way past the list of pages is for the keyboard, and has no size until Tab reaches it.
+      if (el.classList.contains("skip")) continue;
       const target = el.closest("label") ?? el;
       const lines = [...target.getClientRects()];
       if (lines.length === 0) continue;

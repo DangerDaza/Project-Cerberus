@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { PlayState } from "../../src/shared/types.ts";
-import { choose, closeOver, composer, finished, json, openStory } from "./helpers.ts";
+import { choose, closeOver, composer, finished, json, openStory, storyWord } from "./helpers.ts";
 
 // A familiar is played by the app (docs/rulebook.md R91): Find Familiar asks which form it takes at its casting, the
 // familiar is someone of the scene with that form's numbers, comes into a fight with whoever it serves and makes no
@@ -93,7 +93,7 @@ test("on a phone a Druid calls a Wild Companion from under Features, and nothing
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
   const at = await story(page, request, DRUID);
-  await page.getByRole("button", { name: "Features", exact: true }).tap();
+  await (await storyWord(page, "Features")).tap();
   const companion = page.locator('[data-action="wild-companion"]');
   await companion.locator(".use-name").tap();
   await expect(companion.locator("[data-use-says]")).toContainText("The familiar is Fey, and is gone after a Long Rest.");

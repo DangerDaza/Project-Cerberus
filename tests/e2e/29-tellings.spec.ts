@@ -5,7 +5,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 import type { AppState, PlayState } from "../../src/shared/types.ts";
-import { composer, finished, json, openStory, replies } from "./helpers.ts";
+import { composer, finished, json, openStory, replies, storyWord } from "./helpers.ts";
 
 test.afterEach(async ({ request }) => {
   await request.put("/api/tellings", { data: { on: false } });
@@ -29,7 +29,7 @@ async function say(page: Page, words: string): Promise<void> {
 /** Takes the last exchange off, and waits until it is gone. */
 async function takeBack(page: Page): Promise<void> {
   const before = await replies(page).count();
-  await undo(page).click();
+  await (await storyWord(page, "Undo")).click();
   await expect(replies(page)).toHaveCount(before - 1);
 }
 
@@ -137,7 +137,7 @@ test.describe("on a phone", () => {
     await takeBack(page);
     await say(page, "Sam leaves the door shut.");
 
-    await word(page).click();
+    await (await storyWord(page, "Other tellings")).click();
     await expect(list(page)).toBeVisible();
     await expect(list(page).getByRole("button", { name: "Go to it" })).toBeInViewport();
     expect(await sideways(page)).toBe(0);

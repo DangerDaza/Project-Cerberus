@@ -103,6 +103,7 @@ export function Modal({
   footer,
   wide,
   x,
+  sheet,
   unsaved,
 }: {
   title: string;
@@ -112,6 +113,8 @@ export function Modal({
   wide?: boolean;
   /** Closed with an X that stays in the corner, where the word Close would be. */
   x?: boolean;
+  /** A sheet that comes up from the bottom, as tall as what is in it, with the page still in sight above. A press on the page closes it. */
+  sheet?: boolean;
   /**
    * Whether closing it would lose something. Left out, it is whatever was changed by hand in a dialog that has a Save.
    * Give it where the dialog knows better: true when something was changed by a press, false when nothing is ever lost.
@@ -145,7 +148,7 @@ export function Modal({
   }, []);
 
   return (
-    <dialog ref={ref} className={cx("modal", wide && "modal-wide")} aria-labelledby={titleId}>
+    <dialog ref={ref} className={cx("modal", wide && "modal-wide", sheet && "modal-sheet")} aria-labelledby={titleId} onClick={sheet ? (e) => e.target === ref.current && leave() : undefined}>
       <div className="modal-box">
         <header className="modal-head">
           <h2 id={titleId}>{title}</h2>

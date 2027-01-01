@@ -64,6 +64,7 @@ import { flatten, words } from "../memory/words.ts";
 import { PRETEND_RULES_LABEL } from "../pretend.ts";
 import { TRACKER_RULES_LABEL } from "../rules/tracker-reader.ts";
 import { NEWCOMER_RULES_LABEL } from "../newcomers/newcomers.ts";
+import { PICK_RULES_LABEL } from "../rulebook/closecall.ts";
 import { FOUGHT_RULES_LABEL, TALK_RULES_LABEL } from "../rulebook/fightwords.ts";
 import { TELL_RULES_LABEL } from "../rulebook/tellwords.ts";
 import { ATTACK_RULES_LABEL, CAST_RULES_LABEL } from "../rulebook/whichblow.ts";
@@ -911,6 +912,11 @@ export class StandinConnector implements Connector {
       }
       if (job === TELL_RULES_LABEL) {
         const answer = req.model === "stand-in-unreadable-notes" ? "You try." : standinTell(req);
+        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
+      }
+      // A close call: the second of the list, so that it shows whose word it was.
+      if (job === PICK_RULES_LABEL) {
+        const answer = req.model === "stand-in-unreadable-notes" ? "The one in front." : "<pick>2</pick>";
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
       if (job === TALK_RULES_LABEL || job === FOUGHT_RULES_LABEL) {

@@ -484,11 +484,10 @@ export function App() {
 
   return (
     <AppContext.Provider value={value}>
-      {way && (
-        <button type="button" className="skip" onClick={skipToPage}>
-          Skip to the page
-        </button>
-      )}
+      {/* Always there, and out of sight until Tab reaches it. */}
+      <button type="button" className="skip" onClick={skipToPage}>
+        Skip to the page
+      </button>
       {welcome && <Welcome step={route.screen === "welcome" ? route.step : "ai"} />}
       {!welcome && route.screen === "intro" && <Intro />}
       {!welcome && (route.screen === "worlds" || route.screen === "welcome") && (
