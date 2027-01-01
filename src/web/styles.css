@@ -3865,6 +3865,8 @@ p.preset-panel-body {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px 24px;
   padding-top: 6px;
+  /* A long name, such as Blindness/Deafness, breaks rather than leave a narrow screen. */
+  overflow-wrap: anywhere;
 }
 
 /* Looking a stat block up to fill a sheet from: the names found, each one a word to press. */

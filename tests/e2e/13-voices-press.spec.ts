@@ -19,7 +19,7 @@ const atFoot = (page: Page) => page.locator(".listen-notice");
 
 /** A telling of several paragraphs, far longer than a phone's screen, and then someone speaking. */
 const LONG =
-  Array.from({ length: 9 }, (_, i) => `The rain keeps on against the kitchen window, and this is paragraph ${i + 1} of a telling that runs on past the foot of a phone's screen.`).join("\n\n") +
+  Array.from({ length: 12 }, (_, i) => `The rain keeps on against the kitchen window, and this is paragraph ${i + 1} of a telling that runs on past the foot of a phone's screen.`).join("\n\n") +
   '\n\n[Sarah] "You\'re late."';
 
 /** The pretend voice, the Narrator's voice on it, and the switch. */
