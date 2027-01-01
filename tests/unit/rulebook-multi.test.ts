@@ -14,6 +14,7 @@ import { srd } from "../../src/server/rulebook/library.ts";
 import { bookDice, keptSheet, setSetting, setSheet, sheetOf, worldView } from "../../src/server/rulebook/light.ts";
 import { sheetLines } from "../../src/server/rulebook/told.ts";
 import { attackWith } from "../../src/server/rulebook/attack.ts";
+import { castingView } from "../../src/server/rulebook/cast.ts";
 import { hitDiceLeftIn } from "../../src/server/rulebook/full.ts";
 import { useFeature, usesView } from "../../src/server/rulebook/uses.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
@@ -217,6 +218,33 @@ describe("in a world played the Full way", () => {
     const told = sheetLines(t.world, storyId);
     expect(told).toContain("someone of level 5: a level 2 Fighter and a level 3 Rogue in one");
     expect(hitDiceLeftIn(t.world, storyId, sam(), sheetOf(t.world, sam()).vitals!.hitDice!)).toMatchObject({ left: 5 });
+  });
+
+  it("plays every pair of the book's classes without a fault", async () => {
+    const ids = classes.map((c) => c.id.slice("class:".length));
+    setSheet(t.world, personId(t.world, "Sarah"), { vitals: { hpMax: 999, ac: 5, speed: 30, initiative: 0, resist: [], immune: [], vulnerable: [], deathSaves: false } });
+    for (const a of ids) {
+      const storyId = await startStory(t, ["Sarah"]);
+      for (const b of ids) {
+        if (a === b) continue;
+        // Both with the book's subclass, from level 3 on.
+        const sheet = [1, 2, 3, 4, 5].reduce((was, n) => up(was, b, n >= 3 ? { subclass: true } : {}).sheet, began(a, 5, { subclass: true }));
+        sheet.attacks = [{ name: "Dagger", reach: "melee", span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides: 4, plus: 2, kind: "Piercing" }], rider: "" }];
+        setSheet(t.world, sam(), { ...sheet, remade: true });
+        // What is saved can be saved again as it is.
+        expect(() => setSheet(t.world, sam(), keptSheet(t.world, sam())), `${a} and ${b}`).not.toThrow();
+        const kept = sheetOf(t.world, sam());
+        expect(kept.vitals!.hitDice!.count).toBe(10);
+        expect(kept.proficiency).toBe(4);
+        const state = classStateOf(kept as never)!;
+        const counted = resourcesOf(state).map((r) => r.id);
+        expect(new Set(counted).size, `${a} and ${b}: ${counted.join(", ")}`).toBe(counted.length);
+        expect(usesView(t.world, storyId).find((u) => u.personId === sam())!.title).toContain("Level 10");
+        if (kept.casting) expect(castingView(t.world, storyId).some((c) => c.personId === sam())).toBe(true);
+        expect(attackWith(t.world, storyId, { personId: sam(), targetId: personId(t.world, "Sarah"), attack: "Dagger" }, { writing: false }).attack!.hit, `${a} and ${b}`).toBe(true);
+        expect(t.play.getState(t.world, storyId).messages.length).toBeGreaterThan(0);
+      }
+    }
   });
 
   it("gives Sneak Attack by the Rogue's level on a Fighter's blow", async () => {

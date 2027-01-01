@@ -1209,7 +1209,7 @@ function SheetPage({
             <>
               <p className="maker-sum" data-sheet-character>
                 {many
-                  ? `Began as ${madeFrom.cls ? startedFrom(madeFrom.cls, 1, madeFrom.background, madeFrom.species) : `a ${classWord(character.cls)}`}, and now has ${classesHad.map(({ part, entry }) => `${part.level} ${part.level === 1 ? "level" : "levels"} as ${/^[AEIOU]/.test(entry.name) ? "an" : "a"} ${entry.name}`).join(", ")}`
+                  ? `Began as ${madeFrom.cls ? startedFrom(madeFrom.cls, 1, madeFrom.background, madeFrom.species) : `a ${classWord(character.cls)}`}, and now has ${classesHad.map(({ part, entry }) => `${part.level} ${part.level === 1 ? "level" : "levels"} as ${/^[AEIOU]/.test(entry.name) ? "an" : "a"} ${entry.name}`).join(", ").replace(/, ([^,]*)$/, " and $1")}`
                   : `Made as ${madeFrom.cls ? startedFrom(madeFrom.cls, character.level, madeFrom.background, madeFrom.species) : `a level ${character.level} ${classWord(character.cls)}`}`}
                 .{" "}
                 {character.choices ? "The choices of the steps are kept with it." : "It was filled in without the steps, so no choices are kept with it."}
