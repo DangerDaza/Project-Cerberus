@@ -14,7 +14,7 @@ import { takesHold } from "./proof.ts";
 import { unseenNow } from "./sight.ts";
 import { ledBy } from "../../shared/rulebook-fight.ts";
 import { slowedBy, stanceOf, TELL_MOST, tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
-import { feetLeft, limitMissing, limitWhy, missing, stepFeet, turnsLeft, type Cost, type Spends } from "../../shared/rulebook-turn.ts";
+import { feetLeft, hurriesOf, hurryCosts, hurryWhy, limitMissing, limitWhy, missing, stepFeet, turnsLeft, type Cost, type Spends } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { AppDb } from "../db/appdb.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -142,22 +142,29 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     const its = other ? turnsLeft(lines.map((l) => l.roll), sheetKeeps)(other.personId) : left;
     const pace = other ? speedOf(other.personId) : speed;
     // What it takes is asked of the turn before a word of it is kept: half a move would be a story the dice do not know.
-    // spells/spell-descriptions/haste: "That action can be used to take only the Attack (one attack only), Dash,
-    // Disengage, Hide, or Utilize action." With their own action gone, running or slipping away takes that one.
-    const swift = (read.dash || read.slips) && left.actions <= 0 && left.haste;
+    // Running is the Dash action and slipping away the Disengage action: each takes one thing of the turn for itself,
+    // and so does what the answer prices beside them (docs/rulebook.md R203).
+    const hurries = read.dash || read.slips;
+    const deeds = [...read.does, ...(read.roll?.yes.does ?? []), ...(read.roll?.no.does ?? [])];
+    const besides: Cost[] = !hurries ? [] : [...(read.guard.length > 0 ? (["action"] as const) : []), ...(deeds.some((d) => d.do === "first aid") ? (["action"] as const) : []), ...(deeds.some((d) => d.do === "potion") ? (["bonus"] as const) : [])];
+    // A berry is paid for as it is eaten, with the Bonus Action.
+    const rest = { actions: left.actions - besides.filter((c) => c === "action").length, bonus: left.bonus && !besides.includes("bonus") && !read.does.some((d) => d.do === "berry"), haste: left.haste };
     // spells/spell-descriptions/expeditious-retreat: "until the spell ends, you can take that action again as a Bonus
-    // Action." Running alone, with nothing told beside it that the answer prices: their Bonus Action takes it while
-    // it is there, whatever the answer wrote. Slipping away is another action, and stays what it was.
-    const priced = read.guard.length > 0 || read.roll !== null || read.does.some((d) => d.do === "first aid" || d.do === "potion" || d.do === "berry");
-    const sprint = read.dash && !read.slips && !quick && !priced && left.bonus && lastingSprint(lasting, state.turn);
-    const costs: Cost[] = read.uses === "none" ? [] : [sprint ? "bonus" : swift ? "haste" : (read.dash || read.slips) && !quick ? "action" : read.uses];
+    // Action." Their Bonus Action takes the run while it is there, whatever the answer wrote. Where a roll is told with
+    // it, the action may be the roll's, and it is taken as it was written.
+    const sprint = read.dash && !quick && read.roll === null && rest.bonus && lastingSprint(lasting, state.turn);
+    // A Rogue or a Monk who runs for their action, where the answer says so, keeps the Bonus Action (R56).
+    const ways = hurriesOf(rest, quick);
+    if (read.uses === "action" && besides.length === 0 && ways[0] === "bonus" && ways.length > 1) ways.push(ways.shift()!);
+    const ran = hurries ? hurryCosts(ways, read, sprint) : [];
+    const costs: Cost[] = hurries ? [...besides, ...(ran ?? ["action"])] : read.uses === "none" ? [] : [read.uses];
     const acts = costs.length > 0 || read.feet > 0 || steps !== null || read.does.some((d) => d.do !== "hurt" && d.do !== "leaves");
     const name = now?.name ?? "";
     if (acts && !mine) throw new UserError(`It is ${name}'s turn. That has to wait until it is over.`, 409);
     // Held to one of the three on their turn (Abjure Foes): a move and an action told in one breath are two.
     const two = limitMissing(its, { costs: other ? [] : costs, feet: read.feet });
     if (two) throw new UserError(`${mover?.name ?? name}: ${two} Tell the narrator something that takes less, or end the turn.`, 409);
-    const why = missing(left, true, costs);
+    const why = missing(left, true, costs) || (hurries && (ran === null || rest.actions < 0) ? hurryWhy([...(read.guard.length > 0 ? ["guarding"] : []), ...(deeds.some((d) => d.do === "first aid") ? ["first aid"] : []), ...(read.slips ? ["slipping away"] : []), ...(read.dash ? ["running"] : [])]) : "");
     // Where a limit on the turn alone is in the way (Abjure Foes, Slow), that is the reason said.
     if (why) throw new UserError(`${name}: ${limitWhy(left, (plain) => missing(plain, true, costs) === "") || why} Tell the narrator something that takes less, or end the turn.`, 409);
     const nameOf = (id: number): string => state.fighters.find((f) => f.personId === id)?.name ?? "";

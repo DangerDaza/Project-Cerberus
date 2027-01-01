@@ -9784,10 +9784,9 @@ narrator is told. A stat block's own Immunity to the Poisoned condition
 is read since R115: a Skeleton makes no saving throw in the cloud.
 Somebody pushed, dragged or carried into or out of the cloud. A fight
 that begins while the spell is already held has no cloud until it is
-cast again. After its minute the app still names the spell as held, as
-it does for every spell of a minute: letting go of it is its caster's. A
-Moonbeam moved while nobody stood in it begins its minute anew, since
-nothing kept its round. Sleet Storm and Spike Growth are next.
+cast again. (Since R204 its caster holds it no longer once its minute is
+over, and a Moonbeam that was moved while nobody stood in it is over with
+the minute of its casting.) Sleet Storm and Spike Growth are next.
 
 Tests: `tests/unit/rulebook-stinking-cloud.test.ts` (36),
 `tests/unit/rulebook-moonbeam.test.ts` (a moved beam's minute),
@@ -10711,9 +10710,8 @@ may carry `dashes: true`, a walk on a map `sprint: true`.
 `canRun(walk, slips)` in `src/shared/rulebook-board.ts`, and
 `dashesSays` in `src/shared/rulebook-spell-leaves.ts`.
 
-**Not done.** Off a map, running and slipping away told in one breath
-still take one action between them; on a map each takes its own. A
-Rogue's or a Monk's run told to the narrator takes what the narrator
+**Not done.** (Off a map, running and slipping away told in one breath
+take one thing of the turn each since R203.) A Rogue's or a Monk's run told to the narrator takes what the narrator
 writes for it, the action unless it writes the Bonus Action (R56). The
 Dash action with a Fly Speed or a Swim Speed in place of their Speed.
 The app's own fighters do not cast the spell by themselves.
@@ -10820,10 +10818,10 @@ carry `hide: { personId }`. A told deed may be `{ do: "hide", who }`.
 Nothing of `gives` or `lifts` changed.
 
 **Not done.** (The book's "an enemy finds you", the Search action, is
-R202.) Coming out into plain
-sight: off a map a place the narrator gives with less cover ends
-hiding (R56), but walking out from behind cover on a map, or out of
-the fog, does not end it by itself. Whether somebody made "a sound
+R202.) Coming out into plain sight is not among the things the book
+ends hiding with, so walking out from behind cover on a map, or out of
+the fog, does not end it: an enemy has to search. Off a map a place the
+narrator gives with less cover does (R56). Whether somebody made "a sound
 louder than a whisper" is the narrator's to say. The app's own fighters never hide. Natural
 darkness and dim light count only as the cover the narrator gives.
 Outside a fight a check is rolled as any other (pick 151).
@@ -13590,3 +13588,55 @@ each one's total (`src/shared`); `search.ts` (`src/server/rulebook`):
 and how likely it is. `GrabRequest.does` may be "search", a told deed may be
 `{ do: "search", who }`, and the line carries `found`. Tests:
 `tests/unit/rulebook-search.test.ts`, `tests/e2e/13-rulebook-search.spec.ts`.
+
+## R203. Running and slipping away take one thing each
+
+On a map the Dash action and the Disengage action took one thing of the turn
+each; told to the narrator in one breath they took one between them. The book:
+"On your turn, you can move a distance up to your Speed and take one action." And:
+"You can take only one action at a time."
+
+- Each of the two takes its own, wherever it is told: for a Rogue or a Monk of
+  level 2 the Bonus Action pays for one, then each action they have, then Haste's.
+  Action Surge and Haste therefore pay for both, on a map as well (pick 1319).
+- A turn that does not hold both is refused before a word of it is kept, and the
+  reason says which two they were (pick 1320).
+- Guarding, first aid and drinking a potion told in the same breath take what they
+  take beside them, so a run and first aid are two actions (pick 1321).
+- With Expeditious Retreat the run takes the Bonus Action and slipping away the
+  action (pick 1322).
+- The narrator marks somebody as slipping away only when the player says that they
+  take that care: getting away fast is a run and no more.
+
+Code: `hurriesOf`, `hurryCosts` and `hurryWhy` in `src/shared/rulebook-turn.ts`,
+asked by `walkWay` in `board.ts` and by `tell.ts`. Tests:
+`tests/unit/rulebook-hurry.test.ts`.
+
+## R204. A spell is held no longer than it lasts
+
+What a spell of one minute leaves on somebody went after ten rounds of a fight, and
+its caster went on holding it: nothing more came of it, and a bonus that is read
+from the holding, such as Guidance's d4, never ended. The book: "If the effect has a maximum
+duration, the effect’s description specifies how long the creator can concentrate
+on it: up to 1 minute, 1 hour, or some other duration." And: "A round represents
+about 6 seconds in the game world."
+
+- Ten rounds after it was cast, as its caster's turn comes round, the spell ends:
+  the line that hands over the turn says so, and everything the spell still held on
+  anybody ends with it (pick 1323). A caster whose turn does not come loses it a
+  round later.
+- The time is the one in the spell's heading, longer from a higher slot where the
+  book says so, and twice as long with Extended Spell: ten minutes are a hundred
+  rounds (pick 1324).
+- Only the rounds of a fight are counted. A spell cast before a fight begins its
+  time with the first round, and two fights of one scene are counted together: how
+  long it took between them is nobody's to say (pick 1325). Outside a fight a
+  rest that takes longer than the spell has left ends it, as before (R177).
+- Taking the turn back gives the spell back.
+
+Not done: a spell of one minute that nobody concentrates on, made longer with
+Extended Spell, lasts the fight.
+
+Code: `src/shared/rulebook-minute.ts` (`heldFor`, `roundsHeld`), `timesUp` in
+`hold.ts`, and `write` in `fight.ts`, whose line carries the casters in `stops`.
+Tests: `tests/unit/rulebook-minute.test.ts`.

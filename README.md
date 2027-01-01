@@ -2124,7 +2124,11 @@ found: whoever they are hidden from can search for them with the action
 and a Wisdom (Perception) check against the total they hid with.
 Expeditious Retreat is the Dash action as it is cast, so that turn has
 twice their Speed, and for as long as it is held a walk past their
-Speed takes the Bonus Action and leaves the action. Goodberry leaves
+Speed takes the Bonus Action and leaves the action. Running and
+slipping away in one turn take an action each, or what a Rogue, a Monk
+or Haste has in its place, told to the narrator as on a map. A spell
+held for as long as it lasts, ten rounds for one of a minute, ends as
+its caster's turn comes round, and the line says so. Goodberry leaves
 ten berries with whoever cast it for 24 hours of the story: eating one
 restores 1 Hit Point, from the Hit Points screen or, in a fight, with
 "Eat a berry" for the Bonus Action of whoever eats it, so whoever is

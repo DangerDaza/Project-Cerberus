@@ -10,8 +10,9 @@
 import { applyEvent, eventLine, vitalsOf, type BookEvent } from "../../shared/rulebook-full.ts";
 import { TOOLS, abilityModifier, bookCondition, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import { BETWEEN_LONG, BREAKS, REST_NAME, restHours, restedWords, type BrokenRest, easedBy, easedSays, exhaustionName, restHead, spendHitDice, type RestKind, type RestResult, type RestRoll, type RestView } from "../../shared/rulebook-rest.ts";
-import { castingOf, heldSpells, lastsWith } from "../../shared/rulebook-spells.ts";
-import { extendedDuration } from "../../shared/rulebook-metamagic.ts";
+import { castingOf, heldSpells } from "../../shared/rulebook-spells.ts";
+import { MINUTE_ROUNDS } from "../../shared/rulebook-lasting.ts";
+import { heldFor } from "../../shared/rulebook-minute.ts";
 import { sleepless } from "../../shared/rulebook-played.ts";
 import { addHours, hoursBetween, minuteOfDay } from "../../shared/time.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -125,8 +126,6 @@ function brokenNow(world: WorldDb, storyId: number, people: readonly number[], f
   return gone === null || gone <= 1 + broken.hours ? broken : undefined;
 }
 
-const LENGTHS: Record<string, number> = { minute: 1, hour: 60, day: 1440 };
-
 /** Everyone in the scene whose held spell has run its time once this many minutes more have gone by, with the spell. */
 function runOut(world: WorldDb, storyId: number, minutes: number, from: string): Map<number, string> {
   const out = new Map<number, string>();
@@ -134,16 +133,15 @@ function runOut(world: WorldDb, storyId: number, minutes: number, from: string):
   for (const held of heldSpells(spellEvents(world, storyId))) {
     const entry = spellNamed(held.spell);
     if (!entry || !here.includes(held.by)) continue;
-    const plain = lastsWith(entry, held.slot);
-    const m = /(\d+) (minute|hour|day)s?\b/i.exec(held.extended ? (extendedDuration(plain) ?? plain) : plain);
-    if (!m) continue;
+    const length = heldFor(entry, held.slot, held.extended);
+    if (!length) continue;
     const cast = world.listMessages(storyId).findLast((x) => {
       const c = x.kind === "dice" && x.data?.includes('"cast"') ? parseJson<DiceRoll>(x.data)?.cast : undefined;
       return c?.personId === held.by && c.spell === held.spell && c.how !== "again";
     });
     const row = cast ? world.rawScene(cast.scene_id) : undefined;
     const gone = cast && row ? (hoursBetween(world.track.clockAt(storyId, cast.scene_id, row, cast.id), from) ?? 0) : 0;
-    if (Math.max(0, gone) * 60 + minutes >= Number(m[1]) * LENGTHS[m[2]!.toLowerCase()]!) out.set(held.by, held.spell);
+    if (Math.max(0, gone) * 60 + minutes >= length.rounds / MINUTE_ROUNDS) out.set(held.by, held.spell);
   }
   return out;
 }

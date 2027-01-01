@@ -50,7 +50,7 @@ What it takes of the turn
 A turn holds one action, one Bonus Action when something gives them one, and moving as far as their speed. You are told what is left of it.
 - "uses": "action" for what takes real effort: first aid, lending a hand with a task, searching for some thing, guarding, forcing a door, running twice as far. "bonus" for drinking a potion or giving someone one, and for a Rogue or a Monk who runs or slips away. "none" for a few words, a look, a question, picking up or dropping one thing, opening a door, and moving. An attack, a spell, a grab, a shove, breaking free, "hide", "search" or "help" under "does" is counted by itself, so "uses" is "none" for it.
 - "near": when the one whose turn it is moves, the names of the enemies they are still within arm's reach of, or now are, where they end up. [] when it is nobody. You are told who is within reach now. Leaving an enemy's reach gives that enemy a blow at them, and the app rolls it: never write of it.
-- "slips": true when they take care to slip away so that nobody gets that blow. It takes the action.
+- "slips": true when they take care to slip away so that nobody gets that blow. It takes the action. Only when the player says they take that care: running and slipping away in the same turn are two things, and take an action each.
 - "feet": how far the one whose turn it is moves, 0 when they stay. "dash": true when they use the action to run. Someone who is held goes nowhere until they are free, and whoever holds someone drags them along at half the pace.
 - When what is left does not cover it, nothing happens: say in one sentence that it has to wait for the next turn, with "uses" "none" and nothing else filled in.
 
@@ -301,6 +301,7 @@ export function readTell(answer: string, people: readonly { personId: number; na
   const dash = raw.dash === true;
   const slips = raw.slips === true;
   // What the book prices is priced so, whatever was written: first aid, guarding and running take the action, a potion the Bonus Action.
+  // What a run and a slip away take beside each other and beside these is counted where it is done (tell.ts).
   // Hiding, searching and helping are priced as they are done: an action written beside one of them is that same action, counted once.
   // So is a berry of Goodberry, which takes the Bonus Action of whoever eats it: what is written beside it for a run
   // is the run's, and stays.

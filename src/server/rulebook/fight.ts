@@ -66,7 +66,8 @@ import { actsTwice, classStateOf } from "../../shared/rulebook-classes.ts";
 import { castingOf, effectDice, pickSlot } from "../../shared/rulebook-spells.ts";
 // cast.ts reads this file as well. Neither calls the other while it is being loaded.
 import { castSpell, castingView } from "./cast.ts";
-import { spellEvents } from "./hold.ts";
+import { spellEvents, timesUp } from "./hold.ts";
+import { timeUpLine } from "../../shared/rulebook-minute.ts";
 import { heartenAtTurn } from "./heldon.ts";
 import { spellNamed, spellText } from "./library.ts";
 // callfight.ts reads this file as well. Neither calls the other while it is being loaded.
@@ -207,21 +208,23 @@ function calledBy(world: WorldDb, storyId: number, holder: Fighter, but: readonl
 /**
  * Put one thing a fight did into the story. When it hands the turn to someone
  * who is dying, their Death Saving Throw is rolled with it, as the book has
- * it at the start of their turn, and the one line carries both.
+ * it at the start of their turn, and the one line carries both. So it does
+ * when a spell somebody holds has run its time as that turn begins.
  */
 function write(world: WorldDb, storyId: number, sceneId: number, fight: FightEvent, turnTo: number | null, owns: OwnDone[] = [], board?: OnMap): DiceRoll {
   let book: ReturnType<typeof rollDeathSave> | undefined;
   let stood: Stood | undefined;
   // A Heroism held on them gives its Temporary Hit Points as their turn begins (heldon.ts).
   let gain: ReturnType<typeof heartenAtTurn> = null;
+  const over = turnTo === null ? [] : timesUp(world, storyId, fight);
   if (turnTo !== null) {
     const { standing, max } = standingIn(world, storyId, turnTo);
     if (standing.state === "dying") {
       book = rollDeathSave(world, storyId, { id: turnTo, name: world.getPerson(turnTo)?.name ?? "" });
       stood = { before: standing, after: applyEvent(standing, book), max };
-    } else gain = heartenAtTurn(world, storyId, turnTo, standing, max);
+    } else gain = heartenAtTurn(world, storyId, turnTo, standing, max, over.map((x) => x.personId));
   }
-  const text = `${fightLine(fight)}${book && stood ? ` ${eventLine(book, stood)}` : gain ? ` ${eventLine(gain.book, gain.stood)}` : ""}`;
+  const text = `${fightLine(fight)}${book && stood ? ` ${eventLine(book, stood)}` : gain ? ` ${eventLine(gain.book, gain.stood)}` : ""}${over.map((x) => ` ${timeUpLine(x.who, x.spell, x.words)}`).join("")}`;
   const roll: DiceRoll = {
     label: "",
     sides: book ? 20 : 0,
@@ -232,6 +235,7 @@ function write(world: WorldDb, storyId: number, sceneId: number, fight: FightEve
     ...(book && stood ? { book, stood } : gain ? gain : {}),
     ...(owns.length > 0 ? { own: owns } : {}),
     ...(board ? { board } : {}),
+    ...(over.length > 0 ? { stops: over.map((x) => x.personId) } : {}),
   };
   writeRoll(world, { storyId, sceneId, text, data: roll });
   // What lasts on whoever the turn was handed to does what it does as a turn begins (breakfree.ts).
