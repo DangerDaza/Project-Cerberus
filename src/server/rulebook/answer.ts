@@ -17,7 +17,7 @@ import { ANSWER_IDS, withDie, type Drawn, type AnswerChoice, type AnswerId, type
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
 import { standingOf, vitalsOf } from "../../shared/rulebook-full.ts";
 import { OWN, ownAnswerUses } from "../../shared/rulebook-subplay.ts";
-import { classKeyOf, classStateOf, type UseRoll } from "../../shared/rulebook-classes.ts";
+import { classStateOf, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { abilityModifier, bookCondition } from "../../shared/rulebook-play.ts";
 import { REACTIONS, reactionNamed, type Moment, type ReactionRule, type Reactor } from "../../shared/rulebook-reactions.ts";
 import { effectDice, type CastingView, type CastResult, type SpellView } from "../../shared/rulebook-spells.ts";
@@ -40,6 +40,7 @@ import { turnLeftNow } from "./stance.ts";
 import { unseenNow } from "./sight.ts";
 import { playViewUses, useFeature, usesView } from "./uses.ts";
 import { HELD } from "../../shared/rulebook-takes.ts";
+import { classLevel, totalLevel } from "../../shared/rulebook-multi.ts";
 
 /** What waits for an answer. */
 interface Waiting {
@@ -231,8 +232,8 @@ export function answersNow(world: WorldDb, storyId: number): AnswerOffer | null 
     if (!(order === "before" ? wasUp(personId) : usable(world, storyId, personId)) || !free(personId)) return;
     if ((rule.harm && m.dealt <= 0) || (rule.sees && !sees(personId)) || (rule.feet !== undefined && !near(personId, rule.feet))) return;
     const sheet = sheetOf(world, personId);
-    const level = sheet.character?.level ?? (rule.id === "cutting-words" ? 1 : 0);
-    const me: Reactor = { level, monk: classKeyOf(sheet.character?.cls) === "monk" ? level : 0, dex: abilityModifier(sheet.scores.dex), con: abilityModifier(sheet.scores.con) };
+    const level = rule.id === "cutting-words" ? classLevel(sheet.character, "bard") || 1 : totalLevel(sheet.character);
+    const me: Reactor = { level, monk: classLevel(sheet.character, "monk"), dex: abilityModifier(sheet.scores.dex), con: abilityModifier(sheet.scores.con) };
     if (rule.fits && !rule.fits(m, me)) return;
     const choice = { id: rule.id, personId, who: who.name, name: rule.name };
     if (rule.is === "feature") {

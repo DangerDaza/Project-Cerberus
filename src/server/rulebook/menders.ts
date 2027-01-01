@@ -2,7 +2,7 @@
 // they hold, and what their class gives for it (src/shared/rulebook-mend.ts).
 // Read back from the story's lines, like everything else of the rule book.
 
-import { classKeyOf, leftOf } from "../../shared/rulebook-classes.ts";
+import { classKeyOf, leftOf, levelIn, statesOf } from "../../shared/rulebook-classes.ts";
 import { counterCharm, diceHeld, mendersOf, type DieHeld, type Mender } from "../../shared/rulebook-mend.ts";
 import { metaOptions } from "../../shared/rulebook-metamagic.ts";
 import { hoursBetween } from "../../shared/time.ts";
@@ -45,14 +45,14 @@ export function mendersNow(world: WorldDb, storyId: number, personId: number, at
   if (at.spoils && !state) return [];
   const uses = usesNow(world, storyId, personId);
   const die = heldNow(world, storyId).find((h) => h.personId === personId);
-  const out = at.spoils ? [] : mendersOf(uses ? { key: classKeyOf(uses.cls.cls), level: uses.cls.level, sub: uses.cls.sub, meta: metaOptions(uses.cls).map((m) => m.id) } : null, uses ? leftOf(uses.resources, uses.state) : {}, die);
+  const out = at.spoils ? [] : mendersOf(uses ? statesOf(uses.cls).map((s) => ({ key: classKeyOf(s.cls), level: s.level, sub: s.sub, meta: metaOptions(s).map((m) => m.id) })) : [], uses ? leftOf(uses.resources, uses.state) : {}, die);
   const side = state?.fighters.find((f) => f.personId === personId)?.side;
   for (const by of sceneIds(world, storyId)) {
     const foe = state !== null && state.fighters.find((f) => f.personId === by)?.side !== side;
     if (foe !== (at.spoils === true)) continue;
     const theirs = by === personId ? uses : usesNow(world, storyId, by);
     const ways = theirs ? ownMenders(theirs.cls, { left: leftOf(theirs.resources, theirs.state), on: theirs.state.on }, by === personId).filter((w) => (w.spoils === true) === (at.spoils === true)) : [];
-    const counter = theirs && !at.spoils ? counterCharm({ key: classKeyOf(theirs.cls.cls), level: theirs.cls.level }) : null;
+    const counter = theirs && !at.spoils ? counterCharm({ key: "bard", level: levelIn(theirs.cls, "bard") }) : null;
     if (ways.length === 0 && !counter) continue;
     const { hpMax } = vitalsOf(sheetOf(world, by));
     const stuck = countedConditions(world, storyId, by).some((c) => ATTACK_EFFECTS[bookCondition(c.name)?.key ?? ""]?.noAction);

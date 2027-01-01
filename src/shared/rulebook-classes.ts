@@ -18,7 +18,9 @@
 // The notes and the numbers both run to level 20.
 
 import { bornMissing, dragonOf, giftOf, type Born, type GiantGift } from "./rulebook-born.ts";
-import { CLASS_KEYS, type ClassKey } from "./rulebook-classkeys.ts";
+import type { Character } from "./rulebook-levels.ts";
+import { classLevel, isMulti, partsOf, totalLevel } from "./rulebook-multi.ts";
+import { CLASS_KEYS, classKeyOf, type ClassKey } from "./rulebook-classkeys.ts";
 import { DODGE_WORDS, type Apart, type CompanionOrder } from "./rulebook-tell.ts";
 import type { Ability } from "./rulebook.ts";
 import { ABILITIES, ABILITY_NAME, SKILLS, abilityModifier } from "./rulebook-play.ts";
@@ -43,13 +45,7 @@ import { AURA_OF_COURAGE_LEVEL, AURA_OF_DEVOTION_LEVEL, RESTORES, SELF_RESTORATI
 import { AURA, AURA_CLEAR, AURA_LEVEL, auraBonus, auraFeet, listed } from "./rulebook-aura.ts";
 import { NONE_TURNED, SENSED, TURNED, aKind, wrongKind, type CreatureKind } from "./rulebook-kind.ts";
 
-export { CLASS_KEYS, type ClassKey };
-
-/** "class:rogue" or "Rogue" gives "rogue"; anything that is no class of the book gives nothing. */
-export function classKeyOf(id: string | null | undefined): ClassKey | null {
-  const key = (id ?? "").trim().toLowerCase().replace(/^class:/, "");
-  return CLASS_KEYS.find((k) => k === key) ?? null;
-}
+export { CLASS_KEYS, classKeyOf, type ClassKey };
 
 /** The highest level whose features have a note. */
 export const NOTES_TO = 20;
@@ -633,6 +629,10 @@ export function speedBonus(cls: string, level: number): number {
   if (key === "monk") return at(CLASS_COLUMNS.unarmoredMovement, level);
   return 0;
 }
+/** How many attacks one Attack action gives them: "If you gain the Extra Attack feature from more than one class, the features don’t stack." */
+export const attacksOf = (c: Pick<Character, "cls" | "level" | "also"> | null | undefined): number => (c ? Math.max(...partsOf(c).map((p) => attacksATurn(p.cls, p.level))) : 1);
+/** How many kinds of weapon they use the mastery property of, by every class that gives it. */
+export const masteriesOf = (c: Pick<Character, "cls" | "level" | "also">): number => partsOf(c).reduce((n, p) => n + masteryCount(p.cls, p.level), 0);
 /** How many kinds of weapon a class uses the mastery property of. */
 export function masteryCount(cls: string, level: number): number {
   const key = classKeyOf(cls);
@@ -699,7 +699,20 @@ export interface ClassState {
   clad?: true;
   /** They carry a Shield, by what the sheet says is worn. */
   shield?: true;
+  /**
+   * Of somebody with levels in more than one class: one of these for each of them, with the level in it and nothing of
+   * the others, and last one of the person, of no class and of the character's level, with the species and the feats.
+   * What is asked here of somebody is asked of each. The rest of this record is then the first class's.
+   */
+  parts?: readonly ClassState[];
+  /** In one of several classes, what it counts under another name, because another class counts one called the same. */
+  renames?: Readonly<Record<string, string>>;
 }
+
+/** Each of somebody's classes by itself, and the person: one and the same for somebody of one class. */
+export const statesOf = (s: ClassState | null | undefined): readonly ClassState[] => (s ? (s.parts ?? [s]) : []);
+/** Them as one of that class, or nothing when they have no level in it. */
+export const stateIn = <S extends Pick<ClassState, "cls"> & { parts?: readonly ClassState[] }>(s: S | null | undefined, key: ClassKey): S | ClassState | undefined => (s?.parts ? s.parts.find((p) => p.cls === key) : s && classKeyOf(s.cls) === key ? s : undefined);
 
 /**
  * Which of the book's species counts for a character: the one the sheet
@@ -713,6 +726,26 @@ export function kinOf(c: { species: string | null; kin?: string }): string | und
 
 /** What a sheet says its character is, or nothing for a sheet that names no class of the book. */
 export function classStateOf(sheet: Pick<Sheet, "character" | "scores" | "proficiency" | "worn"> & Partial<Pick<Sheet, "tools">>): ClassState | null {
+  const c = sheet.character;
+  if (!c || !classKeyOf(c.cls)) return null;
+  if (isMulti(c)) {
+    const whole = oneState(sheet)!;
+    const { own: _own, metamagic: _metamagic, picks: _picks, ...person } = whole;
+    const both = classLevel(c, "cleric") > 0 && classLevel(c, "paladin") > 0;
+    const parts = partsOf(c).map((p): ClassState => {
+      const { species: _s, born: _b, feat: _f, ...mine } = oneState({ ...sheet, character: p })!;
+      const key = classKeyOf(p.cls)!;
+      // Each class's Channel Divinity is its own, with the uses its table gives and the effects it names, so the two are counted apart.
+      return { ...mine, cls: key, ...(both && key === "paladin" ? { renames: { "channel-divinity": "channel-divinity:paladin" } } : {}) };
+    });
+    // What they chose in any of their classes is theirs, for whatever asks no more than that.
+    const chosen: Record<string, readonly string[]> = {};
+    for (const p of parts) for (const [id, list] of Object.entries(p.picks ?? {})) chosen[id] = [...new Set([...(chosen[id] ?? []), ...(list ?? [])])];
+    return { ...whole, picks: chosen, parts: [...parts, { ...person, cls: "", level: totalLevel(c), sub: false }] };
+  }
+  return oneState(sheet);
+}
+function oneState(sheet: Parameters<typeof classStateOf>[0]): ClassState | null {
   const c = sheet.character;
   if (!c || !classKeyOf(c.cls)) return null;
   const picks: Record<string, readonly string[] | undefined> = { ...(c.choices?.picks ?? (c.masteries ? { masteries: c.masteries } : {})) };
@@ -854,8 +887,15 @@ function speciesResources(s: ClassState, L: number): Resource[] {
 /** Heroic Inspiration for somebody whose species does not bring it: there once somebody has given it to them. */
 export const GIVEN_INSPIRATION: Resource = { id: INSPIRATION, name: "Heroic Inspiration", feature: "Heroic Inspiration", max: 1, unit: "use", back: "given" };
 
+/** The level somebody has in one class: 0 for none. */
+export const levelIn = (s: ClassState | null | undefined, key: ClassKey): number => stateIn(s, key)?.level ?? 0;
+
 /** Everything a character of this class, level and species counts. */
 export function resourcesOf(s: ClassState): Resource[] {
+  if (s.parts) {
+    const twice = s.parts.some((p) => p.renames);
+    return s.parts.flatMap((p) => resourcesOf(p).map((r) => ({ ...r, id: p.renames?.[r.id] ?? r.id, ...(twice && r.id === "channel-divinity" ? { name: `${r.name} (${p.renames ? "Paladin" : "Cleric"})` } : {}) })));
+  }
   const key = classKeyOf(s.cls);
   const L = Math.min(20, Math.max(1, Math.trunc(s.level)));
   const out: Resource[] = [];
@@ -1517,13 +1557,14 @@ const WILLED_OFF: Readonly<Record<Restored, string>> = { charmed: "breaks the ch
 const hitAsk = (now: UseNow, label: string): Ask[] => [{ kind: "amount", label, min: 1, max: 999, start: now.lastHit }];
 
 /** A Barbarian of the Berserker from level 10: Retaliation. */
-export const retaliates = (s: ClassState | null): boolean => !!s && subOf("barbarian", 10)(s, s.level);
+const lateIn = (s: ClassState | null, key: ClassKey, from: number): boolean => statesOf(s).some((p) => subOf(key, from)(p, p.level));
+export const retaliates = (s: ClassState | null): boolean => lateIn(s, "barbarian", 10);
 /** A Monk of the Open Hand from level 11: Step of the Wind right after any other Bonus Action. */
-export const fleetSteps = (s: ClassState | null): boolean => !!s && subOf("monk", 11)(s, s.level);
+export const fleetSteps = (s: ClassState | null): boolean => lateIn(s, "monk", 11);
 /** A Thief from level 17: two turns in the first round. */
-export const actsTwice = (s: ClassState | null): boolean => !!s && subOf("rogue", 17)(s, s.level);
+export const actsTwice = (s: ClassState | null): boolean => lateIn(s, "rogue", 17);
 /** A Thief from level 3: Sleight of Hand, or using an object, as a Bonus Action. */
-export const fastHands = (s: ClassState | null): boolean => !!s && subOf("rogue", 3)(s, s.level);
+export const fastHands = (s: ClassState | null): boolean => lateIn(s, "rogue", 3);
 
 // ---- what the later levels' uses share -------------------------------------------------------
 
@@ -3471,14 +3512,15 @@ const ACTIONS: readonly ActionDef[] = [
 ];
 
 /** The Metamagic options someone may name: the ones chosen in the steps, or all of them when none was. */
-export function metamagicOf(s: Pick<ClassState, "metamagic">): readonly { id: string; name: string; cost: number; does: string }[] {
-  const chosen = METAMAGIC.filter((m) => s.metamagic?.includes(m.id));
+export function metamagicOf(s: Pick<ClassState, "metamagic"> & { parts?: readonly ClassState[] }): readonly { id: string; name: string; cost: number; does: string }[] {
+  const mine = s.parts ? s.parts.find((p) => p.cls === "sorcerer")?.metamagic : s.metamagic;
+  const chosen = METAMAGIC.filter((m) => mine?.includes(m.id));
   return chosen.length > 0 ? chosen : METAMAGIC;
 }
 
-const costWords = (resources: readonly Resource[], cost: { id: string; by: number } | undefined): string => {
+const costWords = (resources: readonly Resource[], cost: { id: string; by: number } | undefined, renames?: ClassState["renames"]): string => {
   if (!cost) return "";
-  const r = resources.find((x) => x.id === cost.id);
+  const r = resources.find((x) => x.id === cost.id || renames?.[x.id] === cost.id);
   if (!r) return "";
   return r.unit !== "use" ? `${cost.by} of their ${r.name}` : `${cost.by === 1 ? "1 use" : `${cost.by} uses`} of ${r.name}`;
 };
@@ -3507,26 +3549,40 @@ const momentOf = (now: UseNow, id: string): Moment => ({
 /** What a use of this id waits for, for reading the lines back. */
 export const waitsFor = (id: string): When | undefined => ACTIONS.find((a) => a.id === id)?.when;
 
+/** What is left, by the names one of several classes knows it by. */
+function nowIn(s: ClassState, now: UseNow): UseNow {
+  return s.renames ? { ...now, left: { ...now.left, ...Object.fromEntries(Object.entries(s.renames).map(([id, as]) => [id, now.left[as] ?? 0])) } } : now;
+}
+
 /** Everything a character can use now, with why not where they cannot. */
 export function actionsOf(s: ClassState, now: UseNow): ActionView[] {
+  if (s.parts) return s.parts.flatMap((p) => actionsOf(p, now));
+  const mine = nowIn(s, now);
   const L = Math.min(20, Math.max(1, Math.trunc(s.level)));
   const resources = resourcesOf(s);
-  return [...ACTIONS.filter((a) => a.has(s, L)), ...ownActions(s, now)].map((a) => {
+  // A subclass of the world's own names what it takes as the whole character counts it, and the class's own uses as the class does.
+  const views = (actions: readonly ActionDef[], now: UseNow): ActionView[] => actions.map((a) => {
     const short = a.cost && (now.left[a.cost.id] ?? 0) < a.cost.by;
-    const r = a.cost ? resources.find((x) => x.id === a.cost?.id) : undefined;
+    const r = a.cost ? resources.find((x) => x.id === a.cost?.id || s.renames?.[x.id] === a.cost?.id) : undefined;
     const why = OF_SPECIES.has(a.feature) && now.on.includes("wild-shape") ? NOT_IN_FORM : short && r ? `${r.unit !== "use" ? `Not enough ${r.name}` : `No use of ${r.name}`} left. ${BACK_WORDS[r.back]}` : (notNow(a.when, momentOf(now, a.id)) || (a.blocked?.(s, now, L) ?? ""));
-    return { id: a.id, name: a.name, feature: a.feature, says: a.says(s, L), takes: a.takes, costs: costWords(resources, a.cost), asks: a.asks?.(s, now, L) ?? [], why };
+    return { id: a.id, name: a.name, feature: a.feature, says: a.says(s, L), takes: a.takes, costs: costWords(resources, a.cost, s.renames), asks: a.asks?.(s, now, L) ?? [], why };
   });
+  return [...views(ACTIONS.filter((a) => a.has(s, L)), mine), ...views(ownActions(s, now), now)];
 }
 
 /** Uses one. Nothing is changed here: what comes back is for the server to give to the story. */
 export function useAction(s: ClassState, now: UseNow, id: string, input: UseInput, roll: (sides: number) => number, /** It happens by itself, because something else began. */ auto = false): UseOutcome | { problem: string } {
+  if (s.parts) {
+    const part = s.parts.find((p) => ACTIONS.some((a) => a.id === id && a.has(p, Math.min(20, p.level))) || ownActions(p, now, auto).some((a) => a.id === id));
+    return part ? useAction(part, now, id, input, roll, auto) : { problem: "That is not something their classes and levels give them." };
+  }
   const L = Math.min(20, Math.max(1, Math.trunc(s.level)));
-  const a = ACTIONS.find((x) => x.id === id && x.has(s, L)) ?? ownActions(s, now, auto).find((x) => x.id === id);
+  const booked = ACTIONS.find((x) => x.id === id && x.has(s, L));
+  const a = booked ?? ownActions(s, now, auto).find((x) => x.id === id);
   if (!a) return { problem: "That is not something their class and level give them." };
   const view = actionsOf(s, now).find((x) => x.id === id);
   if (view?.why) return { problem: view.why };
-  const ran = a.run({ s, now, input, roll, L });
+  const ran = a.run({ s, now: booked ? nowIn(s, now) : now, input, roll, L });
   if ("problem" in ran) return ran;
   return {
     action: a.id,
@@ -3534,7 +3590,7 @@ export function useAction(s: ClassState, now: UseNow, id: string, input: UseInpu
     says: a.says(s, L),
     takes: a.takes,
     ...ran,
-    spent: ran.spent ?? (a.cost ? [a.cost] : []),
+    spent: (ran.spent ?? (a.cost ? [a.cost] : [])).map((x) => (s.renames?.[x.id] ? { ...x, id: s.renames[x.id]! } : x)),
     effects: ran.effects ?? [],
     saves: ran.saves ?? [],
     notes: ran.notes ?? [],
@@ -3546,6 +3602,7 @@ const RECOVERIES = ["arcane-recovery", "natural-recovery", "sorcerous-restoratio
 
 /** Everything of the kind somebody can do now that their Short Rest is over: `pick` says which slots come back, of those that may. */
 export function recoveries(s: ClassState, now: UseNow, pick: (ask: Extract<Ask, { kind: "slots" }>) => number[]): { id: string; name: string; spent: { id: string; by: number }[]; slots?: { level: number; by: number }[]; says: string }[] {
+  if (s.parts) return s.parts.flatMap((p) => recoveries(p, now, pick));
   const rested: UseNow = { ...now, just: { fight: false, mine: false, initiative: false, turnStart: false, rested: "short", downed: false, failed: false, tested: false, roll: false, deflected: false } };
   return RECOVERIES.flatMap((id) => {
     const view = actionsOf(s, rested).find((a) => a.id === id);

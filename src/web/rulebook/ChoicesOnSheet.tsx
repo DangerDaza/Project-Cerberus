@@ -5,9 +5,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { ArmorEntry, BackgroundEntry, ClassEntry, SpeciesEntry, SpellEntry, WeaponEntry } from "../../shared/rulebook.ts";
-import { grownChoices, withPicks } from "../../shared/rulebook-levels.ts";
-import { makeCharacter, makerPlan, type MakerBook } from "../../shared/rulebook-maker.ts";
-import { featsBeside } from "../../shared/rulebook-feats.ts";
+import { grownChoices, madeIn, originOf, planIn, withPicks } from "../../shared/rulebook-levels.ts";
+import type { MakerBook } from "../../shared/rulebook-maker.ts";
+import { isMulti, partOf } from "../../shared/rulebook-multi.ts";
 import { askedFor, canUntick, type PickHold } from "../../shared/rulebook-pick-swap.ts";
 import { classPicks, pickState, type ClassPick, type PickId, type Picks } from "../../shared/rulebook-picks.ts";
 import type { Sheet } from "../../shared/rulebook-play.ts";
@@ -22,6 +22,7 @@ const here = (full: boolean) => (p: Pick<ClassPick, "id">): boolean => p.id !== 
 export function ChoicesOnSheet({
   sheet,
   cls,
+  classes,
   background,
   species,
   full,
@@ -30,7 +31,10 @@ export function ChoicesOnSheet({
 }: {
   /** The sheet as the boxes hold it, or null while one of them holds no number. */
   sheet: Sheet | null;
+  /** The class asked about. */
   cls: ClassEntry;
+  /** The classes of the book, where those beside it are found. */
+  classes: readonly ClassEntry[];
   background: BackgroundEntry | null;
   species: SpeciesEntry | null;
   full: boolean;
@@ -39,7 +43,7 @@ export function ChoicesOnSheet({
   /** Other answers: the whole sheet, with what they take off and put on. */
   onChange: (sheet: Sheet) => void;
 }) {
-  const character = sheet?.character;
+  const character = partOf(sheet?.character, cls.id);
   const choices = character?.choices ?? null;
   const [loaded, setBook] = useState<MakerBook | null>(null);
   const book = useBookWithFeats(loaded);
@@ -72,9 +76,11 @@ export function ChoicesOnSheet({
   }, [open, book]);
   const asks = useMemo(() => {
     if (!book || !character || !choices) return [];
-    const from = grownChoices(choices, makerPlan(cls, character.level, background, species, book));
-    return makeCharacter(cls, character.level, background, species, from, book, { full, had: featsBeside(character), ...(character.own ? { own: character.own } : {}) }).picks.filter(here(full));
-  }, [book, character, choices, cls, background, species, full]);
+    const origin = originOf(sheet!.character!, classes, background, species, book);
+    const plan = origin && planIn(sheet!.character!, origin, cls.id, character.level);
+    if (!origin || !plan) return [];
+    return madeIn(sheet!.character!, { ...character, choices: grownChoices(choices, plan.plan) }, origin, full)?.made.picks.filter(here(full)) ?? [];
+  }, [book, sheet, character, choices, cls, classes, background, species, full]);
   if (!sheet || !character || !choices || names.length === 0) return null;
   const still = book ? pickState(asks, choices.picks).open : [];
   const held = hold
@@ -86,7 +92,7 @@ export function ChoicesOnSheet({
   return (
     <details className="sheet-gives sheet-born" open={open} onToggle={(e) => setOpen(e.currentTarget.open)} data-sheet-choices>
       <summary>
-        <span className="field-label">Choices of the class</span>
+        <span className="field-label">{isMulti(sheet.character) ? `Choices of the ${cls.name}` : "Choices of the class"}</span>
         <span className="fine" data-choices-sum>
           {names.join(", ")}
         </span>
@@ -101,7 +107,10 @@ export function ChoicesOnSheet({
               : "Nothing of these is saved yet, so each can still be changed."}
             {still.length > 0 ? ` Still to choose: ${still.join(" ")}` : ""}
           </p>
-          <ClassPicks picks={asks} answers={choices.picks} weapons={book.weapons} held={held} onChange={(picks: Picks) => onChange(withPicks(sheet, { cls, background, species, book }, picks, full))} />
+          <ClassPicks picks={asks} answers={choices.picks} weapons={book.weapons} held={held} onChange={(picks: Picks) => {
+            const origin = originOf(sheet.character!, classes, background, species, book);
+            if (origin) onChange(withPicks(sheet, origin, picks, full, cls.id));
+          }} />
         </div>
       )}
     </details>

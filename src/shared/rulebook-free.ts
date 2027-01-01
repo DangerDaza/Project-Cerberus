@@ -25,7 +25,8 @@ export interface FreeCasting {
  * classes/druid/druid-subclass-circle-of-the-land/level-6-natural-recovery: "You can cast one of the level 1+ spells
  * that you have prepared from your Circle Spells feature without expending a spell slot".
  */
-export function freeCastingOf(cls: Pick<ClassState, "cls" | "level" | "sub" | "picks">, spell: string, book: Pick<PickBook, "spells">): FreeCasting | null {
+export function freeCastingOf(cls: Pick<ClassState, "cls" | "level" | "sub" | "picks" | "parts">, spell: string, book: Pick<PickBook, "spells">): FreeCasting | null {
+  if (cls.parts) return cls.parts.map((p) => (p.cls === "" ? null : freeCastingOf(p, spell, book))).find((x) => x !== null) ?? null;
   const always = alwaysPrepared({ cls: cls.cls, level: cls.level, sub: cls.sub, picks: cls.picks ?? {} }, book);
   const same = (name: string): boolean => name.toLowerCase() === spell.toLowerCase();
   // Two spells, each with a casting of its own, in the order they were chosen. `alwaysPrepared` says a spell once, so one

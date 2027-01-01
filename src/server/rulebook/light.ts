@@ -78,7 +78,7 @@ import type { Drawn } from "../../shared/rulebook-answers.ts";
 import { companionSheet, readCompanion } from "../../shared/rulebook-companion.ts";
 import { readCalled, readFamiliar } from "../../shared/rulebook-familiar.ts";
 import { readKind } from "../../shared/rulebook-kind.ts";
-import { playedSheet } from "../../shared/rulebook-played.ts";
+import { playedSheet, sheetAs } from "../../shared/rulebook-played.ts";
 import type { OwnDone } from "../../shared/rulebook-subplay.ts";
 import { pathSaved, pathTimes } from "../../shared/rulebook-path-swap.ts";
 import { heldPicks } from "../../shared/rulebook-subpath.ts";
@@ -112,6 +112,7 @@ import { ownSpecies } from "./species.ts";
 import { linked } from "../rules/happenings.ts";
 import { beginRoll, dieOf, noTape, writeRoll } from "./dice.ts";
 import { sheetIn, sheetsIn } from "./shape.ts";
+import { isMulti, multiWhy, partOf, partsOf, keyOfClass } from "../../shared/rulebook-multi.ts";
 
 const MODE_KEY = "rulebook";
 const ASKS_KEY = "rulebook_asks";
@@ -295,9 +296,15 @@ export function heldSheet(sheet: Sheet, own: () => readonly OwnSpecies[], full: 
   const { kin: _kept, ...rest } = c;
   const character: Character = kin ? { ...rest, kin } : rest;
   // The subclass of the world's own they took, as the world has it now, and only the choices it allows at their level.
-  delete character.own;
-  const mine = c.path && subclasses().find((s) => s.id === c.path!.id && s.cls === classKeyOf(c.cls));
-  if (mine) Object.assign(character, { own: mine, path: { id: mine.id, picks: heldPicks(mine, sheet, c.path!.picks, { spells: allSpells() }) } });
+  // Each class of theirs has its own.
+  if (character.also) character.also = character.also.map((o) => ({ ...o }));
+  const views = partsOf(c);
+  [character, ...(character.also ?? [])].forEach((to, i) => {
+    const part = views[i]!;
+    delete to.own;
+    const mine = part.path && subclasses().find((s) => s.id === part.path!.id && s.cls === classKeyOf(part.cls));
+    if (mine) Object.assign(to, { own: mine, path: { id: mine.id, picks: heldPicks(mine, isMulti(c) ? { ...sheet, character: part } : sheet, part.path!.picks, { spells: allSpells() }) } });
+  });
   // And the background of the world's own they have, for the feat it gives.
   delete character.ground;
   const ground = groundOf(c.background, backgrounds);
@@ -307,7 +314,7 @@ export function heldSheet(sheet: Sheet, own: () => readonly OwnSpecies[], full: 
   const theirs = featsNamed(c, feats);
   if (theirs.length > 0) character.ownFeats = theirs;
   // A feature of a fight is left for a world played the Full way, as a new sheet leaves it.
-  const certain = featuresFor(classKeyOf(c.cls) ?? "", c.level, kin ?? null).filter((id) => full || !(FEATURES.find((f) => f.id === id) as { full?: boolean } | undefined)?.full);
+  const certain = views.flatMap((p) => featuresFor(classKeyOf(p.cls) ?? "", p.level, kin ?? null)).filter((id) => full || !(FEATURES.find((f) => f.id === id) as { full?: boolean } | undefined)?.full);
   const all = new Set<string>([...(sheet.features ?? []), ...certain]);
   const features = FEATURES.filter((f) => all.has(f.id)).map((f) => f.id);
   const out: Sheet = { ...sheet, character };
@@ -378,6 +385,26 @@ export function keptSheet(world: WorldDb, personId: number): Sheet {
   return holder ? grown(sheet, heldSheet(checkSheet(holder.body), () => ownSpecies(world), full, () => ownSubclasses(world), () => ownBackgrounds(world), () => ownFeats(world)), full) : sheet;
 }
 
+type Classes = NonNullable<Character["also"]>;
+
+/**
+ * Why the classes of a sheet cannot be what was sent, or nothing when they can. character-creation/multiclassing/prerequisites:
+ * "To qualify for a new class, you must have a score of at least 13 in the primary ability of the new class and your
+ * current classes." A level taken stays taken, in the class it was taken in.
+ */
+function classesProblem(saved: Character | undefined, next: Character, scores: Sheet["scores"]): string {
+  if (saved) {
+    const gone = partsOf(saved).find((p) => (partOf(next, p.cls)?.level ?? 0) < p.level);
+    if (gone) return `Level ${gone.level} in the class ${classKeyOf(gone.cls) ?? gone.cls} was taken for good. Only a character made anew starts from other classes.`;
+  }
+  const had: Character = saved ?? partsOf(next)[0]!;
+  for (const p of partsOf(next)) {
+    const why = partOf(had, p.cls) ? "" : multiWhy(had, scores, p.cls);
+    if (why) return why;
+  }
+  return "";
+}
+
 /**
  * Keeps a person's sheet. In a world played the Full way the weapons they have
  * the mastery of, the spells they prepared, their cantrips and what they chose
@@ -399,54 +426,72 @@ export function setSheet(world: WorldDb, personId: number, raw: unknown, opts: {
     if (theirs.length > 0) sheet.character.ownFeats = theirs;
     const saved = kept?.character;
     const full = getSetting(world).mode === "full";
-    // The spells of their own choosing, before and now. Another class is another list: nothing of it is held.
-    const was = kept && saved && saved.cls === sheet.character.cls ? chosenOf(kept) : undefined;
-    const is = chosenOf(sheet);
-    const held = (sheet.casting?.spells ?? []).map((s) => s.name);
-    // The same class as saved, and not made anew: the class's own choices are held to what the book lets change.
-    const same = saved && saved.cls === sheet.character.cls ? saved : undefined;
-    // The world's own subclass they keep, for what it changes of the class's questions; it is never kept from what was sent.
-    const asked: Character = same?.own && sheet.character.path?.id === same.own.id ? { ...sheet.character, own: same.own } : sheet.character;
-    if (full && sheet.character.choices?.feats) {
-      const improves = CLASS_EXTRAS[classKeyOf(sheet.character.cls) ?? ""]?.improvements ?? [];
-      const wrong = takenProblem(saved, sheet.character, sheet.scores, improves, featsBeside(sheet.character), asked.own);
-      if (wrong) throw new UserError(wrong, 409);
-    } else if (full && saved?.choices?.feats && same) {
-      const wrong = takenProblem(saved, sheet.character, sheet.scores, [], [], asked.own);
+    const next = sheet.character;
+    const many = isMulti(next) || isMulti(saved);
+    if (full && many) {
+      const wrong = classesProblem(saved, next, sheet.scores);
       if (wrong) throw new UserError(wrong, 409);
     }
+    const rests = lastRests(world);
+    const rested = rests.long[personId];
     if (saved && full) {
-      const rests = lastRests(world);
-      const rested = rests.long[personId];
-      const problem =
-        swapProblem(saved, sheet.character, rested) ||
-        bornProblem(saved, sheet.character, rested) ||
-        featProblem(saved, sheet.character) ||
-        (same && !opts.studied ? pickProblem(same, asked, { long: rested, any: rests.any[personId] }) : "") ||
-        (same && !opts.studied ? pathProblem(kept!, sheet, { long: rested, any: rests.any[personId] }) : "") ||
-        (was && !opts.studied
-          ? spellSwapProblem({ cls: saved.cls, from: saved.level, to: sheet.character.level, saved: was, next: is, held, rested, spellsAt: saved.spellsAt, cantripsAt: saved.cantripsAt, most: mostPrepared(sheet.character), mostSaved: mostPrepared(saved) })
-          : "");
-      if (problem) throw new UserError(problem, 409);
+      const wrong = bornProblem(saved, next, rested);
+      if (wrong) throw new UserError(wrong, 409);
     }
-    const drilled = drilledAt(saved, sheet.character, now());
-    if (drilled) sheet.character.drilled = drilled;
-    else delete sheet.character.drilled;
-    const at = opts.studied
-      ? { spells: saved?.spellsAt, cantrips: saved?.cantripsAt }
-      : { spells: settledAt(was?.spells, is.spells, held, was ? saved?.spellsAt : undefined, now()), cantrips: settledAt(was?.cantrips, is.cantrips, held, was ? saved?.cantripsAt : undefined, now()) };
-    if (at.spells) sheet.character.spellsAt = at.spells;
-    else delete sheet.character.spellsAt;
-    if (at.cantrips) sheet.character.cantripsAt = at.cantrips;
-    else delete sheet.character.cantripsAt;
-    const bornAt = bornSettled(saved, sheet.character, now());
-    if (bornAt) sheet.character.bornAt = bornAt;
-    else delete sheet.character.bornAt;
-    const mine = sheet.character.path && ownSubclasses(world).find((s) => s.id === sheet.character!.path!.id);
-    const picked = { ...pickedAt(same, asked, now()), ...pathTimes(same && pathSaved(kept), sheet.character, mine || undefined, now()) };
-    if (Object.keys(picked).length > 0) sheet.character.pickedAt = picked;
-    else delete sheet.character.pickedAt;
-    if (was) syncChoices(sheet.character, was, is, held);
+    const bornAt = bornSettled(saved, next, now());
+    // Each class of theirs by itself: its spells, its choices and its weapons are held by its own rules and its own level.
+    const whole = { ...next };
+    const raws: Classes[number][] = [next, ...(next.also ?? [])];
+    partsOf(whole).forEach((part, i) => {
+      const before = many ? (saved && partOf(saved, part.cls)) : saved;
+      const keptAs = kept && before ? (many ? sheetAs(kept, part.cls) : kept) : undefined;
+      const sheetNow = many ? sheetAs({ ...sheet, character: whole }, part.cls) : sheet;
+      // The spells of their own choosing, before and now. Another class is another list: nothing of it is held.
+      const same = before && before.cls === part.cls ? before : undefined;
+      const was = keptAs && same ? chosenOf(keptAs) : undefined;
+      const is = chosenOf(sheetNow);
+      const held = (sheetNow.casting?.spells ?? []).map((s) => s.name);
+      // The world's own subclass they keep, for what it changes of the class's questions; it is never kept from what was sent.
+      const asked: Character = same?.own && part.path?.id === same.own.id ? { ...part, own: same.own } : part;
+      if (full && part.choices?.feats) {
+        const improves = CLASS_EXTRAS[classKeyOf(part.cls) ?? ""]?.improvements ?? [];
+        const wrong = takenProblem(before, part, sheet.scores, improves, featsBeside(whole), asked.own, many ? whole : undefined);
+        if (wrong) throw new UserError(wrong, 409);
+      } else if (full && before?.choices?.feats && same) {
+        const wrong = takenProblem(before, part, sheet.scores, [], [], asked.own);
+        if (wrong) throw new UserError(wrong, 409);
+      }
+      if (before && full) {
+        // The class's own choices are held to what the book lets change, for the same class as saved and not made anew.
+        const problem =
+          swapProblem(before, part, rested) ||
+          featProblem(before, part) ||
+          (same && !opts.studied ? pickProblem(same, asked, { long: rested, any: rests.any[personId] }) : "") ||
+          (same && !opts.studied ? pathProblem(keptAs!, many ? { ...sheetNow, character: part } : sheet, { long: rested, any: rests.any[personId] }) : "") ||
+          (was && !opts.studied
+            ? spellSwapProblem({ cls: before.cls, from: before.level, to: part.level, saved: was, next: is, held, rested, spellsAt: before.spellsAt, cantripsAt: before.cantripsAt, most: mostPrepared(part), mostSaved: mostPrepared(before) })
+            : "");
+        if (problem) throw new UserError(problem, 409);
+      }
+      const to = raws[i]!;
+      const drilled = drilledAt(before, part, now());
+      if (drilled) to.drilled = drilled;
+      else delete to.drilled;
+      const at = opts.studied
+        ? { spells: before?.spellsAt, cantrips: before?.cantripsAt }
+        : { spells: settledAt(was?.spells, is.spells, held, was ? before?.spellsAt : undefined, now()), cantrips: settledAt(was?.cantrips, is.cantrips, held, was ? before?.cantripsAt : undefined, now()) };
+      if (at.spells) to.spellsAt = at.spells;
+      else delete to.spellsAt;
+      if (at.cantrips) to.cantripsAt = at.cantrips;
+      else delete to.cantripsAt;
+      const mine = part.path && ownSubclasses(world).find((s) => s.id === part.path!.id);
+      const picked = { ...pickedAt(same, asked, now()), ...pathTimes(same && pathSaved(keptAs), part, mine || undefined, now()) };
+      if (Object.keys(picked).length > 0) to.pickedAt = picked;
+      else delete to.pickedAt;
+      if (was) syncChoices(part, was, is, held);
+    });
+    if (bornAt) next.bornAt = bornAt;
+    else delete next.bornAt;
     // Only its name is kept: the world has the rest.
     delete sheet.character.ground;
     delete sheet.character.ownFeats;
@@ -521,7 +566,24 @@ export function worldView(world: WorldDb): RulebookWorldView {
   const sheets = keptSheets(world);
   const rests = lastRests(world);
   const rested = rests.long;
-  return { setting, sheets, species: ownSpecies(world), subclasses: ownSubclasses(world), backgrounds: ownBackgrounds(world), feats: ownFeats(world), spells: ownSpells(world), grounds: ownGrounds(world), rested, holds: spellHolds(sheets, rested), picksHeld: pickHolds(sheets, rested, rests.any), pathsHeld: pathHolds(sheets, rested, rests.any) };
+  return { setting, sheets, species: ownSpecies(world), subclasses: ownSubclasses(world), backgrounds: ownBackgrounds(world), feats: ownFeats(world), spells: ownSpells(world), grounds: ownGrounds(world), rested, holds: spellHolds(sheets, rested), picksHeld: pickHolds(sheets, rested, rests.any), pathsHeld: pathHolds(sheets, rested, rests.any), ...classHolds(sheets, rested, rests.any) };
+}
+
+/** The same holds for each class of everybody who has more than one, by the class's key. */
+function classHolds(sheets: Readonly<Record<number, Sheet>>, long: Readonly<Record<number, string>>, any: Readonly<Record<number, string>>): Pick<RulebookWorldView, "classHolds"> {
+  const out: NonNullable<RulebookWorldView["classHolds"]> = {};
+  for (const [key, sheet] of Object.entries(sheets)) {
+    if (!isMulti(sheet.character)) continue;
+    const id = Number(key);
+    out[id] = Object.fromEntries(
+      partsOf(sheet.character!).map((p) => {
+        const one = { [id]: sheetAs(sheet, p.cls) };
+        const [spells, picks, path] = [spellHolds(one, long)[id], pickHolds(one, long, any)[id], pathHolds(one, long, any)[id]];
+        return [keyOfClass(p.cls), { ...(spells ? { spells } : {}), ...(picks ? { picks } : {}), ...(path ? { path } : {}) }];
+      }),
+    );
+  }
+  return Object.keys(out).length > 0 ? { classHolds: out } : {};
 }
 
 // ---- the die ----------------------------------------------------------------------
