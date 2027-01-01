@@ -17,7 +17,7 @@ import {
   standingOf,
   standingWords,
   vitalsOf,
-  type BookEvent,
+  type BookEvent, type HitDice,
   type DamageType,
   type Fate,
   type HpAction,
@@ -45,7 +45,7 @@ import { d20For } from "./throw.ts";
 import { classStateOf } from "../../shared/rulebook-classes.ts";
 import { diceShape, ownCheck, ownPoint, type OwnDone } from "../../shared/rulebook-subplay.ts";
 import { ENDURE } from "../../shared/rulebook-classes.ts";
-import { hitDiceGone, type HitDiceLine } from "../../shared/rulebook-rest.ts";
+import { diceLeft, hitDiceGone, type DiceLeft, type HitDiceLine } from "../../shared/rulebook-rest.ts";
 import { PAGE, pageNames, type PageLine } from "../../shared/rulebook-page.ts";
 import { beginRoll, dieOf, writeRoll } from "./dice.ts";
 import { eatBerry } from "./berries.ts";
@@ -80,13 +80,20 @@ export function bookEvents(world: WorldDb, storyId: number, before = Infinity): 
 
 /** How many of someone's Hit Point Dice are spent and not yet back, read from the story's lines: its rests, and what spent one outside a rest. */
 export function hitDiceSpentIn(world: WorldDb, storyId: number, personId: number): number {
+  return hitDiceGone(hitDiceLines(world, storyId), personId);
+}
+/** What is left of someone's Hit Point Dice, by size, and the size that goes next. */
+export function hitDiceLeftIn(world: WorldDb, storyId: number, personId: number, has: HitDice): { left: number; die: number; kinds: DiceLeft[] } {
+  return diceLeft(hitDiceLines(world, storyId), personId, has);
+}
+function hitDiceLines(world: WorldDb, storyId: number): HitDiceLine[] {
   const lines: HitDiceLine[] = [];
   for (const m of world.listMessages(storyId)) {
     if (m.kind !== "dice") continue;
     const d = parseJson<DiceRoll>(m.data);
     if (d?.rest || d?.use?.hitDice || d?.use?.hitDieOf !== undefined) lines.push({ ...(d.rest ? { rest: d.rest } : {}), ...(d.use ? { use: d.use } : {}) });
   }
-  return hitDiceGone(lines, personId);
+  return lines;
 }
 
 /**

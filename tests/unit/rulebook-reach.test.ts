@@ -13,6 +13,7 @@ import type { DiceRoll } from "../../src/shared/types.ts";
 import { aurasNow } from "../../src/server/rulebook/aura.ts";
 import { fightDo } from "../../src/server/rulebook/fight.ts";
 import { changeHitPoints, rollCheckNow, standingIn } from "../../src/server/rulebook/full.ts";
+import { setGoods } from "../../src/server/rulebook/goods.ts";
 import { bookDice, setSetting, setSheet } from "../../src/server/rulebook/light.ts";
 import { mendersNow } from "../../src/server/rulebook/menders.ts";
 import { feetNow } from "../../src/server/rulebook/react.ts";
@@ -187,13 +188,13 @@ describe("in a fight on a map", () => {
     t.world.addMessage({ storyId, sceneId: t.world.currentScene(storyId)!.id, turnId: null, role: "event", kind: "dice", text: "They stand elsewhere.", data });
   };
   /** Sam has a class, with Sarah at their side; Walter and Callum fight them. Sam goes first. */
-  const begin = async (cls: string, level: number, places: Places, more: { species?: string; born?: object; ground?: string } = {}): Promise<void> => {
+  const begin = async (cls: string, level: number, places: Places, more: { species?: string; born?: object; ground?: string; also?: { cls: string; level: number }[] } = {}): Promise<void> => {
     setSheet(t.world, sam, {
       scores: SCORES,
       proficiency: 3,
       vitals: vitals(9),
       attacks: [fists],
-      character: { cls: `class:${cls}`, level, species: more.species ?? null, background: null, ...(more.born ? { born: more.born } : {}), choices: { method: "own", scores: SCORES, subclass: true } },
+      character: { cls: `class:${cls}`, level, species: more.species ?? null, background: null, ...(more.born ? { born: more.born } : {}), ...(more.also ? { also: more.also.map((a) => ({ cls: `class:${a.cls}`, level: a.level, choices: { method: "own", scores: SCORES, subclass: true } })), order: [...Array<string>(level).fill(`class:${cls}`), ...more.also.flatMap((a) => Array<string>(a.level).fill(`class:${a.cls}`))] } : {}), choices: { method: "own", scores: SCORES, subclass: true } },
     } as never);
     setSheet(t.world, sarah, { ...plain, vitals: vitals(5) } as never);
     setSheet(t.world, walter, { ...plain, vitals: vitals(3) } as never);
@@ -217,6 +218,20 @@ describe("in a fight on a map", () => {
     expect(action("lay-on-hands").beyond).toBeUndefined();
     use("lay-on-hands", { target: sarah, amount: 5 });
     expect(left("lay-on-hands")).toBe(20);
+  });
+
+  it("somebody of two classes reaches by the level in the class a feature is of, and what they carry is offered once", async () => {
+    // Level 18 altogether, and a Paladin of level 6: their aura is the 10 feet of that.
+    await begin("fighter", 12, { sam: { x: 2, y: 8 }, sarah: { x: 5, y: 8 }, walter: { x: 9, y: 8 }, callum: { x: 9, y: 9 } }, { also: [{ cls: "paladin", level: 6 }] });
+    expect(inAura()).toEqual([]);
+    expect(action("lay-on-hands").beyond).toEqual(["Sarah", "Walter Brask", "Callum Reyes"]);
+    put({ sarah: { x: 4, y: 8 } });
+    expect(inAura()).toEqual([sarah]);
+    setGoods(t.world, sam, "a Potion of Healing");
+    expect(usesView(t.world, storyId).find((u) => u.personId === sam)!.actions.filter((a) => a.name === "Potion of Healing")).toHaveLength(1);
+    const potion = usesView(t.world, storyId).find((u) => u.personId === sam)!.actions.find((a) => a.name === "Potion of Healing")!;
+    expect(use(potion.id, { target: sam }).use).toMatchObject({ action: potion.id });
+    expect(() => use(potion.id, { target: sam })).toThrow("They do not carry that, or nobody needs it now.");
   });
 
   it("a Bardic Inspiration carries 60 feet and no farther", async () => {

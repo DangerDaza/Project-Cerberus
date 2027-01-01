@@ -17,6 +17,7 @@ import type { WorldDb } from "../db/worlddb.ts";
 import { countedConditions } from "./light.ts";
 import { linesNow, turnLeftNow } from "./stance.ts";
 import { useEvents, usesNow } from "./used.ts";
+import { levelIn } from "../../shared/rulebook-classes.ts";
 
 /** Anyone not on their own side is an enemy: somebody outside the fight who is attacked all the same counts as one. */
 const enemyOf = (state: FightState, personId: number): ((other: number) => boolean) => {
@@ -38,6 +39,7 @@ export function ragesAtTurnEnd(world: WorldDb, storyId: number, sceneId: number,
   for (const f of state.fighters) {
     const uses = usesNow(world, storyId, f.personId, events);
     if (!uses?.state.on.includes("rage")) continue;
+    const level = levelIn(uses.cls, "barbarian");
     const write = (action: string, text: string, note: string, more: { off?: string; spends?: Spends }): void => {
       const use: UseRoll = { personId: f.personId, who: f.name, action, name: "Rage", spent: [], ...(more.off ? { off: more.off } : {}), notes: [note] };
       const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...(more.spends ? { spends: more.spends } : {}) };
@@ -45,14 +47,14 @@ export function ragesAtTurnEnd(world: WorldDb, storyId: number, sceneId: number,
     };
     // classes/barbarian/barbarian-class-features/level-1-rage: "it ends early if you ... have the Incapacitated condition".
     // From level 15 only the Unconscious condition ends it, "not just the Incapacitated condition".
-    const ends = (key: string): boolean => (uses.cls.level >= PERSISTENT_FROM ? key === "unconscious" : INCAPACITATING.has(key));
+    const ends = (key: string): boolean => (level >= PERSISTENT_FROM ? key === "unconscious" : INCAPACITATING.has(key));
     const stuck = countedConditions(world, storyId, f.personId).find((c) => ends(bookCondition(c.name)?.key ?? ""));
     if (stuck) {
       write(RAGE_END, `${f.name}'s Rage ends.`, RAGE_WORDS.out(stuck.name.trim()), { off: "rage" });
       continue;
     }
-    const now = rageNow(world, storyId, state, f.personId, uses.cls.level, lines);
-    const end = now ? rageAtTurnEnd(now, uses.cls.level, now.bonus) : "stays";
+    const now = rageNow(world, storyId, state, f.personId, level, lines);
+    const end = now ? rageAtTurnEnd(now, level, now.bonus) : "stays";
     if (end === "bonus") write(RAGE_KEEP, `${f.name} keeps their Rage burning.`, RAGE_WORDS.bonus, { spends: { personId: f.personId, costs: ["bonus"] } });
     if (end === "ends") write(RAGE_END, `${f.name}'s Rage ends.`, RAGE_WORDS.ends, { off: "rage" });
   }

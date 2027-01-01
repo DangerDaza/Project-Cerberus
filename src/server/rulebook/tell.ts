@@ -7,7 +7,7 @@
 import { letsPass } from "../../shared/rulebook-mind.ts";
 import { moveFirst, standsIn } from "../../shared/rulebook-area.ts";
 import { attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
-import { classKeyOf, classStateOf, fastHands } from "../../shared/rulebook-classes.ts";
+import { classStateOf, fastHands, levelIn } from "../../shared/rulebook-classes.ts";
 import { clingersOf, clingsTo } from "../../shared/rulebook-clings.ts";
 import { berriesCarried, berriesHeld } from "../../shared/rulebook-berries.ts";
 import { goodsWords, noGoods, thingKey } from "../../shared/rulebook-goods.ts";
@@ -99,9 +99,9 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
   const left = turnsLeft(lines.map((l) => l.roll), sheetKeeps)(state.turn);
   // Running for a Bonus Action is a Rogue's Cunning Action and a Monk's Step of the Wind, from level 2. For everyone else it is the action.
   const theirs = now ? classStateOf(sheetOf(world, now.personId)) : null;
-  const quick = ["rogue", "monk"].includes(classKeyOf(theirs?.cls) ?? "") && (theirs?.level ?? 0) >= 2;
+  const quick = levelIn(theirs, "rogue") >= 2 || levelIn(theirs, "monk") >= 2;
   const leftWords = (name: string): string =>
-    `${name} has ${left.actions > 0 ? "their action" : left.attacks > 0 ? `${left.attacks} more of their attacks, and no other action` : "no action left"}, ${left.bonus ? "their Bonus Action" : "no Bonus Action left"}, and ${feetLeft(left, speed)} feet of moving.${quick ? ` Running or slipping away takes only their Bonus Action${classKeyOf(theirs?.cls) === "rogue" ? ", and so does hiding" : ""}.` : left.bonus && lastingSprint(lasting, state.turn) ? " Running takes only their Bonus Action: slipping away still takes their action." : ""}${fastHands(theirs) ? " So does a Sleight of Hand check, or using an object." : ""}${left.one && left.one.had.length === 0 ? " This turn they can do only one of those three: move, take their action, or take their Bonus Action." : ""}${left.slow && left.actions > 0 && left.bonus ? " This turn they can take their action or their Bonus Action, not both." : ""}${left.actions <= 0 && left.haste ? " One more action is theirs this turn, for running, slipping away or hiding only." : ""}`;
+    `${name} has ${left.actions > 0 ? "their action" : left.attacks > 0 ? `${left.attacks} more of their attacks, and no other action` : "no action left"}, ${left.bonus ? "their Bonus Action" : "no Bonus Action left"}, and ${feetLeft(left, speed)} feet of moving.${quick ? ` Running or slipping away takes only their Bonus Action${levelIn(theirs, "rogue") >= 2 ? ", and so does hiding" : ""}.` : left.bonus && lastingSprint(lasting, state.turn) ? " Running takes only their Bonus Action: slipping away still takes their action." : ""}${fastHands(theirs) ? " So does a Sleight of Hand check, or using an object." : ""}${left.one && left.one.had.length === 0 ? " This turn they can do only one of those three: move, take their action, or take their Bonus Action." : ""}${left.slow && left.actions > 0 && left.bonus ? " This turn they can take their action or their Bonus Action, not both." : ""}${left.actions <= 0 && left.haste ? " One more action is theirs this turn, for running, slipping away or hiding only." : ""}`;
   // A companion moves in the same turn on feet of its own, and what it does besides is told it with a button.
   const led = mine ? ledBy(state, state.turn).filter((f) => standing.find((s) => s.personId === f.personId)?.standing.state === "up") : [];
   const speedOf = (id: number): number => Math.max(0, vitalsNow(world, storyId, id).speed - slowedBy(stance, id));
@@ -354,7 +354,7 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
       // Bonus Action: Dash, Disengage, or Hide." A Rogue who has theirs left hides for it; everyone else, and a Rogue
       // without it, for the action.
       const theirs = classStateOf(sheetIn(world, storyId, deed.who));
-      const quick = classKeyOf(theirs?.cls) === "rogue" && (theirs?.level ?? 0) >= 2 && turnLeftNow(world, storyId, deed.who)?.left.bonus === true;
+      const quick = levelIn(theirs, "rogue") >= 2 && turnLeftNow(world, storyId, deed.who)?.left.bonus === true;
       if (!quick) {
         grab(world, storyId, { personId: deed.who, targetId: deed.who, does: "hide" }, opts);
         return;

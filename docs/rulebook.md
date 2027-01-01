@@ -888,10 +888,8 @@ chosen without them and is one small place in the code:
     for certain (the Proficiency Bonus, Hit Points, Hit Point Dice, spell
     slots, saving throws, the features that are always on) and hands the
     rest back as lines to do by hand, as "Fill the sheet" always has.
-69. One class. Gaining a level in a second class (the book's Multiclassing)
-    is not built. A feat taken in place of an Ability Score Improvement
-    stays unplaced (pick 50), and the Champion is still the one subclass
-    (pick 57).
+69. One class, until R205: a level can now be taken in a second class (the
+    book's Multiclassing), by the rules told there.
 70. A species of a world plays, for the rules, as one of the book's nine
     or as none of them. Traits of its own are words on the sheet's notes
     and the app plays none of them. What a species looks like belongs in
@@ -13647,6 +13645,84 @@ Extended Spell, lasts the fight.
 Code: `src/shared/rulebook-minute.ts` (`heldFor`, `roundsHeld`), `timesUp` in
 `hold.ts`, and `write` in `fight.ts`, whose line carries the casters in `stops`.
 Tests: `tests/unit/rulebook-minute.test.ts`.
+
+## R205. Levels in more than one class
+
+character-creation/multiclassing. Whoever goes up a level says first which class
+the level is taken in: one they have, or a new one. A new one starts at its
+level 1 and asks its own questions.
+
+- "To qualify for a new class, you must have a score of at least 13 in the
+  primary ability of the new class and your current classes." The list shows
+  every class with what it gives; one they do not qualify for says what it
+  lacks and cannot be picked, and the server refuses it too.
+- A new class brings its Hit Point Die, its features, and of its training only
+  what its page lists under "As a Multiclass Character". Never a saving throw,
+  and never equipment.
+- Hit Points of a new class count as a later level does, not as a first one.
+- A level taken stays in its class. Only a character made anew starts over
+  (pick 1360).
+- A character starts with one class. Someone of a higher level with two is made
+  in the first and then goes up (pick 1361).
+- A sheet filled without the steps has to have its choices made first, since the
+  app must know what each class gave (pick 1362).
+- "Your Proficiency Bonus is based on your total character level, not your level in
+  a particular class", and so is the experience the next level takes.
+
+A sheet keeps the class it began with in `character.cls` and `level`, as it
+always did. Further classes stand in `also`, each with its own level, choices and
+subclass, and `order` says which class each level went to. A sheet of one class
+has neither, and is the same file as before to the letter.
+
+Code: `rulebook-multi.ts` (who may, and the levels), `rulebook-whole.ts` (one
+sheet from several classes), `levelUp` in `rulebook-levels.ts`, `LevelUp.tsx`.
+Anything that asks about one class is handed somebody of that class alone
+(`partsOf`, `sheetAs`), and anything that goes by the whole character asks
+`totalLevel`. Tests: `rulebook-multi.test.ts`, `54-multiclass.spec.ts`.
+
+## R206. Features of several classes side by side
+
+- Each class's features go by the level in that class: Sneak Attack by the Rogue
+  levels, Rage by the Barbarian levels. Cantrips, species and feats go by the
+  character's level.
+- Extra Attack from two classes gives no third attack. Thirsting Blade does not
+  add to it either.
+- Of several ways to work out Armor Class without armor, one counts: the best
+  (pick 1363).
+- Channel Divinity from Cleric and from Paladin: the free rules say nothing of
+  two, so each class has its own count, each named for its class (pick 1364).
+- Weapon Mastery from two classes: the kinds add up, each class changes its own
+  after a Long Rest by its own rule (pick 1365).
+- Two subclasses of a world's own that name a count by the same id share it
+  (pick 1366).
+
+`ClassState.parts` holds one state for each class, and one last for what is the
+person's own. `statesOf`, `stateIn` and `levelIn` read it.
+
+## R207. Spells of several classes
+
+- Spell slots: the levels of Bard, Cleric, Druid, Sorcerer and Wizard, and half
+  those of Paladin and Ranger rounded up, read on the book's Multiclass
+  Spellcaster table. A world's own subclass that casts counts a third, rounded
+  down (pick 1367).
+- Pact Magic is kept apart, and either kind of slot casts either kind of spell.
+- What can be prepared goes by each class alone, whatever slots there are: a slot
+  above it casts a lower spell with more force.
+- Each spell on the sheet knows its class (`SheetSpell.of`) and is cast with that
+  class's ability. One two classes give goes by the better of the two (pick
+  1368).
+- What a class changes of its own spells stays with them: Innate Sorcery,
+  Agonizing Blast, Potent Spellcasting. What the book gives for any spell goes
+  for any: Metamagic, Disciple of Life (pick 1369).
+- What is saved is held class by class: a Wizard's spells change after a Long
+  Rest and a Sorcerer's with a new Sorcerer level, on one sheet.
+
+## R208. Rests, and what the narrator is told
+
+- Hit Point Dice are kept by size. In a Short Rest the player picks which to
+  spend. Where the app spends them by itself, the largest goes first (pick 1370).
+- The narrator is told every class with its level and subclass, in one line, and
+  nothing else of it changed: it is asked nothing new.
 
 ## R210. Enemies think about their turns as well, each after its own nature
 

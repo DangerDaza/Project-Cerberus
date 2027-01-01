@@ -114,6 +114,8 @@ export const hitDiceOf = (book: { rest?: readonly { personId: number; hitDice: {
   return mine ? { hitDice: mine.hitDice?.left ?? 0 } : {};
 };
 
+/** The character's own level, of somebody with more than one class. */
+const totalIn = (s: ClassState): number => s.parts?.at(-1)?.level ?? s.level;
 const has = (s: ClassState, pick: string, option: string): boolean => (s.picks?.[pick] ?? []).includes(option);
 const plain = (text: string): string => text.replace(/\u2019/g, "'").trim().toLowerCase();
 
@@ -139,6 +141,7 @@ export const giftsLeft = (uses: { counted: { id: string; left: number }[]; on: {
 
 /** A Goliath's gift that goes with a hit, as a tick beside an attack or a spell attack. Nothing for anyone else, or with none left. */
 export function giftTick(s: ClassState | null, left: number): StrikeTick | null {
+  // A species' gift grows with the character and not with any class of theirs.
   const gift = s?.species === "goliath" && left > 0 ? giftOf(s.born?.gift) : undefined;
   if (!gift || !HIT_GIFTS.includes(gift.id)) return null;
   return { id: GIANT, name: gift.name, says: `${gift.does} Spent only if it does. ${left} left before a Long Rest.`, start: false };
@@ -146,6 +149,11 @@ export function giftTick(s: ClassState | null, left: number): StrikeTick | null 
 
 /** The ticks an attacker is offered, for an attack made hand to hand or from a distance. */
 export function strikeTicks(s: ClassState | null, on: readonly string[], how: "melee" | "ranged", scene: StrikeScene = {}): StrikeTick[] {
+  if (s?.parts) {
+    // Each class's in turn. What goes with a cantrip or a species is offered once, and a cantrip grows by the character's own level.
+    const seen = new Set<string>();
+    return [s.parts.flatMap((p) => strikeTicks(p, on, how, { casterLevel: totalIn(s), ...scene, gifts: 0 })), giftTick(s, scene.gifts ?? 0) ?? []].flat().filter((t) => !seen.has(t.id) && !!seen.add(t.id));
+  }
   const key = classKeyOf(s?.cls);
   if (!s || !key) return [];
   const L = Math.min(20, Math.max(1, Math.trunc(s.level)));
@@ -316,6 +324,22 @@ export function strikeOf(
 ): Strike {
   const out: Strike = { toHit: 0, damage: [], hitWhy: [], damageWhy: [] };
   if (!s) return out;
+  if (s.parts) {
+    const had = new Set<string>();
+    for (const p of s.parts) {
+      const scene = { casterLevel: totalIn(s), ...ctx };
+      const mine = strikeTicks(p, on, ctx.how, scene).map((t) => t.id as string);
+      const one = strikeOf(p, on, ticked.filter((t) => !had.has(tickId(t))), scene);
+      for (const id of mine) had.add(id);
+      out.toHit += one.toHit;
+      out.damage.push(...one.damage);
+      out.hitWhy.push(...one.hitWhy);
+      out.damageWhy.push(...one.damageWhy);
+      const { toHit: _toHit, damage: _damage, hitWhy: _hitWhy, damageWhy: _damageWhy, ...more } = one;
+      Object.assign(out, more);
+    }
+    return out;
+  }
   const offered = strikeTicks(s, on, ctx.how, ctx);
   const want = (id: StrikeId): boolean => offered.some((t) => t.id === id) && ticked.some((t) => tickId(t) === id);
   /** The damage type chosen for a tick that offers some: the one named, or the first. */

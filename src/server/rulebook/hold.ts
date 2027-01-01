@@ -8,7 +8,7 @@
 // someone's Concentration.
 
 import { rollLean } from "./lean.ts";
-import { classKeyOf, classStateOf } from "../../shared/rulebook-classes.ts";
+import { classStateOf, levelIn, stateIn } from "../../shared/rulebook-classes.ts";
 import type { Standing } from "../../shared/rulebook-full.ts";
 import { META_WORDS } from "../../shared/rulebook-metamagic.ts";
 import { planCheck, type RollLean } from "../../shared/rulebook-play.ts";
@@ -166,10 +166,10 @@ export function holdCheck(
   if (taken <= 0) return undefined;
   // classes/ranger/ranger-class-features/level-13-relentless-hunter: "Taking damage can't break your Concentration on Hunter's Mark."
   const theirs = classStateOf(sheetOf(world, person.id));
-  if (theirs && classKeyOf(theirs.cls) === "ranger" && theirs.level >= 13 && spell.replace(/\u2019/g, "'").toLowerCase() === "hunter's mark") return undefined;
+  if (levelIn(theirs, "ranger") >= 13 && spell.replace(/\u2019/g, "'").toLowerCase() === "hunter's mark") return undefined;
   // classes/warlock/eldritch-invocation-options/eldritch-mind: "You have Advantage on Constitution saving throws that
   // you make to maintain Concentration."
-  const mind = theirs !== null && classKeyOf(theirs.cls) === "warlock" && (theirs.picks?.invocations ?? []).includes("eldritch-mind");
+  const mind = (stateIn(theirs, "warlock")?.picks?.invocations ?? []).includes("eldritch-mind");
   const leant = steadied(rollLean(world, storyId, person.id, { kind: "save", ability: "con", holds: true }), extended ? spell : "");
   const breaks = by !== undefined && by !== person.id ? ownPoint(classStateOf(sheetIn(world, storyId, by)), "breaks") : "";
   const against = [...worse, ...(breaks ? [`${breaks}: Disadvantage.`] : [])];

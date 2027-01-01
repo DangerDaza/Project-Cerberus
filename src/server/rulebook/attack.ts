@@ -38,7 +38,7 @@ import type { DiceRoll } from "../../shared/types.ts";
 import type { CreatureSize, RollLean, Sheet } from "../../shared/rulebook-play.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
-import { bookEvents, fateOf, hitDiceSpentIn, requireFull, sceneIds, standingNow } from "./full.ts";
+import { bookEvents, fateOf, hitDiceLeftIn, requireFull, sceneIds, standingNow } from "./full.ts";
 import { endureOf } from "./full.ts";
 import { giftDamage, giftDone, giftIdle, giftReady } from "./gift.ts";
 import { beginRoll, diceSoFar, dieOf, noTape, withMend, writeRoll } from "./dice.ts";
@@ -65,7 +65,7 @@ import { DIVINE_FAVOR, honedOn, spelledAttack } from "../../shared/rulebook-spel
 import { SWAPS, canSwap, masteryOf, modifierWith, riderOpen, type Mastery, type MasteryDone } from "../../shared/rulebook-mastery.ts";
 import type { Stance } from "../../shared/rulebook-tell.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
-import { GIANT, classKeyOf, classStateOf, retaliates, saveTotal, useSaveLine, type UseRoll } from "../../shared/rulebook-classes.ts";
+import { GIANT, classStateOf, levelIn, retaliates, saveTotal, useSaveLine, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { STRIKES, attackCost, attacksWith, barelyWhy, cantripCost, critStep, loadingWhy, missing, lastStriker, reaimed, spellCost, spent as loadSpent, type Spends } from "../../shared/rulebook-turn.ts";
 import { madeWith } from "../../shared/rulebook-on-hit.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, openingNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
@@ -487,7 +487,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const pactSlot = sheet.casting ? slotsLeft(sheet.casting, spellsNow).find((x) => x.pact && x.left > 0)?.level : undefined;
   // Their Hit Point Dice that are left: what Lifedrinker's healing is paid with (docs/rulebook.md R93).
   const hitPointDice = vitalsOf(sheetOf(world, attacker.id)).hitDice;
-  const hitDice = hitPointDice ? Math.max(0, hitPointDice.count - hitDiceSpentIn(world, storyId, attacker.id)) : 0;
+  const dicePool = hitPointDice && hitDiceLeftIn(world, storyId, attacker.id, hitPointDice);
+  const hitDice = dicePool?.left ?? 0;
   const strikeScene = { how, kind: onSheet.damage[0]?.kind ?? "", targetHurt: before.hp < max, attack: onSheet.name, hitDice, ...(pactSlot !== undefined ? { pactSlot } : {}), holding: spellsNow.holding, markKnown: markOf(heldAll, attacker.id) !== undefined, trueStrike: knowsTrue, shillelagh, casterLevel: sheet.casting?.level, fighting: !!turn } as const;
   // Where nobody was asked what goes with it, a blow told in words or struck by the app, what is free goes by itself (docs/rulebook.md R216).
   const usedNow = turn ? hits.used(attacker.id) : [];
@@ -502,7 +503,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     used: usedNow,
     reckless: !!turn && hits.reckless.has(attacker.id),
     strength,
-    raging: classKeyOf(theirs?.cls?.cls) === "barbarian" && (theirs?.state.on ?? []).includes("rage"),
+    raging: levelIn(theirs?.cls, "barbarian") > 0 && (theirs?.state.on ?? []).includes("rage"),
     berserk: offers.some((t) => t.id === "frenzy"),
     known: strengthKnown(sheet, onSheet),
   });
@@ -1043,19 +1044,19 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // hit's own line, as a use of theirs beside the attack, so what it gave back is read from the story like any other healing.
   let drank: UseRoll | undefined;
   let drankSays = "";
-  if (thrown.hit && strike.drink && hitPointDice && counted.includes(LIFEDRINKER) && counted.includes(LIFEDRINKER_HEAL)) {
+  if (thrown.hit && strike.drink && hitPointDice && dicePool && counted.includes(LIFEDRINKER) && counted.includes(LIFEDRINKER_HEAL)) {
     const ownMax = vitalsNow(world, storyId, attacker.id).hpMax;
     const own = standingNow(world, storyId, attacker.id);
     if (own.hp >= ownMax) made.because.push(`Lifedrinker: ${attacker.name} is at their Hit Point maximum, and no Hit Point Die is spent.`);
     else {
       const con = abilityModifier(sheetOf(world, attacker.id).scores.con);
-      const die = dieOf(attacker.id, hitPointDice.die);
+      const die = dieOf(attacker.id, dicePool.die);
       const amount = hitDieHeals(die, con);
       const healed: BookEvent = mending(world, storyId, attacker, amount, ownMax);
       const healedStood: Stood = { before: own, after: applyEvent(own, healed), max: ownMax };
-      const note = `Lifedrinker: a Hit Point Die is spent. 1d${hitPointDice.die}: ${die}${con === 0 ? "" : con > 0 ? ` + ${con}` : ` \u2212 ${Math.abs(con)}`}${amount !== die ? ` = ${amount}` : ""} Hit Points regained. ${hitDice - 1} of ${hitPointDice.count} Hit Point Dice left.`;
+      const note = `Lifedrinker: a Hit Point Die is spent. 1d${dicePool.die}: ${die}${con === 0 ? "" : con > 0 ? ` + ${con}` : ` \u2212 ${Math.abs(con)}`}${amount !== die ? ` = ${amount}` : ""} Hit Points regained. ${hitDice - 1} of ${hitPointDice.count} Hit Point Dice left.`;
       made.because.push(note);
-      drank = { personId: attacker.id, who: attacker.name, action: LIFEDRINKER, name: "Lifedrinker", spent: [], hitDice: 1, dice: [die], sides: hitPointDice.die, plus: con, total: amount, results: [{ book: healed, stood: healedStood }], notes: [note] };
+      drank = { personId: attacker.id, who: attacker.name, action: LIFEDRINKER, name: "Lifedrinker", spent: [], hitDice: 1, dice: [die], sides: dicePool.die, plus: con, total: amount, results: [{ book: healed, stood: healedStood }], notes: [note] };
       drankSays = `${attacker.name} draws strength out of the blow. ${eventLine(healed, healedStood)}`;
     }
   }
@@ -1090,7 +1091,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
         says.push(keptOffWhy(to.name, g.what, kept));
         continue;
       }
-      gives.push(givenBy(purse.cls, attacker.id, x.name, g, to, 0, x.dice, x.x.save));
+      gives.push(givenBy(x.from ?? purse.cls, attacker.id, x.name, g, to, 0, x.dice, x.x.save));
     }
     done.push({ id: x.id, name: x.name, says: says.join(" "), ...(save ? { save } : {}) });
   }

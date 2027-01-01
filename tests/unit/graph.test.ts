@@ -2,7 +2,7 @@
 // .github/workflows/graph.yml, because that is where Cerberus is played.
 
 import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -64,6 +64,55 @@ describe("the graph a world is kept in", () => {
       }
     }
   }, 90_000);
+
+  /** A world of five saved people as it lies there while it is being played: the file, and beside it what was saved last. */
+  function inPlay(): { file: string; beside: Buffer; ends: number[] } {
+    const g = at("played.graph");
+    const ends: number[] = [];
+    for (let n = 1; n <= 5; n++) {
+      g.transaction(() => {
+        const id = g.create("Person", { name: `Person ${n}`, notes: "x".repeat(4000) });
+        g.link("KNOWS", id, g.create("Fact", { text: `Fact ${n}` }));
+      });
+      ends.push(readFileSync(join(dir, "played.graph.wal")).length);
+    }
+    const file = join(dir, "copy.graph");
+    copyFileSync(join(dir, "played.graph"), file);
+    return { file, beside: readFileSync(join(dir, "played.graph.wal")), ends };
+  }
+
+  it("opens with every finished save when it was ended in the middle of one, wherever that was", () => {
+    const { file, beside, ends } = inPlay();
+    const whole = readFileSync(file);
+    const from = ends[2]!;
+    // From just after the third save to the very end, which is two saves more.
+    const cuts = [...Array.from({ length: 30 }, (_, i) => from + Math.floor(((beside.length - from) * i) / 30)), from + 1, ends[3]! - 1, ends[3]!, beside.length - 1, beside.length];
+    for (const cut of cuts) {
+      writeFileSync(file, whole);
+      writeFileSync(`${file}.wal`, beside.subarray(0, cut));
+      const g = openWorldGraph(file);
+      try {
+        const finished = ends.filter((end) => end <= cut).length;
+        expect(g.things<{ name: string }>("Person").map((p) => p.name), `cut at ${cut}`).toEqual(Array.from({ length: finished }, (_, i) => `Person ${i + 1}`));
+        expect(g.things("Fact")).toHaveLength(finished);
+        // And it can be played on.
+        g.create("Person", { name: "Someone new" });
+      } finally {
+        g.close();
+      }
+    }
+  });
+
+  it("refuses damage with finished saves after it, and leaves the files as they were", () => {
+    const { file, beside, ends } = inPlay();
+    const whole = readFileSync(file);
+    const harmed = Buffer.from(beside);
+    harmed[ends[1]! + 2000]! ^= 0xff;
+    writeFileSync(`${file}.wal`, harmed);
+    expect(() => openWorldGraph(file)).toThrow(/damaged/);
+    expect(readFileSync(file).equals(whole)).toBe(true);
+    expect(readFileSync(`${file}.wal`).equals(harmed)).toBe(true);
+  });
 
   it("takes back the whole of a change that went wrong", () => {
     const g = at("undone.graph");

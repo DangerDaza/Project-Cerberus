@@ -12,6 +12,7 @@ import type { Character } from "./rulebook-levels.ts";
 import { BOON_LEVEL, LESSONS_MOST } from "./rulebook-classkeys.ts";
 import { featEntry, isOrigin, takenFeats } from "./rulebook-featlist.ts";
 import { OWN_FEAT, isOwnFeat, ownFeatFeatures, type OwnFeat, type OwnFeatId } from "./rulebook-own-feat.ts";
+import { isMulti, partsOf, totalLevel } from "./rulebook-multi.ts";
 import { LESSONS, lessonsId } from "./rulebook-picks.ts";
 import { WEAPONS } from "./rulebook-mastery.ts";
 import { SKILLS } from "./rulebook-play.ts";
@@ -36,7 +37,7 @@ export type Feats = Partial<Record<FeatFrom, Born>>;
 
 export { LESSONS };
 
-type Of = Pick<Character, "background" | "choices" | "feats" | "born" | "ground" | "level" | "ownFeats">;
+type Of = Pick<Character, "background" | "choices" | "feats" | "born" | "ground" | "level" | "ownFeats"> & { cls: string; also?: Character["also"]; total?: number };
 
 /** What one of the world's own feats has someone choose, by its id. */
 const choiceOf = (id: string | undefined, own: readonly OwnFeat[] | undefined): FeatChoiceOf | undefined => {
@@ -104,11 +105,15 @@ const asksOf = (c: Of, from: FeatFrom): boolean => levelFeatures(c, from)?.featu
 /** Whether the damage types of the feat from this place are chosen anew as they like, and not for good. */
 export const typesAnew = (c: Of, from: FeatFrom): boolean => levelFeatures(c, from)?.features.some((f) => f.gives?.types?.anew) ?? false;
 const proficiencyAt = (level: number): number => 2 + Math.floor((level - 1) / 4);
-const learnsOf = (c: Of, l: NonNullable<SubGift["learns"]>): number => (typeof l.count === "number" ? l.count : numOf(l.count, { level: c.level, proficiency: proficiencyAt(c.level), scores: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 } }));
+const learnsOf = (c: Of, l: NonNullable<SubGift["learns"]>): number => (typeof l.count === "number" ? l.count : numOf(l.count, { level: totalLevel(c), proficiency: proficiencyAt(totalLevel(c)), scores: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 } }));
 
 /** What the world's own feats taken with levels give that goes by an answer: Expertise, spells and masteries. Each no more than the feat lets them have. */
 export function levelGifts(c: Of): { expert: string[]; deepen: string[]; weapons: string[]; spells: { name: string; free: number; ability: Ability }[] } {
   const out: ReturnType<typeof levelGifts> = { expert: [], deepen: [], weapons: [], spells: [] };
+  if (isMulti(c)) {
+    for (const g of partsOf(c).map(levelGifts)) for (const k of ["expert", "deepen", "weapons", "spells"] as const) out[k].push(...(g[k] as never[]));
+    return out;
+  }
   for (const { level } of takenFeats(c)) {
     const from = featAtLevel(level);
     const mine = levelFeatures(c, from);
@@ -152,11 +157,11 @@ export function featTitle(c: Of, from: FeatFrom, background: string | undefined)
 }
 
 /** Every feat of theirs the app plays from `feats`. */
-export const featsPlayed = (c: Of): Born[] => FEATS_FROM.map((from) => featFrom(c, from)).filter((b): b is Born => b !== undefined);
+export const featsPlayed = (c: Of): Born[] => partsOf(c).flatMap((p) => FEATS_FROM.map((from) => featFrom(p, from)).filter((b): b is Born => b !== undefined));
 
-/** The feats and the spell lists that are taken already by the other places: a second Alert is no feat, and Magic Initiate asks for another list each time. */
-export function takenBeside(c: Of, kin: string | undefined, from: FeatFrom | "species"): { feats: string[]; lists: SpellListName[] } {
-  const others: Born[] = FEATS_FROM.filter((f) => f !== from).flatMap((f) => featFrom(c, f) ?? []);
+/** The feats and the spell lists that are taken already by the other places, those of their other classes (`beside`) among them: a second Alert is no feat, and Magic Initiate asks for another list each time. */
+export function takenBeside(c: Of, kin: string | undefined, from: FeatFrom | "species", beside: readonly Of[] = []): { feats: string[]; lists: SpellListName[] } {
+  const others: Born[] = [...FEATS_FROM.filter((f) => f !== from).flatMap((f) => featFrom(c, f) ?? []), ...beside.flatMap(featsPlayed)];
   if (from !== "species" && kin === "human" && c.born) others.push(c.born);
   // Alert and Savage Attacker ask nothing, and are taken all the same.
   const book = bookFeat(c)?.book;
@@ -164,7 +169,7 @@ export function takenBeside(c: Of, kin: string | undefined, from: FeatFrom | "sp
   // "Each time you do so, choose a different Origin feat": so not one that another of the Lessons gave, whichever it is.
   const lessons = from !== "species" && lessonsOf(from) > 0 ? LESSONS_FROM.filter((f) => f !== from).flatMap((f) => featFrom(c, f)?.feat ?? []) : [];
   // One of the world's own is taken once, unless it says otherwise.
-  const theirs = [...others.map((b) => b.feat), ...takenFeats(c).map((t) => t.taken.id)].filter((id): id is OwnFeatId => isOwnFeat(id) && featEntry(id, c.ownFeats)?.again !== true && (from === "species" || id !== featFrom(c, from)?.feat));
+  const theirs = [...others.map((b) => b.feat), ...[c, ...beside].flatMap((x) => takenFeats(x).map((t) => t.taken.id))].filter((id): id is OwnFeatId => isOwnFeat(id) && featEntry(id, c.ownFeats)?.again !== true && (from === "species" || id !== featFrom(c, from)?.feat));
   return {
     feats: [...(own ? [own] : []), ...theirs, ...lessons, ...others.flatMap((b) => (b.feat === "alert" || b.feat === "savage-attacker" ? [b.feat] : []))],
     lists: others.flatMap((b) => (b.feat === "magic-initiate" && b.list ? [b.list] : [])),
@@ -181,7 +186,7 @@ export const featsAsking = (c: Of, full: boolean): FeatFrom[] => FEATS_FROM.filt
   });
 
 /** What is asked about the feat from this place. */
-export function askedOf(c: Of, kin: string | undefined, from: FeatFrom, book: Omit<BornBook, "background" | "taken">): BornAsk[] {
+export function askedOf(c: Of, kin: string | undefined, from: FeatFrom, book: Omit<BornBook, "background" | "taken">, beside: readonly Of[] = []): BornAsk[] {
   const born = featFrom(c, from);
   if (!born) return [];
   let own = from === "background" ? ownFeatChoice(c) : undefined;
@@ -202,7 +207,7 @@ export function askedOf(c: Of, kin: string | undefined, from: FeatFrom, book: Om
     if (g?.masters) asks.push({ id: "weapons", label: `${f.name}: ${g.masters === 1 ? "a kind of weapon" : `${g.masters} kinds of weapon`}`, hint: "One they are proficient with. It can be changed after a Long Rest.", count: g.masters, options: WEAPONS.map((w) => ({ id: w.name, name: w.name, does: w.mastery })) });
   }
   if (own || asks.length > 0) return asks;
-  return featAsks(born, { ...book, own: ownOrigins(c.ownFeats), taken: takenBeside(c, kin, from) }).filter((a) => lessonsOf(from) > 0 || (a.id !== "feat" && (a.id !== "list" || levelOfFeat(from) > 0)));
+  return featAsks(born, { ...book, own: ownOrigins(c.ownFeats), taken: takenBeside(c, kin, from, beside) }).filter((a) => lessonsOf(from) > 0 || (a.id !== "feat" && (a.id !== "list" || levelOfFeat(from) > 0)));
 }
 
 /**
@@ -213,6 +218,6 @@ export function featsBeside(c: Of & { species?: string | null; kin?: string }): 
   const kin = c.kin ?? (c.species?.startsWith("species:") ? c.species.slice("species:".length) : undefined);
   const book = bookFeat(c)?.book;
   const human = kin === "human" ? c.born?.feat : undefined;
-  const lessons = LESSONS_FROM.flatMap((from) => featFrom(c, from)?.feat ?? []);
+  const lessons = partsOf(c).flatMap((p) => LESSONS_FROM.flatMap((from) => featFrom(p, from)?.feat ?? []));
   return [...new Set([...(book ? [book] : []), ...(human ? [human] : []), ...lessons])];
 }

@@ -3,7 +3,7 @@
 // the three places that ask: the conditions that count for a roll (countedConditions in light.ts), the cards the
 // narrator is told, and a card that is about to be given.
 
-import { classStateOf } from "../../shared/rulebook-classes.ts";
+import { classStateOf, levelIn } from "../../shared/rulebook-classes.ts";
 import { heldProof } from "../../shared/rulebook-held.ts";
 import { bookCondition, incapacitated } from "../../shared/rulebook-play.ts";
 import type { Leaves } from "../../shared/rulebook-leaves.ts";
@@ -47,7 +47,7 @@ export function proofNow(world: WorldDb, storyId: number, personId: number, raw:
   if (!cls) return out;
   // Asked only of those it can matter to: each reads the story's lines.
   const on = ragesMindless(cls) ? (usesNow(world, storyId, personId)?.state.on ?? []) : [];
-  const helpless = /paladin$/i.test(cls.cls.trim()) && (incapacitated(raw) || standingIn(world, storyId, personId).standing.state !== "up");
+  const helpless = levelIn(cls, "paladin") > 0 && (incapacitated(raw) || standingIn(world, storyId, personId).standing.state !== "up");
   return [...out, ...classProof(cls, on, helpless)];
 }
 
