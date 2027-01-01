@@ -39,7 +39,7 @@ const WORLD_IN_STORY = WORLD_SECTIONS.filter((s): s is Exclude<WorldSection, "st
 type WorldInStory = (typeof WORLD_IN_STORY)[number];
 
 /** Everything a story has besides its words. "reply", "time" and "log" are the three leaves of the prompt inspector. */
-export const STORY_SECTIONS = ["who", "now", "hour", "reply", "time", "log", "memory", "quests", "heard", "changes", "word", "mystery", "find", "extensions", "fight", ...WORLD_IN_STORY] as const;
+export const STORY_SECTIONS = ["who", "now", "hour", "reply", "time", "log", "memory", "quests", "heard", "changes", "word", "mystery", "find", "extensions", "fight", "dungeon", ...WORLD_IN_STORY] as const;
 export type StorySection = (typeof STORY_SECTIONS)[number];
 
 /** The page of the world a story's page is, or null when it is the story's own. */

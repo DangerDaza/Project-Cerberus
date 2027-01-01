@@ -21,6 +21,7 @@ export const LOG_JOBS: Record<LogJob, string> = {
   pictures: "Words for a picture",
   opponents: "Filling in opponents",
   rolls: "Filling in a roll",
+  dungeons: "What the party says in a dungeon",
   stock: "Someone's own ways",
   days: "Days of their own",
   seeds: "Filling in a world",

@@ -7663,6 +7663,38 @@ be shown, and a caller that says nothing is not logged. The keeper, a Knife's
 hand and the grapevine are never logged, because that they ran is already a
 hint. A request with something sealed in it is kept as the screen may see it.
 
+## Dungeons you walk through
+
+The owner's idea of 2026-12-26, started on 2027-01-01 on their word: an
+old-school map seen from above, a party that follows, bubbles over their heads
+you can answer, fights by the rules on the same map, and the story for what
+little figures can't show. This is the first piece, walking and talking. The
+art is made with PixelLab, as the owner asked. How it works is mine.
+
+**Du1. The story is the one record of a dungeon.** 2027-01-01. What matters
+(going in, a room found, a door, a thing looked at, a line said, coming out) is
+a line of the story, and how the dungeon stands is read from those lines. So
+*Undo* and *Put it back* work down there as everywhere, and a backup needs
+nothing new. Where the party stands is kept beside the story, because a step
+is not worth a line.
+
+**Du2. Walking asks no AI.** 2027-01-01. One request as the party goes in
+writes the short things they may say, each for a kind of moment, and the app
+picks from them. That AI is told nothing of what is down there, and nothing
+sealed. If it fails, the party is quiet. Answering somebody goes to the
+narrator as ever, who is told where everybody stands and what is not known
+yet, and moves nobody. On the map the answer is 30 to 90 words, from one or
+two of them. *Into the story* gives the usual length, and that is how a moment
+is told in full.
+
+**Du3. Only in worlds played the Full way.** 2027-01-01. The fights to come
+go by the same rules. At most three come along. The map is in full colour,
+unlike the rest of the app.
+
+**Du4. What is not there yet.** 2027-01-01. Fights on the map, traps, what is
+found going into *Belongings*, dungeons the app makes, and a map editor. There
+is one dungeon, made by hand.
+
 ## The test scenes
 
 **Ts1. Five scenes, played again after each change.** 2027-01-01. The five are
