@@ -7,6 +7,7 @@
 // fight has to come back while the fight is still warm. Neither is told
 // anything the player has not been shown.
 
+import { logAs } from "../promptlog.ts";
 import { TALK_MOST, type FightTalk } from "../../shared/rulebook-fight.ts";
 import { takesHold } from "./proof.ts";
 import type { Prompt } from "../ai/types.ts";
@@ -41,7 +42,7 @@ export async function ask(app: AppDb, world: WorldDb, storyId: number, prompt: P
   const used = useOf({ world, storyId, as: "fights" });
   try {
     const result = await makeConnector(row).stream(
-      { prompt, model, effort: effort === "default" ? "default" : "low", maxTokens, signal: AbortSignal.timeout(ms), options: aiOptions(by ? "noteTaker" : "narrator") },
+      { prompt, model, effort: effort === "default" ? "default" : "low", maxTokens, signal: AbortSignal.timeout(ms), options: aiOptions(by ? "noteTaker" : "narrator"), ...logAs(world, storyId, "fights") },
       () => {},
     );
     const cost = estimateCostUsd(result.model || model, result.usage);
