@@ -4,12 +4,13 @@
 
 import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { readableOn } from "../../shared/personcolour.ts";
+import { personFileName, pngWithCard } from "../../shared/personfile.ts";
 import type { Arc, Cover } from "../../shared/rules.ts";
 import type { Person, PersonInput } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { PersonWays } from "../fresh/PersonWays.tsx";
 import { PortraitMaker } from "../pictures/PortraitMaker.tsx";
-import { Face, shrinkPicture } from "../pictures.tsx";
+import { asPng, Face, shrinkPicture } from "../pictures.tsx";
 import { CoversEditor } from "../play/Covers.tsx";
 import { PhasesEditor } from "../play/Phases.tsx";
 import { Button, Field, Modal, Notice } from "../ui.tsx";
@@ -17,15 +18,17 @@ import { PersonVoiceField } from "../voice/VoicePicker.tsx";
 import { useVoices } from "../voice/store.ts";
 import { href } from "../App.tsx";
 import { ColourPick, personColour, usePeopleColour } from "./ColourPick.tsx";
+import { Between } from "./Between.tsx";
 import { PersonBooks } from "./PersonBooks.tsx";
 
-type Tab = "identity" | "appearance" | "dialogue" | "description" | "secrets" | "attributes" | "voice";
+type Tab = "identity" | "appearance" | "dialogue" | "description" | "between" | "secrets" | "attributes" | "voice";
 
 const TABS: [Tab, string][] = [
   ["identity", "Identity"],
   ["appearance", "Appearance"],
   ["dialogue", "Dialogue"],
   ["description", "Description"],
+  ["between", "Relationships"],
   ["secrets", "Secrets"],
   ["attributes", "Attributes"],
   ["voice", "Voice"],
@@ -164,7 +167,7 @@ export function PersonForm({
   const noVoices = voices !== null && voices.services.length === 0;
   // Which tab is open. Every tab stays on the page, so nothing typed on one is lost by looking at another.
   const [tab, setTab] = useState<Tab>(startAt);
-  const tabs = TABS.filter(([id]) => (id !== "secrets" || (existing && existing.role === "cast")) && (id !== "attributes" || attributes !== undefined));
+  const tabs = TABS.filter(([id]) => ((id !== "secrets" && id !== "between") || (existing && existing.role === "cast")) && (id !== "attributes" || attributes !== undefined));
   const ids = useId();
   const tabRow = useRef<HTMLDivElement>(null);
   const panel = (id: Tab, ...children: ReactNode[]): ReactNode => (
@@ -205,6 +208,23 @@ export function PersonForm({
     }
   }
 
+  /** Hands them to the browser as a file, as they were last saved. */
+  async function saveFile(person: Person): Promise<void> {
+    setError(null);
+    try {
+      const { card, picture: pictured } = await api.personFile(worldId, person.id);
+      const bytes = pictured ? pngWithCard(await asPng(api.pictureUrl(worldId, person)), card) : new TextEncoder().encode(JSON.stringify(card, null, 2));
+      const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: pictured ? "image/png" : "application/json" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = personFileName(person.name, pictured);
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (err) {
+      setError(messageOf(err));
+    }
+  }
+
   const stagePicture = picture === null ? undefined : picture === "none" ? null : picture.shown;
 
   return (
@@ -217,6 +237,11 @@ export function PersonForm({
           <Button look="primary" type="submit" form="person-form" disabled={saving || !p.name.trim()}>
             {saving ? "Saving…" : "Save"}
           </Button>
+          {existing && (
+            <Button onClick={() => void saveFile(existing)} title="A character card with everything on these pages as last saved, secrets too. Your own notes, their rule book sheet and what your stories did to them stay out.">
+              Export as a file
+            </Button>
+          )}
           {existing && onDelete && <Button onClick={onDelete}>Delete this person</Button>}
         </>
       }
@@ -361,6 +386,7 @@ export function PersonForm({
                 </div>
               </div>,
             )}
+          {existing && existing.role === "cast" && panel("between", <Between worldId={worldId} personId={existing.id} name={existing.name} />)}
           {attributes !== undefined && panel("attributes", attributes)}
           {panel(
             "voice",

@@ -12,6 +12,7 @@ import { changeHitPoints, standingNow } from "../../src/server/rulebook/full.ts"
 import { setSetting } from "../../src/server/rulebook/light.ts";
 import { BARGAIN_REST, BARGAIN_RULES_LABEL, readBargain, setBargains, whoPays, type BargainAsk } from "../../src/server/rules/bargain.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
+import { recordExposed } from "../../src/server/rules/heads.ts";
 
 const PASSAGE = "The cards turned over. Sam had lost the whole purse, and the table laughed.";
 const ask: BargainAsk = {
@@ -75,7 +76,7 @@ describe("a bargain in a story", () => {
     standinHeard.length = 0;
     t.play.notes.headsAsleep = false;
     t.play.notes.headDice = () => 0;
-    t.app.setTuning({ on: true, evilAt: 60, chaosChance: 0 });
+    t.app.setTuning({ on: true, evilWait: 20, evilDice: 0, chaosWait: 20 });
   });
   afterEach(() => t.cleanup());
 
@@ -120,6 +121,23 @@ describe("a bargain in a story", () => {
     expect(now(storyId).marks.map((m) => m.head)).toEqual(["evil", "evil"]);
     await say(storyId, "I rest.");
     expect(told()).not.toContain("<happens>");
+  });
+
+  it("waits a reply when a secret that came out has its own thing to do", async () => {
+    const storyId = await startStory(t, ["Walter Brask"]);
+    await say(storyId, LOST);
+    t.play.answerBargain(t.world, storyId, now(storyId).bargain.offer!.id, 0);
+    const turn = t.world.listTurns(storyId).at(-1)!;
+    const exposed = { coverId: 1, personId: personId(t.world, "Walter Brask"), name: "Walter Brask", matter: "the ledger", truth: "He burned it.", lines: ["Walter locks the gate."] };
+    recordExposed(t.world, { storyId, turnId: turn.id, runId: null, sceneId: turn.scene_id, exposed, line: 0 });
+    await say(storyId, "I get up.");
+    expect(told()).toContain("Walter locks the gate.");
+    expect(told()).not.toContain("All that was lost is back as it was.");
+    await say(storyId, "I look round.");
+    expect(told()).toContain("All that was lost is back as it was.");
+    await say(storyId, "I walk on.");
+    await say(storyId, "I sit.");
+    expect(now(storyId).bargain.taken!.paid).toBe(true);
   });
 
   it("tells it again when the story left it out, and lets it go in the end", async () => {

@@ -272,7 +272,7 @@ export function wayBetween(bonds: readonly Held[], from: number, to: number): He
 }
 
 /** How those who are here hang together, what they have on them, and who among them has a death to answer. Empty when there is nothing. */
-export function linkLines(world: WorldDb, storyId: number, presentIds: readonly number[]): string {
+export function linkLines(world: WorldDb, storyId: number, presentIds: readonly number[], opts: { /** Kinds of entry that say how far one trusts another by now, in place of a tie that says so. */ trustIn?: string } = {}): string {
   const story = world.getStory(storyId);
   if (!story) return "";
   syncPacks(world);
@@ -285,6 +285,7 @@ export function linkLines(world: WorldDb, storyId: number, presentIds: readonly 
   const tell = (b: Held): void => {
     if (told.has(b.key)) return;
     told.add(b.key);
+    if (opts.trustIn && b.type === "TIE" && (b.kind === "trusts" || b.kind === "distrusts") && world.rules.open.list(opts.trustIn, { personId: b.from.id, refId: b.to.id }).length > 0) return;
     lines.push(`- ${sentenceOf(b)}.`);
   };
   const ranked = [...bonds].filter((b) => b.type !== "HOLDS").sort((a, b) => (RANK[a.kind] ?? 18) - (RANK[b.kind] ?? 18));

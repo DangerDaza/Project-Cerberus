@@ -22,7 +22,7 @@ const bench = openBench("bargain-test", { standIn, heads: true });
 const { app, play, worlds, dataDir } = bench;
 const MOST = 4;
 const spent = (): number => app.getSetting<number>("cost.total", 0);
-app.setTuning({ on: true, evilAt: 60, chaosChance: 0 });
+app.setTuning({ on: true, evilWait: 20, evilDice: 0, chaosWait: 20 });
 
 const others: BargainAsk["others"] = [
   { id: 1, name: "Sister Maud", tie: "Sister Maud is a friend of Hale (patches them up after every fight)", about: "A healer with steady hands and no patience." },

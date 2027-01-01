@@ -4,25 +4,30 @@
 // other two change what happens. An AI left to think of a twist thinks of the
 // same few twists every time, so neither head is ever asked to invent one.
 //
-// Five rules:
+// Six rules:
 //
-//   1. Quiet is the default. Evil has to save up points while the story is
-//      calm, Chaos has to win a small roll and then sits out two scenes, and
-//      both leave the story alone for a while after either has looked.
-//   2. A head works only from what is already true: Knives written on
-//      people, debts and promises the story itself left broken, chance cards
-//      written for the world, notes in memory. The app draws up to five by
-//      dice and the head says how each could come into the story now. With
-//      nothing to hand it, it is not asked.
-//   3. Code decides, not an AI. Points, rolls, which idea repeats what the
-//      story has just had, whether an idea really rests on its piece, and
-//      which one is picked: all of that happens here. The pick may be nothing.
-//   4. The narrator is told one thing, with the next reply, and never sees
+//   1. Code decides when, from two scores the reader of a reply gives without
+//      being told what they are for. Chaos counts replies while the story is
+//      calm. Evil counts them while things go well for the player's character,
+//      and its dice may make it act at any time. Each rests after it has done
+//      something, and when both are due Evil goes.
+//   2. A head works from what is already true: Knives written on people,
+//      debts and promises the story itself left broken, chance cards written
+//      for the world, notes in memory. The app draws up to five by dice and
+//      the head says how each could come into the story now. Only with
+//      nothing at all to hand it is it asked to make something up.
+//   3. Code decides what. Which idea repeats what the story has just had,
+//      whether an idea really rests on its piece, whether it happens or only
+//      winds up to happen, and which one is picked: all of that is here.
+//   4. What someone does when their secret comes out was written with the
+//      secret (exposed.ts). It goes ahead of both heads, and no dice are
+//      thrown for it.
+//   5. The narrator is told one thing, with the next reply, and never sees
 //      the ideas that lost. The reader of that reply then says whether it was
 //      shown. What was never shown was never used.
-//   5. Everything follows the story as it stands. Points are counted from the
-//      replies that are there, so Undo takes them back, and another version
-//      of a reply is looked at afresh.
+//   6. Everything follows the story as it stands. Replies are counted from the
+//      ones that are there, so Undo takes them back, and another version of a
+//      reply is looked at afresh.
 //
 // Nothing here is sealed. What the heads work from is written by whoever owns
 // the world, or was shown in the story.
@@ -36,9 +41,11 @@ import {
   MAX_CHANCE_CARDS,
   MAX_MATERIAL_TEXT,
   type Beat,
+  type GoingMark,
   type Blade,
   type ChanceCard,
   type EarnedKnife,
+  type HeadCount,
   type HeadEvent,
   type HeadEventState,
   type HeadIdea,
@@ -56,14 +63,19 @@ import type { Entry, Ledger } from "../db/rulesdb.ts";
 import type { TurnRow, WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { words } from "../memory/words.ts";
+import type { Exposed } from "./exposed.ts";
 import { listQuests } from "./quests.ts";
+import { windup } from "./windup.ts";
 
 const TENSION = "tension";
 const TENSION_FIX = "tension_fix";
+const GOING = "going";
+const GOING_FIX = "going_fix";
+const REDONE = "head_redone";
 const BLADE = "blade";
 const CHANCE = "chance";
 const EARNED = "earned";
-const ROLL = "chaos_roll";
+const ROLL = "evil_roll";
 const EVENT = "head_event";
 const GIVEN = "head_given";
 const RESULT = "head_result";
@@ -109,6 +121,12 @@ interface EventBody {
   chosen: number | null;
   /** What the chosen idea used up. */
   keys: string[];
+  /** It had nothing to work from and made something up. */
+  made?: boolean;
+  /** Something that follows from a secret that came out, and waits for no scene. */
+  exposed?: boolean;
+  /** For that: who does it. */
+  by?: string;
 }
 
 interface ResultBody {
@@ -184,26 +202,27 @@ export function recordTension(ledger: Ledger, t: { storyId: number; turnId: numb
   ledger.add({ kind: TENSION, storyId: t.storyId, turnId: t.turnId, runId: t.runId, body: { score: t.score, beat: t.beat, quote: t.quote } satisfies TensionBody });
 }
 
+/** Write down how well a reply left things for the player's character. */
+export function recordGoing(ledger: Ledger, g: { storyId: number; turnId: number; runId: number; score: number }): void {
+  ledger.add({ kind: GOING, storyId: g.storyId, turnId: g.turnId, runId: g.runId, body: { score: g.score } });
+}
+
+/** The two scores a reply gets. */
+export type ScoreOf = "tension" | "going";
+
 /**
  * Set a reply's score by hand, or with null give it back to its reader. A
  * score set by hand belongs to the turn and not to one reading of it, so it
  * stays when the notes are taken again.
  */
-export function fixTension(world: WorldDb, storyId: number, turnId: number, score: number | null): void {
+export function fixScore(world: WorldDb, storyId: number, turnId: number, of: ScoreOf, score: number | null): void {
   const turn = world.getTurn(turnId);
   if (!turn || turn.story_id !== storyId || turn.undone_at !== null) throw new UserError("That reply is no longer part of the story.");
   if (score !== null && (!Number.isInteger(score) || score < 1 || score > 10)) throw new UserError("A score is a whole number from 1 to 10.");
   const ledger = world.rules.open;
-  for (const old of ledger.list(TENSION_FIX, { storyId, turnId })) ledger.remove(old.id);
-  if (score !== null) ledger.add({ kind: TENSION_FIX, storyId, turnId, body: { score } });
-}
-
-/** What a calm stretch is worth to Evil: the calmer, the more. A tense one is worth nothing, and costs nothing. */
-export function gainFor(average: number): number {
-  if (average <= 2) return 3;
-  if (average <= 3) return 2;
-  if (average < 5) return 1;
-  return 0;
+  const kind = of === "going" ? GOING_FIX : TENSION_FIX;
+  for (const old of ledger.list(kind, { storyId, turnId })) ledger.remove(old.id);
+  if (score !== null) ledger.add({ kind, storyId, turnId, body: { score } });
 }
 
 // ---- the course of a story, as the heads count it ---------------------------------
@@ -213,28 +232,55 @@ interface EventState {
   state: HeadEventState;
   /** Where its reply stands in the story, counted from 0. */
   at: number;
+  /** The newest reply it was given to, or `at`. Nothing is counted while it is still on its way. */
+  until: number;
   quote: string;
   verdict: HeadVerdict | "";
   /** Whether it used anything up: points, a cooldown, its material. */
   counts: boolean;
 }
 
+/** How a head's countdown stands. */
+interface Count {
+  /** How many replies in a row the score has been where the head counts from, the one that began it included. */
+  run: number;
+  /** Replies the head still leaves alone. */
+  resting: number;
+  /** Whether the newest reply is one of those it leaves alone. */
+  quiet: boolean;
+}
+
 interface Course {
   turns: TurnRow[];
   marks: TensionMark[];
-  average: number | null;
+  going: GoingMark[];
   events: EventState[];
-  points: number;
-  gained: number;
-  /** Replies from here on that both heads leave alone. */
-  resting: number;
-  /** Scenes Chaos still sits out. */
-  coolScenes: number;
+  counts: Record<HeadName, Count>;
   lastRoll: RollBody | null;
 }
 
+const restFor = (head: HeadName, tuning: HeadsTuning): number => (head === "evil" ? tuning.evilRest : tuning.chaosRest);
+
+/** How long one thing keeps its own head quiet. A look that came to nothing keeps it quiet for no time. */
 function restOf(e: EventState, tuning: HeadsTuning): number {
-  return e.verdict === "too_much" ? tuning.rest * 2 : tuning.rest;
+  return e.counts ? restFor(e.entry.body.head, tuning) * (e.verdict === "too_much" ? 2 : 1) : 0;
+}
+
+/**
+ * Count the replies in a row that stayed where a head counts from. Anything
+ * either head did starts both counts over, so that two things never land on
+ * each other's heels, and a head that rests does not count at all. A reply
+ * with no score changes nothing.
+ */
+function countOf(head: HeadName, scores: (number | null)[], events: EventState[], tuning: HeadsTuning): Count {
+  const quietUntil = Math.max(-1, ...events.filter((e) => e.entry.body.head === head).map((e) => e.at + restOf(e, tuning)));
+  const begin = Math.max(quietUntil, ...events.map((e) => e.until)) + 1;
+  let run = 0;
+  for (const score of scores.slice(begin)) {
+    if (score === null) continue;
+    run = (head === "evil" ? score >= tuning.evilFrom : score <= tuning.chaosFrom) ? run + 1 : 0;
+  }
+  return { run, resting: Math.max(0, quietUntil - (scores.length - 1)), quiet: quietUntil >= scores.length - 1 };
 }
 
 function courseOf(world: WorldDb, storyId: number, tuning: HeadsTuning): Course {
@@ -254,6 +300,15 @@ function courseOf(world: WorldDb, storyId: number, tuning: HeadsTuning): Course 
     return { turnId: t.id, replyNo: i + 1, score: fixed.get(t.id) ?? r?.score ?? null, byHand, read: r?.score ?? null, quote: r?.quote ?? "", beat: r?.beat ?? "" };
   });
 
+  const ledgerScores = (kind: string): Map<number, number> => {
+    const out = new Map<number, number>();
+    for (const e of ledger.list<{ score: number }>(kind, { storyId })) if (e.turnId !== null) out.set(e.turnId, e.body.score);
+    return out;
+  };
+  const went = ledgerScores(GOING);
+  const wentByHand = ledgerScores(GOING_FIX);
+  const going: GoingMark[] = turns.map((t, i) => ({ turnId: t.id, replyNo: i + 1, score: wentByHand.get(t.id) ?? went.get(t.id) ?? null, byHand: wentByHand.has(t.id), read: went.get(t.id) ?? null }));
+
   const givens = ledger.list(GIVEN, { storyId });
   const results = ledger.list<ResultBody>(RESULT, { storyId });
   const verdicts = new Map<number, HeadVerdict>();
@@ -265,41 +320,29 @@ function courseOf(world: WorldDb, storyId: number, tuning: HeadsTuning): Course 
     const told = givens.filter((g) => g.refId === entry.id);
     const answers = results.filter((r) => r.refId === entry.id);
     const shown = answers.find((r) => r.body.shown);
-    const sceneOpen = openScene !== undefined && openScene.id === entry.body.sceneId && openScene.status === "open";
+    // What follows from a secret waits for no scene: it is told wherever the story is.
+    const sceneOpen = entry.body.exposed === true || (openScene !== undefined && openScene.id === entry.body.sceneId && openScene.status === "open");
     let state: HeadEventState;
     if (entry.body.chosen === null) state = "nothing";
     else if (shown) state = "shown";
     else if (told.length === 0) state = sceneOpen ? "waiting" : "missed";
     else if (told.some((g) => !answers.some((r) => r.turnId === g.turnId))) state = "told";
     else state = told.length >= 2 || !sceneOpen ? "missed" : "waiting";
-    events.push({ entry, state, at: where, quote: shown?.body.quote ?? "", verdict: verdicts.get(entry.id) ?? "", counts: state === "waiting" || state === "told" || state === "shown" });
+    events.push({ entry, state, at: where, until: Math.max(where, ...told.map((g) => at.get(g.turnId ?? 0) ?? 0)), quote: shown?.body.quote ?? "", verdict: verdicts.get(entry.id) ?? "", counts: state === "waiting" || state === "told" || state === "shown" });
   }
 
-  const inRest = (i: number): boolean => events.some((e) => e.at < i && i <= e.at + restOf(e, tuning));
-  let points = 0;
-  let gained = 0;
-  const scored: number[] = [];
-  let average: number | null = null;
-  marks.forEach((m, i) => {
-    gained = 0;
-    if (m.score !== null) {
-      scored.push(m.score);
-      const lastThree = scored.slice(-3);
-      average = lastThree.reduce((a, b) => a + b, 0) / lastThree.length;
-      if (!inRest(i)) gained = gainFor(average);
-    }
-    points = Math.min(tuning.evilAt, points + gained);
-    if (events.some((e) => e.at === i && e.counts && e.entry.body.head === "evil")) points = 0;
-  });
-
-  const last = turns.length - 1;
-  const resting = Math.max(0, ...events.map((e) => e.at + restOf(e, tuning) - last));
-  const struck = events.filter((e) => e.counts && e.entry.body.head === "chaos").at(-1);
-  const struckSeq = struck ? scenes.find((s) => s.id === struck.entry.body.sceneId)?.seq : undefined;
-  const coolScenes = struckSeq === undefined || !openScene ? 0 : Math.max(0, struckSeq + tuning.chaosCooldown - openScene.seq);
   const lastTurn = turns.at(-1);
-  const lastRoll = lastTurn ? (ledger.list<RollBody>(ROLL, { storyId, turnId: lastTurn.id }).at(-1)?.body ?? null) : null;
-  return { turns, marks, average, events, points, gained, resting, coolScenes, lastRoll };
+  return {
+    turns,
+    marks,
+    going,
+    events,
+    counts: {
+      evil: countOf("evil", going.map((g) => g.score), events, tuning),
+      chaos: countOf("chaos", marks.map((m) => m.score), events, tuning),
+    },
+    lastRoll: lastTurn ? (ledger.list<RollBody>(ROLL, { storyId, turnId: lastTurn.id }).at(-1)?.body ?? null) : null,
+  };
 }
 
 /** The kinds of thing the story has had lately: what its newest replies showed, and what the heads last brought in. */
@@ -317,8 +360,8 @@ function recentBeats(c: Course): Beat[] {
 
 /**
  * Which head, if either, looks for something to do now that this reply has
- * been read. Evil goes first when it has its points. Otherwise Chaos rolls,
- * once for a turn: another version of the same reply does not get a new roll.
+ * been read. Evil's dice are thrown once for a turn: another version of the
+ * same reply does not get a new throw. When both heads are due, Evil goes.
  */
 export function whoActs(
   world: WorldDb,
@@ -338,21 +381,22 @@ export function whoActs(
   if (c.events.some((e) => e.at === i)) return nobody;
   // One thing at a time.
   if (c.events.some((e) => e.state === "waiting" || e.state === "told")) return nobody;
-  if (c.events.some((e) => e.at < i && i <= e.at + restOf(e, tuning))) return nobody;
-  if (enabled.evil && c.points >= tuning.evilAt) return { head: "evil", rolled: false };
-  if (enabled.chaos && tuning.chaosChance > 0 && c.coolScenes === 0) {
-    const ledger = world.rules.open;
-    let roll = ledger.list<RollBody>(ROLL, { storyId, turnId }).at(-1)?.body;
-    let rolled = false;
-    if (!roll) {
-      const came = dice(100) + 1;
-      roll = { rolled: came, needed: tuning.chaosChance, hit: came <= tuning.chaosChance };
-      ledger.add({ kind: ROLL, storyId, turnId, body: roll });
-      rolled = true;
+  let rolled = false;
+  if (enabled.evil && !c.counts.evil.quiet) {
+    if (c.counts.evil.run > tuning.evilWait) return { head: "evil", rolled };
+    if (tuning.evilDice > 0) {
+      const ledger = world.rules.open;
+      let roll = ledger.list<RollBody>(ROLL, { storyId, turnId }).at(-1)?.body;
+      if (!roll) {
+        const came = dice(100) + 1;
+        roll = { rolled: came, needed: tuning.evilDice, hit: came <= tuning.evilDice };
+        ledger.add({ kind: ROLL, storyId, turnId, body: roll });
+        rolled = true;
+      }
+      if (roll.hit) return { head: "evil", rolled };
     }
-    return { head: roll.hit ? "chaos" : null, rolled };
   }
-  return nobody;
+  return { head: enabled.chaos && c.counts.chaos.run > tuning.chaosWait ? "chaos" : null, rolled };
 }
 
 // ---- things earned in play -------------------------------------------------------
@@ -543,13 +587,14 @@ For each piece, work out whether it could come into the story at this very point
 
 - One event, in one or two plain sentences, that could happen in the next few minutes of the story, where the scene is, or that could reach it: a knock, a letter, a face in the doorway, a thing found missing.
 - It comes through a person. Someone acts, for a reason the piece gives them. Never weather, chance or an accident: those are not yours.
-- It makes something harder, costlier or more dangerous for someone in the scene. It does not have to be loud. A quiet turn of the screw is worth more than a brawl.
+- It costs someone in the scene something real: money, safety, a name, a person they count on, a thing they cannot get back. It does not have to be loud, but it has to hurt, and it cannot be put right with a kind word.
 - It rests on its piece and on nothing else. Use the people and the facts the piece names. You may add only what the event itself needs, such as who carries a message. You may not add a new enemy, a new secret or a new past.
-- It opens a problem and leaves it open. Say what happens, not how it ends and not what anyone makes of it.
+- It is done by the end of your sentence. Write the thing itself, never the moment before it: no "starts to", "tries to" or "about to", and no raised hand that someone could still catch. The harm has been done, and what is left open is what anyone does about it.
+- Say what happens, not what anyone makes of it.
 - It never says what the player's character does, says, feels or decides. It happens to them or near them, and what they do about it is theirs.
 - Write what an onlooker would see and hear. No motives explained, no feelings named.
 
-Example. Piece: "About Piet Oduya: he owes the harbour master for two seasons of mooring, and the harbour master has stopped being patient." In a quiet scene on the jetty an idea could be: "The harbour master's boy comes down the jetty with a length of chain and a padlock and starts making Piet Oduya's boat fast to the ring, saying only that he was told to." That is one event, it comes through a person, it rests on the piece, and it leaves everyone a choice.
+Example. Piece: "About Piet Oduya: he owes the harbour master for two seasons of mooring, and the harbour master has stopped being patient." In a quiet scene on the jetty an idea could be: "The harbour master's boy comes down the jetty, chains Piet Oduya's boat to the ring, snaps the padlock shut and drops the key down the front of his shirt, saying only that he was told to." That is one event, it comes through a person, it rests on the piece, and it leaves everyone a choice.
 
 ${IDEA_FORM}`;
 
@@ -565,7 +610,7 @@ For each piece, work out whether it could come into the story at this very point
 - Nobody means it. It is coincidence, timing, weather, a mistake, a thing that breaks or turns up. If a person is in it, they are not doing it to anyone.
 - It falls the way you were told. Good luck leaves someone in the scene better off or opens a door. Bad luck costs them something or closes one. Either way it should change what the next hour of the story is about.
 - It rests on its piece and on nothing else. Use what the piece says is true, exactly as it says it. You may add only what the event itself needs. For a pair, both things must be in it.
-- It opens something and leaves it open. Say what happens, not how it ends and not what anyone makes of it.
+- It is done by the end of your sentence: no "starts to", "tries to" or "about to". It opens something and leaves open what anyone does about it.
 - It never says what the player's character does, says, feels or decides. It happens to them or near them, and what they do about it is theirs.
 - Write what an onlooker would see and hear. No feelings named.
 
@@ -593,6 +638,38 @@ You are given where the story stands, the newest passage, and what you are this 
 One JSON object and nothing else:
 {"ideas":[{"idea":"...","kind":"arrival","likely":3}]}`;
 
+export const MADE_RULES_LABEL: Record<HeadName, string> = { evil: "Evil, with nothing to work from", chaos: "Chaos, with nothing to work from" };
+
+/** What a head is asked when there is nothing at all to hand it. Everything code checks still holds. */
+const MADE_RULES: Record<HeadName, string> = {
+  evil: `You are one of three heads that tell a long-running story together. The storyteller writes every word of it. You write none. Things have gone easily for the people in it. Your part is to make something happen that costs them.
+
+You are given where the story stands and the newest passage. Offer three events, each of a different kind, any one of which could happen in the next few minutes.
+
+- It comes through a person who means it, someone the passage names or someone who would plainly be there. Never weather, chance or an accident.
+- It costs someone in the scene something real: money, safety, a name, a person they count on, a thing they cannot get back. Do not hold back and do not leave a way out of it.`,
+  chaos: `You are one of three heads that tell a long-running story together. The storyteller writes every word of it. You write none. The story has gone quiet. Your part is luck: something that happens for no one's reasons and gives the people in it something to deal with.
+
+You are given where the story stands, the newest passage, and which way the luck falls. Offer three events, each of a different kind, any one of which could happen in the next few minutes.
+
+- Nobody means it. It is coincidence, timing, weather, a mistake, a thing that breaks or turns up.
+- It falls the way you were told, and it changes what the next hour of the story is about.`,
+};
+
+const MADE_FORM = `
+- It grows out of this place and these people. Take up something the passage shows. No stranger with a secret, no prophecy, no letter from nowhere.
+- Nothing you add may contradict the passage.
+- One event, in one or two plain sentences, done by the end of them: no "starts to", "tries to" or "about to".
+- Say what an onlooker would see and hear, and nothing of what anyone feels or makes of it.
+- It never says what the player's character does, says, feels or decides. It happens to them or near them.
+- "kind": the one word from this list that fits it best: ${BEATS.filter((b) => b !== "quiet").join(", ")}. Another of what the story has had lately would be thrown away.
+- "likely": a whole number from 1 to 5 for how naturally it would happen at exactly this point.
+
+# Your answer
+
+One JSON object and nothing else:
+{"ideas":[{"idea":"...","kind":"demand","likely":3},{"idea":"...","kind":"loss","likely":2},{"idea":"...","kind":"law","likely":4}]}`;
+
 export interface HeadAsk {
   head: HeadName;
   luck: Luck | "";
@@ -601,6 +678,7 @@ export interface HeadAsk {
   playerName: string;
   /** The kinds of thing the story has had lately. */
   recent: Beat[];
+  /** With none, the head is asked to make something up. */
   pieces: HeadPiece[];
   /** The newest exchange or two, as the reader of the reply sees them. */
   passage: string;
@@ -617,12 +695,14 @@ export function buildHeadPrompt(ask: HeadAsk, opts: { blank?: boolean } = {}): P
   if (opts.blank) sections.push(`# This time\nYou are ${ask.head === "evil" ? "trouble that someone means" : `plain luck, and it is ${ask.luck || "good"} luck`}.`);
   else {
     if (ask.head === "chaos") sections.push(`# This time\n${ask.luck === "bad" ? "Bad" : "Good"} luck.`);
-    sections.push(`# The pieces\n${ask.pieces.map((p, i) => `[${i + 1}] ${p.text}`).join("\n")}`);
+    if (ask.pieces.length > 0) sections.push(`# The pieces\n${ask.pieces.map((p, i) => `[${i + 1}] ${p.text}`).join("\n")}`);
   }
   sections.push(`# The newest passage\n${ask.passage}`);
   const rules = opts.blank
     ? { label: BLANK_RULES_LABEL, text: BLANK_RULES }
-    : ask.head === "evil"
+    : ask.pieces.length === 0
+      ? { label: MADE_RULES_LABEL[ask.head], text: `${MADE_RULES[ask.head]}${MADE_FORM}` }
+      : ask.head === "evil"
       ? { label: EVIL_RULES_LABEL, text: edited("evil", EVIL_RULES) }
       : { label: CHAOS_RULES_LABEL, text: edited("chaos", CHAOS_RULES) };
   return { system: [{ ...rules, cache: true }], messages: [{ role: "user", parts: [{ label: "The moment", text: sections.join("\n\n") }] }] };
@@ -654,8 +734,8 @@ export function restsOn(idea: string, piece: HeadPiece, names: ReadonlySet<strin
   return (piece.parts ?? [piece.text.replace(/^[^:]*:\s*/, "")]).every(touches);
 }
 
-/** How many lots in the draw say "nothing happens". */
-export const BLANK_LOTS = 2;
+/** Why an idea that only leads up to something was thrown out. */
+export const WOUND_UP = "It only leads up to something, and was not written as done when asked.";
 
 /**
  * Read a head's ideas and throw out what does not hold. An idea is kept for
@@ -685,36 +765,45 @@ export function readIdeas(answer: string, ask: HeadAsk, names: ReadonlySet<strin
     const n = Number(o.piece);
     const piece = Number.isInteger(n) ? ask.pieces[n - 1] : undefined;
     const idea = (fate: HeadIdea["fate"], why: string): HeadIdea => ({ piece: piece ? n : 0, text: text.slice(0, MAX_IDEA), beat, likely, fate, why });
-    if (!piece) {
+    const made = ask.pieces.length === 0;
+    if (!piece && !made) {
       if (text) out.push(idea("rejected", "It names no piece that was handed over."));
       continue;
     }
-    if (seen.has(n)) continue;
+    if (piece && seen.has(n)) continue;
     seen.add(n);
     if (!text || likely < 1) out.push(idea("unfit", "The head found no place for it here."));
     else if (text.length > MAX_IDEA) out.push(idea("rejected", "It runs longer than one event."));
     else if (ask.recent.includes(beat)) out.push(idea("rejected", `The story has just had this: ${BEAT_LABEL[beat]}.`));
     else if (steers(text, ask.playerName)) out.push(idea("rejected", "It says what your character does."));
-    else if (!restsOn(text, piece, names)) out.push(idea("rejected", "It does not rest on the piece it names."));
+    else if (piece && !restsOn(text, piece, names)) out.push(idea("rejected", "It does not rest on the piece it names."));
+    else if (windup(text)) out.push(idea("rejected", WOUND_UP));
     else out.push(idea("passed", ""));
   }
   return out;
 }
 
+/** An idea that was handed back is in the draw after all, if it is now written as done and everything else about it still holds. */
+export function takeDone(idea: HeadIdea, text: string, ask: HeadAsk, names: ReadonlySet<string>): void {
+  const piece = ask.pieces[idea.piece - 1];
+  if (!text || text.length > MAX_IDEA || windup(text) || steers(text, ask.playerName) || (piece && !restsOn(text, piece, names))) return;
+  Object.assign(idea, { text, fate: "passed", why: "" } satisfies Partial<HeadIdea>);
+}
+
 /**
  * Draw between the ideas that are left. Each has as many lots as the head
- * thought it likely, and a few lots say that nothing happens. Marks the
- * winner in place and returns its position, or null.
+ * thought it likely. Marks the winner in place and returns its position, or
+ * null when there is nothing to draw between.
  */
 export function drawIdea(ideas: HeadIdea[], dice: Dice): { chosen: number | null; draw: { lots: number; blank: number; rolled: number } | null } {
   const inDraw = ideas.map((idea, index) => ({ idea, index })).filter((x) => x.idea.fate === "passed");
   if (inDraw.length === 0) return { chosen: null, draw: null };
-  const lots = inDraw.reduce((a, b) => a + b.idea.likely, 0) + BLANK_LOTS;
+  const lots = inDraw.reduce((a, b) => a + b.idea.likely, 0) ;
   const rolled = dice(lots);
   let left = rolled;
   const winner = inDraw.find((x) => (left -= x.idea.likely) < 0);
   if (winner) winner.idea.fate = "chosen";
-  return { chosen: winner?.index ?? null, draw: { lots, blank: BLANK_LOTS, rolled: rolled + 1 } };
+  return { chosen: winner?.index ?? null, draw: { lots, blank: 0, rolled: rolled + 1 } };
 }
 
 // ---- events -----------------------------------------------------------------------
@@ -725,13 +814,54 @@ export function recordEvent(
 ): number {
   const idea = e.chosen === null ? undefined : e.ideas[e.chosen];
   const piece = idea ? e.pieces[idea.piece - 1] : undefined;
-  const body: EventBody = { head: e.head, luck: e.luck, sceneId: e.sceneId, pieces: e.pieces, ideas: e.ideas, draw: e.draw, chosen: piece ? e.chosen : null, keys: piece ? [piece.key] : [] };
+  const made = e.pieces.length === 0 && e.ideas.length > 0;
+  const body: EventBody = { head: e.head, luck: e.luck, sceneId: e.sceneId, pieces: e.pieces, ideas: e.ideas, draw: e.draw, chosen: piece || made ? e.chosen : null, keys: piece ? [piece.key] : [], ...(made ? { made } : {}) };
   return world.rules.open.add({ kind: EVENT, storyId: e.storyId, turnId: e.turnId, runId: e.runId, body });
+}
+
+/**
+ * Somebody's secret is out, and this is what they do. It is written down as
+ * Evil's, and stands beside whatever else a head has waiting. With `line` null
+ * the story has made every line impossible, and nothing comes of it. Once for
+ * each secret, whatever story it came out in.
+ */
+export function recordExposed(world: WorldDb, e: { storyId: number; turnId: number; runId: number | null; sceneId: number; exposed: Exposed; line: number | null }): boolean {
+  const key = `exposed:${e.exposed.coverId}`;
+  const ledger = world.rules.open;
+  if (ledger.list<EventBody>(EVENT).some((x) => x.live && x.body.pieces.some((p) => p.key === key))) return false;
+  const piece: HeadPiece = { key, what: "exposed", text: `What ${e.exposed.name} hid is out: ${e.exposed.truth}` };
+  const ideas = e.exposed.lines.map((text, i): HeadIdea => ({
+    piece: 1,
+    text,
+    beat: "secret",
+    likely: 5,
+    fate: i === e.line ? "chosen" : e.line !== null && i > e.line ? "passed" : "unfit",
+    why: "",
+  }));
+  const body: EventBody = { head: "evil", luck: "", sceneId: e.sceneId, pieces: [piece], ideas, draw: null, chosen: e.line, keys: [key], exposed: true, by: e.exposed.name };
+  ledger.add({ kind: EVENT, storyId: e.storyId, turnId: e.turnId, runId: e.runId, body });
+  return true;
+}
+
+/**
+ * Whether the reply of this turn is to be written again: it was handed what
+ * follows from a secret, its reader says it was not shown, and it has not been
+ * written again for that before. Says yes once.
+ */
+export function redoOnce(world: WorldDb, storyId: number, turnId: number): boolean {
+  const ledger = world.rules.open;
+  const eventId = askedOf(ledger, storyId, turnId)?.eventId;
+  const entry = eventId === undefined ? undefined : ledger.get<EventBody>(eventId, EVENT);
+  if (!entry?.body.exposed || ledger.list(REDONE, { storyId }).some((r) => r.refId === entry.id)) return false;
+  ledger.add({ kind: REDONE, storyId, turnId, refId: entry.id, body: {} });
+  return true;
 }
 
 function noteOf(body: EventBody): string {
   const idea = body.chosen === null ? undefined : body.ideas[body.chosen];
   const piece = idea ? body.pieces[idea.piece - 1] : undefined;
+  if (idea && body.exposed) return `${body.by ?? "Somebody"} does this in this reply, and nobody is in time to stop it: ${idea.text}\nIt rests on this, which is true: ${piece?.text ?? ""}`;
+  if (idea && body.made) return `This happens in this reply: ${idea.text}`;
   if (!idea || !piece) return "";
   return `This happens in this reply: ${idea.text}\nIt rests on this, which is true: ${piece.text}`;
 }
@@ -742,6 +872,8 @@ export interface HappensLine {
   text: string;
   /** The event alone, as the reader of the reply is told it. */
   idea: string;
+  /** Set when it follows from a secret that came out, which waits for nothing else. */
+  exposed: boolean;
 }
 
 /**
@@ -754,14 +886,15 @@ export function happensFor(world: WorldDb, storyId: number, turnId: number, tuni
   const line = (entry: Entry<EventBody>): HappensLine | null => {
     const idea = entry.body.chosen === null ? undefined : entry.body.ideas[entry.body.chosen];
     const note = noteOf(entry.body);
-    return idea && note ? { eventId: entry.id, text: `<happens>\n${note}\n</happens>`, idea: idea.text } : null;
+    return idea && note ? { eventId: entry.id, text: `<happens>\n${note}\n</happens>`, idea: idea.text, exposed: entry.body.exposed === true } : null;
   };
   const before = ledger.list(GIVEN, { storyId, turnId }).at(-1);
   if (before?.refId != null) {
     const entry = ledger.get<EventBody>(before.refId, EVENT);
     return entry?.live ? line(entry) : null;
   }
-  const waiting = courseOf(world, storyId, tuning).events.find((e) => e.state === "waiting" && (e.entry.turnId ?? 0) < turnId);
+  const all = courseOf(world, storyId, tuning).events.filter((e) => e.state === "waiting" && (e.entry.turnId ?? 0) < turnId);
+  const waiting = all.find((e) => e.entry.body.exposed) ?? all[0];
   return waiting ? line(waiting.entry) : null;
 }
 
@@ -785,6 +918,12 @@ export function recordResult(ledger: Ledger, r: { storyId: number; turnId: numbe
   ledger.add({ kind: RESULT, storyId: r.storyId, turnId: r.turnId, runId: r.runId, refId: r.eventId, body: { shown: r.shown, quote: r.quote } satisfies ResultBody });
 }
 
+/** What the reader of this turn's reply said of it: shown, not shown, or null when nobody has said. */
+export function shownAt(ledger: Ledger, storyId: number, turnId: number, eventId: number): boolean | null {
+  const said = ledger.list<ResultBody>(RESULT, { storyId, turnId }).filter((r) => r.refId === eventId).at(-1);
+  return said ? said.body.shown : null;
+}
+
 /**
  * Every reply that showed what a head had brought in, with the words that showed
  * it. A thing is shown once, so it is in one reply only.
@@ -802,6 +941,19 @@ export function shownIn(world: WorldDb, storyId: number): { turnId: number; even
     out.push({ turnId: r.turnId, eventId: event.id, head: event.body.head, quote: r.body.quote });
   }
   return out;
+}
+
+/**
+ * What a head made up from nothing and the story has shown, oldest first. Its
+ * note is gone after the reply it was told in; this is how it stays so.
+ */
+export function madeTrue(world: WorldDb, storyId: number): string[] {
+  const ledger = world.rules.open;
+  const shown = new Set(ledger.list<ResultBody>(RESULT, { storyId }).flatMap((r) => (r.body.shown && r.refId !== null ? [r.refId] : [])));
+  return ledger.list<EventBody>(EVENT, { storyId }).flatMap((e) => {
+    const idea = e.body.made === true && e.body.chosen !== null && shown.has(e.id) ? e.body.ideas[e.body.chosen] : undefined;
+    return idea ? [idea.text] : [];
+  });
 }
 
 /** Say what you made of something a head brought in, or with null take that back. */
@@ -836,7 +988,7 @@ const SHOWN_MARKS = 8;
 /** Fewer fresh pieces than this, for either head, and the screen says so. */
 export const LOW_MATERIAL = 3;
 
-function toEvent(e: EventState): HeadEvent {
+function toEvent(e: EventState, redone: ReadonlySet<number>): HeadEvent {
   const b = e.entry.body;
   return {
     id: e.entry.id,
@@ -847,6 +999,8 @@ function toEvent(e: EventState): HeadEvent {
     luck: b.luck,
     pieces: b.pieces,
     ideas: b.ideas,
+    made: b.made === true,
+    redone: redone.has(e.entry.id),
     draw: b.draw,
     note: noteOf(b),
     quote: e.quote,
@@ -870,24 +1024,24 @@ export function headsNow(world: WorldDb, storyId: number, tuning: HeadsTuning, e
   const on = tuning.on;
   const evilOn = on && enabled.evil;
   const chaosOn = on && enabled.chaos;
+  const redone = new Set(world.rules.open.list(REDONE, { storyId }).flatMap((r) => r.refId ?? []));
+  const countdown = (head: HeadName, awake: boolean, scores: (number | null)[], wait: number): HeadCount => {
+    const { run, resting } = c.counts[head];
+    return {
+      enabled: awake,
+      score: scores.findLast((x) => x !== null) ?? null,
+      held: Math.min(wait, Math.max(0, run - 1)),
+      resting,
+      state: !awake ? "off" : pending ? "waiting" : resting > 0 ? "resting" : run > 0 ? "counting" : "watching",
+    };
+  };
   return {
     tuning,
     tension: c.marks.slice(-SHOWN_MARKS),
-    average: c.average,
-    resting: c.resting,
-    evil: {
-      enabled: evilOn,
-      points: c.points,
-      gained: c.gained,
-      state: !evilOn ? "off" : pending ? "waiting" : c.resting > 0 ? "resting" : c.points >= tuning.evilAt ? "ready" : c.average !== null && c.average >= 5 ? "paused" : "saving",
-    },
-    chaos: {
-      enabled: chaosOn,
-      lastRoll: c.lastRoll,
-      coolScenes: c.coolScenes,
-      state: !chaosOn ? "off" : pending ? "waiting" : c.coolScenes > 0 ? "cooling" : c.resting > 0 ? "resting" : "rolling",
-    },
-    events: c.events.slice(-SHOWN_EVENTS).reverse().map(toEvent),
+    going: c.going.slice(-SHOWN_MARKS),
+    evil: { ...countdown("evil", evilOn, c.going.map((g) => g.score), tuning.evilWait), lastRoll: c.lastRoll },
+    chaos: countdown("chaos", chaosOn, c.marks.map((m) => m.score), tuning.chaosWait),
+    events: c.events.slice(-SHOWN_EVENTS).reverse().map((e) => toEvent(e, redone)),
     earned: earned.map(({ entryId: _entryId, ...e }) => e),
     material: { ...material, low: (evilOn && material.evil.fresh < LOW_MATERIAL) || (chaosOn && material.chaos.fresh < LOW_MATERIAL) },
     working,

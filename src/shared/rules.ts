@@ -130,6 +130,9 @@ export const STARTER_CONDITIONS: readonly ConditionCard[] = [
     endsWhen: "",
     changes: "Hides the reason behind a short, believable story, and is honest about everything harmless",
   },
+  { name: "Lonely", rank: "always", must: "", cant: "", endsWhen: "", changes: "Keeps a talk going past its end, and says yes to company" },
+  { name: "Paranoid", rank: "always", must: "", cant: "", endsWhen: "", changes: "Looks for the trick in every offer, and asks who sent them" },
+  { name: "Forgiving", rank: "always", must: "", cant: "", endsWhen: "", changes: "Takes the first honest apology and does not bring the matter up again" },
   { name: "Proud", rank: "always", must: "", cant: "", endsWhen: "", changes: "Never asks for help or admits being hurt" },
   { name: "Reckless", rank: "always", must: "", cant: "", endsWhen: "", changes: "Takes the fastest way, whatever the risk" },
   { name: "Loyal", rank: "always", must: "", cant: "", endsWhen: "", changes: "Will not act against one named person" },
@@ -207,6 +210,10 @@ export interface CoverCard {
   story: string;
   /** What they own up to when the asker can see or check it on the spot. May be empty. */
   admits: string;
+  /** What they do once it is out, written as done. Left out, nothing follows from it. */
+  does?: string;
+  /** What they do if the story has made that impossible. */
+  orElse?: string;
 }
 
 /** One time the story showed them speaking about it. */
@@ -575,27 +582,38 @@ export const BEAT_LABEL: Record<Beat, string> = {
   other: "something else",
 };
 
-/** The numbers the heads run on. All of them are starting points to be tuned. */
+/**
+ * The numbers the heads run on. All of them are starting points to be tuned.
+ * Each head has its own three: where its score starts the countdown, how many
+ * more replies it has to stay there, and how long the head then rests.
+ */
 export interface HeadsTuning {
   /** Whether the heads do anything at all. */
   on: boolean;
-  /** Evil acts once it has saved this many points. */
-  evilAt: number;
-  /** Chaos's chance after each reply, in percent. */
-  chaosChance: number;
-  /** How many scenes Chaos stays quiet for after it strikes: the rest of that scene counts as the first. */
-  chaosCooldown: number;
-  /** How many replies both heads leave alone after either has looked for something to do. */
-  rest: number;
+  /** Evil counts while things go at least this well for the player's character. */
+  evilFrom: number;
+  /** How many more replies it has to stay that way. */
+  evilWait: number;
+  /** How many replies Evil leaves alone after something it did. */
+  evilRest: number;
+  /** The chance after each reply that Evil acts whatever the score, in percent. */
+  evilDice: number;
+  /** Chaos counts while the story is no tenser than this. */
+  chaosFrom: number;
+  chaosWait: number;
+  chaosRest: number;
 }
 
-export const DEFAULT_TUNING: HeadsTuning = { on: true, evilAt: 24, chaosChance: 8, chaosCooldown: 2, rest: 5 };
+export const DEFAULT_TUNING: HeadsTuning = { on: true, evilFrom: 8, evilWait: 4, evilRest: 12, evilDice: 2, chaosFrom: 3, chaosWait: 3, chaosRest: 6 };
 
-export const TUNING_LIMITS: Record<Exclude<keyof HeadsTuning, "on">, { min: number; max: number; label: string; unit: string }> = {
-  evilAt: { min: 4, max: 60, label: "Evil acts at", unit: "points" },
-  chaosChance: { min: 0, max: 40, label: "Chaos's chance each reply", unit: "%" },
-  chaosCooldown: { min: 0, max: 6, label: "Chaos rests for", unit: "scenes" },
-  rest: { min: 0, max: 15, label: "Quiet after either one", unit: "replies" },
+export const TUNING_LIMITS: Record<Exclude<keyof HeadsTuning, "on">, { min: number; max: number; head: HeadName; label: string; unit: string }> = {
+  evilFrom: { min: 1, max: 10, head: "evil", label: "Counts while things go at least", unit: "of 10 for your character" },
+  evilWait: { min: 0, max: 20, head: "evil", label: "Acts after", unit: "more replies like that" },
+  evilRest: { min: 0, max: 40, head: "evil", label: "Then rests for", unit: "replies" },
+  evilDice: { min: 0, max: 25, head: "evil", label: "Acts anyway, by dice,", unit: "times in 100" },
+  chaosFrom: { min: 1, max: 10, head: "chaos", label: "Counts while tension is at most", unit: "of 10" },
+  chaosWait: { min: 0, max: 20, head: "chaos", label: "Acts after", unit: "more replies like that" },
+  chaosRest: { min: 0, max: 40, head: "chaos", label: "Then rests for", unit: "replies" },
 };
 
 /** A Knife written on a person: one true thing about them that could be turned against them, or against whoever stands near. */
@@ -627,7 +645,8 @@ export interface MaterialView {
 export interface HeadPiece {
   /** What it is and which one, such as "blade:12". Two notes drawn together are "facts:101+205". */
   key: string;
-  what: "knife" | "earned" | "card" | "facts";
+  /** "exposed" is what someone does now that what they hid is out. */
+  what: "knife" | "earned" | "card" | "facts" | "exposed";
   /** The words the head was given. */
   text: string;
   /** For two notes drawn together: the words of each. */
@@ -676,6 +695,10 @@ export interface HeadEvent {
   luck: Luck | "";
   pieces: HeadPiece[];
   ideas: HeadIdea[];
+  /** It had nothing to work from, so it made something up. */
+  made: boolean;
+  /** The first telling left it out, so the reply was written a second time. */
+  redone: boolean;
   /** The draw between the ideas that were left: how many lots there were, how many of them were "nothing", and which lot came up. */
   draw: { lots: number; blank: number; rolled: number } | null;
   /** What the narrator is told. Empty when nothing was chosen. */
@@ -730,37 +753,36 @@ export interface TensionMark {
   beat: Beat | "";
 }
 
+/** How well one reply left things for the player's character. */
+export type GoingMark = Pick<TensionMark, "turnId" | "replyNo" | "score" | "byHand" | "read">;
+
+/** Where one head's countdown stands. */
+export interface HeadCount {
+  enabled: boolean;
+  /** The newest score it goes by. Null before the first. */
+  score: number | null;
+  /** How many more replies have stayed where the countdown began. */
+  held: number;
+  /** Replies it still leaves alone. */
+  resting: number;
+  /**
+   * watching  the score is not where it counts from
+   * counting  it is, and replies are being counted
+   * resting   it did something a short while ago
+   * waiting   what a head chose has not been shown yet
+   */
+  state: "watching" | "counting" | "resting" | "waiting" | "off";
+}
+
 /** What the play screen is told about the heads. */
 export interface HeadsNow {
   tuning: HeadsTuning;
   /** The newest replies, oldest first. */
   tension: TensionMark[];
-  /** The average of the last three scored replies, which is what Evil goes by. Null before the first score. */
-  average: number | null;
-  /** Replies both heads still leave alone. */
-  resting: number;
-  evil: {
-    enabled: boolean;
-    points: number;
-    /** What the newest reply added. */
-    gained: number;
-    /**
-     * saving   the story is calm and points are adding up
-     * paused   the story is tense, so nothing is added and nothing is lost
-     * resting  one of the heads has just looked
-     * ready    it has its points and looks after the next reply
-     * waiting  what it chose has not been shown yet
-     */
-    state: "saving" | "paused" | "resting" | "ready" | "waiting" | "off";
-  };
-  chaos: {
-    enabled: boolean;
-    /** The roll after the newest reply, from 1 to 100, if there was one. */
-    lastRoll: { rolled: number; needed: number; hit: boolean } | null;
-    /** Scenes it still stays quiet for. */
-    coolScenes: number;
-    state: "rolling" | "cooling" | "resting" | "waiting" | "off";
-  };
+  going: GoingMark[];
+  /** Its dice after the newest reply, from 1 to 100, if they were thrown. */
+  evil: HeadCount & { lastRoll: { rolled: number; needed: number; hit: boolean } | null };
+  chaos: HeadCount;
   /** The newest times a head looked, newest first. */
   events: HeadEvent[];
   /** Things earned in play that Evil could use. */

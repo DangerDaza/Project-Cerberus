@@ -1,5 +1,6 @@
 // Every request the screen makes to the Cerberus server, in one place.
 
+import type { BetweenTuning, BetweenView, Manners, Numbers } from "../shared/between.ts";
 import type { Bond, BondType, PastView, WebView } from "../shared/links.ts";
 import type { OwnGround } from "../shared/rulebook-own-ground.ts";
 import type { DayLineInput, DaysIdeas, DaysView, HourView } from "../shared/days.ts";
@@ -94,6 +95,10 @@ import type { Intro, IntroInput } from "../shared/stintro.ts";
 import type { OwnSpell } from "../shared/rulebook-own-spell.ts";
 import { haveWorldSpells, ownSection, withOwnEntries, withOwnListed } from "./rulebook/ownSpells.ts";
 import type { SpellListed } from "../shared/rulebook-spell-list.ts";
+import type { Extension, Found, Offered } from "../shared/extensions.ts";
+import type { TruthNow } from "../shared/truth.ts";
+import type { CoreId, CoreView } from "../shared/core.ts";
+import type { PersonExtras } from "../shared/personfile.ts";
 import type { HpRequest } from "../shared/rulebook-full.ts";
 
 /** What is chosen to start a story the app plays by itself. */
@@ -261,6 +266,13 @@ export const api = {
   /** Which notes are close in meaning to what was typed in the Memory page's search box. */
   memoryAlike: (worldId: string, text: string) => call<MemoryAlike>("POST", `/api/worlds/${worldId}/memory/alike`, { text }),
   setHead: (head: HeadName, job: HeadJob) => call<AppState>("PUT", `/api/heads/${head}`, job),
+  setTruth: (on: boolean) => call<AppState>("PUT", "/api/truth", { on }),
+  mystery: (worldId: string, storyId: number) => call<TruthNow>("GET", `${storyPath(worldId, storyId)}/mystery`),
+  /** Starts on thinking one up. `about` is what the player would like, or "". */
+  beginMystery: (worldId: string, storyId: number, about: string) => call<TruthNow>("POST", `${storyPath(worldId, storyId)}/mystery`, { about }),
+  tellMystery: (worldId: string, storyId: number) => call<TruthNow>("POST", `${storyPath(worldId, storyId)}/mystery/tell`, {}),
+  /** Takes it out, or stops the one being thought up. */
+  dropMystery: (worldId: string, storyId: number) => call<TruthNow>("DELETE", `${storyPath(worldId, storyId)}/mystery`),
   setIdeas: (on: boolean) => call<AppState>("PUT", "/api/ideas", { on }),
   setKeepTellings: (on: boolean) => call<AppState>("PUT", "/api/tellings", { on }),
   /** Only what is sent changes. */
@@ -287,6 +299,12 @@ export const api = {
   setLinks: (on: boolean) => call<AppState>("PUT", "/api/links", { on }),
   web: (worldId: string) => call<WebView>("GET", `${worldPath(worldId)}/web`),
   workOutLinks: (worldId: string) => call<{ added: number; web: WebView }>("POST", `${worldPath(worldId)}/web/work-out`, {}),
+  setBetween: (change: Partial<BetweenTuning>) => call<AppState>("PUT", "/api/between", change),
+  between: (worldId: string, personId: number) => call<BetweenView>("GET", `${worldPath(worldId)}/people/${personId}/between`),
+  setNumbers: (worldId: string, personId: number, toId: number, to: Partial<Numbers>) => call<BetweenView>("PUT", `${worldPath(worldId)}/people/${personId}/between/${toId}`, to),
+  setManners: (worldId: string, personId: number, manners: Manners) => call<BetweenView>("PUT", `${worldPath(worldId)}/people/${personId}/manners`, manners),
+  writeManners: (worldId: string, personId: number) => call<Manners>("POST", `${worldPath(worldId)}/people/${personId}/manners/write`),
+  setGrudge: (worldId: string, grudgeId: number, over: boolean) => call<BetweenView>("PUT", `${worldPath(worldId)}/grudges/${grudgeId}`, { over }),
   addLink: (worldId: string, link: { type: BondType; kind: string; from: number; to?: number; toName?: string; words?: string }) => call<WebView>("POST", `${worldPath(worldId)}/web/links`, link),
   mendLink: (worldId: string, key: string, change: { kind?: string; words?: string; ended?: boolean }) => call<WebView>("PUT", `${worldPath(worldId)}/web/links/${key}`, change),
   removeLink: (worldId: string, key: string) => call<WebView>("DELETE", `${worldPath(worldId)}/web/links/${key}`),
@@ -309,6 +327,9 @@ export const api = {
   keepSeeds: (worldId: string, keep: SeedKeep) => call<{ kept: SeedKept; world: WorldDetail }>("POST", `/api/worlds/${worldId}/seeds/keep`, keep),
   // Fresh material: the two switches, and one person's own ways of showing a moment.
   setFresh: (input: { trim?: boolean; stock?: boolean }) => call<AppState>("PUT", "/api/fresh", input),
+  /** One person as a file, and what came with one that was brought in. */
+  personFile: (worldId: string, id: number) => call<{ card: Record<string, unknown>; picture: boolean }>("GET", `${worldPath(worldId)}/people/${id}/card`),
+  keepExtras: (worldId: string, id: number, extras: PersonExtras) => call<{ missed: string[] }>("POST", `${worldPath(worldId)}/people/${id}/card`, extras),
   ways: (worldId: string, id: number) => call<WaysView>("GET", `${worldPath(worldId)}/people/${id}/ways`),
   setWays: (worldId: string, id: number, ways: Record<string, string[]>) => call<WaysView>("PUT", `${worldPath(worldId)}/people/${id}/ways`, { ways }),
   writeWays: (worldId: string, id: number) => call<WaysView>("POST", `${worldPath(worldId)}/people/${id}/ways/write`, {}),
@@ -409,6 +430,23 @@ export const api = {
   removeScenePicture: (worldId: string, storyId: number, messageId: number) => call<PlayState>("DELETE", `${storyPath(worldId, storyId)}/messages/${messageId}/picture`),
   prompt: (worldId: string, storyId: number, messageId: number, versionId: number) =>
     call<PromptView>("GET", `${storyPath(worldId, storyId)}/messages/${messageId}/versions/${versionId}/prompt`),
+  extensions: () => call<{ extensions: Extension[] }>("GET", "/api/extensions").then((r) => r.extensions),
+  /** Looks on GitHub for repositories whose author says they are one. */
+  findExtensions: () => call<{ found: Found[] }>("GET", "/api/extensions/find").then((r) => r.found),
+  /** What a link leads to, before it is put in. */
+  lookAtExtension: (repo: string) => call<Offered>("POST", "/api/extensions/look", { repo }),
+  putExtension: (repo: string, commit: string) => call<{ extensions: Extension[] }>("POST", "/api/extensions", { repo, commit }).then((r) => r.extensions),
+  putExtensionFiles: (files: { manifest: string; code: string; style: string }) => call<{ extensions: Extension[] }>("POST", "/api/extensions/files", files).then((r) => r.extensions),
+  setExtension: (id: string, to: { on?: boolean; dayCap?: number }) => call<{ extensions: Extension[] }>("PUT", `/api/extensions/${id}`, to).then((r) => r.extensions),
+  removeExtension: (id: string) => call<{ extensions: Extension[] }>("DELETE", `/api/extensions/${id}`).then((r) => r.extensions),
+  extensionFrame: (id: string, stamp: string) => `/api/extensions/${id}/frame?v=${stamp}`,
+  extensionAsk: (id: string, text: string, system: string) => call<{ text: string }>("POST", `/api/extensions/${id}/ask`, { text, system }).then((r) => r.text),
+  extensionSaved: (id: string) => call<{ value: unknown }>("GET", `/api/extensions/${id}/saved`).then((r) => r.value),
+  extensionSave: (id: string, value: unknown) => call<{ ok: true }>("PUT", `/api/extensions/${id}/saved`, { value }),
+  core: () => call<CoreView>("GET", "/api/core"),
+  /** One piece of Cerberus Core, or all of them when no piece is named. */
+  setCore: (on: boolean, piece?: CoreId) => call<CoreView>("PUT", "/api/core", { on, ...(piece ? { piece } : {}) }),
+  bugReportUrl: "/api/bug-report",
   promptLog: () => call<LogView>("GET", "/api/prompt-log"),
   loggedRequest: (id: string) => call<LoggedRequest>("GET", `/api/prompt-log/${id}`),
   setPromptLog: (on: boolean) => call<LogView>("PUT", "/api/prompt-log", { on }),
@@ -569,9 +607,9 @@ export const api = {
   changeCard: (worldId: string, cardId: number, luck: Luck, text: string) => call<MaterialView>("PUT", `${worldPath(worldId)}/cards/${cardId}`, { luck, text }),
   removeCard: (worldId: string, cardId: number) => call<MaterialView>("DELETE", `${worldPath(worldId)}/cards/${cardId}`),
 
-  /** Set a reply's tension by hand. Null gives it back to its reader. */
-  fixTension: (worldId: string, storyId: number, turnId: number, score: number | null) =>
-    call<PlayState>("PUT", `${storyPath(worldId, storyId)}/tension/${turnId}`, { score }),
+  /** Set one of a reply's two scores by hand. Null gives it back to its reader. */
+  fixScore: (worldId: string, storyId: number, turnId: number, of: "tension" | "going", score: number | null) =>
+    call<PlayState>("PUT", `${storyPath(worldId, storyId)}/${of}/${turnId}`, { score }),
   /** Good, Stale or Too much. Null takes it back. */
   judgeHead: (worldId: string, storyId: number, eventId: number, verdict: HeadVerdict | null) =>
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/heads/events/${eventId}/verdict`, { verdict }),

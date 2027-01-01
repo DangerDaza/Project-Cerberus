@@ -23,6 +23,7 @@ import { AppDb } from "./db/appdb.ts";
 import { whyNoEngine } from "./db/graph.ts";
 import { Worlds } from "./db/worlds.ts";
 import { Welcome } from "./welcome.ts";
+import { Extensions } from "./extensions/store.ts";
 import { Play } from "./play.ts";
 import { Cloudflared } from "./remote/cloudflared.ts";
 import { OutsideDoor } from "./remote/door.ts";
@@ -152,6 +153,7 @@ export async function startCerberus(options: StartOptions = {}): Promise<Running
   const builtinVoice = new BuiltinVoice({ modelsDir: join(dataDir, "models"), ...(await engineFrom(env.CERBERUS_VOICE_ENGINE)) });
 
   // Every request to an AI, kept with its answer. See promptlog.ts.
+  const extensions = new Extensions(join(dataDir, "extensions"));
   const promptLog = new PromptLog(join(dataDir, "prompt-log"), () => getLogging(app));
   keepRequests((log, req, connection, came) => promptLog.add(log, req, connection, came));
 
@@ -198,13 +200,14 @@ export async function startCerberus(options: StartOptions = {}): Promise<Running
     welcome,
     builtinVoice,
     promptLog,
+    extensions,
     backups,
     update: updater,
     restart,
   });
 
   // The same app again, as other devices get it: nothing without signing in.
-  const outside = createApp({ app, worlds, play, version: version(projectRoot), webDir, remote, services, shell, instance, door: "outside", welcome, builtinVoice, promptLog, backups, update: updater, restart });
+  const outside = createApp({ app, worlds, play, version: version(projectRoot), webDir, remote, services, shell, instance, door: "outside", welcome, builtinVoice, promptLog, extensions, backups, update: updater, restart });
   // Cloudflare's tunnel program. Said where it is (CERBERUS_CLOUDFLARED), it
   // is looked for there and nowhere else. Otherwise: beside Cerberus, then the
   // copy Cerberus fetched itself, then wherever the PC keeps its programs.

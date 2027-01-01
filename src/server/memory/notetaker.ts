@@ -128,14 +128,24 @@ Whatever else you find, score the new passage from 1 to 10 for how much is at st
 - 9 or 10: a life, or something a person cannot bear to lose, hangs on the next moment.
 Score what the passage shows, not what might come of it. A quiet passage in a dangerous story is still quiet. Give it under "tension": the "score", the "quote" that earned it, copied from the passage as for a note, and in "beat" the one word from this list that says what mainly happened: __BEATS__. Use "quiet" when nothing did. A score whose quote is not found in the passage is thrown away.
 
+# How things are going for the player's character
+
+Score too, from 1 to 10, how things stand for the player's character at the end of the new passage:
+- 1 or 2: everything is against them. Hurt, caught, ruined or alone.
+- 3 or 4: worse than they would like. They have lost ground or are on the back foot.
+- 5 or 6: neither one nor the other. An ordinary moment, or good and bad together.
+- 7 or 8: going their way. They have what they came for, or people are helping them to it.
+- 9 or 10: nothing stands in their way, and whatever they try comes off.
+Give it under "going" as the number alone.
+
 # What the storyteller was asked to bring in
 
-You may be given one thing the storyteller was asked to make happen in this passage. Say under "brought" whether the passage shows it happening: "shown" true or false, and the quote that shows it. It counts only if it happens in the passage. A hint that it might, or someone only talking about it, does not.
+You may be given one thing the storyteller was asked to make happen in this passage. Say under "brought" whether the passage shows it happening: "shown" true or false, and the quote that shows it. It counts only if it happens in the passage. A hint that it might, someone only talking about it, or something begun and not carried through, does not.
 
 # Your answer
 
-One JSON object and nothing else, in this shape. Leave a list empty, or leave it out, when there is nothing for it. "tension" is always given. "brought" is given only when you were told what the storyteller was asked to bring in.
-{"tension":{"score":2,"beat":"quiet","quote":"..."},"brought":{"shown":true,"quote":"..."},"notes":[{"text":"...","about":["..."],"knows":"present","since":"","said_by":"","grave":false,"open":"","carries":0,"happened":"","outside":"","big":false,"wide":false,"asked_as":["..."],"quote":"..."}],"arrived":[{"number":3,"quote":"..."}],"ended":[{"number":12,"quote":"...","reason":"..."}],"settled":[{"number":9,"quote":"...","how":"done","reason":"...","said_by":""}],"learned":[{"number":7,"who":["..."],"quote":"..."}],"over":[{"number":2,"quote":"...","reason":"..."}],"body":[{"who":"...","name":"Hurt","what":"...","quote":"..."}],"moved":[{"number":5,"quote":"...","reason":"..."}]}`;
+One JSON object and nothing else, in this shape. Leave a list empty, or leave it out, when there is nothing for it. "tension" and "going" are always given. "brought" is given only when you were told what the storyteller was asked to bring in.
+{"tension":{"score":2,"beat":"quiet","quote":"..."},"going":5,"brought":{"shown":true,"quote":"..."},"notes":[{"text":"...","about":["..."],"knows":"present","since":"","said_by":"","grave":false,"open":"","carries":0,"happened":"","outside":"","big":false,"wide":false,"asked_as":["..."],"quote":"..."}],"arrived":[{"number":3,"quote":"..."}],"ended":[{"number":12,"quote":"...","reason":"..."}],"settled":[{"number":9,"quote":"...","how":"done","reason":"...","said_by":""}],"learned":[{"number":7,"who":["..."],"quote":"..."}],"over":[{"number":2,"quote":"...","reason":"..."}],"body":[{"who":"...","name":"Hurt","what":"...","quote":"..."}],"moved":[{"number":5,"quote":"...","reason":"..."}]}`;
 
 /** The rules with the list of beats written in, so the list is kept in one place. */
 export const NOTE_RULES = NOTE_RULES_TEXT.replace("__BEATS__", BEATS.join(", "));
@@ -351,6 +361,7 @@ export interface RawNotes {
   settled: unknown[];
   /** How tense the passage was. Only the note-taker is asked. */
   tension?: unknown;
+  going?: unknown;
   /** Whether the passage showed what the storyteller was asked to bring in. */
   brought?: unknown;
   /** News from elsewhere that the passage told. */
@@ -370,7 +381,7 @@ const noTrailingCommas = (text: string): string => text.replace(/,\s*([}\]])/g, 
 /** The answer's object in the shape the checker takes: every list a list, whatever was sent. */
 function shaped(o: Record<string, unknown>): RawNotes {
   const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
-  return { notes: list(o.notes), ended: list(o.ended), learned: list(o.learned), over: list(o.over), body: list(o.body), moved: list(o.moved), settled: list(o.settled), said: list(o.said), found: list(o.found), doubt: list(o.doubt), heard: list(o.heard), arrived: list(o.arrived), tension: o.tension, brought: o.brought };
+  return { notes: list(o.notes), ended: list(o.ended), learned: list(o.learned), over: list(o.over), body: list(o.body), moved: list(o.moved), settled: list(o.settled), said: list(o.said), found: list(o.found), doubt: list(o.doubt), heard: list(o.heard), arrived: list(o.arrived), tension: o.tension, going: o.going, brought: o.brought };
 }
 
 /**
@@ -647,6 +658,12 @@ export function checkTension(raw: RawNotes, input: Pick<NotesInput, "passage">):
   if (!quote || sourceOf(quote, input.passage) === null) return null;
   const beat = str(o.beat).toLowerCase();
   return { score, beat: (BEATS as readonly string[]).includes(beat) ? (beat as Beat) : "other", quote };
+}
+
+/** How things stand for the player's character: a whole number from 1 to 10, or nothing. */
+export function checkGoing(raw: RawNotes): number | null {
+  const score = typeof raw.going === "string" && raw.going.trim() ? Number(raw.going) : raw.going;
+  return typeof score === "number" && Number.isInteger(score) && score >= 1 && score <= 10 ? score : null;
 }
 
 /**

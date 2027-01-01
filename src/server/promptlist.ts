@@ -14,6 +14,7 @@ import { PRETEND_RULES } from "./pretend.ts";
 import { SUGGEST_RULES } from "./suggest.ts";
 import { CHAOS_RULES, EVIL_RULES } from "./rules/heads.ts";
 import { BARGAIN_RULES } from "./rules/bargain.ts";
+import { MYSTERY_CHECK, MYSTERY_RULES } from "./rules/truth.ts";
 import { KEEPER_RULES } from "./rules/keeper.ts";
 import { NEWCOMER_RULES } from "./newcomers/newcomers.ts";
 import { PICTURE_RULES, PORTRAIT_RULES } from "./pictures/describe.ts";
@@ -218,6 +219,20 @@ export const PROMPT_LIST: readonly Listed[] = [
     about: "How the app writes three things your character could do, when you ask for ideas. Off until switched on in Settings.",
     leansOn: "The answer must be one JSON object with a list called moves, each a line of text or an object with the line under move. Anything else is read as no ideas.",
     theDefault: SUGGEST_RULES,
+  },
+  {
+    id: "mystery",
+    name: "The rules for a mystery",
+    about: "How a story's mystery is thought up, its answer first. Off until switched on in Settings.",
+    leansOn: `${JSON_SHAPE} A plan needs at least four clues, each at a place or with a person of the world, with exactly one that comes by itself and one that settles it.`,
+    theDefault: MYSTERY_RULES,
+  },
+  {
+    id: "mysteryCheck",
+    name: "The rules for checking a mystery",
+    about: "What a second request looks for in the plan of a mystery. One that fails is thrown out and another is written.",
+    leansOn: "The answer must be one JSON object with a list called fails, empty when the plan holds. Anything else counts as not passed.",
+    theDefault: MYSTERY_CHECK,
   },
   {
     id: "fightTalk",
