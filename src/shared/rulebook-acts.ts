@@ -10,23 +10,16 @@ import { DAMAGE_TYPES, type DamageType } from "./rulebook-full.ts";
 import type { DamagePart } from "./rulebook-attack.ts";
 import type { Leaves } from "./rulebook-leaves.ts";
 import type { GivenCondition, Until } from "./rulebook-lasting.ts";
+import { limitOf, words, type ActLimit, type ActWords } from "./rulebook-actwords.ts";
+import { readRush } from "./rulebook-rushes.ts";
 import { ABILITIES, ABILITY_NAME, type CreatureSize } from "./rulebook-play.ts";
 import type { Ability } from "./rulebook.ts";
 import type { SpellArea } from "./rulebook-zone.ts";
 
-/** An action as a sheet keeps it: its name as the book prints it, with how often it can be used, and its words. */
-export interface ActWords {
-  name: string;
-  text: string;
-  /** It is printed among its Bonus Actions, and takes that in place of the action (docs/rulebook.md R227). */
-  bonus?: true;
-}
+export type { ActLimit, ActWords } from "./rulebook-actwords.ts";
 export const ACTS_MOST = 8;
 export const ACT_NAME_MOST = 60;
 export const ACT_TEXT_MOST = 1400;
-
-/** How often it can be used: "Recharge 5-6" comes back on a 5 or a 6, "1/Day" after a Long Rest. */
-export type ActLimit = { is: "recharge"; from: number } | { is: "day"; times: number };
 
 /** Whom it reaches. */
 export type ActWho =
@@ -109,16 +102,6 @@ const DICE = "(\\d+)(?: \\((\\d+)d(\\d+)(?: ([+-]) (\\d+))?\\))? (\\w+) damage";
 /** "the dragon's", "the swarm's", "the sphinx's". */
 const ITS = "the [\\w ]+?'s?";
 
-const words = (text: string): string =>
-  text
-    .replace(/\*/g, "")
-    .replace(/[\u2018\u2019]/g, "'")
-    .replace(/[\u2212\u2013]/g, "-")
-    .replace(/\s+/g, " ")
-    .trim()
-    // Some breaths of the book begin with a full stop of their own.
-    .replace(/^\.\s*/, "");
-
 const conditionsIn = (list: string): GivenCondition[] => [...list.matchAll(new RegExp(CONDITION, "g"))].map((m) => m[0].toLowerCase() as GivenCondition);
 const sizeIn = (word: string | undefined): { size?: CreatureSize } => (word ? { size: word.toLowerCase() as CreatureSize } : {});
 const isType = (word: string): word is DamageType => (DAMAGE_TYPES as readonly string[]).includes(word);
@@ -132,15 +115,6 @@ function partAt(m: RegExpExecArray, at: number): DamagePart | undefined {
 
 /** A condition that turns the last save has to end, left for good: nothing in the book's words ends it but magic. */
 export const FOR_GOOD = 60 * 24 * 365;
-
-/** "Fire Breath (Recharge 5-6)" as a name and how often. Anything else in brackets is about when it can be used at all. */
-export function limitOf(name: string): { name: string; limit?: ActLimit } {
-  const m = /^(.*?)\s*\(([^)]*)\)\s*$/.exec(words(name));
-  if (!m) return { name: words(name) };
-  const again = /^Recharge ?(\d)(?:-6)?/.exec(m[2]!);
-  const day = /^(\d)\/Day/.exec(m[2]!);
-  return { name: m[1]!, ...(again ? { limit: { is: "recharge" as const, from: Number(again[1]) } } : day ? { limit: { is: "day" as const, times: Number(day[1]) } } : {}) };
-}
 
 /** Whom the words name, or nothing when they name somebody the app cannot tell apart. */
 function whoOf(said: string): ActWho | undefined {
@@ -388,8 +362,10 @@ export function actsFromStatBlock(block: { sections: readonly { title: string; e
   for (const section of block.sections) {
     if (section.title !== "Actions" && section.title !== "Bonus Actions") continue;
     for (const entry of section.entries) {
-      if (!/Saving Throw:/.test(entry.text) || /Attack Roll:/.test(entry.text)) continue;
       const act = { name: words(entry.name).slice(0, ACT_NAME_MOST), text: words(entry.text).slice(0, ACT_TEXT_MOST), ...(section.title === "Bonus Actions" ? { bonus: true as const } : {}) };
+      // A Bonus Action that moves somebody asks for no saving throw (rulebook-rushes.ts).
+      if (readRush(act) && acts.length < ACTS_MOST) acts.push(act);
+      if (!/Saving Throw:/.test(entry.text) || /Attack Roll:/.test(entry.text)) continue;
       if (readAct(act) && acts.length < ACTS_MOST) acts.push(act);
       else unplayed.push(limitOf(entry.name).name);
     }
@@ -407,7 +383,7 @@ export function readActs(raw: unknown): ActWords[] {
       const r = (a && typeof a === "object" ? a : {}) as Record<string, unknown>;
       return typeof r.name === "string" && typeof r.text === "string" ? [{ name: words(r.name).slice(0, ACT_NAME_MOST), text: words(r.text).slice(0, ACT_TEXT_MOST), ...(r.bonus === true ? { bonus: true as const } : {}) }] : [];
     })
-    .filter((a) => a.name !== "" && readAct(a) !== undefined)
+    .filter((a) => a.name !== "" && (readAct(a) ?? readRush(a)) !== undefined)
     .slice(0, ACTS_MOST);
 }
 

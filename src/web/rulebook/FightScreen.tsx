@@ -14,7 +14,7 @@ import type { InspireRequest } from "../../shared/rulebook-inspire.ts";
 import type { OpponentsRequest } from "../../shared/rulebook-encounter.ts";
 import { QUICK_ATTACK, chainTicks, chainWhy, hasChain, isInvested } from "../../shared/rulebook-familiar.ts";
 import { OUTCOMES, TALK_MOST, ledBy, type FightRequest, type FightState, type Fighter, type Outcome, type Side } from "../../shared/rulebook-fight.ts";
-import { canRun, canSlip, castWhy, hurtsSays, lastMoved, spellFeet, strikePlan, waysOf, wayTo, type StrikePlan, type WalkRequest, type Way } from "../../shared/rulebook-board.ts";
+import { canRun, canSlip, castWhy, hurtsSays, lastMoved, leapTo, spellFeet, strikePlan, waysOf, wayTo, type StrikePlan, type WalkRequest, type Way } from "../../shared/rulebook-board.ts";
 import { coverOf, SQUARE_FEET, feetApart, freeNear, keyOf, sameSquare, squaresApart, wideOf, type AreaAt, type Square, type Stand } from "../../shared/rulebook-map.ts";
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
 import { isPhantasm, phantasmOf, struckAlready } from "../../shared/rulebook-phantasm.ts";
@@ -662,7 +662,7 @@ export function FightScreen({
   const attack = armed.find((a) => a.name === attackName) ?? armed[0] ?? attacks[0]!;
   const blowSheet = pet?.sheet ?? sheet;
   const how = howOf(attack, thrown ? "ranged" : "melee");
-  const spent = left.actions <= 0 && left.attacks <= 0;
+  const spent = left.actions <= 0 && left.attacks <= 0 && left.blow === "";
   const loose = unboundOf(lasting, fight.turn) !== undefined;
   const pinned = outside(lasting, fight.turn) || (book.counted[fight.turn] ?? []).some((c) => SPEED_ZERO.has(bookCondition(c)?.key ?? ""));
   // What Exhaustion takes off their Speed: 5 feet for each level (docs/rulebook.md R126).
@@ -1152,10 +1152,11 @@ export function FightScreen({
     if (move === "cast") return "Which spell?";
     if (move === "ready") return "What to do, and what to wait for.";
     if (spot) return "";
-    if (blinks) return "Press the square they are on now.";
+    if (blinks) return walk.blink!.leaps ? "Press the square they come down on." : "Press the square they are on now.";
     // spells/spell-descriptions/sanctuary: "either choose a new target or lose the attack or spell".
     if (left.turned) return left.turned.kind === "attack" ? `The attack with ${left.turned.name} was turned. Attack somebody else with it, or let it go.` : `${left.turned.name} was turned. Cast it at somebody else, or let it go.`;
     if (left.attacks > 0) return `${left.attacks === 1 ? "One more attack" : `${left.attacks} more attacks`} this turn. Press whom to attack.`;
+    if (left.blow) return `One ${left.blow} more, with up to half their Speed to get there. Press whom to attack.`;
     if (left.strikes > 0) return `${left.strikes === 1 ? "One Unarmed Strike" : `${left.strikes} Unarmed Strikes`} left. Press whom to strike.`;
     const told = pets.find((p) => p.left.strikes > 0);
     if (told) return `${told.f.name} has ${told.left.strikes === 1 ? "a strike" : `${told.left.strikes} strikes`} left. Press whom to attack.`;
@@ -1835,12 +1836,15 @@ export function FightScreen({
     }
     if (!looked === !spot) return null;
     if (spot) {
-      const past = [...new Set((goes?.past ?? []).map((x) => nameOf(x.personId)))];
+      const jump = blinks && walk?.blink?.leaps && walking ? leapTo(walk, spot) : null;
+      const past = [...new Set(((jump ?? goes)?.past ?? []).map((x) => nameOf(x.personId)))];
       const who = walk ? nameOf(walk.personId) : "";
       const says = !walk || !steps
         ? "Nobody of yours can walk now."
         : blinks
-          ? walking ? `${who} stands here now.` : `They can be anywhere within ${walk.blink} feet that they could see.`
+          ? walking
+            ? walk.blink!.leaps ? `${who} leaps ${feetApart(walk.walker, { ...spot, size: walk.walker.size })} feet.` : `${who} stands here now.`
+            : `${walk.blink!.leaps ? "They can come down" : "They can be"} anywhere within ${walk.blink!.feet} feet${walk.blink!.unseen ? "" : " that they can see"}.`
           : walk.cannot
             ? walk.cannot
             : !goes
@@ -1861,7 +1865,7 @@ export function FightScreen({
             )}
             {walking && (
               <Button look="primary" disabled={held} onClick={goThere} data-map-go>
-                {blinks ? "Stand here" : far1 ? "Dash there" : "Walk there"}
+                {blinks ? (walk.blink!.leaps ? "Leap there" : "Stand here") : far1 ? "Dash there" : "Walk there"}
               </Button>
             )}
           </div>

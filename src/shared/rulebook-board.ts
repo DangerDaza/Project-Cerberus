@@ -9,7 +9,7 @@ import type { AttackRoll, Cover } from "./rulebook-attack.ts";
 import { areaOf, reachFeet } from "./rulebook-area.ts";
 import type { FightEvent, FightState } from "./rulebook-fight.ts";
 import { blinksWith } from "./rulebook-lasting.ts";
-import { SQUARE_FEET, coverOf, drawnTo, drivenFrom, feetApart, freeNear, leavesReach, pathTo, reachOf, sameSquare, squaresApart, wideOf, type AreaAt, type Ground, type Other, type Square, type Stand, type Step, type Walker } from "./rulebook-map.ts";
+import { SQUARE_FEET, costOf, coverOf, drawnTo, drivenFrom, feetApart, freeNear, leavesReach, passes, pathTo, reachOf, sameSquare, squaresApart, straightTo, wideOf, type AreaAt, type Ground, type Other, type Square, type Stand, type Step, type Walker } from "./rulebook-map.ts";
 import type { Apart } from "./rulebook-tell.ts";
 import type { Cost } from "./rulebook-turn.ts";
 import { isIn, walkedGround, type AreaMet, type AreaView } from "./rulebook-zone.ts";
@@ -30,7 +30,7 @@ export interface BoardLine {
   board?: OnMap;
   attack?: Partial<Pick<AttackRoll, "personId" | "targetId" | "mastery">>;
   cast?: { personId: number; spell?: string; fizzled?: unknown };
-  use?: { personId: number; action: string };
+  use?: { personId: number; action: string; jump?: { feet: number; leaps?: true } };
   away?: readonly Apart[];
 }
 
@@ -41,11 +41,15 @@ export interface Board {
   blinks: Map<number, Blink>;
 }
 
-/** A jump in a blink: how far it goes, whether the place need not be seen, and who comes along. */
+/**
+ * A jump in a blink: how far it goes, whether the place need not be seen, and who comes along. `leaps`: they jump there
+ * with their legs, out of the reach of whoever stands beside them.
+ */
 export interface Blink {
   feet: number;
   unseen?: true;
   brings?: number;
+  leaps?: true;
 }
 
 /** spells/spell-descriptions/dimension-door: "Range: 500 feet". "It can be a place you can see, one you can visualize, or one you can describe by stating distance and direction". */
@@ -69,9 +73,9 @@ export function boardReader(): { take: (line: BoardLine) => void; now: () => Boa
       if (!board) return;
       if (f?.type === "turn" || f?.type === "leave") board.blinks = new Map();
       if (f?.type === "leave") board.stands = board.stands.filter((s) => s.personId !== f.personId);
-      const jumps = line.cast && !line.cast.fizzled && blinksWith(line.cast.spell ?? "") ? line.cast.personId : line.use?.action === "clouds-jaunt" ? line.use.personId : (line.away ?? []).find((a) => a.near === undefined && a.after === undefined && a.along === undefined && a.personId === byOf(line))?.personId;
+      const jumps = line.cast && !line.cast.fizzled && blinksWith(line.cast.spell ?? "") ? line.cast.personId : line.use?.action === "clouds-jaunt" || line.use?.jump ? line.use.personId : (line.away ?? []).find((a) => a.near === undefined && a.after === undefined && a.along === undefined && a.personId === byOf(line))?.personId;
       const brings = (line.away ?? []).find((a) => a.along !== undefined && a.along === jumps)?.personId;
-      if (jumps !== undefined) board.blinks.set(jumps, line.cast?.spell === DOOR ? { feet: DOOR_FEET, unseen: true, ...(brings !== undefined ? { brings } : {}) } : { feet: BLINK_FEET });
+      if (jumps !== undefined) board.blinks.set(jumps, line.cast?.spell === DOOR ? { feet: DOOR_FEET, unseen: true, ...(brings !== undefined ? { brings } : {}) } : (line.use?.jump ?? { feet: BLINK_FEET }));
       for (const s of line.board?.stands ?? []) {
         board.stands = [...board.stands.filter((x) => x.personId !== s.personId), s];
         if (!line.board?.ground) board.blinks.delete(s.personId);
@@ -376,6 +380,36 @@ export function bestSpot(ways: Ways, w: Walks, good: (at: Stand) => number | nul
   if (!best) return null;
   const to = { x: best.step.x, y: best.step.y };
   return best.step.from === null ? { to, path: [], feet: 0, past: [], into: [], hurts: [] } : wayTo(ways, w, to);
+}
+
+/** Straight at somebody, until they stand beside them or so many feet are gone. Null where not one step goes that way. */
+export function straightWay(ground: Ground, w: Walks, target: Stand, feet: number): Way | null {
+  const walked = walkedGround(ground, w.areas ?? []);
+  const line = straightTo(w.walker, target);
+  let best: { path: Square[]; feet: number } | null = null;
+  for (let n = 1; n <= line.length; n++) {
+    const path = line.slice(0, n);
+    if (squaresApart({ ...w.walker, ...(path.at(-2) ?? w.walker) }, target) <= 1) break;
+    const each = costOf(walked, w.walker, w.others, path);
+    // Past a friend, and not onto them: the line goes on, and only they are no place to stop.
+    if (!each) {
+      if (costOf(walked, w.walker, w.others.filter((o) => passes(w.walker, o) === false), path)) continue;
+      break;
+    }
+    const cost = each.reduce((a, b) => a + b, 0);
+    if (cost > feet) break;
+    best = { path, feet: cost };
+  }
+  return best && { to: best.path.at(-1)!, ...best, past: leavesReach(w.walker, best.path, w.strikers), into: entersOf(w, best.path), hurts: hurtsOf(w, best.path) };
+}
+
+/**
+ * One jump to a square, which takes no feet of its own (docs/rulebook.md R229). Whoever's reach it goes out of strikes
+ * as they spring, and only the square they land on counts for the areas of spells.
+ */
+export function leapTo(w: Walks, to: Square): Way {
+  const past = leavesReach(w.walker, straightTo(w.walker, to), w.strikers).map((p) => ({ ...p, step: 0 }));
+  return { to, path: [to], feet: 0, past, into: entersOf(w, [to]), hurts: hurtsOf(w, [to]) };
 }
 
 /** How somebody could strike at another from the map as it stands. */

@@ -1050,6 +1050,8 @@ export interface UseRoll {
   name: string;
   /** What it took from what they count, and what it gave back (a number below 0). */
   spent: { id: string; by: number }[];
+  /** It takes them somewhere else, this many feet away at the most: in a blink, or in one jump (rulebook-rushes.ts). */
+  jump?: { feet: number; leaps?: true };
   /** Spell slots it spent (above 0) or gave back (below 0), by level. */
   slots?: { level: number; by: number; pact?: true }[];
   /** What it switched on or off: a key of STATES. */

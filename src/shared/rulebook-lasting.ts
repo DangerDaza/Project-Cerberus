@@ -615,7 +615,7 @@ export interface LastingLine extends Blow {
   attack?: { personId?: number; targetId?: number; name?: string; how?: string; hit?: boolean; damage?: readonly { kind: string; total: number }[]; mastery?: { name: string; save?: unknown } };
   cast?: { personId: number; spell?: string; concentration?: boolean; how?: string; fizzled?: unknown; results: readonly ({ targetId: number; attack?: unknown; save?: unknown; damage?: readonly { kind: string; total: number }[] } & Blow)[] };
   spends?: { personId: number; costs?: readonly string[] };
-  use?: { personId?: number; action?: string; results?: readonly Blow[]; saves?: readonly { targetId: number; dice?: readonly number[]; skill?: string }[] };
+  use?: { personId?: number; action?: string; jump?: { leaps?: true }; results?: readonly Blow[]; saves?: readonly { targetId: number; dice?: readonly number[]; skill?: string }[] };
   check?: { personId: number; dice?: readonly number[]; kind?: string; due?: { by: number; source?: string }; dealer?: number };
   /** The damage is a spell area's, dealt with no saving throw. */
   harms?: { by: number; source: string };
@@ -685,7 +685,7 @@ export const shownIn = (l: LastingLine): number[] => [
   ...(l.use?.personId !== undefined && l.use.results?.some((r) => r.book?.type === "damage" && r.book.personId !== l.use!.personId) ? [l.use.personId] : []),
 ];
 
-const STIRS: ReadonlySet<string> = new Set(["action", "magic", "bonus", "reaction", "attack", "strike", "nick", "horde", "cleave", "haste"]);
+const STIRS: ReadonlySet<string> = new Set(["action", "magic", "bonus", "reaction", "attack", "strike", "given", "nick", "horde", "cleave", "haste"]);
 /** Whoever a line has taking an action, a Bonus Action or a Reaction, or nobody. */
 export const stirredIn = (l: LastingLine): number | undefined => (l.spends?.costs?.some((c) => STIRS.has(c)) ? l.spends.personId : undefined);
 
@@ -750,6 +750,9 @@ function fadesIn(g: Given, l: LastingLine, hurt: readonly number[], dealer: numb
   return g.fades === "others" && dealer !== undefined && dealer !== g.by && hurt.includes(g.personId) && allied(sideOf, dealer, g.by);
 }
 
+/** Whether a use took whoever did it somewhere else in a blink: a Goliath's Cloud's Jaunt, a Blink Dog's Teleport. A leap does not. */
+export const vanishes = (use: { action?: string; jump?: { leaps?: true } }): boolean => use.action === "clouds-jaunt" || (use.jump !== undefined && !use.jump.leaps);
+
 /** Whether a line took two people from beside each other: one was pushed, was somewhere else in a blink, or left the fight. */
 function parts(l: LastingLine, a: number, b: number): boolean {
   const gone = (id: number | undefined): boolean => id === a || id === b;
@@ -757,7 +760,7 @@ function parts(l: LastingLine, a: number, b: number): boolean {
     (l.away ?? []).some((x) => gone(x.personId) && !(x.near !== undefined && gone(x.near))) ||
     (l.attack?.mastery?.name === "Push" && gone(l.attack.targetId)) ||
     (l.cast !== undefined && !l.cast.fizzled && blinksWith(l.cast.spell ?? "") && gone(l.cast.personId)) ||
-    (l.use?.action === "clouds-jaunt" && gone(l.use.personId)) ||
+    (l.use !== undefined && vanishes(l.use) && gone(l.use.personId)) ||
     (l.fight?.type === "leave" && gone(l.fight.personId))
   );
 }

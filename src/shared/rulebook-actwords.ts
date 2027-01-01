@@ -1,0 +1,34 @@
+// An action of a stat block as the book prints it, before anything is read out of it: its name, with how often it can
+// be used, and its words. What asks for a saving throw is read in rulebook-acts.ts, and what moves somebody for a Bonus
+// Action in rulebook-rushes.ts.
+
+/** An action as a sheet keeps it: its name as the book prints it, with how often it can be used, and its words. */
+export interface ActWords {
+  name: string;
+  text: string;
+  /** It is printed among its Bonus Actions, and takes that in place of the action (docs/rulebook.md R227). */
+  bonus?: true;
+}
+
+/** How often it can be used: "Recharge 5-6" comes back on a 5 or a 6, "1/Day" after a Long Rest. */
+export type ActLimit = { is: "recharge"; from: number } | { is: "day"; times: number };
+
+/** The book's words without its emphasis, its curly marks and its long dashes. */
+export const words = (text: string): string =>
+  text
+    .replace(/\*/g, "")
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u2212\u2013]/g, "-")
+    .replace(/\s+/g, " ")
+    .trim()
+    // Some breaths of the book begin with a full stop of their own.
+    .replace(/^\.\s*/, "");
+
+/** "Fire Breath (Recharge 5-6)" as a name and how often. Anything else in brackets is about when it can be used at all. */
+export function limitOf(name: string): { name: string; limit?: ActLimit } {
+  const m = /^(.*?)\s*\(([^)]*)\)\s*$/.exec(words(name));
+  if (!m) return { name: words(name) };
+  const again = /^Recharge ?(\d)(?:-6)?/.exec(m[2]!);
+  const day = /^(\d)\/Day/.exec(m[2]!);
+  return { name: m[1]!, ...(again ? { limit: { is: "recharge" as const, from: Number(again[1]) } } : day ? { limit: { is: "day" as const, times: Number(day[1]) } } : {}) };
+}

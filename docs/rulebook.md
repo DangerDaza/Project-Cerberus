@@ -14395,11 +14395,11 @@ saving throw.
   (pick 1472). A wisp bends over anybody who has fallen within its reach (pick 1473). In a world where
   enemies fight plainly they strike and do no more.
 
-Not done: a Shadow’s, which hides only “While in Dim Light or Darkness”, and a Clay Golem’s Hasten,
-which is two at once and has to be recharged; what swallows somebody; a Nalfeshnee’s Horror Nimbus and
-a Centaur Trooper’s Trampling Charge; leaps, teleports and changes of shape; the spells some cast as a
-Bonus Action, which are in R228; and what follows a blow, such as a gnoll’s Rampage. What a spirit called by a spell does
-by its caster’s own numbers is left out too.
+Not done: a Shadow’s, which hides only “While in Dim Light or Darkness”; what swallows somebody; a
+Nalfeshnee’s Horror Nimbus and a Centaur Trooper’s Trampling Charge; and changes of shape. The spells
+some cast as a Bonus Action are in R228. Leaps, teleports, a Clay Golem’s Hasten, and what follows a
+blow, such as a gnoll’s Rampage, are in R229. What a spirit called by a spell does by its caster’s own
+numbers is left out too.
 
 Code: `src/shared/rulebook-quick.ts`, `quick-dash`, `quick-slip` and `quick-hide` in
 `src/shared/rulebook-features.ts`, `hurryCosts` and `actCost` in `src/shared/rulebook-turn.ts`,
@@ -14441,3 +14441,54 @@ Code: `QuickCast`, `quickFromStatBlock` and `readQuickCasts` in `src/shared/rule
 `src/server/rulebook/quickcast.ts`, `CastRoll.quick`, `SpellView.quick`. Tests:
 `tests/unit/rulebook-quickcast.test.ts`, `tests/e2e/13-rulebook-quickcast.spec.ts`. With the stand-in
 only: no real AI has told a fight with one of these.
+
+## R229. Gone in a blink, over in a leap, and mad at the sight of blood
+
+Fourteen stat blocks have a Bonus Action that moves somebody, or that follows a blow with another. None
+of them asks for a saving throw, so R225 and R227 read none of them. Now each is a button under
+*Features*, says that it takes a Bonus Action, and is used up and back as a breath is.
+
+- **Teleport.** “The dog teleports up to 40 feet to an unoccupied space it can see.” A Blink Dog, a
+  Marilith and a Balor: nobody strikes at them as they go, and it takes none of their feet. On a map the
+  player presses the square they stand on then, as after *Misty Step*.
+- **Leap.** “The bulette jumps up to 30 feet by spending 10 feet of movement.” The Bulette, the Giant Ape,
+  the Hezrou, the Lamia and the Half-Dragon. It goes over whoever is in between, and not through a wall. Whoever’s
+  reach they leave or go through may strike as they spring, before they come down (pick 1476).
+- **Charge.** “The troll moves up to half its Speed straight toward an enemy it can see.” A Xorn goes its
+  whole Speed. It takes none of their own feet, stops beside the enemy, and is refused where not one
+  step goes straight at them (pick 1477). Reach they leave on the way is struck at as on any walk.
+- **Rampage.** “Immediately after dealing damage to a creature that is already Bloodied, the gnoll moves
+  up to half its Speed, and it makes one Rend attack.” The Giant Hyena has it with its Bite. It is open
+  while that blow is the last thing they did, and the one it was dealt to was Bloodied before it
+  (pick 1478). It gives half their Speed and one attack more, with that and nothing else, at whoever they
+  like.
+- **Reel.** “The ettercap pulls one creature within 30 feet of itself that is Restrained by its Web
+  Strand up to 25 feet straight toward itself.” Only whoever hangs in that web is offered.
+- **Hasten.** “The golem takes the Dash and Disengage actions.” Both at once, for one Bonus Action.
+
+Enemies use them by themselves (R210). A troll whose blows reach nobody by walking charges, a bulette
+leaps and a golem hastens, where that brings somebody within their reach. A gnoll that finds blood goes
+on at once. An ettercap that has caught somebody draws them in, even when its action is gone with the
+web, since they are then beside it when its next turn comes (pick 1479). A Blink Dog that has struck is
+gone again from beside whoever it struck, if they could hurt it there, and stays near enough to come
+back (pick 1480). In a world where enemies fight plainly they do none of it.
+
+Without a map a teleport and a leap say how far, and the story says where. That a Balor can send “a
+willing demon within 10 feet of itself” in its own place stays with the story as well, and the line
+says so (pick 1481).
+
+Mended on the way: on a phone the panel of what has happened (R191) slid across the map each time a
+list closed over it. It waits beyond the edge now.
+
+Not done: a Will-o’-Wisp’s Vanish, which needs Concentration on something that is no spell; a Frost
+Giant’s War Cry; a Roc’s Swoop; a Centaur Trooper’s Trampling Charge; a Nalfeshnee’s Horror Nimbus; a
+Weretiger’s Prowl; changes of shape; and a Dryad’s way through the trees. A sheet saved before this
+keeps what it had; filled in from the rule book again it has these too.
+
+Code: `src/shared/rulebook-rushes.ts` reads them, `src/server/rulebook/rushes.ts` plays them,
+`straightWay` and `leapTo` in `src/shared/rulebook-board.ts`, `gives.feet`, `gives.blow` and the cost
+"given" in `src/shared/rulebook-turn.ts`, `UseRoll.jump`, and the choosing in
+`src/server/rulebook/think.ts`. What these and the actions of R225 share in reading is in
+`src/shared/rulebook-actwords.ts`. Tests: `tests/unit/rulebook-rushes.test.ts`,
+`tests/e2e/13-rulebook-rushes.spec.ts`. With the stand-in only: no real AI has told a fight with one of
+these.

@@ -8,7 +8,7 @@
 import { gapOf, heightOf } from "../../shared/rulebook-aloft.ts";
 import { ATTACK_EFFECTS, attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { areaOf, reachFeet, standsIn } from "../../shared/rulebook-area.ts";
-import { aimAt, besideOf, bestSpot, boardOf, canRun, hurtsOf, spellFeet, standOf, walkWords, waysOf, wayTo, worstOn, type Board, type MapView, type OnMap, type WalkView, type Way } from "../../shared/rulebook-board.ts";
+import { aimAt, besideOf, bestSpot, boardOf, canRun, hurtsOf, leapTo, spellFeet, standOf, walkWords, waysOf, wayTo, worstOn, type Board, type MapView, type OnMap, type WalkView, type Way } from "../../shared/rulebook-board.ts";
 import { classStateOf } from "../../shared/rulebook-classes.ts";
 import type { Fighter, FightState, Side } from "../../shared/rulebook-fight.ts";
 import { canAct } from "../../shared/rulebook-full.ts";
@@ -20,9 +20,10 @@ import { STORY_GROUND, groundFromWords, type PlaceWords } from "../../shared/rul
 import { asReady } from "../../shared/rulebook-own-ground.ts";
 import { ownGrounds } from "./grounds.ts";
 import { SPEED_ZERO, lastingSprint, type Given } from "../../shared/rulebook-lasting.ts";
+import { listed } from "../../shared/rulebook-aura.ts";
 import { unboundOf } from "../../shared/rulebook-wards.ts";
 import { isIn, walkedGround, zonesOf, type Zone } from "../../shared/rulebook-zone.ts";
-import { costOf, coverOf, feetApart, freeNear, keyOf, reachOf, sameSquare, squaresApart, terrainAt, type Ground, type Other, type Square, type Stand, type Step } from "../../shared/rulebook-map.ts";
+import { SQUARE_FEET, costOf, coverOf, feetApart, freeNear, keyOf, reachOf, sameSquare, squaresApart, terrainAt, type Ground, type Other, type Square, type Stand, type Step } from "../../shared/rulebook-map.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
 import { quickOf } from "../../shared/rulebook-quick.ts";
 import { slowedBy, tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
@@ -305,6 +306,8 @@ export interface WalkHow {
   dash?: boolean;
   /** The Disengage action first. */
   slips?: boolean;
+  /** One jump, paid for already (rushes.ts). */
+  leaps?: true;
 }
 
 /** After how many steps of a way somebody comes into an area: whoever walks, or whoever an area around them comes over. */
@@ -344,7 +347,7 @@ export function walkWay(world: WorldDb, storyId: number, personId: number, way: 
   const costs = hurryCosts(v.hurry, { dash: runs, slips: how.slips === true }, v.sprint === true, v.slinks === true);
   if (!costs) throw new UserError(`${me.name} has nothing left this turn to ${how.slips ? "take the Disengage action" : "take the Dash action"} with.`, 409);
   /** What each step of it costs. Whoever is stopped on the way has spent the feet as far as they got. */
-  let each = costOf(walkedGround(board.ground, v.areas), v.walker, v.others, way.path) ?? way.path.map(() => way.feet / way.path.length);
+  let each = (how.leaps ? null : costOf(walkedGround(board.ground, v.areas), v.walker, v.others, way.path)) ?? way.path.map(() => way.feet / way.path.length);
   const grips = holding(lastingNow(world, storyId), personId).map((h) => h.personId);
   const held = [...new Set([...grips, ...clingersOf(lastingNow(world, storyId), personId).map((g) => g.by)])].flatMap((id) => standOf(board, id) ?? []);
   const nameOf = (id: number): string => fight.fighters.find((f) => f.personId === id)?.name ?? "";
@@ -373,7 +376,9 @@ export function walkWay(world: WorldDb, storyId: number, personId: number, way: 
     const cross = path.length > 0 ? crossings(world, storyId, after).find((c) => c.personId === personId) : undefined;
     const ends = [...(cross ? cross.out.map((g) => `out of ${areaOf(g.source)}`) : []), ...(cross ? cross.into.map((z) => `into ${areaOf(z.given.source)}`) : [])];
     const says =
-      path.length > 0
+      path.length > 0 && how.leaps
+        ? `${me.name} leaps ${feetApart(from, end)} feet${ends.length > 0 ? `, ${ends.join(" and ")}` : ""}${is.length > 0 ? `, and lands beside ${listed(is.map(nameOf))}` : ""}.`
+        : path.length > 0
         ? walkWords(me.name, path.length * 5, last ? is.map(nameOf) : [], { dash: runs, crawls: v.walker.crawls === true, drags: grips.map(nameOf), feet, ends })
         : `${me.name} makes to leave ${past.map((p) => nameOf(p.personId)).join(" and ")}.`;
     // A Champion's step after a Critical Hit is walked first, and is none of the turn's own feet.
@@ -498,6 +503,31 @@ export function walkTo(world: WorldDb, storyId: number, raw: unknown, opts: { wr
   world.db.transaction(() => walkWay(world, storyId, person.id, way, how));
 }
 
+/** Whoever the app plays says where they come down after a jump. */
+export function landAt(world: WorldDb, storyId: number, person: { id: number; name: string }, to: Square): void {
+  const board = boardNow(world, storyId);
+  const v = walkOf(world, storyId, person.id, board);
+  if (board && v) blinkTo(world, storyId, person, board, v, to);
+}
+
+/**
+ * The square that is best to come down on after a jump of so many feet, of those they can see and that are free, or null
+ * where none is any good. `worth`: what there is in being there, and null where there is nothing.
+ */
+export function jumpSpot(board: Board, v: WalkView, feet: number, worth: (at: Stand) => number | null): { at: Stand; worth: number } | null {
+  const far = Math.floor(feet / SQUARE_FEET);
+  let best: { at: Stand; worth: number } | null = null;
+  for (let y = v.walker.y - far; y <= v.walker.y + far; y++) {
+    for (let x = v.walker.x - far; x <= v.walker.x + far; x++) {
+      const at: Stand = { personId: v.personId, size: v.walker.size, x, y };
+      if (sameSquare(at, v.walker) || !freeNear(board.ground, at, at.size, v.others, (s) => sameSquare(s, at)) || coverOf(board.ground, v.walker, at) === "total") continue;
+      const is = worth(at);
+      if (is !== null && (!best || is > best.worth)) best = { at, worth: is };
+    }
+  }
+  return best;
+}
+
 /** Where a jump in a blink ended: "you teleport up to 30 feet to an unoccupied space you can see". It costs nothing more than the spell did. */
 function blinkTo(world: WorldDb, storyId: number, person: { id: number; name: string }, board: Board, v: WalkView, to: Square): void {
   if (v.blink === undefined) throw new UserError(`${person.name} has not vanished from anywhere this turn.`, 409);
@@ -511,6 +541,11 @@ function blinkTo(world: WorldDb, storyId: number, person: { id: number; name: st
   const others = [...board.stands.filter((s) => s.personId !== person.id && s.personId !== other?.personId), end];
   const beside = other && freeNear(board.ground, to, other.size, others, (s) => squaresApart({ ...s, size: other.size }, end) <= 1);
   if (other && !beside) throw new UserError(`There is no room beside that square for ${world.getPerson(other.personId)?.name ?? "whoever comes along"}.`, 409);
+  if (v.blink.leaps) {
+    if (v.cannot) throw new UserError(v.cannot, 409);
+    world.db.transaction(() => walkWay(world, storyId, person.id, leapTo(v, to), { leaps: true }));
+    return;
+  }
   const stands = [end, ...(other && beside ? [{ personId: other.personId, size: other.size, x: beside.x, y: beside.y }] : [])];
   writeMove(world, storyId, { who: "", you: "", says: `${person.name} stands ${feetApart(v.walker, end)} feet from where they were${other ? `, with ${world.getPerson(other.personId)?.name ?? ""} beside them` : ""}.`, moved: { personId: person.id, left: [], near: [], path: [] } }, { board: { stands } });
   settleAreas(world, storyId);

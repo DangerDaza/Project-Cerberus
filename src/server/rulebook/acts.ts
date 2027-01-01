@@ -6,7 +6,9 @@
 // that did to their Hit Points, what it left on them and what it took of the turn. So Undo takes it back, a roll of it
 // can be mended, and everything that reads such a line reads this one.
 
+import type { ActLimit } from "../../shared/rulebook-actwords.ts";
 import { ACT_ID, actsOf, type Act } from "../../shared/rulebook-acts.ts";
+import { rushesOf } from "../../shared/rulebook-rushes.ts";
 import { ATTACK_EFFECTS, conditionsFor, damageTaken, type DamagePart, type DamageRolled } from "../../shared/rulebook-attack.ts";
 import { armorNamed } from "../../shared/rulebook-armor.ts";
 import { listed } from "../../shared/rulebook-aura.ts";
@@ -63,8 +65,8 @@ export const actsNow = (world: WorldDb, storyId: number, personId: number): Act[
 export function actsSpent(world: WorldDb, storyId: number, personId: number): { recharge: Set<string>; day: Map<string, number> } {
   const recharge = new Set<string>();
   const day = new Map<string, number>();
-  const acts = actsNow(world, storyId, personId);
-  if (!acts.some((a) => a.limit)) return { recharge, day };
+  const acts = limitedNow(world, storyId, personId);
+  if (acts.length === 0) return { recharge, day };
   let fighting = false;
   for (const m of world.listMessages(storyId)) {
     if (m.kind === "scene") recharge.clear();
@@ -87,8 +89,14 @@ export function actsSpent(world: WorldDb, storyId: number, personId: number): { 
   return { recharge, day };
 }
 
+/** What of a stat block's can be used only so often: its actions, and the Bonus Actions that move somebody (rushes.ts). */
+function limitedNow(world: WorldDb, storyId: number, personId: number): { name: string; limit?: ActLimit }[] {
+  const sheet = sheetIn(world, storyId, personId);
+  return [...actsOf(sheet), ...rushesOf(sheet)].filter((a) => a.limit);
+}
+
 /** Why an action cannot be used again yet, or nothing. */
-export function spentWhy(act: Act, spent: ReturnType<typeof actsSpent>): string {
+export function spentWhy(act: Pick<Act, "name" | "limit">, spent: ReturnType<typeof actsSpent>): string {
   if (spent.recharge.has(act.name) && act.limit?.is === "recharge") return `${act.name} is used up. As each of their turns begins a d6 is rolled, and a ${act.limit.from === 6 ? "6" : `${act.limit.from} or higher`} brings it back.`;
   if (act.limit?.is === "day" && (spent.day.get(act.name) ?? 0) >= act.limit.times) return `${act.name} is used up until they finish a Long Rest.`;
   return "";
@@ -104,7 +112,7 @@ export function actsBegin(world: WorldDb, storyId: number, personId: number): vo
   const cast = quick.length > 0 ? quickUsed(world, storyId, personId, quick) : null;
   if (!scene || !person || !spent || spent.size + (cast?.size ?? 0) === 0 || standingNow(world, storyId, personId).state !== "up") return;
   const back: { name: string; n: number }[] = [];
-  for (const act of actsNow(world, storyId, personId)) {
+  for (const act of limitedNow(world, storyId, personId)) {
     if (!spent.has(act.name) || act.limit?.is !== "recharge") continue;
     const n = dieOf(personId, 6);
     if (n >= act.limit.from) back.push({ name: act.name, n });
@@ -236,11 +244,8 @@ export function actReaches(world: WorldDb, storyId: number, person: Person, act:
   return ids.length > 0 ? { ids } : { problem: `${act.name} would catch nobody.` };
 }
 
-/**
- * Somebody uses one of their stat block's actions. `{ personId, action, target?, targets? }`: the action's id, and whom
- * it is for, or whom its area has to catch.
- */
-export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
+/** What a request to use something of a stat block's asks for, or a UserError where they cannot do anything now. */
+export function askedOf(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }) {
   if (!world.getStory(storyId)) throw new UserError("That story doesn't exist in this world.", 404);
   requireFull(world);
   if (opts.writing) throw new UserError("The narrator is still writing. Wait for it to finish, or press Stop.", 409);
@@ -251,7 +256,19 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
   if (!person) throw new UserError("That person isn't in this world.", 404);
   const here = sceneIds(world, storyId);
   if (!here.includes(person.id)) throw new UserError(`${person.name} is not in the scene.`);
-  const sheet = sheetIn(world, storyId, person.id);
+  const own = standingNow(world, storyId, person.id).state;
+  if (own !== "up") throw new UserError(`${person.name} is ${own === "dead" ? "dead" : "down, and can do nothing until they are on their feet again"}.`, 409);
+  const stuck = countedConditions(world, storyId, person.id).map((c) => c.name).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
+  if (stuck) throw new UserError(`${stuck.trim()}: ${person.name} can take no action, Bonus Action or Reaction.`, 409);
+  return { scene, r, person, here, sheet: sheetIn(world, storyId, person.id) };
+}
+
+/**
+ * Somebody uses one of their stat block's actions. `{ personId, action, target?, targets? }`: the action's id, and whom
+ * it is for, or whom its area has to catch.
+ */
+export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
+  const { scene, r, person, here, sheet } = askedOf(world, storyId, raw, opts);
   const act = actsOf(sheet).find((a) => `${ACT_ID}${a.name}` === r.action);
   if (!act) throw new UserError(`${person.name}'s sheet has no such action.`, 409);
 
@@ -259,10 +276,6 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
   const standing = new Map<number, Standing>();
   const stands = (id: number): Standing => standing.get(id) ?? standingNow(world, storyId, id, events);
   const names = (id: number): string[] => countedConditions(world, storyId, id).map((c) => c.name);
-  const own = stands(person.id).state;
-  if (own !== "up") throw new UserError(`${person.name} is ${own === "dead" ? "dead" : "down, and can do nothing until they are on their feet again"}.`, 409);
-  const stuck = names(person.id).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
-  if (stuck) throw new UserError(`${stuck.trim()}: ${person.name} can take no action, Bonus Action or Reaction.`, 409);
   const gone = spentWhy(act, actsSpent(world, storyId, person.id));
   if (gone) throw new UserError(gone, 409);
 
