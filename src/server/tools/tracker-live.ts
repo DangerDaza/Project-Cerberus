@@ -146,7 +146,7 @@ if (score.misses.length > 0) lines.push("", "What went wrong, reply by reply", .
 if (score.ties.length > 0) lines.push("", "Where the judges were split in half, for a person to read", ...score.ties.map((t) => `  ${t}`));
 if (score.thrownOut.length > 0) lines.push("", "What the app threw out of the tracker's reports", ...score.thrownOut.map((r) => `  ${String(r.times).padStart(3)}  ${r.reason}`));
 if (!standIn) {
-  lines.push("", `The run took ${bench.minutes()} minutes and cost $${(bench.app.getSetting<number>("cost.total", 0) - spentBefore).toFixed(2)} where the AI reports one. The judges' own requests are not in that figure.`);
+  lines.push("", `The run took ${bench.minutes()} minutes and cost $${(bench.app.getSetting<number>("cost.total", 0) - spentBefore).toFixed(2)}, the judges' requests with it, where the AI reports one.`);
   const saved = join(bench.dataDir, `tracker-live-${bench.stamp}.json`);
   writeFileSync(saved, `${JSON.stringify({ writtenBy: `${bench.narrator?.name ?? ""}, ${bench.narratorModel}`, readBy, judges: panel?.judges ?? [], score, marks, report }, null, 1)}\n`);
   lines.push(`The whole story and every reading are saved in ${saved}`);

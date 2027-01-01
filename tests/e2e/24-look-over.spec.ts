@@ -30,14 +30,18 @@ test("Settings has a column that lists its parts in five groups, and every word 
     "The AI's own switches",
     "The prompts",
     "The prompt log",
+    "Cerberus Core",
     "The note-taker",
     "The tracker",
     "Links",
+    "How people get on",
     "Made-up people",
     "Material to start from",
+    "Sibyl",
     "Search by meaning",
     "The two heads",
     "The pretend player",
+    "A mystery",
     "Ideas",
     "Word of you",
     "Days of their own",
@@ -45,10 +49,12 @@ test("Settings has a column that lists its parts in five groups, and every word 
     "Where you left off",
     "Voices",
     "Pictures",
+    "Extensions",
     "Backups",
     "Other devices",
     "In the background",
     "Update",
+    "Report a bug",
     "Spent so far",
   ]);
 
@@ -212,7 +218,7 @@ test("a story's other pages are listed in groups, and the page of big changes is
   await expect(groups.nth(0).getByRole("link")).toHaveText(["Who is here", "The world now", "Big changes"]);
   await expect(groups.nth(1).getByRole("link")).toHaveText([/^Memory/, /^Owed and promised/, "What you have heard", "Find in the story"]);
   await expect(groups.nth(2).getByRole("link")).toHaveText(["The two heads", "The last reply", "Time and cost"]);
-  await expect(groups.nth(3).getByRole("link")).toHaveText([/^People/, "Places"]);
+  await expect(groups.nth(3).getByRole("link")).toHaveText([/^People/, "Places", /^Sibyl/]);
   await expect(groups.nth(4).getByRole("link")).toHaveText(["Settings", "Guide", "Leave the story"]);
   // Nothing is called "The world" beside "The world now" any more.
   await expect(elseList(page).getByRole("link", { name: "The world", exact: true })).toHaveCount(0);
@@ -226,7 +232,7 @@ test("a world's pages are listed in groups: what it is made of, what is moving, 
   await page.goto(`/#/world/${story.worldId}`);
   const list = page.locator(".frame-index");
   await expect(list.locator(".frame-words")).toHaveCount(4);
-  await expect(list.locator(".frame-words").nth(0).getByRole("link")).toHaveText(["Stories", "People", "Places", "The web", "Who has what", "Revenge", "Lorebooks", "Material to start from"]);
+  await expect(list.locator(".frame-words").nth(0).getByRole("link")).toHaveText(["Stories", "People", "Places", "The web", "Who has what", "Revenge", "Lorebooks", "Sibyl", "Material to start from"]);
   await expect(list.locator(".frame-words").nth(1).getByRole("link")).toHaveText(["What has happened", "Plots", "What people are saying", "Memory"]);
   await expect(list.locator(".frame-words").nth(2).getByRole("link")).toHaveText(["Knives and chance", "Rule book", "About this world"]);
   await expect(list.locator(".frame-words").nth(3).getByRole("link")).toHaveText(["Back to the story", "Save a backup", "All worlds", "Guide", "Settings"]);

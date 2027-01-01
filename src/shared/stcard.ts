@@ -15,6 +15,7 @@
 //
 // It runs in a browser as well as on the server, and never throws.
 
+import { ownPartOf, type PersonExtras } from "./personfile.ts";
 import { whatBytesAre, whatItIs, whatTextIs } from "./stkind.ts";
 import { marksLeft, withoutNotes } from "./stnotes.ts";
 import type { PersonInput } from "./types.ts";
@@ -29,6 +30,8 @@ export interface CardRead {
   greetings: number;
   /** Things worth saying to the person about what was read, each a plain sentence. */
   said: string[];
+  /** Set when Cerberus itself made the file: what goes with them besides the boxes of their page. */
+  own?: PersonExtras;
 }
 
 type Rec = Record<string, unknown>;
@@ -213,6 +216,8 @@ export function personFromCard(parsed: unknown): CardRead | null {
   if (!looksLikeCard(parsed)) return null;
   const d = fieldsOf(parsed as Rec);
   const extensions = isRec(d.extensions) ? d.extensions : {};
+  const mine = ownPartOf(extensions);
+  if (mine) return { person: mine.person, bookEntries: 0, greetings: 0, said: mine.said, own: mine.extras };
   const said: string[] = [];
 
   const wholeName = str(d.name) || str(d.char_name);

@@ -44,14 +44,24 @@
 //   stand-in-bad-notes         quotes words that are not in the message
 //   stand-in-unreadable-notes  answers in a form the app cannot read
 //   stand-in-one-bad-note      writes one malformed note among the others
+//
+// It stands in for Sibyl too. She is asked in the form she answers in: a JSON
+// object in what the player says is given back as it is ({"say": ...,
+// "changes": [...]} or {"look": [...]}), and after a look she gives back the
+// object after the word THEN. "Make a guild book." gives a fixed small book.
+// Anything else she only repeats.
 
 import { LINK_RULES_LABEL, LINK_START_RULES_LABEL } from "../links/reader.ts";
 import { PICTURE_RULES_LABEL, PORTRAIT_RULES_LABEL } from "../pictures/describe.ts";
 import { ACCOUNT_RULES_LABEL, NOTE_RULES_LABEL } from "../memory/notetaker.ts";
 import { KEEPER_RULES_LABEL } from "../rules/keeper.ts";
+import { MYSTERY_CHECK_LABEL, MYSTERY_RULES_LABEL } from "../rules/truth.ts";
 import { HAND_RULES_LABEL } from "../rules/knife.ts";
 import { GRAPEVINE_RULES_LABEL } from "../rules/rumours.ts";
-import { BLANK_RULES_LABEL, CHAOS_RULES_LABEL, EVIL_RULES_LABEL } from "../rules/heads.ts";
+import { BETWEEN_RULES_LABEL, MANNERS_RULES_LABEL } from "../rules/between.ts";
+import { STILL_RULES_LABEL } from "../rules/exposed.ts";
+import { BLANK_RULES_LABEL, CHAOS_RULES_LABEL, EVIL_RULES_LABEL, MADE_RULES_LABEL } from "../rules/heads.ts";
+import { DONE_RULES_LABEL } from "../rules/windup.ts";
 import { BEATS as BEAT_KINDS } from "../../shared/rules.ts";
 import { questKindFromWords } from "../rules/quests.ts";
 import { flatten, words } from "../memory/words.ts";
@@ -66,6 +76,7 @@ import { WHICH_RULES_LABEL } from "../rulebook/whichroll.ts";
 import { SKILLS } from "../../shared/rulebook-play.ts";
 import { FILL_LIST_LABEL, FILL_RULES_LABEL } from "../rulebook/fromstory.ts";
 import { SEED_RULES_LABEL } from "../seeds/seeds.ts";
+import { SIBYL_RULES_LABEL } from "../sibyl/asking.ts";
 import { SUGGEST_RULES_LABEL } from "../suggest.ts";
 import { DAY_PLAN_RULES_LABEL } from "../rules/dayplan.ts";
 import { MOMENTS, STOCK_RULES_LABEL, WAYS_EACH } from "../fresh/stock.ts";
@@ -104,6 +115,25 @@ const LINES = [
   "If you can read this under my name, the speaker tags are working.",
   "Last line of the script. After this I start again from the top.",
 ];
+
+const GUILD_BOOK = {
+  say: "A book for the guild, with its ranks, its hall and its fees.",
+  changes: [
+    { do: "make_book", name: "The Lamplighters' Guild", note: "Who lights the lamps, and what it costs.", in_use: ["world"] },
+    { do: "make_entry", book: "The Lamplighters' Guild", title: "Ranks", text: "The guild has three ranks: wick, lamp and keeper. A wick carries oil, a lamp lights a street of their own, and a keeper answers for a whole quarter.", keys: ["guild rank", "wick", "keeper"], known: "all" },
+    { do: "make_entry", book: "The Lamplighters' Guild", title: "The hall", text: "The guild hall stands behind the fish market. Its door is never locked while a lamp is still dark.", keys: ["guild hall", "lamplighters"], known: "all" },
+    { do: "make_entry", book: "The Lamplighters' Guild", title: "What it hides", text: "The guild waters the oil and sells the rest. Only its keepers know.", keys: ["lamp oil"], known: "none" },
+  ],
+};
+
+/** Sibyl by a script: what the player wrote in her own form is given back, one look at a time. */
+function standinSibyl(req: AiRequest): string {
+  const said = (req.prompt.messages[0]?.parts.find((p) => p.label === "What they say now")?.text ?? "").replace("# What they say now\n", "");
+  if (/make a guild book/i.test(said)) return JSON.stringify(GUILD_BOOK);
+  const steps = said.split(/\bTHEN\b/);
+  const step = steps[Math.min(steps.length - 1, (req.prompt.messages.length - 1) / 2)]!.trim();
+  return step.startsWith("{") ? step : JSON.stringify({ say: `You said: ${said.trim()}`, changes: [] });
+}
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -151,7 +181,7 @@ export function standinReply(req: AiRequest, salt = 0): string {
   // player's line says "Nothing may happen now.", which is how a script gets
   // a narrator that leaves it out.
   const last = (req.prompt.messages.at(-1)?.parts ?? []).map((p) => p.text).join("\n");
-  const happens = /<happens>\nThis happens in this reply: (.+)\n/.exec(last)?.[1]?.trim();
+  const happens = /<happens>\n(?:This happens in this reply|.+ and nobody is in time to stop it): (.+)\n/.exec(last)?.[1]?.trim();
   if (happens && !last.includes("Nothing may happen now.")) parts.push(happens);
   else parts.push("Nothing else happens, because nobody is here to imagine it.");
   // A person's own way of showing a moment is used, word for word, when the
@@ -631,10 +661,13 @@ export function standinNotes(req: AiRequest): string {
   // How tense it was: 2, unless the player's message says "The tension is 7."
   // The beat is "quiet" unless it says "The beat is threat."
   const told = /<narrator>\n([\s\S]*?)\n<\/narrator>/.exec(text)?.[1] ?? "";
-  const scoreSaid = /\bThe tension is (\d+)\./.exec(text)?.[1];
+  const newest = playerLines(text).at(-1) ?? "";
+  const scoreSaid = /\bThe tension is (\d+)\./.exec(newest)?.[1];
   const beatSaid = /\bThe beat is ([a-z]+)\./.exec(text)?.[1] ?? "";
   const proof = sentencesOf(told)[0] ?? sentencesOf(playerLines(text).join(" "))[0] ?? "";
   const tension = { score: scoreSaid ? Number(scoreSaid) : 2, beat: (BEAT_KINDS as readonly string[]).includes(beatSaid) ? beatSaid : "quiet", quote: proof };
+  // How well things go: 5, unless the player's message says "The going is 9."
+  const going = Number(/\bThe going is (\d+)\./.exec(newest)?.[1] ?? 5);
   // Whether the narrator brought in what it was asked to: only if its words are there.
   const askedFor = section("What the storyteller was asked to bring in").trim();
   const brought = askedFor ? { shown: flatten(told).includes(flatten(askedFor)), quote: askedFor.split(/\s+/).slice(0, 12).join(" ") } : undefined;
@@ -643,7 +676,7 @@ export function standinNotes(req: AiRequest): string {
     .map((m) => ({ number: Number(m[1]), quote: m[2] ?? "" }))
     .filter((n) => flatten(told).includes(flatten(n.quote)));
   // Wrapped the way a chatty model might, to keep the reader honest.
-  return `Here are the notes.\n\n\`\`\`json\n${JSON.stringify({ tension, brought, notes, arrived, ended, settled, learned, over: conditionsOver, body: bodies, moved, said, found: foundThings, doubt: doubts, heard }, null, 1)}\n\`\`\``;
+  return `Here are the notes.\n\n\`\`\`json\n${JSON.stringify({ tension, going, brought, notes, arrived, ended, settled, learned, over: conditionsOver, body: bodies, moved, said, found: foundThings, doubt: doubts, heard }, null, 1)}\n\`\`\``;
 }
 
 /**
@@ -686,13 +719,25 @@ const HEAD_KINDS: [RegExp, string][] = [
  * A scripted head. It has no ideas: for each piece it was handed it says the
  * piece itself comes to a head now, and names the kind by the piece's words.
  * A piece that says "(never fits)" is given no place. With a blank page it
- * says the same thing every time, which is the point the test makes.
+ * says the same thing every time, which is the point the test makes. Asked to
+ * write something as done, it does, unless the event says "(never done)"; and
+ * an event of someone's is still possible unless the passage says "Number 1
+ * can't happen now."
  */
 export function standinHead(req: AiRequest): string {
   if (req.prompt.system[0]?.label === BLANK_RULES_LABEL) {
     return JSON.stringify({ ideas: [{ idea: "(Stand-in head with a blank page) A stranger arrives with bad news.", kind: "arrival", likely: 3 }] });
   }
   const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
+  const label = req.prompt.system[0]?.label ?? "";
+  if (label === STILL_RULES_LABEL) return JSON.stringify(Object.fromEntries([1, 2].map((n) => [n, text.includes(`Number ${n} can't happen now.`) ? "no" : "yes"])));
+  if (label === DONE_RULES_LABEL) {
+    const events = [...text.matchAll(/^\[(\d+)\] (.+)$/gm)].map((m) => ({ number: Number(m[1]), event: (m[2] ?? "").includes("(never done)") ? m[2] : (m[2] ?? "").replace(/\b(?:starts|begins|tries|is about) to (\w+)/g, "does $1") }));
+    return JSON.stringify({ events });
+  }
+  if (Object.values(MADE_RULES_LABEL).includes(label)) {
+    return JSON.stringify({ ideas: [{ idea: "(Stand-in head, making it up) The lamp goes out and the cash box is gone when it is lit again.", kind: "loss", likely: 3 }] });
+  }
   const pieces = /# The pieces\n([\s\S]*?)(?:\n\n# |$)/.exec(text)?.[1] ?? "";
   const ideas = [...pieces.matchAll(/^\[(\d+)\] (.+)$/gm)].map((m) => {
     const piece = m[2] ?? "";
@@ -737,6 +782,21 @@ export function standinAccount(req: AiRequest): string {
   const said = playerLines(text).join(" ").replace(/\s+/g, " ").trim();
   const body = said ? `The player wrote: ${said}` : "The player wrote nothing in this scene.";
   return `(Stand-in account: scripted text, no AI.) ${body}`.slice(0, 900);
+}
+
+/** A scene went 6 for everyone, unless the player wrote "The scene went 1." A person's ways are their name and the level. */
+export function standinBetween(req: AiRequest): string {
+  const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
+  const score = Number([...playerLines(text).join("\n").matchAll(/\bThe scene went (\d+)\./g)].at(-1)?.[1] ?? 6);
+  const [lines = "", met = ""] = (text.split("# The lines\n")[1] ?? "").split("# For the last time they met\n");
+  const numbers = (block: string): string[] => [...block.matchAll(/^(\d+)\. /gm)].map((m) => m[1] ?? "");
+  const all = (block: string, say: unknown): object => Object.fromEntries(numbers(block).map((n) => [n, say]));
+  return JSON.stringify({ scores: all(lines, score), wrongs: score === 1 ? all(lines, "(Stand-in) They were sold out for forty crowns.") : {}, last: all(met, "(Stand-in) They shared a table and talked about the weather.") });
+}
+
+export function standinManners(req: AiRequest): string {
+  const name = /^Name: (.+)$/m.exec(req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "")?.[1] ?? "They";
+  return JSON.stringify({ stranger: `${name} calls the other friend and gives no name.`, familiar: `${name} uses the other's name and talks shop.`, close: `${name} uses a nickname and answers what is asked.` });
 }
 
 /** The first one or two beside the player call back. "Name, take Enemy" makes that one go for them, if both are there. */
@@ -906,6 +966,14 @@ export class StandinConnector implements Connector {
         const answer = req.model === "stand-in-unreadable-notes" ? "" : job === TALK_RULES_LABEL ? standinTalk(req) : standinFought(req);
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
+      if (job === BETWEEN_RULES_LABEL || job === MANNERS_RULES_LABEL) {
+        const answer = req.model === "stand-in-unreadable-notes" ? "Nothing in the form you asked for." : job === MANNERS_RULES_LABEL ? standinManners(req) : standinBetween(req);
+        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
+      }
+      if (job === MYSTERY_RULES_LABEL || job === MYSTERY_CHECK_LABEL) {
+        const answer = req.model === "stand-in-unreadable-notes" ? "It was someone." : job === MYSTERY_RULES_LABEL ? standinMystery(req) : standinMysteryCheck(req);
+        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
+      }
       if (job === DAY_PLAN_RULES_LABEL) {
         const answer = standinDays(req);
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
@@ -929,11 +997,16 @@ export class StandinConnector implements Connector {
         const answer = standinSeeds(req);
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
+      if (job === SIBYL_RULES_LABEL) {
+        if (req.model === "stand-in-refuses") return { text: "", stopReason: "refusal", problem: "refusal", problemDetail: "The stand-in was asked to refuse.", usage: usage(0), model: req.model };
+        const answer = req.model === "stand-in-unreadable-notes" ? '{"say": "I have' : standinSibyl(req);
+        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
+      }
       if (job === LINK_RULES_LABEL || job === LINK_START_RULES_LABEL) {
         const answer = req.model === "stand-in-unreadable-notes" ? "Nothing in the form you asked for." : standinLinks(req);
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
-      const isHead = job === EVIL_RULES_LABEL || job === CHAOS_RULES_LABEL || job === BLANK_RULES_LABEL;
+      const isHead = job === EVIL_RULES_LABEL || job === CHAOS_RULES_LABEL || job === BLANK_RULES_LABEL || job === DONE_RULES_LABEL || job === STILL_RULES_LABEL || Object.values(MADE_RULES_LABEL).includes(job ?? "");
       if (isHead || job === NOTE_RULES_LABEL || job === ACCOUNT_RULES_LABEL || job === KEEPER_RULES_LABEL || job === HAND_RULES_LABEL || job === GRAPEVINE_RULES_LABEL || job === PRETEND_RULES_LABEL || job === TRACKER_RULES_LABEL || job === NEWCOMER_RULES_LABEL || job === STOCK_RULES_LABEL) {
         const answer =
           isHead
@@ -1108,6 +1181,37 @@ export function standinBlow(req: AiRequest, spell: boolean): string {
  * dealt, and one piece that names someone the world already has, as an AI
  * that ignored the rules would write, so the reader's throwing-away is tried.
  */
+const mysteryText = (req: AiRequest): string => req.prompt.messages.flatMap((m) => m.parts.map((p) => p.text)).join("\n");
+
+/** A mystery about the first person it may be about, with its clues in the first place. Asked for "one that falls apart", its first plan is refused. */
+function standinMystery(req: AiRequest): string {
+  const text = mysteryText(req);
+  const under = (head: string): string[] => (text.split(`# ${head}\n`)[1]?.split("\n\n")[0] ?? "").split("\n").filter((l) => l.startsWith("- "));
+  const who = under("Whom it can be about")[0]?.slice(2) ?? "";
+  const where = under("Its places")[0]?.slice(2).split(":")[0] ?? "";
+  const weak = text.includes("one that falls apart") && !text.includes("# What is wrong with it");
+  return JSON.stringify({
+    question: "Who emptied the blue tin?",
+    person: who,
+    matter: "the blue tin",
+    truth: `${who} emptied the blue tin on Sunday night to pay a debt.${weak ? " Nobody knows why." : ""}`,
+    because: "It would cost them everyone's trust.",
+    story: "I never went near the tin.",
+    admits: "",
+    does: `${who} leaves on the morning bus with what is left of the money.`,
+    clues: [
+      { what: "The blue tin is light, and empty when it is opened.", where, innocent: "Somebody paid the milkman.", comes: true, proof: false },
+      { what: "A pawn ticket lies folded in the bread bin.", where, innocent: "It is an old one.", comes: false, proof: false },
+      { what: "A bus timetable has one line underlined.", where, innocent: "Someone was going to the coast.", comes: false, proof: false },
+      { what: "A signed receipt for the debt is behind the clock.", where, innocent: "", comes: false, proof: true },
+    ],
+  });
+}
+
+function standinMysteryCheck(req: AiRequest): string {
+  return JSON.stringify({ fails: mysteryText(req).includes("Nobody knows why.") ? [{ question: 1, weight: "breaks", why: "It never says why." }] : [{ question: 7, weight: "small", why: "They could have asked for a loan." }] });
+}
+
 export function standinSeeds(req: AiRequest): string {
   if (req.model === "stand-in-unreadable-notes") return "I read about the world, but I have nothing in the form you asked for.";
   const text = req.prompt.messages.at(-1)?.parts.map((p) => p.text).join("\n") ?? "";
