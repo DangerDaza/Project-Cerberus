@@ -107,8 +107,8 @@ test("the card's own page says what it does to Speed, played the Full way only",
 
   // The form that gives the card says it before a level is chosen.
   await castRow(page, "Sarah").hover();
-  await castRow(page, "Sarah").getByRole("button", { name: "Give Sarah a condition" }).click();
-  const giving = page.getByRole("dialog", { name: "Give Sarah a condition" });
+  await castRow(page, "Sarah").getByRole("button", { name: "Give Sarah a tag or condition" }).click();
+  const giving = page.getByRole("dialog", { name: "Give Sarah a tag or condition" });
   await expect(giving.locator('[data-told="book:Exhaustion"]')).toContainText("Every d20 roll is 2 lower for each level. Their Speed is 5 feet less for each level.");
   await page.keyboard.press("Escape");
   await expect(giving).toBeHidden();

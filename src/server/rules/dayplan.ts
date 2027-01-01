@@ -7,6 +7,7 @@
 // and the days already written, so that lives can cross. It is never told
 // anyone's private notes, and nothing sealed.
 
+import { logAs } from "../promptlog.ts";
 import { DAY_LIMITS, daysWords, EVERY_DAY, hoursWords, WEEKDAYS, WEEKEND, whereWords, type DayLineInput, type DaysIdeas } from "../../shared/days.ts";
 import { flatten } from "../../shared/quote.ts";
 import type { Person, Place } from "../../shared/types.ts";
@@ -166,7 +167,7 @@ export async function suggestDays(app: AppDb, world: WorldDb, personIds: unknown
       .slice(0, DAY_LIMITS.people)
       .map((p) => ({ name: p.name, lines: written.get(p.id)!.map((l) => `${daysWords(l.days)}, ${hoursWords(l)}, ${whereWords(l)}`) })),
   });
-  const result = await makeConnector(row).stream({ prompt, model, effort: notes.effort, maxTokens: 2000 + 700 * asked.length, signal: signal ?? new AbortController().signal, options: aiOptions("noteTaker") }, () => {});
+  const result = await makeConnector(row).stream({ prompt, model, effort: notes.effort, maxTokens: 2000 + 700 * asked.length, signal: signal ?? new AbortController().signal, options: aiOptions("noteTaker"), ...logAs(world, null, "days") }, () => {});
   const costUsd = estimateCostUsd(result.model || model, result.usage);
   if (costUsd) app.addCost(costUsd);
   if (result.problem === "refusal") throw new UserError("The AI declined to write these days. You can write them by hand.", 502);

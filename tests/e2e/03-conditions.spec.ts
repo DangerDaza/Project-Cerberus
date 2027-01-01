@@ -11,8 +11,8 @@ const chips = (page: Page, name: string) => castRow(page, name).locator(".condit
 
 async function give(page: Page, who: string, fill: (dialog: ReturnType<Page["getByRole"]>) => Promise<void>): Promise<void> {
   await castRow(page, who).hover();
-  await castRow(page, who).getByRole("button", { name: `Give ${who} a condition` }).click();
-  const dialog = page.getByRole("dialog", { name: `Give ${who} a condition` });
+  await castRow(page, who).getByRole("button", { name: `Give ${who} a tag` }).click();
+  const dialog = page.getByRole("dialog", { name: `Give ${who} a tag` });
   await fill(dialog);
   await dialog.getByRole("button", { name: "Give it" }).click();
   await expect(dialog).toBeHidden();
@@ -22,7 +22,7 @@ test("give someone a condition, see it beside their name, and the narrator is to
   const { worldId, storyId } = await openStory(page, request);
   await openElse(page, "Who is here");
   await give(page, "Sarah", async (dialog) => {
-    await told(dialog, "Condition", "Jealous").check();
+    await told(dialog, "Tag", "Jealous").check();
     await expect(dialog.locator('[data-told="Jealous"]')).toContainText("Find out more about the rival");
     await dialog.getByLabel("About whom or what").fill("Dawn Reyes");
     await dialog.getByLabel("How Sarah does it").fill("With small, friendly questions");
@@ -53,7 +53,7 @@ test("the story ends a condition, and Undo gives it back", async ({ page, reques
   await openStory(page, request);
   await openElse(page, "Who is here");
   await give(page, "Sarah", async (dialog) => {
-    await told(dialog, "Condition", "Smitten").check();
+    await told(dialog, "Tag", "Smitten").check();
   });
   await expect(chips(page, "Sarah")).toHaveText(["Smitten"]);
 
@@ -71,10 +71,10 @@ test("an injury in the story shows on the person, and your own character is only
   await expect(chips(page, "Sarah")).toHaveText(["Hurt"]);
 
   await castRow(page, "Sam Calloway").hover();
-  await castRow(page, "Sam Calloway").getByRole("button", { name: "Give Sam Calloway a condition" }).click();
-  const dialog = page.getByRole("dialog", { name: "Give Sam Calloway a condition" });
-  await expect(dialog.getByRole("radiogroup", { name: "Condition" }).getByRole("radio")).toHaveCount(3);
-  for (const name of ["Hurt", "Exhausted", "Your own"]) await expect(told(dialog, "Condition", name)).toHaveCount(1);
+  await castRow(page, "Sam Calloway").getByRole("button", { name: "Give Sam Calloway a tag" }).click();
+  const dialog = page.getByRole("dialog", { name: "Give Sam Calloway a tag" });
+  await expect(dialog.getByRole("radiogroup", { name: "Tag" }).getByRole("radio")).toHaveCount(3);
+  for (const name of ["Hurt", "Exhausted", "Your own"]) await expect(told(dialog, "Tag", name)).toHaveCount(1);
   await expect(dialog).toContainText("the app does not decide how you feel");
 });
 
@@ -87,7 +87,7 @@ test("a sealed condition leaves no trace on the screen or in anything it can ask
   });
 
   await give(page, "Sarah", async (dialog) => {
-    await told(dialog, "Condition", "Vengeful").check();
+    await told(dialog, "Tag", "Vengeful").check();
     await dialog.getByLabel("About whom or what").fill("ZEBRA-FINCH the canary");
     await told(dialog, "Who knows", "sealed").check();
     await expect(dialog).toContainText("Only the story can end it.");

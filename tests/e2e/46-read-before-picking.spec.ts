@@ -38,14 +38,14 @@ for (const size of [
       await openElse(page, "Who is here");
       const row = page.locator(".cast-item", { hasText: "Sarah" });
       await row.hover();
-      await row.getByRole("button", { name: "Give Sarah a condition" }).click();
-      const dialog = page.getByRole("dialog", { name: "Give Sarah a condition" });
+      await row.getByRole("button", { name: "Give Sarah a tag" }).click();
+      const dialog = page.getByRole("dialog", { name: "Give Sarah a tag" });
       await page.setViewportSize({ width: size.width, height: size.height });
-      const options = dialog.getByRole("radiogroup", { name: "Condition" }).locator(".told-option");
+      const options = dialog.getByRole("radiogroup", { name: "Tag" }).locator(".told-option");
       for (const words of await options.locator(".field-hint").all()) await expect(words).toBeVisible();
       await expect(options.locator(".field-hint")).toHaveCount(await options.count());
       await expect(dialog.locator('[data-told="sealed"]')).toContainText("Only the story can end it.");
-      const smitten = told(dialog, "Condition", "Smitten");
+      const smitten = told(dialog, "Tag", "Smitten");
       await expect(smitten).not.toBeChecked();
       await smitten.scrollIntoViewIfNeeded();
       const before = (await smitten.boundingBox())!.y;
