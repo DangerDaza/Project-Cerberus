@@ -23,6 +23,7 @@ import { BooksPanel } from "./BooksPanel.tsx";
 import { EntriesPanel, sorted, type EntrySort } from "./EntriesPanel.tsx";
 import { EntryEditor, type SaveState } from "./EntryEditor.tsx";
 import { Check, LinksPick, href, inUse } from "./pieces.tsx";
+import { onSibylChanged } from "../sibyl/api.ts";
 import "./lore.css";
 
 // ---- which book, which entry ---------------------------------------------------------------
@@ -158,7 +159,14 @@ type Asking =
   | { what: "delete-entry"; entry: LoreEntry }
   | null;
 
-export function LorePage({ worldId }: { worldId: string }) {
+export function LorePage({
+  worldId,
+  sibyl,
+}: {
+  worldId: string;
+  /** Sibyl: whether she stands beside the page, and how she is called there. With no room for both the word leads to her own page. */
+  sibyl?: { here: boolean; onPick?: () => void } | undefined;
+}) {
   const place = usePlace();
   const [view, setView] = useState<LoreView | null>(null);
   const [open, setOpen] = useState<LoreBookView | null>(null);
@@ -225,6 +233,28 @@ export function LorePage({ worldId }: { worldId: string }) {
       gone = true;
     };
   }, [worldId, place.bookId]);
+
+  // Sibyl, beside this page, kept something or took it back: everything here is read again.
+  const flush = saver.flush;
+  useEffect(
+    () =>
+      onSibylChanged(() => {
+        void (async () => {
+          await flush();
+          await loadView();
+          const at = openRef.current?.book.id;
+          if (at === undefined) return;
+          try {
+            setOpen(await loreApi.book(worldId, at));
+            setRev((n) => n + 1);
+          } catch {
+            // The book that was open is the one that went.
+            go(href.lore(worldId));
+          }
+        })();
+      }),
+    [worldId, flush, loadView],
+  );
 
   /** Both panels as they stand after a change. */
   const take = (both: Both): void => {
@@ -352,6 +382,15 @@ export function LorePage({ worldId }: { worldId: string }) {
       <div className="lore-top">
         <h1>Lorebooks</h1>
         <p className="muted">What was written about {view.world.name} before any story began. Where a book and a story have come to disagree, the story is right.</p>
+        {sibyl && !sibyl.here && (
+          <p>
+            {sibyl.onPick ? (
+              <Button onClick={sibyl.onPick}>Have Sibyl write some</Button>
+            ) : (
+              <a href={href.world(worldId, "sibyl")}>Have Sibyl write some</a>
+            )}
+          </p>
+        )}
       </div>
 
       {trouble && <Notice onDismiss={() => setTrouble(null)}>{trouble}</Notice>}

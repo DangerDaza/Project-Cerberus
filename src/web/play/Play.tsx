@@ -965,6 +965,7 @@ function PlayPages({
       word("who", "Who is here"),
       word("find", "Find in the story"),
       { to: at("reply"), word: "Prompt inspector", current: isLeaf(section) },
+      { to: href.world(worldId, "sibyl"), word: "Sibyl", current: worldPageOf(section) === "sibyl", note: "has something made for this world" },
       // Listed only when there is one, so that nobody who never asked for it meets it.
       ...(extensions.list.length > 0 ? [word("extensions", "Extensions")] : []),
     ],
@@ -975,7 +976,7 @@ function PlayPages({
     ],
   ];
   const ofWorld = worldPageOf(section);
-  const inAtlas = ofWorld !== null || (section !== null && chapterWord(section) !== "");
+  const inAtlas = (ofWorld !== null && ofWorld !== "sibyl") || (section !== null && chapterWord(section) !== "");
   // On a narrow screen a page of the Atlas keeps the Atlas itself a press away.
   const near: IndexWord[] | undefined = inAtlas
     ? (["atlas", "people", "places"] as const).map((id) => ({ to: at(id), word: id === "atlas" ? "Atlas" : chapterWord(id), current: section === id }))

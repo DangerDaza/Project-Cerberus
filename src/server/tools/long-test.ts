@@ -77,8 +77,9 @@ if (!standIn) {
 
 const before = app.getSetting<number>("cost.total", 0);
 let judging = 0;
-const narrating = (): number => app.getSetting<number>("cost.total", 0) - before;
-const spent = (): number => narrating() + judging;
+// The judges' requests are in the folder's total too, and are told apart here.
+const spent = (): number => app.getSetting<number>("cost.total", 0) - before;
+const narrating = (): number => spent() - judging;
 /** The dearest step so far, so that the next one can be seen not to fit. */
 let dearest = 0.1;
 
@@ -90,7 +91,7 @@ const panel = standIn
         model: j.model,
         ask: async (rules, text) => {
           const reply = await j.ask(rules, text);
-          judging += estimateCostUsd(j.model, reply.usage ?? null) ?? 0;
+          judging += estimateCostUsd(reply.model || j.model, reply.usage ?? null) ?? 0;
           return reply;
         },
       })),

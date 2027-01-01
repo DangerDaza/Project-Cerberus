@@ -222,7 +222,7 @@ test("the words under the line come in three groups, and the first keeps a row t
 test("a story's other pages are a short list, and the Atlas shows its chapters only while it is open", async ({ page, request }) => {
   await openStory(page, request);
   await openElse(page, "Who is here");
-  await expect(elseList(page).getByRole("link")).toHaveText(["Atlas", "Who is here", "Find in the story", "Prompt inspector", "Settings", "Guide", "Leave the story"]);
+  await expect(elseList(page).getByRole("link")).toHaveText(["Atlas", "Sibyl", "Who is here", "Find in the story", "Prompt inspector", "Settings", "Guide", "Leave the story"]);
 
   await elseList(page).getByRole("link", { name: /^Atlas/ }).click();
   await expect(elseList(page).getByRole("link", { name: "People", exact: true })).toBeVisible();
@@ -235,7 +235,7 @@ test("a story's other pages are a short list, and the Atlas shows its chapters o
 test("a world's pages are a short list, and its Atlas holds the rest", async ({ page, request }) => {
   const story = await openStory(page, request);
   await page.goto(`/#/world/${story.worldId}`);
-  await expect(page.locator(".frame-index").getByRole("link")).toHaveText(["Stories", "Atlas", "Back to the story", "Settings", "Guide", "Save a backup", "All worlds"]);
+  await expect(page.locator(".frame-index").getByRole("link")).toHaveText(["Stories", "Atlas", "Sibyl", "Back to the story", "Settings", "Guide", "Save a backup", "All worlds"]);
 });
 
 test("the list of pages beside a page starts level with the page's heading, and stays in sight as the page scrolls", async ({ page, request }) => {

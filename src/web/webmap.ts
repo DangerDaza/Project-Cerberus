@@ -9,9 +9,9 @@ export interface Spot {
   y: number;
 }
 
-/** Roughly how much room a name takes, so that names do not stand on each other. */
+/** Roughly how much room a mark and the name under it take, so that they do not stand on each other. */
 const WIDE = 128;
-const HIGH = 34;
+const HIGH = 62;
 
 export function layOut(keys: readonly string[], ties: readonly (readonly [string, string])[], tall = false): Spot[] {
   const n = keys.length;
@@ -32,7 +32,7 @@ export function layOut(keys: readonly string[], ties: readonly (readonly [string
     y[i] = r * Math.sin(at * 2.4);
   });
   const rounds = n > 250 ? 90 : n > 100 ? 180 : 320;
-  const room = 96;
+  const room = 118;
   for (let step = 0; step < rounds; step++) {
     const heat = 34 * (1 - step / rounds) + 1;
     const dx = new Array<number>(n).fill(0);
@@ -91,4 +91,27 @@ export function layOut(keys: readonly string[], ties: readonly (readonly [string
     if (!moved) break;
   }
   return keys.map((key, i) => ({ key, x: Math.round(x[i]!), y: Math.round(y[i]!) }));
+}
+
+/**
+ * Whose names there is room to write, at this closeness. Given in the order
+ * they matter: a name that would stand on one already written, or on somebody
+ * else's mark, is left out, and its own mark still stands. Coming closer makes
+ * room for the rest. `size` is how tall the letters are on the screen, and
+ * `r` how far a mark reaches there. A name that must be written has `must`.
+ */
+export function roomFor(names: readonly { key: string; name: string; x: number; y: number; r: number; must?: boolean }[], scale: number, size: number): Set<string> {
+  const marks = names.map((n) => ({ key: n.key, x: n.x * scale, y: n.y * scale, r: n.r }));
+  const put: { x0: number; x1: number; y: number }[] = [];
+  const out = new Set<string>();
+  for (const [i, n] of names.entries()) {
+    const half = (n.name.length * size * 0.54) / 2 + 3;
+    const x = marks[i]!.x;
+    const y = marks[i]!.y + n.r + size;
+    const taken = put.some((p) => Math.abs(p.y - y) < size * 1.15 && x + half > p.x0 && x - half < p.x1) || marks.some((m) => m.key !== n.key && Math.abs(m.y - y) < m.r + size * 0.4 && Math.abs(m.x - x) < m.r + half - 4);
+    if (taken && !n.must) continue;
+    put.push({ x0: x - half, x1: x + half, y });
+    out.add(n.key);
+  }
+  return out;
 }

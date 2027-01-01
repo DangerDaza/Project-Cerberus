@@ -7046,6 +7046,20 @@ How each works is a pick made while building.
   who are tied, live or belong together, or have shared a scene.
 - **We8. People the narrator makes up are kept unless switched off.** This
   turns N's switch on to begin with, because the owner asked for it by name.
+- **We9. The picture can be filtered.** 2027-01-01. Asked for by the owner:
+  "a web display of the graph database where you can like filter by things and
+  see linkages between whatever". It is the web page that was there, which
+  nobody could be expected to find: it now stands beside Stories, People and
+  Places. People, factions and places are on it to begin with; things and
+  stories are a press away, because they would bury the rest. Any two can be
+  asked how they are connected, along what the filters leave.
+- **We10. A shape for each sort, and no colour.** Colour means a head acted,
+  so a person is their face, a faction a diamond, a place a square, and bad
+  blood a broken line. The filters carry the same shapes and are the key.
+- **We11. It draws only what other pages already say.** The links, the deaths
+  on Revenge as of the same hour, and who was in which open story. A sealed or
+  deleted story is not there, by name or by number, and neither is anyone
+  known only from it; nothing says that something was left out.
 - **Not yet done.** Never played with a real AI. A feeling that grows slowly
   is only caught when a reply shows it plainly.
 
@@ -7686,6 +7700,12 @@ makes it a step of one point at most, slower up than down. A score of 1 is a
 betrayal, three points at once, and a grudge that stays until it is let go or
 the person has the tag Forgiving.
 
+**Rl6. An old grudge is kept without its anger.** 2027-01-01. Past sixty days of
+story time the narrator is told that it is neither forgotten nor forgiven, and
+that the anger of the day is over. The notes say both that old moods fade and
+that a grudge does not. Two real-AI plays had someone pick up the same quarrel
+word for word after fifteen months.
+
 **Rl3. Only the steps are kept.** 2027-01-01. A number is worked out from where
 the pair began and every step since, so undoing a scene takes its steps back,
 and the line over time needs no record of its own. A pair begins from what ties
@@ -7800,6 +7820,79 @@ adds while a mystery is open is scenery, and may not pass for a clue.
 
 **Tr6. No timeline yet.** 2027-01-01. The notes say to add one only if the truth
 file helps. Whether it does is for real play to show.
+
+## Sibyl, who makes things when asked
+
+Asked for by the owner on 2026-12-30: an AI inside the app that can build
+things in it. The name is the owner's, for now. How she works is my choice. So
+far she makes, changes and deletes lorebooks and their entries, people and
+places.
+
+**Si1. She suggests, and the app does.** 2027-01-01. Her answer is a list of
+changes from a fixed set. The app checks each and shows it as a card, and it
+writes nothing before Keep. What is not in the set can't be asked for by any
+wording, in a lorebook's text or anywhere else. What is left out is said, with
+the reason.
+
+**Si2. One form of answer for every AI.** 2027-01-01. JSON in plain text, as the
+other helpers give it, and not tool calls: those differ between services, and
+some local models have none. She may ask to look things up, four times at
+most, before she answers.
+
+**Si3. She sees what the player sees.** 2027-01-01. She reads through the door
+the screens read through, so nothing sealed can reach her, or come out through
+her. The player's private notes, and the note on a lorebook, are not sent.
+
+**Si4. Undo is for everything kept in one go.** 2027-01-01. A whole copy from
+before is saved with the world. A thing changed by hand since is never written
+over without a question that shows both. The last 20 are remembered, and
+starting a new talk ends them.
+
+**Si5. Deleting stands apart.** 2027-01-01. It is a card of its own, and "Keep
+all" never includes it.
+
+**Si6. A card can go stale.** 2027-01-01. Keep says what the card was drawn
+from. If that was changed meanwhile, nothing is kept and the card is drawn
+again.
+
+**Si7. She never acts by herself.** 2027-01-01. No request is made until the
+player writes to her, so there is no switch to turn her off. She is the
+narrator's AI unless another is chosen, and counted in "Spent so far".
+
+**Si8. A person, by their written lines only.** 2027-01-01. Name, looks, talk,
+wants and the rest of what the form asks. Private notes, picture, colour,
+phases, what they hide and their rule book sheet are not among her lines, so
+she can't write over them, and Undo leaves them alone. Writing phases by hand
+would take the place of a sealed set.
+
+**Si9. No second of anyone.** 2027-01-01. A new person or place with a name the
+world has is refused. One with a near name ("Mara", "Mara Venn") is shown with
+a line that says so, because two people can share a name.
+
+**Si10. Undo deletes, and never wipes, someone she made.** 2027-01-01. A story
+may have met them since. They go where the People page puts the deleted. Who is
+played in a story stays. Keeping the card again brings the same one back.
+
+**Si11. She can read the end of a story.** 2027-01-01. The last 24,000 letters
+of one the player can open, when she asks for it, so that someone from it can
+be written down as they were shown.
+
+**Si12. Settings go by a list of their own.** 2027-01-01. Sibyl can change only
+the settings named in `src/server/sibyl/settings.ts`, each to a value its page
+offers. A new setting is out of her reach until it has a line there. Left out on
+purpose: AI connections and keys, which AI or model does a job, the phone link,
+updates, backups, the wording of prompts, an AI's own switches, pictures, and
+search by meaning, which fetches files.
+
+**Si13. A setting is a card like any other.** 2027-01-01. It shows what is set
+now and what it would be, whether that holds for every world or this one, and
+what it costs or spoils where it does. Undo puts it back, and asks first when it
+was changed by hand since. Most settings are kept outside the world, so they go
+in last, and are put back if anything in the same lot fails.
+
+**Si14. What she can't change she shows the way to.** 2027-01-01. Under her
+answer stands a link to that part of Settings. Bigger letters are the plainest
+case: Comfort is kept on each device by itself, so the PC can't set it.
 
 ## One Settings, and the Atlas
 

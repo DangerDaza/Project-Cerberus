@@ -5,6 +5,7 @@
 import { logAs } from "../promptlog.ts";
 import { BOND_ENDS, BOND_TYPES, kindInfo, type Bond, type End, type PastLine, type PastView, type WebView } from "../../shared/links.ts";
 import { flatten } from "../../shared/quote.ts";
+import { withoutEnemies } from "../../shared/enemies.ts";
 import { addHours, formatStoryTime, isLater, isStoryDate } from "../../shared/time.ts";
 import type { Fact } from "../../shared/types.ts";
 import type { AiJobId } from "../../shared/aioptions.ts";
@@ -18,7 +19,7 @@ import { UserError } from "../errors.ts";
 import { loreOf } from "../lore/loredb.ts";
 import type { PassagePiece } from "../memory/notetaker.ts";
 import { packs } from "../rulebook/goods.ts";
-import { HAPPENING, factsReaching, linked, samePlace, type HappeningBody } from "../rules/happenings.ts";
+import { HAPPENING, factsReaching, findPlace, linked, samePlace, type HappeningBody } from "../rules/happenings.ts";
 import { TRACK, type TrackBody } from "../db/trackdb.ts";
 import { addBond, allBonds, bondsIn, endBond, factionNamed, giveItem, listFactions, sameName, shownBond, sortOf, tidy, whoHas, type Held } from "./bonds.ts";
 import { addDeath, deathViews, listDeaths } from "./deaths.ts";
@@ -372,6 +373,29 @@ function storyFor(world: WorldDb, storyId: number | null): number | null {
   return [...open].sort((a, b) => (b.lastPlayedAt ?? b.createdAt).localeCompare(a.lastPlayedAt ?? a.createdAt))[0]?.id ?? null;
 }
 
+/**
+ * The stories a player can open, and who of this world and which of its
+ * listed places each has shown. Goes by what a story's own page says of its
+ * scenes. An enemy out of a fight is nobody the picture needs (see People).
+ */
+function storiesShown(world: WorldDb): WebView["stories"] {
+  const places = world.listPlaces();
+  const people = new Set(withoutEnemies(world.listPeople()).map((p) => p.id));
+  const moved = world.rules.open.list<TrackBody>(TRACK).map((e) => e.body).filter((b) => b.field === "place");
+  return world.listStories().map((story) => {
+    const met = new Set([story.playerId]);
+    const been = new Set<number>();
+    for (const scene of world.listScenes(story.id)) {
+      for (const c of world.listCast(scene.id)) met.add(c.personId);
+      for (const name of [world.rawScene(scene.id)?.place ?? scene.place, ...moved.filter((b) => b.sceneId === scene.id).map((b) => b.value)]) {
+        const place = findPlace(places, name);
+        if (place) been.add(place.id);
+      }
+    }
+    return { id: story.id, title: story.title, people: [...met].filter((id) => people.has(id)), places: [...been] };
+  });
+}
+
 export function webView(app: AppDb, world: WorldDb, storyId: number | null = null): WebView {
   syncPacks(world);
   const at = storyFor(world, storyId);
@@ -385,6 +409,7 @@ export function webView(app: AppDb, world: WorldDb, storyId: number | null = nul
     items: world.db.things<{ id: number; name: string; sort: string }>("Item").filter((i) => things.has(i.id)).map((i) => ({ id: i.id, name: i.name, sort: i.sort })),
     bonds: bonds.map(shownBond),
     deaths: at === null ? [] : deathViews(world, at),
+    stories: storiesShown(world),
     on: getLinks(app),
     workedOut: workedOut(world),
     working: working.has(world.id),
