@@ -17,7 +17,7 @@
 // Pure: no database, no AI.
 
 import type { DamageRolled } from "./rulebook-attack.ts";
-import { METAMAGIC, classKeyOf, metamagicOf, type ClassState } from "./rulebook-classes.ts";
+import { METAMAGIC, levelIn, metamagicOf, type ClassState } from "./rulebook-classes.ts";
 
 export const META_IDS = [
   "careful-spell",
@@ -51,8 +51,8 @@ export const metaCost = (id: string): number => METAMAGIC.find((m) => m.id === i
 
 /** The options a character has to cast with: a Sorcerer's from level 2, the ones chosen in the steps or all of them when none was. */
 export function metaOptions(s: ClassState | null | undefined): readonly { id: string; name: string; cost: number; does: string }[] {
-  if (!s || classKeyOf(s.cls) !== "sorcerer" || s.level < META_FROM) return [];
-  return metamagicOf(s);
+  if (levelIn(s, "sorcerer") < META_FROM) return [];
+  return metamagicOf(s!);
 }
 
 // ---- which spells an option is for -------------------------------------------------------

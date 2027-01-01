@@ -3267,7 +3267,7 @@ select.tension-mark-fixed {
   .frame-near {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 var(--words);
+    gap: 0 min(var(--words), 4vw);
     width: 100%;
     margin-bottom: 20px;
     font-family: var(--type-head);
@@ -7875,9 +7875,9 @@ button.track-value:hover {
 }
 
 /*
- * The web of a world. A picture made of names and hairlines: a person is
- * plain, a faction is strong, a place is faint. Choosing one leaves only what
- * it is tied to.
+ * The web of a world. A picture made of marks, names and hairlines. Each sort
+ * of thing has a shape of its own (a person their face), which its filter
+ * carries too. Choosing one leaves only what it is tied to.
  */
 .web-box {
   position: relative;
@@ -7910,63 +7910,197 @@ button.track-value:hover {
 .web-tie line {
   stroke: var(--edge);
   stroke-width: 1;
+  vector-effect: non-scaling-stroke;
 }
 
 .web-tie-near line {
-  stroke: var(--k2);
+  stroke: var(--k1);
+  stroke-width: 2;
+}
+
+/* Bad blood is a broken line, and what is over a dotted one: colour here would say that a head did it. */
+.web-bad line {
+  stroke-dasharray: 7 5;
+}
+
+.web-over line {
+  stroke-dasharray: 1 5;
 }
 
 .web-tie text {
   fill: var(--k2);
-  font-size: 0.85em;
+  font-size: 0.92em;
   text-anchor: middle;
   paint-order: stroke;
   stroke: var(--ground);
-  stroke-width: 4px;
+  stroke-width: 0.35em;
 }
 
 .web-name {
   cursor: pointer;
 }
 
-.web-name text {
+.web-reach {
+  fill: transparent;
+}
+
+.web-mark :is(circle, rect, path) {
+  fill: var(--ground);
+  stroke: var(--k3);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.web-faction .web-mark path {
+  fill: var(--k3);
+}
+
+.web-mark image {
+  filter: var(--face-filter);
+}
+
+.web-label {
   fill: var(--k1);
   text-anchor: middle;
   dominant-baseline: middle;
   paint-order: stroke;
   stroke: var(--ground);
-  stroke-width: 7px;
+  stroke-width: 0.4em;
   stroke-linejoin: round;
 }
 
-.web-faction text {
+.web-letter {
+  fill: var(--k1);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.web-faction .web-label {
   font-weight: var(--strong);
 }
 
-.web-place text {
-  fill: var(--k3);
+.web-place .web-label,
+.web-item .web-label,
+.web-story .web-label {
+  fill: var(--k2);
 }
 
-.web-name:hover text,
-.web-chosen text {
+:is(.web-name:hover, .web-name:focus-visible, .web-chosen) .web-label {
   fill: var(--now);
 }
 
-.web-chosen text {
+:is(.web-name:hover, .web-name:focus-visible, .web-chosen) .web-mark :is(circle, rect, path) {
+  stroke: var(--now);
+  stroke-width: 2.5;
+}
+
+.web-chosen .web-label,
+.web-name:focus-visible .web-label {
   text-decoration: underline;
 }
 
-.web-name:focus-visible {
+.web-name:focus {
   outline: none;
-}
-
-.web-name:focus-visible text {
-  fill: var(--now);
-  text-decoration: underline;
 }
 
 .web-far {
   opacity: 0.22;
+}
+
+.web-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.web-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* What is left out has to look left out, in a theme that draws every button as a box too. */
+.pressable.pressable.pressable .web-pick.web-pick[aria-pressed="false"]:not(:hover),
+.web-pick[aria-pressed="false"]:not(:hover) {
+  color: var(--floor);
+  border-color: var(--hair);
+}
+
+.web-pick[aria-pressed="false"] .web-mark {
+  opacity: 0.5;
+}
+
+.web-links .btn {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* Room for a finger. */
+@media (pointer: coarse) {
+  .web-more > summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .web-links .web-go {
+    padding: 10px 0;
+  }
+}
+
+.web-more > :not(summary) {
+  margin-top: 12px;
+}
+
+.web-more .field {
+  max-width: 420px;
+}
+
+/* The picture, with what is said of the one chosen beside it where there is room, and under it where there is not. */
+.web-split {
+  display: grid;
+  gap: var(--gap);
+}
+
+.web-side {
+  min-width: 0;
+}
+
+.web-side > p {
+  margin-top: 12px;
+}
+
+.web-none {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.web-way {
+  margin: 0 0 var(--gap);
+  padding-left: 22px;
+}
+
+.web-one > .row,
+.web-one > .field {
+  margin: 14px 0;
+}
+
+@media (min-width: 1041px) {
+  .web-split {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+
+  .web-split .web-box {
+    height: max(420px, min(calc(100vh - 330px), 820px));
+  }
+
+  .web-side {
+    max-height: max(420px, min(calc(100vh - 330px), 820px));
+    overflow-y: auto;
+  }
 }
 
 .web-one {
@@ -8984,7 +9118,7 @@ button.track-value:hover {
 @media (min-width: 1100px) {
   :root:not([data-letters="roomy"]) .frame-main:has(> .page > .section > .people-wall) {
     max-width: none;
-    margin-right: calc(-1 * clamp(0px, (100vw - 1080px) / 2, 420px));
+    margin-right: calc(-1 * clamp(0px, (100vw - var(--beside, 0px) - 1080px) / 2, 420px));
   }
 }
 

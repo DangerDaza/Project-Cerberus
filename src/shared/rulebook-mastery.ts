@@ -5,8 +5,9 @@
 // (rulebook-tell.ts), so Undo takes it back.
 
 import type { Attack } from "./rulebook-attack.ts";
-import { classKeyOf, classStateOf, masteryCount } from "./rulebook-classes.ts";
+import { classStateOf, masteriesOf } from "./rulebook-classes.ts";
 import { abilityModifier, type Sheet } from "./rulebook-play.ts";
+import { classLevel } from "./rulebook-multi.ts";
 
 export type Mastery = "Cleave" | "Graze" | "Nick" | "Push" | "Sap" | "Slow" | "Topple" | "Vex";
 
@@ -113,7 +114,7 @@ export function masteryOf(sheet: Sheet, attack: Pick<Attack, "name" | "rider">):
   const written = WRITTEN.exec(attack.rider)?.[1];
   if (written) return written as Mastery;
   const weapon = weaponOf(attack);
-  const count = masteryCount(sheet.character?.cls ?? "", sheet.character?.level ?? 0);
+  const count = sheet.character ? masteriesOf(sheet.character) : 0;
   if (!weapon || count === 0) return undefined;
   const chosen = classStateOf(sheet)?.picks?.masteries ?? [];
   const kinds = chosen.length > 0 ? chosen.map((id) => id.replace(/^weapon:/, "").replace(/-/g, " ")) : [...new Set((sheet.attacks ?? []).flatMap((a) => weaponOf(a)?.name.toLowerCase() ?? []))].slice(0, count);
@@ -156,12 +157,12 @@ export function modifierWith(sheet: Sheet, attack: Pick<Attack, "name">): number
   const [str, dex] = [abilityModifier(sheet.scores.str), abilityModifier(sheet.scores.dex)];
   const how = weaponOf(attack)?.with ?? "either";
   // classes/monk/monk-class-features/level-1-martial-arts: Dexterity in place of Strength.
-  if (classKeyOf(sheet.character?.cls) === "monk") return Math.max(str, dex);
+  if (classLevel(sheet.character, "monk") > 0) return Math.max(str, dex);
   const own = how === "either" ? Math.max(str, dex) : how === "dex" ? dex : str;
   // "You can use your Charisma modifier for the attack and damage rolls instead of using Strength or Dexterity."
   return isPactWeapon(sheet, attack) ? Math.max(own, abilityModifier(sheet.scores.cha)) : own;
 }
 
 /** classes/fighter/fighter-class-features/level-9-tactical-master: Push, Sap or Slow in place of the weapon's own. */
-export const canSwap = (sheet: Sheet): boolean => classKeyOf(sheet.character?.cls) === "fighter" && (sheet.character?.level ?? 0) >= 9;
+export const canSwap = (sheet: Sheet): boolean => classLevel(sheet.character, "fighter") >= 9;
 export const SWAPS: readonly Mastery[] = ["Push", "Sap", "Slow"];

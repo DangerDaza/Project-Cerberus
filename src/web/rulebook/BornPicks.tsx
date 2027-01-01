@@ -29,7 +29,7 @@ interface Props {
   expert?: readonly string[];
   born: Born | undefined;
   /** The questions are about a feat from this place, of this character, and not about the species. */
-  feat?: { from: FeatFrom; character: Character };
+  feat?: { from: FeatFrom; character: Character; /** Their other classes, whose feats are taken too. */ beside?: readonly Character[] };
   /** The feats and spell lists other feats of theirs have taken. */
   taken?: BornBook["taken"];
   /** What of the answers saved cannot be changed now. Left out while someone is being made. */
@@ -39,7 +39,7 @@ interface Props {
 
 /** The questions of a species, and what is asked of them with the answers so far. */
 export function bornQuestions({ kin, background, has, expert, born, feat, taken }: Omit<Props, "onChange" | "keeps">, spells: readonly SpellEntry[], own: readonly OwnFeat[] = []): BornAsk[] {
-  if (feat) return askedOf(own.length > 0 ? { ...feat.character, ownFeats: own } : feat.character, kin, feat.from, { spells, trades: TRADES, has, ...(expert ? { expert } : {}) });
+  if (feat) return askedOf(own.length > 0 ? { ...feat.character, ownFeats: own } : feat.character, kin, feat.from, { spells, trades: TRADES, has, ...(expert ? { expert } : {}) }, feat.beside);
   return bornAsks(kin, born, { spells, trades: TRADES, has, background, own: ownOrigins(own), ...(taken ? { taken } : {}) });
 }
 

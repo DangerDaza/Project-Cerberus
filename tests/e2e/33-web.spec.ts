@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import type { Person, Place } from "../../src/shared/types.ts";
-import { finished, json, openStory, say } from "./helpers.ts";
+import { finished, json, newStreet, openStory, say } from "./helpers.ts";
 
 // The web of a world: the picture to browse, who has what, what a place has seen, and who wants revenge.
 
@@ -69,6 +69,53 @@ test("the web is worked out from what is written, can be browsed and mended, and
   await expect(page.locator('[data-past="place"] [data-past-sort="death"]')).toContainText("Edda Roe died here, by the hand of Old Tam.");
 });
 
+test("the web is filtered by what is on it and by the sort of link, and says how two are connected", async ({ page, request }) => {
+  const { worldId } = await openStory(page, request);
+  await village(request, worldId);
+  await page.goto(`/#/world/${worldId}/web`);
+  await page.getByRole("button", { name: /^Work it out/ }).click();
+  const name = (n: string) => page.locator(`.web-picture [data-web-name="${n}"]`);
+  await expect(name("Edda Roe")).toBeVisible();
+  await expect(name("The Lantern House")).toBeVisible();
+
+  // Things and stories are not on it until they are asked for.
+  await expect(name("rusty mace")).toHaveCount(0);
+  await page.locator('[data-web-kind="item"]').click();
+  await expect(name("rusty mace")).toBeVisible();
+  await page.locator('[data-web-kind="item"]').click();
+  await page.locator('[data-web-kind="story"]').click();
+  await expect(name("A quiet night")).toBeVisible();
+  await page.locator('[data-web-kind="story"]').click();
+  await page.locator('[data-web-kind="place"]').click();
+  await expect(name("The Lantern House")).toHaveCount(0);
+
+  // Only bad blood: whoever has none is gone.
+  await page.getByText("More filters").click();
+  for (const sort of ["close", "friends", "work", "sides"]) {
+    const one = page.locator(`[data-web-sort="${sort}"]`);
+    if ((await one.count()) > 0) await one.click();
+  }
+  await expect(name("Old Tam")).toBeVisible();
+  await expect(name("Edda Roe")).toHaveCount(0);
+  await page.getByRole("button", { name: "Back to how it starts" }).click();
+  await expect(name("Edda Roe")).toBeVisible();
+
+  // Between two who are nothing to each other.
+  await name("Edda Roe").click();
+  await page.getByLabel("How is Edda Roe connected to").selectOption({ label: "Old Tam" });
+  await expect(page.locator("[data-web-way] li")).toHaveCount(2);
+  await expect(page.locator("[data-web-way] li").last()).toContainText("Bram Roe is a friend of Old Tam");
+  await page.getByLabel("How is Edda Roe connected to").selectOption("");
+  await page.getByRole("button", { name: "Only their own ties" }).click();
+  await expect(name("Old Tam")).toHaveCount(0);
+  await expect(name("Bram Roe")).toBeVisible();
+
+  // A thing that is found is put there by itself, with whoever has it.
+  await page.getByLabel("Find anyone or anything").fill("rusty mace");
+  await expect(name("rusty mace")).toBeVisible();
+  await expect(page.locator('[data-web-one="rusty mace"]')).toContainText("is wielded by Edda Roe");
+});
+
 test("on a phone the web fits, and a drag moves it without moving the page", async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { worldId } = await openStory(page, request);
@@ -77,6 +124,7 @@ test("on a phone the web fits, and a drag moves it without moving the page", asy
   await page.getByRole("button", { name: /^Work it out/ }).click();
   await expect(page.locator(".web-picture")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.locator(".web-picture").evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 200));
   const spot = page.locator('[data-web-name="Bram Roe"]');
   const box = (await page.locator(".web-picture").boundingBox())!;
   const before = (await spot.boundingBox())!;
@@ -87,4 +135,15 @@ test("on a phone the web fits, and a drag moves it without moving the page", asy
   const after = (await spot.boundingBox())!;
   expect(Math.round(after.x - before.x)).toBe(40);
   expect(Math.round(after.y - before.y)).toBe(30);
+});
+
+test("the first links worked out on a phone bring the picture without moving the page", async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const world = await newStreet(request);
+  await village(request, world.id);
+  await page.goto(`/#/world/${world.id}/web`);
+  await page.getByRole("button", { name: "Work it out", exact: true }).click();
+  await expect(page.locator(".web-picture")).toBeVisible();
+  await expect(page.getByText(/new links?\./)).toBeAttached();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });

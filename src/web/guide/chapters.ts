@@ -323,7 +323,8 @@ export const GUIDE: GuideGroup[] = [
           { p: "A world keeps the links between its people, places, factions and things. An AI works out the first ones from what you wrote about the world, before you play, and after each reply it adds what the story showed. Every story in the world shares them." },
           {
             list: [
-              "*The web.* A picture of who is tied to whom. Choose someone to see only what is theirs. A link can be added, put right or taken away by hand.",
+              "*The web.* A picture of who is tied to whom. Choose what is on it: people, factions, places, things and stories. *More filters* leaves out sorts of link, such as family or bad blood, or shows only what one story brought.",
+              "Press anyone or anything on it to see what is theirs, to show only what is around them, or to ask how they are connected to someone else. A link can be added, put right or taken away by hand.",
               "*Who has what.* Everything anyone is known to have. Type *mace* and you see everyone who has one.",
               "*Revenge.* When someone dies, who would want an answer for it and what they are to the one who died. Only people who could have heard are named, and word takes time to travel.",
               "*What happened here*, on the *Places* page. Everything that ever happened in one place, in every story of the world. A person's page has the same for them.",
@@ -479,6 +480,21 @@ export const GUIDE: GuideGroup[] = [
           { h: "SillyTavern lorebooks" },
           { p: "*Bring in a file* takes a lorebook file, or a character card that carries a book. Every entry comes in, and what Cerberus does differently is listed as it does. The main difference: Cerberus never rewrites the story so far, so an entry that was placed inside the chat is told with the notes for the reply. Nothing is dropped, and *Save as a file* writes the book back out as SillyTavern can read it." },
           { where: "A world's *Lorebooks* page." },
+          { young: STAND_IN },
+        ],
+      },
+      {
+        id: "sibyl",
+        title: "Sibyl",
+        line: "Ask for something to be made, see it first, and keep what you like.",
+        needs: "lorebooks",
+        body: [
+          { p: "Sibyl makes things in a world for you. Tell her what you want in your own words: a [[lorebooks|lorebook]] about a guild, a rewrite of a dull entry, a read through everything to find where two entries disagree, a harbour town's worth of people and places, or someone out of a story you played. She changes the app's settings too: say that the replies are too long, or that you want another theme." },
+          { p: "What she suggests comes as cards, each with its whole text. Nothing is in your world until you press *Keep*. Before that you can *Change* a card by hand, *Pass over* it, or write back to her and ask for it differently. A change to something you already have shows how it reads before and after, and something to be deleted is never part of *Keep all*." },
+          { p: "*Undo* takes back what you kept in one go, and brings back what was deleted. A person or place she made goes to the deleted ones on its page, since a story may have met them by then. If you changed it yourself since, you are asked first." },
+          { p: "Most settings hold for every world, and the card says so. What she can't change she shows you the way to. She never sees or touches AI keys and connections, the phone link or updates." },
+          { p: "She can look up what your own pages show you, and nothing the world keeps from you. Your private notes are not sent to her, and she can't touch anyone's picture, phases, secrets or sheet. She is asked only when you write to her, and she has no part in the story." },
+          { where: "A world's *Sibyl* page, or *Have Sibyl write some* on its *Lorebooks* page. Which AI she is: *Settings*, *Sibyl*." },
           { young: STAND_IN },
         ],
       },

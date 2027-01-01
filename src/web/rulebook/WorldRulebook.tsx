@@ -4,7 +4,13 @@
 // under People. A sheet begins with their class and level; the loose numbers
 // are behind it, for changes by hand.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { asOther, isMulti, keyOfClass, levelWords as classesWords, partOf, partsOf, totalLevel, withPart } from "../../shared/rulebook-multi.ts";
+import type { ClassKey } from "../../shared/rulebook-classkeys.ts";
+import { pooledDice } from "../../shared/rulebook-full.ts";
+import { slotsFor } from "../../shared/rulebook-spells.ts";
+import { thirdSlots } from "../../shared/rulebook-subpath.ts";
+import type { ClassHold } from "../../shared/rulebook-play.ts";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   ABILITIES,
   ABILITY_NAME,
@@ -77,7 +83,7 @@ import { SheetAttacks } from "./Attack.tsx";
 import { SheetCasting } from "./Cast.tsx";
 import { slotWords, type Casting } from "../../shared/rulebook-spells.ts";
 import { sheetWords } from "./Check.tsx";
-import { LevelUp } from "./LevelUp.tsx";
+import { LevelUp, type LevelHeld } from "./LevelUp.tsx";
 import { BornOnSheet } from "./BornPicks.tsx";
 import { SheetMasteries } from "./WeaponList.tsx";
 import { bornKeeps, featKeeps } from "../../shared/rulebook-born-swap.ts";
@@ -136,7 +142,7 @@ const MODES: readonly ToldOption<RulebookMode>[] = [
 function levelWords(sheet: Sheet | undefined): string {
   if (!sheet || (!sheet.character && !sheet.experience)) return "";
   const xp = `${(sheet.experience ?? 0).toLocaleString("en-US")} Experience Points.`;
-  return sheet.character ? `Level ${sheet.character.level} ${classWord(sheet.character.cls)}. ${xp}` : xp;
+  return sheet.character ? `${classesWords(sheet.character)}. ${xp}` : xp;
 }
 
 export function WorldRulebook({ world }: { world: WorldDetail }) {
@@ -392,7 +398,7 @@ export function SheetLines({ person, view }: { person: Person; view: RulebookWor
 
 /** "Level 2 Fighter" for a button or a heading, or nothing for a sheet that names no class. */
 export function classLine(sheet: Sheet | undefined): string {
-  return sheet?.character ? `Level ${sheet.character.level} ${classWord(sheet.character.cls)}` : "";
+  return sheet?.character ? classesWords(sheet.character) : "";
 }
 
 /**
@@ -769,6 +775,7 @@ function SheetPage({
   hold,
   pickHold,
   pathHold,
+  classHolds,
   make,
   onSaved,
   onClose,
@@ -792,6 +799,8 @@ function SheetPage({
   pickHold?: PickHold | undefined;
   /** And of a subclass of the world's own. */
   pathHold?: PathHold | undefined;
+  /** Of somebody with more than one class: the same three for each, by its key. */
+  classHolds?: Record<string, ClassHold> | undefined;
   /** Someone without a sheet starts on the pages that make a character. */
   make?: boolean | undefined;
   onSaved: (view: RulebookWorldView) => void;
@@ -829,6 +838,8 @@ function SheetPage({
   // Hit Point Dice, spent in a Short Rest: how many, and of what size. None is 0.
   const [hitDice, setHitDice] = useState(String(startVitals.hitDice?.count ?? 0));
   const [hitDie, setHitDie] = useState(startVitals.hitDice?.die ?? 8);
+  // Of somebody whose classes have dice of more than one size: how many of each.
+  const [hitKinds, setHitKinds] = useState<{ count: number; die: number }[] | null>(startVitals.hitDice?.kinds ?? null);
   // What they are worth as an opponent, for the book's sums on how hard a fight is. A character has none.
   const [challenge, setChallenge] = useState<Challenge | null>(start.challenge ?? null);
   // How big they are, from their stat block: what a Goliath's blow or a push can move.
@@ -923,6 +934,7 @@ function SheetPage({
     setDeathSaves(v.deathSaves);
     setHitDice(String(v.hitDice?.count ?? 0));
     setHitDie(v.hitDice?.die ?? 8);
+    setHitKinds(v.hitDice?.kinds ?? null);
     // A stat block brings its Challenge Rating. A class brings a level, and takes the rating away.
     setChallenge(sheet.challenge ?? null);
     setSize(sheet.size);
@@ -1020,7 +1032,9 @@ function SheetPage({
     if (full) {
       sheet.vitals = { hpMax: numberOf(hpMax), ac: numberOf(ac), speed: numberOf(speed), initiative: signedOf(initiative), resist, immune, vulnerable, deathSaves };
       if (proof.length > 0) sheet.vitals.proof = CONDITION_KEYS.filter((k) => proof.includes(k));
-      if (numberOf(hitDice) > 0) sheet.vitals.hitDice = { count: numberOf(hitDice), die: hitDie };
+      const pool = hitKinds && pooledDice(hitKinds);
+      if (pool) sheet.vitals.hitDice = pool;
+      else if (!hitKinds && numberOf(hitDice) > 0) sheet.vitals.hitDice = { count: numberOf(hitDice), die: hitDie };
     } else if (kept) {
       sheet.vitals = kept;
     }
@@ -1099,7 +1113,7 @@ function SheetPage({
 
   // What the level part shows: the level they have, how far the next is, and what the sheet was made from as the book has it.
   const xp = numberOf(experience) > 0 ? numberOf(experience) : 0;
-  const level = character ? character.level : !challenge && numberOf(hitDice) >= 1 ? Math.min(LEVEL_MAX, numberOf(hitDice)) : null;
+  const level = character ? totalLevel(character) : !challenge && numberOf(hitDice) >= 1 ? Math.min(LEVEL_MAX, numberOf(hitDice)) : null;
   const progress = level === null ? null : progressOf(level, xp);
   const madeFrom = {
     cls: character ? (origins?.classes.find((c) => c.id === character.cls) ?? null) : null,
@@ -1108,12 +1122,30 @@ function SheetPage({
     lostSpecies: !!character?.species && !!origins && !origins.species.some((x) => x.id === character.species),
   };
   const raising = rising ? sheetToRaise() : null;
-  // The weapons already saved are held to the book: only a Long Rest lets them be changed.
-  const swap = full && !remade && existing?.character && existing.character.cls === character?.cls ? swapRule(existing.character, rested) : undefined;
-  // The same for the spells they chose: held to the saved sheet while it is the same character of the same class.
-  const spellsHeld = full && !remade && existing?.character && existing.character.cls === character?.cls ? hold : undefined;
-  const picksHeld = full && !remade && existing?.character && existing.character.cls === character?.cls ? pickHold : undefined;
-  const pathHeld = full && !remade && existing?.character && existing.character.cls === character?.cls ? pathHold : undefined;
+  // What was saved is held to the book, each class by itself, while it is the same character: the weapons and a caster's
+  // spells mostly until a Long Rest or a new level.
+  const savedAs = full && !remade && existing?.character && existing.character.cls === character?.cls ? existing.character : undefined;
+  const heldOf = (cls: string): LevelHeld => {
+    const before = partOf(savedAs, cls);
+    if (!savedAs || !before) return {};
+    const holds = isMulti(savedAs) ? (classHolds?.[keyOfClass(cls)] ?? {}) : { spells: hold, picks: pickHold, path: pathHold };
+    return { ...holds, swap: swapRule(before, rested) };
+  };
+  /** The level in a class that is saved, for whether the boxes hold a higher one. */
+  const rose = (cls: string): boolean => !!character && !!savedAs && (partOf(character, cls)?.level ?? 0) > (partOf(savedAs, cls)?.level ?? 0);
+  // Each of their classes as somebody of it alone, with the book's words for it as they read for them.
+  const classesHad = character ? partsOf(character).flatMap((part, i) => {
+    const entry = origins?.classes.find((c) => c.id === part.cls);
+    return entry ? [{ part, entry: i === 0 ? entry : asOther(entry) }] : [];
+  }) : [];
+  const many = isMulti(character);
+  const casters = many
+    ? classesHad.flatMap(({ part, entry }) => {
+        const key = keyOfClass(part.cls) as ClassKey;
+        const slots = slotsFor(key, part.level) ?? (part.own?.casting && part.level >= 3 ? { slots: thirdSlots(part.level), pact: null } : undefined);
+        return slots ? [{ key, name: entry.name, top: Math.max(slots.pact?.level ?? 0, slots.slots.findLastIndex((n) => n > 0) + 1) }] : [];
+      })
+    : undefined;
 
   // And for what they chose of their species, whatever their class.
   const bornHeld = full && !remade && existing?.character && character ? bornKeeps(existing.character, character, rested) : undefined;
@@ -1205,17 +1237,22 @@ function SheetPage({
           <div className="sheet-class-head">
             <span className="field-label">Class and level</span>
             <span className="fine" data-sheet-level-words>
-              {character ? `Level ${character.level} ${madeFrom.cls?.name ?? classWord(character.cls)}` : level !== null ? `Level ${level} by their Hit Point Dice` : "No level kept"}
+              {character ? classesWords(character) : level !== null ? `Level ${level} by their Hit Point Dice` : "No level kept"}
               {xp > 0 ? `, ${xp.toLocaleString("en-US")} Experience Points` : ""}
             </span>
           </div>
           {character ? (
             <>
               <p className="maker-sum" data-sheet-character>
-                Made as {madeFrom.cls ? startedFrom(madeFrom.cls, character.level, madeFrom.background, madeFrom.species) : `a level ${character.level} ${classWord(character.cls)}`}.{" "}
+                {many
+                  ? `Began as ${madeFrom.cls ? startedFrom(madeFrom.cls, 1, madeFrom.background, madeFrom.species) : `a ${classWord(character.cls)}`}, and now has ${classesHad.map(({ part, entry }) => `${part.level} ${part.level === 1 ? "level" : "levels"} as ${/^[AEIOU]/.test(entry.name) ? "an" : "a"} ${entry.name}`).join(", ").replace(/, ([^,]*)$/, " and $1")}`
+                  : `Made as ${madeFrom.cls ? startedFrom(madeFrom.cls, character.level, madeFrom.background, madeFrom.species) : `a level ${character.level} ${classWord(character.cls)}`}`}
+                .{" "}
                 {character.choices ? "The choices of the steps are kept with it." : "It was filled in without the steps, so no choices are kept with it."}
               </p>
-              <ClassGives character={character} name={madeFrom.cls?.name ?? classWord(character.cls)} numbers={typedSheet()} full={full} />
+              {partsOf(character).map((part) => (
+                <ClassGives key={part.cls} character={part} name={classWord(part.cls)} numbers={typedSheet()} full={full} />
+              ))}
               {madeFrom.species && (
                 <BornOnSheet
                   key={madeFrom.species.id}
@@ -1224,7 +1261,7 @@ function SheetPage({
                   background={character.background}
                   has={[...skills, ...tools]}
                   born={character.born}
-                  taken={takenBeside(character, speciesKey(madeFrom.species), "species")}
+                  taken={takenBeside(character, speciesKey(madeFrom.species), "species", partsOf(character).slice(1))}
                   keeps={bornHeld}
                   onChange={(born) => {
                     const { born: _was, ...rest } = character;
@@ -1232,64 +1269,73 @@ function SheetPage({
                   }}
                 />
               )}
-              {featsAsking(character, full).map((from) => (
-                <BornOnSheet
-                  key={`${from}/${from === "background" ? character.background : ""}`}
-                  mark={from}
-                  title={from.startsWith("lessons") ? `The feat of ${featTitle(character, from, undefined)}` : featTitle(character, from, madeFrom.background?.name)}
-                  kin={madeFrom.species ? speciesKey(madeFrom.species) : undefined}
-                  background={character.background}
-                  has={[...skills, ...tools]}
-                  expert={expertise}
-                  feat={{ from, character }}
-                  born={featFrom(character, from)}
-                  keeps={!remade && existing?.character ? featKeeps(existing.character, character, from) : undefined}
-                  onChange={(born) => {
-                    const { feats: _was, ...rest } = character;
-                    const feats = featsWith(character.feats, from, born);
-                    setCharacter(feats ? { ...rest, feats } : rest);
-                  }}
-                />
-              ))}
-              {madeFrom.cls && !rising && (
-                <SubclassOnSheet
-                  key={madeFrom.cls.id}
-                  subclasses={subclasses}
-                  sheet={typedSheet() ? sheetNow() : null}
-                  cls={madeFrom.cls}
-                  background={madeFrom.background}
-                  species={madeFrom.species}
-                  full={full}
-                  held={pathHeld && { hold: pathHeld, phase: character.level > existing!.character!.level ? "rising" : "now" }}
-                  onChange={(next) => fill({ sheet: next, notes: [] }, null)}
-                  onPicks={setCharacter}
-                />
+              {partsOf(character).flatMap((part, i) =>
+                featsAsking(part, full).map((from) => (
+                  <BornOnSheet
+                    key={`${part.cls}/${from}/${from === "background" ? part.background : ""}`}
+                    mark={i === 0 ? from : `${keyOfClass(part.cls)}-${from}`}
+                    title={`${from.startsWith("lessons") ? `The feat of ${featTitle(part, from, undefined)}` : featTitle(part, from, madeFrom.background?.name)}${many && from.startsWith("level") ? ` as ${/^[aeiou]/.test(keyOfClass(part.cls)) ? "an" : "a"} ${classWord(part.cls)}` : ""}`}
+                    kin={madeFrom.species ? speciesKey(madeFrom.species) : undefined}
+                    background={character.background}
+                    has={[...skills, ...tools]}
+                    expert={expertise}
+                    feat={{ from, character: part, beside: partsOf(character).filter((p) => p.cls !== part.cls) }}
+                    born={featFrom(part, from)}
+                    keeps={!remade && existing?.character && partOf(existing.character, part.cls) ? featKeeps(partOf(existing.character, part.cls)!, part, from) : undefined}
+                    onChange={(born) => {
+                      const { feats: _was, ...rest } = part;
+                      const feats = featsWith(part.feats, from, born);
+                      setCharacter(withPart(character, (feats ? { ...rest, feats } : rest) as Character));
+                    }}
+                  />
+                )),
               )}
-              {madeFrom.cls && !rising && (
-                <ChoicesOnSheet
-                  key={`choices/${madeFrom.cls.id}`}
-                  sheet={typedSheet() ? sheetNow() : null}
-                  cls={madeFrom.cls}
-                  background={madeFrom.background}
-                  species={madeFrom.species}
-                  full={full}
-                  hold={picksHeld}
-                  onChange={(next) => fill({ sheet: next, notes: [] }, null)}
-                />
-              )}
-              {full && madeFrom.cls && (
-                <SheetMasteries
-                  character={character}
-                  cls={madeFrom.cls}
-                  attacks={attacks}
-                  rising={rising}
-                  swap={swap}
-                  onChange={(next) => {
-                    setCharacter(next.character);
-                    setAttacks(next.attacks);
-                  }}
-                />
-              )}
+              {!rising &&
+                classesHad.map(({ part, entry }) => {
+                  const held = heldOf(part.cls);
+                  return (
+                    <Fragment key={part.cls}>
+                      <SubclassOnSheet
+                        subclasses={subclasses}
+                        sheet={typedSheet() ? sheetNow() : null}
+                        cls={entry}
+                        classes={origins!.classes}
+                        background={madeFrom.background}
+                        species={madeFrom.species}
+                        full={full}
+                        held={held.path && { hold: held.path, phase: rose(part.cls) ? "rising" : "now" }}
+                        onChange={(next) => fill({ sheet: next, notes: [] }, null)}
+                        onPicks={setCharacter}
+                      />
+                      <ChoicesOnSheet
+                        sheet={typedSheet() ? sheetNow() : null}
+                        cls={entry}
+                        classes={origins!.classes}
+                        background={madeFrom.background}
+                        species={madeFrom.species}
+                        full={full}
+                        hold={held.picks}
+                        onChange={(next) => fill({ sheet: next, notes: [] }, null)}
+                      />
+                    </Fragment>
+                  );
+                })}
+              {full &&
+                classesHad.map(({ part, entry }) => (
+                  <SheetMasteries
+                    key={part.cls}
+                    character={character}
+                    cls={entry}
+                    classes={classesHad.map((c) => c.entry)}
+                    attacks={attacks}
+                    rising={rising}
+                    swap={heldOf(part.cls).swap}
+                    onChange={(next) => {
+                      setCharacter(next.character);
+                      setAttacks(next.attacks);
+                    }}
+                  />
+                ))}
             </>
           ) : (
             <>
@@ -1338,7 +1384,7 @@ function SheetPage({
             <div className="row">
               {progress.next !== null && (
                 <Button small disabled={!progress.ready || rising} onClick={() => setRising(true)} data-level-open>
-                  Go up to level {character.level + 1}
+                  Go up to level {totalLevel(character) + 1}
                 </Button>
               )}
               <Button
@@ -1367,7 +1413,7 @@ function SheetPage({
               {madeFrom.lostSpecies && (
                 <p className="muted">The species this sheet was made as is no longer among this world's own. The level is worked out without it.</p>
               )}
-              <LevelUp mine={raising} cls={madeFrom.cls} background={madeFrom.background} species={madeFrom.species} full={full} subclasses={subclasses} swap={swap} hold={spellsHeld} pickHold={picksHeld} pathHold={pathHeld} onLeveled={leveled} onClose={() => setRising(false)} onWaiting={waitLevel} />
+              <LevelUp mine={raising} cls={madeFrom.cls} classes={origins.classes} background={madeFrom.background} species={madeFrom.species} full={full} subclasses={subclasses} held={heldOf} onLeveled={leveled} onClose={() => setRising(false)} onWaiting={waitLevel} />
             </>
           )}
         </div>
@@ -1554,18 +1600,28 @@ function SheetPage({
               </Field>
             </div>
             <div className="sheet-scores sheet-hit-dice" data-sheet-hit-dice>
-              <Field label="Hit Point Dice" hint="Spent in a Short Rest to regain Hit Points. A character has one for each level; 0 is none.">
-                <input type="number" value={hitDice} onChange={(e) => setHitDice(e.target.value)} min={0} max={HIT_DICE_MOST} step={1} />
-              </Field>
-              <Field label="Size of the die">
-                <select value={hitDie} onChange={(e) => setHitDie(Number(e.target.value))}>
-                  {HIT_DIE_SIZES.map((size) => (
-                    <option key={size} value={size}>
-                      d{size}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+              {hitKinds ? (
+                hitKinds.map((k) => (
+                  <Field key={k.die} label={`Hit Point Dice, d${k.die}`} hint="One for each level in a class that has them. Spent in a Short Rest.">
+                    <NumberInput value={k.count} min={0} max={HIT_DICE_MOST} onChange={(count) => setHitKinds(hitKinds.map((x) => (x.die === k.die ? { ...x, count } : x)))} data-sheet-hit-die={k.die} />
+                  </Field>
+                ))
+              ) : (
+                <>
+                  <Field label="Hit Point Dice" hint="Spent in a Short Rest to regain Hit Points. A character has one for each level; 0 is none.">
+                    <input type="number" value={hitDice} onChange={(e) => setHitDice(e.target.value)} min={0} max={HIT_DICE_MOST} step={1} />
+                  </Field>
+                  <Field label="Size of the die">
+                    <select value={hitDie} onChange={(e) => setHitDie(Number(e.target.value))}>
+                      {HIT_DIE_SIZES.map((size) => (
+                        <option key={size} value={size}>
+                          d{size}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                </>
+              )}
             </div>
             <div className="sheet-scores sheet-challenge" data-sheet-challenge>
               <Field
@@ -1605,8 +1661,8 @@ function SheetPage({
             <FromArmor
               who={{ scores: { str: numberOf(scores.str), dex: numberOf(scores.dex), con: numberOf(scores.con), wis: numberOf(scores.wis), cha: numberOf(scores.cha) }, character }}
               opts={{
-                defense: character?.choices?.picks.style?.includes("defense") === true,
-                draconic: character?.choices?.subclass === true && character.level >= 3,
+                defense: !!character && partsOf(character).some((p) => p.choices?.picks.style?.includes("defense")),
+                draconic: !!character && partsOf(character).some((p) => p.choices?.subclass === true && p.level >= 3 && (!many || keyOfClass(p.cls) === "sorcerer")),
               }}
               worn={worn}
               onUse={(n, w) => {
@@ -1624,9 +1680,11 @@ function SheetPage({
             <SheetCasting
               casting={casting}
               cls={madeFrom.cls?.name}
-              hold={spellsHeld}
+              theirs={casters}
+              hold={many ? undefined : character ? heldOf(character.cls).spells : undefined}
               // A level put on and not saved yet: what the new level lets change counts on the sheet's own list too.
-              up={!!character && !!existing?.character && character.level > existing.character.level}
+              up={!!character && rose(character.cls)}
+              also={many ? classesHad.flatMap(({ part, entry }) => ((h) => (h ? [{ name: entry.name, hold: h, up: rose(part.cls) }] : []))(heldOf(part.cls).spells)) : []}
               onChange={setCasting}
             />
             <details className="sheet-damage" data-sheet-damage>
