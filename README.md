@@ -905,8 +905,7 @@ someone means. Chaos brings in luck, good as often as bad. Neither writes a
 word of the story. Now and then one of them hands the narrator a single thing
 to bring into the next reply, and most of the time they do nothing.
 
-They may not make anything up. They work only from what you give them, on
-a world's "Knives and chance" page:
+They work from what you give them, on a world's "Knives and chance" page:
 
 - **Knives.** One true thing about a person that could turn on them: a debt,
   an enemy, a wrong they did. Evil works from these.
@@ -917,23 +916,40 @@ a world's "Knives and chance" page:
 A debt left unpaid for three scenes, or a promise that was broken, is offered
 to Evil as a Knife too. It is not used until you say yes.
 
+A head with nothing at all left to use makes something up. That is the last
+resort: made-up ideas repeat themselves far more than ideas from material.
+
 When each one acts:
 
-- Every reply gets a tension score from 1 to 10, with the line that earned it.
-  You can correct a score.
-- Evil saves up points while the story is calm and acts when it has enough.
-- Chaos rolls dice after a reply and acts on a low roll. After it has, it
-  stays out for the rest of that scene and the next.
-- After either one has looked, both leave the next few replies alone.
+- Every reply gets two scores from 1 to 10, from a reader who is not told what
+  they are for: how tense it is, and how well things go for your character.
+  You can correct either.
+- Chaos counts while tension is 3 or less. If it stays there for 3 more
+  replies, Chaos acts, and then rests for 6.
+- Evil counts while things go 8 or better. If they stay there for 4 more
+  replies, Evil acts, and then rests for 12. Its dice also give it 2 chances
+  in 100 after every reply outside its rest.
+- When both are due, Evil goes. Anything either one did starts both counts
+  over.
+
+Whatever a head hands the narrator has to be done, not about to be. An idea
+that says "starts to", "about to" or "tries to" goes back once to be written
+as done, and is thrown out if it still is not.
+
+**When a secret comes out.** With each thing a person hides you can write what
+they do once it is out, and a second line in case the story has made the first
+impossible. When the truth comes out, a small yes or no question picks the
+first line that can still happen, and the next reply is to show it done. If
+the reply leaves it out, it is written again, once. Both versions are kept.
 
 The page "The two heads", among a story's other pages, shows all of it: the
-scores, Evil's points,
-the roll, the pieces a head was handed, what it made of each, which ideas
+scores, how far each
+head has counted, the dice, the pieces a head was handed, what it made of each, which ideas
 were thrown out and why, the dice that chose, the note the narrator got and
 the line of the story that showed it. Three words judge each one. **Good**
 is a record. **Stale** puts that piece away for every story in the world.
-**Too much** doubles the quiet after it. On the same page you can change the
-four numbers the heads run on, put both to sleep, or hide what they are doing
+**Too much** doubles that head's rest. On the same page you can change the
+numbers the heads run on, put both to sleep, or hide what they are doing
 to play without knowing what is coming. In the story itself the words a head
 caused are in its colour, and for now they are coloured even while the rest
 is hidden. Settings has a part for each head: which AI thinks for it, and how

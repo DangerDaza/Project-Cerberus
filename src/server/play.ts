@@ -51,7 +51,7 @@ import { conditionLines, countsAt, listConditions } from "./rules/conditions.ts"
 import { listArcs, movePhase, phaseLines, removeArc, setArc, takeBackMove, toArc } from "./rules/phases.ts";
 import { coverBackIn, coverLines, coverOut, hereLines, listCovers, recordOffers, removeCover, setCovers, strainFrom, toCover, touches, unplant } from "./rules/covers.ts";
 import { untakeSteps } from "./rules/knife.ts";
-import { addBlade, addCard, answerEarned, fixTension, happensFor, headsNow, listBlades, listCards, recordGiven, removeBlade, removeCard, setVerdict, shownIn, updateBlade, updateCard } from "./rules/heads.ts";
+import { addBlade, addCard, answerEarned, fixScore, happensFor, headsNow, listBlades, listCards, recordGiven, removeBlade, removeCard, setVerdict, shownIn, updateBlade, updateCard, type ScoreOf } from "./rules/heads.ts";
 import { formatStoryTime, hoursBetween, sameStoryDay } from "../shared/time.ts";
 import { containsQuote } from "../shared/quote.ts";
 import type { HeadMark, HeadVerdict, MaterialView } from "../shared/rules.ts";
@@ -293,6 +293,19 @@ export class Play {
       void this.meaning.catchUp(world);
       this.tell(world, storyId, { type: "notes" });
     });
+    // A reply that left out what somebody does now that their secret is out is
+    // written again, if it is still the newest and nobody has gone on from it.
+    this.notes.writeAgain = (world, storyId, turnId) => {
+      const last = this.lastNarrator(world, storyId);
+      if (last?.turn_id !== turnId || this.isWriting(world, storyId)) return false;
+      try {
+        this.regenerate(world, storyId);
+        return true;
+      } catch {
+        // It is told once more with the next reply instead.
+        return false;
+      }
+    };
     this.second = new Second(app, this);
     this.sceneEnded = (world, storyId) => this.second.onSceneEnd(world, storyId);
   }
@@ -1204,9 +1217,13 @@ export class Play {
 
   /** Wait for the reply in progress, if any, and for its notes. Used by tests and on shutdown. */
   async settled(world: WorldDb, storyId: number): Promise<void> {
-    // A reply that calls for a roll is followed by another.
-    for (let live = this.live.get(this.key(world, storyId)); live; live = this.live.get(this.key(world, storyId))) await live.done;
-    await this.notes.settled(world, storyId);
+    const key = this.key(world, storyId);
+    do {
+      // A reply that calls for a roll is followed by another.
+      for (let live = this.live.get(key); live; live = this.live.get(key)) await live.done;
+      await this.notes.settled(world, storyId);
+      // And one that left out what it was given is written again once it has been read.
+    } while (this.live.has(key));
   }
 
   stop(world: WorldDb, storyId: number): void {
@@ -1797,6 +1814,7 @@ export class Play {
     const scene = world.currentScene(storyId)!;
     const done = coverOut(world.rules.open, coverId, { quote: "", reason: reason.trim() || "Marked by hand.", at: scene.storyTime, origin: "player" });
     if (!done) throw new UserError("That isn't on record, or its truth is already out.", 409);
+    this.notes.broughtOut(world, storyId, coverId);
   }
 
   /** Take back "the truth is out", if it was said by hand. */
@@ -2021,10 +2039,10 @@ export class Play {
     if (!removeCard(world.rules.open, id)) throw new UserError("That isn't on record.", 404);
   }
 
-  /** Set a reply's tension by hand, or with null give it back to its reader. */
-  fixTension(world: WorldDb, storyId: number, turnId: number, score: number | null): void {
+  /** Set one of a reply's scores by hand, or with null give it back to its reader. */
+  fixScore(world: WorldDb, storyId: number, turnId: number, of: ScoreOf, score: number | null): void {
     this.requireStory(world, storyId);
-    fixTension(world, storyId, turnId, score);
+    fixScore(world, storyId, turnId, of, score);
   }
 
   /** Good, Stale or Too much, or null to take it back. */

@@ -51,7 +51,9 @@ import { ACCOUNT_RULES_LABEL, NOTE_RULES_LABEL } from "../memory/notetaker.ts";
 import { KEEPER_RULES_LABEL } from "../rules/keeper.ts";
 import { HAND_RULES_LABEL } from "../rules/knife.ts";
 import { GRAPEVINE_RULES_LABEL } from "../rules/rumours.ts";
-import { BLANK_RULES_LABEL, CHAOS_RULES_LABEL, EVIL_RULES_LABEL } from "../rules/heads.ts";
+import { STILL_RULES_LABEL } from "../rules/exposed.ts";
+import { BLANK_RULES_LABEL, CHAOS_RULES_LABEL, EVIL_RULES_LABEL, MADE_RULES_LABEL } from "../rules/heads.ts";
+import { DONE_RULES_LABEL } from "../rules/windup.ts";
 import { BEATS as BEAT_KINDS } from "../../shared/rules.ts";
 import { questKindFromWords } from "../rules/quests.ts";
 import { flatten, words } from "../memory/words.ts";
@@ -150,7 +152,7 @@ export function standinReply(req: AiRequest, salt = 0): string {
   // player's line says "Nothing may happen now.", which is how a script gets
   // a narrator that leaves it out.
   const last = (req.prompt.messages.at(-1)?.parts ?? []).map((p) => p.text).join("\n");
-  const happens = /<happens>\nThis happens in this reply: (.+)\n/.exec(last)?.[1]?.trim();
+  const happens = /<happens>\n(?:This happens in this reply|.+ and nobody is in time to stop it): (.+)\n/.exec(last)?.[1]?.trim();
   if (happens && !last.includes("Nothing may happen now.")) parts.push(happens);
   else parts.push("Nothing else happens, because nobody is here to imagine it.");
   // A person's own way of showing a moment is used, word for word, when the
@@ -630,10 +632,13 @@ export function standinNotes(req: AiRequest): string {
   // How tense it was: 2, unless the player's message says "The tension is 7."
   // The beat is "quiet" unless it says "The beat is threat."
   const told = /<narrator>\n([\s\S]*?)\n<\/narrator>/.exec(text)?.[1] ?? "";
-  const scoreSaid = /\bThe tension is (\d+)\./.exec(text)?.[1];
+  const newest = playerLines(text).at(-1) ?? "";
+  const scoreSaid = /\bThe tension is (\d+)\./.exec(newest)?.[1];
   const beatSaid = /\bThe beat is ([a-z]+)\./.exec(text)?.[1] ?? "";
   const proof = sentencesOf(told)[0] ?? sentencesOf(playerLines(text).join(" "))[0] ?? "";
   const tension = { score: scoreSaid ? Number(scoreSaid) : 2, beat: (BEAT_KINDS as readonly string[]).includes(beatSaid) ? beatSaid : "quiet", quote: proof };
+  // How well things go: 5, unless the player's message says "The going is 9."
+  const going = Number(/\bThe going is (\d+)\./.exec(newest)?.[1] ?? 5);
   // Whether the narrator brought in what it was asked to: only if its words are there.
   const askedFor = section("What the storyteller was asked to bring in").trim();
   const brought = askedFor ? { shown: flatten(told).includes(flatten(askedFor)), quote: askedFor.split(/\s+/).slice(0, 12).join(" ") } : undefined;
@@ -642,7 +647,7 @@ export function standinNotes(req: AiRequest): string {
     .map((m) => ({ number: Number(m[1]), quote: m[2] ?? "" }))
     .filter((n) => flatten(told).includes(flatten(n.quote)));
   // Wrapped the way a chatty model might, to keep the reader honest.
-  return `Here are the notes.\n\n\`\`\`json\n${JSON.stringify({ tension, brought, notes, arrived, ended, settled, learned, over: conditionsOver, body: bodies, moved, said, found: foundThings, doubt: doubts, heard }, null, 1)}\n\`\`\``;
+  return `Here are the notes.\n\n\`\`\`json\n${JSON.stringify({ tension, going, brought, notes, arrived, ended, settled, learned, over: conditionsOver, body: bodies, moved, said, found: foundThings, doubt: doubts, heard }, null, 1)}\n\`\`\``;
 }
 
 /**
@@ -685,13 +690,25 @@ const HEAD_KINDS: [RegExp, string][] = [
  * A scripted head. It has no ideas: for each piece it was handed it says the
  * piece itself comes to a head now, and names the kind by the piece's words.
  * A piece that says "(never fits)" is given no place. With a blank page it
- * says the same thing every time, which is the point the test makes.
+ * says the same thing every time, which is the point the test makes. Asked to
+ * write something as done, it does, unless the event says "(never done)"; and
+ * an event of someone's is still possible unless the passage says "Number 1
+ * can't happen now."
  */
 export function standinHead(req: AiRequest): string {
   if (req.prompt.system[0]?.label === BLANK_RULES_LABEL) {
     return JSON.stringify({ ideas: [{ idea: "(Stand-in head with a blank page) A stranger arrives with bad news.", kind: "arrival", likely: 3 }] });
   }
   const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
+  const label = req.prompt.system[0]?.label ?? "";
+  if (label === STILL_RULES_LABEL) return JSON.stringify(Object.fromEntries([1, 2].map((n) => [n, text.includes(`Number ${n} can't happen now.`) ? "no" : "yes"])));
+  if (label === DONE_RULES_LABEL) {
+    const events = [...text.matchAll(/^\[(\d+)\] (.+)$/gm)].map((m) => ({ number: Number(m[1]), event: (m[2] ?? "").includes("(never done)") ? m[2] : (m[2] ?? "").replace(/\b(?:starts|begins|tries|is about) to (\w+)/g, "does $1") }));
+    return JSON.stringify({ events });
+  }
+  if (Object.values(MADE_RULES_LABEL).includes(label)) {
+    return JSON.stringify({ ideas: [{ idea: "(Stand-in head, making it up) The lamp goes out and the cash box is gone when it is lit again.", kind: "loss", likely: 3 }] });
+  }
   const pieces = /# The pieces\n([\s\S]*?)(?:\n\n# |$)/.exec(text)?.[1] ?? "";
   const ideas = [...pieces.matchAll(/^\[(\d+)\] (.+)$/gm)].map((m) => {
     const piece = m[2] ?? "";
@@ -916,7 +933,7 @@ export class StandinConnector implements Connector {
         const answer = req.model === "stand-in-unreadable-notes" ? "Nothing in the form you asked for." : standinLinks(req);
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
-      const isHead = job === EVIL_RULES_LABEL || job === CHAOS_RULES_LABEL || job === BLANK_RULES_LABEL;
+      const isHead = job === EVIL_RULES_LABEL || job === CHAOS_RULES_LABEL || job === BLANK_RULES_LABEL || job === DONE_RULES_LABEL || job === STILL_RULES_LABEL || Object.values(MADE_RULES_LABEL).includes(job ?? "");
       if (isHead || job === NOTE_RULES_LABEL || job === ACCOUNT_RULES_LABEL || job === KEEPER_RULES_LABEL || job === HAND_RULES_LABEL || job === GRAPEVINE_RULES_LABEL || job === PRETEND_RULES_LABEL || job === TRACKER_RULES_LABEL || job === NEWCOMER_RULES_LABEL || job === STOCK_RULES_LABEL) {
         const answer =
           isHead

@@ -45,6 +45,7 @@ import type { Entry, Ledger } from "../db/rulesdb.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { words } from "../memory/words.ts";
+import { windup } from "./windup.ts";
 
 const COVER = "cover";
 const TELLING = "telling";
@@ -133,6 +134,14 @@ export function checkCovers(raw: readonly CoverInput[]): CoverInput[] {
     };
     if (typeof c?.id === "number") card.id = c.id;
     const which = raw.length > 1 ? `Thing ${i + 1}` : "It";
+    for (const key of ["does", "orElse"] as const) {
+      const line = clean(c?.[key], 300);
+      if (!line) continue;
+      const lead = windup(line);
+      if (lead) throw new UserError(`${which} says "${lead}" in what they do once it is out. Write it as done, so that nobody can stop it: "He burns the warehouse down", not "he tries to burn it down".`);
+      card[key] = line;
+    }
+    if (card.orElse && !card.does) throw new UserError(`${which} has a second line for once it is out, and no first one.`);
     if (!card.matter) throw new UserError(`${which} needs to say what it is about, in words that give nothing away.`);
     if (!card.truth) throw new UserError(`${which} needs to say what is really so.`);
     if (!card.story) throw new UserError(`${which} needs the answer they give instead. Without one the narrator would have to make it up, and would make up a different one each time.`);
@@ -204,6 +213,8 @@ function stateOf(ledger: Ledger, entry: Entry<CoverBody>, opts: ReadOptions): Co
     because: b.because,
     story: b.story,
     admits: b.admits,
+    ...(b.does ? { does: b.does } : {}),
+    ...(b.orElse ? { orElse: b.orElse } : {}),
     skill: checkSkill(b.skill),
     tellings,
     clues,

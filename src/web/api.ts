@@ -566,9 +566,9 @@ export const api = {
   changeCard: (worldId: string, cardId: number, luck: Luck, text: string) => call<MaterialView>("PUT", `${worldPath(worldId)}/cards/${cardId}`, { luck, text }),
   removeCard: (worldId: string, cardId: number) => call<MaterialView>("DELETE", `${worldPath(worldId)}/cards/${cardId}`),
 
-  /** Set a reply's tension by hand. Null gives it back to its reader. */
-  fixTension: (worldId: string, storyId: number, turnId: number, score: number | null) =>
-    call<PlayState>("PUT", `${storyPath(worldId, storyId)}/tension/${turnId}`, { score }),
+  /** Set one of a reply's two scores by hand. Null gives it back to its reader. */
+  fixScore: (worldId: string, storyId: number, turnId: number, of: "tension" | "going", score: number | null) =>
+    call<PlayState>("PUT", `${storyPath(worldId, storyId)}/${of}/${turnId}`, { score }),
   /** Good, Stale or Too much. Null takes it back. */
   judgeHead: (worldId: string, storyId: number, eventId: number, verdict: HeadVerdict | null) =>
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/heads/events/${eventId}/verdict`, { verdict }),

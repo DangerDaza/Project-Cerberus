@@ -7552,6 +7552,49 @@ nothing would stand in for it.
 with, which few stories reach once Fo3 holds. The oldest messages go first and
 the newest six always stay. Tokens are reckoned from letters, on the high side.
 
+## The heads' new triggers, and what a villain does when found out
+
+From the same notes. What sets each head off, the sliders, the tie, writing a
+villain's line beforehand and looking for windups are the owner's. The numbers
+to begin with, and how each thing is done, are mine.
+
+**Hv1. Two scores, two counts.** 2027-01-01. Replaces C55 and C56. Chaos counts
+replies while tension is 3 or less and acts after 3 more; Evil counts while
+things go 8 or better for the player's character and acts after 4 more, or on
+2 in 100 by dice. They rest for 6 and 12 replies. Single scores count, not the
+average of three, as in the notes' own example. Evil's rest holds its dice
+back too, or two disasters could land one after the other, and for the same
+reason anything either head did starts both counts over. A look that came to
+nothing costs no rest, only the count. "How well it goes" comes with the notes
+that are taken anyway, so it costs no request and no wait.
+
+**Hv2. When a head is due, something happens.** 2027-01-01. The two lots for
+"nothing" are gone from the draw (C59). They were there because Evil looked
+often. Now it looks when something should happen.
+
+**Hv3. Made up only when there is nothing to use.** 2027-01-01. Changes C58. In
+the one real count, ideas from material repeated 4 times in 20 and ideas from
+a blank page 14 times in 20, so material comes first. A head with an empty
+hand offers three ideas of different kinds, and everything code checks still
+holds.
+
+**Hv4. No windups.** 2027-01-01. Words that only lead up to something are looked
+for by code, outside of what people say aloud. Such ideas go back in one
+request to be written as done, and what still winds up is thrown out.
+
+**Hv5. What someone does is written with what they hide.** 2027-01-01. It belongs
+to the secret and not to the person, because Cerberus already knows when a
+secret has come out, by proof, by their own words or by hand. Two lines; an AI
+says only which are impossible, and with no answer the first one stands. It
+waits for no scene, goes ahead of anything a head has waiting, and happens
+once. It is counted as Evil's doing, so Evil rests after it, and with the
+heads asleep or Evil switched off it does not happen.
+
+**Hv6. Written again once, and only for this.** 2027-01-01. A reply that left it
+out is written a second time if it is still the newest. Both versions stay.
+For what a head thought up, being told again with the next reply is enough:
+a second telling costs a second reply and a wait.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

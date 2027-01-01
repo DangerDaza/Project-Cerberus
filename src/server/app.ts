@@ -67,6 +67,7 @@ import { loreRoutes } from "./lore/routes.ts";
 import { chatRoutes } from "./chatimport.ts";
 import { introRoutes, listIntros } from "./intros.ts";
 import { INTRO_LIMITS } from "../shared/stintro.ts";
+import { TUNING_LIMITS } from "../shared/rules.ts";
 import type { ConditionInput, ConditionRank, ClueInput, CoverInput, HeadsTuning, MaterialView, PhaseCard, RumourInput, Seen } from "../shared/rules.ts";
 import { endCondition, giveCondition, listConditions, removeCondition } from "./rules/conditions.ts";
 import { newStoryClock, worldStands } from "./rules/worldclock.ts";
@@ -1203,7 +1204,7 @@ export function createApp(deps: AppDeps): Hono {
     const b = await body(c);
     const change: Partial<HeadsTuning> = {};
     if (typeof b.on === "boolean") change.on = b.on;
-    for (const key of ["evilAt", "chaosChance", "chaosCooldown", "rest"] as const) {
+    for (const key of Object.keys(TUNING_LIMITS) as (keyof typeof TUNING_LIMITS)[]) {
       if (typeof b[key] === "number" && Number.isFinite(b[key])) change[key] = b[key];
     }
     appDb.setTuning(change);
@@ -2228,13 +2229,15 @@ export function createApp(deps: AppDeps): Hono {
 
   // The heads, as one story sees them.
 
-  /** Set how tense a reply was by hand. Send no score to give it back to its reader. */
-  hono.put(`${base}/tension/:turn`, async (c) => {
-    const w = world(c);
-    const b = await body(c);
-    play.fixTension(w, id(c, "story"), id(c, "turn"), typeof b.score === "number" ? b.score : null);
-    return c.json(play.getState(w, id(c, "story")));
-  });
+  /** Set by hand how tense a reply was, or how well it left things. Send no score to give it back to its reader. */
+  for (const of of ["tension", "going"] as const) {
+    hono.put(`${base}/${of}/:turn`, async (c) => {
+      const w = world(c);
+      const b = await body(c);
+      play.fixScore(w, id(c, "story"), id(c, "turn"), of, typeof b.score === "number" ? b.score : null);
+      return c.json(play.getState(w, id(c, "story")));
+    });
+  }
 
   /** Good, Stale or Too much, about something a head brought in. Send no verdict to take one back. */
   hono.post(`${base}/heads/events/:id/verdict`, async (c) => {

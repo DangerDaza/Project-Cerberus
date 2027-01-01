@@ -390,8 +390,8 @@ export function Settings() {
             <section className="section" id="settings-heads">
               <h3>The two heads</h3>
               <p className="muted">
-                Evil and Chaos change what happens in a story. Neither writes any of it, and neither makes anything up: each is handed things that are already true and says how one of them could arrive
-                now. They think in the background after the notes are taken, so they need the note-taker switched on. How often they act is set beside the story, under The heads.
+                Evil and Chaos change what happens in a story. Neither writes any of it: each is handed things that are already true and says how one of them could arrive now. Only with
+                nothing to work from does a head make something up. They think in the background after the notes are taken, so they need the note-taker switched on. How often they act is set beside the story, under The heads.
               </p>
               <div className="form-two">
                 <HeadJobForm head="evil" key={app.connections.length} />
@@ -856,8 +856,8 @@ function ConnectFirst() {
 }
 
 const HEAD_BLURB: Record<HeadName, string> = {
-  evil: "Saves up points while the story is calm, then turns a Knife: something already true about a person that can be used against them.",
-  chaos: "Rolls after each reply. On a low roll it brings in luck, good as often as bad, from a chance card or from two unrelated things in memory.",
+  evil: "Acts when things have gone too well for your character for too long, or when its dice say so. It turns a Knife: something already true about a person that can be used against them.",
+  chaos: "Acts when the story has been calm for a while. It brings in luck, good as often as bad, from a chance card or from two unrelated things in memory.",
 };
 
 function HeadJobForm({ head }: { head: HeadName }) {
