@@ -12,18 +12,13 @@ import { withoutEnemies } from "../../shared/enemies.ts";
 import type { WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { href } from "../App.tsx";
-import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
-import { layOut } from "../webmap.ts";
+import { initialOf, usePicture } from "../pictures.tsx";
+import { Button, Field, Fold, Loading, Modal, Notice } from "../ui.tsx";
+import { NODE_KINDS, SORTS, START, around, from, linesOf, nodeKey, nodesOf, sift, wayTo, type Filter, type Line, type Node, type NodeKind } from "../webfilter.ts";
+import { layOut, roomFor } from "../webmap.ts";
 
 const keyOf = (e: Pick<End, "kind" | "id">): string => `${e.kind}-${e.id}`;
 const when = (day: string): string => (day.trim() ? (isStoryDate(day) ? formatStoryTime(day, { short: true }) : day) : "");
-
-/** A link as it reads from one of its ends. */
-function wordsFrom(b: Bond, key: string): { word: string; other: End } {
-  const info = kindInfo(b.type, b.kind);
-  const outward = keyOf(b.from) === key;
-  return { word: outward ? (info?.words ?? b.kind) : (info?.back ?? info?.words ?? b.kind), other: outward ? b.to : b.from };
-}
 
 /** The web of a world, loaded, and asked for again while it is being worked out. */
 function useWeb(worldId: string): { web: WebView | null; setWeb: (w: WebView) => void; error: string | null; setError: (e: string | null) => void } {
@@ -285,13 +280,57 @@ interface View {
   scale: number;
 }
 
-function Picture({ ends, bonds, chosen, onChoose }: { ends: End[]; bonds: Bond[]; chosen: string | null; onChoose: (key: string | null) => void }) {
+/** The shape each sort of thing has, here and beside its filter, so the filters are the key to the picture as well. */
+function Shape({ kind, r }: { kind: NodeKind; r: number }) {
+  if (kind === "person") return <circle r={r} />;
+  if (kind === "faction") return <path d={`M0 ${-r * 1.2}L${r * 1.2} 0L0 ${r * 1.2}L${-r * 1.2} 0Z`} />;
+  if (kind === "place") return <rect x={-r * 0.9} y={-r * 0.9} width={r * 1.8} height={r * 1.8} />;
+  if (kind === "item") return <path d={`M0 ${-r}L${r} ${r * 0.8}L${-r} ${r * 0.8}Z`} />;
+  return <path d={`M${-r * 0.8} ${-r}H${r * 0.8}V${r}H${-r * 0.8}ZM${-r * 0.4} ${-r * 0.4}H${r * 0.4}M${-r * 0.4} ${r * 0.1}H${r * 0.4}`} />;
+}
+
+/** A person's mark: their picture, or the first letter of their name. */
+function PersonMark({ worldId, person, name, r }: { worldId: string; person: WebView["people"][number] | undefined; name: string; r: number }) {
+  const src = usePicture(worldId, person);
+  const clip = `web-face-${person?.id ?? 0}`;
+  return (
+    <>
+      <Shape kind="person" r={r} />
+      {src ? (
+        <>
+          <clipPath id={clip}>
+            <circle r={r - 1} />
+          </clipPath>
+          <image href={src} x={-r} y={-r} width={r * 2} height={r * 2} preserveAspectRatio="xMidYMin slice" clipPath={`url(#${clip})`} />
+        </>
+      ) : (
+        <text className="web-letter" style={{ fontSize: r * 1.05 }}>
+          {initialOf(name)}
+        </text>
+      )}
+    </>
+  );
+}
+
+const LETTERS = 13;
+
+function Picture({ worldId, people, nodes, lines, chosen, way, onChoose }: { worldId: string; people: WebView["people"]; nodes: Node[]; lines: Line[]; chosen: string | null; way: ReadonlySet<string> | null; onChoose: (key: string | null) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 520 });
   const tall = size.h > size.w;
-  const shape = ends.map(keyOf).join(" ") + "|" + bonds.map((b) => `${keyOf(b.from)}>${keyOf(b.to)}`).join(" ");
+  // Two can be tied in more ways than one. One line stands for all of them, and says them all.
+  const pairs = useMemo(() => {
+    const out = new Map<string, { key: string; a: string; z: string; lines: Line[] }>();
+    for (const l of lines) {
+      const [a, z] = [nodeKey(l.from), nodeKey(l.to)].sort() as [string, string];
+      const key = `${a} ${z}`;
+      (out.get(key) ?? out.set(key, { key, a, z, lines: [] }).get(key)!).lines.push(l);
+    }
+    return [...out.values()];
+  }, [lines]);
+  const shape = nodes.map(nodeKey).join(" ") + "|" + pairs.map((p) => p.key).join("|");
   // Laid out again only when who is tied to whom has changed, not on every word that is mended.
-  const spots = useMemo(() => new Map(layOut(ends.map(keyOf), bonds.map((b) => [keyOf(b.from), keyOf(b.to)] as const), tall).map((s) => [s.key, s])), [shape, tall]);
+  const spots = useMemo(() => new Map(layOut(nodes.map(nodeKey), pairs.map((p) => [p.a, p.z] as const), tall).map((s) => [s.key, s])), [shape, tall]);
   const [view, setView] = useState<View | null>(null);
   useEffect(() => {
     const el = box.current;
@@ -300,22 +339,31 @@ function Picture({ ends, bonds, chosen, onChoose }: { ends: End[]; bonds: Bond[]
     see.observe(el);
     return () => see.disconnect();
   }, []);
-  // All of it in sight to begin with. The names keep their size as long as there is room for them.
+  // All of it in sight to begin with.
   const whole = useMemo((): View => {
     const all = [...spots.values()];
     if (all.length === 0) return { x: size.w / 2, y: size.h / 2, scale: 1 };
-    const [x0, x1] = [Math.min(...all.map((s) => s.x)) - 90, Math.max(...all.map((s) => s.x)) + 90];
-    const [y0, y1] = [Math.min(...all.map((s) => s.y)) - 30, Math.max(...all.map((s) => s.y)) + 30];
-    const scale = Math.min(1.1, Math.max(0.3, Math.min(size.w / (x1 - x0), size.h / (y1 - y0))));
-    return { scale, x: size.w / 2 - ((x0 + x1) / 2) * scale, y: size.h / 2 - ((y0 + y1) / 2) * scale };
+    const side = Math.min(70, size.w / 8);
+    const [x0, x1] = [Math.min(...all.map((s) => s.x)), Math.max(...all.map((s) => s.x))];
+    const [y0, y1] = [Math.min(...all.map((s) => s.y)), Math.max(...all.map((s) => s.y))];
+    const scale = Math.min(1.15, Math.max(0.2, Math.min((size.w - side * 2) / (x1 - x0 || 1), (size.h - 90) / (y1 - y0 || 1))));
+    return { scale, x: size.w / 2 - ((x0 + x1) / 2) * scale, y: size.h / 2 - 8 - ((y0 + y1) / 2) * scale };
   }, [spots, size]);
   useEffect(() => setView(null), [spots]);
   const at = view ?? whole;
-  const near = useMemo(() => new Set(chosen === null ? [] : [chosen, ...bonds.filter((b) => keyOf(b.from) === chosen || keyOf(b.to) === chosen).map((b) => (keyOf(b.from) === chosen ? keyOf(b.to) : keyOf(b.from)))]), [chosen, bonds]);
+  const near = useMemo(() => {
+    if (way) return new Set(pairs.filter((p) => way.has(p.key)).flatMap((p) => [p.a, p.z]));
+    return new Set(chosen === null ? [] : [chosen, ...pairs.filter((p) => p.a === chosen || p.z === chosen).map((p) => (p.a === chosen ? p.z : p.a))]);
+  }, [chosen, pairs, way]);
+  const ties = useMemo(() => {
+    const out = new Map<string, number>();
+    for (const p of pairs) for (const k of [p.a, p.z]) out.set(k, (out.get(k) ?? 0) + 1);
+    return out;
+  }, [pairs]);
 
   const zoom = (by: number, px = size.w / 2, py = size.h / 2): void =>
     setView(() => {
-      const scale = Math.min(2.5, Math.max(0.25, at.scale * by));
+      const scale = Math.min(2.5, Math.max(0.2, at.scale * by));
       return { scale, x: px - ((px - at.x) / at.scale) * scale, y: py - ((py - at.y) / at.scale) * scale };
     });
 
@@ -354,6 +402,22 @@ function Picture({ ends, bonds, chosen, onChoose }: { ends: End[]; bonds: Bond[]
     zoom(Math.exp(-e.deltaY / 400), e.clientX - r.left, e.clientY - r.top);
   };
 
+  // Further off, marks and letters shrink less than the room between them, so they can still be read and pressed.
+  const px = 1 / at.scale;
+  const big = at.scale < 0.62 ? 0.62 * px : 1;
+  const radius = (n: Node): number => (n.kind === "item" ? 9 : n.kind === "person" ? 13 : 11) + Math.min(7, (ties.get(nodeKey(n)) ?? 0) * 0.8);
+  const weigh = (k: string): number => (k === chosen ? 2000 : near.has(k) ? 1000 : 0) + (ties.get(k) ?? 0);
+  const short = (name: string): string => (name.length > 26 ? `${name.slice(0, 25)}…` : name);
+  const ranked = [...nodes].sort((a, b) => weigh(nodeKey(b)) - weigh(nodeKey(a)));
+  const named = roomFor(
+    ranked.flatMap((n) => {
+      const s = spots.get(nodeKey(n));
+      return s ? [{ key: s.key, name: short(n.name), x: s.x, y: s.y, r: radius(n) * big * at.scale, must: near.has(s.key) }] : [];
+    }),
+    at.scale,
+    LETTERS,
+  );
+
   return (
     <div className="web-box" ref={box}>
       <svg
@@ -371,28 +435,30 @@ function Picture({ ends, bonds, chosen, onChoose }: { ends: End[]; bonds: Bond[]
           if (!moved.current) onChoose(null);
         }}
       >
-        <g transform={`translate(${at.x} ${at.y}) scale(${at.scale})`} style={{ fontSize: `${(14 / Math.min(1, Math.max(0.55, at.scale))).toFixed(1)}px` }}>
-          {bonds.map((b) => {
-            const a = spots.get(keyOf(b.from));
-            const z = spots.get(keyOf(b.to));
+        <g transform={`translate(${at.x} ${at.y}) scale(${at.scale})`} style={{ fontSize: `${(LETTERS * px).toFixed(1)}px` }}>
+          {pairs.map((p) => {
+            const a = spots.get(p.a);
+            const z = spots.get(p.z);
             if (!a || !z) return null;
-            const mine = chosen !== null && (keyOf(b.from) === chosen || keyOf(b.to) === chosen);
+            const mine = way ? way.has(p.key) : chosen !== null && (p.a === chosen || p.z === chosen);
+            const look = ["web-tie", mine ? "web-tie-near" : chosen !== null ? "web-far" : "", p.lines.some((l) => l.sort === "bad" && !l.ended) ? "web-bad" : "", p.lines.every((l) => l.ended) ? "web-over" : ""].filter(Boolean).join(" ");
             return (
-              <g key={b.key} className={mine ? "web-tie web-tie-near" : chosen === null ? "web-tie" : "web-tie web-far"}>
+              <g key={p.key} className={look} data-web-tie={p.key}>
                 <line x1={a.x} y1={a.y} x2={z.x} y2={z.y} />
                 {mine && (
-                  <text x={(a.x + z.x) / 2} y={(a.y + z.y) / 2 - 4}>
-                    {b.words || b.kind}
+                  <text x={(a.x + z.x) / 2} y={(a.y + z.y) / 2 - 4 * px}>
+                    {short(p.lines.map((l) => l.words || l.kind).join(", "))}
                   </text>
                 )}
               </g>
             );
           })}
-          {ends.map((e) => {
-            const s = spots.get(keyOf(e));
+          {[...ranked].reverse().map((n) => {
+            const key = nodeKey(n);
+            const s = spots.get(key);
             if (!s) return null;
-            const key = keyOf(e);
-            const look = [`web-name web-${e.kind}`, key === chosen ? "web-chosen" : "", chosen !== null && !near.has(key) ? "web-far" : ""].filter(Boolean).join(" ");
+            const r = radius(n) * big;
+            const look = [`web-name web-${n.kind}`, key === chosen ? "web-chosen" : "", chosen !== null && !near.has(key) ? "web-far" : ""].filter(Boolean).join(" ");
             return (
               <g
                 key={key}
@@ -401,7 +467,8 @@ function Picture({ ends, bonds, chosen, onChoose }: { ends: End[]; bonds: Bond[]
                 role="button"
                 tabIndex={0}
                 aria-pressed={key === chosen}
-                data-web-name={e.name}
+                aria-label={`${n.name}, ${NODE_KINDS.find((k) => k.kind === n.kind)!.one}`}
+                data-web-name={n.name}
                 onClick={(ev) => {
                   ev.stopPropagation();
                   if (!moved.current) onChoose(key === chosen ? null : key);
@@ -412,17 +479,24 @@ function Picture({ ends, bonds, chosen, onChoose }: { ends: End[]; bonds: Bond[]
                   onChoose(key === chosen ? null : key);
                 }}
               >
-                <text>{e.name.length > 26 ? `${e.name.slice(0, 25)}…` : e.name}</text>
+                {/* More to press than the mark itself, for a finger. */}
+                <circle className="web-reach" r={Math.max(r, 20 * px)} />
+                <g className="web-mark">{n.kind === "person" ? <PersonMark worldId={worldId} person={people.find((p) => p.id === n.id)} name={n.name} r={r} /> : <Shape kind={n.kind} r={r} />}</g>
+                {named.has(key) && (
+                  <text className="web-label" y={r + LETTERS * px}>
+                    {short(n.name)}
+                  </text>
+                )}
               </g>
             );
           })}
         </g>
       </svg>
       <div className="web-zoom">
-        <Button small onClick={() => zoom(1.3)} aria-label="Closer">
+        <Button small onClick={() => zoom(1.3)}>
           Closer
         </Button>
-        <Button small onClick={() => zoom(1 / 1.3)} aria-label="Further">
+        <Button small onClick={() => zoom(1 / 1.3)}>
           Further
         </Button>
         <Button small onClick={() => setView(null)}>
@@ -433,11 +507,83 @@ function Picture({ ends, bonds, chosen, onChoose }: { ends: End[]; bonds: Bond[]
   );
 }
 
+// ---- what is on the picture -----------------------------------------------------------------------------
+
+const turned = <T,>(set: ReadonlySet<T>, one: T): Set<T> => {
+  const out = new Set(set);
+  if (!out.delete(one)) out.add(one);
+  return out;
+};
+
+function Filters({ web, lines, filter, onChange }: { web: WebView; lines: Line[]; filter: Filter; onChange: (f: Filter) => void }) {
+  const kinds = NODE_KINDS.map((k) => ({ ...k, count: nodesOf(lines.filter((l) => filter.over || !l.ended)).filter((n) => n.kind === k.kind).length })).filter((k) => k.count > 0);
+  // Only sorts of link that are between things the picture shows now, or a press would do nothing.
+  const sorts = SORTS.filter((s) => lines.some((l) => l.sort === s.sort && (filter.over || !l.ended) && filter.kinds.has(l.from.kind) && filter.kinds.has(l.to.kind)));
+  const over = lines.some((l) => l.ended);
+  const narrowed = filter.without.size > 0 || filter.story !== null || filter.over;
+  return (
+    <div className="web-filters">
+      <div className="row" role="group" aria-label="What is on the picture">
+        {kinds.map((k) => (
+          <button key={k.kind} type="button" className="btn web-kind web-pick" aria-pressed={filter.kinds.has(k.kind)} data-web-kind={k.kind} onClick={() => onChange({ ...filter, kinds: turned(filter.kinds, k.kind) })}>
+            <svg className="web-mark" width="16" height="16" viewBox="-8 -8 16 16" aria-hidden="true">
+              <Shape kind={k.kind} r={6} />
+            </svg>
+            {k.word} {k.count}
+          </button>
+        ))}
+      </div>
+      <Fold startsOpen={false} className="web-more">
+        <summary>More filters{narrowed ? " (some are on)" : ""}</summary>
+        <div className="row" role="group" aria-label="Which links are shown">
+          {sorts.map((s) => (
+            <button key={s.sort} type="button" className="btn btn-small web-pick" aria-pressed={!filter.without.has(s.sort)} data-web-sort={s.sort} onClick={() => onChange({ ...filter, without: turned(filter.without, s.sort) })}>
+              {s.word}
+            </button>
+          ))}
+        </div>
+        <p className="fine">A broken line is bad blood.{filter.over ? " A dotted one is over." : ""}</p>
+        {web.stories.length > 0 && (
+          <Field label="Where it comes from">
+            <select value={filter.story ?? ""} onChange={(e) => onChange({ ...filter, story: e.target.value === "" ? null : e.target.value === "world" ? "world" : Number(e.target.value) })}>
+              <option value="">Everywhere</option>
+              <option value="world">What is written about the world</option>
+              {web.stories.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.title}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        {over && (
+          <label className="check">
+            <input type="checkbox" checked={filter.over} onChange={(e) => onChange({ ...filter, over: e.target.checked })} />
+            <span>Also what is over</span>
+          </label>
+        )}
+        <Button small onClick={() => onChange(START)}>
+          Back to how it starts
+        </Button>
+      </Fold>
+    </div>
+  );
+}
+
 // ---- the page of the web ------------------------------------------------------------------------------
+
+const STEPS = [
+  { steps: 0, word: "Everything" },
+  { steps: 1, word: "Only their own ties" },
+  { steps: 2, word: "One step further" },
+] as const;
 
 export function Web({ world }: { world: WorldDetail }) {
   const { web, setWeb, error, setError } = useWeb(world.id);
   const [chosen, setChosen] = useState<string | null>(null);
+  const [other, setOther] = useState("");
+  const [steps, setSteps] = useState<number>(0);
+  const [filter, setFilter] = useState<Filter>(START);
   const [find, setFind] = useState("");
   const [adding, setAdding] = useState(false);
   const [mending, setMending] = useState<Bond | null>(null);
@@ -445,25 +591,45 @@ export function Web({ world }: { world: WorldDetail }) {
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
 
-  const holding = useMemo(() => (web?.bonds ?? []).filter((b) => !b.ended && b.type !== "HOLDS"), [web]);
-  const ends = useMemo(() => {
-    const out = new Map<string, End>();
-    for (const b of holding) for (const e of [b.from, b.to]) out.set(keyOf(e), e);
-    return [...out.values()];
-  }, [holding]);
+  const lines = useMemo(() => (web ? linesOf(web) : []), [web]);
+  const fits = useMemo(() => sift(lines, filter, chosen), [lines, filter, chosen]);
+  const way = useMemo(() => (chosen && other ? wayTo(fits, chosen, other) : null), [fits, chosen, other]);
+  const shown = useMemo(() => {
+    if (!chosen || steps === 0) return fits;
+    const close = new Set([...around(fits, chosen, steps), ...(way ?? []).map((w) => w.line)]);
+    return fits.filter((l) => close.has(l));
+  }, [fits, chosen, steps, way]);
+  const nodes = useMemo(() => {
+    const on = nodesOf(shown);
+    // Whoever is chosen is there to be seen, tied or not.
+    const one = chosen && !on.some((n) => nodeKey(n) === chosen) ? nodesOf(lines).find((n) => nodeKey(n) === chosen) : undefined;
+    return one ? [...on, one] : on;
+  }, [shown, chosen, lines]);
+  const wayKeys = useMemo(() => (way ? new Set(way.map((w) => [nodeKey(w.line.from), nodeKey(w.line.to)].sort().join(" "))) : null), [way]);
   if (!web) return error ? <Notice>{error}</Notice> : <Loading what="the web" />;
 
-  const everyone: End[] = [
-    ...web.people.map((p) => ({ kind: "person" as const, id: p.id, name: p.name })),
+  const choose = (key: string | null): void => {
+    setChosen(key);
+    setOther("");
+  };
+  const tied = new Set(nodesOf(lines).map(nodeKey));
+  // An enemy out of a fight shows here once something ties them to someone, and not before.
+  const own = withoutEnemies(world.people);
+  const everyone: Node[] = [
+    ...web.people.filter((p) => tied.has(`person-${p.id}`) || own.some((o) => o.id === p.id)).map((p) => ({ kind: "person" as const, id: p.id, name: p.name })),
     ...web.factions.map((f) => ({ kind: "faction" as const, id: f.id, name: f.name })),
     ...web.places.map((p) => ({ kind: "place" as const, id: p.id, name: p.name })),
+    ...web.items.filter((i) => tied.has(`item-${i.id}`)).map((i) => ({ kind: "item" as const, id: i.id, name: i.name })),
+    ...web.stories.map((s) => ({ kind: "story" as const, id: s.id, name: s.title })),
   ];
-  const one = everyone.find((e) => keyOf(e) === chosen) ?? null;
-  const theirs = one ? web.bonds.filter((b) => keyOf(b.from) === chosen || keyOf(b.to) === chosen) : [];
+  const one = everyone.find((e) => nodeKey(e) === chosen) ?? null;
+  const theirs = one ? lines.filter((l) => nodeKey(l.from) === chosen || nodeKey(l.to) === chosen) : [];
   const about = one?.kind === "person" ? web.people.find((p) => p.id === one.id)?.summary : one?.kind === "faction" ? web.factions.find((f) => f.id === one.id)?.about : "";
   const dead = one?.kind === "person" && web.people.find((p) => p.id === one.id)?.dead;
-  // An enemy out of a fight shows here once something ties them to someone, and not before.
-  const alone = withoutEnemies(world.people).filter((p) => !ends.some((e) => e.kind === "person" && e.id === p.id));
+  const bound = new Set(nodesOf(lines.filter((l) => !l.ended && l.sort !== "has" && l.sort !== "told")).map(nodeKey));
+  const alone = own.filter((p) => !bound.has(`person-${p.id}`));
+  const others = nodesOf(fits).filter((n) => nodeKey(n) !== chosen).sort((a, b) => a.name.localeCompare(b.name));
+  const any = lines.length > 0;
 
   async function work(): Promise<void> {
     setBusy(true);
@@ -480,98 +646,158 @@ export function Web({ world }: { world: WorldDetail }) {
     }
   }
   const working = busy || web.working;
-
-  return (
-    <section className="section" data-page="web">
+  // What came of a press is said beside what was pressed.
+  const tools = (
+    <>
       <div className="section-head">
         <Button onClick={() => setAdding(true)}>Add a link</Button>
         <Button onClick={() => void work()} disabled={working}>
           {working ? "Working it out" : web.workedOut ? "Work it out again" : "Work it out"}
         </Button>
       </div>
-      <p className="muted">
-        Who is what to whom, in every story of this world. It is read from what you wrote about the world, and kept up by what your stories show. The narrator goes by it.{" "}
-        {!web.on && "Keeping links is switched off in Settings, so stories add nothing to it."}
-      </p>
       {error && <Notice onDismiss={() => setError(null)}>{error}</Notice>}
       {said && (
         <Notice kind="ok" onDismiss={() => setSaid(null)}>
           {said}
         </Notice>
       )}
-      {ends.length === 0 ? (
-        <div className="empty">
-          <p>{working ? "Reading everything that is written about this world." : "Nobody is tied to anybody yet. Work it out reads what is written about this world, with one request to the AI that takes the notes."}</p>
-        </div>
+    </>
+  );
+  const explained = (
+    <p className="muted">
+      Who is what to whom, in every story of this world. It is read from what you wrote about the world, and kept up by what your stories show. The narrator goes by it.{" "}
+      {!web.on && "Keeping links is switched off in Settings, so stories add nothing to it."}
+    </p>
+  );
+
+  return (
+    <section className="section" data-page="web">
+      {!any ? (
+        <>
+          {tools}
+          {explained}
+          <div className="empty">
+            <p>{working ? "Reading everything that is written about this world." : "Nobody is tied to anybody yet. Work it out reads what is written about this world, with one request to the AI that takes the notes."}</p>
+          </div>
+        </>
       ) : (
         <>
-          <Field label="Find someone, a place or a faction">
-            <input
-              type="search"
-              list="web-names"
-              value={find}
-              onChange={(e) => {
-                setFind(e.target.value);
-                const hit = everyone.find((x) => x.name.toLowerCase() === e.target.value.trim().toLowerCase());
-                if (hit) setChosen(keyOf(hit));
-              }}
-            />
-          </Field>
-          <datalist id="web-names">
-            {everyone.map((e) => (
-              <option key={keyOf(e)} value={e.name} />
-            ))}
-          </datalist>
-          <Picture ends={ends} bonds={holding} chosen={chosen} onChoose={setChosen} />
-        </>
-      )}
-      {one && (
-        <div className="web-one" data-web-one={one.name} aria-live="polite">
-          <div className="section-head">
-            <h3>{one.name}</h3>
-            {one.kind !== "faction" && (
-              <Button onClick={() => setPast({ kind: one.kind as "person" | "place", id: one.id, name: one.name })}>{one.kind === "place" ? "What happened here" : "What they have been through"}</Button>
+          <Filters web={web} lines={lines} filter={filter} onChange={setFilter} />
+          <div className="web-split">
+            {nodes.length > 0 ? (
+              <Picture worldId={world.id} people={web.people} nodes={nodes} lines={shown} chosen={one ? chosen : null} way={wayKeys} onChoose={choose} />
+            ) : (
+              <div className="web-box web-none">
+                <p className="muted">Nothing fits those filters.</p>
+                <Button onClick={() => setFilter(START)}>Back to how it starts</Button>
+              </div>
             )}
-          </div>
-          {(about || dead) && <p className="muted">{[dead ? "Dead." : "", about].filter(Boolean).join(" ")}</p>}
-          <ul className="web-links">
-            {theirs.map((b) => {
-              const { word, other } = wordsFrom(b, chosen!);
-              return (
-                <li key={b.key} data-link={b.kind} data-over={b.ended || undefined}>
-                  <span>
-                    {word}{" "}
-                    {other.kind === "item" ? (
-                      other.name
-                    ) : (
-                      <button type="button" className="web-go" onClick={() => setChosen(keyOf(other))}>
-                        {other.name}
-                      </button>
+            <div className="web-side">
+              <Field label="Find anyone or anything">
+                <input
+                  type="search"
+                  list="web-names"
+                  value={find}
+                  onChange={(e) => {
+                    setFind(e.target.value);
+                    const hit = everyone.find((x) => x.name.toLowerCase() === e.target.value.trim().toLowerCase());
+                    if (hit) choose(nodeKey(hit));
+                  }}
+                />
+              </Field>
+              <datalist id="web-names">
+                {everyone.map((e) => (
+                  <option key={nodeKey(e)} value={e.name} />
+                ))}
+              </datalist>
+              {!one && <p className="muted">Press a name to see what ties them to the rest.</p>}
+              {one && (
+                <div className="web-one" data-web-one={one.name} aria-live="polite">
+                  <div className="section-head">
+                    <h3>{one.name}</h3>
+                    {(one.kind === "person" || one.kind === "place") && (
+                      <Button onClick={() => setPast({ kind: one.kind as "person" | "place", id: one.id, name: one.name })}>{one.kind === "place" ? "What happened here" : "What they have been through"}</Button>
                     )}
-                    {b.words && <span className="fine"> {b.words}</span>}
-                    {b.ended && <span className="fine"> over{b.until ? ` since ${when(b.until)}` : ""}</span>}
-                  </span>
-                  <Button small look="quiet" onClick={() => setMending(b)}>
-                    Look closer
-                  </Button>
-                </li>
-              );
-            })}
-            {theirs.length === 0 && <li className="muted">Nothing ties them to anyone yet.</li>}
-          </ul>
-        </div>
-      )}
-      {ends.length > 0 && alone.length > 0 && (
-        <p className="fine">
-          Tied to nobody yet: {alone.slice(0, 40).map((p) => p.name).join(", ")}
-          {alone.length > 40 ? `, and ${alone.length - 40} more` : ""}.
-        </p>
+                    {one.kind === "story" && <a href={href.story(world.id, one.id)}>Go to the story</a>}
+                  </div>
+                  {(about || dead) && <p className="muted">{[dead ? "Dead." : "", about].filter(Boolean).join(" ")}</p>}
+                  <div className="row" role="group" aria-label="How much of the web is shown">
+                    {STEPS.map((s) => (
+                      <button key={s.steps} type="button" className="btn btn-small web-pick" aria-pressed={steps === s.steps} onClick={() => setSteps(s.steps)}>
+                        {s.word}
+                      </button>
+                    ))}
+                  </div>
+                  <Field label={`How is ${one.name} connected to`}>
+                    <select value={other} onChange={(e) => setOther(e.target.value)}>
+                      <option value="">Pick anyone or anything on the picture</option>
+                      {others.map((n) => (
+                        <option key={nodeKey(n)} value={nodeKey(n)}>
+                          {n.name}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  {other &&
+                    (way ? (
+                      <ol className="web-way" data-web-way={way.length}>
+                        {way.map(({ line, at }) => {
+                          const { word, other: to } = from(line, nodeKey(at));
+                          return (
+                            <li key={line.key}>
+                              {at.name} {word} {to.name}
+                              {line.words && <span className="fine"> {line.words}</span>}
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    ) : (
+                      <p className="muted" data-web-way="0">
+                        Nothing on the picture connects them.
+                      </p>
+                    ))}
+                  <ul className="web-links">
+                    {theirs.map((l) => {
+                      const { word, other: to } = from(l, chosen!);
+                      return (
+                        <li key={l.key} data-link={l.kind} data-over={l.ended || undefined}>
+                          <span>
+                            {word}{" "}
+                            <button type="button" className="web-go" onClick={() => choose(nodeKey(to))}>
+                              {to.name}
+                            </button>
+                            {l.words && <span className="fine"> {l.words}</span>}
+                            {l.ended && <span className="fine"> over{l.until ? ` since ${when(l.until)}` : ""}</span>}
+                          </span>
+                          {l.bond && (
+                            <Button small look="quiet" onClick={() => setMending(l.bond)}>
+                              Look closer
+                            </Button>
+                          )}
+                        </li>
+                      );
+                    })}
+                    {theirs.length === 0 && <li className="muted">Nothing ties them to anyone yet.</li>}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </div>
+          {alone.length > 0 && (
+            <p className="fine">
+              Tied to nobody yet: {alone.slice(0, 40).map((p) => p.name).join(", ")}
+              {alone.length > 40 ? `, and ${alone.length - 40} more` : ""}.
+            </p>
+          )}
+          {tools}
+          {explained}
+        </>
       )}
       {adding && (
         <LinkForm
           world={world}
           web={web}
-          from={one}
+          from={one && one.kind !== "story" ? { kind: one.kind, id: one.id, name: one.name } : null}
           onClose={() => setAdding(false)}
           onSaved={(w) => {
             setAdding(false);

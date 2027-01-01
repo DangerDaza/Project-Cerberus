@@ -6,7 +6,7 @@
 // it alone. Nothing on here is anyone's thoughts, and nothing sealed.
 
 import { useEffect, useState, type FormEvent } from "react";
-import { formatStoryTime } from "../../shared/time.ts";
+import { addHours, formatStoryTime, isStoryDate } from "../../shared/time.ts";
 import {
   FACT_LABEL,
   LINE_LABEL,
@@ -151,8 +151,44 @@ function TrackRow({
   );
 }
 
+/** Whether a clock keeps the hour, and not only the day. */
+const hasClock = (at: string): boolean => /T\d/.test(at);
+
+/** How far one press moves the clock, in minutes. */
+const SHIFTS: readonly [number, string][] = [
+  [10, "10 minutes"],
+  [60, "1 hour"],
+  [360, "6 hours"],
+  [1440, "1 day"],
+];
+
+/**
+ * Sets a clock right that read the story wrongly, by more or less time and
+ * never by a date. A clock kept in words has nothing to add to.
+ */
+export function ClockShift({ at, busy, onMove }: { at: string; busy: boolean; onMove: (storyTime: string) => void }) {
+  if (!isStoryDate(at.trim())) return null;
+  const steps = SHIFTS.filter(([minutes]) => hasClock(at) || minutes === 1440);
+  const moved = (minutes: number): string => (hasClock(at) ? addHours(at, minutes / 60) : addHours(at, minutes / 60).slice(0, 10));
+  return (
+    <details className="clock-shift" data-clock-shift>
+      <summary>Is the time wrong?</summary>
+      {([1, -1] as const).map((way) => (
+        <div key={way} className="row" role="group" aria-label={way === 1 ? "More time passed" : "Less time passed"}>
+          <span className="fine">{way === 1 ? "More time passed:" : "Less time passed:"}</span>
+          {steps.map(([minutes, words]) => (
+            <Button key={minutes} small look="quiet" disabled={busy} aria-label={`${words} ${way === 1 ? "more" : "less"}`} onClick={() => onMove(moved(way * minutes))}>
+              {words}
+            </Button>
+          ))}
+        </div>
+      ))}
+    </details>
+  );
+}
+
 /** The facts of the scene, and the fields of the world's own that are kept for it. */
-export function TrackFacts({ now, busy, actions }: { now: SceneNow; busy: boolean; actions: TrackActions }) {
+export function TrackFacts({ now, busy, actions, onClock }: { now: SceneNow; busy: boolean; actions: TrackActions; onClock: (storyTime: string) => void }) {
   const value = (fact: SceneFact): TrackedValue => {
     const text = fact === "time" ? now.storyTime : fact === "place" ? now.place : now.weather;
     const quote = now.moved[fact] ?? "";
@@ -174,6 +210,7 @@ export function TrackFacts({ now, busy, actions }: { now: SceneNow; busy: boolea
             onLock={(locked) => void actions.setLock({ what: fact, locked })}
           />
         );
+        if (fact === "time") return [row, <ClockShift key="shift" at={now.storyTime} busy={busy} onMove={onClock} />];
         // How the place itself has been left sits right under its name. A place with no name has nothing to keep it under.
         if (fact !== "place" || !now.place.trim()) return [row];
         return [

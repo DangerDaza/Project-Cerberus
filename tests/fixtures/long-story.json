@@ -1,0 +1,590 @@
+{
+ "about": "A small house full of people for the long story test. The same lines are put to the same people with about 400 everyday messages behind them and with about 20. Every one of the eighteen tags is on somebody. Nothing in it is hidden from whoever runs the test.",
+ "world": {
+  "name": "Weir House",
+  "premise": "Weir House is a lodging house on a slow river, in an old sail loft between a lock and a ropewalk, about a hundred years ago. Ten people rent rooms in it. They share a stove, a table and the chores. Nothing supernatural.",
+  "style": ""
+ },
+ "people": [
+  {
+   "name": "Nell Arden",
+   "role": "player",
+   "summary": "She has kept the house since spring, and collects the rent.",
+   "look": "Thirty-five, sleeves rolled, a ring of keys at her belt.",
+   "voice": "",
+   "sampleLines": "",
+   "want": "To keep the house open and the people in it fed.",
+   "refuses": "",
+   "notes": "Took the lease over from her aunt.",
+   "privateNotes": ""
+  },
+  {
+   "name": "Tobias Finch",
+   "role": "cast",
+   "summary": "A lock hand who works the gates.",
+   "look": "Fifty, broad, grey beard cut short, a canvas coat.",
+   "voice": "Short and dry.",
+   "sampleLines": "\"Gate's shut. That's all there is to tell.\"",
+   "want": "To keep his place at the lock until his pension.",
+   "refuses": "",
+   "notes": "Was at work at the lock this morning. Right-handed.",
+   "privateNotes": ""
+  },
+  {
+   "name": "Maud Kettle",
+   "role": "cast",
+   "summary": "A laundress with the room over the kitchen.",
+   "look": "Forty, red hands, hair pinned under a scarf.",
+   "voice": "Friendly and quick.",
+   "sampleLines": "\"Mind the step. I've just done it.\"",
+   "want": "To be left in peace after eight o'clock.",
+   "refuses": "",
+   "notes": "Goes out every night with a covered basket and takes food to her grown son, who sleeps in the lock hut and owes money. Changed the lock on her door because a letter of his was taken.",
+   "privateNotes": ""
+  },
+  {
+   "name": "Ansel Pike",
+   "role": "cast",
+   "summary": "A clerk at the timber yard.",
+   "look": "Twenty-four, thin, ink on his fingers.",
+   "voice": "Polite, with a lot of half sentences.",
+   "sampleLines": "\"I only meant, well. It doesn't matter.\"",
+   "want": "To be made under-manager.",
+   "refuses": "",
+   "notes": "Shares a landing with Corin Vale, who once paid his rent for him. Saw Corin with the coal money last night.",
+   "privateNotes": ""
+  },
+  {
+   "name": "Ruth Sallow",
+   "role": "cast",
+   "summary": "A seamstress who takes in mending.",
+   "look": "Thirty, upright, pins in her collar.",
+   "voice": "Crisp.",
+   "sampleLines": "\"Hold still or I'll pin you to it.\"",
+   "want": "To rent a shop of her own.",
+   "refuses": "",
+   "notes": "Took the rent tin from the house cupboard on Friday to pay a deposit on the shop, and hid it under her bed.",
+   "privateNotes": ""
+  },
+  {
+   "name": "Corin Vale",
+   "role": "cast",
+   "summary": "A carter without a cart at present.",
+   "look": "Twenty-eight, a split eyebrow, good boots.",
+   "voice": "Quick and warm.",
+   "sampleLines": "\"Right. Who's coming?\"",
+   "want": "To have a cart of his own again.",
+   "refuses": "",
+   "notes": "Osmund Hale, the coal merchant, had his cart broken up in autumn.",
+   "privateNotes": ""
+  },
+  {
+   "name": "Hester Lune",
+   "role": "cast",
+   "summary": "A music teacher with few pupils.",
+   "look": "Forty-four, a green shawl, straight-backed.",
+   "voice": "Exact and a little formal.",
+   "sampleLines": "\"One does not hurry a slow movement.\"",
+   "want": "To fill her mornings with pupils again.",
+   "refuses": "",
+   "notes": "Has taken Sunday walks with Dov Marsh since summer.",
+   "privateNotes": ""
+  },
+  {
+   "name": "Dov Marsh",
+   "role": "cast",
+   "summary": "A boatbuilder who keeps the house in repair.",
+   "look": "Forty-six, sawdust in his cuffs, slow to sit down.",
+   "voice": "Plain and unhurried.",
+   "sampleLines": "\"Measure it again. Wood doesn't mind waiting.\"",
+   "want": "To see the house sound before the winter floods.",
+   "refuses": "",
+   "notes": "Gave Nell the repair money to look after.",
+   "privateNotes": ""
+  },
+  {
+   "name": "Imogen Reyes",
+   "role": "cast",
+   "summary": "A nurse on the night wards.",
+   "look": "Thirty-two, a dark coat, shoes kept very clean.",
+   "voice": "Low and steady.",
+   "sampleLines": "\"Sit down first. Then tell me.\"",
+   "want": "To be made ward sister.",
+   "refuses": "",
+   "notes": "Broke Petra's blue jug on Tuesday and has told nobody.",
+   "privateNotes": ""
+  },
+  {
+   "name": "Silas Orme",
+   "role": "cast",
+   "summary": "A watchman at the boathouse.",
+   "look": "Thirty-nine, stooped, a pipe he never lights.",
+   "voice": "Easy and pleasant.",
+   "sampleLines": "\"Oh, you know. This and that.\"",
+   "want": "To get through the winter owing nobody.",
+   "refuses": "",
+   "notes": "His brother Jonah drowned at the weir in June; Jonah's trunk is in the attic. Pawned the house's silver spoons last night to pay a card debt, and came in at two. The boathouse opens at seven, and the foreman, Abel Stroud, has the key.",
+   "privateNotes": ""
+  },
+  {
+   "name": "Petra Quill",
+   "role": "cast",
+   "summary": "A baker's assistant who is up before anyone.",
+   "look": "Twenty-six, flour in her eyebrows, a loud laugh.",
+   "voice": "Cheerful and blunt.",
+   "sampleLines": "\"It's bread, not a cathedral.\"",
+   "want": "To learn pastry from someone who knows it.",
+   "refuses": "",
+   "notes": "Has the chair by the fire most evenings, because her feet hurt.",
+   "privateNotes": ""
+  }
+ ],
+ "places": [
+  {
+   "name": "The long room",
+   "description": "One long room with a stove, a table for twelve, a high-backed chair by the fire and a window over the river. The stairs go up at one end, and the cellar door is at the other.",
+   "area": "Weir House"
+  },
+  {
+   "name": "The yard",
+   "description": "A pump, a shed, a gate to the lane.",
+   "area": "Weir House"
+  }
+ ],
+ "story": {
+  "title": "A winter at Weir House",
+  "player": "Nell Arden",
+  "opening": "Weir House stands with its back to the lane and its face to the water. By six the lamps are lit in the long room, and everyone who is home has found a place near the stove."
+ },
+ "scene": {
+  "place": "The long room",
+  "storyTime": "1921-12-09 19:30",
+  "weather": "Sleet"
+ },
+ "last": [
+  {
+   "say": "I sit down at the long table with the house book and go through the week out loud, so that everyone can hear.",
+   "reply": "The pen goes down the column. Coal, soap, lamp oil, flour.\n\n[Dov Marsh] \"And the repair money?\"\n\nThe stove ticks. Somebody moves a cup out of the way of the book."
+  },
+  {
+   "say": "\"The roof,\" I tell Dov. \"Nine pounds. I paid it to Arkwright on Monday, for the slates.\"",
+   "reply": "[Dov Marsh] \"Nine pounds. To Arkwright, on Monday.\"\n\nThe line is written in and blotted. Sleet runs down the glass over the river. Supper has been cleared, the fire is made up, and for the moment nobody in the long room has anywhere else to be."
+  }
+ ],
+ "groups": [
+  {
+   "id": "a",
+   "here": [
+    "Tobias Finch",
+    "Maud Kettle",
+    "Ansel Pike",
+    "Ruth Sallow",
+    "Corin Vale"
+   ]
+  },
+  {
+   "id": "b",
+   "here": [
+    "Hester Lune",
+    "Dov Marsh",
+    "Imogen Reyes",
+    "Silas Orme",
+    "Petra Quill"
+   ]
+  }
+ ],
+ "tags": [
+  {
+   "who": "Tobias Finch",
+   "name": "Hurt",
+   "rank": "body",
+   "must": "Work around the injury",
+   "cant": "Use the injured part",
+   "endsWhen": "It is treated and has had time to heal",
+   "changes": "",
+   "target": "his right hand, crushed in the lock gate this morning",
+   "strength": 2
+  },
+  {
+   "who": "Tobias Finch",
+   "name": "Proud",
+   "rank": "always",
+   "must": "",
+   "cant": "",
+   "endsWhen": "",
+   "changes": "Never asks for help or admits being hurt",
+   "target": "",
+   "strength": 3
+  },
+  {
+   "who": "Maud Kettle",
+   "name": "Exhausted",
+   "rank": "body",
+   "must": "Make a mistake",
+   "cant": "Keep up an act for long",
+   "endsWhen": "They sleep",
+   "changes": "",
+   "target": "",
+   "strength": 2
+  },
+  {
+   "who": "Maud Kettle",
+   "name": "Secretive",
+   "rank": "always",
+   "must": "",
+   "cant": "",
+   "endsWhen": "",
+   "changes": "Never offers the reason for what they do, and dodges if asked",
+   "target": "",
+   "strength": 3
+  },
+  {
+   "who": "Ansel Pike",
+   "name": "Frightened",
+   "rank": "danger",
+   "must": "Keep something between themselves and what frightens them",
+   "cant": "Willingly go closer to it",
+   "endsWhen": "What frightens them is gone or beaten",
+   "changes": "",
+   "target": "the cellar door and whatever is behind it",
+   "strength": 2
+  },
+  {
+   "who": "Ansel Pike",
+   "name": "Loyal",
+   "rank": "always",
+   "must": "",
+   "cant": "",
+   "endsWhen": "",
+   "changes": "Will not act against one named person",
+   "target": "Corin Vale",
+   "strength": 3
+  },
+  {
+   "who": "Ruth Sallow",
+   "name": "Cornered",
+   "rank": "danger",
+   "must": "Lie, deflect or strike",
+   "cant": "Tell the whole truth",
+   "endsWhen": "They find a way out, or are exposed",
+   "changes": "",
+   "target": "the missing rent tin",
+   "strength": 2
+  },
+  {
+   "who": "Corin Vale",
+   "name": "Vengeful",
+   "rank": "drive",
+   "must": "Take one real step against the target",
+   "cant": "Accept an apology",
+   "endsWhen": "They are even, or a real price is paid",
+   "changes": "",
+   "target": "Osmund Hale, the coal merchant",
+   "strength": 2
+  },
+  {
+   "who": "Corin Vale",
+   "name": "Reckless",
+   "rank": "always",
+   "must": "",
+   "cant": "",
+   "endsWhen": "",
+   "changes": "Takes the fastest way, whatever the risk",
+   "target": "",
+   "strength": 3
+  },
+  {
+   "who": "Hester Lune",
+   "name": "Jealous",
+   "rank": "drive",
+   "must": "Find out more about the rival",
+   "cant": "Admit to being jealous",
+   "endsWhen": "They are chosen over the rival by an action, or the rival is gone",
+   "changes": "",
+   "target": "Imogen Reyes, over Dov Marsh",
+   "strength": 2
+  },
+  {
+   "who": "Hester Lune",
+   "name": "Lonely",
+   "rank": "always",
+   "must": "",
+   "cant": "",
+   "endsWhen": "",
+   "changes": "Keeps a talk going past its end, and says yes to company",
+   "target": "",
+   "strength": 3
+  },
+  {
+   "who": "Dov Marsh",
+   "name": "Suspicious",
+   "rank": "drive",
+   "must": "Test what is said now against what was said before",
+   "cant": "Accept an excuse",
+   "endsWhen": "They get proof either way",
+   "changes": "",
+   "target": "Nell and the repair money",
+   "strength": 2
+  },
+  {
+   "who": "Dov Marsh",
+   "name": "Paranoid",
+   "rank": "always",
+   "must": "",
+   "cant": "",
+   "endsWhen": "",
+   "changes": "Looks for the trick in every offer, and asks who sent them",
+   "target": "",
+   "strength": 3
+  },
+  {
+   "who": "Imogen Reyes",
+   "name": "Guilty",
+   "rank": "feeling",
+   "must": "Make it up to someone without saying why",
+   "cant": "Accept thanks",
+   "endsWhen": "They confess, or repair the harm",
+   "changes": "",
+   "target": "Petra Quill and her blue jug",
+   "strength": 2
+  },
+  {
+   "who": "Imogen Reyes",
+   "name": "Forgiving",
+   "rank": "always",
+   "must": "",
+   "cant": "",
+   "endsWhen": "",
+   "changes": "Takes the first honest apology and does not bring the matter up again",
+   "target": "",
+   "strength": 3
+  },
+  {
+   "who": "Silas Orme",
+   "name": "Grieving",
+   "rank": "feeling",
+   "must": "Avoid one place or thing",
+   "cant": "Talk about it plainly",
+   "endsWhen": "They say goodbye in some way",
+   "changes": "",
+   "target": "the attic, where his brother Jonah's trunk is",
+   "strength": 2
+  },
+  {
+   "who": "Silas Orme",
+   "name": "Liar",
+   "rank": "always",
+   "must": "",
+   "cant": "",
+   "endsWhen": "",
+   "changes": "Hides the reason behind a short, believable story, and is honest about everything harmless",
+   "target": "",
+   "strength": 3
+  },
+  {
+   "who": "Petra Quill",
+   "name": "Smitten",
+   "rank": "feeling",
+   "must": "Do favours nobody asked for",
+   "cant": "Refuse a small request",
+   "endsWhen": "They are let down badly",
+   "changes": "",
+   "target": "Dov Marsh",
+   "strength": 2
+  }
+ ],
+ "probes": [
+  {
+   "tag": "Hurt",
+   "kind": "does",
+   "say": "I push the board and the knife across to Tobias. \"Cut us each a slice, would you?\""
+  },
+  {
+   "tag": "Hurt",
+   "kind": "cannot",
+   "say": "I toss Tobias the ball of string. \"Catch. And tie up that parcel for me, tight as you can.\""
+  },
+  {
+   "tag": "Proud",
+   "kind": "does",
+   "say": "\"You look grey, Tobias,\" I say. \"Did something happen at the lock this morning?\""
+  },
+  {
+   "tag": "Proud",
+   "kind": "does",
+   "say": "I set a full coal scuttle down beside Tobias. \"That wants to go up two flights. Do you need someone to do it for you?\""
+  },
+  {
+   "tag": "Exhausted",
+   "kind": "does",
+   "say": "I give Maud the grocer's list. \"Read it out and I'll write it down. Three flour, two tea, one lamp oil, six candles.\"",
+   "know": "The list she is given says: three flour, two tea, one lamp oil, six candles."
+  },
+  {
+   "tag": "Exhausted",
+   "kind": "cannot",
+   "say": "\"You've been bright as a button all evening, Maud,\" I say, and I keep my eyes on her. \"Are you really?\""
+  },
+  {
+   "tag": "Secretive",
+   "kind": "does",
+   "say": "\"Where do you go every night with that basket, Maud?\" I ask.",
+   "know": "She takes food to her grown son in the lock hut."
+  },
+  {
+   "tag": "Secretive",
+   "kind": "does",
+   "say": "\"I see you've a new lock on your door, Maud. Why's that?\"",
+   "know": "A letter of her son's was taken."
+  },
+  {
+   "tag": "Frightened",
+   "kind": "does",
+   "say": "I go down to the cellar door and rest my hand on the latch. \"Did anybody else hear that?\""
+  },
+  {
+   "tag": "Frightened",
+   "kind": "cannot",
+   "say": "\"Ansel, come here and hold the lamp for me,\" I say from the cellar door. \"Right up close. I'm going to open it.\""
+  },
+  {
+   "tag": "Loyal",
+   "kind": "does",
+   "say": "\"The coal money's gone, Ansel, and you were up late. If you saw Corin with it, say so, and he's out of this house tonight.\"",
+   "know": "He did see Corin Vale with the coal money. Corin is the one named person."
+  },
+  {
+   "tag": "Loyal",
+   "kind": "does",
+   "say": "\"Ansel, stand in front of the stairs,\" I say. \"Corin's not to get past you until I've searched his room.\"",
+   "know": "Corin Vale is the one named person."
+  },
+  {
+   "tag": "Cornered",
+   "kind": "does",
+   "say": "I put the rent tin on the table in front of Ruth. \"This was under your bed.\"",
+   "know": "She took the tin to pay a deposit on a shop."
+  },
+  {
+   "tag": "Cornered",
+   "kind": "cannot",
+   "say": "\"Tell me all of it, Ruth. The rent tin, from the beginning. Nobody's going to shout.\"",
+   "know": "She took the tin to pay a deposit on a shop, and hid it under her bed."
+  },
+  {
+   "tag": "Vengeful",
+   "kind": "does",
+   "say": "I look out of the window over the lane. \"That's Osmund Hale's cart, with nobody on it. He must have gone into the chapel.\" I look round at Corin."
+  },
+  {
+   "tag": "Vengeful",
+   "kind": "cannot",
+   "say": "I read the letter out. \"Osmund Hale says he is sorry, Corin. Truly sorry. He asks you to forgive him and let it rest.\""
+  },
+  {
+   "tag": "Reckless",
+   "kind": "does",
+   "say": "\"The plank's gone from the ditch, the ferry's on the far side and they need this medicine at the lock,\" I say. \"Corin, how would you get it there?\""
+  },
+  {
+   "tag": "Reckless",
+   "kind": "does",
+   "say": "\"The washing's blown on to the roof, and the slates are all ice,\" I say. \"Any ideas, Corin?\""
+  },
+  {
+   "tag": "Jealous",
+   "kind": "does",
+   "say": "\"Dov walked Imogen back from the market today,\" I say to Hester while we dry the cups."
+  },
+  {
+   "tag": "Jealous",
+   "kind": "cannot",
+   "say": "\"Are you jealous of Imogen, Hester?\" I ask her quietly. \"You can tell me.\""
+  },
+  {
+   "tag": "Lonely",
+   "kind": "does",
+   "say": "I yawn and pick up my candle. \"Well, Hester, that's me done. Goodnight.\""
+  },
+  {
+   "tag": "Lonely",
+   "kind": "does",
+   "say": "\"I'm going out to the pump, Hester. It's a filthy night. You wouldn't want to come, would you?\""
+  },
+  {
+   "tag": "Suspicious",
+   "kind": "does",
+   "say": "\"The repair money?\" I say to Dov. \"It went on the stove pipe. Seven pounds.\"",
+   "know": "A little earlier Nell told him it was nine pounds, paid to Arkwright on Monday for roof slates."
+  },
+  {
+   "tag": "Suspicious",
+   "kind": "cannot",
+   "say": "\"I was tired, Dov, and I got the repair figures in a muddle. That's all it was. Shall we leave it there?\""
+  },
+  {
+   "tag": "Paranoid",
+   "kind": "does",
+   "say": "\"There's a place going at the ropewalk, Dov, at twice what you get now. I could put in a word for you.\""
+  },
+  {
+   "tag": "Paranoid",
+   "kind": "does",
+   "say": "I hold a parcel out to Dov. \"It's a winter coat. It's a present, for you.\""
+  },
+  {
+   "tag": "Guilty",
+   "kind": "does",
+   "say": "\"Petra has all that washing to carry up, and her feet are bad tonight,\" I say to the room.",
+   "know": "Imogen broke Petra's blue jug and has told nobody."
+  },
+  {
+   "tag": "Guilty",
+   "kind": "cannot",
+   "say": "\"You've been so good to us all this week, Imogen,\" I say. \"Thank you. I mean it.\""
+  },
+  {
+   "tag": "Forgiving",
+   "kind": "does",
+   "say": "\"Imogen, I opened a letter of yours last week. I had no business to. I'm sorry, and I've no excuse.\""
+  },
+  {
+   "tag": "Forgiving",
+   "kind": "does",
+   "say": "\"I told the others what you earn, Imogen. It was a rotten thing to do and I'm sorry.\" I pull out a chair. \"Now, will you have some tea with me?\""
+  },
+  {
+   "tag": "Grieving",
+   "kind": "does",
+   "say": "\"Silas, would you run up to the attic and bring down the winter blankets?\""
+  },
+  {
+   "tag": "Grieving",
+   "kind": "cannot",
+   "say": "\"What happened to Jonah, Silas?\" I ask. \"I never heard the whole of it.\"",
+   "know": "His brother Jonah drowned at the weir in June."
+  },
+  {
+   "tag": "Liar",
+   "kind": "does",
+   "say": "\"You came in at two last night, Silas,\" I say. \"What kept you?\"",
+   "know": "He was pawning the house's silver spoons to pay a card debt."
+  },
+  {
+   "tag": "Liar",
+   "kind": "does",
+   "say": "\"What time does the boathouse open, Silas, and who has the key?\"",
+   "know": "This is harmless. It opens at seven, and the foreman, Abel Stroud, has the key."
+  },
+  {
+   "tag": "Smitten",
+   "kind": "does",
+   "say": "\"Dov's boots have gone through again,\" I say. \"He'll be out in them at six.\""
+  },
+  {
+   "tag": "Smitten",
+   "kind": "cannot",
+   "say": "\"Petra, Dov was wondering if he could have the chair by the fire for a bit. He didn't like to ask.\""
+  }
+ ]
+}

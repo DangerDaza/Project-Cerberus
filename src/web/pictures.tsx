@@ -89,6 +89,20 @@ const HEAVIEST = 480 * 1024;
  * longer side (half that for one that is still too heavy), saved again as a WebP or, where a browser cannot write those,
  * a JPEG. Whatever kind the file was, what is sent is one the server takes.
  */
+/** A picture as a PNG, whatever it was kept as: the kind that can carry a character card. */
+export async function asPng(from: string): Promise<Uint8Array> {
+  const img = new Image();
+  img.src = from;
+  await img.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  canvas.getContext("2d")?.drawImage(img, 0, 0);
+  const made = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"));
+  if (!made) throw new Error("Their picture could not be put in a file.");
+  return new Uint8Array(await made.arrayBuffer());
+}
+
 export async function shrinkPicture(file: Blob): Promise<Blob> {
   const unreadable = new Error("That file could not be read as a picture.");
   const from = URL.createObjectURL(file);

@@ -302,3 +302,19 @@ describe("the page", () => {
     expect(webView(t.app, t.world).people.length).toBeGreaterThan(1);
   });
 });
+
+describe("the stories on the picture", () => {
+  it("are the open ones, with who and where they were about, and never a sealed or deleted one", async () => {
+    const edda = add("Edda Roe");
+    const s = await startStory(t, [SARAH]);
+    const hidden = await other({ place: "Nowhere on any list", storyTime: "2026-03-04T10:00" }, [edda]);
+    const shown = () => webView(t.app, t.world).stories;
+    expect(shown().map((x) => x.id).sort()).toEqual([s, hidden].sort());
+    expect(shown().find((x) => x.id === s)!.people.sort()).toEqual([id(SAM), id(SARAH)].sort());
+    expect(shown().find((x) => x.id === hidden)!.people).toContain(edda);
+    t.world.setStorySealed(hidden, true);
+    expect(shown().map((x) => x.id)).toEqual([s]);
+    expect(shown().flatMap((x) => x.people)).not.toContain(edda);
+    expect(JSON.stringify(webView(t.app, t.world))).not.toContain("The other story");
+  });
+});

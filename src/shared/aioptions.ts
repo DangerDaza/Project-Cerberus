@@ -46,6 +46,11 @@ export const AI_JOBS = [
     name: "The pretend player",
     about: "Plays a second story nobody is playing.",
   },
+  {
+    id: "sibyl",
+    name: "Sibyl",
+    about: "Suggests changes to a world when you ask her to.",
+  },
 ] as const;
 
 export type AiJobId = (typeof AI_JOBS)[number]["id"];
