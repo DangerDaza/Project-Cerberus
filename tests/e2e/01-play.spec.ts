@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 import type { AppState } from "../../src/shared/types.ts";
-import { editLast, backToStory, composer, elseList, elseWord, ensureConnected, finished, json, newStory, openElse, openStory, replies, say, setNarratorModel, who } from "./helpers.ts";
+import { stateNow, editLast, backToStory, composer, elseList, elseWord, ensureConnected, finished, json, newStory, openElse, openStory, replies, say, setNarratorModel, who } from "./helpers.ts";
 
 // Runs first: the opening test needs a fresh install, with no AI connected yet.
 
 test.afterEach(async ({ request }) => {
   // Tests that switch the narrator to a failing or slow stand-in must not leak into the next.
-  const app = await json<AppState>(await request.get("/api/state"));
+  const app = await stateNow(request);
   if (app.narrator.connectionId !== null && app.narrator.model !== "") await setNarratorModel(request, "");
 });
 
@@ -14,7 +14,7 @@ test.afterEach(async ({ request }) => {
 
 test("first start: connect an AI, begin the ready-made story, and read the opening", async ({ page, request }) => {
   // Only meaningful on a fresh install, which is what a full run starts with.
-  const app = await json<AppState>(await request.get("/api/state"));
+  const app = await stateNow(request);
   test.skip(app.connections.length > 0, "An AI is already connected, so the first-start panel is not shown.");
   await page.goto("/#/");
   await expect(page.getByRole("heading", { name: "First, connect an AI to write the story" })).toBeVisible();
@@ -289,15 +289,16 @@ test("Tab opens everything else where you last were, Esc comes back, and typing 
   await openStory(page, request);
   await composer(page).focus();
   await page.keyboard.press("Tab");
-  await expect(who(page)).toBeVisible();
-  await elseWord(page, "The two heads").click();
-  await expect(page.getByRole("heading", { name: "The two heads" })).toBeVisible();
+  // The first time, on the Atlas.
+  await expect(page.locator(".atlas")).toBeVisible();
+  await elseWord(page, "Owed and promised").click();
+  await expect(page.getByRole("heading", { name: "Owed and promised", level: 1 })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(composer(page)).toBeFocused();
 
   // It opens on the page you left.
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("heading", { name: "The two heads" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Owed and promised", level: 1 })).toBeVisible();
   // Esc is left alone while it has another job: here, closing a dialog.
   await elseWord(page, "Who is here").click();
   await who(page).getByRole("button", { name: "End the scene" }).click();

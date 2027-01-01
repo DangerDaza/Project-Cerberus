@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { AppState } from "../../src/shared/types.ts";
-import { composer, finished, json, openStory, say } from "./helpers.ts";
+import { stateNow, composer, finished, json, openStory, say } from "./helpers.ts";
 
 // Where you left off: a few quiet lines over the line you write on, when a
 // story is opened hours after its last line. Off until switched on in
@@ -17,7 +17,7 @@ const daysLater = (page: Page, days: number) => page.clock.setFixedTime(new Date
 
 test("until it is switched on, a story opened days later says nothing of where it was left", async ({ page, request }) => {
   const story = await openStory(page, request);
-  expect((await json<AppState>(await request.get("/api/state"))).leftOff).toBe(false);
+  expect((await stateNow(request)).leftOff).toBe(false);
   await daysLater(page, 3);
   await page.reload();
   await finished(page);
@@ -32,7 +32,7 @@ test("switched on in Settings, a story opened three days later says how long ago
 
   await page.goto("/#/settings/leftoff");
   await page.locator("[data-left-off-switch]").getByLabel("Say where I left off").click();
-  await expect.poll(async () => (await json<AppState>(await request.get("/api/state"))).leftOff).toBe(true);
+  await expect.poll(async () => (await stateNow(request)).leftOff).toBe(true);
 
   // The same sitting: nothing is said.
   await page.goto(`/#/world/${story.worldId}/story/${story.storyId}`);

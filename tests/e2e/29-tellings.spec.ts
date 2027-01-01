@@ -5,7 +5,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 import type { AppState, PlayState } from "../../src/shared/types.ts";
-import { composer, finished, json, openStory, replies, storyWord } from "./helpers.ts";
+import { stateNow, composer, finished, json, openStory, replies, storyWord } from "./helpers.ts";
 
 test.afterEach(async ({ request }) => {
   await request.put("/api/tellings", { data: { on: false } });
@@ -37,7 +37,7 @@ const has = (page: Page, words: string) => page.locator(".story .msg-player").ge
 
 test("until it is switched on, playing on after Undo offers nothing and keeps nothing", async ({ page, request }) => {
   const story = await openStory(page, request);
-  expect((await json<AppState>(await request.get("/api/state"))).keepTellings).toBe(false);
+  expect((await stateNow(request)).keepTellings).toBe(false);
   await say(page, "Sam hangs up his coat.");
   await takeBack(page);
   await say(page, "Sam keeps his coat on.");
@@ -52,7 +52,7 @@ test("switched on in Settings, the turns you left are listed, and the story goes
   const story = await openStory(page, request);
   await page.goto("/#/settings/tellings");
   await page.locator("[data-keep-tellings]").getByLabel("Keep the telling I leave").click();
-  await expect.poll(async () => (await json<AppState>(await request.get("/api/state"))).keepTellings).toBe(true);
+  await expect.poll(async () => (await stateNow(request)).keepTellings).toBe(true);
   await page.goto(`/#/world/${story.worldId}/story/${story.storyId}`);
   await finished(page);
 

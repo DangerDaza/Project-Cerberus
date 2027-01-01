@@ -3,7 +3,7 @@
 
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { AppState, PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { composer, ensureConnected, finished, json, newStory, openElse, openStory, replies, setNarratorModel } from "./helpers.ts";
+import { stateNow, composer, ensureConnected, finished, json, newStory, openElse, openStory, replies, setNarratorModel } from "./helpers.ts";
 
 const dialog = (page: Page) => page.getByRole("dialog");
 
@@ -18,7 +18,7 @@ async function emptyWorld(request: APIRequestContext, name: string): Promise<Wor
 }
 
 test.afterEach(async ({ request }) => {
-  const app = await json<AppState>(await request.get("/api/state"));
+  const app = await stateNow(request);
   if (app.narrator.connectionId !== null && app.narrator.model !== "") await setNarratorModel(request, "");
 });
 

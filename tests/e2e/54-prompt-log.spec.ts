@@ -3,7 +3,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 import type { AppState } from "../../src/shared/types.ts";
-import { ensureConnected, json, openStory, replies, say, setNarratorModel } from "./helpers.ts";
+import { stateNow, ensureConnected, json, openStory, replies, say, setNarratorModel } from "./helpers.ts";
 
 const PICTURES = process.env.CERBERUS_PICTURES;
 const atRest = (page: Page) => expect(page.locator(".wipe")).toHaveCount(0);
@@ -15,7 +15,7 @@ async function picture(page: Page, name: string): Promise<void> {
 }
 
 test.afterEach(async ({ request }) => {
-  const app = await json<AppState>(await request.get("/api/state"));
+  const app = await stateNow(request);
   await json(await request.put("/api/narrator", { data: { ...app.narrator, model: "", minWords: 120, maxWords: 220, cutEchoes: true } }));
 });
 

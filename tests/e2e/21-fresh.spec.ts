@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { WaysView } from "../../src/shared/fresh.ts";
 import type { AppState, WorldDetail } from "../../src/shared/types.ts";
-import { composer, finished, json, openStory, say } from "./helpers.ts";
+import { stateNow, composer, finished, json, openStory, say } from "./helpers.ts";
 
 // Fresh material: each person's own ways of showing a moment, and worn
 // phrases cut from what the narrator rereads. Both off until switched on.
@@ -12,7 +12,7 @@ test.afterEach(async ({ request }) => {
 
 test("both switches are off to begin with, and a person's page says nothing of their ways", async ({ page, request }) => {
   const story = await openStory(page, request);
-  expect((await json<AppState>(await request.get("/api/state"))).fresh).toEqual({ trim: false, stock: false });
+  expect((await stateNow(request)).fresh).toEqual({ trim: false, stock: false });
   const world = await json<WorldDetail>(await request.get(`/api/worlds/${story.worldId}`));
   const sarah = world.people.find((p) => p.name === "Sarah")!;
   const ways = await json<WaysView>(await request.get(`/api/worlds/${story.worldId}/people/${sarah.id}/ways`));
@@ -27,7 +27,7 @@ test("switched on, a person gets ways of their own, the narrator is handed them,
   const section = page.locator("[data-fresh]");
   await section.getByLabel("Give each person their own ways of showing a moment").click();
   await section.getByLabel("Cut worn phrases from what the narrator rereads").click();
-  await expect.poll(async () => (await json<AppState>(await request.get("/api/state"))).fresh).toEqual({ trim: true, stock: true });
+  await expect.poll(async () => (await stateNow(request)).fresh).toEqual({ trim: true, stock: true });
 
   await page.goto(`/#/world/${story.worldId}/story/${story.storyId}`);
   await finished(page);

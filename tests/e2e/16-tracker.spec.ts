@@ -7,7 +7,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 import type { AppState, PlayState } from "../../src/shared/types.ts";
-import { backToStory, finished, json, openElse, openStory, say, sayFrom, undoFrom, who, drawnAs } from "./helpers.ts";
+import { stateNow, backToStory, finished, json, openElse, openStory, say, sayFrom, undoFrom, who, drawnAs } from "./helpers.ts";
 
 test.afterEach(({ request }) => drawnAs(request, "rows"));
 
@@ -141,7 +141,7 @@ test("a place keeps how it has been left, on the scene and on the world's page",
 });
 
 test("switched off, the scene moves only by hand again", async ({ page, request }) => {
-  const app = await json<AppState>(await request.get("/api/state"));
+  const app = await stateNow(request);
   try {
     await json(await request.put("/api/tracker", { data: { ...app.tracker, enabled: false } }));
     await openStory(page, request);
@@ -160,7 +160,7 @@ test("switched off, the scene moves only by hand again", async ({ page, request 
 });
 
 test("replies written while the tracker was off are read when asked, from the scene's page", async ({ page, request }) => {
-  const app = await json<AppState>(await request.get("/api/state"));
+  const app = await stateNow(request);
   try {
     await json(await request.put("/api/tracker", { data: { ...app.tracker, enabled: false } }));
     const { worldId, storyId } = await openStory(page, request);
@@ -202,7 +202,7 @@ test("the tracker has a card of its own in Settings", async ({ page, request }) 
   const box = card.getByRole("checkbox", { name: /Keep the scene up to date/ });
   await expect(box).toBeChecked();
   await box.uncheck();
-  await expect.poll(async () => (await json<AppState>(await request.get("/api/state"))).tracker.enabled).toBe(false);
+  await expect.poll(async () => (await stateNow(request)).tracker.enabled).toBe(false);
   await box.check();
-  await expect.poll(async () => (await json<AppState>(await request.get("/api/state"))).tracker.enabled).toBe(true);
+  await expect.poll(async () => (await stateNow(request)).tracker.enabled).toBe(true);
 });

@@ -1,9 +1,7 @@
 // The order of Settings, and the column that leads to each part of it.
 //
-// Settings grew a part at a time, each added where its work happened to end.
-// This is the order a player meets them in: what a new copy needs first, how
-// the story is written, what the app keeps by itself, what a story can have
-// besides, and the PC it all runs on. A new part is a line here, and in
+// In two halves: what is set for one world, and what holds for every world.
+// A new part is a line here, in the half it belongs to, and in
 // Settings.tsx a <Part id="<id>"> round a <section id="settings-<id>">, in the
 // same place in the order. One part is shown at a time.
 
@@ -11,71 +9,114 @@ export interface SettingsGroup {
   id: string;
   /** What the group is called in the column. */
   name: string;
-  /** Each part's id and the word the column shows for it. */
+  /** What is in it, in one plain line. */
+  about: string;
+  /** Whether each world is set by itself ("world"), or one choice holds everywhere ("all"). The server keeps the same split (db/ownsettings.ts). */
+  of: "world" | "all";
+  /** Each part's id and the word the column shows for it. A group with one part is that part. */
   parts: [id: string, word: string][];
 }
 
+// The column shows the groups, and a group shows its parts when it is pressed.
 // A group's name never holds the name of a part ("The look"), so that a
 // heading can always be found by its own words.
 export const SETTINGS_GROUPS: SettingsGroup[] = [
   {
-    id: "start",
-    name: "To begin with",
+    id: "writing",
+    name: "How the story is written",
+    about: "Which AI tells it, and how long a reply is.",
+    of: "world",
     parts: [
-      ["connections", "AI connections"],
+      ["narrator", "The narrator"],
+      ["thinking", "Thinking"],
+      ["fresh", "Fresh material"],
+    ],
+  },
+  {
+    id: "keeping",
+    name: "What is remembered",
+    about: "Notes, and who stands where with whom.",
+    of: "world",
+    parts: [
+      ["notes", "The note-taker"],
+      ["tracker", "The tracker"],
+      ["links", "Links"],
+      ["between", "How people get on"],
+      ["newcomers", "Made-up people"],
+    ],
+  },
+  {
+    id: "trouble",
+    name: "Evil and Chaos",
+    about: "The trouble and luck they bring.",
+    of: "world",
+    parts: [["heads", "The two heads"]],
+  },
+  {
+    id: "more",
+    name: "Extras",
+    about: "Help and surprises. Switch on what you like.",
+    of: "world",
+    parts: [
+      ["ideas", "Ideas"],
+      ["word", "Word of you"],
+      ["days", "Days of their own"],
+      ["mystery", "A mystery"],
+      ["tellings", "The telling you left"],
+      ["leftoff", "Where you left off"],
+      ["seeds", "Fill in a world"],
+      ["pretend", "The pretend player"],
+    ],
+  },
+  {
+    id: "under",
+    name: "Advanced",
+    about: "Most people never need these.",
+    of: "world",
+    parts: [
+      ["switches", "The AI's own switches"],
+      ["prompts", "The prompts"],
+      ["core", "Cerberus Core"],
+    ],
+  },
+  {
+    id: "start",
+    name: "Connecting an AI",
+    about: "The services that do the writing.",
+    of: "all",
+    parts: [["connections", "AI connections"]],
+  },
+  {
+    id: "looks",
+    name: "How it looks",
+    about: "Colours, letters and how a story is drawn.",
+    of: "all",
+    parts: [
       ["look", "The look"],
       ["story", "The story page"],
       ["comfort", "Comfort"],
     ],
   },
   {
-    id: "writing",
-    name: "How the story is written",
+    id: "shared",
+    name: "Shared by every world",
+    about: "Ways of writing, voices, pictures and add-ons.",
+    of: "all",
     parts: [
-      ["narrator", "The narrator"],
-      ["thinking", "Thinking"],
       ["presets", "Presets"],
-      ["fresh", "Fresh material"],
-      ["switches", "The AI's own switches"],
-      ["prompts", "The prompts"],
-      ["log", "The prompt log"],
-    ],
-  },
-  {
-    id: "keeping",
-    name: "What the app keeps",
-    parts: [
-      ["core", "Cerberus Core"],
-      ["notes", "The note-taker"],
-      ["tracker", "The tracker"],
-      ["links", "Links"],
-      ["between", "How people get on"],
-      ["newcomers", "Made-up people"],
-      ["seeds", "Material to start from"],
-      ["meaning", "Search by meaning"],
-    ],
-  },
-  {
-    id: "more",
-    name: "More in a story",
-    parts: [
-      ["heads", "The two heads"],
-      ["pretend", "The pretend player"],
-      ["mystery", "A mystery"],
-      ["ideas", "Ideas"],
-      ["word", "Word of you"],
-      ["days", "Days of their own"],
-      ["tellings", "The telling you left"],
-      ["leftoff", "Where you left off"],
       ["voices", "Voices"],
       ["pictures", "Pictures"],
+      ["meaning", "Search by meaning"],
+      ["extensions", "Extensions"],
+      ["log", "The prompt log"],
     ],
   },
   {
     id: "pc",
     name: "This PC",
+    about: "Backups, phones, updates and what it cost.",
+    of: "all",
     parts: [
-      ["extensions", "Extensions"],
       ["backups", "Backups"],
       ["devices", "Other devices"],
       ["services", "In the background"],
@@ -84,6 +125,12 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       ["spent", "Spent so far"],
     ],
   },
+];
+
+/** The two halves of the column, and what each is headed with. */
+export const SETTINGS_HALVES: ["world" | "all", string][] = [
+  ["world", "This world"],
+  ["all", "Every world"],
 ];
 
 /**
@@ -107,9 +154,9 @@ export const ALSO_CALLED: Record<string, string> = {
   notes: "memory notes remember facts summary",
   tracker: "state world inventory clothes injuries weather",
   newcomers: "NPC NPCs characters new people",
-  seeds: "generate suggest suggestions world building",
+  seeds: "material to start from generate suggest suggestions world building",
   meaning: "memory semantic embedding embeddings vector recall",
-  heads: "Evil Chaos Cerberus events",
+  heads: "Evil Chaos Cerberus events tension score sliders tune awake asleep",
   pretend: "test second story simulate autopilot",
   ideas: "suggestions stuck help",
   word: "reputation rumours rumors gossip fame",

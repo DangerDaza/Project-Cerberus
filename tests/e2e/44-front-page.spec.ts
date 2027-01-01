@@ -2,7 +2,7 @@
 // story you were in, and the words for everywhere else along the bottom.
 
 import { expect, test } from "@playwright/test";
-import { ensureConnected, finished, json, newStory, openStory } from "./helpers.ts";
+import { stateNow, ensureConnected, finished, json, newStory, openStory } from "./helpers.ts";
 import type { AppState } from "../../src/shared/types.ts";
 
 test("opens on the front page, and the button goes back to the story that was left", async ({ page, request }) => {
@@ -56,7 +56,7 @@ test("says which story it would go back to as it stands now, not as it was when 
   await page.evaluate(() => (window.location.hash = "#/front"));
   await page.getByRole("button", { name: "Continue where you left off" }).click();
   await expect(page).toHaveURL(new RegExp(`#/world/${story.worldId}/story/${story.storyId}$`));
-  expect((await json<AppState>(await request.get("/api/state"))).lastPlayed).toEqual({ worldId: story.worldId, storyId: story.storyId });
+  expect((await stateNow(request)).lastPlayed).toEqual({ worldId: story.worldId, storyId: story.storyId });
 });
 
 for (const [name, width, height] of [["a phone", 390, 780], ["a small phone", 360, 640], ["a phone on its side", 780, 390]] as const) {

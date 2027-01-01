@@ -138,6 +138,10 @@ export type HeadJob = NoteTakerJob;
 
 export interface AppState {
   version: string;
+  /** The world whose own settings are in this answer, or null when it is as Cerberus has them for a world that has set nothing. */
+  settingsOf: string | null;
+  /** The world to show the settings of when none was asked for: the one played last, or the first. Null before there is any. */
+  settingsFirst: string | null;
   /** Which door this screen came in by: the PC's own, or the one for other devices. */
   door: DoorKind;
   connections: ConnectionInfo[];

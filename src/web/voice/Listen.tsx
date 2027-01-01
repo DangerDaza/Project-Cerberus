@@ -19,7 +19,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { parseBlocks, type Block } from "../../shared/blocks.ts";
 import { lettersOf, readFrom, readsByItself, replyAfter, type AskedReply, type ReadableMessage } from "../../shared/voice.ts";
-import { useSettingsHref } from "../App.tsx";
+import { href } from "../App.tsx";
 import { Button, Notice } from "../ui.tsx";
 import { allowance, asked as replies, limitSentence } from "./byItself.ts";
 import { reader, type ReplyPart } from "./player.ts";
@@ -197,7 +197,7 @@ export function Beat({
   children: ReactNode;
 }) {
   const scope = useContext(ReadingContext);
-  const setUp = `${useSettingsHref()}/voices`;
+  const setUp = `${href.settings()}/voices`;
   const can = scope !== null && listen !== undefined;
   // One of: nothing, "wait" (pressed, and the voice is on its way), "on" (it is being heard).
   const state = useSyncExternalStore(reader.subscribe, () => {

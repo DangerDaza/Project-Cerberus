@@ -11,7 +11,8 @@ import { RulebookPage } from "./rulebook/RulebookPage.tsx";
 import { Intro } from "./screens/Intro.tsx";
 import { Login } from "./screens/Login.tsx";
 import { PhoneLink } from "./screens/PhoneLink.tsx";
-import { notePlace } from "./guide/from.ts";
+import { notePlace, storyBefore } from "./guide/from.ts";
+import { noteStory } from "./play/left.ts";
 import { Guide } from "./guide/Guide.tsx";
 import { Settings } from "./screens/Settings.tsx";
 import { openWorldSpells } from "./rulebook/ownSpells.ts";
@@ -28,13 +29,20 @@ import { WIPE_COVER_MS, WIPE_REVEAL_MS, wipeSlab } from "./wipe.ts";
 
 // ---- which screen -------------------------------------------------------------
 
-/** The pages of a world. */
-export const WORLD_SECTIONS = ["stories", "people", "places", "web", "things", "revenge", "days", "happened", "plots", "talk", "material", "rulebook", "lore", "start", "about", "memory"] as const;
+/** The pages of a world. All but its stories are the Atlas and its chapters (atlas/chapters.ts). */
+export const WORLD_SECTIONS = ["stories", "atlas", "people", "places", "web", "things", "revenge", "days", "happened", "plots", "talk", "material", "rulebook", "lore", "start", "about", "memory"] as const;
 export type WorldSection = (typeof WORLD_SECTIONS)[number];
 
-/** Everything a story has besides its words. */
-export const STORY_SECTIONS = ["who", "now", "hour", "reply", "memory", "quests", "heard", "heads", "changes", "word", "mystery", "find", "time", "extensions", "settings", "fight"] as const;
+/** Pages of the world that open inside a story too, with the story still there behind them. Its Memory there is the story's own. */
+const WORLD_IN_STORY = WORLD_SECTIONS.filter((s): s is Exclude<WorldSection, "stories" | "memory"> => s !== "stories" && s !== "memory");
+type WorldInStory = (typeof WORLD_IN_STORY)[number];
+
+/** Everything a story has besides its words. "reply", "time" and "log" are the three leaves of the prompt inspector. */
+export const STORY_SECTIONS = ["who", "now", "hour", "reply", "time", "log", "memory", "quests", "heard", "changes", "word", "mystery", "find", "extensions", "fight", ...WORLD_IN_STORY] as const;
 export type StorySection = (typeof STORY_SECTIONS)[number];
+
+/** The page of the world a story's page is, or null when it is the story's own. */
+export const worldPageOf = (section: StorySection | null): WorldInStory | null => WORLD_IN_STORY.find((s) => s === section) ?? null;
 
 /** The steps of the first launch, in order. */
 export const WELCOME_STEPS = ["ai", "look", "world"] as const;
@@ -57,6 +65,29 @@ export type Route =
   | { screen: "world"; worldId: string; section: WorldSection; index: boolean }
   /** `section` null is the story itself. */
   | { screen: "play"; worldId: string; storyId: number; section: StorySection | null; index: boolean };
+
+/**
+ * Where an address that has moved leads now. Settings was once a page inside
+ * every story as well, and the two heads were another; both are in the one
+ * Settings. Nothing for an address that is where it was.
+ */
+function movedTo(hash: string): string | null {
+  const old = /^#\/world\/([^/]+)\/story\/(\d+)\/(settings|heads)(\/[a-z-]+)?\/?$/.exec(hash);
+  if (!old) return null;
+  const [, worldId, storyId, page, part] = old;
+  const world = decodeURIComponent(worldId!);
+  noteStory(world, Number(storyId));
+  notePlace(href.story(world, Number(storyId)));
+  api.settingsOf(world);
+  return page === "heads" ? href.settings("heads") : href.settings((part ?? "").slice(1));
+}
+
+/** The address as it is now, put right first if it has moved. */
+function addressNow(): string {
+  const to = movedTo(window.location.hash);
+  if (to) window.history.replaceState(window.history.state, "", to);
+  return window.location.hash;
+}
 
 function parseRoute(hash: string): Route {
   // Nothing asked for is the front page. "#/" is the list of worlds, as it always was.
@@ -84,14 +115,24 @@ function parseRoute(hash: string): Route {
 
 const world = (worldId: string): string => `#/world/${encodeURIComponent(worldId)}`;
 
+/**
+ * The story that is open, while one is. From inside it, the world's pages are
+ * opened over the story: every link to one of them leads to the story's own
+ * address for that page, and the way back is where it always is.
+ */
+let inside: { worldId: string; storyId: number } | null = null;
+
+const worldPage = (worldId: string, section: WorldSection): string =>
+  section === "stories" ? world(worldId) : `${inside?.worldId === worldId ? `${world(worldId)}/story/${inside.storyId}` : world(worldId)}/${section}`;
+
 export const href = {
   /** The front page. */
   intro: (): string => "#/front",
   worlds: (): string => "#/",
-  world: (worldId: string, section: WorldSection = "stories"): string => (section === "stories" ? world(worldId) : `${world(worldId)}/${section}`),
+  /** A page of a world: over the story while one of its stories is open, and the world's own otherwise. Its stories are always the world's own. */
+  world: (worldId: string, section: WorldSection = "stories"): string => worldPage(worldId, section),
   /** The list of a world's pages, for a screen too narrow to show it beside one of them. */
   worldPages: (worldId: string): string => `${world(worldId)}/pages`,
-  memory: (worldId: string): string => `${world(worldId)}/memory`,
   /**
    * A world's lorebooks, at one of its books, at one of that book's entries.
    * The book and the entry are read by the page itself (lore/LorePage.tsx):
@@ -99,7 +140,7 @@ export const href = {
    * next does not send the red across the screen.
    */
   lore: (worldId: string, bookId?: number, entryId?: number): string =>
-    `${world(worldId)}/lore${bookId ? `/${bookId}${entryId ? `/${entryId}` : ""}` : ""}`,
+    `${worldPage(worldId, "lore")}${bookId ? `/${bookId}${entryId ? `/${entryId}` : ""}` : ""}`,
   story: (worldId: string, storyId: number, section?: StorySection): string => `${world(worldId)}/story/${storyId}${section ? `/${section}` : ""}`,
   /** Everything a story has besides its words, starting from the list of it. */
   storyElse: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/else`,
@@ -107,7 +148,7 @@ export const href = {
   quests: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/quests`,
   changes: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/changes`,
   now: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/now`,
-  /** Settings, or one part of it by the id it has in screens/settingsOrder.ts: "voices", "presets". */
+  /** Settings, or one part of it by the id it has in screens/settingsOrder.ts: "voices", "presets". One address, from wherever it is opened. */
   settings: (part = ""): string => (part ? `#/settings/${part}` : "#/settings"),
   /** The phone link: one switch, and the address as a code for a phone's camera. */
   phone: (): string => "#/phone",
@@ -158,7 +199,7 @@ function wipeStyle(wipe: "cover" | "reveal"): CSSProperties {
  * the page changes at once.
  */
 function useRoute(): { route: Route; wipe: Wipe } {
-  const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
+  const [route, setRoute] = useState<Route>(() => parseRoute(addressNow()));
   const [wipe, setWipe] = useState<Wipe>(null);
   const shown = useRef(route);
   const phase = useRef<Wipe>(null);
@@ -166,7 +207,7 @@ function useRoute(): { route: Route; wipe: Wipe } {
 
   useEffect(() => {
     const show = (): void => {
-      const next = parseRoute(window.location.hash);
+      const next = parseRoute(addressNow());
       if (sameRoute(next, shown.current)) return;
       shown.current = next;
       setRoute(next);
@@ -178,7 +219,7 @@ function useRoute(): { route: Route; wipe: Wipe } {
     const onChange = (): void => {
       // Already crossing: the page shown when the red has covered is read from the address then.
       if (phase.current === "cover") return;
-      if (phase.current === null && sameRoute(parseRoute(window.location.hash), shown.current)) return;
+      if (phase.current === null && sameRoute(parseRoute(addressNow()), shown.current)) return;
       window.clearTimeout(timer.current);
       if (still()) {
         to(null);
@@ -193,7 +234,7 @@ function useRoute(): { route: Route; wipe: Wipe } {
       }, WIPE_COVER_MS);
     };
     // The guide offers the way back to wherever it was opened from.
-    const note = (): void => notePlace(window.location.hash);
+    const note = (): void => notePlace(addressNow());
     note();
     window.addEventListener("hashchange", note);
     window.addEventListener("hashchange", onChange);
@@ -222,19 +263,6 @@ export function useApp(): AppContextValue {
   return value;
 }
 
-/**
- * Where "Settings" leads from the page being shown. Inside a story it is one
- * of the story's own pages, so that the way back to the story stays in reach.
- * One part of Settings is that address, a slash and the part's id; the page
- * is the same page whichever part is named, so no red crosses the screen
- * between two parts.
- */
-const SettingsContext = createContext<string>(href.settings());
-
-export function useSettingsHref(): string {
-  return useContext(SettingsContext);
-}
-
 // ---- the page ---------------------------------------------------------------------
 
 export interface IndexWord {
@@ -246,6 +274,8 @@ export interface IndexWord {
   /** The word saves a file instead of going somewhere. */
   download?: boolean;
   title?: string;
+  /** It belongs under the word above it: a chapter under "Atlas". */
+  under?: boolean;
 }
 
 /**
@@ -331,7 +361,7 @@ export function Frame({
           {words.map((group, i) => (
             <div key={i} className="frame-words">
               {group.map((w) => (
-                <a key={w.to} href={w.to} aria-current={w.current ? "page" : undefined} download={w.download} title={w.title}>
+                <a key={w.to} href={w.to} aria-current={w.current ? "page" : undefined} download={w.download} title={w.title} data-under={w.under || undefined}>
                   {w.word}
                   {w.note && <small>{w.note}</small>}
                 </a>
@@ -356,9 +386,12 @@ export function Frame({
  * `phoneOn` puts "on" under that word, so an open door is never out of sight.
  */
 export function rootWords(at: "worlds" | "settings" | "rulebook" | "guide" | "phone" | null, phoneOn = false): IndexWord[][] {
+  const worldId = api.settingsWorld();
   return [
     [
       { to: href.worlds(), word: "Worlds", current: at === "worlds" },
+      // The Atlas of the world that is being played, or that Settings is showing.
+      ...(worldId ? [{ to: href.world(worldId, "atlas"), word: "Atlas" }] : []),
       { to: href.rulebook(), word: "Rule book", current: at === "rulebook" },
       { to: href.guide(), word: "Guide", current: at === "guide" },
       { to: href.phone(), word: "Phone link", current: at === "phone", ...(phoneOn ? { note: "on" } : {}) },
@@ -388,6 +421,17 @@ export function App() {
   const [app, setApp] = useState<AppState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [, setSpellsRead] = useState(0);
+  // Each world has settings of its own, and the app knows one world's at a time: the one whose
+  // pages are open, or the one picked in Settings.
+  const at = route.screen === "world" || route.screen === "play" ? route.worldId : null;
+  const [of, setOf] = useState(() => {
+    if (at) api.settingsOf(at);
+    return api.settingsWorld();
+  });
+  useEffect(() => api.onSettingsWorld(setOf), []);
+  useEffect(() => {
+    if (at) api.settingsOf(at);
+  }, [at]);
   // Set while this device still has to sign in. Never set at the PC itself.
   const [signIn, setSignIn] = useState<DoorInfo | null>(null);
 
@@ -403,7 +447,14 @@ export function App() {
         return;
       }
       setSignIn(null);
-      setApp(await api.state());
+      const asked = api.settingsWorld();
+      const next = await api.state();
+      // Another world was turned to while this was on its way: that one's answer is the one to show.
+      if (api.settingsWorld() !== asked) return;
+      // Nothing was picked yet, or the world that was is gone: the one played last, whose settings are asked for then.
+      if (next.settingsOf === null && (next.settingsFirst || asked)) api.settingsOf(next.settingsFirst ?? "");
+      if (next.settingsOf === null && next.settingsFirst) return;
+      setApp(next);
       setError(null);
     } catch (err) {
       setError(messageOf(err));
@@ -412,7 +463,7 @@ export function App() {
 
   useEffect(() => {
     void refreshApp();
-  }, [refreshApp]);
+  }, [refreshApp, of]);
 
   // Any request may be told "sign in first", for example when the PC signed this device out.
   useEffect(() => {
@@ -468,6 +519,9 @@ export function App() {
   // The first launch stands where the front page and the list of worlds would be, on a PC that has never had one.
   const welcome = value.app.firstLaunch && (route.screen === "intro" || route.screen === "worlds" || route.screen === "welcome");
   const phoneOn = value.app.phoneLink;
+  inside = route.screen === "play" ? { worldId: route.worldId, storyId: route.storyId } : null;
+  // Settings that was opened from a story has the way back to it, as every other page of a story has.
+  const story = route.screen === "settings" ? storyBefore() : null;
 
   return (
     <AppContext.Provider value={value}>
@@ -489,8 +543,17 @@ export function App() {
       )}
       {route.screen === "guide" && <Guide chapter={route.chapter} />}
       {route.screen === "settings" && (
-        <Frame name="Cerberus" words={rootWords("settings", phoneOn)} split>
-          <Settings />
+        <Frame name="Cerberus" words={rootWords("settings", phoneOn)} back={story ? href.story(story.worldId, story.storyId) : undefined} split>
+          {/* Never one world's settings under another's name: what is changed here goes to the world that was asked for. */}
+          {(value.app.settingsOf ?? "") === of ? (
+            <Settings key={of} />
+          ) : error ? (
+            <PageError message={error} onRetry={() => void refreshApp()} />
+          ) : (
+            <main className="page">
+              <Loading what="this world's settings" />
+            </main>
+          )}
         </Frame>
       )}
       {route.screen === "rulebook" && (
@@ -500,15 +563,7 @@ export function App() {
       )}
       {route.screen === "world" && <World key={route.worldId} worldId={route.worldId} section={route.section} atIndex={route.index} />}
       {route.screen === "play" && (
-        <SettingsContext.Provider value={href.story(route.worldId, route.storyId, "settings")}>
-          <Play
-            key={`${route.worldId}:${route.storyId}`}
-            worldId={route.worldId}
-            storyId={route.storyId}
-            section={route.section}
-            atIndex={route.index}
-          />
-        </SettingsContext.Provider>
+        <Play key={`${route.worldId}:${route.storyId}`} worldId={route.worldId} storyId={route.storyId} section={route.section} atIndex={route.index} />
       )}
       <LeaveQuestion />
       {wipe && (

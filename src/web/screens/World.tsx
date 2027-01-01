@@ -6,7 +6,7 @@ import type { Person, Place, StorySummary, WorldDetail } from "../../shared/type
 import { api, messageOf } from "../api.ts";
 import { ChatImport } from "../chat/ChatImport.tsx";
 import { ConfirmDelete, DeletedList } from "../deleting.tsx";
-import { Frame, go, href, PageError, useApp, useSettingsHref, type IndexWord, type WorldSection } from "../App.tsx";
+import { Frame, go, href, PageError, useApp, type IndexWord, type WorldSection } from "../App.tsx";
 import { People } from "../people/People.tsx";
 import { LorePage } from "../lore/LorePage.tsx";
 import { Days } from "../days/Days.tsx";
@@ -26,45 +26,20 @@ import { presetSummary } from "./Presets.tsx";
 import { newCharacter } from "../newCharacter.ts";
 import { leaveSafely, useUnsaved } from "../leaving.tsx";
 import { storyLeft } from "../play/left.ts";
+import { Atlas, atlasWords, storyFor } from "../atlas/Atlas.tsx";
+import { chapterWord } from "../atlas/chapters.ts";
 import { KeptLine } from "../starters.tsx";
 import { Start } from "./Start.tsx";
 import { Belongings, PastOf, Revenge, Visited, Web } from "./Web.tsx";
 import { storyBegunHere } from "../voice/byItself.ts";
 
-/**
- * A world's pages, in three groups: what the world is made of, what is moving
- * in it, and how it is run.
- */
-const SECTION_WORDS: [WorldSection, string][][] = [
-  [
-    ["stories", "Stories"],
-    ["people", "People"],
-    ["places", "Places"],
-    ["web", "The web"],
-    ["things", "Who has what"],
-    ["revenge", "Revenge"],
-    ["days", "Their days"],
-    ["lore", "Lorebooks"],
-    ["start", "Material to start from"],
-  ],
-  [
-    ["happened", "What has happened"],
-    ["plots", "Plots"],
-    ["talk", "What people are saying"],
-    ["memory", "Memory"],
-  ],
-  [
-    ["material", "Knives and chance"],
-    ["rulebook", "Rule book"],
-    ["about", "About this world"],
-  ],
-];
-
 /** The pages wanted most, which a narrow screen keeps in sight above every other. */
-const NEAR: WorldSection[] = ["stories", "people", "places"];
-
-/** What a page is called: the word that leads to it. */
-const pageWord = (section: WorldSection): string => SECTION_WORDS.flat().find(([id]) => id === section)![1];
+const NEAR: [WorldSection, string][] = [
+  ["stories", "Stories"],
+  ["atlas", "Atlas"],
+  ["people", "People"],
+  ["places", "Places"],
+];
 
 /**
  * Starts a download and leaves the page where it is. The server names the
@@ -120,77 +95,119 @@ export function World({
   const left = from?.worldId === worldId && world?.stories.some((s) => s.id === from.storyId) ? href.story(worldId, from.storyId) : undefined;
 
   const words: IndexWord[][] = [
-    // "Their days" and "Material to start from" are listed only once they are switched on, so that nobody who never asked for them meets them.
-    ...SECTION_WORDS.map((group) =>
-      group
-        .filter(([id]) => (id !== "days" || app.days) && (id !== "start" || app.seeds || section === "start"))
-        .map(([id, word]) => ({ to: href.world(worldId, id), word, current: section === id })),
-    ),
+    [{ to: href.world(worldId), word: "Stories", current: section === "stories" }],
+    ...atlasWords(app, worldId, null, world ? (storyFor(world, null)?.id ?? null) : null, section),
     [
       ...(left ? [{ to: left, word: "Back to the story" }] : []),
+      { to: href.settings(), word: "Settings" },
+      { to: href.guide(), word: "Guide" },
       { to: api.backupUrl(worldId), word: "Save a backup", download: true, title: "Everything in this world as one file. AI keys are not in it." },
       { to: href.worlds(), word: "All worlds" },
-      { to: href.guide(), word: "Guide" },
-      { to: href.settings(), word: "Settings" },
     ],
   ];
 
-  const near = NEAR.map((id) => ({ to: href.world(worldId, id), word: pageWord(id), current: section === id }));
+  const near = NEAR.map(([id, word]) => ({ to: href.world(worldId, id), word, current: section === id }));
 
   return (
-    <Frame name={world?.name ?? "This world"} indexWord="All pages" words={words} indexAt={href.worldPages(worldId)} atIndex={atIndex} near={near} left={left} wide={section === "lore" || section === "web"}>
+    <Frame name={world?.name ?? "This world"} indexWord="More" words={words} indexAt={href.worldPages(worldId)} atIndex={atIndex} near={near} left={left} wide={section === "lore" || section === "web"}>
       {error ? (
         <PageError message={error} onRetry={() => void load()} />
       ) : !world ? (
         <main className="page">
           <Loading what="this world" />
         </main>
-      ) : section === "memory" ? (
-        <Memory worldId={worldId} />
-      ) : section === "lore" ? (
-        <LorePage worldId={worldId} />
       ) : (
-        <main className="page">
-          <div className="page-head">
-            {section === "stories" ? (
-              // The world's own front: its name, and what it is.
-              <h1 className="world-title">{world.name}</h1>
-            ) : (
-              <>
-                <p className="page-of">{world.name}</p>
-                <h1>{pageWord(section)}</h1>
-              </>
-            )}
-            {section === "stories" && world.premise && <p>{world.premise}</p>}
-          </div>
-          {section === "stories" && (
-            <>
-              <Stories world={world} onChange={setWorld} />
-              {world.stories.length > 0 && <SecondStory world={world} />}
-            </>
-          )}
-          {section === "happened" && <Happened world={world} />}
-          {section === "plots" && <Plots world={world} />}
-          {section === "people" && <People world={world} onChange={() => void load()} onWorld={setWorld} />}
-          {section === "web" && <Web world={world} />}
-          {section === "things" && <Belongings world={world} />}
-          {section === "revenge" && <Revenge world={world} />}
-          {section === "places" && <Places world={world} onChange={setWorld} />}
-          {section === "days" && <Days world={world} />}
-          {section === "talk" && <Rumours world={world} />}
-          {section === "material" && <Material world={world} />}
-          {section === "rulebook" && <WorldRulebook world={world} />}
-          {section === "start" && <Start world={world} onChange={setWorld} />}
-          {section === "about" && <About world={world} onChange={setWorld} />}
-        </main>
+        <WorldPage world={world} section={section} storyId={null} onWorld={setWorld} onChange={() => void load()} />
       )}
     </Frame>
   );
 }
 
+/** One page of a world. `storyId` is the story it lies over, when it was opened from inside one. */
+function WorldPage({
+  world,
+  section,
+  storyId,
+  notes,
+  onWorld,
+  onChange,
+}: {
+  world: WorldDetail;
+  section: WorldSection;
+  storyId: number | null;
+  notes?: Partial<Record<string, string>>;
+  onWorld: (w: WorldDetail) => void;
+  /** Something changed that did not come back with the world: read it again. */
+  onChange: () => void;
+}) {
+  if (section === "memory") return <Memory worldId={world.id} />;
+  if (section === "lore") return <LorePage worldId={world.id} />;
+  return (
+    <main className="page">
+      <div className="page-head">
+        {section === "stories" ? (
+          // The world's own front: its name, and what it is.
+          <h1 className="world-title">{world.name}</h1>
+        ) : (
+          <>
+            <p className="page-of">{world.name}</p>
+            <h1>{section === "atlas" ? "Atlas" : chapterWord(section)}</h1>
+          </>
+        )}
+        {section === "stories" && world.premise && <p>{world.premise}</p>}
+      </div>
+      {section === "stories" && (
+        <>
+          <Stories world={world} onChange={onWorld} />
+          {world.stories.length > 0 && <SecondStory world={world} />}
+        </>
+      )}
+      {section === "atlas" && <Atlas world={world} storyId={storyId} notes={notes} />}
+      {section === "happened" && <Happened world={world} />}
+      {section === "plots" && <Plots world={world} />}
+      {section === "people" && <People world={world} onChange={onChange} onWorld={onWorld} />}
+      {section === "web" && <Web world={world} />}
+      {section === "things" && <Belongings world={world} />}
+      {section === "revenge" && <Revenge world={world} />}
+      {section === "places" && <Places world={world} onChange={onWorld} />}
+      {section === "days" && <Days world={world} />}
+      {section === "talk" && <Rumours world={world} />}
+      {section === "material" && <Material world={world} />}
+      {section === "rulebook" && <WorldRulebook world={world} />}
+      {section === "start" && <Start world={world} onChange={onWorld} />}
+      {section === "about" && <About world={world} onChange={onWorld} />}
+    </main>
+  );
+}
+
+/** A page of the world opened inside one of its stories, which goes on behind it. */
+export function WorldInStory({ worldId, storyId, section, notes, stamp }: { worldId: string; storyId: number; section: WorldSection; notes: Partial<Record<string, string>>; /** Changes when the story does, so that the page is read again. */ stamp: string }) {
+  const [world, setWorld] = useState<WorldDetail | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    try {
+      setWorld(await api.world(worldId));
+      setError(null);
+    } catch (err) {
+      setError(messageOf(err));
+    }
+  }, [worldId]);
+  useEffect(() => {
+    void load();
+  }, [load, stamp]);
+  if (error) return <PageError message={error} onRetry={() => void load()} />;
+  if (!world) {
+    return (
+      <main className="page">
+        <Loading what="this world" />
+      </main>
+    );
+  }
+  return <WorldPage world={world} section={section} storyId={storyId} notes={notes} onWorld={setWorld} onChange={() => void load()} />;
+}
+
 function Stories({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDetail) => void }) {
   const { app } = useApp();
-  const settings = useSettingsHref();
   const [starting, setStarting] = useState(false);
   const [changing, setChanging] = useState<StorySummary | null>(null);
   const [deleting, setDeleting] = useState<StorySummary | null>(null);
@@ -210,7 +227,7 @@ function Stories({ world, onChange }: { world: WorldDetail; onChange: (w: WorldD
 
       {app.connections.length === 0 && (
         <Notice kind="info">
-          No AI is connected yet, so nothing can narrate. <a href={`${settings}/connections`}>Connect one in Settings</a> first.
+          No AI is connected yet, so nothing can narrate. <a href={href.settings("connections")}>Connect one in Settings</a> first.
         </Notice>
       )}
 

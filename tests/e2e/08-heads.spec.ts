@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { MaterialView } from "../../src/shared/rules.ts";
 import type { AppState, PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { backToStory, ensureConnected, finished, json, newStreet, openElse, replies, say, sayFrom, drawnAs } from "./helpers.ts";
+import { chapter, stateNow, backToStory, ensureConnected, finished, json, newStreet, openElse, replies, say, sayFrom, drawnAs } from "./helpers.ts";
 
 // The two heads. The test server starts with them asleep and with dice that
 // always come up lowest, so a roll always strikes, the first piece is always
@@ -138,7 +138,7 @@ test("Evil is handed a Knife, its page shows its working, the narrator is told o
 
   // The world's page lists the Knife, and a chance card can be written there.
   await page.goto(`/#/world/${worldId}`);
-  await page.getByRole("link", { name: "Knives and chance" }).click();
+  await chapter(page, "Knives and chance");
   await expect(page.locator('[data-material="knives"]')).toContainText(DEBT);
   await expect(page.locator('[data-material="knives"]')).toContainText("On Walter Brask");
   await page.getByRole("button", { name: "Add a card" }).click();
@@ -213,7 +213,7 @@ test("Chaos acts once the story is calm, the story shows it in blue, and the sli
   const slider = panel(page).getByRole("slider", { name: /Counts while tension is at most/ });
   await slider.focus();
   await slider.press("ArrowRight");
-  await expect.poll(async () => (await json<AppState>(await request.get("/api/state"))).heads.chaosFrom).toBe(4);
+  await expect.poll(async () => (await stateNow(request)).heads.chaosFrom).toBe(4);
   if (PICTURES) {
     await event.getByRole("button", { name: "Too much" }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${PICTURES}/heads-tune.png`, fullPage: true });

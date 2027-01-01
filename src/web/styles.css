@@ -886,6 +886,12 @@ dialog.modal.modal-sheet::backdrop {
   font-weight: var(--strong);
 }
 
+/* A chapter of the Atlas, under its word. */
+.frame-index a[data-under] {
+  padding-left: 14px;
+  font-size: 0.82em;
+}
+
 .frame-index small {
   display: block;
   font-family: var(--type);
@@ -3204,6 +3210,10 @@ select.tension-mark-fixed {
     font-size: var(--small);
     color: var(--k3);
     text-decoration: none;
+  }
+
+  .story-else + .story-else {
+    margin-left: 24px;
   }
 
   .story .hint {
@@ -7192,15 +7202,106 @@ button.track-value:hover {
   outline-offset: 8px;
 }
 
+/* Two halves, each headed by whose settings they are. */
+.settings-half {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.settings-half + .settings-half {
+  padding-top: 16px;
+  border-top: var(--rule) solid var(--hair);
+}
+
+.settings-half h2 {
+  font-family: var(--type-head);
+  font-size: var(--size-index);
+  font-weight: var(--weight-head);
+  font-stretch: var(--stretch-head);
+  letter-spacing: var(--track-head);
+  text-transform: var(--case-head);
+  line-height: 1.3;
+}
+
+.settings-world {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.settings-world label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.settings-world select {
+  width: 100%;
+  min-height: 44px;
+}
+
+.linklike {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--k3);
+  font: inherit;
+  font-size: var(--small);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.linklike:hover {
+  color: var(--now);
+}
+
 .settings-group {
   display: flex;
   flex-direction: column;
 }
 
-.settings-group-name {
-  padding-bottom: 2px;
-  font-size: var(--small);
-  color: var(--k4);
+.settings-group small {
+  color: var(--k3);
+  line-height: 1.35;
+}
+
+/* A group is a word that opens its parts under it, or, where it has only one, the way to that one. */
+.settings-group-name,
+.settings-list a.settings-group-name {
+  padding: 1px 0;
+  border: 0;
+  background: none;
+  color: var(--k1);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.settings-group-name:hover {
+  color: var(--now);
+}
+
+.settings-group-name[data-has-open],
+.settings-list a.settings-group-name[aria-current="page"] {
+  color: var(--now);
+  font-weight: var(--strong);
+}
+
+.settings-parts {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+}
+
+.settings-parts[hidden] {
+  display: none;
 }
 
 /* A word of the column is as wide as the column, so all of its line takes the press. */
@@ -7280,12 +7381,28 @@ button.track-value:hover {
     min-height: 44px;
   }
 
+  .settings-group-name,
+  .settings-list a.settings-group-name {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+  }
+
+  .linklike {
+    min-height: 44px;
+  }
+
   .settings-found a {
     justify-content: center;
     min-height: 44px;
   }
 
   /* No part is open beside the column, so none of its words is marked. */
+  .settings-group-name[data-has-open] {
+    color: var(--k1);
+    font-weight: var(--weight);
+  }
+
   .settings-list a[aria-current="page"] {
     color: var(--k2);
     border-left-color: var(--hair);

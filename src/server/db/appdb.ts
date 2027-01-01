@@ -1,5 +1,9 @@
-// Settings that belong to this PC and never travel with a world:
-// AI connections (with their keys) and which AI does which job.
+// Every setting, asked for by its name.
+//
+// Those that belong to this PC never travel with a world: AI connections (with
+// their keys), the look, other devices. How a story is written and kept is set
+// for each world: asked for or changed while something is done for a world
+// (atworld.ts), such a setting is that world's own (ownsettings.ts).
 
 import { contextFrom, USUAL_CONTEXT } from "../../shared/context.ts";
 import { DEFAULT_TUNING, TUNING_LIMITS, type HeadName, type HeadsTuning } from "../../shared/rules.ts";
@@ -8,8 +12,12 @@ import { BUILTIN_PRESETS, cleanPreset, PRESET_LIMITS, type Preset, type PresetIn
 import { rangeFrom, USUAL_RANGE } from "../../shared/replylength.ts";
 import type { PretendJob } from "../../shared/world.ts";
 import { randomBytes } from "node:crypto";
+import { worldNow } from "../atworld.ts";
 import type { Wrapper } from "./keylock.ts";
+import { keepOwnSettings, OF_A_WORLD, ownSettings } from "./ownsettings.ts";
 import { SettingsGraph, type ConnectionRow } from "./settingsgraph.ts";
+
+import type { WorldDb } from "./worlddb.ts";
 
 export type { ConnectionRow };
 
@@ -120,6 +128,7 @@ export class AppDb {
     return this.getConnection(id);
   }
 
+  /** Deletes it, and takes it off every job. A world that had it for a job of its own goes back to Cerberus's AI for that job (`ownOf`). */
   deleteConnection(id: number): void {
     this.db.remove(id);
     const job = this.getNarrator();
@@ -139,6 +148,17 @@ export class AppDb {
   }
 
   getSetting<T>(key: string, fallback: T): T {
+    const world = OF_A_WORLD.has(key) ? worldNow() : undefined;
+    if (world) {
+      const own = this.ownOf(world);
+      // A copy, so that nobody can change what is held by changing what they were given.
+      if (key in own) return structuredClone(own[key]) as T;
+    }
+    return this.ofCerberus(key, fallback);
+  }
+
+  /** A setting as Cerberus has it, whatever a world has of its own. */
+  private ofCerberus<T>(key: string, fallback: T): T {
     const value = this.db.get(key);
     if (value === undefined) return fallback;
     try {
@@ -149,7 +169,58 @@ export class AppDb {
   }
 
   setSetting(key: string, value: unknown): void {
-    this.db.set(key, JSON.stringify(value));
+    const world = OF_A_WORLD.has(key) ? worldNow() : undefined;
+    if (world) keepOwnSettings(world, this.pc(), { ...this.ownOf(world), [key]: value });
+    else this.db.set(key, JSON.stringify(value));
+  }
+
+  // what each world has of its own
+
+  /** Made up once. It says nothing of the PC: it only tells this one from another. */
+  private pc(): string {
+    let id = this.ofCerberus<string>("pc.id", "");
+    if (!id) this.db.set("pc.id", JSON.stringify((id = randomBytes(8).toString("hex"))));
+    return id;
+  }
+
+  /**
+   * What a world has of its own, fit to be used here: a job whose AI connection
+   * was deleted since, or was one of another PC's, goes back to the AI the job
+   * has in Cerberus.
+   */
+  private ownOf(world: WorldDb): Record<string, unknown> {
+    const { pc, values } = ownSettings(world);
+    const here = pc === this.pc();
+    const out = { ...values };
+    for (const key of Object.keys(out)) {
+      if (!key.startsWith("job.")) continue;
+      const job = out[key] as { connectionId?: unknown } | null;
+      if (!job || typeof job !== "object") {
+        delete out[key];
+        continue;
+      }
+      const narrates = key === "job.narrator";
+      if (typeof job.connectionId === "number" ? here && this.getConnection(job.connectionId) : !narrates) continue;
+      const usual = this.ofCerberus<{ connectionId?: number | null; model?: string }>(key, {});
+      out[key] = { ...job, connectionId: usual.connectionId ?? null, model: usual.model ?? "" };
+    }
+    return out;
+  }
+
+  /** Every setting a world goes by, as another world can be given them: its own, and the rest as Cerberus has them. */
+  settingsOf(world: WorldDb): Record<string, unknown> {
+    const own = this.ownOf(world);
+    const out: Record<string, unknown> = {};
+    for (const key of OF_A_WORLD) {
+      const value = key in own ? own[key] : this.ofCerberus<unknown>(key, undefined);
+      if (value !== undefined) out[key] = value;
+    }
+    return out;
+  }
+
+  /** Has a world go by these from now on, in place of all it had. */
+  giveSettings(world: WorldDb, values: Record<string, unknown>): void {
+    keepOwnSettings(world, this.pc(), values);
   }
 
   getNarrator(): NarratorJob {

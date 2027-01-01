@@ -8,7 +8,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 import type { AppState } from "../../src/shared/types.ts";
-import { backToStory, composer, finished, json, openElse, openStory, say } from "./helpers.ts";
+import { stateNow, backToStory, composer, finished, json, openElse, openStory, say } from "./helpers.ts";
 
 const past = (page: Page) => page.locator('[data-now="past"]');
 const tick = (page: Page) => page.getByRole("checkbox", { name: /^Show how it came to be so/ });
@@ -20,7 +20,7 @@ const marked = (page: Page): Promise<string[]> =>
   });
 
 test("the past of each person and place shows on the world's page once it is ticked in Settings, and a change leads to its line", async ({ page, request }) => {
-  const app = await json<AppState>(await request.get("/api/state"));
+  const app = await stateNow(request);
   expect(app.tracker.history).not.toBe(true);
   try {
     const story = await openStory(page, request);
@@ -40,7 +40,7 @@ test("the past of each person and place shows on the world's page once it is tic
     const saved = page.waitForResponse((r) => r.url().endsWith("/api/tracker") && r.request().method() === "PUT");
     await tick(page).check();
     await saved;
-    expect((await json<AppState>(await request.get("/api/state"))).tracker.history).toBe(true);
+    expect((await stateNow(request)).tracker.history).toBe(true);
 
     await page.goto(storyUrl);
     await finished(page);

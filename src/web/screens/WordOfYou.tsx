@@ -88,7 +88,7 @@ export function WordOfYou({ worldId, storyId, stamp }: { worldId: string; storyI
       </div>
       {!view.on && (
         <Notice kind="info">
-          The narrator is not told any of this now. You can switch it on in <a href={`${href.story(worldId, storyId, "settings")}/word`}>Settings</a>, under Word of you.
+          The narrator is not told any of this now. You can switch it on in <a href={href.settings("word")}>Settings</a>, under Word of you.
         </Notice>
       )}
       {problem && <Notice onDismiss={() => setProblem(null)}>{problem}</Notice>}
@@ -187,7 +187,7 @@ export function WordOfYou({ worldId, storyId, stamp }: { worldId: string; storyI
       )}
       <p className="fine">
         Hushing something up, or letting it get about, holds for every story in this world. Whoever has already been told of it in a story still knows. Everything that has happened in the world, with
-        a way to add to it by hand, is on <a href={href.world(worldId, "happened")}>the world's own page</a>. Going there leaves the story, which is kept.
+        a way to add to it by hand, is under <a href={href.world(worldId, "happened")}>What has happened</a>.
       </p>
     </main>
   );

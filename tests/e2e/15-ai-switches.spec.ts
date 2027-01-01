@@ -5,7 +5,7 @@ import {
   type Page,
 } from "@playwright/test";
 import type { AiSwitches, AppState } from "../../src/shared/types.ts";
-import { ensureConnected, json } from "./helpers.ts";
+import { stateNow, ensureConnected, json } from "./helpers.ts";
 
 // The AI's own switches, as Settings shows them: a set for each job, only
 // what the job's service and model take, what is missing with the reason,
@@ -55,7 +55,7 @@ async function usePretend(
 
 test.beforeEach(async ({ request }) => {
   await ensureConnected(request);
-  before = await json<AppState>(await request.get("/api/state"));
+  before = await stateNow(request);
 });
 
 test.afterEach(async ({ request }) => {

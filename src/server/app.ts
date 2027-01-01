@@ -46,8 +46,8 @@ import { cardOfPerson, type PersonExtras } from "../shared/personfile.ts";
 import { isOnlyEnemy, keptNote } from "../shared/enemies.ts";
 import { cleanPreset, type PresetInput } from "../shared/presets.ts";
 import type { PromptEdit } from "../shared/types.ts";
-import { usePromptEdits } from "./edited.ts";
-import { useAiOptions } from "./ai/inforce.ts";
+import { usePromptEdits, usePromptEditsOfWorld } from "./edited.ts";
+import { useAiOptions, useAiSettingsOfWorld } from "./ai/inforce.ts";
 import { AI_JOBS, AI_OPTION_LIMITS, claudeTakes, claudeThinks, cleanAiOptions, hasAiOptions, isAiJob, offeredOnly, openAiTakes, readExtra, standInTakes, type AiJobId } from "../shared/aioptions.ts";
 import { markOf, PROMPT_LIST, PROMPT_MAX, promptEdits } from "./promptlist.ts";
 import { makeConnector, resolveModel } from "./ai/connect.ts";
@@ -57,7 +57,7 @@ import { toConnectionInfo, type AppDb, type ConnectionRow } from "./db/appdb.ts"
 import { keptOf, seedStarter, starterInfo, starterOf, STARTERS } from "./db/starter.ts";
 import { Welcome } from "./welcome.ts";
 import { parseJson, type WorldDb } from "./db/worlddb.ts";
-import { inWorld } from "./rulebook/ownspells.ts";
+import { inNoWorld, inWorld, worldNow } from "./atworld.ts";
 import { addRulebookRoutes } from "./rulebook/routes.ts";
 import { cardRefused } from "./rulebook/proof.ts";
 import { BackupError, type Worlds } from "./db/worlds.ts";
@@ -108,6 +108,7 @@ import { getLeftOff, setLeftOff } from "./leftoff.ts";
 import { Look } from "./look.ts";
 import { cleanHex } from "../shared/colour.ts";
 import { CHAT_LOOKS, cleanStoryLook } from "../shared/storylook.ts";
+import { WORLD_HEADER } from "../shared/worldheader.ts";
 import { themeFileName } from "../shared/themes.ts";
 import { getFresh, setFresh, setStock, setWays, waysView, writeStock } from "./fresh/freshening.ts";
 import { LONGEST_MS, type Remote } from "./remote/remote.ts";
@@ -509,6 +510,12 @@ export function createApp(deps: AppDeps): Hono {
     const w = worlds.get(c.req.param("world") ?? "");
     await (w ? inWorld(w, next) : next());
   };
+  // Settings has one address for every world, and says beside it which world it is showing. A world that has gone since is none.
+  hono.use("/api/*", async (c, next) => {
+    const named = c.req.header(WORLD_HEADER) ?? c.req.query("of") ?? "";
+    const w = named && !c.req.path.startsWith("/api/worlds/") ? worlds.get(named) : undefined;
+    await (w ? inWorld(w, next) : next());
+  });
   hono.use("/api/worlds/:world", ofWorld);
   hono.use("/api/worlds/:world/*", ofWorld);
 
@@ -535,6 +542,8 @@ export function createApp(deps: AppDeps): Hono {
 
   const state = (): AppState => ({
     version: deps.version,
+    settingsOf: worldNow()?.id ?? null,
+    settingsFirst: worldNow() ? null : (lastPlayedStillThere(worlds, appDb.getSetting<AppState["lastPlayed"]>("lastPlayed", null))?.worldId ?? worlds.summaries()[0]?.id ?? null),
     door: outside ? "outside" : "local",
     // Of a key, any screen is shown its last letters and no more.
     connections: appDb.listConnections().map(toConnectionInfo),
@@ -792,13 +801,19 @@ export function createApp(deps: AppDeps): Hono {
     if (row.kind !== input.kind || !sameService(row.base_url, input.baseUrl)) throw new UserError(KEY_AGAIN, 409);
   };
 
+  /** Where Cerberus has no narrator to give a world that chose none, this AI is it from now on. */
+  const narratesWhereNobodyDoes = (connectionId: number, model: string): void =>
+    inNoWorld(() => {
+      const job = appDb.getNarrator();
+      if (job.connectionId === null) appDb.setNarrator({ ...job, connectionId, model });
+    });
+
   hono.post(
     "/api/connections",
     async (c) => {
       const row = appDb.createConnection(connectionInput(await body(c)));
-      // The first connection becomes the narrator's, so a new player can start at once.
-      const job = appDb.getNarrator();
-      if (job.connectionId === null) appDb.setNarrator({ ...job, connectionId: row.id, model: "" });
+      // The first connection becomes the narrator's, in every world, so a new player can start at once.
+      narratesWhereNobodyDoes(row.id, "");
       return c.json(state());
     },
   );
@@ -817,7 +832,7 @@ export function createApp(deps: AppDeps): Hono {
   hono.delete(
     "/api/connections/:id",
     (c) => {
-      appDb.deleteConnection(id(c, "id"));
+      inNoWorld(() => appDb.deleteConnection(id(c, "id")));
       return c.json(state());
     },
   );
@@ -894,6 +909,7 @@ export function createApp(deps: AppDeps): Hono {
       ...contextFrom(b, now),
     };
     appDb.setNarrator(job);
+    if (connectionId !== null) narratesWhereNobodyDoes(connectionId, job.model);
     return c.json(state());
   });
 
@@ -902,11 +918,12 @@ export function createApp(deps: AppDeps): Hono {
   /** What Settings is shown, with only real changes put in force. */
   const prompts = (): PromptEdit[] => {
     const list = promptEdits(appDb.getPromptEdits());
-    usePromptEdits(Object.fromEntries(list.filter((p) => p.text !== null).map((p) => [p.id, p.text as string])));
+    if (!worldNow()) usePromptEdits(Object.fromEntries(list.filter((p) => p.text !== null).map((p) => [p.id, p.text as string])));
     return list;
   };
-  // In force from the moment the app is up.
+  // In force from the moment the app is up. Each world goes by its own.
   prompts();
+  usePromptEditsOfWorld(() => (worldNow() ? Object.fromEntries(Object.entries(appDb.getPromptEdits()).map(([id, e]) => [id, e.text])) : null));
 
   hono.get("/api/prompts", (c) => {
     return c.json({ prompts: prompts() });
@@ -962,7 +979,7 @@ export function createApp(deps: AppDeps): Hono {
   /** The narrator's thinking as Settings shows it, with the marks put in force. */
   function thinkingState(): ThinkingState {
     const kept = getThinking(appDb);
-    useThinking(kept);
+    if (!worldNow()) useThinking(kept);
     const now = jobNow("narrator");
     const kind = now.row?.kind ?? null;
     const options = cleanAiOptions(appDb.getAiOptions().narrator);
@@ -982,7 +999,7 @@ export function createApp(deps: AppDeps): Hono {
   /** What Settings is shown, with what is set put in force. */
   const aiSwitches = (): AiSwitches[] => {
     const stored = appDb.getAiOptions();
-    useAiOptions(stored);
+    if (!worldNow()) useAiOptions(stored);
     return AI_JOBS.map((job) => {
       const now = jobNow(job.id);
       const options = cleanAiOptions(stored[job.id]);
@@ -1004,6 +1021,7 @@ export function createApp(deps: AppDeps): Hono {
   // In force from the moment the app is up.
   aiSwitches();
   useThinking(getThinking(appDb));
+  useAiSettingsOfWorld(() => (worldNow() ? { thinking: () => getThinking(appDb), options: (job) => appDb.getAiOptions()[job] } : null));
 
   hono.get("/api/ai-switches", (c) => {
     return c.json({ jobs: aiSwitches() });
@@ -1353,6 +1371,9 @@ export function createApp(deps: AppDeps): Hono {
     } else {
       w = worlds.create(worldInput(b));
     }
+    // It starts out set as another world is, if one was named.
+    const like = typeof b.settingsFrom === "string" ? worlds.get(b.settingsFrom) : undefined;
+    if (like) appDb.giveSettings(w, appDb.settingsOf(like));
     // Whoever has a world is past the first launch.
     welcome.finish();
     return c.json(fullWorld(w));
@@ -1381,6 +1402,15 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   hono.get("/api/worlds/:world", (c) => c.json(fullWorld(world(c))));
+
+  /** Has this world set as another one is. Its own settings go; nothing else of it changes. */
+  hono.post("/api/worlds/:world/settings/copy", async (c) => {
+    const w = world(c);
+    const from = worlds.get(str(await body(c), "from", 200));
+    if (!from) throw new UserError("That world doesn't exist.", 404);
+    if (from.id !== w.id) appDb.giveSettings(w, appDb.settingsOf(from));
+    return c.json(state());
+  });
 
   /** The whole world as one file, to keep somewhere safe. */
   hono.get("/api/worlds/:world/backup", (c) => {
