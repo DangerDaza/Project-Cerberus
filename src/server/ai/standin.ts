@@ -1143,7 +1143,7 @@ function standinMystery(req: AiRequest): string {
   const under = (head: string): string[] => (text.split(`# ${head}\n`)[1]?.split("\n\n")[0] ?? "").split("\n").filter((l) => l.startsWith("- "));
   const who = under("Whom it can be about")[0]?.slice(2) ?? "";
   const where = under("Its places")[0]?.slice(2).split(":")[0] ?? "";
-  const weak = text.includes("one that falls apart") && !text.includes("# Thrown out before");
+  const weak = text.includes("one that falls apart") && !text.includes("# What is wrong with it");
   return JSON.stringify({
     question: "Who emptied the blue tin?",
     person: who,
@@ -1163,7 +1163,7 @@ function standinMystery(req: AiRequest): string {
 }
 
 function standinMysteryCheck(req: AiRequest): string {
-  return JSON.stringify({ fails: mysteryText(req).includes("Nobody knows why.") ? [{ question: 1, why: "It never says why." }] : [] });
+  return JSON.stringify({ fails: mysteryText(req).includes("Nobody knows why.") ? [{ question: 1, weight: "breaks", why: "It never says why." }] : [{ question: 7, weight: "small", why: "They could have asked for a loan." }] });
 }
 
 export function standinSeeds(req: AiRequest): string {

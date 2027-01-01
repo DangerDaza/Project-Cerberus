@@ -45,6 +45,8 @@ export interface SceneReply {
   reply: string;
   words: number;
   tension: number | null;
+  /** How well it goes for the player's character, 1 to 10. Evil counts these. */
+  going?: number | null;
   /** Tokens the narrator was sent, where the service says. */
   sent: number;
   failed: boolean;
@@ -98,8 +100,11 @@ export async function playScene(play: Play, worlds: Worlds, scene: TestScene, ru
     onReply();
     // The state names only the newest scores, so they are kept as they come.
     const marks = new Map<number, number | null>();
+    const went = new Map<number, number | null>();
     const score = (): void => {
-      for (const m of play.getState(world, storyId).heads.tension) marks.set(m.replyNo, m.score);
+      const { heads } = play.getState(world, storyId);
+      for (const m of heads.going) went.set(m.replyNo, m.score);
+      for (const m of heads.tension) marks.set(m.replyNo, m.score);
     };
     score();
 
@@ -130,6 +135,7 @@ export async function playScene(play: Play, worlds: Worlds, scene: TestScene, ru
         reply: m.text,
         words: wordsIn(m.text),
         tension: marks.get(i + 1) ?? null,
+        going: went.get(i + 1) ?? null,
         sent: usage ? usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens : 0,
         failed: m.variant?.status === "failed",
       };
@@ -266,6 +272,7 @@ export function transcript(scenes: readonly TestScene[], test: SceneTest): strin
         `==== ${s?.title ?? r.key}, play ${r.run}`,
         ...(r.plan ? [r.plan] : []),
         asRead(r),
+        `-- Tension after each reply: ${r.replies.map((x) => x.tension ?? "?").join(" ")}. How well it went: ${r.replies.map((x) => x.going ?? "?").join(" ")}.`,
         ...(r.found ? [`-- Clues found: ${r.found.join(" | ") || "none"}`] : []),
         ...r.acted.map((a) => `-- ${a.head} looked after reply ${a.afterReply}: ${a.told || "chose nothing"}${a.told ? (a.shown ? " (shown)" : " (not shown)") : ""}`),
         ...r.answers.map((a) => `-- ${a.ask}\n   ${a.verdict}, hoped for ${a.wants}. ${a.because}`),

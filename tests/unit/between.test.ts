@@ -135,6 +135,8 @@ describe("how people get on, in a story", () => {
     expect(s.now.trust).toBe(s.start.trust - 3);
     expect(s.grudges).toMatchObject([{ text: "(Stand-in) They were sold out for forty crowns.", over: false }]);
     expect(sent()).toContain("has not forgiven Sam Calloway, and time does not change it");
+    // Two years on it is held, not fought over again.
+    expect(sent()).toContain("The heat went out of it long ago.");
     setGrudge(t.world, s.grudges[0]!.id, true);
     await say(storyId, "I wait.");
     expect(sent()).not.toContain("has not forgiven");

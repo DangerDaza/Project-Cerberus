@@ -518,6 +518,8 @@ function faded(hours: number | null): string {
 
 /** Past this, a grudge of someone who forgives is not brought up. */
 const FORGIVEN_AFTER = 24 * 30;
+/** Past this, a grudge is held without the anger of the day. */
+const COOLED_AFTER = 24 * 60;
 
 const stop = (s: string): string => (/[.!?…"”]$/.test(s) ? s : `${s}.`);
 
@@ -556,7 +558,8 @@ export function betweenLines(world: WorldDb, at: { storyId: number; clock: strin
     const forgives = speedsOf(world, from).some((s) => s.grudgesFade);
     for (const g of kept.grudges.get(key) ?? []) {
       if (g.body.over || (forgives && (since(g.body.when) ?? 0) > FORGIVEN_AFTER)) continue;
-      bits.push(`${name} has not forgiven ${other}, and time does not change it: ${stop(g.body.text)}`);
+      const old = (since(g.body.when) ?? 0) >= COOLED_AFTER;
+      bits.push(`${name} has not forgiven ${other}, and time does not change it: ${stop(g.body.text)}${old ? " The heat went out of it long ago. What is left is that it is remembered, not that it is fought over again." : ""}`);
     }
     if (bits.length > 0) lines.push(`- ${name} with ${other}: ${bits.join(" ")}`);
   };

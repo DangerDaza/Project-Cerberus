@@ -7743,8 +7743,10 @@ is kept. It belongs to one story: another story in the world is told nothing of 
 **Tr3. A plan is checked twice before it goes in.** 2027-01-01. First by code:
 the person and the places exist, there are four clues, one comes by itself, one
 settles it, and nothing promised is left undone. Then by a second request that
-looks only for faults. A plan with a fault is thrown away and another is asked
-for, three times at most. A check nobody can read counts as a fault.
+looks only for faults and says of each whether it breaks the plan or is small.
+One that breaks it sends the plan back to be mended, three times at most. Told
+only to find faults, a real AI turned down three plans out of three, which is why
+each has a weight now.
 
 **Tr4. The player sees the question, and what has been found.** 2027-01-01. The
 answer is sealed: not on the page, not in the prompt log, not in a bug report.

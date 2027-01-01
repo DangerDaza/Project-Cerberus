@@ -544,8 +544,8 @@ one up out of the people and places your world already has.
 
 Its answer is settled before the first clue: who, why, what they say instead,
 and four things to find. Code checks the plan, and a second request looks for
-holes in it; one that doesn't hold is thrown away and another is asked for. That
-takes two to six requests.
+holes in it; one that doesn't hold goes back to be mended. That takes two to six
+requests.
 
 The page shows the question and what your character has found. The answer shows
 when it comes out in the story, or when you ask for it. It is never in the prompt

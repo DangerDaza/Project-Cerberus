@@ -45,8 +45,11 @@ describe("thinking one up", () => {
     expect(listUses(t.world, storyId).filter((u) => u.body.job === "mystery")).toHaveLength(2);
   });
 
-  it("throws out a plan that the second reader faults, and writes another", async () => {
+  it("sends a plan that the second reader says is broken back with its faults, and lets small ones pass", async () => {
+    const back: string[] = [];
+    maker.onRefused = (plan, why) => back.push(`${plan.includes("Nobody knows why")} ${why.join()}`);
     await maker.begin(t.world, storyId, "one that falls apart", false);
+    expect(back).toEqual(["true It never says why."]);
     expect(mysteryView(t.world, storyId)).not.toBeNull();
     expect(listUses(t.world, storyId).filter((u) => u.body.job === "mystery")).toHaveLength(4);
   });
@@ -89,8 +92,8 @@ describe("a plan", () => {
     expect(why({ clues: clues.map((c) => ({ ...c, proof: false, innocent: "Old." })) })).toContain("exactly one clue that settles it");
   });
   it("has passed only when the check says so in a form that can be read", () => {
-    expect(readMysteryCheck('{"fails":[]}')).toEqual([]);
-    expect(readMysteryCheck('ok {"fails":[{"question":2,"why":"Nobody would."}]}')).toEqual(["Nobody would."]);
+    expect(readMysteryCheck('{"fails":[]}')).toEqual({ breaks: [], small: [] });
+    expect(readMysteryCheck('ok {"fails":[{"question":2,"why":"Nobody would."},{"question":7,"weight":"small","why":"A loan."}]}')).toEqual({ breaks: ["Nobody would."], small: ["A loan."] });
     expect(readMysteryCheck("It looks fine.")).toBeNull();
   });
 });

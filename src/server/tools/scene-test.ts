@@ -48,6 +48,9 @@ const bench = openBench("scenes", { standIn, heads: true });
 const { app, play, worlds, dataDir } = bench;
 setTruth(app, truth !== undefined);
 const maker = new MysteryMaker(app);
+// A world of the test's own, so what was turned down may be read: it is how the rules get better.
+const turnedDown: string[] = [];
+maker.onRefused = (plan, why) => turnedDown.push(`==== A mystery that was sent back\n\n${plan.trim()}\n\n${why.map((w) => `- ${w}`).join("\n")}`);
 const replies = times * scenes.reduce((n, s) => n + 1 + s.scenes.reduce((m, x) => m + x.turns.length, 0), 0);
 const marks = args.has("--unmarked") || standIn ? 0 : times * scenes.reduce((n, s) => n + s.asks.length, 0);
 if (!standIn) {
@@ -104,6 +107,6 @@ const lines = [
 show(lines);
 const base = join(dataDir, `scenes-${bench.stamp}`);
 writeFileSync(`${base}.json`, JSON.stringify(test, null, 1));
-writeFileSync(`${base}.txt`, `${lines.join("\n")}\n\n${transcript(scenes, test)}\n`);
+writeFileSync(`${base}.txt`, `${lines.join("\n")}\n\n${[transcript(scenes, test), ...turnedDown].join("\n\n")}\n`);
 console.log(`  Saved in ${base}.txt, and for the next run to compare with in ${base}.json\n`);
 bench.close(stopped ? 1 : 0);

@@ -185,10 +185,13 @@ export const MYSTERY_CHECK = `You check the plan of a mystery before it goes int
 7. Is there an obvious, simpler thing they would have done instead?
 8. Does it agree with everything that has already happened in the story and everything listed about its people and places?
 
-It fails if any answer is bad. Small matters of taste are not a failure: whether it is exciting is not asked.
+Then say of each fault how much it weighs:
+- "breaks": somebody who has found every clue and heard the answer would say that it can't have happened, that it isn't fair, or that it goes against something already told. The plan can't be used as it is.
+- "small": a player would not stop at it, or one plain sentence in the story would settle it. What the plan leaves unsaid and has an ordinary answer is small. So is a person who could have been cleverer: people do foolish things when they are afraid.
+Nothing made up is without small faults, and most plans that reach you can be used. Whether it is exciting is not asked.
 
-One JSON object and nothing else. "fails" holds the number of each question it failed and why, in a sentence, or is empty:
-{"fails":[{"question":2,"why":"..."}]}`;
+One JSON object and nothing else. "fails" holds the number of each question with a fault, its weight, and in a sentence what is wrong and what would mend it, or is empty:
+{"fails":[{"question":2,"weight":"small","why":"..."}]}`;
 
 export interface MysteryAsk {
   world: { name: string; premise: string; byRules: boolean };
@@ -243,13 +246,14 @@ function settingOf(ask: MysteryAsk): string {
   ].join("\n\n");
 }
 
-export function buildMysteryPrompt(ask: MysteryAsk, refused: readonly string[] = []): Prompt {
+export function buildMysteryPrompt(ask: MysteryAsk, refused: readonly string[] = [], before = ""): Prompt {
   const text = [
     settingOf(ask),
     `# Whom it can be about\n${ask.free.map((p) => `- ${p.name}`).join("\n")}`,
     ask.wish.trim() && `# What the player would like\n${ask.wish.trim()}`,
-    refused.length > 0 && `# Thrown out before\nAn earlier plan was thrown out. Write another one altogether that can't be faulted for this:\n${refused.map((r) => `- ${r}`).join("\n")}`,
-    "Write the plan.",
+    refused.length > 0 && `# Your plan so far\n${before.trim() || "It could not be read."}`,
+    refused.length > 0 && `# What is wrong with it\n${refused.map((r) => `- ${r}`).join("\n")}`,
+    refused.length > 0 ? "Mend the plan. Change what it takes to put every one of these right, see that the truth and all the clues still agree afterwards, and keep the rest. If one can't be put right, take another person or another deed. Give the whole plan again, in the same form." : "Write the plan.",
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -320,12 +324,15 @@ export function readMystery(answer: string, ask: MysteryAsk): MysteryCard | { wh
   return { question, personId: person.id, cover, clues };
 }
 
-/** What the second reader had against it. Empty when it holds, null when the answer can't be read. */
-export function readMysteryCheck(answer: string): string[] | null {
+/** What the second reader had against it: what breaks the plan, and what does not. Null when the answer can't be read. */
+export function readMysteryCheck(answer: string): { breaks: string[]; small: string[] } | null {
   const o = objectIn(answer);
   if (!o || !Array.isArray(o.fails)) return null;
-  return o.fails.flatMap((f: unknown) => {
-    const why = (f as { why?: unknown } | null)?.why;
-    return typeof why === "string" && why.trim() ? [why.replace(/\s+/g, " ").trim().slice(0, 300)] : [];
-  });
+  const said = { breaks: [] as string[], small: [] as string[] };
+  for (const f of o.fails as ({ why?: unknown; weight?: unknown } | null)[]) {
+    if (typeof f?.why !== "string" || !f.why.trim()) continue;
+    // One that gives no weight is taken at its worst.
+    said[f.weight === "small" ? "small" : "breaks"].push(f.why.replace(/\s+/g, " ").trim().slice(0, 400));
+  }
+  return said;
 }

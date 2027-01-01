@@ -1,6 +1,6 @@
 // Thinking up a story's mystery, away from the story: nobody waits for it.
 // The plan is written, checked by a second request that did not write it, and
-// thrown out and written again when it does not hold.
+// sent back to be mended when it does not hold.
 
 import type { TruthNow } from "../shared/truth.ts";
 import { MYSTERY_LINE } from "../shared/truth.ts";
@@ -21,6 +21,9 @@ export class MysteryMaker {
   private readonly app: AppDb;
   private readonly going = new Map<string, AbortController>();
   private readonly failed = new Map<string, string>();
+
+  /** For a test in a world of its own. The app never listens: a plan that was thrown out may look like the one that was not. */
+  onRefused: ((plan: string, why: readonly string[]) => void) | null = null;
 
   constructor(app: AppDb) {
     this.app = app;
@@ -63,20 +66,27 @@ export class MysteryMaker {
     };
     const run = async (): Promise<string> => {
       let refused: string[] = [];
+      let before = "";
       for (let i = 0; i < MYSTERY_TRIES; i++) {
-        const card = readMystery(await say(buildMysteryPrompt(ask, refused), 8000), ask);
+        before = await say(buildMysteryPrompt(ask, refused, before), 12_000);
+        if (stop.signal.aborted) return "";
+        const card = readMystery(before, ask);
         if ("why" in card) {
           refused = [card.why];
+          this.onRefused?.(before, refused);
           continue;
         }
-        const against = readMysteryCheck(await say(buildMysteryCheck(ask, card), 6000));
+        // A check that can't be read has not passed anything. It is asked for once more: nothing is known against the plan.
+        let against = readMysteryCheck(await say(buildMysteryCheck(ask, card), 12_000));
+        if (against === null && !stop.signal.aborted) against = readMysteryCheck(await say(buildMysteryCheck(ask, card), 12_000));
         if (stop.signal.aborted) return "";
-        // A check that can't be read has not passed anything.
-        if (against !== null && against.length === 0) {
+        if (against !== null && against.breaks.length === 0) {
           putMystery(world, storyId, card);
           return "";
         }
-        refused = against ?? [];
+        // All of it goes back, the small things too: it is being mended anyway.
+        refused = against === null ? ["A second reader could not make sense of it."] : [...against.breaks, ...against.small];
+        this.onRefused?.(before, refused);
       }
       return `${MYSTERY_TRIES} were thought up and none of them held together. Try again, or say what it should be about.`;
     };
