@@ -11,7 +11,8 @@
 //
 // The code turns a score into a step, at most one point, and a tag can make it
 // faster or slower. A score of 1 is a betrayal: three points at once, and what
-// was done is kept as a grudge, which does not fade.
+// was done is kept as a grudge, which does not fade. How its holder takes it
+// when the two meet again after a long time is settled then (returns.ts).
 //
 // Nothing here is saved as a number that stands. Only the steps are kept, each
 // with the reading it came from, so a scene that is opened again takes its
@@ -35,6 +36,7 @@ import { listConditions } from "./conditions.ts";
 import { linksJob } from "../links/web.ts";
 import { logAs } from "../promptlog.ts";
 import { COVER_OUT } from "./covers.ts";
+import { APART, returnedOf, stands, wayLine } from "./returns.ts";
 import { tiedByCard } from "./wordof.ts";
 
 export const STEP = "between_step";
@@ -516,11 +518,6 @@ function faded(hours: number | null): string {
   return "It is long ago, and a sore spot or a fond one at most.";
 }
 
-/** Past this, a grudge of someone who forgives is not brought up. */
-const FORGIVEN_AFTER = 24 * 30;
-/** Past this, a grudge is held without the anger of the day. */
-const COOLED_AFTER = 24 * 60;
-
 const stop = (s: string): string => (/[.!?…"”]$/.test(s) ? s : `${s}.`);
 
 /**
@@ -545,27 +542,24 @@ export function betweenLines(world: WorldDb, at: { storyId: number; clock: strin
       bits.push(level === "stranger" ? `${name} still barely knows ${other}, and keeps what is private to themselves.` : level === "familiar" ? `${name} knows ${other} by now.` : `${name} is close to ${other}.`);
     }
     if (way) bits.push(stop(way));
-    if (now.trust <= TRUST_LOW) bits.push(`${name} is guarded with ${other} and double-checks what they say.`);
-    else if (now.trust >= TRUST_HIGH) bits.push(`${name} takes ${other} at their word.`);
     const since = (when: string): number | null => (isStoryDate(when) && isStoryDate(at.clock) ? hoursBetween(when, at.clock) : null);
     const last = kept.lasts.get(key);
-    // How they feel cools while they are apart, and the number doesn't move: it says where they stand, not the mood of the day.
-    const cold = last !== undefined && (since(last.body.when) ?? 0) >= COOLED_AFTER;
-    if (now.liking <= TRUST_LOW) bits.push(cold ? `${name} doesn't seek ${other} out, and is civil with them.` : `${name} is short with ${other}.`);
-    else if (now.liking >= TRUST_HIGH) bits.push(`${name} goes out of their way for ${other}.`);
+    const held = (kept.grudges.get(key) ?? []).filter((g) => !g.body.over);
+    // Met again after a long time: how they take it was settled then, and says more than the numbers do.
+    const again = held.length > 0 && toPlayer ? returnedOf(world, from, to, at) : null;
+    const met = again && stands(world, again, held.map((g) => g.id)) ? again.way : null;
+    if (met === null) {
+      if (now.trust <= TRUST_LOW) bits.push(`${name} is guarded with ${other} and double-checks what they say.`);
+      else if (now.trust >= TRUST_HIGH) bits.push(`${name} takes ${other} at their word.`);
+      if (now.liking <= TRUST_LOW) bits.push(`${name} is short with ${other}.`);
+      else if (now.liking >= TRUST_HIGH) bits.push(`${name} goes out of their way for ${other}.`);
+    }
     if (last) {
       const hours = since(last.body.when);
-      bits.push(`The last time they met${hours === null || hours < 0 ? "" : `, ${agoWords(hours)}`}: ${stop(last.body.text)} ${faded(hours)}`);
+      bits.push(`The last time they met${hours === null || hours < 0 ? "" : `, ${agoWords(hours)}`}: ${stop(last.body.text)}${met === null ? ` ${faded(hours)}` : ""}`);
     }
-    const forgives = speedsOf(world, from).some((s) => s.grudgesFade);
-    for (const g of kept.grudges.get(key) ?? []) {
-      if (g.body.over || (forgives && (since(g.body.when) ?? 0) > FORGIVEN_AFTER)) continue;
-      bits.push(
-        (since(g.body.when) ?? 0) >= COOLED_AFTER
-          ? `${name} has not forgotten this, and has not forgiven it: ${stop(g.body.text)} It is old, and the anger of that day is over. They have lived with it since and have other things on their mind now. So they talk with ${other} as they would with anyone they once knew well and no longer count on: an ordinary answer to an ordinary question, and what is in front of them comes first. If it comes up, one dry word is enough. They don't ask that day's questions again, set terms, or hold every new thing up against it. What is left of it is what they wouldn't trust ${other} with again.`
-          : `${name} has not forgiven ${other}, and time does not change it: ${stop(g.body.text)}`,
-      );
-    }
+    if (met !== null) bits.push(wayLine(met, name, other, held.map((g) => stop(g.body.text)).join(" ")));
+    else for (const g of held) bits.push(`${name} has not forgiven ${other}, and time does not change it: ${stop(g.body.text)}`);
     if (bits.length > 0) lines.push(`- ${name} with ${other}: ${bits.join(" ")}`);
   };
   for (const id of at.focus) if (id !== at.playerId) say(id, at.playerId);
@@ -573,6 +567,37 @@ export function betweenLines(world: WorldDb, at: { storyId: number; clock: strin
   return lines.length === 0
     ? ""
     : `<between>\nHow the people here are with each other now, kept by the app. Show it in what they do, offer and hold back. Nobody says it aloud, and nobody lists it. What the story shows in this moment may go further than this, in either direction.\n${lines.join("\n")}\n</between>`;
+}
+
+export interface MetAgain {
+  personId: number;
+  toId: number;
+  /** What was done to them, in words. */
+  wrong: string;
+  ago: string;
+  level: Level;
+  grudges: number[];
+  after: number;
+}
+
+/** Those among `ids` who hold something against the player's character and now meet them again after a long time, with how they take it not settled yet. */
+export function meetingAgain(world: WorldDb, at: { storyId: number; clock: string; playerId: number; ids: readonly number[] }): MetAgain[] {
+  const kept = read(world, at);
+  return at.ids.flatMap((id): MetAgain[] => {
+    const key = keyOf(id, at.playerId);
+    const held = (kept.grudges.get(key) ?? []).filter((g) => !g.body.over);
+    const last = kept.lasts.get(key);
+    const when = last?.body.when ?? held.at(-1)?.body.when ?? "";
+    if (held.length === 0 || !isStoryDate(when) || !isStoryDate(at.clock)) return [];
+    const hours = hoursBetween(when, at.clock);
+    if (hours === null || hours < APART) return [];
+    const grudges = held.map((g) => g.id);
+    const after = last?.id ?? 0;
+    const before = returnedOf(world, id, at.playerId, at);
+    // Settled for this meeting already, or settled for good.
+    if (before && (before.after === after || ((before.way === "forgiven" || before.way === "plots") && stands(world, before, grudges)))) return [];
+    return [{ personId: id, toId: at.playerId, wrong: held.map((g) => stop(g.body.text)).join(" "), ago: agoWords(hours), level: levelOf(numbersIn(kept, id, at.playerId).knows), grudges, after }];
+  });
 }
 
 // ---- the three short versions, written for someone -----------------------------------------------

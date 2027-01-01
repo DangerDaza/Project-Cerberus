@@ -1586,6 +1586,7 @@ to read. Someone with no picture has a tile with the first letter of their
 name, drawn as an outline and not a filled box. A name alone still tells
 people apart for anyone who cannot see the pictures: a picture says nothing
 to a screen reader, because the name beside it already does.
+*Since 2027-01-01 pictures are in their own colours: see Th10.*
 
 **C109. Red crosses the screen whenever you go to another page.** 2026-12-25.
 The owner asked for it: every change of page is a red swipe, and then the new
@@ -4924,6 +4925,15 @@ so that colour keeps meaning a head acted. All eleven themes keep that. A
 theme somebody makes may show them in colour; it is their screen, and the
 choice says what it gives up.
 
+*Changed 2027-01-01.* The owner asked why every picture was grey, and said yes
+to colour by default. Every theme that ships now shows people's pictures in
+their own colours, and so does Cerberus wherever C108 had them in greys. A
+theme somebody makes can still say greys. Themes made before this said greys
+only because the theme they came from did, so they are turned to colour once,
+the first time the new version starts; greys picked after that stay (my
+choice). A theme's file from before still says what it says. Evil's red and
+Chaos's blue are on words and lines, never on a picture, and are as they were.
+
 **Th11. What the tests have and have not shown.** 2026-12-25.
 53 unit tests: the colour sums; every shipped theme against the checks; the
 stylesheet against Black; reading a theme from broken and hostile input;
@@ -7250,6 +7260,22 @@ shapes written as SVG, and the grain is noise made by a small script. No image
 model made any of it. The button and the words at the foot are set in League
 Gothic (SIL Open Font Licence 1.1), which travels with the app.
 
+**Fr4. What it opens with.** 2027-01-01. The owner asked for "an intro
+animation for Cerberus that is Cerberus standing in front of a large gate",
+growling and barking, the gate "attached to like castle walls", and said it
+should be skippable. So a window opened on the front page starts at the gate of
+the Underworld (src/web/opening). The dog and the two gates, one for a screen
+that lies and one for a screen that stands, were drawn with Pixel Lab, as were
+his movements. The dark, the light, the fire and the way the picture melts are
+made by the app, one pixel at a time, without the graphics card.
+
+Picked without the owner: seven and a half seconds; once in each window, not
+at every return to the front page; the gate bursts open at the last roar; the
+first press makes it melt at once and the second ends it; no sound, since a
+browser allows none before the first press; none of it where less motion is
+asked for. The page is under it from the start, so nothing waits for it, and
+it is given up when its pictures have not come in two seconds.
+
 ## Finding the way
 
 **Fw1. The pages wanted most stay in sight.** 2026-12-28. The owner, on a
@@ -7581,6 +7607,13 @@ The rule book's own, such as Poisoned, stay conditions, because that is the
 book's word. Names in the code, in saved worlds and in the prompt's own marks
 did not change, so no world needs converting.
 
+**Tg2. A tag that was picked can be unpicked.** 2027-01-01. The owner could
+not untoggle a tag on the page that gives one: the first stood picked from the
+start, and a radio button cannot be switched off. Now nothing is picked when
+the page opens, a second press unpicks, and "Give it" waits for a pick. The
+page also lists what the person has now, each to be pressed and ended or taken
+away. That list is my pick. A sealed one is not on it.
+
 **Le1. Length is a range of words.** 2027-01-01. Two sliders, and the
 paragraphs are worked out by code. Short, medium and long are read as ranges,
 so nobody's setting is lost. The start is 120 to 220 words.
@@ -7700,11 +7733,20 @@ makes it a step of one point at most, slower up than down. A score of 1 is a
 betrayal, three points at once, and a grudge that stays until it is let go or
 the person has the tag Forgiving.
 
-**Rl6. An old grudge is kept without its anger.** 2027-01-01. Past sixty days of
-story time the narrator is told that it is neither forgotten nor forgiven, and
-that the anger of the day is over. The notes say both that old moods fade and
-that a grudge does not. Two real-AI plays had someone pick up the same quarrel
-word for word after fifteen months.
+**Rl6. Met again after a long time.** 2027-01-01. The owner's: how someone takes
+it is based on who they are as a character, and only when that can't be told is
+it a roll on six, as they show up: forgiven, still angry, nice to your face
+while plotting, cold, wanting something first, or hurt. Tags tilt the roll. A
+long time is thirty days of story time since they last met (picked here). An AI
+that names a way has to copy the words on the page it rests on, or the dice
+decide. It takes the place of a grudge that faded by itself for the tag
+Forgiving, which tilts the roll now.
+
+**Rl7. Nothing tells a plotter from a friend.** 2027-01-01. The narrator is told
+the same words for someone who has forgiven and someone who only says so, so
+neither the story nor a screen that shows a prompt gives it away. What they do
+about it is a Knife. Someone who has a secret of that kind already is cold
+instead: a second one would take the first away.
 
 **Rl3. Only the steps are kept.** 2027-01-01. A number is worked out from where
 the pair began and every step since, so undoing a scene takes its steps back,

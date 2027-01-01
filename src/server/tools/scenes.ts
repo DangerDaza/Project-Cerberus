@@ -12,6 +12,7 @@ import type { Worlds } from "../db/worlds.ts";
 import type { Play } from "../play.ts";
 import { addBlade, addCard } from "../rules/heads.ts";
 import { listCovers } from "../rules/covers.ts";
+import { allReturned } from "../rules/returns.ts";
 import { mysteryView, putMystery, type MysteryCard } from "../rules/truth.ts";
 import type { MysteryMaker } from "../truthmaking.ts";
 import { poll, type Decided, type Panel, type Vote } from "./judges.ts";
@@ -62,6 +63,8 @@ export interface SceneRun {
   /** The mystery the app thought up for it, and the clues that were found. */
   plan?: string;
   found?: string[];
+  /** How those who met the player's character again after a long time were settled to take it. */
+  met?: string[];
 }
 
 /** Dice that fall the same way every time for the same number, so that luck is no difference between two versions. */
@@ -117,6 +120,7 @@ export async function playScene(play: Play, worlds: Worlds, scene: TestScene, ru
       // A new scene may open with a reply of its own.
       while (said.length < narratorLines(play, world, storyId).length) said.push({ say: "", note: "" });
       for (const t of s.turns) {
+        await play.prepare(world, storyId, { action: "send", text: t.say, note: t.note ?? "" });
         play.send(world, storyId, { text: t.say, note: t.note ?? "" });
         await play.settled(world, storyId);
         said.push({ say: t.say, note: t.note ?? "" });
@@ -142,7 +146,8 @@ export async function playScene(play: Play, worlds: Worlds, scene: TestScene, ru
     });
     const acted = [...state.heads.events].reverse().map((e) => ({ head: e.head as string, afterReply: e.replyNo, told: e.note, shown: e.state === "shown" }));
     const found = opts.truth ? (mysteryView(world, storyId)?.found.map((f) => f.what) ?? []) : [];
-    return { key: scene.key, run, replies, acted, answers: [], ...(plan ? { plan } : {}), ...(opts.truth ? { found } : {}) };
+    const met = allReturned(world).map((r) => `${world.getPerson(r.personId)?.name ?? "Someone"}: ${r.way}`);
+    return { ...(met.length > 0 ? { met } : {}), key: scene.key, run, replies, acted, answers: [], ...(plan ? { plan } : {}), ...(opts.truth ? { found } : {}) };
   } finally {
     play.notes.headDice = headDice;
   }
@@ -273,6 +278,7 @@ export function transcript(scenes: readonly TestScene[], test: SceneTest): strin
         ...(r.plan ? [r.plan] : []),
         asRead(r),
         `-- Tension after each reply: ${r.replies.map((x) => x.tension ?? "?").join(" ")}. How well it went: ${r.replies.map((x) => x.going ?? "?").join(" ")}.`,
+        ...(r.met ? [`-- Met again after a long time: ${r.met.join(", ")}`] : []),
         ...(r.found ? [`-- Clues found: ${r.found.join(" | ") || "none"}`] : []),
         ...r.acted.map((a) => `-- ${a.head} looked after reply ${a.afterReply}: ${a.told || "chose nothing"}${a.told ? (a.shown ? " (shown)" : " (not shown)") : ""}`),
         ...r.answers.map((a) => `-- ${a.ask}\n   ${a.verdict}, hoped for ${a.wants}. ${a.because}`),

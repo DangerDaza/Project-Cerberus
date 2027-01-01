@@ -322,6 +322,15 @@ two for an upright one, over a grain (`texture.webp`). The few colours are the
 `--intro-*` names in the stylesheet, the same in every theme; the drawings
 carry the same red written out, so change both together.
 
+Opening a window of Cerberus there starts at the gate: three pairs of eyes in
+the dark, two fires catch, and Cerberus growls, barks and roars the gate open
+before the picture runs off the page. It takes seven and a half seconds. A
+press, or Escape, Enter or Space, sends it on its way, and a second one ends it
+at once. It is shown once in each window, has no sound, and is never shown
+where less motion is asked for (Settings, Comfort, or the device itself). The
+page loads behind it, and if its pictures take more than two seconds to come
+it is left out.
+
 ## The screens
 
 A story is one column of rows, drawn like the Doom Scroll. Out of the box it
@@ -385,8 +394,8 @@ A person's picture is chosen on their page, under People in their world. It
 is kept in the world's file, so it goes along when the world is saved as one
 file. PNG, JPEG and WebP pictures can be used, and a large one is made
 smaller before it is saved. Until someone has a picture, the first letter of
-their name stands in. Pictures are shown in greys, unless a theme of your own
-says otherwise.
+their name stands in. Pictures are shown in their own colours, unless a theme
+of your own says greys.
 
 Under the line you write on are the words for what can be done next, in
 three groups. The first row is for the story as it stands: Send, and what can
@@ -507,7 +516,9 @@ request to the links' AI scores how it went for each side, without being told
 what the score is for, and the app turns the scores into steps of at most one
 point. A betrayal takes three and leaves a grudge. The narrator never sees a
 number, only how this person is with a stranger, someone familiar or someone
-close. The numbers, their lines over time and the grudges are on the
+close. When someone you betrayed meets you again after a month or more, who
+they are on their page decides how they take it, and dice decide when the page
+doesn't say. The numbers, their lines over time and the grudges are on the
 **Relationships** tab of a person's page; Settings has how fast they move.
 
 **A person as a file.** "Export as a file" on a person's page makes a
@@ -1040,7 +1051,8 @@ story twice from the same 14 lines, with Evil thinking once with each and
 Chaos asleep, and saves both on one page as A and B. Read both, choose, and
 the page says which was which, what Evil did in each, and what each made of
 the eight hands. About 100 requests to the narrator's AI and a handful to
-the one on trial. It works in `data/evil-trial` and changes nothing in
+the one on trial. It stops before it has cost $4.75 by the public prices, or
+what `--most` says. It works in `data/evil-trial` and changes nothing in
 Settings. `-- --stand-in` is a free dry run.
 
 ## A world that moves

@@ -318,3 +318,6 @@ export async function offMap(page: Page): Promise<void> {
   await fight.getByRole("button", { name: "Go on without a map", exact: true }).click();
   await expect(page.locator("[data-fight-map]")).toHaveCount(0);
 }
+
+/** The front page without what it opens with (src/web/opening), as in a window that has shown it already. */
+export const pastTheGate = (page: Page) => page.addInitScript(() => window.sessionStorage.setItem("cerberus.opening", "seen"));
