@@ -11,7 +11,7 @@
 // does. A line that destroys one keeps how many are left, with the time the spell still had; the last one ends it.
 
 import type { WorldDb } from "../db/worlddb.ts";
-import { classKeyOf, classStateOf } from "../../shared/rulebook-classes.ts";
+import { classStateOf, levelIn, stateIn } from "../../shared/rulebook-classes.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
 import { IMAGE_SIDES, imageStruck, imageWhy, type ImageHit } from "../../shared/rulebook-image.ts";
 import type { Given, Lift } from "../../shared/rulebook-lasting.ts";
@@ -36,8 +36,8 @@ export function unfooled(world: WorldDb, storyId: number, personId: number): str
   const sheet = sheetIn(world, storyId, personId);
   if (hasFeature(sheet.features, "true-senses")) return "has Blindsight or Truesight";
   const cls = classStateOf(sheet);
-  if (cls && classKeyOf(cls.cls) === "ranger" && cls.level >= 18) return "has Blindsight (Feral Senses)";
-  if (cls && classKeyOf(cls.cls) === "warlock" && (cls.picks?.invocations ?? []).includes("witch-sight")) return "has Truesight (Witch Sight)";
+  if (levelIn(cls, "ranger") >= 18) return "has Blindsight (Feral Senses)";
+  if ((stateIn(cls, "warlock")?.picks?.invocations ?? []).includes("witch-sight")) return "has Truesight (Witch Sight)";
   return "";
 }
 

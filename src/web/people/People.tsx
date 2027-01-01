@@ -311,6 +311,7 @@ export function People({ world, onChange, onWorld }: { world: WorldDetail; onCha
           hold={played.holds?.[sheetOf.id]}
           pickHold={played.picksHeld?.[sheetOf.id]}
           pathHold={played.pathsHeld?.[sheetOf.id]}
+          classHolds={played.classHolds?.[sheetOf.id]}
           make={making}
           onClose={() => setSheetOf(null)}
           onSaved={(next) => {

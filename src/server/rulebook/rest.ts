@@ -9,7 +9,7 @@
 
 import { applyEvent, eventLine, vitalsOf, type BookEvent } from "../../shared/rulebook-full.ts";
 import { TOOLS, abilityModifier, bookCondition, type RulebookPlay } from "../../shared/rulebook-play.ts";
-import { BETWEEN_LONG, BREAKS, REST_NAME, restHours, restedWords, type BrokenRest, easedBy, easedSays, exhaustionName, restHead, spendHitDice, type RestKind, type RestResult, type RestRoll, type RestView } from "../../shared/rulebook-rest.ts";
+import { BETWEEN_LONG, BREAKS, REST_NAME, restHours, restedWords, type BrokenRest, easedBy, easedSays, diceOrder, exhaustionName, restHead, spendHitDice, type RestKind, type RestResult, type RestRoll, type RestView } from "../../shared/rulebook-rest.ts";
 import { castingOf, heldSpells } from "../../shared/rulebook-spells.ts";
 import { MINUTE_ROUNDS } from "../../shared/rulebook-lasting.ts";
 import { heldFor } from "../../shared/rulebook-minute.ts";
@@ -20,7 +20,7 @@ import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { bookPartSpells, playViewSpells } from "./cast.ts";
 import { fightNow } from "./fight.ts";
-import { bookEvents, hitDiceSpentIn, requireFull, sceneIds, standingNow } from "./full.ts";
+import { bookEvents, hitDiceLeftIn, requireFull, sceneIds, standingNow } from "./full.ts";
 import { spellEvents } from "./hold.ts";
 import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
 import { hpRaised, restBrings, useEvents, usesNow, vitalsNow } from "./used.ts";
@@ -184,6 +184,7 @@ export function restView(world: WorldDb, storyId: number): RestView[] {
     const vitals = { ...vitalsOf(sheet), hpMax: vitalsNow(world, storyId, personId).hpMax };
     const standing = standingNow(world, storyId, personId, events);
     const hd = vitals.hitDice;
+    const pool = hd && hitDiceLeftIn(world, storyId, personId, hd);
     const tired = tiredCard(world, storyId, personId);
     const wait = waitsFor(world, storyId, personId, now);
     out.push({
@@ -194,7 +195,7 @@ export function restView(world: WorldDb, storyId: number): RestView[] {
       ...(wait > 0 ? { notLong: tooSoon(person.name, wait) } : {}),
       hp: standing.hp,
       max: vitals.hpMax,
-      hitDice: hd ? { die: hd.die, of: hd.count, left: Math.max(0, hd.count - hitDiceSpentIn(world, storyId, personId)), con: abilityModifier(sheet.scores.con) } : null,
+      hitDice: pool ? { die: pool.die, of: hd.count, left: pool.left, con: abilityModifier(sheet.scores.con), ...(pool.kinds.length > 1 ? { kinds: pool.kinds } : {}) } : null,
       ...(tired ? { exhaustion: tired.level } : {}),
       ...(tired && tireless(world, personId) ? { tireless: true as const } : {}),
     });
@@ -270,6 +271,8 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
   if (fightNow(world, storyId)) throw new UserError("A fight is on, and rolling Initiative breaks a rest. End the fight first.", 409);
 
   const asked = new Map<number, number>();
+  /** How many of each size, by those who have more than one. */
+  const sizes = new Map<number, Record<string, number>>();
   // Whose Exhaustion comes of hunger or thirst, by the player's word: the rest takes no level of it off.
   const keeps = new Set<number>();
   for (const one of Array.isArray(r.people) ? r.people : []) {
@@ -277,7 +280,9 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
     const id = count(p.personId);
     if (Number.isNaN(id) || asked.has(id)) continue;
     if (p.keeps === true) keeps.add(id);
-    const dice = p.dice === undefined || p.dice === null ? 0 : count(p.dice);
+    const each = p.sizes && typeof p.sizes === "object" ? Object.fromEntries(Object.entries(p.sizes as Record<string, unknown>).map(([die, n]) => [die, count(n)])) : undefined;
+    const dice = each ? Object.values(each).reduce((n, x) => n + (x >= 0 ? x : Number.NaN), 0) : p.dice === undefined || p.dice === null ? 0 : count(p.dice);
+    if (each) sizes.set(id, each);
     if (!(dice >= 0)) throw new UserError("The Hit Point Dice someone may spend should be a whole number, 0 or more.");
     asked.set(id, dice);
   }
@@ -337,7 +342,8 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
     const why = cannotRest(person.name, before);
     if (why) throw new UserError(why, 409);
     const hd = vitals.hitDice;
-    const left = hd ? Math.max(0, hd.count - hitDiceSpentIn(world, storyId, personId)) : 0;
+    const pool = hd && hitDiceLeftIn(world, storyId, personId, hd);
+    const left = pool?.left ?? 0;
     const con = abilityModifier(sheet.scores.con);
     const casting = castingOf(spells, personId);
     // What the rest brings back of their class's features, said on the player's screen. Reading it back from the story does the rest.
@@ -349,7 +355,11 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
       if (ask > 0 && !hd) throw new UserError(`${person.name} has no Hit Point Dice on their sheet. A class brings them: their sheet opens from their own page under People.`);
       if (ask > left) throw new UserError(`${person.name} has ${left === 0 ? "no Hit Point Dice" : left === 1 ? "1 Hit Point Die" : `${left} Hit Point Dice`} left, not ${ask}. They come back with a Long Rest.`, 409);
       // The app rolls, never the AI and never the browser.
-      const spent = hd ? spendHitDice({ hp: before.hp, max, die: hd.die, con, ask, roll: (sides) => dieOf(personId, sides) }) : { dice: [], healed: 0 };
+      const mixed = (pool?.kinds.length ?? 0) > 1;
+      const said = mixed ? sizes.get(personId) : undefined;
+      const order = mixed ? diceOrder(pool!.kinds, ask, said) : undefined;
+      if (order && order.length < ask) throw new UserError(`${person.name} has not as many Hit Point Dice of that size left: ${pool!.kinds.map((k) => `${k.left} of ${k.of} d${k.die}`).join(", ")}.`, 409);
+      const spent = hd ? spendHitDice({ hp: before.hp, max, die: hd.die, ...(order ? { sizes: order } : {}), con, ask, roll: (sides) => dieOf(personId, sides) }) : { dice: [], healed: 0 };
       if (spent.dice.length > 0) event = { type: "heal", personId, who: person.name, amount: spent.healed, max };
       // Knocked out, and no die spent: the end of the Short Rest is what brings them round.
       else if (before.state === "out") event = { type: "aid", personId, who: person.name, rested: true };
@@ -360,6 +370,7 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
       results.push({
         ...base,
         dice: spent.dice,
+        ...(order && spent.dice.length > 0 ? { sizes: order.slice(0, spent.dice.length) } : {}),
         diceLeft: left - spent.dice.length,
         ...(event ? { book: event, stood: { before, after, max } } : {}),
         // Pact Magic: "You regain all expended Pact Magic spell slots when you finish a Short or Long Rest."

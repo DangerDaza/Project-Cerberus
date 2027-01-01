@@ -20,6 +20,7 @@ import { UserError } from "../errors.ts";
 import { conditionLines, countsAt, listConditions } from "../rules/conditions.ts";
 import { useOf } from "../used.ts";
 import { fightNow, fightSoFar, outcomeOf, writeEnd, writeTalk } from "./fight.ts";
+import type { storyReader } from "./filling.ts";
 import { requireFull, standingView } from "./full.ts";
 import { buildFoughtPrompt, buildTalkPrompt, plainFought, readFought, readTalk, type FoughtAsk } from "./fightwords.ts";
 
@@ -31,16 +32,17 @@ const LATELY = 10;
 /** How someone stands without the rule book's own word for it: "badly hurt", not "Bloodied: badly hurt". */
 export const inPlainWords = (words: string): string => words.replace(/^(?:Bloodied|down): /, "");
 
-/** One request to the narrator's AI. Null when there is no AI, or it gave nothing. */
-export async function ask(app: AppDb, world: WorldDb, storyId: number, prompt: Prompt, maxTokens: number, ms: number): Promise<string | null> {
+/** One request to the narrator's AI, or to another one that is said. Null when there is no AI, or it gave nothing. */
+export async function ask(app: AppDb, world: WorldDb, storyId: number, prompt: Prompt, maxTokens: number, ms: number, by?: ReturnType<typeof storyReader>): Promise<string | null> {
   const narrator = app.getNarrator();
-  const row = narrator.connectionId === null ? undefined : app.getConnection(narrator.connectionId);
+  const row = by?.row ?? (narrator.connectionId === null ? undefined : app.getConnection(narrator.connectionId));
   if (!row) return null;
-  const model = resolveModel(row, narrator.model);
+  const model = by?.model ?? resolveModel(row, narrator.model);
+  const effort = by?.effort ?? narrator.effort;
   const used = useOf({ world, storyId, as: "fights" });
   try {
     const result = await makeConnector(row).stream(
-      { prompt, model, effort: narrator.effort === "default" ? "default" : "low", maxTokens, signal: AbortSignal.timeout(ms), options: aiOptions("narrator"), ...logAs(world, storyId, "fights") },
+      { prompt, model, effort: effort === "default" ? "default" : "low", maxTokens, signal: AbortSignal.timeout(ms), options: aiOptions(by ? "noteTaker" : "narrator"), ...logAs(world, storyId, "fights") },
       () => {},
     );
     const cost = estimateCostUsd(result.model || model, result.usage);

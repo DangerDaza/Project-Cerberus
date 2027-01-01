@@ -86,8 +86,13 @@ test("the world's page has the switch", async ({ page, request }) => {
   await expect(foes).toBeChecked();
   await foes.click();
   await expect(foes).not.toBeChecked();
-  const view = await json<{ setting: { partyActs: boolean; foesPlain?: true } }>(await request.get(`/api/worlds/${worldId}/rulebook`));
-  expect(view.setting).toMatchObject({ partyActs: false, foesPlain: true });
+  const asks = page.locator("[data-party-asks]");
+  await expect(asks).not.toBeChecked();
+  await asks.click();
+  await expect(asks).toBeChecked();
+  await page.screenshot({ path: test.info().outputPath("ticks.png"), fullPage: true });
+  const view = await json<{ setting: { partyActs: boolean; foesPlain?: true; partyAsks?: true } }>(await request.get(`/api/worlds/${worldId}/rulebook`));
+  expect(view.setting).toMatchObject({ partyActs: false, foesPlain: true, partyAsks: true });
 });
 
 test("a beast that is badly hurt runs, and the fight is over with nobody left against them (R210)", async ({ page, request }) => {
@@ -102,4 +107,14 @@ test("a beast that is badly hurt runs, and the fight is over with nobody left ag
   await expect(screen(page)).toContainText("Wolf has had enough, and runs.", { timeout: 20_000 });
   await expect(screen(page)).toContainText("Nobody against you is still standing.");
   await page.screenshot({ path: test.info().outputPath("ran.png") });
+});
+
+test("between two who are as good as each other, the AI says which, where the world is set to it (R211)", async ({ page, request }) => {
+  const worldId = await ready(page, request, "Bandit x2");
+  await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { partyAsks: true } }));
+  await offMap(page);
+  await button(page, "End turn").click();
+  // Left alone the app takes the first of the two. The stand-in always says the second.
+  await expect(screen(page)).toContainText("Sarah goes for Bandit 2.", { timeout: 20_000 });
+  await expect(screen(page)).not.toContainText("Sarah goes for Bandit 1.");
 });

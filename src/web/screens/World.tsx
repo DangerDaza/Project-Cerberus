@@ -61,7 +61,7 @@ const SECTION_WORDS: [WorldSection, string][][] = [
 ];
 
 /** The pages wanted most, which a narrow screen keeps in sight above every other. */
-const NEAR: WorldSection[] = ["stories", "people", "places"];
+const NEAR: WorldSection[] = ["stories", "people", "places", "web"];
 
 /** What a page is called: the word that leads to it. */
 const pageWord = (section: WorldSection): string => SECTION_WORDS.flat().find(([id]) => id === section)![1];

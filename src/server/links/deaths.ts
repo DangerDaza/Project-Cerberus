@@ -259,6 +259,7 @@ export function deathViews(world: WorldDb, storyId: number): DeathView[] {
       when: d.day,
       place: d.place,
       quote: d.quote,
+      storyId: d.storyId !== null && stories.has(d.storyId) ? d.storyId : null,
       storyTitle: d.storyId === null ? "" : (stories.get(d.storyId) ?? ""),
       avengers: avengersOf(world, storyId, d, bonds, facts),
     }))

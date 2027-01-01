@@ -7,7 +7,7 @@
 
 import { confusedWhy, cowedWhy } from "./rulebook-mind.ts";
 import { martialArtsEnded } from "./rulebook-armor.ts";
-import { attacksATurn, classKeyOf, classStateOf } from "./rulebook-classes.ts";
+import { classStateOf, attacksOf } from "./rulebook-classes.ts";
 import { commandLeft, commandWhy } from "./rulebook-command.ts";
 import { UNARMED, type Attack, type AttackRoll } from "./rulebook-attack.ts";
 import type { CastRoll, Held } from "./rulebook-spells.ts";
@@ -18,6 +18,7 @@ import { takingHold } from "./rulebook-proof.ts";
 import { ownAttacks, ownBolts, ownBonusStrike, ownCantrip, ownWarcast } from "./rulebook-subplay.ts";
 import { turnTakers, type FightEvent } from "./rulebook-fight.ts";
 import type { Sheet } from "./rulebook-play.ts";
+import { classLevel } from "./rulebook-multi.ts";
 
 /**
  * One thing a line cost whoever did it.
@@ -487,7 +488,7 @@ export const reaimed = (left: TurnLeft, kind: Turned["kind"], name: string, at: 
 
 /** How many attacks one Attack action holds for them with this attack: their class's, or a Warlock's Thirsting Blade. */
 export function attacksWith(sheet: Sheet, attack: Pick<Attack, "name">): number {
-  const own = Math.max(attacksATurn(sheet.character?.cls, sheet.character?.level ?? 0), ownAttacks(classStateOf(sheet)));
+  const own = Math.max(attacksOf(sheet.character), ownAttacks(classStateOf(sheet)));
   const has = picksOf(sheet);
   // Only the pact weapon has them: the one chosen in the steps, or any Melee weapon for a sheet that names none.
   if (attack.name === UNARMED || !has.includes("thirsting-blade") || !pactWeaponIs(sheet, attack)) return own;
@@ -505,7 +506,7 @@ export function attackCost(left: TurnLeft, mine: boolean, sheet: Sheet, attack: 
   // spells/spell-descriptions/sanctuary: "either choose a new target or lose the attack or spell". The attack a ward
   // turned is the same attack at somebody else, and was paid for when it was turned.
   if (reaimed(left, "attack", attack.name, targetId === undefined ? [] : [targetId])) return { costs: [] };
-  const cls = classKeyOf(sheet.character?.cls);
+  const monk = classLevel(sheet.character, "monk") > 0;
   const bare = attack.name === UNARMED;
   const light = weaponOf(attack)?.light === true;
   const own = ownBonusStrike(classStateOf(sheet), attack.name);
@@ -533,8 +534,8 @@ export function attackCost(left: TurnLeft, mine: boolean, sheet: Sheet, attack: 
   // classes/monk/monk-class-features/level-1-martial-arts: "You can make an Unarmed Strike as a Bonus Action", one of
   // the benefits they have "while you are unarmed or wielding only Monk weapons and you aren't wearing armor or
   // wielding a Shield" (src/shared/rulebook-armor.ts).
-  const ended = bare && cls === "monk" && left.bonus ? martialArtsEnded(sheet) : "";
-  if (bare && cls === "monk" && left.bonus && !ended) return { costs: ["bonus"] };
+  const ended = bare && monk && left.bonus ? martialArtsEnded(sheet) : "";
+  if (bare && monk && left.bonus && !ended) return { costs: ["bonus"] };
   if (left.last && !left.horde && !spent(left, sheet, attack) && left.last.name === attack.name && left.last.targetId !== targetId && picksOf(sheet).includes("horde-breaker")) return { costs: ["horde"] };
   if (left.haste) return { costs: ["haste"] };
   // equipment/weapons/mastery-properties/cleave: "against a second creature within 5 feet of the first".
