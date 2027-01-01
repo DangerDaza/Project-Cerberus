@@ -11,6 +11,8 @@
 //   stand-in-fails      cannot be reached
 //   stand-in-tools      calls for a roll with the tool it was handed, not with a line
 //   stand-in-runs-on    writes on past its own request for a roll
+//   stand-in-echoes     opens by asking the player's own words back
+//   stand-in-rambles    writes on and on, far past any length
 //
 // It can also stand in for the note-taker. It has no understanding, so it
 // follows a script anyone can predict: every sentence the player wrote becomes
@@ -78,6 +80,8 @@ export const STANDIN_MODELS = [
   "stand-in-fails",
   "stand-in-tools",
   "stand-in-runs-on",
+  "stand-in-echoes",
+  "stand-in-rambles",
   "stand-in-bad-notes",
   "stand-in-unreadable-notes",
   "stand-in-one-bad-note",
@@ -982,6 +986,12 @@ export class StandinConnector implements Connector {
         full = full.replace(whole, "").trimEnd();
       }
       if (line && req.model === "stand-in-runs-on") full += "\n\nAnd it goes perfectly, with nobody the wiser.";
+      if (req.model === "stand-in-echoes") {
+        const { speaker } = findSpeaker(req);
+        const said = /([^.!?"\n]+)[.!?"]*\s*$/.exec(req.prompt.messages.flatMap((m) => m.parts).filter((p) => p.label === "Player").at(-1)?.text ?? "")?.[1]?.trim();
+        if (said) full = `[${speaker || "Someone"}] "${said}? I had not thought of that."\n\n${full}`;
+      }
+      if (req.model === "stand-in-rambles") full += `\n\n${"The rain goes on, and so does this sentence. ".repeat(400)}`;
       if (req.model === "stand-in-cut-off") full = full.slice(0, Math.floor(full.length / 2));
 
       const words = full.split(/(?<=\s)/);

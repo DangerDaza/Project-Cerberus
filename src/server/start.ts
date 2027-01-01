@@ -5,6 +5,9 @@
 // it in a hidden process of its own (service.ts). It never ends the process;
 // it hands back a `stop` instead, so the caller decides when.
 
+import { keepRequests } from "./ai/connect.ts";
+import { PromptLog } from "./promptlog.ts";
+import { getLogging } from "./promptlogroutes.ts";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
@@ -148,6 +151,10 @@ export async function startCerberus(options: StartOptions = {}): Promise<Running
   // Cerberus's own voice keeps its files beside the model for search by meaning. Nothing is fetched until someone asks.
   const builtinVoice = new BuiltinVoice({ modelsDir: join(dataDir, "models"), ...(await engineFrom(env.CERBERUS_VOICE_ENGINE)) });
 
+  // Every request to an AI, kept with its answer. See promptlog.ts.
+  const promptLog = new PromptLog(join(dataDir, "prompt-log"), () => getLogging(app));
+  keepRequests((log, req, connection, came) => promptLog.add(log, req, connection, came));
+
   // Someone new is met by the first launch, which makes their first world.
   // Someone who already has worlds never sees it. See welcome.ts.
   const welcome = new Welcome(app, worlds, options.welcome ?? env.CERBERUS_WELCOME !== "off");
@@ -190,13 +197,14 @@ export async function startCerberus(options: StartOptions = {}): Promise<Running
     instance,
     welcome,
     builtinVoice,
+    promptLog,
     backups,
     update: updater,
     restart,
   });
 
   // The same app again, as other devices get it: nothing without signing in.
-  const outside = createApp({ app, worlds, play, version: version(projectRoot), webDir, remote, services, shell, instance, door: "outside", welcome, builtinVoice, backups, update: updater, restart });
+  const outside = createApp({ app, worlds, play, version: version(projectRoot), webDir, remote, services, shell, instance, door: "outside", welcome, builtinVoice, promptLog, backups, update: updater, restart });
   // Cloudflare's tunnel program. Said where it is (CERBERUS_CLOUDFLARED), it
   // is looked for there and nowhere else. Otherwise: beside Cerberus, then the
   // copy Cerberus fetched itself, then wherever the PC keeps its programs.
@@ -304,6 +312,8 @@ export async function startCerberus(options: StartOptions = {}): Promise<Running
       // Screens that are still listening would keep the port open for ever.
       server.closeAllConnections();
       await made.stop();
+      await promptLog.settled();
+      keepRequests(null);
       closeFiles();
       clearRunning(dataDir, instance);
     })();

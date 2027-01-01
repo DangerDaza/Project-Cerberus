@@ -127,7 +127,7 @@ describe("conditions in a world", () => {
     give("Walter Brask", "Jealous");
     expect(() => give("Walter Brask", "Jealous")).toThrow(/does not stack/);
     give("Walter Brask", "Guilty");
-    expect(() => give("Walter Brask", "Hurt")).toThrow(/already under 2 conditions/);
+    expect(() => give("Walter Brask", "Hurt")).toThrow(/already has 2 tags/);
     give("Walter Brask", "Proud");
     give("Walter Brask", "Secretive");
     expect(() => give("Walter Brask", "Liar")).toThrow(/already has 2 always-on/);
