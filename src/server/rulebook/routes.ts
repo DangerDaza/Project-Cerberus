@@ -72,6 +72,7 @@ import { attackWith } from "./attack.ts";
 import { castSpell } from "./cast.ts";
 import { skipFightCall } from "./callfight.ts";
 import { grab } from "./grapple.ts";
+import { playAsking } from "./closecall.ts";
 import { fightDo } from "./fight.ts";
 import { walkTo } from "./board.ts";
 import { finishFight, talkInFight } from "./fightask.ts";
@@ -178,7 +179,7 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
   hono.put("/api/worlds/:world/rulebook", async (c) => {
     const w = world(c);
     const b = await body(c);
-    setSetting(w, { mode: b.mode, narratorAsks: b.narratorAsks, ownMayDie: b.ownMayDie, partyActs: b.partyActs, shotsFree: b.shotsFree, foesPlain: b.foesPlain });
+    setSetting(w, { mode: b.mode, narratorAsks: b.narratorAsks, ownMayDie: b.ownMayDie, partyActs: b.partyActs, shotsFree: b.shotsFree, foesPlain: b.foesPlain, partyAsks: b.partyAsks });
     return c.json(worldView(w));
   });
 
@@ -390,7 +391,9 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
   hono.post(`${base}/book/fight`, async (c) => {
     const w = world(c);
     const s = story(c, w);
-    fightDo(w, s, await body(c), { writing: play.isWriting(w, s) });
+    const b = await body(c);
+    if (b.do === "play" && app) await playAsking(app, w, s, b, { writing: play.isWriting(w, s) });
+    else fightDo(w, s, b, { writing: play.isWriting(w, s) });
     play.nudge(w, s);
     return c.json(play.getState(w, s));
   });

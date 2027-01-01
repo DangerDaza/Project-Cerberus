@@ -13701,3 +13701,44 @@ Not covered: an enemy who yields, hides, or comes back with friends.
 Code: `src/shared/rulebook-nature.ts`, `src/server/rulebook/think.ts`, `playTurn`
 in `src/server/rulebook/fight.ts`. Tests: `tests/unit/rulebook-foes-think.test.ts`,
 `tests/e2e/52-party-acts.spec.ts`.
+
+## R211. An AI settles a companion's close call, where a world is set to it
+
+The third step of Dazia's plan of 29 December. R179 has a companion do what is
+worth most. Where two things are worth nearly the same, which of them is done
+was the order of a list, and not the person. Full worlds only, and **off unless
+switched on**, on a world's *Rule book* page (`partyAsks`): it is one request
+more on each such turn.
+
+- **The app still weighs everything.** One thing that is plainly best is done,
+  and no AI hears of it.
+- **A close call** is two to four things that take the turn's action, each worth
+  at least three quarters of the best. The AI is given who the person is, how
+  everybody stands, the newest lines of the fight and the list in words, and
+  answers with the number of one.
+- **It can pick nothing else.** It never rolls, moves anybody or makes up a move.
+  So a protector steps in sooner and a careful one hangs back sooner, and
+  neither does something foolish.
+- **Nothing waits on it for long.** Without an answer in twelve seconds, or with
+  one that can't be read, the app's own best is done. Where the fight went on
+  meanwhile, nothing is done at all.
+- **It is told only what the player has been shown**: no secrets, nothing
+  sealed, no Hit Points.
+- Once a turn at most, for a companion only. Enemies never ask.
+
+It is the note-taker's AI, or the narrator's where there is none of its own, set
+to think little. What it used is counted with the fights under *Time and cost*.
+The rules it is given can be changed under *Prompts*.
+
+To find out whether a turn is a close call the app plays it up to that point and
+takes all of it back (`closeCall` in `src/server/rulebook/closecall.ts`).
+
+**Picks.**
+
+- Three quarters of the best is close, and four is the most on the list (1405).
+- Only what the turn's action goes on is asked about (1406).
+- Twelve seconds is as long as a fight waits (1407).
+
+Not tried with a real AI yet.
+
+Tests: `tests/unit/rulebook-closecall.test.ts`, `tests/e2e/52-party-acts.spec.ts`.
