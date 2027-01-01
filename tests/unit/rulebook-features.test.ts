@@ -154,7 +154,7 @@ describe("what the book says of each feature", () => {
     expect(having("Evasion").map((c) => c.name)).toEqual(["Assassin"]);
     const assassin = creatures.find((c) => c.name === "Assassin")!;
     expect(JSON.stringify(book.entry(assassin.id)!.statBlock).replace(/\u2019/g, "'")).toContain("takes no damage if it succeeds on the save and only half damage if it fails");
-    expect(sheetFromStatBlock(assassin, book.entry(assassin.id)!.statBlock!).sheet.features).toEqual(["evasion"]);
+    expect(sheetFromStatBlock(assassin, book.entry(assassin.id)!.statBlock!).sheet.features).toEqual(["evasion", "quick-dash", "quick-slip", "quick-hide"]);
     // Every other stat block gets none, and no empty list.
     const plain = creatures.find((c) => c.name === "Commoner")!;
     expect(sheetFromStatBlock(plain, book.entry(plain.id)!.statBlock!).sheet.features).toBeUndefined();

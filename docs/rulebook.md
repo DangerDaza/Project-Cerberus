@@ -14288,8 +14288,8 @@ player. Now it reads these as well, and plays them: 119 of the 134 the book has.
 
 Not done: what swallows somebody or takes them inside itself (a Gelatinous Cube, a Kraken, a Water
 Elemental), a Harpy’s song, a Ghost’s possession, a Bulette’s leap and a wound that goes on
-bleeding; a spell or a shot aimed at a web; Bonus Actions and Reactions that
-are no attack. A fight does not stop for a Reaction to a breath as it does for one to a blow: it is
+bleeding; a spell or a shot aimed at a web; and Reactions that are no attack.
+Bonus Actions are in R227. A fight does not stop for a Reaction to a breath as it does for one to a blow: it is
 there to be pressed until their own turn begins.
 
 Code: `src/shared/rulebook-acts.ts` (reading), `src/server/rulebook/acts.ts` (doing),
@@ -14345,3 +14345,52 @@ Given ids `eaten` and `stung` in `src/shared/rulebook-lasting.ts`, `AttackRoll.s
 `src/server/rulebook/goods.ts`, `hasAnother` in `src/server/rulebook/shape.ts`. Tests:
 `tests/unit/rulebook-eaten.test.ts`, `tests/e2e/13-rulebook-eaten.spec.ts`. With the stand-in only: no
 real AI has told a fight with one of these.
+
+## R227. What a monster does as a Bonus Action
+
+Beside its Actions a stat block can have Bonus Actions, and a goblin without its own is half a goblin.
+The app read none of them. Now it plays the ones that are a quick move, and the ones that ask for a
+saving throw.
+
+- **Quick moves.** “The goblin takes the Disengage or Hide action.” “The assassin takes the Dash,
+  Disengage, or Hide action.” The sheet has these as features, one for each of the three, as a Rogue’s
+  Cunning Action gives all three and a Monk’s first two from level 2. Whoever has one and has their
+  Bonus Action left pays with that, and keeps the action for a blow: for running on the map, for
+  walking away past somebody’s reach, and for *Hide*. Without it each takes the action, as before.
+- **What asks for a saving throw.** These are read as the Actions of R225 are, and ten of them are
+  played: a Basilisk’s and a Medusa’s Petrifying Gaze, a Cloaker’s Moan, a Gorgon’s, an Elephant’s and
+  a Mammoth’s Trample, a Bugbear Stalker’s Quick Grapple, an Incubus’s Nightmare, a Pirate Captain’s
+  Captain’s Charm and a Will-o’-Wisp’s Consume Life. Each is a button under *Features* that says it
+  takes a Bonus Action. None is ever part of a Multiattack, whatever the Multiattack says it may put
+  in an attack’s place (pick 1469).
+- **On the ground, or nearly gone.** A Trample is for “one creature within 5 feet that has the Prone
+  condition”, and Consume Life for “one living creature the wisp can see within 5 feet that has 0 Hit
+  Points”. So neither is offered for anybody else, and a wisp leaves alone what has no life to take:
+  Constructs and Undead (pick 1470). Whoever fails is dead, and the wisp has its Hit Points.
+- **A mirror.** “If the basilisk sees its reflection in the Cone, the basilisk must make this save.”
+  Nobody can say from a map where a mirror is held, so that stays with the story, and the button says
+  so.
+- **Shaken awake.** An Incubus’s Nightmare leaves somebody asleep until they take damage “or a
+  creature within 5 feet of it takes an action to wake it”. *Shake them awake* does it, as for the *Sleep*
+  spell, and it does now for the sleep of R225 as well.
+- **Enemies use them by themselves.** One that thinks (R210) runs for its Bonus Action where that
+  brings somebody within reach of its blows. It takes hold before it strikes, and a Bugbear Stalker
+  then swings its Morningstar, which has Advantage on whoever it holds: what an attack’s own words ask
+  (R218) is weighed with the attack. Once its blows are done a goblin is away from whoever it struck,
+  hurt or not (pick 1471), or behind something near where it can hide, if that is worth more to it
+  (pick 1472). A wisp bends over anybody who has fallen within its reach (pick 1473). In a world where
+  enemies fight plainly they strike and do no more.
+
+Not done: a Shadow’s, which hides only “While in Dim Light or Darkness”, and a Clay Golem’s Hasten,
+which is two at once and has to be recharged; what swallows somebody; a Nalfeshnee’s Horror Nimbus and
+a Centaur Trooper’s Trampling Charge; leaps, teleports and changes of shape; the spells some cast as a
+Bonus Action; and what follows a blow, such as a gnoll’s Rampage. What a spirit called by a spell does
+by its caster’s own numbers is left out too.
+
+Code: `src/shared/rulebook-quick.ts`, `quick-dash`, `quick-slip` and `quick-hide` in
+`src/shared/rulebook-features.ts`, `hurryCosts` and `actCost` in `src/shared/rulebook-turn.ts`,
+`hideCost` in `src/shared/rulebook-hide.ts`, `bonus`, `down` and `feeds` in
+`src/shared/rulebook-acts.ts`, `shakes` in `src/shared/rulebook-lasting.ts`, the choosing in
+`src/server/rulebook/think.ts`. Tests: `tests/unit/rulebook-bonus.test.ts`,
+`tests/e2e/13-rulebook-bonus.spec.ts`. With the stand-in only: no real AI has told a fight with one of
+these.

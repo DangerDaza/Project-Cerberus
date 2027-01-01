@@ -20,7 +20,7 @@ import { classStateOf, rageDamage, levelIn } from "../../shared/rulebook-classes
 import { hasFeature } from "../../shared/rulebook-features.ts";
 import type { FightState, Fighter } from "../../shared/rulebook-fight.ts";
 import { pickTarget } from "../../shared/rulebook-fight.ts";
-import { canAct } from "../../shared/rulebook-full.ts";
+import { bloodied, canAct } from "../../shared/rulebook-full.ts";
 import { thingKey } from "../../shared/rulebook-goods.ts";
 import { handsWhy, heldBy } from "../../shared/rulebook-grapple.ts";
 import { isMark } from "../../shared/rulebook-held.ts";
@@ -34,6 +34,7 @@ import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
 import { castingOf, effectDice, pickSlot, type CastRequest, type CastingView, type SpellView } from "../../shared/rulebook-spells.ts";
 import { actCost, attackCost, attacksWith, limitMissing, missing, spellCost, againCost, type Cost } from "../../shared/rulebook-turn.ts";
 import { outOfReach, unboundOf } from "../../shared/rulebook-wards.ts";
+import { readRider, riderHolds, type RiderScene } from "../../shared/rulebook-rider.ts";
 import { cutsBest, cutsFor, webOn } from "../../shared/rulebook-web.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -202,8 +203,16 @@ function deedsOf(m: Mind): Deed[] {
     const lean = leanAt(by, at);
     const shot = a.reach === "ranged";
     const grips = heldBy(lasting, by);
-    const plan = planAttack(a, conditions(by), conditions(at), vitals.get(at)!.ac, { ...LEAN, how: shot ? "ranged" : "melee", advantage: lean.better.length > 0, disadvantage: lean.worse.length > 0, close: !shot, crowded: shot && pressed(by), onGrappler: grips.length > 0 && grips.every((g) => g.by === at) }, { features: sheets.get(by)!.features, targetFeatures: sheets.get(at)!.features });
-    return { chance: plan.cannot ? 0 : d20Chance(plan.bonus - plan.penalty, plan.ac, plan.mode), deals: takenOf(a.damage, at) };
+    // What the attack's own words ask about whoever it is for, as the roll will find it (attack.ts): "with Advantage if
+    // the target is Grappled by the bugbear". A run at somebody is not looked for.
+    const asks = readRider(a.rider).flatMap((p) => p.does ?? []);
+    const scene: RiderScene = asks.length === 0 ? {} : { worn: bloodied(stands.get(by)!, vitals.get(by)!.hpMax), bloodied: bloodied(stands.get(at)!, vitals.get(at)!.hpMax), hurt: stands.get(at)!.hp < vitals.get(at)!.hpMax, held: heldBy(lasting, at).some((g) => g.by === by), opening: state.round === 1 };
+    const better = asks.some((d) => d.does === "better" && riderHolds(d.if, scene));
+    const plan = planAttack(a, conditions(by), conditions(at), vitals.get(at)!.ac, { ...LEAN, how: shot ? "ranged" : "melee", advantage: better || lean.better.length > 0, disadvantage: lean.worse.length > 0, close: !shot, crowded: shot && pressed(by), onGrappler: grips.length > 0 && grips.every((g) => g.by === at) }, { features: sheets.get(by)!.features, targetFeatures: sheets.get(at)!.features });
+    scene.advantage = plan.mode === "advantage";
+    const own = asks.flatMap((d) => (d.does === "instead" && riderHolds(d.if, scene) ? [d.dice] : [])).at(-1);
+    const more = asks.flatMap((d) => (d.does === "more" && riderHolds(d.if, scene) ? [d.dice] : []));
+    return { chance: plan.cannot ? 0 : d20Chance(plan.bonus - plan.penalty, plan.ac, plan.mode), deals: takenOf([...(own ? [own, ...a.damage.slice(1)] : a.damage), ...more], at) };
   });
   /** What damage comes to on somebody, with what their sheet halves, doubles or keeps off. */
   const takenOf = (parts: readonly DamagePart[], at: number): number => {
@@ -675,12 +684,14 @@ function deedsOf(m: Mind): Deed[] {
       const sleeps = falls && act.fells?.leaves;
       if (sleeps) return fails * bindWorth(fresh([sleeps.what], at), w, sideDeals);
       const blows: Blow[] = falls ? [{ chance: fails, deals: w.hp }] : deals > 0 ? [{ chance: act.half ? 1 : fails, deals: act.half ? deals * (fails + (1 - fails) / 2) : deals }] : [];
-      const gnaws = [act.grip?.starts, act.grip?.saps].reduce((n, p) => n + (p ? takenOf([p], at) : 0), 0);
+      // A bare grip keeps them where they are, and lays them open to whoever's own blows are for somebody it holds.
+      const holdsOnly = act.grip && act.damage.length === 0 && !keys(at).includes("grappled") ? 1 + 0.2 * w.output : 0;
+      const gnaws = holdsOnly + [act.grip?.starts, act.grip?.saps].reduce((n, p) => n + (p ? takenOf([p], at) : 0), 0);
       // A web costs whoever is in it a blow to be rid of, besides what it does to them: it counts for all it is worth.
       return harmWorth(w, blows) + fails * (bindWorth(fresh(bound, at), w, sideDeals) * (isFoe(at) && !act.web ? 0.6 : 1) + gnaws + (act.rusts ? RUST_WORTH : 0));
     };
     const held = enemies.filter((f) => heldBy(lasting, f.personId).some((g) => g.by === id));
-    const fallen = act.who.is === "one" && act.who.down ? enemies.filter((f) => here.includes(f.personId) && stands.get(f.personId)!.hp <= 0 && stands.get(f.personId)!.state !== "dead") : [];
+    const fallen = act.who.is === "one" && act.who.down ? state.fighters.filter((f) => f.side !== me.side && here.includes(f.personId) && stands.get(f.personId)!.hp <= 0 && stands.get(f.personId)!.state !== "dead") : [];
     for (const at of act.who.is === "held" ? held.slice(0, 1) : act.who.is === "one" && act.who.down ? fallen : targets) {
       const way = act.who.is === "held" ? undefined : spotFor(world, storyId, id, at.personId, actWants(act));
       if (way === null) continue;
@@ -690,7 +701,7 @@ function deedsOf(m: Mind): Deed[] {
       const named = act.who.is === "held" ? [] : [at.personId, ...more.map((f) => f.personId)];
       const got = actReaches(world, storyId, { id, name: me.name }, act, named, way?.to);
       if ("problem" in got) continue;
-      const struck = got.ids.filter((x) => isFoe(x) && (up(x) || fallen.some((f) => f.personId === x)));
+      const struck = got.ids.filter((x) => (isFoe(x) && up(x)) || fallen.some((f) => f.personId === x));
       const friendly = [...got.ids.filter(isMine), ...(wide > 10 && !(act.who.is === "area" && act.who.foes) ? beside(at.personId) : [])];
       const own = struck.reduce((sum, x) => sum + worthAt(x), 0) - friendly.reduce((sum, x) => sum + 2 * worthAt(x), 0);
       if (own <= 0) continue;
@@ -698,6 +709,8 @@ function deedsOf(m: Mind): Deed[] {
       add({
         key: `act/${act.name}/${at.personId}`,
         worth: own + after - (act.limit?.is === "day" ? USE_WORTH : 0) + nearer(at.personId),
+        // What is printed as a Bonus Action comes before the blows, which are the better for it.
+        ...(act.bonus ? { first: true as const } : {}),
         takes: act.bonus ? "bonus" : left.attacks > 0 && within ? "free" : "action",
         says: fallen.length > 0 ? `${me.name} bends over ${at.name}, who lies there.` : struck.length > 1 ? `${me.name} sees a chance to catch more than one of them.` : goesFor(at),
         run: () => {
@@ -789,7 +802,11 @@ function deedsOf(m: Mind): Deed[] {
       if (levelIn(classStateOf(sheet), "rogue") >= 2) useFeature(world, storyId, { personId: id, action: "cunning-action", choice: "Hide" }, { writing: false });
       else grab(world, storyId, { personId: id, targetId: id, does: "hide" }, { writing: false });
     };
-    const gain = (at: Stand | undefined): number => chanceOf(plan, HIDE_DC) * (0.35 * dealt(at ? incomingOf(id, at) : incomingOf(id)) + 0.3 * Math.max(0, ...could.map((f) => dealt(turnOf(id, f.personId, () => true).slice(0, 1).map((a) => blowOf(id, f.personId, a))))));
+    /** What there is in being hidden at a place, and in being there at all. */
+    const gain = (at: Stand | undefined): number => {
+      const [now, then] = [dealt(incomingOf(id)), dealt(incomingOf(id, at))];
+      return now - then + chanceOf(plan, HIDE_DC) * (0.35 * then + 0.3 * Math.max(0, ...could.map((f) => dealt(turnOf(id, f.personId, () => true).slice(0, 1).map((a) => blowOf(id, f.personId, a))))));
+    };
     const says = `${me.name} looks to drop out of sight.`;
     if (hideSpot(world, storyId, id)) add({ key: "hide", worth: gain(placeOf(id)), takes: "bonus", says, run: hide });
     else if (board && feet && !feet.cannot && feet.feet > 0) {

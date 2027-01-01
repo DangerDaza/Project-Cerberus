@@ -185,7 +185,7 @@ export function actViews(world: WorldDb, storyId: number, person: Person): Actio
       feature: act.name,
       says: act.text,
       takes: act.bonus ? "bonus" : "action",
-      costs: "",
+      costs: act.bonus ? "a Bonus Action" : "",
       asks: all ? [] : act.who.is === "one" ? [{ kind: "target", label: "Who it is for", self: false, others: true, only: near }, ...(things.length > 1 ? [{ kind: "choice" as const, label: "What of theirs", options: things.map((t) => ({ id: t, name: t })) }] : [])] : [{ kind: "targets", label: mapped ? "Whom it has to catch. Everybody else in the area is caught with them." : "Whom it catches", only: near }],
       why,
       ...(reach && near.length < fits.length ? { beyond: fits.filter((id) => !near.includes(id)).map(nameOf) } : {}),
