@@ -5081,6 +5081,16 @@ heading "Settings" is out of sight, because it stayed behind with the list,
 the keyboard is taken to the first heading that is in sight; the window
 keeps the name "Settings".
 
+**Cf13. Two of them are on for everyone.** 2027-01-01.
+"Skip to the page" and the line that tells a screen reader when a reply
+starts and ends no longer wait for a choice, which ends that part of Cf2.
+Neither can be seen: the first is out of sight until Tab reaches it, the
+second always. Someone who needs them should not have to find Settings
+without them first. The heading taken to, the window's name and Tab left
+alone in a story stay under "Find my way", because they change how the page
+behaves for everyone else. "Nothing" is gone from the choices of what is
+said; a device that had kept it is read as the first of the two left.
+
 ## Lorebooks
 
 **L1. A lorebook is what was written before; memory is what happened since.** 2026-12-25.
