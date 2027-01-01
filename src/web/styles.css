@@ -9264,3 +9264,77 @@ dialog.modal > .modal-box:has(> .modal-body > .workshop) {
 :root[data-dress="block"][data-letters="roomy"] .map-look button {
   letter-spacing: inherit;
 }
+
+/* How someone gets on with the others (people/Between.tsx). Three lines of one ink, each on its own scale from 1 to 10. */
+[data-between] > * + * {
+  margin-top: var(--words);
+}
+[data-between] > .between-side + .between-side,
+[data-between] > .between-side {
+  margin-top: 0;
+}
+.between-side {
+  border-top: var(--rule) solid var(--hair);
+  padding: var(--para) 0;
+}
+.between-side > summary {
+  cursor: pointer;
+}
+.between-side > * + * {
+  margin-top: var(--para);
+}
+.between-lines {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--words);
+}
+.between-line {
+  margin: 0;
+}
+.between-line svg {
+  display: block;
+  width: 100%;
+  touch-action: pan-y;
+}
+.between-edge {
+  stroke: var(--hair);
+  stroke-width: 1;
+}
+.between-at {
+  stroke: var(--edge);
+  stroke-width: 1;
+}
+.between-path {
+  fill: none;
+  stroke: var(--k1);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.between-dot {
+  fill: var(--now);
+  stroke: var(--ground);
+  stroke-width: 2;
+}
+.between-steps {
+  overflow-x: auto;
+}
+.between-steps table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--small);
+}
+.between-steps th,
+.between-steps td {
+  text-align: left;
+  vertical-align: top;
+  padding: 4px 10px 4px 0;
+  border-bottom: var(--rule) solid var(--hair);
+}
+.between-set {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--para);
+}
+.between-grudge {
+  justify-content: space-between;
+}

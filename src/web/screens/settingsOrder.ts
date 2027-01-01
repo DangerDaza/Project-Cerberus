@@ -48,6 +48,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       ["notes", "The note-taker"],
       ["tracker", "The tracker"],
       ["links", "Links"],
+      ["between", "How people get on"],
       ["newcomers", "Made-up people"],
       ["seeds", "Material to start from"],
       ["meaning", "Search by meaning"],

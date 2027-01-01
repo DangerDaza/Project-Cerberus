@@ -33,6 +33,7 @@ test("Settings has a column that lists its parts in five groups, and every word 
     "The note-taker",
     "The tracker",
     "Links",
+    "How people get on",
     "Made-up people",
     "Material to start from",
     "Search by meaning",

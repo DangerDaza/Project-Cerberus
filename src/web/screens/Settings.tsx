@@ -38,6 +38,7 @@ import { VoicesSection } from "./Voices.tsx";
 import { groupsFor, partIn } from "./settingsOrder.ts";
 import { FoundInSettings, showSetting } from "./SettingsSearch.tsx";
 import type { Setting } from "./settingsSearch.ts";
+import { STEP_LIMITS } from "../../shared/between.ts";
 import { LengthField } from "./LengthField.tsx";
 import { PromptLogSection } from "./PromptLog.tsx";
 import { takeToPart } from "../comfort.ts";
@@ -326,6 +327,23 @@ export function Settings() {
                 />
                 <span>Keep the links of a world</span>
               </label>
+            </section>
+          </Part>
+
+          <Part id="between">
+            <section className="section" id="settings-between" data-settings="between">
+              <h3>How people get on</h3>
+              <p className="muted">
+                Everyone the narrator plays has three numbers for each person they know: familiarity, trust and liking. When a scene ends, the note-taker's AI says how it went for each of them,
+                without being told why it is asked, and the app moves the numbers. That is one more small request for each scene. The narrator is told only how each person acts because of it. You see
+                the numbers on a person's page, under Relationships.
+              </p>
+              <label className="check">
+                <input type="checkbox" checked={app.between.on} onChange={(e) => void api.setBetween({ on: e.target.checked }).then(() => refreshApp(), (err: unknown) => setError(messageOf(err)))} />
+                <span>Keep how people get on</span>
+              </label>
+              <StepSlider step={app.between.step} on={app.between.on} onSet={(step) => void api.setBetween({ step }).then(() => refreshApp(), (err: unknown) => setError(messageOf(err)))} />
+              <p className="fine">A tag can change this for one person. At 1 point, a stranger is familiar after three scenes and close after seven.</p>
             </section>
           </Part>
 
@@ -1194,5 +1212,21 @@ function NoteTakerJobForm() {
       {error && <Notice>{error}</Notice>}
       <p className="fine">Changes are saved as you make them and apply from the next reply.</p>
     </div>
+  );
+}
+
+/** How far one scene moves a number. Saved when it is let go of. */
+function StepSlider({ step, on, onSet }: { step: number; on: boolean; onSet: (step: number) => void }) {
+  const [draft, setDraft] = useState(step);
+  const done = (): void => {
+    if (draft !== step) onSet(draft);
+  };
+  return (
+    <label className="head-slider">
+      <span>
+        A scene moves a number by at most <strong>{draft}</strong> {draft === 1 ? "point" : "points"}
+      </span>
+      <input type="range" min={STEP_LIMITS.least} max={STEP_LIMITS.most} step={STEP_LIMITS.by} value={draft} disabled={!on} onChange={(e) => setDraft(Number(e.target.value))} onPointerUp={done} onKeyUp={done} onBlur={done} />
+    </label>
   );
 }

@@ -17,15 +17,17 @@ import { PersonVoiceField } from "../voice/VoicePicker.tsx";
 import { useVoices } from "../voice/store.ts";
 import { href } from "../App.tsx";
 import { ColourPick, personColour, usePeopleColour } from "./ColourPick.tsx";
+import { Between } from "./Between.tsx";
 import { PersonBooks } from "./PersonBooks.tsx";
 
-type Tab = "identity" | "appearance" | "dialogue" | "description" | "secrets" | "attributes" | "voice";
+type Tab = "identity" | "appearance" | "dialogue" | "description" | "between" | "secrets" | "attributes" | "voice";
 
 const TABS: [Tab, string][] = [
   ["identity", "Identity"],
   ["appearance", "Appearance"],
   ["dialogue", "Dialogue"],
   ["description", "Description"],
+  ["between", "Relationships"],
   ["secrets", "Secrets"],
   ["attributes", "Attributes"],
   ["voice", "Voice"],
@@ -164,7 +166,7 @@ export function PersonForm({
   const noVoices = voices !== null && voices.services.length === 0;
   // Which tab is open. Every tab stays on the page, so nothing typed on one is lost by looking at another.
   const [tab, setTab] = useState<Tab>(startAt);
-  const tabs = TABS.filter(([id]) => (id !== "secrets" || (existing && existing.role === "cast")) && (id !== "attributes" || attributes !== undefined));
+  const tabs = TABS.filter(([id]) => ((id !== "secrets" && id !== "between") || (existing && existing.role === "cast")) && (id !== "attributes" || attributes !== undefined));
   const ids = useId();
   const tabRow = useRef<HTMLDivElement>(null);
   const panel = (id: Tab, ...children: ReactNode[]): ReactNode => (
@@ -361,6 +363,7 @@ export function PersonForm({
                 </div>
               </div>,
             )}
+          {existing && existing.role === "cast" && panel("between", <Between worldId={worldId} personId={existing.id} name={existing.name} />)}
           {attributes !== undefined && panel("attributes", attributes)}
           {panel(
             "voice",
