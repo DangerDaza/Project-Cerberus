@@ -68,6 +68,7 @@ import { getWord, recordWordGiven, setSeen, wordFor, wordView, type WordFor } fr
 import type { WordView } from "../shared/wordof.ts";
 import { getDays, hourFor, hourView, recordHourGiven, type HourFor } from "./rules/days.ts";
 import type { HourView } from "../shared/days.ts";
+import { betweenLines, getBetween, STEP } from "./rules/between.ts";
 import { bringLines, getLinks, linkBlock, linkLines, workOutOnce } from "./links/web.ts";
 import { getNewcomers, keepNewcomers } from "./newcomers/keeping.ts";
 import { dealFor, fillStocks, getFresh, settle, trimmedHistory } from "./fresh/freshening.ts";
@@ -746,7 +747,7 @@ export class Play {
     // What the people here could have heard of the player's character, when that is switched on.
     const word = getWord(this.app) ? wordFor(world, storyId, replyTurnId, { facts: allFacts, recentText }) : null;
     // How those who are here hang together, and what they lived through in other stories.
-    const links = getLinks(this.app) ? linkBlock(linkLines(world, storyId, presentIds)) : "";
+    const links = getLinks(this.app) ? linkBlock(linkLines(world, storyId, presentIds, getBetween(this.app).on ? { trustIn: STEP } : {})) : "";
     const brings = bringLines(world, storyId, presentIds, allFacts, new Set(recalled.map((r) => r.fact.id)));
     // Where the people of this world would usually be at this hour, when that is switched on.
     const hour = getDays(this.app) ? hourFor(world, storyId, replyTurnId, { facts: allFacts, recentText }) : null;
@@ -796,6 +797,9 @@ export class Play {
             },
             job.focusMost,
           );
+    const between = getBetween(this.app).on
+      ? betweenLines(world, { storyId, clock: scene.storyTime, playerId: story.player_id, focus: focus ?? others.filter((id) => presentIds.includes(id)) })
+      : "";
     const input: PromptInput = {
       world: world.getWorldInput(),
       ...(preset && (presetWords || presetLast || presetRules.length > 0) ? { preset: { name: preset.name, text: presetWords, people: presetRules, last: presetLast } } : {}),
@@ -825,6 +829,7 @@ export class Play {
       news,
       word: word?.text ?? "",
       links,
+      between,
       brings,
       lore: lore?.prompt,
       standing: this.notes.trackerOn() ? standingLines(world, storyId) : "",

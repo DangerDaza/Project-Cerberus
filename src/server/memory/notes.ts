@@ -6,13 +6,14 @@
 // it can stop the story: if the note-taker fails, the reply is already saved and
 // the failure is shown beside the notes with a way to try again.
 
+import { buildBetweenPrompt, caughtIn, getBetween, MOST_SIDES, pairsOf, readBetween, recordScene, type Pair, type SceneFound } from "../rules/between.ts";
 import { buildLinksPrompt, readLinks, type FoundLinks } from "../links/reader.ts";
 import { getLinks, linksInput, recordLinks } from "../links/web.ts";
 import { randomInt } from "node:crypto";
 import type { CastEventData, SceneEventData } from "../../shared/events.ts";
 import { formatStoryTime } from "../../shared/time.ts";
 import { foldFights } from "../../shared/rulebook-fight.ts";
-import type { DiceRoll, Effort, Failure, NotesStatus, Usage } from "../../shared/types.ts";
+import type { DiceRoll, Effort, Failure, NotesStatus, Scene, Usage } from "../../shared/types.ts";
 import { makeConnector, resolveModel } from "../ai/connect.ts";
 import { aiOptions } from "../ai/inforce.ts";
 import type { AiJobId } from "../../shared/aioptions.ts";
@@ -22,7 +23,7 @@ import { useOf, type Keep } from "../used.ts";
 import { AiError, type Prompt, type LogAs } from "../ai/types.ts";
 import { plainLine } from "../rulebook/spoken.ts";
 import type { AppDb, ConnectionRow } from "../db/appdb.ts";
-import { parseJson, type MessageRow, type TurnRow, type WorldDb } from "../db/worlddb.ts";
+import { parseJson, type MessageRow, type StoryRow, type TurnRow, type WorldDb } from "../db/worlddb.ts";
 import {
   buildAccountPrompt,
   buildNotesPrompt,
@@ -1231,15 +1232,45 @@ export class Notes {
       const costUsd = estimateCostUsd(answer.model, answer.usage);
       if (costUsd) this.app.addCost(costUsd);
       const text = answer.text.trim().slice(0, MAX_ACCOUNT_CHARS);
+      const between = story.sealed === 0 && getBetween(this.app).on ? await this.readBetween(world, story, scene, messages, passage, job) : null;
+      const allCost = (costUsd ?? 0) + (between?.costUsd ?? 0);
       world.db.transaction(() => {
         // If the scene was reopened while the account was being written, it is out of date already.
         if (world.getScene(sceneId)?.status === "ended") world.memory.setSceneNote(sceneId, text, { runId, edited: false });
-        world.memory.finishRun(runId, { status: "done", usage: answer.usage, costUsd });
+        if (between) {
+          const at = world.getScene(sceneId);
+          const readings = new Set(world.listTurns(storyId).filter((t) => t.scene_id === sceneId).flatMap((t) => world.memory.runsOfTurn(t.id)));
+          if (at?.status === "ended") recordScene(world, { storyId, runId, scene: at.seq, when: at.storyTime, playerId: story.player_id, caught: caughtIn(world, readings) }, between.pairs, between.found, getBetween(this.app).step);
+        }
+        world.memory.finishRun(runId, { status: "done", usage: answer.usage, costUsd: costUsd === null && !between?.costUsd ? costUsd : allCost });
       });
     } catch (err) {
       this.fail(world, runId, err);
     } finally {
       this.notify(world, storyId);
+    }
+  }
+
+  /**
+   * How a finished scene went between those who were in it. Null when there was
+   * nobody to be with. When the AI can't be asked or read, they still know each
+   * other a little better for having been there, and the account is kept either way.
+   */
+  private async readBetween(world: WorldDb, story: StoryRow, scene: Scene, messages: readonly MessageRow[], passage: PassagePiece[], job: Job): Promise<{ pairs: Pair[]; found: SceneFound | null; costUsd: number } | null> {
+    const there = new Set(world.listCast(scene.id).map((c) => c.personId)).add(story.player_id);
+    const people = world.listPeople().filter((p) => there.has(p.id)).map((p) => ({ id: p.id, name: p.name }));
+    const player = people.find((p) => p.id === story.player_id);
+    const pairs = pairsOf(people, story.player_id, messages.map((m) => m.text).join("\n"));
+    if (!player || pairs.length === 0) return null;
+    const asked = pairs.slice(0, MOST_SIDES);
+    try {
+      const prompt = buildBetweenPrompt({ pairs: asked, player, passage: renderPassage(passage, player.name) });
+      const answer = await this.ask(job, prompt, 3000, undefined, logAs(world, story.id, "between"));
+      const costUsd = estimateCostUsd(answer.model, answer.usage) ?? 0;
+      if (costUsd) this.app.addCost(costUsd);
+      return { pairs, found: readBetween(answer.text, asked.length), costUsd };
+    } catch {
+      return { pairs, found: null, costUsd: 0 };
     }
   }
 

@@ -51,6 +51,7 @@ import { ACCOUNT_RULES_LABEL, NOTE_RULES_LABEL } from "../memory/notetaker.ts";
 import { KEEPER_RULES_LABEL } from "../rules/keeper.ts";
 import { HAND_RULES_LABEL } from "../rules/knife.ts";
 import { GRAPEVINE_RULES_LABEL } from "../rules/rumours.ts";
+import { BETWEEN_RULES_LABEL, MANNERS_RULES_LABEL } from "../rules/between.ts";
 import { STILL_RULES_LABEL } from "../rules/exposed.ts";
 import { BLANK_RULES_LABEL, CHAOS_RULES_LABEL, EVIL_RULES_LABEL, MADE_RULES_LABEL } from "../rules/heads.ts";
 import { DONE_RULES_LABEL } from "../rules/windup.ts";
@@ -755,6 +756,21 @@ export function standinAccount(req: AiRequest): string {
   return `(Stand-in account: scripted text, no AI.) ${body}`.slice(0, 900);
 }
 
+/** A scene went 6 for everyone, unless the player wrote "The scene went 1." A person's ways are their name and the level. */
+export function standinBetween(req: AiRequest): string {
+  const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
+  const score = Number([...playerLines(text).join("\n").matchAll(/\bThe scene went (\d+)\./g)].at(-1)?.[1] ?? 6);
+  const [lines = "", met = ""] = (text.split("# The lines\n")[1] ?? "").split("# For the last time they met\n");
+  const numbers = (block: string): string[] => [...block.matchAll(/^(\d+)\. /gm)].map((m) => m[1] ?? "");
+  const all = (block: string, say: unknown): object => Object.fromEntries(numbers(block).map((n) => [n, say]));
+  return JSON.stringify({ scores: all(lines, score), wrongs: score === 1 ? all(lines, "(Stand-in) They were sold out for forty crowns.") : {}, last: all(met, "(Stand-in) They shared a table and talked about the weather.") });
+}
+
+export function standinManners(req: AiRequest): string {
+  const name = /^Name: (.+)$/m.exec(req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "")?.[1] ?? "They";
+  return JSON.stringify({ stranger: `${name} calls the other friend and gives no name.`, familiar: `${name} uses the other's name and talks shop.`, close: `${name} uses a nickname and answers what is asked.` });
+}
+
 /** The first one or two beside the player call back. "Name, take Enemy" makes that one go for them, if both are there. */
 export function standinTalk(req: AiRequest): string {
   const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
@@ -904,6 +920,10 @@ export class StandinConnector implements Connector {
       }
       if (job === TALK_RULES_LABEL || job === FOUGHT_RULES_LABEL) {
         const answer = req.model === "stand-in-unreadable-notes" ? "" : job === TALK_RULES_LABEL ? standinTalk(req) : standinFought(req);
+        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
+      }
+      if (job === BETWEEN_RULES_LABEL || job === MANNERS_RULES_LABEL) {
+        const answer = req.model === "stand-in-unreadable-notes" ? "Nothing in the form you asked for." : job === MANNERS_RULES_LABEL ? standinManners(req) : standinBetween(req);
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
       if (job === DAY_PLAN_RULES_LABEL) {

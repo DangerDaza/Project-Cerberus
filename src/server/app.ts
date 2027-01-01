@@ -76,6 +76,7 @@ import { listCovers, toCover } from "./rules/covers.ts";
 import { listRumours, toRumour } from "./rules/rumours.ts";
 import type { DoorInfo, DoorKind, LoginResult } from "../shared/remote.ts";
 import { PICTURE_MAX_BYTES, pictureKind } from "./picture.ts";
+import { betweenView, draftManners, getBetween, setBetween, setGrudge, setNumbers, setManners } from "./rules/between.ts";
 import { changeFaction, mendBond, removeBond, removeFaction } from "./links/bonds.ts";
 import { removeDeath } from "./links/deaths.ts";
 import { getLinks, linkByHand, personPast, placePast, revengePlot, setLinks, visited, visitedPast, webView, whoHasNow, workOut, workOutOnce } from "./links/web.ts";
@@ -522,6 +523,7 @@ export function createApp(deps: AppDeps): Hono {
     tracker: appDb.getTracker(),
     newcomers: getNewcomers(appDb),
     links: getLinks(appDb),
+    between: getBetween(appDb),
     word: getWord(appDb),
     days: getDays(appDb),
     seeds: getSeeds(appDb),
@@ -1034,6 +1036,13 @@ export function createApp(deps: AppDeps): Hono {
   hono.put("/api/links", async (c) => {
     const b = await body(c);
     setLinks(appDb, b.on === true);
+    return c.json(state());
+  });
+
+  /** Whether how people get on is kept after each scene, and how far a number moves for one. */
+  hono.put("/api/between", async (c) => {
+    const b = await body(c);
+    setBetween(appDb, { ...(typeof b.on === "boolean" ? { on: b.on } : {}), ...(typeof b.step === "number" ? { step: b.step } : {}) });
     return c.json(state());
   });
 
@@ -1758,6 +1767,32 @@ export function createApp(deps: AppDeps): Hono {
   };
 
   hono.get("/api/worlds/:world/arcs", (c) => c.json(arcsOf(world(c))));
+
+  // how someone gets on with the others
+
+  hono.get("/api/worlds/:world/people/:id/between", (c) => c.json(betweenView(appDb, world(c), id(c, "id"))));
+
+  hono.put("/api/worlds/:world/people/:id/between/:to", async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    setNumbers(w, id(c, "id"), id(c, "to"), { knows: b.knows as number | undefined, trust: b.trust as number | undefined, liking: b.liking as number | undefined });
+    return c.json(betweenView(appDb, w, id(c, "id")));
+  });
+
+  hono.put("/api/worlds/:world/people/:id/manners", async (c) => {
+    const w = world(c);
+    setManners(w, id(c, "id"), (await body(c)) as Record<string, unknown>);
+    return c.json(betweenView(appDb, w, id(c, "id")));
+  });
+
+  /** Three short versions written from their page: one request to an AI. Nothing is saved by it. */
+  hono.post("/api/worlds/:world/people/:id/manners/write", async (c) => c.json(await draftManners(appDb, world(c), id(c, "id"))));
+
+  hono.put("/api/worlds/:world/grudges/:id", async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    return c.json(betweenView(appDb, w, setGrudge(w, id(c, "id"), b.over === true)));
+  });
 
   hono.put("/api/worlds/:world/people/:id/phases", async (c) => {
     const w = world(c);

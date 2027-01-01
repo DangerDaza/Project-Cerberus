@@ -1,5 +1,6 @@
 // Every request the screen makes to the Cerberus server, in one place.
 
+import type { BetweenTuning, BetweenView, Manners, Numbers } from "../shared/between.ts";
 import type { Bond, BondType, PastView, WebView } from "../shared/links.ts";
 import type { OwnGround } from "../shared/rulebook-own-ground.ts";
 import type { DayLineInput, DaysIdeas, DaysView, HourView } from "../shared/days.ts";
@@ -285,6 +286,12 @@ export const api = {
   setLinks: (on: boolean) => call<AppState>("PUT", "/api/links", { on }),
   web: (worldId: string) => call<WebView>("GET", `${worldPath(worldId)}/web`),
   workOutLinks: (worldId: string) => call<{ added: number; web: WebView }>("POST", `${worldPath(worldId)}/web/work-out`, {}),
+  setBetween: (change: Partial<BetweenTuning>) => call<AppState>("PUT", "/api/between", change),
+  between: (worldId: string, personId: number) => call<BetweenView>("GET", `${worldPath(worldId)}/people/${personId}/between`),
+  setNumbers: (worldId: string, personId: number, toId: number, to: Partial<Numbers>) => call<BetweenView>("PUT", `${worldPath(worldId)}/people/${personId}/between/${toId}`, to),
+  setManners: (worldId: string, personId: number, manners: Manners) => call<BetweenView>("PUT", `${worldPath(worldId)}/people/${personId}/manners`, manners),
+  writeManners: (worldId: string, personId: number) => call<Manners>("POST", `${worldPath(worldId)}/people/${personId}/manners/write`),
+  setGrudge: (worldId: string, grudgeId: number, over: boolean) => call<BetweenView>("PUT", `${worldPath(worldId)}/grudges/${grudgeId}`, { over }),
   addLink: (worldId: string, link: { type: BondType; kind: string; from: number; to?: number; toName?: string; words?: string }) => call<WebView>("POST", `${worldPath(worldId)}/web/links`, link),
   mendLink: (worldId: string, key: string, change: { kind?: string; words?: string; ended?: boolean }) => call<WebView>("PUT", `${worldPath(worldId)}/web/links/${key}`, change),
   removeLink: (worldId: string, key: string) => call<WebView>("DELETE", `${worldPath(worldId)}/web/links/${key}`),

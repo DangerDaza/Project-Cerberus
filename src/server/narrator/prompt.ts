@@ -85,6 +85,8 @@ export interface PromptInput {
   word?: string;
   /** How the people here are tied, what they have on them, and who has a death to answer. Nothing sealed. */
   links?: string;
+  /** How each of those in focus is with the player's character and with each other, as instructions. Nothing sealed, and never a number. */
+  between?: string;
   /** What the people here lived through in other stories and remember. Nothing sealed. */
   brings?: string;
   /** What the player's character has judged about someone present, from a roll the app made. */
@@ -187,6 +189,7 @@ export const FOR_THIS_REPLY = [
   "What has changed",
   "Word of you",
   "How they are tied",
+  "How they get on",
   "What they bring with them",
   "Insight",
   // The next two are read here only when a comparison puts every rule after the story (RulesAt).
@@ -604,6 +607,7 @@ export function buildPrompt(input: PromptInput): Prompt {
     push("user", part);
   }
   if (input.links?.trim()) push("user", { label: "How they are tied", text: input.links.trim() });
+  if (input.between?.trim()) push("user", { label: "How they get on", text: input.between.trim() });
   if (input.brings?.trim()) push("user", { label: "What they bring with them", text: input.brings.trim() });
   if (input.word?.trim()) push("user", { label: "Word of you", text: input.word.trim() });
   const insight = input.insight;

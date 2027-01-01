@@ -1,6 +1,7 @@
 // Types shared by the server and the screen. Nothing here may import from
 // either side, so both can depend on it.
 
+import type { BetweenTuning } from "./between.ts";
 import type { AiJobId, AiOptions, Takes } from "./aioptions.ts";
 import type { Preset } from "./presets.ts";
 import type { ThinkingState } from "./thinking.ts";
@@ -149,6 +150,8 @@ export interface AppState {
   newcomers: boolean;
   /** Whether links between people, places, factions and things are kept from what stories show. On unless switched off in Settings. */
   links: boolean;
+  /** Whether how people get on is kept after each scene, and how far a number moves for one. */
+  between: BetweenTuning;
   /** Whether the narrator is told what the people in a scene could have heard of the player's character. Off until switched on in Settings. */
   word: boolean;
   /** Whether the people of a world can have a day of their own. Off until switched on in Settings. */

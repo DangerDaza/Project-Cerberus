@@ -49,7 +49,7 @@ import { windup } from "./windup.ts";
 
 const COVER = "cover";
 const TELLING = "telling";
-const COVER_OUT = "cover_out";
+export const COVER_OUT = "cover_out";
 const CLUE = "clue";
 const CLUE_FOUND = "clue_found";
 const DOUBT = "doubt";
