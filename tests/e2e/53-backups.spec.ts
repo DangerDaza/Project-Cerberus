@@ -87,4 +87,6 @@ test("a world that can't be opened is named above the others, with the way to it
   if (process.env.CERBERUS_SHOTS) await page.screenshot({ path: join(process.env.CERBERUS_SHOTS, "unreadable-phone.png") });
   await said.getByRole("link", { name: "Bring it back from Backups" }).click();
   await expect(page.locator("#settings-backups")).toBeVisible();
+  // Settings asks for the worlds too, for its chooser: that answer may still be on its way.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });

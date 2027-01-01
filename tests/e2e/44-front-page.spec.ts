@@ -2,7 +2,7 @@
 // story you were in, and the words for everywhere else along the bottom.
 
 import { expect, test } from "@playwright/test";
-import { ensureConnected, finished, json, newStory, openStory, pastTheGate } from "./helpers.ts";
+import { ensureConnected, finished, json, newStory, openStory, pastTheGate, stateNow } from "./helpers.ts";
 import type { AppState } from "../../src/shared/types.ts";
 
 test.beforeEach(({ page }) => pastTheGate(page));
@@ -24,7 +24,7 @@ test("the words along the bottom lead to the pages as they always were, and one 
   await ensureConnected(request);
   await page.goto("/");
   const words = page.getByRole("navigation", { name: "Cerberus" });
-  await expect(words.getByRole("link")).toHaveText(["Worlds", "Rule book", "Guide", "Phone link", "Settings"]);
+  await expect(words.getByRole("link")).toHaveText(["Worlds", "Atlas", "Rule book", "Guide", "Phone link", "Settings"]);
   await words.getByRole("link", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
   await words.getByRole("link", { name: "Front page" }).click();
@@ -58,7 +58,7 @@ test("says which story it would go back to as it stands now, not as it was when 
   await page.evaluate(() => (window.location.hash = "#/front"));
   await page.getByRole("button", { name: "Continue where you left off" }).click();
   await expect(page).toHaveURL(new RegExp(`#/world/${story.worldId}/story/${story.storyId}$`));
-  expect((await json<AppState>(await request.get("/api/state"))).lastPlayed).toEqual({ worldId: story.worldId, storyId: story.storyId });
+  expect((await stateNow(request)).lastPlayed).toEqual({ worldId: story.worldId, storyId: story.storyId });
 });
 
 for (const [name, width, height] of [["a phone", 390, 780], ["a small phone", 360, 640], ["a phone on its side", 780, 390]] as const) {

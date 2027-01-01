@@ -116,10 +116,10 @@ test("a moved van asks nothing, and a promise that falls through says so", async
 
   // An ordinary changed fact is closed quietly.
   await say(page, "It is no longer true that Sam's van is parked on Mill Lane.");
+  // The notes are taken after the reply, so they are waited for before looking at what they asked.
+  await expect.poll(async () => (await json<PlayState>(await request.get(base))).notes.ended.map((f) => f.text)).toEqual(["Sam's van is parked on Mill Lane."]);
+  expect((await json<PlayState>(await request.get(base))).quests.asking).toEqual([]);
   await expect(popup(page)).toHaveCount(0);
-  const state = await json<PlayState>(await request.get(base));
-  expect(state.quests.asking).toEqual([]);
-  expect(state.notes.ended.map((f) => f.text)).toEqual(["Sam's van is parked on Mill Lane."]);
 
   // A promise that will not be kept is asked about in its own words.
   await say(page, "It has fallen through: mend the fence.");

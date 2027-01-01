@@ -255,7 +255,7 @@ shown.
 "New world" on the Worlds page offers the same two under "Use a ready-made
 world instead".
 
-### Material to start from
+### Fill in this world
 
 A story in an empty world settles into the same few beats, and one with
 something in it does not. Every world has a page of that name, and an empty
@@ -414,26 +414,32 @@ On a phone (a window 760 pixels wide or less) three of them stay: Roll, Fight
 and More. More opens a sheet from the bottom with all the others under Fight,
 Character and Story. While a fight is on, Attack stands where Roll did.
 
-Everything else is one key away. **Tab** opens the other pages of a story,
-at the one you last used. They are listed in groups: where the story stands
-(who is here, the world now, big changes), what has been kept from it
-(memory, owed and promised, what you have heard), what works behind it (the
-two heads, the last reply, time and cost), the world's people and places, and settings,
-the guide and the way out. **Esc** comes back. Typing while nothing is chosen goes to the line. On a phone, or
-in a narrow window, one word at the top right does what Tab does.
+Everything else is one key away. **Tab** opens the other pages of a story, at
+the one you last used: the Atlas, who is here, find in the story, and the
+prompt inspector (the last reply, everything sent to an AI, time and cost).
+**Esc** comes back. Typing while nothing is chosen goes to the line. On a
+phone, or in a narrow window, **Atlas** and **Everything else** at the top
+right do what Tab does.
 
-A world's pages are grouped the same way: what the world is made of
-(stories, people, places, lorebooks), what is moving in it (what has
-happened, plots, what people are saying, memory), and how it is run (Knives
-and chance, the rule book, about this world).
+**The Atlas** is every page about a world, as the chapters of one book: people
+and places; the story so far; what is in motion; rules and lore. Its front has
+a box that looks through all of it, and a list to turn to another world.
+Opened from a story it lies over the story, which goes on behind it. Nothing
+sealed is ever in it. A new page about a world is a line in
+`src/web/atlas/chapters.ts`, which the front, the words down the left and the
+search all read.
 
-Settings has a column of its own beside the main one. It lists every part in
-five groups (to begin with; how the story is written; what the app keeps; more
-in a story; this PC), and the part you pick is the only one shown. On a phone
-or in a narrow window the column is a page, each part is a page, and "All
-settings" leads back. Every part has an address of its own
-(`#/settings/voices`, `#/settings/presets`), so a page that tells you to change
-something in Settings can take you to the part it means.
+**Settings** is one page at one address, from wherever you open it. It has two
+halves. **This world** is what each world has of its own: how the story is
+written, what is remembered, the two heads, the extras, and the advanced
+things. **Every world** is the rest: AI connections, how it looks, what is
+shared, and this PC. The world is picked at the top, a world can be set as
+another one is ("Copy settings from another world"), and a new world asks
+which one to start like. A world that has set nothing goes by what Cerberus
+was set to before worlds had settings of their own. A group opens its parts
+when it is pressed. On a phone or in a narrow window the column is a page,
+each part is a page, and "All settings" leads back. Every part has an address
+of its own (`#/settings/voices`, `#/settings/presets`).
 
 **Search settings**, over that list, finds a setting as you type: by its name,
 by what is written about it, or by another word for it ("font", "API key").

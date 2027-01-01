@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
-import type { AppState, PlayState } from "../../src/shared/types.ts";
-import { composer, json, openStory, replies, storyWord } from "./helpers.ts";
+import type { PlayState } from "../../src/shared/types.ts";
+import { stateNow, composer, json, openStory, replies, storyWord } from "./helpers.ts";
 
 // Ideas for what to do next: off until switched on in Settings, and an idea
 // is only ever put on the line, never sent.
@@ -11,7 +11,7 @@ test.afterEach(async ({ request }) => {
 
 test("ideas are off to begin with, and the play screen says nothing of them", async ({ page, request }) => {
   const story = await openStory(page, request);
-  expect((await json<AppState>(await request.get("/api/state"))).ideas).toBe(false);
+  expect((await stateNow(request)).ideas).toBe(false);
   await expect(page.getByRole("button", { name: "Ideas", exact: true })).toHaveCount(0);
   const refused = await request.post(`/api/worlds/${story.worldId}/stories/${story.storyId}/ideas`, { data: {} });
   expect(refused.status()).toBe(409);
@@ -22,7 +22,7 @@ test("switched on in Settings, the line offers three ideas, and picking one only
   await page.goto("/#/settings/ideas");
   const section = page.locator("[data-ideas]");
   await section.getByLabel("Offer ideas on the play screen").click();
-  await expect.poll(async () => (await json<AppState>(await request.get("/api/state"))).ideas).toBe(true);
+  await expect.poll(async () => (await stateNow(request)).ideas).toBe(true);
 
   await page.goto(`/#/world/${story.worldId}/story/${story.storyId}`);
   await expect(replies(page).first()).toBeVisible();

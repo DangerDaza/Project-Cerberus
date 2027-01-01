@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import type { NotesStatus, PromptView, StoryMessage } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
-import { useApp, useSettingsHref } from "../App.tsx";
+import { useApp, href } from "../App.tsx";
 import { FailureView } from "../forms.tsx";
 import { count, dollars, seconds } from "../lib.ts";
 import { Button, Loading, Modal, Notice, Spinner } from "../ui.tsx";
@@ -126,7 +126,7 @@ export function ReplyFacts({
 
 /** What the note-taker wrote down from the latest reply, and what it threw out. */
 export function NotesSection({ notes, writing, onRetry }: { notes: NotesStatus; writing: boolean; onRetry: () => void }) {
-  const settings = useSettingsHref();
+  const settings = href.settings();
   const nothing = notes.facts.length === 0 && notes.ended.length === 0;
   return (
     <section className="side-section" aria-labelledby="notes-head">

@@ -93,7 +93,7 @@ export function Hour({
       </div>
       {!view.on && (
         <Notice kind="info">
-          The narrator is not told any of this now. You can switch it on in <a href={`${href.story(worldId, storyId, "settings")}/days`}>Settings</a>, under Days of their own.
+          The narrator is not told any of this now. You can switch it on in <a href={href.settings("days")}>Settings</a>, under Days of their own.
         </Notice>
       )}
       {!view.tells ? (
@@ -102,7 +102,7 @@ export function Hour({
         </Notice>
       ) : view.people.length === 0 ? (
         <div className="empty">
-          <p>Nobody here has a day written yet. They are written on the world's page {daysPage}. Going there leaves the story, which is kept.</p>
+          <p>Nobody here has a day written yet. They are written under {daysPage}.</p>
         </div>
       ) : (
         <>
@@ -157,7 +157,7 @@ export function Hour({
           {view.paused.length > 0 && `Not keeping to their day for now: ${listed(view.paused)}. `}
           {view.gone.length > 0 && `Left alone, because the world's record says they are dead: ${listed(view.gone.map((g) => g.name))}. `}
           {view.without.length > 0 && `With no day written: ${listed(view.without)}. `}
-          Days are written and changed on the world's page {daysPage}. Going there leaves the story, which is kept.
+          Days are written and changed under {daysPage}.
         </p>
       )}
     </main>

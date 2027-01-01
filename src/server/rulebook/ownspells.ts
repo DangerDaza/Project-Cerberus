@@ -5,9 +5,9 @@
 // What a spell does is asked by its name from everywhere, so the world a request is for is known for as long as the
 // request lasts, with everything it sets going. Two worlds that are asked for at once never see each other's spells.
 
-import { AsyncLocalStorage } from "node:async_hooks";
 import { ownKey, ownSpellsNow, setOwnSpells } from "../../shared/rulebook-own-now.ts";
 import { ownSpellFile, readOwnSpell, readOwnSpellFile, SPELLS_MOST, type OwnSpell } from "../../shared/rulebook-own-spell.ts";
+import { worldNow } from "../atworld.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { bookSpell } from "./library.ts";
@@ -29,15 +29,11 @@ export function ownSpells(world: WorldDb): readonly OwnSpell[] {
   return spells;
 }
 
-const playing = new AsyncLocalStorage<WorldDb>();
 setOwnSpells(() => {
-  const world = playing.getStore();
+  const world = worldNow();
   return world ? ownSpells(world) : NONE;
 });
-/** Everything done in here, and everything it sets going, is of this world. */
-export const inWorld = <T>(world: WorldDb, work: () => T): T => playing.run(world, work);
-/** From here on this world is the one that is played: for tests and tools, which have no request. */
-export const enterWorld = (world: WorldDb): void => playing.enterWith(world);
+export { enterWorld, inWorld } from "../atworld.ts";
 export { ownSpellsNow };
 
 /**

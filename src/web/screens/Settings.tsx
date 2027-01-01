@@ -15,7 +15,7 @@ import type {
 import { HEAD_LABEL, type HeadName } from "../../shared/rules.ts";
 import type { PretendJob } from "../../shared/world.ts";
 import { api, messageOf, thePc } from "../api.ts";
-import { useApp, useSettingsHref } from "../App.tsx";
+import { useApp, href } from "../App.tsx";
 import { ConnectionForm, FailureView, kindLabel, PRESETS, type ConnectionPreset } from "../forms.tsx";
 import { dollars, seconds } from "../lib.ts";
 import { Button, Field, Modal, Notice, Spinner } from "../ui.tsx";
@@ -38,7 +38,9 @@ import { PicturesSection } from "./Pictures.tsx";
 import { EFFORTS, FULL_SCENES } from "../../shared/choices.ts";
 import { ThinkingForm } from "./Thinking.tsx";
 import { VoicesSection } from "./Voices.tsx";
-import { groupsFor, partIn } from "./settingsOrder.ts";
+import { groupsFor, partIn, SETTINGS_HALVES } from "./settingsOrder.ts";
+import { SettingsWorld } from "./SettingsWorld.tsx";
+import { HeadsAwake, HeadsInStory } from "./Heads.tsx";
 import { FoundInSettings, showSetting } from "./SettingsSearch.tsx";
 import type { Setting } from "./settingsSearch.ts";
 import { STEP_LIMITS } from "../../shared/between.ts";
@@ -82,12 +84,21 @@ export function Settings() {
   // True on a phone or any other device than the PC Cerberus runs on.
   const away = app.door === "outside";
   // Settings is a page of its own, and one of a story's pages. Each part has an address under whichever it is.
-  const base = useSettingsHref();
+  const base = href.settings();
   const groups = groupsFor(away);
   const named = usePartInAddress(base);
   const part = named;
-  // With no part named, a wide screen shows the first one beside the column, and a narrow one shows the column alone.
-  const open = part ?? groups[0]!.parts[0]![0];
+  // With no part named, a wide screen shows one beside the column, and a narrow one shows the column alone.
+  // It is the first, or the way to connect an AI while there is none.
+  const open = part ?? (app.connections.length === 0 ? "connections" : groups[0]!.parts[0]![0]);
+  // The groups that show their parts. The one with the part that is open always begins open, and none shuts by itself.
+  const groupOf = (id: string): string => groups.find((g) => g.parts.some(([p]) => p === id))!.id;
+  const [shown, setShown] = useState<readonly string[]>(() => (part ? [groupOf(part)] : []));
+  useEffect(() => {
+    if (part) setShown((was) => (was.includes(groupOf(part)) ? was : [...was, groupOf(part)]));
+    // The groups are the same at every draw but for their names.
+  }, [part]);
+  const [copied, setCopied] = useState(0);
   const page = useRef<HTMLDivElement>(null);
   const was = useRef(part);
   // In a window too short for the whole column, the word that is open is brought into sight.
@@ -140,14 +151,45 @@ export function Settings() {
             }}
           />
           <nav className="settings-list" aria-label="Parts of Settings" hidden={looking.trim() !== ""}>
-            {groups.map((g) => (
-              <div key={g.id} className="settings-group" role="group" aria-label={g.name}>
-                <span className="settings-group-name">{g.name}</span>
-                {g.parts.map(([id, word]) => (
-                  <a key={id} href={`${base}/${id}`} aria-current={id === open ? "page" : undefined}>
-                    {word}
-                  </a>
-                ))}
+            {SETTINGS_HALVES.map(([half, name]) => (
+              <div key={half} className="settings-half" role="group" aria-label={name}>
+                <h2>{half === "world" && !app.settingsOf ? "How stories are told" : name}</h2>
+                {half === "world" && <SettingsWorld onCopied={() => setCopied((n) => n + 1)} />}
+                {groups
+                  .filter((g) => g.of === half)
+                  .map((g) => {
+                    const only = g.parts.length === 1 ? g.parts[0]! : null;
+                    const isOpen = shown.includes(g.id);
+                    return (
+                      <div key={g.id} className="settings-group" data-group={g.id} role="group" aria-label={g.name}>
+                        {only ? (
+                          <a className="settings-group-name" href={`${base}/${only[0]}`} aria-current={only[0] === open ? "page" : undefined}>
+                            {only[1]}
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            className="settings-group-name"
+                            aria-expanded={isOpen}
+                            data-has-open={g.parts.some(([id]) => id === open) || undefined}
+                            onClick={() => setShown(isOpen ? shown.filter((x) => x !== g.id) : [...shown, g.id])}
+                          >
+                            {g.name}
+                          </button>
+                        )}
+                        {!isOpen && <small>{g.about}</small>}
+                        {!only && (
+                          <div className="settings-parts" hidden={!isOpen}>
+                            {g.parts.map(([id, word]) => (
+                              <a key={id} href={`${base}/${id}`} aria-current={id === open ? "page" : undefined}>
+                                {word}
+                              </a>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
               </div>
             ))}
           </nav>
@@ -156,62 +198,11 @@ export function Settings() {
           </p>
         </div>
 
-        <div className="page settings-page" ref={page} tabIndex={-1}>
+        <div className="page settings-page" ref={page} tabIndex={-1} key={copied}>
           <a className="settings-back" href={base}>
             All settings
           </a>
           {error && <Notice onDismiss={() => setError(null)}>{error}</Notice>}
-
-          <Part id="connections">
-            <section className="section" id="settings-connections">
-              <div className="section-head">
-                <h3>AI connections</h3>
-                <Button onClick={() => setAdding("choose")}>Add a connection</Button>
-              </div>
-              {app.connections.length === 0 ? (
-                <div className="empty">
-                  <p>No AI is connected yet. Cerberus needs one to write the story.</p>
-                  <Button look="primary" onClick={() => setAdding("choose")}>
-                    Connect an AI
-                  </Button>
-                </div>
-              ) : (
-                <div className="card-list">
-                  {app.connections.map((c) => (
-                    <ConnectionCard
-                      key={c.id}
-                      connection={c}
-                      narrates={app.narrator.connectionId === c.id}
-                      onEdit={() => setEditing(c)}
-                      onRemove={() => setRemoving(c)}
-                    />
-                  ))}
-                </div>
-              )}
-              <KeyLockNote again={app.connections} />
-            </section>
-          </Part>
-
-          <Part id="look">
-            <section className="section" id="settings-look">
-              <h3>The look</h3>
-              <LookSection />
-            </section>
-          </Part>
-
-          <Part id="story">
-            <section className="section" id="settings-story">
-              <h3>The story page</h3>
-              <StoryLookSection />
-            </section>
-          </Part>
-
-          <Part id="comfort">
-            <section className="section" id="settings-comfort">
-              <h3>Comfort</h3>
-              <ComfortSection />
-            </section>
-          </Part>
 
           <Part id="narrator">
             <section className="section" id="settings-narrator">
@@ -225,10 +216,6 @@ export function Settings() {
               <h3>Thinking</h3>
               <ThinkingForm />
             </section>
-          </Part>
-
-          <Part id="presets">
-            <PresetsSection />
           </Part>
 
           <Part id="fresh">
@@ -277,22 +264,6 @@ export function Settings() {
             </section>
           </Part>
 
-          <Part id="switches">
-            <AiSwitchesSection />
-          </Part>
-
-          <Part id="prompts">
-            <PromptsSection />
-          </Part>
-
-          <Part id="log">
-            <PromptLogSection open={open === "log"} />
-          </Part>
-
-          <Part id="core">
-            <CoreSection open={open === "core"} onChanged={() => void refreshApp()} />
-          </Part>
-
           <Part id="notes">
             <section className="section" id="settings-notes">
               <h3>The note-taker</h3>
@@ -312,8 +283,8 @@ export function Settings() {
               <h3>Links</h3>
               <p className="muted">
                 A world keeps a web of who is what to whom, who belongs where, who has what and who died by whose hand. It is worked out once from what is written about the world, and after each reply
-                the note-taker's AI is asked what the reply changed in it: one more small request for each reply. The narrator is told how the people in a scene are tied. Each world shows it on its
-                pages The web, Who has what and Revenge.
+                the note-taker's AI is asked what the reply changed in it: one more small request for each reply. The narrator is told how the people in a scene are tied. The Atlas shows it
+                under The web, Who has what and Revenge.
               </p>
               <label className="check">
                 <input
@@ -373,91 +344,19 @@ export function Settings() {
             </section>
           </Part>
 
-          <Part id="seeds">
-            <section className="section" id="settings-seeds" data-seeds>
-              <h3>Material to start a world from</h3>
-              <p className="muted">
-                A story in an empty world tends to go the same way every time, because the narrator and the two heads have nothing of the world's own to work from. With this on, a world gains the
-                page Material to start from. There you say a line or two about the world and press Suggest, and the note-taker's AI writes a few people who want things, places, Knives, chance
-                cards and, if you give the world's first day, a plot or two. You read them, change what you like, and tick the ones to keep. Each press is one request to that AI. Nothing is added
-                to a world that you did not tick.
-              </p>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={app.seeds}
-                  onChange={(e) => {
-                    api
-                      .setSeeds(e.target.checked)
-                      .then(() => refreshApp())
-                      .catch((err: unknown) => setError(messageOf(err)));
-                  }}
-                />
-                <span>Offer material to start from on a world's pages</span>
-              </label>
-            </section>
-          </Part>
-
-          <Part id="sibyl">
-            <section className="section" id="settings-sibyl" data-settings="sibyl">
-              <h3>Sibyl</h3>
-              <SibylJobForm key={app.connections.length} />
-            </section>
-          </Part>
-
-          <Part id="meaning">
-            <section className="section" id="settings-meaning">
-              <h3>Search by meaning</h3>
-              <MeaningSection />
-            </section>
-          </Part>
-
           <Part id="heads">
             <section className="section" id="settings-heads">
               <h3>The two heads</h3>
               <p className="muted">
                 Evil and Chaos change what happens in a story. Neither writes any of it: each is handed things that are already true and says how one of them could arrive now. Only with
-                nothing to work from does a head make something up. They think in the background after the notes are taken, so they need the note-taker switched on. How often they act is set beside the story, under The heads.
+                nothing to work from does a head make something up. They think in the background after the notes are taken, so they need the note-taker switched on.
               </p>
+              <HeadsAwake />
               <div className="form-two">
                 <HeadJobForm head="evil" key={app.connections.length} />
                 <HeadJobForm head="chaos" key={app.connections.length} />
               </div>
-            </section>
-          </Part>
-
-          <Part id="pretend">
-            <section className="section" id="settings-pretend">
-              <h3>The pretend player</h3>
-              <p className="muted">
-                The app can play a second story in a world by itself, to test that what happens in one story reaches another the way it should. The pretend player writes that story's player lines. It
-                is told a person, a goal and some habits, and nothing about what is being tested. You start one from a world's page.
-              </p>
-              <PretendJobForm key={app.connections.length} />
-            </section>
-          </Part>
-
-          <Part id="mystery">
-            <section className="section" id="settings-mystery">
-              <h3>A mystery</h3>
-              <p className="muted">
-                Something for your character to find out, with its answer settled before anybody goes looking. With this on, a story gains a page, A mystery, where you ask for one. The AI that writes the
-                story thinks it up out of your world, a second request checks that it holds together, and you are told only the question. The clues are written from the answer. Everything else in the
-                story is scenery, and the narrator is told to leave it at that. What the two heads make up is kept true as well. This is the newest part of Cerberus, and the least sure to work.
-              </p>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={app.truth}
-                  onChange={(e) => {
-                    api
-                      .setTruth(e.target.checked)
-                      .then(() => refreshApp())
-                      .catch((err: unknown) => setError(messageOf(err)));
-                  }}
-                />
-                <span>Let a story have a mystery</span>
-              </label>
+              <HeadsInStory open={open === "heads"} />
             </section>
           </Part>
 
@@ -491,7 +390,7 @@ export function Settings() {
               <p className="muted">
                 What your character does gets about. With this on, the narrator is told what the people in a scene could have heard of it by now, and who has heard nothing at all. It goes by what
                 your stories have shown: how long ago it was, how far off, who was there, and who knows whom. The barman across the river has heard who broke the window. A stranger off the train
-                does not even know your name. A story gains a page, Word of you, that shows who has heard what, where you can also hush a thing up or let it get about. No AI is asked anything more
+                does not even know your name. The Atlas gains a chapter, Word of you, that shows who has heard what, where you can also hush a thing up or let it get about. No AI is asked anything more
                 for this. It adds a few lines to what the narrator is sent with a reply.
               </p>
               <label className="check">
@@ -516,7 +415,7 @@ export function Settings() {
               <p className="muted">
                 Left to itself, a story leaves its people standing where you last saw them: the smith is at the forge at three in the morning, and whoever you ask for is always in. With this on,
                 everyone in a world can have a day of their own, a few lines of where they are and what they are at, hour by hour. The narrator is told who would be where at the story's hour, who
-                has somewhere else to be, and that a place is empty at night. It is habit, not fact: what the story shows always wins. A world gains a page, Their days, and a story a page, At this
+                has somewhere else to be, and that a place is empty at night. It is habit, not fact: what the story shows always wins. The Atlas gains two chapters, Their days and At this
                 hour. No AI is asked anything for this, and it adds a few lines to what the narrator is sent with a reply. You can write the days by hand. If you would rather have them written for
                 you, a button on Their days does it with one request to the note-taker's AI each time you press it.
               </p>
@@ -532,6 +431,30 @@ export function Settings() {
                   }}
                 />
                 <span>Let people have a day of their own</span>
+              </label>
+            </section>
+          </Part>
+
+          <Part id="mystery">
+            <section className="section" id="settings-mystery">
+              <h3>A mystery</h3>
+              <p className="muted">
+                Something for your character to find out, with its answer settled before anybody goes looking. With this on, the Atlas gains a chapter, A mystery, where you ask for one. The AI that writes the
+                story thinks it up out of your world, a second request checks that it holds together, and you are told only the question. The clues are written from the answer. Everything else in the
+                story is scenery, and the narrator is told to leave it at that. What the two heads make up is kept true as well. This is the newest part of Cerberus, and the least sure to work.
+              </p>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={app.truth}
+                  onChange={(e) => {
+                    api
+                      .setTruth(e.target.checked)
+                      .then(() => refreshApp())
+                      .catch((err: unknown) => setError(messageOf(err)));
+                  }}
+                />
+                <span>Let a story have a mystery</span>
               </label>
             </section>
           </Part>
@@ -585,6 +508,109 @@ export function Settings() {
             </section>
           </Part>
 
+          <Part id="seeds">
+            <section className="section" id="settings-seeds" data-seeds>
+              <h3>Fill in a world</h3>
+              <p className="muted">
+                A story in an empty world tends to go the same way every time, because the narrator and the two heads have nothing of the world's own to work from. With this on, the Atlas gains the
+                chapter Fill in this world. There you say a line or two about the world and press Suggest, and the note-taker's AI writes a few people who want things, places, Knives, chance
+                cards and, if you give the world's first day, a plot or two. You read them, change what you like, and tick the ones to keep. Each press is one request to that AI. Nothing is added
+                to a world that you did not tick.
+              </p>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={app.seeds}
+                  onChange={(e) => {
+                    api
+                      .setSeeds(e.target.checked)
+                      .then(() => refreshApp())
+                      .catch((err: unknown) => setError(messageOf(err)));
+                  }}
+                />
+                <span>Offer to fill in a world</span>
+              </label>
+            </section>
+          </Part>
+
+          <Part id="pretend">
+            <section className="section" id="settings-pretend">
+              <h3>The pretend player</h3>
+              <p className="muted">
+                The app can play a second story in a world by itself, to test that what happens in one story reaches another the way it should. The pretend player writes that story's player lines. It
+                is told a person, a goal and some habits, and nothing about what is being tested. You start one from a world's page.
+              </p>
+              <PretendJobForm key={app.connections.length} />
+            </section>
+          </Part>
+
+          <Part id="switches">
+            <AiSwitchesSection />
+          </Part>
+
+          <Part id="prompts">
+            <PromptsSection />
+          </Part>
+
+          <Part id="core">
+            <CoreSection open={open === "core"} onChanged={() => void refreshApp()} />
+          </Part>
+
+          <Part id="connections">
+            <section className="section" id="settings-connections">
+              <div className="section-head">
+                <h3>AI connections</h3>
+                <Button onClick={() => setAdding("choose")}>Add a connection</Button>
+              </div>
+              {app.connections.length === 0 ? (
+                <div className="empty">
+                  <p>No AI is connected yet. Cerberus needs one to write the story.</p>
+                  <Button look="primary" onClick={() => setAdding("choose")}>
+                    Connect an AI
+                  </Button>
+                </div>
+              ) : (
+                <div className="card-list">
+                  {app.connections.map((c) => (
+                    <ConnectionCard
+                      key={c.id}
+                      connection={c}
+                      narrates={app.narrator.connectionId === c.id}
+                      onEdit={() => setEditing(c)}
+                      onRemove={() => setRemoving(c)}
+                    />
+                  ))}
+                </div>
+              )}
+              <KeyLockNote again={app.connections} />
+            </section>
+          </Part>
+
+          <Part id="look">
+            <section className="section" id="settings-look">
+              <h3>The look</h3>
+              <LookSection />
+            </section>
+          </Part>
+
+          <Part id="story">
+            <section className="section" id="settings-story">
+              <h3>The story page</h3>
+              <StoryLookSection />
+            </section>
+          </Part>
+
+          <Part id="comfort">
+            <section className="section" id="settings-comfort">
+              <h3>Comfort</h3>
+              <ComfortSection />
+            </section>
+          </Part>
+
+          <Part id="presets">
+            <PresetsSection />
+          </Part>
+
           <Part id="voices">
             <section className="section" id="settings-voices">
               <h3>Voices</h3>
@@ -599,8 +625,26 @@ export function Settings() {
             </section>
           </Part>
 
+          <Part id="meaning">
+            <section className="section" id="settings-meaning">
+              <h3>Search by meaning</h3>
+              <MeaningSection />
+            </section>
+          </Part>
+
+          <Part id="sibyl">
+            <section className="section" id="settings-sibyl" data-settings="sibyl">
+              <h3>Sibyl</h3>
+              <SibylJobForm key={app.connections.length} />
+            </section>
+          </Part>
+
           <Part id="extensions">
             <ExtensionsSection open={open === "extensions"} onChanged={() => void refreshApp()} />
+          </Part>
+
+          <Part id="log">
+            <PromptLogSection open={open === "log"} />
           </Part>
 
           <Part id="backups">
@@ -655,7 +699,7 @@ export function Settings() {
                 Makes a text file that says which Cerberus this is, which pieces are on and how everything is set. Add what went wrong at the top, and send the file along. It never holds a key, a
                 story, a world, a person, or anything else you wrote, so it can be posted where others read it.
               </p>
-              <a className="btn" href={api.bugReportUrl} download>
+              <a className="btn" href={api.bugReportUrl()} download>
                 Make a bug report
               </a>
             </section>
@@ -838,7 +882,7 @@ function NarratorJobForm() {
   const { app, setApp } = useApp();
   const [job, setJob] = useState<NarratorJob>(app.narrator);
   const [error, setError] = useState<string | null>(null);
-  const settings = useSettingsHref();
+  const settings = href.settings();
   const connection = app.connections.find((c) => c.id === job.connectionId);
   const models = useModels(job.connectionId);
 
@@ -928,7 +972,7 @@ function NarratorJobForm() {
 
 /** The way to the part that has to be done first. */
 function ConnectFirst() {
-  return <a href={`${useSettingsHref()}/connections`}>Connect an AI</a>;
+  return <a href={`${href.settings()}/connections`}>Connect an AI</a>;
 }
 
 const HEAD_BLURB: Record<HeadName, string> = {

@@ -1,7 +1,7 @@
 import { devices, expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import type { RemoteStatus } from "../../src/shared/remote.ts";
 import type { AppState, LiveNow, PlayState } from "../../src/shared/types.ts";
-import { composer, ensureConnected, finished, json, newStory, replies, setNarratorModel } from "./helpers.ts";
+import { stateNow, composer, ensureConnected, finished, json, newStory, replies, setNarratorModel } from "./helpers.ts";
 
 // Playing from another device. The PC's own browser uses the usual address.
 // The "phone" is a second browser, sized and named like an iPhone, that comes
@@ -29,7 +29,7 @@ test.describe.configure({ mode: "serial" });
 
 test.afterAll(async ({ request }) => {
   await request.post("/api/remote/off", { data: {} });
-  const app = await json<AppState>(await request.get("/api/state"));
+  const app = await stateNow(request);
   if (app.narrator.connectionId !== null && app.narrator.model !== "") await setNarratorModel(request, "");
 });
 
@@ -208,7 +208,7 @@ test("on the phone: a connection is added, and a saved key is neither shown nor 
   await form.getByLabel(/^Address/).fill("http://localhost:10");
   await form.getByRole("button", { name: /^(Save|Add)/ }).click();
   await expect(form.getByRole("alert")).toContainText("Type the key again");
-  expect((await json<AppState>(await request.get("/api/state"))).connections.find((c) => c.id === keyed.id)!.baseUrl).toBe("http://localhost:9");
+  expect((await stateNow(request)).connections.find((c) => c.id === keyed.id)!.baseUrl).toBe("http://localhost:9");
   await form.getByLabel(/^Key/).fill("sk-typed-again-QRST");
   await form.getByRole("button", { name: /^(Save|Add)/ }).click();
   await expect(card).toContainText("localhost:10");

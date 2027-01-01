@@ -4,14 +4,14 @@ import { useState } from "react";
 import type { SibylJob } from "../../shared/sibyl.ts";
 import type { Effort } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
-import { useApp, useSettingsHref } from "../App.tsx";
+import { href, useApp } from "../App.tsx";
 import { ModelField, useModels } from "../screens/ModelField.tsx";
 import { EFFORTS } from "../../shared/choices.ts";
 import { Field, Notice } from "../ui.tsx";
 
 export function SibylJobForm() {
   const { app, setApp } = useApp();
-  const settings = useSettingsHref();
+  const settings = href.settings();
   const [job, setJob] = useState<SibylJob>(app.sibyl);
   const [error, setError] = useState<string | null>(null);
   const usedId = job.connectionId ?? app.narrator.connectionId;
