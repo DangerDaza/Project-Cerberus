@@ -49,6 +49,29 @@ export interface DungeonDoor extends Square {
   tells: string;
 }
 
+/** What an enemy is drawn as: a sheet of pictures. */
+export const BEASTS = ["skeleton", "ghoul", "wight"] as const;
+export type Beast = (typeof BEASTS)[number];
+
+/** One enemy of a plan: its stat block in the rule book, what it looks like, and where it waits. */
+export interface FoePlan extends Square {
+  creature: string;
+  look: Beast;
+}
+
+/** Who waits in a room (docs/decisions.md Du5). */
+export interface DungeonFoes {
+  room: string;
+  /** What is seen as they come. It goes into the story as it stands, so it says nothing of how many there are. */
+  comes: string;
+  /** What the fight is about, for its title and for whoever tells it. */
+  why: string;
+  /** As hard as the book lets a fight be. Left out: one of moderate difficulty. */
+  hard?: true;
+  /** Who it may be, from the easiest to the hardest. The party meets the hardest it is a match for. */
+  groups: FoePlan[][];
+}
+
 export interface Dungeon {
   id: string;
   name: string;
@@ -62,6 +85,7 @@ export interface Dungeon {
   doors: DungeonDoor[];
   things: DungeonThing[];
   torches: Square[];
+  foes: DungeonFoes[];
   /** Where the party begins, and the thing that leads out again. */
   begins: Square;
   out: string;
@@ -78,7 +102,10 @@ export type DungeonDeed =
   | { do: "open"; id: string }
   | { do: "use"; id: string }
   | { do: "say"; line: number; personId: number }
-  | { do: "leave" };
+  /** Enemies met in a room: who they are, and where they and the party stand as the fight begins. `brings`: whom it put into the scene. */
+  | { do: "fight"; room: string; foes: { personId: number; look: Beast }[]; stands: (Square & { personId: number })[]; brings: number[] }
+  /** `takes`: the enemies that go out of the scene with it. */
+  | { do: "leave"; takes?: number[] };
 
 /** How a dungeon stands, as the story's lines leave it. */
 export interface DungeonRun {
@@ -92,18 +119,21 @@ export interface DungeonRun {
   has: string[];
   /** Which of the party's ready lines have been said. */
   said: number[];
+  /** The rooms a fight has begun in. */
+  met: string[];
 }
 
 /** Reads the deeds from the oldest to the newest. Null when nobody is in a dungeon. */
 export function runOf(deeds: readonly DungeonDeed[], dungeonOf: (id: string) => Dungeon | undefined): DungeonRun | null {
   let run: DungeonRun | null = null;
   for (const d of deeds) {
-    if (d.do === "enter") run = { dungeon: d.dungeon, party: d.party, figures: d.figures, rooms: [], open: [], used: [], has: [], said: [] };
+    if (d.do === "enter") run = { dungeon: d.dungeon, party: d.party, figures: d.figures, rooms: [], open: [], used: [], has: [], said: [], met: [] };
     else if (d.do === "leave") run = null;
     else if (!run) continue;
     else if (d.do === "room") run.rooms.push(d.id);
     else if (d.do === "open") run.open.push(d.id);
     else if (d.do === "say") run.said.push(d.line);
+    else if (d.do === "fight") run.met.push(d.room);
     else {
       run.used.push(d.id);
       const gives = dungeonOf(run.dungeon)?.things.find((t) => t.id === d.id)?.act?.gives;
@@ -131,6 +161,25 @@ export function groundNow(d: Dungeon, run: Pick<DungeonRun, "open">): Ground {
   const solid = new Set([...d.doors.filter((x) => !run.open.includes(x.id)), ...d.things.filter((t) => !t.flat).flatMap(squaresOfThing)].map(keyOf));
   const walls = wallsOf(d);
   return { ...walls, rows: walls.rows.map((row, y) => [...row].map((c, x) => (solid.has(`${x},${y}`) ? "#" : c)).join("")) };
+}
+
+/** What the ground of a fight down there is called by: no ready-made ground has it. */
+const FIGHT_GROUND = "dungeon:";
+export const isDungeonGround = (g: Pick<Ground, "id"> | undefined): boolean => g?.id?.startsWith(FIGHT_GROUND) ?? false;
+
+/** Things that fill their square to the ceiling. Everything else that is not flat is low: it can be climbed over, and hidden behind. */
+const TALL: readonly ThingLook[] = ["statue", "stairs"];
+
+/**
+ * The same floor as a fight has it (docs/rulebook.md R131): what is low is in the way and gives cover, a statue fills
+ * its square, and what nobody has seen yet is as good as a wall.
+ */
+export function fightGround(d: Dungeon, run: Pick<DungeonRun, "open" | "rooms">): Ground {
+  const seen = (id: string): boolean => run.rooms.includes(id);
+  const floors: Box[] = [...d.rooms.filter((r) => seen(r.id)), ...d.ways.filter((w) => w.joins.some(seen) && (!w.door || run.open.includes(w.door)))];
+  const on = new Map(d.things.filter((t) => !t.flat).flatMap((t) => squaresOfThing(t).map((s) => [keyOf(s), TALL.includes(t.look) ? "T" : "o"] as const)));
+  const rows = Array.from({ length: d.high }, (_, y) => Array.from({ length: d.wide }, (_, x) => (floors.some((f) => within(f, { x, y })) ? (on.get(`${x},${y}`) ?? ".") : "#")).join(""));
+  return { id: FIGHT_GROUND + d.id, name: d.name, rows };
 }
 
 const ANY = Number.MAX_SAFE_INTEGER;
@@ -189,6 +238,27 @@ export function placesBeside(g: Ground, at: Square, count: number): Square[] {
     .map(({ x, y }) => ({ x, y }));
 }
 
+/** How many squares apart two are, corners counted as one. */
+const apart = (a: Square, b: Square): number => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+
+/**
+ * Where a party stands as it meets somebody: whoever leads where they came in, and the rest as near to them as can be,
+ * in the same room rather than in the way behind, and nobody right beside an enemy.
+ */
+export function partyPlaces(d: Dungeon, g: Ground, at: Square, count: number, foes: readonly Square[]): Square[] {
+  const room = roomAt(d, at);
+  const free = [...reachOf(g, walker(at), [], 40).values()].filter((s) => !sameSquare(s, at) && !foes.some((f) => sameSquare(f, s)));
+  const cost = (s: Square & { feet: number }): number => s.feet + (roomAt(d, s)?.id === room?.id ? 0 : 20) + (foes.some((f) => apart(f, s) <= 2) ? 60 : 0) + (d.things.some((t) => !t.flat && squaresOfThing(t).some((q) => sameSquare(q, s))) ? 40 : 0);
+  return free.sort((a, b) => cost(a) - cost(b)).slice(0, count).map(({ x, y }) => ({ x, y }));
+}
+
+/** The nearest square that can be walked on, for somebody a fight left on a heap of bones. */
+export function walkableNear(d: Dungeon, run: Pick<DungeonRun, "open">, at: Square): Square {
+  const g = groundNow(d, run);
+  const all = [...reachOf(g, walker(d.begins), [], ANY).values()].sort((a, b) => apart(a, at) - apart(b, at) || a.feet - b.feet);
+  return all[0] ? { x: all[0].x, y: all[0].y } : d.begins;
+}
+
 /** Everything wrong with a plan, in words. Empty when it can be played from end to end. */
 export function faultsOf(d: Dungeon): string[] {
   const out: string[] = [];
@@ -197,6 +267,13 @@ export function faultsOf(d: Dungeon): string[] {
   if (heightOf(g) !== d.high || widthOf(g) !== d.wide) out.push("its size is wrong");
   if (solidAt(open, d.begins)) out.push("the party begins in something solid");
   if (!d.things.some((t) => t.id === d.out)) out.push("there is no way out");
+  for (const f of d.foes) {
+    if (!d.rooms.some((r) => r.id === f.room)) out.push(`enemies wait in ${f.room}, which is no room`);
+    for (const group of f.groups) {
+      if (new Set(group.map(keyOf)).size !== group.length) out.push(`two enemies share a square in ${f.room}`);
+      for (const x of group) if (solidAt(groundNow(d, { open: [] }), x) || roomAt(d, x)?.id !== f.room) out.push(`an enemy of ${f.room} stands where nobody can`);
+    }
+  }
   const ids = [...d.rooms, ...d.doors, ...d.things].map((x) => x.id);
   if (new Set(ids).size !== ids.length) out.push("two parts share an id");
   for (const t of d.things) if (t.look !== "stairs" && !squaresOfThing(t).every((s) => roomAt(d, s))) out.push(`${t.name} is not in a room`);
@@ -236,6 +313,16 @@ export interface Walks {
   personId: number;
   name: string;
   figure: Figure;
+  /** They are at 0 Hit Points, and walk nowhere by themselves. */
+  down?: true;
+}
+
+/** An enemy as the map has it out of a fight: it waits, or it lies where it fell. */
+export interface FoeSeen extends Square {
+  personId: number;
+  name: string;
+  look: Beast;
+  down: boolean;
 }
 
 export interface DungeonView {
@@ -243,7 +330,7 @@ export interface DungeonView {
   ready: { id: string; name: string; about: string }[];
   /** Who could come along: everyone in the scene but the player's own character. */
   could: Walks[];
-  now: (DungeonRun & { at: Square; walks: Walks[] }) | null;
+  now: (DungeonRun & { at: Square; walks: Walks[]; foes: FoeSeen[] }) | null;
 }
 
 /** How many can come along with the player's own character. */

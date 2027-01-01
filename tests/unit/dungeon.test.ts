@@ -6,7 +6,10 @@ import { STARTER_CONDITIONS } from "../../src/shared/rules.ts";
 import { buildBanterPrompt, BANTER_RULES_LABEL, readBanter } from "../../src/server/dungeon/stock.ts";
 import { standinHeard } from "../../src/server/ai/standin.ts";
 import { giveCondition } from "../../src/server/rules/conditions.ts";
-import { setSetting } from "../../src/server/rulebook/light.ts";
+import { changeHitPoints } from "../../src/server/rulebook/full.ts";
+import { fightDo, writeEnd } from "../../src/server/rulebook/fight.ts";
+import type { Outcome } from "../../src/shared/rulebook-fight.ts";
+import { setSetting, setSheet, sheetOf } from "../../src/server/rulebook/light.ts";
 import { DUNGEONS, CRYPT } from "../../src/shared/dungeon-crypt.ts";
 import { faultsOf, groundNow, pressedAt, runOf, wayToReach, type DungeonRequest } from "../../src/shared/dungeon.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
@@ -61,6 +64,19 @@ describe("in a story", () => {
     if (way.length > 0) does({ do: "move", to: way.at(-1)! });
     does({ do: "use", id });
   };
+  const fight = () => t.play.getState(t.world, storyId).rulebook?.fight ?? null;
+  const over = (how: Outcome): void => writeEnd(t.world, storyId, how, "It was short.");
+  /** The same, and whoever is met on the way is beaten. */
+  const past = (id: string): void => {
+    for (let n = 0; n < 4; n++) {
+      try {
+        return use(id);
+      } catch (err) {
+        if (!fight()) throw err;
+        over("won");
+      }
+    }
+  };
   const linesCame = (): Promise<unknown> => vi.waitFor(() => expect(t.world.getMeta(`dungeon.lines.${storyId}`)).not.toBe(""));
 
   beforeEach(async () => {
@@ -80,14 +96,13 @@ describe("in a story", () => {
     for (const id of ["hall-door", "gate"]) use(id);
     expect(now().open).toEqual(["hall-door"]);
     expect(() => does({ do: "move", to: { x: 17, y: 4 } })).toThrow("no way");
-    for (const id of ["mound", "gate", "coffin", "chest"]) use(id);
+    for (const id of ["mound", "gate", "coffin", "chest"]) past(id);
     expect(now().has).toEqual(["the saint's key", "the silver lantern"]);
-    for (const r of [{ x: 28, y: 13 }, { x: 5, y: 21 }]) {
-      if (groundNow(CRYPT, now()).rows[r.y]![r.x] === "#") r.y += 1;
-      for (const id of r.x === 5 ? ["bone-door"] : ["chapel-door"]) use(id);
-      does({ do: "move", to: r });
-    }
-    does({ do: "move", to: { x: 27, y: 22 } });
+    past("bone-door");
+    does({ do: "move", to: { x: 5, y: 21 } });
+    past("chapel-door");
+    does({ do: "move", to: { x: 28, y: 14 } });
+    expect(new Set(now().met)).toEqual(new Set(CRYPT.foes.map((f) => f.room)));
     expect(new Set(now().rooms).size).toBe(CRYPT.rooms.length);
     expect(spoken()).toBeGreaterThan(3);
     expect(new Set(now().said).size).toBe(now().said.length);
@@ -106,6 +121,123 @@ describe("in a story", () => {
     // Put back, the door is open again, and they stand where they stood.
     t.play.redo(t.world, storyId);
     expect(now()).toMatchObject({ open: ["hall-door"], at: { x: 17, y: 14 } });
+  });
+
+  const atLevel = (who: number, level: number): void => {
+    const sheet = sheetOf(t.world, who);
+    setSheet(t.world, who, { ...sheet, vitals: { ...sheet.vitals, hitDice: { count: level, die: 10 } } as never });
+  };
+  const down = (who: number): void => changeHitPoints(t.world, storyId, { personId: who, action: "damage", amount: 400, kind: "" }, { writing: false });
+  /** Into the ossuary, by the door from the hall. */
+  const toBones = (): void => {
+    use("hall-door");
+    does({ do: "move", to: { x: 17, y: 14 } });
+    does({ do: "move", to: { x: 8, y: 14 } });
+  };
+  const sam = () => t.world.getStory(storyId)!.player_id;
+  const foes = () => fight()!.fighters.filter((f) => f.side === "against");
+
+  it("stops the party where it meets somebody, and the fight is on the squares they all stand on", () => {
+    does({ do: "enter", dungeon: "crypt", party: [sarah] });
+    toBones();
+    const { map, fight: on } = t.play.getState(t.world, storyId).rulebook!;
+    expect(map!.ground.id).toBe("dungeon:crypt");
+    const at = (id: number) => map!.stands.find((s) => s.personId === id)!;
+    // The passage from the hall ends here, two squares short of where they were going.
+    expect(at(sam())).toMatchObject({ x: 9, y: 14 });
+    expect(Math.abs(at(sarah).x - 9) + Math.abs(at(sarah).y - 14)).toBeLessThan(3);
+    for (const f of foes()) expect(CRYPT.foes[0]!.groups.at(-1)).toContainEqual(expect.objectContaining({ x: at(f.personId).x, y: at(f.personId).y }));
+    expect(on!.fighters.map((f) => f.side).sort().slice(-2)).toEqual(["with", "with"]);
+    // What nobody has seen is a wall, a heap is something to hide behind, and a saint fills its square.
+    expect([map!.ground.rows[22]![27], map!.ground.rows[12]![7], map!.ground.rows[12]![14], map!.ground.rows[14]![11]]).toEqual(["#", "o", "T", "."]);
+    expect(() => fightDo(t.world, storyId, { do: "map", ground: "open" }, { writing: false })).toThrow("stays on its map");
+    expect(() => does({ do: "move", to: { x: 9, y: 15 } })).toThrow("A fight is on");
+  });
+
+  it("meets more of them the stronger the party is", () => {
+    const meets = (level: number): number => {
+      for (const id of [sam(), sarah]) atLevel(id, level);
+      does({ do: "enter", dungeon: "crypt", party: [sarah] });
+      toBones();
+      const n = foes().length;
+      over("won");
+      does({ do: "leave" });
+      return n;
+    };
+    expect([meets(1), meets(2), meets(3)]).toEqual([3, 4, 4]);
+  });
+
+  it("leaves the beaten where they fell, and nobody meets them again", () => {
+    does({ do: "enter", dungeon: "crypt", party: [sarah] });
+    toBones();
+    const all = foes();
+    for (const f of all) down(f.personId);
+    over("won");
+    expect(new Map(now().foes.map((f) => [f.personId, f.down]))).toEqual(new Map(all.map((f) => [f.personId, true])));
+    expect(now().at).toEqual({ x: 9, y: 14 });
+    does({ do: "move", to: { x: 8, y: 14 } });
+    expect(fight()).toBeNull();
+    expect(now().at).toEqual({ x: 8, y: 14 });
+    // They are in nobody's party, and out of the scene once the party is out of the dungeon. Undo brings both back.
+    const here = () => t.world.listCast(t.world.currentScene(storyId)!.id).filter((c) => c.present).map((c) => c.personId);
+    expect(here()).toEqual(expect.arrayContaining(all.map((f) => f.personId)));
+    does({ do: "leave" });
+    expect(here().sort()).toEqual([sam(), sarah].sort());
+    expect(t.play.getState(t.world, storyId).dungeon!.could.map((w) => w.personId)).toEqual([sarah]);
+    t.play.undo(t.world, storyId);
+    expect(here()).toEqual(expect.arrayContaining(all.map((f) => f.personId)));
+    expect(now().foes).toHaveLength(all.length);
+  });
+
+  it("keeps those the party ran from where they were, and the party is back at the stairs", () => {
+    does({ do: "enter", dungeon: "crypt", party: [sarah] });
+    toBones();
+    const all = foes().map((f) => f.personId).sort();
+    down(all[0]!);
+    over("fled");
+    expect(now().at).toEqual(CRYPT.begins);
+    expect(now().foes.filter((f) => !f.down).map((f) => f.personId).sort()).toEqual(all.slice(1));
+    does({ do: "move", to: { x: 8, y: 14 } });
+    expect(foes().map((f) => f.personId).sort()).toEqual(all.slice(1));
+  });
+
+  it("begins with the same enemies when the fight was taken back, and takes them out of the scene with it", () => {
+    does({ do: "enter", dungeon: "crypt", party: [sarah] });
+    toBones();
+    const all = foes().map((f) => f.personId).sort();
+    const here = () => t.world.listCast(t.world.currentScene(storyId)!.id).filter((c) => c.present).map((c) => c.personId);
+    t.play.undo(t.world, storyId);
+    expect(fight()).toBeNull();
+    // Wherever they try to go now, they are in the room with them.
+    does({ do: "move", to: { x: 17, y: 14 } });
+    expect(foes().map((f) => f.personId).sort()).toEqual(all);
+    t.play.undo(t.world, storyId);
+    t.play.undo(t.world, storyId);
+    expect(here().sort()).toEqual([sam(), sarah].sort());
+    t.play.redo(t.world, storyId);
+    expect(here()).toEqual(expect.arrayContaining(all));
+    t.play.undo(t.world, storyId);
+    does({ do: "move", to: { x: 9, y: 15 } });
+    expect(foes().map((f) => f.personId).sort()).toEqual(all);
+    // The People page has each of them once.
+    expect(t.world.listPeople().filter((p) => p.name.startsWith("Skeleton"))).toHaveLength(all.length);
+  });
+
+  it("goes nowhere while the one who leads is down, and a fight begun in the story is on the same map", () => {
+    does({ do: "enter", dungeon: "crypt", party: [sarah] });
+    does({ do: "move", to: { x: 19, y: 23 } });
+    const walter = personId(t.world, "Walter Brask");
+    t.play.setCast(t.world, storyId, { personId: walter, present: true, state: "" });
+    fightDo(t.world, storyId, { do: "start", ground: "story", fighters: [{ personId: sam(), side: "with" }, { personId: sarah, side: "with" }, { personId: walter, side: "against" }] }, { writing: false });
+    const { map } = t.play.getState(t.world, storyId).rulebook!;
+    expect(map!.ground.id).toBe("dungeon:crypt");
+    expect(map!.stands.find((s) => s.personId === sam())).toMatchObject({ x: 19, y: 23 });
+    expect(map!.stands).toHaveLength(3);
+    down(sam());
+    over("won");
+    expect(now().walks[0]!.down).toBe(true);
+    expect(() => does({ do: "move", to: { x: 17, y: 22 } })).toThrow("is down");
+    does({ do: "leave" });
   });
 
   it("tells the narrator where they stand and what they do not know yet, and only while they are down there", async () => {

@@ -7,15 +7,16 @@
 import { DUNGEONS, dungeonOf } from "../../shared/dungeon-crypt.ts";
 import {
   FIGURES,
+  fightGround,
   groundNow,
   PARTY_MOST,
   reaches,
   roomAt,
-  runOf,
   wayTo,
+  type Beast,
   type Dungeon,
   type DungeonDeed,
-  type DungeonRun,
+  type DungeonFoes,
   type DungeonView,
   type Figure,
   type Moment,
@@ -23,7 +24,10 @@ import {
   type Walks,
 } from "../../shared/dungeon.ts";
 import type { WordRange } from "../../shared/replylength.ts";
+import { isOnlyEnemy } from "../../shared/enemies.ts";
+import { budgetFor, levelOf } from "../../shared/rulebook-encounter.ts";
 import { solidAt, type Square } from "../../shared/rulebook-map.ts";
+import { sheetFromStatBlock } from "../../shared/rulebook-sheet.ts";
 import { makeConnector } from "../ai/connect.ts";
 import { aiOptions } from "../ai/inforce.ts";
 import { estimateCostUsd } from "../ai/pricing.ts";
@@ -32,56 +36,33 @@ import { parseJson, type MessageRow, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { logAs } from "../promptlog.ts";
 import { conditionLines, countsAt, listConditions } from "../rules/conditions.ts";
-import { fightNow } from "../rulebook/fight.ts";
+import { fightDo, fightNow } from "../rulebook/fight.ts";
+import { standingIn } from "../rulebook/full.ts";
+import { srd } from "../rulebook/library.ts";
+import { makeOpponents } from "../rulebook/opponents.ts";
 import { storyReader } from "../rulebook/filling.ts";
 import { getSetting, sheetOf } from "../rulebook/light.ts";
 import { takesHold } from "../rulebook/proof.ts";
 import { useOf } from "../used.ts";
 import { buildBanterPrompt, readBanter, type BanterAsk, type BanterLine } from "./stock.ts";
+import { deedOf, foesIn, foesSeen, isUp, keepAt, keptOf, partyOn, standsAt, visitOf, type Visit } from "./visit.ts";
 
 const BANTER_MS = 120_000;
 /** How many squares are walked in quiet before somebody says something for no reason. */
 const QUIET_FOR = 22;
 
-const atKey = (storyId: number): string => `dungeon.at.${storyId}`;
 const stockKey = (storyId: number): string => `dungeon.lines.${storyId}`;
+const foesKey = (storyId: number): string => `dungeon.foes.${storyId}`;
 
-interface Kept {
-  /** The line of the story the party went in with. What was kept for another visit counts for nothing. */
+/** The party's ready lines, for the visit that began with the line `entered`. */
+interface KeptStock {
   entered: number;
-}
-interface KeptAt extends Kept, Square {
-  /** Squares walked since somebody last said something. */
-  quiet: number;
-}
-interface KeptStock extends Kept {
   lines: BanterLine[];
 }
-
-const deedOf = (m: MessageRow): DungeonDeed | null => (m.kind === "dungeon" ? parseJson<DungeonDeed>(m.data) : null);
-
-/** The visit that is on in these lines of a story, and the line it began with. */
-function visitOf(messages: readonly MessageRow[]): { run: DungeonRun; entered: number; d: Dungeon } | null {
-  const deeds = messages.flatMap((m) => {
-    const deed = deedOf(m);
-    return deed ? [{ id: m.id, deed }] : [];
-  });
-  const run = runOf(deeds.map((x) => x.deed), dungeonOf);
-  const d = run && dungeonOf(run.dungeon);
-  return run && d ? { run, d, entered: deeds.findLast((x) => x.deed.do === "enter")!.id } : null;
-}
-
-const keptOf = <T extends Kept>(world: WorldDb, key: string, entered: number): T | null => {
-  const kept = parseJson<T>(world.getMeta(key) || null);
-  return kept?.entered === entered ? kept : null;
-};
-
-/** Where the party stands. Where that can no longer be (a door's opening was taken back), it is at the stairs. */
-function standsAt(world: WorldDb, storyId: number, v: NonNullable<ReturnType<typeof visitOf>>): { at: Square; quiet: number } {
-  const kept = keptOf<KeptAt>(world, atKey(storyId), v.entered);
-  const ground = groundNow(v.d, v.run);
-  const ok = kept && !solidAt(ground, kept) && wayTo(ground, v.d.begins, kept) !== null;
-  return ok ? { at: { x: kept.x, y: kept.y }, quiet: kept.quiet } : { at: v.d.begins, quiet: 0 };
+/** The people made for each room's enemies in this visit, so that a fight taken back and met again is with the same ones. */
+interface KeptFoes {
+  entered: number;
+  rooms: Record<string, { personId: number; look: Beast }[]>;
 }
 
 // ---- who walks as what -------------------------------------------------------------------------------------------
@@ -109,6 +90,13 @@ function walksOf(world: WorldDb, ids: readonly number[]): Walks[] {
 
 // ---- what the screen and the narrator are given ------------------------------------------------------------------
 
+/** Everyone in a scene who could come along: nobody who is only an enemy out of a fight. */
+const partyLike = (world: WorldDb, sceneId: number): number[] =>
+  world.listCast(sceneId).flatMap((c) => {
+    const p = c.present ? world.getPerson(c.personId) : undefined;
+    return p && !isOnlyEnemy(p) ? [p.id] : [];
+  });
+
 /** Null in a world that is not played the Full way: a dungeon is walked by the same rules its fights will be. */
 export function dungeonView(world: WorldDb, storyId: number): DungeonView | null {
   const story = world.getStory(storyId);
@@ -116,12 +104,16 @@ export function dungeonView(world: WorldDb, storyId: number): DungeonView | null
   if (!story || !scene || getSetting(world).mode !== "full") return null;
   const v = visitOf(world.listMessages(storyId));
   if (v) {
-    return { ready: [], could: [], now: { ...v.run, at: standsAt(world, storyId, v).at, walks: [story.player_id, ...v.run.party].flatMap((personId, i) => {
+    const walks = [story.player_id, ...v.run.party].flatMap((personId, i): Walks[] => {
       const p = world.getPerson(personId);
-      return p ? [{ personId, name: p.name, figure: v.run.figures[i] ?? "fighter" }] : [];
-    }) } };
+      const state = p && standingIn(world, storyId, personId).standing.state;
+      // The dead stay where they fell. The player's own character is always there to be seen.
+      if (!p || (state === "dead" && i > 0)) return [];
+      return [{ personId, name: p.name, figure: v.run.figures[i] ?? "fighter", ...(state === "up" ? {} : { down: true as const }) }];
+    });
+    return { ready: [], could: [], now: { ...v.run, at: standsAt(world, storyId, v).at, walks, foes: foesSeen(world, storyId, v) } };
   }
-  const here = world.listCast(scene.id).filter((c) => c.present && c.personId !== story.player_id).map((c) => c.personId);
+  const here = partyLike(world, scene.id).filter((id) => id !== story.player_id);
   return { ready: DUNGEONS.map(({ id, name, about }) => ({ id, name, about })), could: walksOf(world, [story.player_id, ...here]).slice(1), now: null };
 }
 
@@ -154,14 +146,19 @@ export function dungeonLines(world: WorldDb, storyId: number, history: readonly 
     });
   const things = d.things.filter((t) => room && roomAt(d, t)?.id === room.id).map((t) => `${t.name}${t.act ? (run.used.includes(t.id) ? " (looked at already)" : " (not looked at yet)") : ""}`);
   const party = run.party.map((id) => world.getPerson(id)?.name ?? "").filter(Boolean);
+  const seen = foesSeen(world, storyId, v);
+  const fallen = seen.filter((f) => f.down && room && roomAt(d, f)?.id === room.id).map((f) => f.name);
+  const waiting = [...new Set(seen.filter((f) => !f.down).map((f) => roomAt(d, f)?.id ?? ""))].map((id) => `${seen.filter((f) => !f.down && roomAt(d, f)?.id === id).map((f) => f.name).join(", ")} in ${name(id)}`);
   return [
     `<dungeon>`,
     `${own.name} is in a dungeon the player walks through on a map: ${d.name}. ${party.length > 0 ? `With them: ${party.join(", ")}. Nobody else came along.` : "They went in alone."} This is where they are, whatever the scene's place says.`,
     room ? `They stand in ${room.name}. ${room.found}` : "They stand in a passage between two rooms.",
     things.length > 0 ? `In it: ${things.join(", ")}.` : "",
+    fallen.length > 0 ? `Lying here, beaten: ${fallen.join(", ")}.` : "",
+    waiting.length > 0 ? `They got away from a fight, and these still wait where they were: ${waiting.join("; ")}.` : "",
     ways.length > 0 ? `Ways out of it: ${ways.join("; ")}.` : "",
     run.has.length > 0 ? `Found so far and carried: ${run.has.join(", ")}.` : "",
-    `The map decides where they go and what is there. Do not move anyone to another room, open a door, take or find anything, or make up a room, a creature or a trap. What has not been looked at yet, they do not know. Leave the next step to the player.`,
+    `The map decides where they go and what is there. Do not move anyone to another room, open a door, take or find anything, or make up a room, a creature or a trap, and do not begin a fight: whoever waits down there is met on the map. What has not been looked at yet, they do not know. Leave the next step to the player.`,
     saidOnMap(history) ? `The player reads this beside the map, so be brief: one or two people answer, in a sentence or two each, and whoever has nothing to add says nothing.` : "",
     `</dungeon>`,
   ]
@@ -194,7 +191,7 @@ export function dungeonDo(app: AppDb, world: WorldDb, storyId: number, raw: Reco
     if (v) throw new UserError("You are in a dungeon already.", 409);
     const d = typeof raw.dungeon === "string" ? dungeonOf(raw.dungeon) : undefined;
     if (!d) throw new UserError("That dungeon doesn't exist.", 404);
-    const here = new Set(world.listCast(scene.id).filter((c) => c.present).map((c) => c.personId));
+    const here = new Set(partyLike(world, scene.id));
     const party = [...new Set(Array.isArray(raw.party) ? raw.party : [])].filter((id): id is number => typeof id === "number" && id !== story.player_id && here.has(id));
     if (party.length > PARTY_MOST) throw new UserError(`At most ${PARTY_MOST} can come along.`);
     // As the page that asked who comes along showed them.
@@ -207,7 +204,7 @@ export function dungeonDo(app: AppDb, world: WorldDb, storyId: number, raw: Reco
       const entered = write({ do: "enter", dungeon: d.id, party, figures }, `${own} goes down into ${d.name}${listed ? ` with ${listed}` : " alone"}.`).id;
       const room = roomAt(d, d.begins);
       if (room) write({ do: "room", id: room.id }, room.found);
-      world.setMeta(atKey(storyId), JSON.stringify({ entered, ...d.begins, quiet: 0 } satisfies KeptAt));
+      keepAt(world, storyId, { entered, fights: [] }, d.begins, 0);
       world.setMeta(stockKey(storyId), "");
     });
     askLines(app, world, storyId, opts.changed);
@@ -218,13 +215,30 @@ export function dungeonDo(app: AppDb, world: WorldDb, storyId: number, raw: Reco
   const { d, run, entered } = v;
   const own = world.getPerson(story.player_id)!.name;
   if (raw.do === "leave") {
-    write({ do: "leave" }, `${own} comes back up out of ${d.name}.`);
+    // Whatever was met stays down there.
+    const there = new Set(world.listCast(scene.id).filter((c) => c.present).map((c) => c.personId));
+    const takes = [...new Set(v.fights.flatMap((f) => f.deed?.foes.map((x) => x.personId) ?? []))].filter((id) => there.has(id));
+    world.db.transaction(() => {
+      write({ do: "leave", ...(takes.length > 0 ? { takes } : {}) }, `${own} comes back up out of ${d.name}.`);
+      for (const id of takes) world.setCastMember(scene.id, id, false, "");
+    });
     return;
   }
+  if (!isUp(world, storyId, story.player_id)) throw new UserError(`${own} is down, and goes nowhere. Somebody has to get them back on their feet first. That can be done in the story, or you can leave.`, 409);
 
   const stands = standsAt(world, storyId, v);
   const ground = groundNow(d, run);
-  const keep = (at: Square, quiet: number): void => world.setMeta(atKey(storyId), JSON.stringify({ entered, x: at.x, y: at.y, quiet } satisfies KeptAt));
+  const keep = (at: Square, quiet: number): void => keepAt(world, storyId, v, at, quiet);
+  /** The enemies of the room they have come into get up, and the fight with them begins on the same squares. */
+  const meet = (at: Square, foes: DungeonFoes): void => {
+    world.db.transaction(() => {
+      const fighters = meetFoes(world, storyId, scene.id, visitOf(world.listMessages(storyId))!, at, foes, write);
+      fightDo(world, storyId, { do: "start", fighters, why: foes.why }, { writing: opts.writing });
+    });
+  };
+  // A fight that was taken back, or that never began: whoever waits in this room has not gone.
+  const beside = foesIn(world, storyId, v, roomAt(d, stands.at)?.id);
+  if (beside) return meet(stands.at, beside);
   // A restart, or a request that failed, leaves a party without its lines. They are asked for once more.
   askLines(app, world, storyId, opts.changed);
 
@@ -241,18 +255,32 @@ export function dungeonDo(app: AppDb, world: WorldDb, storyId: number, raw: Reco
     return true;
   };
   /** Whether the thing that happened last was not somebody saying something. */
-  const quietBefore = world.listMessages(storyId).flatMap((m) => deedOf(m) ?? []).at(-1)?.do !== "say";
+  const lastDeed = world.listMessages(storyId).flatMap((m) => deedOf(m) ?? []).at(-1);
+  const quietBefore = lastDeed?.do !== "say";
 
   if (raw.do === "move") {
-    const to = squareOf(raw.to);
-    const way = solidAt(ground, to) ? null : wayTo(ground, stands.at, to);
-    if (way === null) throw new UserError("There is no way there.", 409);
+    const wanted = squareOf(raw.to);
+    const whole = solidAt(ground, wanted) ? null : wayTo(ground, stands.at, wanted);
+    if (whole === null) throw new UserError("There is no way there.", 409);
+    // Nobody walks past an enemy: the way ends where it comes into their room.
+    const met = whole.findIndex((s) => foesIn(world, storyId, v, roomAt(d, s)?.id) !== null);
+    const way = met < 0 ? whole : whole.slice(0, met + 1);
+    const to = way.at(-1) ?? stands.at;
     const found = [...new Set(way.map((s) => roomAt(d, s)).filter((r) => r !== undefined))].filter((r) => !run.rooms.includes(r.id));
+    if (met >= 0) {
+      world.db.transaction(() => {
+        for (const r of found) write({ do: "room", id: r.id }, r.found);
+        keep(to, 0);
+        meet(to, foesIn(world, storyId, v, roomAt(d, to)?.id)!);
+      });
+      return;
+    }
     world.db.transaction(() => {
       for (const r of found) write({ do: "room", id: r.id }, r.found);
       const walked = stands.quiet + way.length;
-      // A room is worth a word. So is a long walk in silence.
-      const when: Moment | null = found.length > 0 ? found.at(-1)!.mood : run.said.length === 0 && run.rooms.length === 1 ? "start" : walked >= QUIET_FOR ? "quiet" : null;
+      // A room is worth a word, and one that was fought for has it after the fight. So is a long walk in silence.
+      const won = lastDeed?.do === "fight" ? d.rooms.find((r) => r.id === lastDeed.room) : undefined;
+      const when: Moment | null = won ? won.mood : found.length > 0 ? found.at(-1)!.mood : run.said.length === 0 && run.rooms.length === 1 ? "start" : walked >= QUIET_FOR ? "quiet" : null;
       const said = when !== null && speak(when);
       keep(to, said ? 0 : walked);
     });
@@ -284,6 +312,48 @@ export function dungeonDo(app: AppDb, world: WorldDb, storyId: number, raw: Reco
     return;
   }
   throw new UserError("That can't be done in a dungeon.");
+}
+
+// ---- enemies ------------------------------------------------------------------------------------------------------
+
+/** Who waits in a room this time: the hardest of its groups that the book has this party a match for. */
+function groupFor(world: WorldDb, party: readonly number[], foes: DungeonFoes): DungeonFoes["groups"][number] {
+  const budget = budgetFor(party.map((id) => levelOf(sheetOf(world, id)) ?? 1))[foes.hard ? "high" : "moderate"];
+  const xp = (creature: string): number => {
+    const entry = srd().entry(creature)?.entry;
+    return entry?.kind === "creature" ? (sheetFromStatBlock(entry).sheet.challenge?.xp ?? 0) : 0;
+  };
+  // gameplay-toolbox/combat-encounters/troubleshooting/many-creatures: no more than two for each character.
+  const fits = foes.groups.filter((g) => g.length <= party.length * 2 && g.reduce((n, f) => n + xp(f.creature), 0) <= budget);
+  return fits.at(-1) ?? foes.groups[0]!;
+}
+
+/** Puts a room's enemies into the scene with the line that says how they come, and answers who fights. */
+function meetFoes(world: WorldDb, storyId: number, sceneId: number, v: Visit, at: Square, foes: DungeonFoes, write: (deed: DungeonDeed, text: string) => unknown): { personId: number; side: "with" | "against" }[] {
+  const own = world.getStory(storyId)!.player_id;
+  const here = new Set(world.listCast(sceneId).filter((c) => c.present).map((c) => c.personId));
+  const party = [own, ...v.run.party.filter((id) => here.has(id) && world.getPerson(id) && standingIn(world, storyId, id).standing.state !== "dead")];
+  const sides = (list: readonly { personId: number }[]) => [...party.map((personId) => ({ personId, side: "with" as const })), ...list.map((f) => ({ personId: f.personId, side: "against" as const }))];
+  // Met already, and the fight's beginning was taken back: they stand as they stood.
+  if (v.waits?.room === foes.room) return sides(v.waits.foes);
+
+  const before = v.fights.findLast((f) => f.deed?.room === foes.room)?.deed;
+  const places = before ? new Map(before.stands.map((s) => [s.personId, s as Square])) : new Map<number, Square>();
+  let who = before?.foes.filter((f) => isUp(world, storyId, f.personId)) ?? [];
+  if (!before) {
+    const group = groupFor(world, party, foes);
+    const kept = keptOf<KeptFoes>(world, foesKey(storyId), v.entered)?.rooms ?? {};
+    const same = kept[foes.room]?.filter((f) => world.getPerson(f.personId)) ?? [];
+    who = same.length === group.length && same.every((f, i) => f.look === group[i]!.look) ? same : group.map((f) => ({ personId: makeOpponents(world, srd().entry(f.creature)!, 1)[0]!.id, look: f.look }));
+    who.forEach((f, i) => places.set(f.personId, group[i]!));
+    world.setMeta(foesKey(storyId), JSON.stringify({ entered: v.entered, rooms: { ...kept, [foes.room]: who } } satisfies KeptFoes));
+  }
+  const foeStands = who.map((f) => ({ personId: f.personId, x: places.get(f.personId)!.x, y: places.get(f.personId)!.y }));
+  const stands = [...partyOn(v.d, fightGround(v.d, v.run), at, party, foeStands).map(([personId, s]) => ({ personId, ...s })), ...foeStands];
+  const brings = who.map((f) => f.personId).filter((id) => !here.has(id));
+  write({ do: "fight", room: foes.room, foes: who, stands, brings }, before ? "They are still here, and they have heard you come back." : foes.comes);
+  for (const id of brings) world.setCastMember(sceneId, id, true, "");
+  return sides(who);
 }
 
 // ---- the party's lines -------------------------------------------------------------------------------------------

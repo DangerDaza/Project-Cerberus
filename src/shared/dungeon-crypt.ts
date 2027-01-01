@@ -1,7 +1,11 @@
 // The first dungeon, made by hand: eight rooms under a chapel that nobody visits any more. It belongs to no world and
 // names nobody, so it can be gone into from any story.
 
-import type { Dungeon } from "./dungeon.ts";
+import type { Dungeon, FoePlan } from "./dungeon.ts";
+
+const skeleton = (x: number, y: number): FoePlan => ({ creature: "creature:skeleton", look: "skeleton", x, y });
+const ghoul = (x: number, y: number): FoePlan => ({ creature: "creature:ghoul", look: "ghoul", x, y });
+const wight = (x: number, y: number): FoePlan => ({ creature: "creature:wight", look: "wight", x, y });
 
 export const CRYPT: Dungeon = {
   id: "crypt",
@@ -53,6 +57,34 @@ export const CRYPT: Dungeon = {
     { id: "brazier-2", name: "a brazier", look: "brazier", x: 20, y: 4 },
     { id: "coffin", name: "the stone coffin", look: "tomb", x: 16, y: 3, w: 2, act: { word: "Look inside", mood: "tomb", tells: "The coffin is empty. The stone inside is scratched from end to end, and the scratches are at the height of a hand." } },
     { id: "chest", name: "the chest", look: "chest", x: 28, y: 3, act: { word: "Open", mood: "treasure", tells: "On a bed of old coins lies a small silver lantern. It is lit, and it gives no heat.", gives: "the silver lantern" } },
+  ],
+  foes: [
+    {
+      room: "bones",
+      comes: "The heaps along the walls begin to stir. What gets up out of them has hands, and there are blades in the hands.",
+      why: "The dead of the ossuary get up and bar the way",
+      groups: [[skeleton(5, 12)], [skeleton(5, 12), skeleton(3, 13)], [skeleton(5, 12), skeleton(3, 13), skeleton(4, 12)], [skeleton(5, 12), skeleton(3, 13), skeleton(4, 12), skeleton(3, 12)]],
+    },
+    {
+      room: "store",
+      comes: "Something scrapes behind the jars and stops. Then it comes out into the light, and it has smelled you.",
+      why: "Something that feeds on the dead has made its home among the jars",
+      groups: [[skeleton(30, 24)], [ghoul(30, 24)], [ghoul(30, 24), ghoul(30, 23)]],
+    },
+    {
+      room: "tomb",
+      comes: "Behind the coffin the dead get to their feet, without hurry. They have been waiting for somebody to come.",
+      why: "What broke out of the saint's coffin will let nobody past it",
+      hard: true,
+      groups: [
+        [skeleton(17, 2), skeleton(19, 2)],
+        [ghoul(17, 2), skeleton(15, 2), skeleton(19, 2)],
+        [ghoul(17, 2), skeleton(15, 2), skeleton(19, 2), skeleton(21, 3)],
+        [wight(17, 2)],
+        [wight(17, 2), skeleton(15, 2), skeleton(19, 2), skeleton(21, 3)],
+        [wight(17, 2), ghoul(15, 2), ghoul(19, 2), skeleton(21, 3), skeleton(13, 3)],
+      ],
+    },
   ],
   torches: [
     { x: 16, y: 19 }, { x: 19, y: 19 }, { x: 4, y: 19 }, { x: 26, y: 19 },
