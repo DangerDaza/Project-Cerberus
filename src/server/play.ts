@@ -5,6 +5,7 @@
 // it. The screen listens on a separate stream, so closing the tab or locking a
 // phone never stops a reply, and the screen can catch up when it comes back.
 
+import { Sibyl } from "./sibyl/sibyl.ts";
 import { randomInt } from "node:crypto";
 import { speakersIn } from "../shared/blocks.ts";
 import type { CastEventData, SceneEventData } from "../shared/events.ts";
@@ -253,6 +254,8 @@ export class Play {
   readonly meaning: Meaning;
   /** What the world's lorebooks say for a reply. */
   readonly lore: Lore;
+  /** The helper that makes things in a world when the player asks. */
+  readonly sibyl: Sibyl;
 
   /** Where the narrator reads its rules. Changed only by the comparison in tools/rules-test.ts. */
   rulesAt: RulesAt = "beside";
@@ -293,6 +296,7 @@ export class Play {
     this.studio = new Studio(app, { state: (world, storyId) => this.getState(world, storyId), changed: (world, storyId) => this.nudge(world, storyId) });
     this.meaning = new Meaning(app, opts);
     this.lore = new Lore(this.meaning);
+    this.sibyl = new Sibyl(app, this.lore);
     this.notes = new Notes(app, (world, storyId) => {
       // New notes get their fingerprints in the background, so they are ready by the next reply.
       void this.meaning.catchUp(world);
@@ -1248,6 +1252,7 @@ export class Play {
     this.notes.stopAll();
     this.second.stopAll();
     this.studio.stopAll();
+    this.sibyl.stopAll();
   }
 
   // ---- people the narrator brings in ------------------------------------------

@@ -1,0 +1,127 @@
+/*
+ * Sibyl: a page of its own, or a column beside another page. In the same look
+ * as every other page: no boxes, a hair of grey between one thing and the
+ * next. Only shared names are used, so every theme draws it.
+ */
+
+.sibyl,
+.sibyl-answer,
+.sibyl-talk,
+.sibyl-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.sibyl {
+  gap: var(--gap);
+}
+
+.sibyl-asks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.sibyl-asks .btn {
+  text-align: left;
+  white-space: normal;
+}
+
+.sibyl-talk {
+  padding-top: var(--gap);
+  border-top: var(--rule) solid var(--edge);
+}
+
+.sibyl-you {
+  color: var(--k3);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sibyl-said {
+  color: var(--now);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sibyl-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 0;
+  border-top: var(--rule) solid var(--hair);
+}
+
+.sibyl-card-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sibyl-card h4 {
+  font-size: var(--size);
+  font-weight: var(--strong);
+  color: var(--now);
+  overflow-wrap: anywhere;
+}
+
+.sibyl-card[data-state="passed"] h4,
+.sibyl-card[data-state="replaced"] h4 {
+  color: var(--k3);
+}
+
+.sibyl-rows,
+.sibyl-change {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sibyl-row {
+  display: flex;
+  flex-direction: column;
+}
+
+.sibyl-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* What it was stands back, so that what it would be is what is read. */
+.sibyl-change .sibyl-row:first-child .sibyl-text {
+  color: var(--k3);
+}
+
+/* ---- beside another page ---------------------------------------------------- */
+
+@media (min-width: 1300px) {
+  .with-sibyl[data-beside] {
+    /* A wide page reads this, so as not to take room that is hers. */
+    --beside: 400px;
+    padding-right: var(--beside);
+  }
+
+  /* The page gives up some of the gap by its words first. */
+  .with-sibyl[data-beside] .frame-in {
+    column-gap: 60px;
+  }
+
+  .sibyl-beside {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 400px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 26px 24px 40px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    background: var(--ground);
+    border-left: var(--rule) solid var(--edge);
+  }
+}

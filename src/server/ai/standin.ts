@@ -44,6 +44,12 @@
 //   stand-in-bad-notes         quotes words that are not in the message
 //   stand-in-unreadable-notes  answers in a form the app cannot read
 //   stand-in-one-bad-note      writes one malformed note among the others
+//
+// It stands in for Sibyl too. She is asked in the form she answers in: a JSON
+// object in what the player says is given back as it is ({"say": ...,
+// "changes": [...]} or {"look": [...]}), and after a look she gives back the
+// object after the word THEN. "Make a guild book." gives a fixed small book.
+// Anything else she only repeats.
 
 import { LINK_RULES_LABEL, LINK_START_RULES_LABEL } from "../links/reader.ts";
 import { PICTURE_RULES_LABEL, PORTRAIT_RULES_LABEL } from "../pictures/describe.ts";
@@ -71,6 +77,7 @@ import { WHICH_RULES_LABEL } from "../rulebook/whichroll.ts";
 import { SKILLS } from "../../shared/rulebook-play.ts";
 import { FILL_LIST_LABEL, FILL_RULES_LABEL } from "../rulebook/fromstory.ts";
 import { SEED_RULES_LABEL } from "../seeds/seeds.ts";
+import { SIBYL_RULES_LABEL } from "../sibyl/asking.ts";
 import { SUGGEST_RULES_LABEL } from "../suggest.ts";
 import { DAY_PLAN_RULES_LABEL } from "../rules/dayplan.ts";
 import { MOMENTS, STOCK_RULES_LABEL, WAYS_EACH } from "../fresh/stock.ts";
@@ -109,6 +116,25 @@ const LINES = [
   "If you can read this under my name, the speaker tags are working.",
   "Last line of the script. After this I start again from the top.",
 ];
+
+const GUILD_BOOK = {
+  say: "A book for the guild, with its ranks, its hall and its fees.",
+  changes: [
+    { do: "make_book", name: "The Lamplighters' Guild", note: "Who lights the lamps, and what it costs.", in_use: ["world"] },
+    { do: "make_entry", book: "The Lamplighters' Guild", title: "Ranks", text: "The guild has three ranks: wick, lamp and keeper. A wick carries oil, a lamp lights a street of their own, and a keeper answers for a whole quarter.", keys: ["guild rank", "wick", "keeper"], known: "all" },
+    { do: "make_entry", book: "The Lamplighters' Guild", title: "The hall", text: "The guild hall stands behind the fish market. Its door is never locked while a lamp is still dark.", keys: ["guild hall", "lamplighters"], known: "all" },
+    { do: "make_entry", book: "The Lamplighters' Guild", title: "What it hides", text: "The guild waters the oil and sells the rest. Only its keepers know.", keys: ["lamp oil"], known: "none" },
+  ],
+};
+
+/** Sibyl by a script: what the player wrote in her own form is given back, one look at a time. */
+function standinSibyl(req: AiRequest): string {
+  const said = (req.prompt.messages[0]?.parts.find((p) => p.label === "What they say now")?.text ?? "").replace("# What they say now\n", "");
+  if (/make a guild book/i.test(said)) return JSON.stringify(GUILD_BOOK);
+  const steps = said.split(/\bTHEN\b/);
+  const step = steps[Math.min(steps.length - 1, (req.prompt.messages.length - 1) / 2)]!.trim();
+  return step.startsWith("{") ? step : JSON.stringify({ say: `You said: ${said.trim()}`, changes: [] });
+}
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -966,6 +992,11 @@ export class StandinConnector implements Connector {
       }
       if (job === SEED_RULES_LABEL) {
         const answer = standinSeeds(req);
+        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
+      }
+      if (job === SIBYL_RULES_LABEL) {
+        if (req.model === "stand-in-refuses") return { text: "", stopReason: "refusal", problem: "refusal", problemDetail: "The stand-in was asked to refuse.", usage: usage(0), model: req.model };
+        const answer = req.model === "stand-in-unreadable-notes" ? '{"say": "I have' : standinSibyl(req);
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
       if (job === LINK_RULES_LABEL || job === LINK_START_RULES_LABEL) {
