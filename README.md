@@ -350,6 +350,12 @@ story page, has all of it: rows or cards, Cast View on or off, or **Only the
 words**, the page as it was before, with no colour but the two heads', older
 text dimmer, and no box to write in.
 
+The same page has **Behind the story**: a moving scene, in pixel art, behind
+every story's words. There is one so far, a dungeon hall with burning torches,
+and it is off until you pick it. The words stand on a dark panel that the scene
+shows through. With less motion (Settings, Comfort, or your device's own
+setting) the fire stands still.
+
 A story that has gone on for a long
 time opens at its newest hundred lines, so it stays as quick as a new one:
 "Show earlier" above them brings back a hundred more, and "Show all" the
@@ -2626,6 +2632,7 @@ npm run dice-test    the rule book's story twice, with and without one sentence 
 npm run force-test   the forced rolls test: 13 short turns, counting which uncertain moments the narrator had rolled by itself, and whether it called with the tool or a line
 npm run sibyl-test   Sibyl asked for eight things: a lorebook, a change, a read-through, a planted secret, something she can't do, an inn and its keeper, someone out of a story, a delete; then everything taken back. With `-- --settings`: twenty plain requests about settings instead
 npm run pick-test    the same close calls in a fight given to different companions: whether the AI picks by who they are, and how long it takes
+npm run dungeon-test a walk through the crypt: how the party sounds, and whether the narrator keeps to the map (decision Du1)
 npm run full-test    the rule book's fight test: whether the narrator tells the fight the app kept, and adds no blow of its own (see The rule book)
 npm run talk-test    one scene three ways, counting how long the sentences are that people speak (decisions Ta1 and Ta2)
 npm run reply-test   one scene at two lengths, counting the words of each reply and the openings that were cut (decisions Le1 and Ec1)
