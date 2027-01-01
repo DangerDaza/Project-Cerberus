@@ -15,9 +15,10 @@ import { fightDo, fightNow } from "../../src/server/rulebook/fight.ts";
 import { changeHitPoints } from "../../src/server/rulebook/full.ts";
 import { grab } from "../../src/server/rulebook/grapple.ts";
 import { srd } from "../../src/server/rulebook/library.ts";
-import { bookDice, setSetting, setSheet } from "../../src/server/rulebook/light.ts";
+import { bookDice, setSetting, setSheet, sheetOf } from "../../src/server/rulebook/light.ts";
 import { tellInFight } from "../../src/server/rulebook/tell.ts";
 import { giveCondition } from "../../src/server/rules/conditions.ts";
+import { offMap } from "../helpers/offmap.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 const book = srd();
@@ -226,6 +227,60 @@ describe("in a fight", () => {
     next(storyId);
     const back = attackWith(t.world, storyId, { personId: sam(), targetId: walter(), attack: "Shortsword" }, { writing: false, chance: "An Opportunity Attack, as Walter Brask leaves their reach." }).attack!;
     expect([back.extras, back.damage.length]).toEqual([undefined, 1]);
+  });
+
+  describe("Pack Tactics", () => {
+    const packed = { features: ["pack-tactics"] };
+    const WHY = "Pack Tactics: Advantage, with an ally who can act within 5 feet of Walter Brask.";
+
+    it("gives Advantage when one of theirs who can act stands beside the target, and not before", async () => {
+      const storyId = await begun(packed);
+      const alone = blow(storyId);
+      expect([alone.mode, alone.because.includes(WHY)]).toEqual(["normal", false]);
+      // The Shortsword is no weapon they have mastered, so nothing else makes the next one easier.
+      withSarah(storyId);
+      const both = blow(storyId);
+      expect(both.mode).toBe("advantage");
+      expect(both.because).toContain(WHY);
+      expect(both.because).not.toContain("Advantage, as asked.");
+      // Sarah has no such trait: that Sam stands there is nothing to her.
+      until(storyId, sarah());
+      expect(blow(storyId, {}, sarah()).mode).toBe("normal");
+      until(storyId, sam());
+      condition(sarah(), "Stunned");
+      expect(blow(storyId).mode).toBe("normal");
+    });
+
+    it("is for a shot as well, in anybody's turn, and for nobody outside a fight", async () => {
+      const storyId = await begun(packed);
+      withSarah(storyId);
+      next(storyId);
+      const back = attackWith(t.world, storyId, { personId: sam(), targetId: walter(), attack: "Shortsword" }, { writing: false, chance: "An Opportunity Attack, as Walter Brask leaves their reach." }).attack!;
+      expect(back.because).toContain(WHY);
+      until(storyId, sam());
+      expect(blow(storyId, { attack: "Shortbow", how: "ranged" }).because).toContain(WHY);
+      fightDo(t.world, storyId, { do: "end" }, quiet);
+      expect(blow(storyId)).toMatchObject({ mode: "normal" });
+    });
+
+    it("a pair of wolves from the book: the first strikes plainly, the second with Advantage", async () => {
+      const storyId = await startStory(t, [WALTER, "Sarah"]);
+      setSheet(t.world, sam(), { scores, proficiency: 3, vitals: vitals(9), attacks: [blade] } as never);
+      setSheet(t.world, sarah(), { scores, proficiency: 3, vitals: vitals(8), attacks: [blade] } as never);
+      t.play.send(t.world, storyId, { text: "This comes to blows: against Wolf x2; for a fight at the gate.", note: "" });
+      await t.play.settled(t.world, storyId);
+      offMap(t.world, storyId);
+      const wolves = now(storyId).fighters.filter((f) => f.side === "against");
+      expect(wolves).toHaveLength(2);
+      for (const w of wolves) expect(sheetOf(t.world, w.personId).features).toEqual(["pack-tactics"]);
+      const bites: AttackRoll[] = [];
+      for (const w of wolves) {
+        until(storyId, w.personId);
+        bites.push(attackWith(t.world, storyId, { personId: w.personId, targetId: sam(), attack: "Bite" }, quiet).attack!);
+      }
+      expect(bites.map((b) => b.mode)).toEqual(["normal", "advantage"]);
+      expect(bites[1]!.because).toContain("Pack Tactics: Advantage, with an ally who can act within 5 feet of Sam Calloway.");
+    });
   });
 
   describe("on a map", () => {

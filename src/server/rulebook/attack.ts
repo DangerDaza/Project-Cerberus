@@ -74,7 +74,8 @@ import { unfooledWhy } from "../../shared/rulebook-image.ts";
 import { hitsOf } from "./hits.ts";
 import { GREAT, RECKLESS, SAVAGE, featsOf, greatWeapon, greatWhy, heldTicks, savage, strengthKnown, twoHands, wildAgainst, withStrength } from "../../shared/rulebook-hits.ts";
 import { freeTicks, strikeTicks } from "../../shared/rulebook-strikes.ts";
-import { SNEAK, sneakWhy } from "../../shared/rulebook-sneak.ts";
+import { hasFeature } from "../../shared/rulebook-features.ts";
+import { SNEAK, packWhy, sneakWhy } from "../../shared/rulebook-sneak.ts";
 import { isCrossbow, isRangedWeapon, propertiesOf, weaponOf } from "../../shared/rulebook-mastery.ts";
 import { attackFor, checkFor, evenOut } from "./throw.ts";
 import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
@@ -112,7 +113,7 @@ export function pressedBy(world: WorldDb, storyId: number, stance: Stance, perso
   });
 }
 
-/** Whether "at least one of your allies is within 5 feet of the target" and "doesn't have the Incapacitated condition", for a Sneak Attack. */
+/** Whether "at least one of your allies is within 5 feet of the target" and "doesn't have the Incapacitated condition", for a Sneak Attack and for Pack Tactics. */
 function allyBeside(world: WorldDb, storyId: number, stance: Stance, personId: number, targetId: number): boolean {
   const fighters = fightNow(world, storyId)?.fighters ?? [];
   const side = fighters.find((f) => f.personId === personId)?.side;
@@ -442,6 +443,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const wild: string[] = [];
   if (turn && hits.reckless.has(attacker.id) && strength) wild.push("Reckless Attack: Advantage on their attacks made with Strength until their next turn begins.");
   if (hits.fighting && hits.reckless.has(target.id)) wild.push(wildAgainst(target.name));
+  // A stat block's Pack Tactics (docs/rulebook.md R217).
+  if (turn && hasFeature(sheet.features, "pack-tactics") && allyBeside(world, storyId, stance, attacker.id, target.id)) wild.push(packWhy(target.name));
   // On a map the squares say how far it is, what stands in the way and who is beside whom (docs/rulebook.md R131).
   // An Opportunity Attack is made at somebody who was within reach a moment ago.
   const aim = mapAim(world, storyId, attacker.id, target, onSheet, how);

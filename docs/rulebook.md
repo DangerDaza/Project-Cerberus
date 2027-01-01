@@ -2799,9 +2799,9 @@ that a rest returns to normal, and the passing of the hour or the night on
 the story's clock, which the narrator is told to move.
 
 Not played by the app among features: what R43 lists as the player's at
-levels 6 to 20; a stat block's Pack Tactics (18 stat blocks) and Legendary
-Resistance (32), which turn on where allies stand and on a choice. (The
-Halfling's Brave and the Elf's Fey Ancestry were on this list until R55, the
+levels 6 to 20; a stat block's Legendary Resistance (32 stat blocks), which
+turns on a choice. (Its Pack Tactics was on this list until R217, the
+Halfling's Brave and the Elf's Fey Ancestry until R55, the
 half of Remarkable Athlete that moves someone after a Critical Hit until R58,
 a Dragonborn's and a Tiefling's Resistance until R59.)
 
@@ -6120,8 +6120,8 @@ on the story's page and on the fight's screen, and the forms chosen in the
 sheet's steps).
 
 Still the player's: a Beast's traits and what its attacks do beyond their
-damage (a Wolf's Pack Tactics, the Prone its Bite can leave), which the
-narrator reads in the stat block; "the GM decides whether it's practical
+damage (the Prone a Wolf's Bite can leave), which the narrator reads in the
+stat block, but for its Pack Tactics, which the app plays since R217; "the GM decides whether it's practical
 for the new form to wear a piece of equipment" (pick 289); and forms from
 "other sources", which the book leaves to the Game Master.
 
@@ -13732,10 +13732,32 @@ don’t have Disadvantage on the attack roll."
   Slayer may.
 
 Not done: a subclass of a world's own that gives a Sneak Attack where the book does not
-has no way to say so yet. What an enemy's stat block says of Advantage or an ally beside
-its target stays as it was.
+has no way to say so yet.
 
 Code: `src/shared/rulebook-sneak.ts` (`sneakWhy`), `allyBeside` in
 `src/server/rulebook/attack.ts`, `freeTicks` in `src/shared/rulebook-strikes.ts` and
 `heldTicks` in `src/shared/rulebook-hits.ts`. Tests: `tests/unit/rulebook-sneak.test.ts`,
 `tests/unit/rulebook-hits.test.ts`, `tests/e2e/13-rulebook-hits.spec.ts`.
+
+## R217. Pack Tactics
+
+Eighteen stat blocks have it, the Wolf and the Kobold Warrior among them, and the app
+left it to the narrator, who rolls no attack in a fight. "The wolf has Advantage on
+attack rolls against a creature if at least one of the wolf’s allies is within 5 feet of
+the creature and the ally doesn’t have the Incapacitated condition."
+
+- It is a feature a sheet can have, like Magic Resistance, and is taken over with the
+  stat block: for an opponent out of the book, for an animal or a spirit that fights
+  beside the party, and for a Druid in a Beast's form (pick 1435).
+- In a fight every attack they make has Advantage while an ally of theirs who can act is
+  within 5 feet of the target, and the line says so. Who counts as one is as in R216.
+- The first of a pack to reach somebody has none, unless another stands there already.
+- Outside a fight nobody keeps who stands where: the player says so on the attack.
+
+Not done: an opponent whose sheet was filled from the book before this has it only once
+it is filled again, or ticked under Features on the sheet. The choice of whom a pack goes
+for, to make the most of it, is the fight's own thinking and was left as it is.
+
+Code: `pack-tactics` in `src/shared/rulebook-features.ts`, `packWhy` in
+`src/shared/rulebook-sneak.ts`, and `attackWith` in `src/server/rulebook/attack.ts`.
+Tests: `tests/unit/rulebook-sneak.test.ts`, `tests/unit/rulebook-features.test.ts`.
