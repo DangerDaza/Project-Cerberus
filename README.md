@@ -2518,6 +2518,7 @@ npm run sibyl-test   Sibyl asked for eight things: a lorebook, a change, a read-
 npm run pick-test    the same close calls in a fight given to different companions: whether the AI picks by who they are, and how long it takes
 npm run full-test    the rule book's fight test: whether the narrator tells the fight the app kept, and adds no blow of its own (see The rule book)
 npm run talk-test    one scene three ways, counting how long the sentences are that people speak (decisions Ta1 and Ta2)
+npm run faces-test   one scene among strangers two ways, counting who speaks inside the narration instead of in a row of their own (decision Sp1)
 npm run reply-test   one scene at two lengths, counting the words of each reply and the openings that were cut (decisions Le1 and Ec1)
 npm run healing-test a short scene of four lines after a fight: is what is healed in the story really cast (see The rule book)
 npm run word-test    the test of "Word of you": who acts as if they had heard what your character did (see Word of you)

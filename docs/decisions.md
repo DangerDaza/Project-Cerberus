@@ -7385,6 +7385,29 @@ The rules as they were: 6 words in the middle sentence, 43% of sentences under
 five words. As they are: 11 words, 18%. With cards and style reworded as well:
 20.5 words, 2%. One short scene played once each way, so the numbers are rough.
 
+## Who gets a row of their own
+
+**Sp1. Everyone who speaks is marked, in the cast or not.** 2027-01-01. The
+owner: people the narrator makes up no longer came up as speakers of their
+own. The page had not changed: it draws a row for any name the narrator marks.
+The narrator had stopped marking them. In a long story every line by someone in
+the cast was marked, and 43 paragraphs by a landlord, a boy, and women met in a
+bathhouse were not, named or unnamed. The rules asked for the name "spelled
+exactly as in the cast" and said nothing of anyone else. They now say that it
+holds for everyone who speaks. It fed itself too: each such line in the story
+was an example for the next reply, and somebody who is never marked is never
+kept as a person (N1). So it is said once more at the very end of each request.
+
+**Sp2. Someone with no name yet is "The ferryman".** 2027-01-01. My choice. A
+few words beginning with "The", kept the same. Such a mark is not taken for a
+name, so no page is made for them until they have one.
+
+Lines already written stay as they are. Editing one and putting the name in
+square brackets at its start gives it a row.
+
+`npm run faces-test` plays one scene among strangers with the rules as they
+were and as they are, after an opening that does it wrong, and counts.
+
 ## The story page as the Doom Scroll
 
 **Ds1. A story is drawn like the Doom Scroll.** 2026-12-29. The owner: "We

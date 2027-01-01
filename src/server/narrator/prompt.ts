@@ -30,7 +30,7 @@ import type { DiceRoll, Person, Place, Scene } from "../../shared/types.ts";
 import { lengthLine, type WordRange } from "../../shared/replylength.ts";
 import type { Prompt, PromptMessage, PromptPart } from "../ai/types.ts";
 import { parseJson, type MessageRow } from "../db/worlddb.ts";
-import { NARRATOR_RULES } from "./rules.ts";
+import { NARRATOR_RULES, WHO_SPEAKS } from "./rules.ts";
 
 export interface PromptInput {
   world: { name: string; premise: string; style: string };
@@ -424,6 +424,8 @@ function directorPart(input: PromptInput): PromptPart {
   const now = sceneNow(input);
   if (now) lines.push(now);
   lines.push(lengthLine(input.length));
+  // No page of Settings lists this one: it goes through edited() so that its test (tools/faces-test.ts) can play without it.
+  lines.push(edited("who-speaks", WHO_SPEAKS));
   const last = input.preset?.last?.trim();
   if (last) lines.push(`On how to write, from this world's style notes:\n${last}`);
   if (input.rolls?.trim()) lines.push(input.rolls.trim());
