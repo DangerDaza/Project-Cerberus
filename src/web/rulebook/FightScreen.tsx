@@ -177,6 +177,7 @@ export function FightScreen({
   storyHref,
   actions,
   notices,
+  shut = false,
 }: {
   worldId: string;
   state: PlayState;
@@ -187,6 +188,8 @@ export function FightScreen({
   storyHref: string;
   actions: FightActions;
   notices: ReactNode;
+  /** The doors stand before it (doors/Doors.tsx): nobody takes their turn until they are open. */
+  shut?: boolean;
 }) {
   const [move, setMove] = useState<Move>(null);
   const [working, setWorking] = useState<"" | "move" | "talk" | "tell" | "finish">("");
@@ -357,7 +360,7 @@ export function FightScreen({
   const { fight: ask } = actions;
   // Whoever fights beside the player takes their own turn, unless the player takes it over or has begun it for them.
   const decides = !!now && mine && !now.own && book.partyActs === true && byHand !== turnKey;
-  const plays = !!now && (!mine || decides) && !over && !waits && !mending && !held && !typing && move === null && stuck !== turnKey && !flees;
+  const plays = !!now && (!mine || decides) && !over && !waits && !mending && !held && !typing && move === null && stuck !== turnKey && !flees && !shut;
   useEffect(() => {
     if (!plays) return;
     const timer = window.setTimeout(

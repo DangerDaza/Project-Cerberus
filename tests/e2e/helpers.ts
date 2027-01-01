@@ -307,6 +307,9 @@ export async function quickStart(sheet: Locator): Promise<Locator> {
   return start;
 }
 
+/** A fight on a map opens with its doors (src/web/rulebook/doors). A press by place, or a key, is for them until they are open. */
+export const doorsOpen = (page: Page): Promise<void> => expect(page.locator(".fight-doors")).toHaveCount(0, { timeout: 15_000 });
+
 /** Takes a fight that is on off its map by the screen's own buttons, for a test of what a fight without one does. */
 export async function offMap(page: Page): Promise<void> {
   const fight = page.locator("[data-fight-screen]");
