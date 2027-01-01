@@ -6,6 +6,7 @@
 // put somewhere by the middle of it. A Cone, a Line and a Cube that come from their caster go out from the edge of the
 // caster's own space toward the point that is aimed at.
 
+import { gapOf } from "./rulebook-aloft.ts";
 import { ownDoes } from "./rulebook-own-now.ts";
 import type { Given } from "./rulebook-lasting.ts";
 import type { Board } from "./rulebook-board.ts";
@@ -158,6 +159,10 @@ function nearest(me: number, wide: number, mid: number, feet: number): number {
 
 /** Whether somebody's space is in these squares, with any part of it. */
 export const isIn = (squares: ReadonlySet<string>, s: Stand): boolean => squaresOf(s, s.size).some((q) => squares.has(keyOf(q)));
+
+/** Whether somebody stands in an Emanation around another: some of their space is in it, nothing solid is between, and neither is too high up for it. */
+export const standsAround = (board: Board, on: readonly Given[], from: Stand, to: Stand, feet: number): boolean =>
+  gapOf(on, from.personId, to.personId) <= feet && isIn(squaresIn(board.ground, { shape: "emanation", feet, from: { x: from.x, y: from.y, size: from.size } }), to);
 
 export const squaresIn = (ground: Ground, at: AreaAt): Set<string> => new Set(areaSquares(ground, at).map(keyOf));
 

@@ -180,8 +180,9 @@ const clip = (text: string, most: number): string => (text.length <= most ? text
  *   roll.
  * - Damage that only sometimes applies ("plus 2 (1d4) Slashing damage if the
  *   attack roll had Advantage", "or 6 (1d8 + 2) Piercing damage if the target
- *   is Bloodied") is not rolled by the app: it stays in the words shown to the
- *   player, with everything else the book says after the damage.
+ *   is Bloodied") is not among the damage here: it stays in the words, with
+ *   everything else the book says after the damage. rulebook-rider.ts reads
+ *   those, and what the app can do of them is done when the blow is struck.
  *
  * Six attacks in the book have no bonus of their own (five belong to creatures
  * a spell calls up and use the caster's, one hits without a roll). Those come

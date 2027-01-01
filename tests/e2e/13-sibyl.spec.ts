@@ -186,3 +186,34 @@ test("from a story she opens over it, and Esc goes back to the story", async ({ 
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(new RegExp(`/story/${storyId}$`));
 });
+
+test("she stands on the box without covering a word, moves, and stands still where less motion is asked for", async ({ page, request }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const id = await world(request, "Sibyl stands");
+  await page.goto(`/#/world/${id}/sibyl`);
+  const figure = page.locator(".sibyl-figure");
+  await expect(figure).toHaveAttribute("data-doing", "idle");
+  const at = (await figure.boundingBox())!;
+  const box = (await sibyl(page).getByLabel("What would you like made or changed?").boundingBox())!;
+  expect(Math.abs(at.y + at.height - box.y)).toBeLessThanOrEqual(1);
+  const words = await page.locator(".sibyl-ask .field-label").evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return range.getBoundingClientRect().right;
+  });
+  expect(words).toBeLessThanOrEqual(at.x);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  const moves = (): Promise<number> => figure.evaluate((el) => el.getAnimations().length);
+  expect(await moves()).toBe(1);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await moves()).toBe(0);
+
+  // While she works her orb is lit.
+  await page.route("**/sibyl", async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: { ...(await res.json()), busy: true } });
+  });
+  await page.reload();
+  await expect(figure).toHaveAttribute("data-doing", "thinking");
+});

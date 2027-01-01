@@ -79,6 +79,30 @@ export function withStrength(sheet: Pick<Sheet, "scores" | "character">, attack:
   return strengthKnown(sheet, attack) ?? how === "melee";
 }
 
+/**
+ * A sheet while some of its scores are lower than it has them, until a Long Rest (docs/rulebook.md R219). Checks and
+ * saving throws go by the scores themselves; an attack made with Strength keeps its numbers on the sheet, so what the
+ * lower score takes off them is taken off here. monsters-a-z/shadow: "the target's Strength score decreases by 1d4."
+ */
+export function weakened(sheet: Sheet, lower: Readonly<Record<string, number>>): Sheet {
+  const by = lower.str ?? 0;
+  if (by <= 0) return sheet;
+  const scores = { ...sheet.scores, str: Math.max(0, sheet.scores.str - by) };
+  const [was, now, dex] = [abilityModifier(sheet.scores.str), abilityModifier(scores.str), abilityModifier(sheet.scores.dex)];
+  if (was === now || !sheet.attacks) return { ...sheet, scores };
+  const attacks = sheet.attacks.map((a) => {
+    const first = a.damage[0]?.plus;
+    // An attack by a name the book has for no weapon, a Bite or a Claw: what its damage adds says which of the two it is made with.
+    if (!(strengthKnown(sheet, a) ?? (a.reach !== "ranged" && (first === was || first !== dex)))) return a;
+    // What can be made with Dexterity as well is, once that is the better of the two.
+    const less = strengthKnown({ ...sheet, scores }, a) === false ? was - dex : was - now;
+    if (less === 0) return a;
+    // The blow of a second weapon has no modifier on its damage, and so has none to lose.
+    return { ...a, bonus: a.bonus - less, damage: a.damage.map((d, i) => (i > 0 || (d.plus === 0 && was !== 0) ? d : { ...d, plus: d.count === 0 ? Math.max(0, d.plus - less) : d.plus - less })) };
+  });
+  return { ...sheet, scores, attacks };
+}
+
 // ---- feats -----------------------------------------------------------------------------------
 
 /**
@@ -273,6 +297,8 @@ export interface TickScene {
   strength: boolean;
   /** They are raging. */
   raging?: boolean;
+  /** Frenzy is theirs, and they are raging. */
+  berserk?: boolean;
   /** Whether it is made with Strength, where the sheet can say (`strengthKnown`). */
   known?: boolean;
 }
@@ -309,8 +335,11 @@ export function heldTicks(ticked: readonly string[], scene: TickScene): { ticks:
   }
   const reckless = scene.strength && (scene.reckless || has(RECKLESS));
   // .../barbarian-subclass-path-of-the-berserker/level-3-frenzy: "If you use Reckless Attack while your Rage is active"; level-9-brutal-strike: "If you use Reckless Attack".
+  // Frenzy is nothing to decide: "you deal extra damage to the first target you hit on your turn with a Strength-based attack".
+  if (scene.berserk && reckless && scene.mine && !has("frenzy") && !scene.used.includes("frenzy")) ticks.push("frenzy");
   for (const name of ["frenzy", "brutal-strike"]) {
-    if (has(name) && !reckless) drop(name, `${ONCE_A_TURN[name]} was left out: it follows a Reckless Attack made with Strength.`);
+    // Nobody asks for a Frenzy, so nobody is told that there was none.
+    if (has(name) && !reckless) drop(name, name === "frenzy" ? "" : `${ONCE_A_TURN[name]} was left out: it follows a Reckless Attack made with Strength.`);
   }
   // .../level-9-brutal-strike: "you can cause one Brutal Strike effect of your choice". An effect ticked without the Brutal Strike is
   // nothing, and says so. (One whose Brutal Strike was left out above went with it, under that reason.)
@@ -323,6 +352,11 @@ export function heldTicks(ticked: readonly string[], scene: TickScene): { ticks:
   // Where the weapon says which ability it is made with, the app adds it or leaves it out; an attack by another name goes by the tick.
   if (scene.raging && scene.known === true && !has(RAGE_DAMAGE)) ticks.push(RAGE_DAMAGE);
   if (has(RAGE_DAMAGE) && scene.known === false) drop(RAGE_DAMAGE, "Rage Damage was left out: this attack is not made with Strength.");
+  // .../level-3-frenzy: "on your turn"; classes/cleric/cleric-class-features/level-7-blessed-strikes and
+  // classes/druid/druid-class-features/level-7-elemental-fury: "Once on each of your turns". Not with a blow struck in somebody else's.
+  for (const name of scene.fighting && !scene.mine ? ["frenzy", "divine-strike", "primal-strike"] : []) {
+    if (has(name)) drop(name, `${ONCE_A_TURN[name]} was left out: it is for their own turn.`);
+  }
   if (scene.fighting) {
     for (const [name, words] of Object.entries(ONCE_A_TURN)) {
       if (has(name) && scene.used.includes(name)) drop(name, `${words} was left out: it is once a turn, and this turn has had it.`);

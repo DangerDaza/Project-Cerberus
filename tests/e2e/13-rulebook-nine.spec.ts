@@ -135,9 +135,11 @@ test("Lifedrinker is two ticks beside the pact weapon: a die of damage in the ty
   expect(first.use).toMatchObject({ personId: at.sam, action: "lifedrinker", hitDice: 1, dice: [3], sides: 8, plus: 2, total: 5 });
   await expect(card(page, "Sam Calloway")).toContainText("45");
 
-  // Thirsting Blade's second attack of the turn: both ticks are asked for again, and the app leaves both out.
+  // Thirsting Blade's second attack of the turn: what this turn has had is pressed no more. Asked for again, the app leaves both out.
   await button(page, "Attack").click();
   await expect(die).toHaveAttribute("title", /8 left\.$/);
+  await expect(drink).toHaveAttribute("aria-pressed", "false");
+  await drink.click();
   await die.click();
   await card(page, "Ogre").click();
   await expect(blows).toHaveCount(2, { timeout: 15_000 });

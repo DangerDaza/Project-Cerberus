@@ -259,6 +259,26 @@ export function drivenFrom(g: Ground, me: Stand, by: Stand, others: readonly Sta
   return at;
 }
 
+/** Where somebody ends who is drawn so many feet straight toward another, step by step, until they are beside them or something is in the way. */
+export function drawnTo(g: Ground, me: Stand, by: Stand, others: readonly Stand[], feet: number): Square {
+  let at: Stand = me;
+  for (let n = 0; n < Math.floor(feet / SQUARE_FEET) && squaresApart(at, by) > 1; n++) {
+    const to = nearer(at, by);
+    const cut = to.x !== at.x && to.y !== at.y && (!fits(g, { x: to.x, y: at.y }, me.size) || !fits(g, { x: at.x, y: to.y }, me.size));
+    if (cut || !fits(g, to, me.size) || others.some((o) => overlap({ ...to, size: me.size }, o))) break;
+    at = { ...at, ...to };
+  }
+  return { x: at.x, y: at.y };
+}
+/** The next square on the straight line from one to another. */
+function nearer(me: Stand, by: Stand): Square {
+  const mid = (s: Stand): Square => ({ x: s.x + wideOf(s.size) / 2, y: s.y + wideOf(s.size) / 2 });
+  const [a, b] = [mid(me), mid(by)];
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  const long = Math.max(Math.abs(dx), Math.abs(dy)) || 1;
+  return { x: me.x + Math.round(dx / long), y: me.y + Math.round(dy / long) };
+}
+
 // ---- lines and cover --------------------------------------------------------------------------
 
 /** Whether a line passes through the inside of a square. Along its edge, or through its corner, is not through it. */

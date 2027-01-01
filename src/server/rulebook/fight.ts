@@ -14,7 +14,7 @@ import { heightOf, tooHigh } from "../../shared/rulebook-aloft.ts";
 import { rollLean } from "./lean.ts";
 import { attackCost, attacksWith, noneWhy, oneWhy } from "../../shared/rulebook-turn.ts";
 import { heldBy, handsWhy } from "../../shared/rulebook-grapple.ts";
-import { lastingNow, stanceNow, turnLeftNow } from "./stance.ts";
+import { lastingNow, linesNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { think, type Mind } from "./think.ts";
 import { answersNow } from "./answer.ts";
 import { couldFell, reachInside, walksOut, waysIn } from "./area.ts";
@@ -28,6 +28,7 @@ import { charmersNow, sparesWords } from "./charmed.ts";
 import { ragesAtTurnEnd } from "./rage.ts";
 import { restoresAtTurnEnd } from "./restore.ts";
 import { savesAtTurnEnd } from "./lasting.ts";
+import { chokesAtTurnEnd } from "./clings.ts";
 import { ATTACK_EFFECTS, attacksOf, conditionsFor, type Attack, type AttackRoll, type DamagePart } from "../../shared/rulebook-attack.ts";
 import {
   FIGHTERS_MOST,
@@ -68,6 +69,8 @@ import { castingOf, effectDice, pickSlot } from "../../shared/rulebook-spells.ts
 import { castSpell, castingView } from "./cast.ts";
 import { spellEvents, timesUp } from "./hold.ts";
 import { timeUpLine } from "../../shared/rulebook-minute.ts";
+import { readyLost, readyLostWith } from "../../shared/rulebook-ready.ts";
+import { settleReady } from "./ready.ts";
 import { heartenAtTurn } from "./heldon.ts";
 import { spellNamed, spellText } from "./library.ts";
 // callfight.ts reads this file as well. Neither calls the other while it is being loaded.
@@ -218,14 +221,16 @@ function write(world: WorldDb, storyId: number, sceneId: number, fight: FightEve
   // A Heroism held on them gives its Temporary Hit Points as their turn begins (heldon.ts).
   let gain: ReturnType<typeof heartenAtTurn> = null;
   const over = turnTo === null ? [] : timesUp(world, storyId, fight);
+  // A readied spell that nothing set off is gone as its caster's turn begins, and with the fight.
+  const unused = readyLostWith(linesNow(world, storyId), { fight });
   if (turnTo !== null) {
     const { standing, max } = standingIn(world, storyId, turnTo);
     if (standing.state === "dying") {
-      book = rollDeathSave(world, storyId, { id: turnTo, name: world.getPerson(turnTo)?.name ?? "" });
+      book = rollDeathSave(world, storyId, { id: turnTo, name: world.getPerson(turnTo)?.name ?? "" }, { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, fight });
       stood = { before: standing, after: applyEvent(standing, book), max };
     } else gain = heartenAtTurn(world, storyId, turnTo, standing, max, over.map((x) => x.personId));
   }
-  const text = `${fightLine(fight)}${book && stood ? ` ${eventLine(book, stood)}` : gain ? ` ${eventLine(gain.book, gain.stood)}` : ""}${over.map((x) => ` ${timeUpLine(x.who, x.spell, x.words)}`).join("")}`;
+  const text = `${fightLine(fight)}${book && stood ? ` ${eventLine(book, stood)}` : gain ? ` ${eventLine(gain.book, gain.stood)}` : ""}${over.map((x) => ` ${timeUpLine(x.who, x.spell, x.words)}`).join("")}${unused.map((x) => ` ${readyLost(x)}`).join("")}`;
   const roll: DiceRoll = {
     label: "",
     sides: book ? 20 : 0,
@@ -236,7 +241,7 @@ function write(world: WorldDb, storyId: number, sceneId: number, fight: FightEve
     ...(book && stood ? { book, stood } : gain ? gain : {}),
     ...(owns.length > 0 ? { own: owns } : {}),
     ...(board ? { board } : {}),
-    ...(over.length > 0 ? { stops: over.map((x) => x.personId) } : {}),
+    ...(over.length + unused.length > 0 ? { stops: [...over, ...unused].map((x) => x.personId) } : {}),
   };
   writeRoll(world, { storyId, sceneId, text, data: roll });
   // What lasts on whoever the turn was handed to does what it does as a turn begins (breakfree.ts).
@@ -246,6 +251,8 @@ function write(world: WorldDb, storyId: number, sceneId: number, fight: FightEve
 
 /** The turn passes to the next in the order who can take one. */
 function passTurn(world: WorldDb, storyId: number, sceneId: number, state: FightState, note: string, also: { personId: number; who: string }[] = []): void {
+  // Whoever was ready for the last thing done in it does it before the turn is over (ready.ts; docs/rulebook.md R215).
+  settleReady(world, storyId);
   const from = state.fighters.findIndex((f) => f.personId === state.turn);
   const noTurn = noTurnIn(world, storyId, state.fighters);
   // Passing it is a line of its own, whatever the turn held.
@@ -265,6 +272,8 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   ragesAtTurnEnd(world, storyId, sceneId, state);
   // A saving throw that is made again as a turn ends is made now (lasting.ts).
   savesAtTurnEnd(world, storyId, state);
+  // Whoever has no breath is a level of Exhaustion worse as their turn ends (clings.ts; docs/rulebook.md R222).
+  chokesAtTurnEnd(world, storyId, state);
   // A Monk ends Charmed, Frightened or Poisoned on themself as their turn ends (restore.ts).
   restoresAtTurnEnd(world, storyId, state);
   // A companion that was told nothing does no more than Dodge.
@@ -911,7 +920,8 @@ export function linesToTakeBack(world: WorldDb, storyId: number): number {
     const back = (roll?.attack && state?.fighters.find((f) => f.personId === roll.attack!.personId)?.side === "with") || (reacted !== undefined && state?.fighters.find((f) => f.personId === reacted)?.side === "with");
     // A command an enemy followed is the app's doing, not the player's, and so are what a turn's beginning did and
     // the way out of a spell's area that the app's own fighter took (area.ts), and what an enemy thought of in its turn.
-    if (roll?.fight?.type !== "start" && i > within && !roll?.began && (roll?.talk || (roll?.tell && !roll.tell.obeys && !roll.tell.out && !roll.tell.into && !(turn?.side !== "with" && (roll.tell.moved ? roll.tell.moved.path : roll.tell.you === ""))) || back || turn?.side === "with")) last = i;
+    // What somebody had ready was decided as they readied it, and happens with what set it off.
+    if (roll?.fight?.type !== "start" && i > within && !roll?.began && roll?.fires === undefined && (roll?.talk || (roll?.tell && !roll.tell.obeys && !roll.tell.out && !roll.tell.into && !(turn?.side !== "with" && (roll.tell.moved ? roll.tell.moved.path : roll.tell.you === ""))) || back || turn?.side === "with")) last = i;
     // A walk of several stretches is one doing from its first line: a later stretch of it ends it no sooner. A turn somebody took of themselves is one doing too.
     if (i > within || roll?.tell) within = Math.max(within, i + (marks.get(m.id) ?? 1) - 1);
     if (roll?.fight) state = applyFight(state, roll.fight);

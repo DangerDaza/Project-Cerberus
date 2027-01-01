@@ -130,6 +130,7 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // ---- cantrips
   "Ray of Frost": { on: "hit", leaves: [{ what: "speed", until: "start", amount: -10 }], most: 1 },
   Shillelagh: { on: "self", leaves: [minute("cudgel")] },
+  "Chill Touch": { on: "hit", leaves: [{ what: "unhealed", until: "end" }], most: 1 },
   "Shocking Grasp": { on: "hit", leaves: [{ what: "addled", until: "their-start" }], most: 1 },
   "Vicious Mockery": { on: "fail", leaves: [{ what: "hindered", until: "their-end" }], most: 1 },
   // ---- level 1

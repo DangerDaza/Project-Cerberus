@@ -16,10 +16,12 @@
 // well (src/shared/rulebook-spell-leaves.ts): cast on somebody who has nothing for it to end, it was not cast for
 // nothing, and its line says only what it leaves.
 
-import type { GivenCondition } from "./rulebook-lasting.ts";
+import type { GivenCondition, GivenId } from "./rulebook-lasting.ts";
 
-/** What such a spell can end: a condition, a level of Exhaustion, or a curse. */
-export type Endable = GivenCondition | "exhaustion" | "curse";
+/** What such a spell can end: a condition, a level of Exhaustion, a curse, lowered scores of one ability, or a lowered Hit Point maximum. */
+export type Endable = GivenCondition | "exhaustion" | "curse" | "scores" | "maximum";
+/** What of that is no condition and no curse: what a hit took from them until a Long Rest, by what the lines keep it as (rulebook-lasting.ts; docs/rulebook.md R219). */
+export const TAKEN: Readonly<Partial<Record<Endable, GivenId>>> = { scores: "drained", maximum: "hp-max" };
 
 export interface SpellEnds {
   /** What it can end, in the order the spell's own words name them. */
@@ -35,8 +37,9 @@ export const SPELL_ENDS: Readonly<Record<string, SpellEnds>> = {
   // spells/spell-descriptions/protection-from-poison: "You touch a creature and end the Poisoned condition on it."
   "Protection from Poison": { ends: ["poisoned"], more: true },
   // spells/spell-descriptions/greater-restoration: "You touch a creature and magically remove one of the following
-  // effects from it": "1 Exhaustion level", "The Charmed or Petrified condition", "A curse".
-  "Greater Restoration": { ends: ["exhaustion", "charmed", "petrified", "curse"] },
+  // effects from it": "1 Exhaustion level", "The Charmed or Petrified condition", "A curse", "Any reduction to one of
+  // the target's ability scores", "Any reduction to the target's Hit Point maximum".
+  "Greater Restoration": { ends: ["exhaustion", "charmed", "petrified", "curse", "scores", "maximum"] },
 };
 
 const byName = new Map(Object.entries(SPELL_ENDS).map(([name, e]) => [name.toLowerCase(), e]));
@@ -45,10 +48,10 @@ const byName = new Map(Object.entries(SPELL_ENDS).map(([name, e]) => [name.toLow
 export const spellEnds = (name: string): SpellEnds | undefined => byName.get(name.trim().toLowerCase());
 
 /** A condition by the book's name: "Poisoned". */
-export const conditionWord = (key: string): string => (key ? `${key[0]!.toUpperCase()}${key.slice(1)}` : "");
+export const conditionWord = (key: string): string => (key === "scores" ? "A lowered score" : key === "maximum" ? "A lowered Hit Point maximum" : key ? `${key[0]!.toUpperCase()}${key.slice(1)}` : "");
 
 /** How somebody is who has it on them: "Poisoned", "cursed". */
-const isWord = (key: string): string => (key === "curse" ? "cursed" : key === "exhaustion" ? "worn out by Exhaustion" : conditionWord(key));
+const isWord = (key: string): string => (key === "curse" ? "cursed" : key === "exhaustion" ? "worn out by Exhaustion" : key === "scores" ? "weakened" : key === "maximum" ? "drained of Hit Points" : conditionWord(key));
 
 const list = (names: readonly string[], last: "and" | "or"): string => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} ${last} ${names[names.length - 1]}`);
 
@@ -69,7 +72,7 @@ export function endsWhich(spell: string, who: string, has: readonly string[], ch
   if (!rule) return { ended: { what: "" } };
   const on = rule.ends.filter((key) => has.includes(key));
   const named = choice.trim().toLowerCase();
-  const asked = rule.ends.find((key) => key === named);
+  const asked = rule.ends.find((key) => key === named || conditionWord(key).toLowerCase() === named);
   if (named && !asked) return { problem: `${spell} ends one of these: ${list(rule.ends.map(conditionWord), "or")}.` };
   if (asked) return { ended: on.includes(asked) ? { what: asked } : { what: "", asked } };
   if (on.length > 1) return { problem: `${who} is ${list(on.map(isWord), "and")}: say which of them ${spell} ends.` };
@@ -79,6 +82,8 @@ export function endsWhich(spell: string, who: string, has: readonly string[], ch
 /** The sentence a casting's line says of it: "Sarah is no longer Poisoned." */
 export function endedSays(spell: string, who: string, ended: Ended): string {
   if (ended.what === "exhaustion") return `A level of Exhaustion is lifted off ${who}.`;
+  if (ended.what === "scores") return `${who} has back what was taken from their scores.`;
+  if (ended.what === "maximum") return `${who} can be healed in full again.`;
   if (ended.what) return `${who} is no longer ${isWord(ended.what)}.`;
   const none = ended.asked ? `${who} is not ${isWord(ended.asked)}` : `${who} has none of ${list((spellEnds(spell)?.ends ?? []).map(conditionWord), "and")}`;
   return `${none}: no card and no line of the fight says so, and ${spell} ends nothing.`;
@@ -100,7 +105,7 @@ export const ENDS_ANY = "The one they have";
 export function endsKeeps(spell: string): string {
   const rule = spellEnds(spell);
   if (!rule) return "";
-  if (rule.ends.includes("curse")) return "The app ends one thing on whoever it is cast on: a level of Exhaustion, the Charmed or the Petrified condition, or a curse. A card that says it is taken off them or goes down a level, and so is what a spell left on them. With more than one of these on them, say which. An ability score or a Hit Point maximum made lower is given back on their sheet by hand.";
+  if (rule.ends.includes("curse")) return "The app ends one thing on whoever it is cast on: a level of Exhaustion, the Charmed or the Petrified condition, a curse, or what a hit took from a score or from the Hit Point maximum. A card that says it is taken off them or goes down a level, and so is what a spell left on them. With more than one of these on them, say which. What was written lower on a sheet by hand is given back there by hand.";
   if (rule.ends.length === 1) return `The app ends the ${conditionWord(rule.ends[0]!)} condition on whoever it is cast on: a card of that name is taken off them, and so is what a line of the fight left on them.`;
   return `The app ends one condition on whoever it is cast on: ${list(rule.ends.map(conditionWord), "or")}. A card of that name is taken off them, and so is what a line of the fight left on them. With more than one of these on them, say which.`;
 }

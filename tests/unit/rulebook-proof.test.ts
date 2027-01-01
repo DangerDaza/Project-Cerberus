@@ -121,7 +121,7 @@ describe("who is proof against what", () => {
     expect(note("monk", "Self-Restoration").ways).toEqual(["turn", "story"]);
     for (const name of ["Aura of Courage", "Aura of Devotion"]) {
       expect(note("paladin", name).ways).toEqual(["roll"]);
-      expect(note("paladin", name).does).toMatch(/Nor can the allies said to stand in their aura: /);
+      expect(note("paladin", name).does).toMatch(/Nor can the allies who stand in their aura: /);
     }
   });
 });
