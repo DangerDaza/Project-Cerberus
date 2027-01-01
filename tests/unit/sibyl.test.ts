@@ -158,6 +158,27 @@ describe("suggesting, keeping and taking back", () => {
     }
   });
 
+  it("puts back when a book was last changed, unless it was changed again since", async () => {
+    const b = book("The street", [{ title: "Lamps", content: "Lit at dusk." }]);
+    const time = (): string => loreOf(t.world).listBooks().find((x) => x.id === b.id)!.updatedAt;
+    const was = time();
+    for (const change of [{ do: "change_entry", entry: b.entries[0], text: "Lit by the guild." }, { do: "make_entry", book: b.id, title: "Cats", text: "Many." }]) {
+      await new Promise((r) => setTimeout(r, 5));
+      const [card] = await suggests([change]);
+      await keep(card!);
+      expect(time()).not.toBe(was);
+      await undo(lot());
+      expect(time()).toBe(was);
+    }
+    const [card] = await suggests([{ do: "change_entry", entry: b.entries[0], text: "Lit by the guild." }]);
+    await keep(card!);
+    await new Promise((r) => setTimeout(r, 5));
+    loreOf(t.world).createEntry(b.id, { title: "Mine", content: "My own." });
+    const mine = time();
+    await undo(lot());
+    expect(time()).toBe(mine);
+  });
+
   it("leaves a book she made that holds an entry of the player's own", async () => {
     const cards = await suggests([{ do: "make_book", name: "Bells" }, { do: "make_entry", book: "Bells", title: "The bell", text: "It rings." }]);
     await keep(...cards);

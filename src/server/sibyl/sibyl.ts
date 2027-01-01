@@ -20,6 +20,7 @@ import { AiError } from "../ai/types.ts";
 import { UserError } from "../errors.ts";
 import type { Lore } from "../lore/lore.ts";
 import { loreOf } from "../lore/loredb.ts";
+import { logAs } from "../promptlog.ts";
 import { buildSibylPrompt, lookUp, readSibyl, worldText } from "./asking.ts";
 import { cardsFrom, editCard, inKeepingOrder, keepCard, namesNow, open, tellCard, viewCard, type StoredCard } from "./changes.ts";
 import { clashesOf, copiesOf, entriesOf, takeBack, type Copies } from "./takeback.ts";
@@ -176,7 +177,7 @@ export class Sibyl {
     let unread = 0;
     for (;;) {
       const last = looked.length >= SIBYL_LIMITS.looks;
-      const result = await makeConnector(ai.row).stream({ prompt: buildSibylPrompt(ask, looked, last), model: ai.model, effort: ai.job.effort, maxTokens: null, signal, options: aiOptions("sibyl") }, () => {});
+      const result = await makeConnector(ai.row).stream({ prompt: buildSibylPrompt(ask, looked, last), model: ai.model, effort: ai.job.effort, maxTokens: null, signal, options: aiOptions("sibyl"), ...logAs(world, null, "sibyl") }, () => {});
       const cost = estimateCostUsd(result.model || ai.model, result.usage);
       if (cost) this.app.addCost(cost);
       if (signal.aborted) throw new UserError(STOPPED);

@@ -33,6 +33,8 @@ interface BookCopy {
 export interface Copies {
   books: Record<string, BookCopy | null>;
   entries: Record<string, EntryCopy | null>;
+  /** When each book of the world was last changed. A book's time moves with its entries, so a book nothing else was done to is here too. */
+  times: Record<string, string>;
 }
 
 /** When a thing was made: with its number, what tells it from another that was given the same number later. */
@@ -55,8 +57,10 @@ function copyBook(world: WorldDb, id: number): BookCopy | null {
   return { row, stories: linked("FOR_STORY", "Story"), people: linked("FOR_PERSON", "Person") };
 }
 
+const timesOf = (world: WorldDb): Record<string, string> => Object.fromEntries(world.db.things<Row>("LoreBook").map((b) => [String(b.id), String(b.updated_at)]));
+
 export function copiesOf(world: WorldDb, ids: { books: Iterable<number>; entries: Iterable<number> }): Copies {
-  const out: Copies = { books: {}, entries: {} };
+  const out: Copies = { books: {}, entries: {}, times: timesOf(world) };
   for (const id of ids.books) out.books[id] = copyBook(world, id);
   for (const id of ids.entries) out.entries[id] = copyEntry(world, id);
   return out;
@@ -132,6 +136,7 @@ export function takeBack(world: WorldDb, before: Copies, after: Copies, leaveCha
   const left: string[] = [];
   const moved: Moved = { books: new Map(), entries: new Map() };
   const lore = loreOf(world);
+  const times = timesOf(world);
   world.db.transaction(() => {
     // Entries that were made go first, so that a book that was made is empty when its turn comes.
     for (const [key, was] of Object.entries(after.entries)) {
@@ -197,6 +202,10 @@ export function takeBack(world: WorldDb, before: Copies, after: Copies, leaveCha
       if (at !== id) moved.entries.set(id, at);
       for (const t of back.told) putIn(world, "LoreTold", { ...t, entry_id: at });
       for (const s of back.since) putIn(world, "LoreSince", { ...s, entry_id: at });
+    }
+    // A book that nobody has touched since was last changed when it was before.
+    for (const [key, at] of Object.entries(before.times)) {
+      if (times[key] !== undefined && times[key] === after.times[key] && times[key] !== at) world.db.set("LoreBook", Number(key), { updated_at: at });
     }
   });
   return { left, moved };
