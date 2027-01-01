@@ -109,7 +109,7 @@ import { MARK_MAX, type ThinkingState } from "../shared/thinking.ts";
 import { getLeftOff, setLeftOff } from "./leftoff.ts";
 import { Look } from "./look.ts";
 import { cleanHex } from "../shared/colour.ts";
-import { CHAT_LOOKS, cleanStoryLook } from "../shared/storylook.ts";
+import { CHAT_LOOKS, cleanStoryLook, SCENES } from "../shared/storylook.ts";
 import { themeFileName } from "../shared/themes.ts";
 import { getFresh, setFresh, setStock, setWays, waysView, writeStock } from "./fresh/freshening.ts";
 import { LONGEST_MS, type Remote } from "./remote/remote.ts";
@@ -1235,6 +1235,7 @@ export function createApp(deps: AppDeps): Hono {
     appDb.setSetting("storyLook", {
       chat: b.chat === undefined ? was.chat : oneOf(b, "chat", CHAT_LOOKS, was.chat),
       cast: typeof b.cast === "boolean" ? b.cast : was.cast,
+      scene: b.scene === undefined ? was.scene : oneOf(b, "scene", SCENES, was.scene),
     });
     return c.json(state());
   });
