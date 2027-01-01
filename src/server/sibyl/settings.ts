@@ -10,7 +10,7 @@ import { EFFORTS, FULL_SCENES } from "../../shared/choices.ts";
 import { rangeFrom, WORDS_HIGHEST, WORDS_LOWEST } from "../../shared/replylength.ts";
 import { HEAD_LABEL, TUNING_LIMITS } from "../../shared/rules.ts";
 import type { SibylClash, SibylSetting } from "../../shared/sibyl.ts";
-import { CHAT_LOOK_NAMES, CHAT_LOOKS, cleanStoryLook, type ChatLook, type StoryLook } from "../../shared/storylook.ts";
+import { CHAT_LOOK_NAMES, CHAT_LOOKS, cleanStoryLook, SCENE_NAMES, SCENES, type ChatLook, type SceneName, type StoryLook } from "../../shared/storylook.ts";
 import { THEMES } from "../../shared/theme-list.ts";
 import type { Effort, FullScenes } from "../../shared/types.ts";
 import { VOICE_SPEEDS, type VoiceJob } from "../../shared/voice.ts";
@@ -100,6 +100,7 @@ const LIST: readonly Setting[] = [
   ),
   choice("story_look", "How a story is drawn", "story", "rows or cards with everyone in their own colour, or only the words with no colour and no box", () => CHAT_LOOKS.map((l) => [l, CHAT_LOOK_NAMES[l]] as const), (h) => storyLook(h).chat, (h, v) => setLook(h, { chat: v as ChatLook })),
   onOff("cast_view", "Show Cast View", "story", "who is in the scene, beside the story or as a row of faces on a phone; not in \"words\"", (h) => storyLook(h).cast, (h, on) => setLook(h, { cast: on })),
+  choice("story_scene", "Behind the story", "story", "a moving pixel art scene behind every story's words, such as a dungeon with torches, or nothing", () => SCENES.map((n) => [n, SCENE_NAMES[n]] as const), (h) => storyLook(h).scene, (h, v) => setLook(h, { scene: v as SceneName })),
   {
     id: "reply_length",
     name: "Length of a reply",
