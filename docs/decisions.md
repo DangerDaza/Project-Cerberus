@@ -7894,6 +7894,13 @@ in last, and are put back if anything in the same lot fails.
 answer stands a link to that part of Settings. Bigger letters are the plainest
 case: Comfort is kept on each device by itself, so the PC can't set it.
 
+**Si15. She stands on the box you write in, small.** 2027-01-01. A pixel
+figure, 118 by 84, at the end of the line that asks, drawn dot for dot and never
+enlarged. She breathes and blinks while she waits, and her orb flares while she
+works, which the words beside Stop say too: the figure is only to look at, and
+a screen reader passes it by. With less motion asked for she stands still. The
+sheet is one file, `src/web/sibyl/figure.webp`, made with Pixel Lab.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
