@@ -71,25 +71,30 @@ export function ConditionChips({
 
   return (
     <div className="conditions">
-      {conditions.map((c) => (
-        <button
-          key={c.id}
-          type="button"
-          className={cx("condition", `condition-${c.rank}`)}
-          onClick={() => setOpen(c)}
-          title={c.seen === "hidden" ? `${c.name}. Your character does not know this.` : c.name}
-        >
-          {c.name}
-          {c.seen === "hidden" && <span className="condition-mark" aria-label="Your character does not know this" />}
-        </button>
-      ))}
+      <Chips conditions={conditions} onOpen={setOpen} />
       <button type="button" className="condition condition-add" disabled={busy} onClick={() => setGiving(true)} aria-label={`Give ${person.name} a ${noun}`}>
         + Tag
       </button>
-      {giving && <GiveCondition person={person} isPlayer={isPlayer} onClose={() => setGiving(false)} onGive={actions.give} said={actions.said ?? null} />}
+      {giving && <GiveCondition person={person} isPlayer={isPlayer} onClose={() => setGiving(false)} conditions={conditions} actions={actions} />}
       {open && <ConditionDetails person={person} condition={open} onClose={() => setOpen(null)} actions={actions} />}
     </div>
   );
+}
+
+/** What someone is under, each a word to press to read it, end it or take it away. */
+function Chips({ conditions, onOpen }: { conditions: Condition[]; onOpen: (c: Condition) => void }) {
+  return conditions.map((c) => (
+    <button
+      key={c.id}
+      type="button"
+      className={cx("condition", `condition-${c.rank}`)}
+      onClick={() => onOpen(c)}
+      title={c.seen === "hidden" ? `${c.name}. Your character does not know this.` : c.name}
+    >
+      {c.name}
+      {c.seen === "hidden" && <span className="condition-mark" aria-label="Your character does not know this" />}
+    </button>
+  ));
 }
 
 function ConditionDetails({
@@ -231,20 +236,22 @@ function GiveCondition({
   person,
   isPlayer,
   onClose,
-  onGive,
-  said,
+  conditions,
+  actions,
 }: {
   person: Person;
   isPlayer: boolean;
   onClose: () => void;
-  onGive: (personId: number, input: ConditionInput) => Promise<boolean>;
-  /** What the page said of a card that was not given: shown here once this form's own card has been refused. */
-  said: string | null;
+  /** What they have now, as the panel shows it: a sealed one is never among them. */
+  conditions: Condition[];
+  /** What the page `said` is shown here once this form's own card has been refused. */
+  actions: ConditionActions;
 }) {
   // The app never decides how your own character feels: only the body.
   const cards = STARTER_CONDITIONS.filter((c) => !isPlayer || c.rank === "body");
   const ranks = RANK_ORDER.filter((r) => !isPlayer || r === "body");
-  const [picked, setPicked] = useState<string>(cards[0]?.name ?? OWN);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [open, setOpen] = useState<Condition | null>(null);
   const [own, setOwn] = useState<ConditionCard>({ name: "", rank: ranks[0] ?? "feeling", must: "", cant: "", endsWhen: "", changes: "" });
   const [target, setTarget] = useState("");
   const [cause, setCause] = useState("");
@@ -257,23 +264,24 @@ function GiveCondition({
   const book = useRulebook();
   const bookCards = book ? BOOK_CONDITIONS.filter((c) => !isPlayer || c.rank === "body") : [];
   const [exhaustion, setExhaustion] = useState(1);
-  const fromBook = picked.startsWith(BOOK) ? bookCards.find((c) => c.name === picked.slice(BOOK.length)) : undefined;
+  const fromBook = picked?.startsWith(BOOK) ? bookCards.find((c) => c.name === picked.slice(BOOK.length)) : undefined;
   const leveled = fromBook?.name === "Exhaustion";
 
-  const card: ConditionCard = fromBook
+  const card: ConditionCard | undefined = fromBook
     ? { ...fromBook, name: leveled && exhaustion > 1 ? `Exhaustion ${exhaustion}` : fromBook.name }
     : picked === OWN
       ? own
-      : (cards.find((c) => c.name === picked) ?? own);
-  const always = card.rank === "always";
+      : cards.find((c) => c.name === picked);
+  const always = card?.rank === "always";
   // An always-on condition starts at "always"; the rest start at "strong".
   const level = strength ?? (always ? 3 : 2);
 
   function submit(e: FormEvent): void {
     e.preventDefault();
+    if (!card) return;
     setBusy(true);
     setRefused(false);
-    void onGive(person.id, { ...card, target, cause, how, strength: level, seen }).then((ok) => {
+    void actions.give(person.id, { ...card, target, cause, how, strength: level, seen }).then((ok) => {
       if (ok) onClose();
       else {
         setBusy(false);
@@ -290,7 +298,7 @@ function GiveCondition({
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
-          <Button look="primary" type="submit" form="give-condition-form" disabled={busy}>
+          <Button look="primary" type="submit" form="give-condition-form" disabled={busy || !card}>
             Give it
           </Button>
         </>
@@ -302,8 +310,18 @@ function GiveCondition({
           name of the tag or the reason for it.
           {isPlayer && " For a character you play, only what is of the body can be given: the app does not decide how you feel."}
         </p>
+        {conditions.length > 0 && (
+          <div className="field" role="group" aria-label={`${person.name} has now`}>
+            <span className="field-label">{person.name} has now</span>
+            <span className="conditions-now">
+              <Chips conditions={conditions} onOpen={setOpen} />
+            </span>
+            <span className="field-hint">Press one to end it or take it away.</span>
+          </div>
+        )}
         <ToldPick
           label={book ? "Tag or condition" : "Tag"}
+          hint="Press the one you picked again to unpick it."
           options={[
             ...ranks.flatMap((rank) => cards.filter((c) => c.rank === rank).map((c) => ({ id: c.name, name: c.name, about: cardWords(c), under: RANK_LABEL[rank] }))),
             ...bookCards.map((c) => ({
@@ -316,6 +334,7 @@ function GiveCondition({
           ]}
           value={picked}
           onPick={setPicked}
+          onUnpick={() => setPicked(null)}
         />
         {leveled && (
           <Field label="Level" hint="Each level takes 2 off every d20 roll they make.">
@@ -391,8 +410,9 @@ function GiveCondition({
           value={seen}
           onPick={setSeen}
         />
-        {refused && said && <Notice>{said}</Notice>}
+        {refused && actions.said && <Notice>{actions.said}</Notice>}
       </form>
+      {open && <ConditionDetails person={person} condition={open} onClose={() => setOpen(null)} actions={actions} />}
     </Modal>
   );
 }
