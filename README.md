@@ -961,7 +961,8 @@ story twice from the same 14 lines, with Evil thinking once with each and
 Chaos asleep, and saves both on one page as A and B. Read both, choose, and
 the page says which was which, what Evil did in each, and what each made of
 the eight hands. About 100 requests to the narrator's AI and a handful to
-the one on trial. It works in `data/evil-trial` and changes nothing in
+the one on trial. It stops before it has cost $4.75 by the public prices, or
+what `--most` says. It works in `data/evil-trial` and changes nothing in
 Settings. `-- --stand-in` is a free dry run.
 
 ## A world that moves
