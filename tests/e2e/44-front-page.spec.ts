@@ -2,8 +2,10 @@
 // story you were in, and the words for everywhere else along the bottom.
 
 import { expect, test } from "@playwright/test";
-import { ensureConnected, finished, json, newStory, openStory } from "./helpers.ts";
+import { ensureConnected, finished, json, newStory, openStory, pastTheGate } from "./helpers.ts";
 import type { AppState } from "../../src/shared/types.ts";
+
+test.beforeEach(({ page }) => pastTheGate(page));
 
 test("opens on the front page, and the button goes back to the story that was left", async ({ page, request }) => {
   const story = await openStory(page, request);

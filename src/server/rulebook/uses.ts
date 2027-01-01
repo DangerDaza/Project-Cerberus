@@ -64,6 +64,9 @@ import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { kitsUsed, packFor } from "./goods.ts";
+import { carriesNow } from "./carried.ts";
+import { reachesNow } from "./reaches.ts";
+import { CARRIED_ID, FIRST_AID_ID } from "../../shared/rulebook-carried.ts";
 import { bookEvents, hitDiceLeftIn, endureOf, fateOf, pagesNow, requireFull, sceneIds, standingNow } from "./full.ts";
 import { OWN, ownAnswers, ownAttacks, ownAuto, ownRises, ownWants, ownStates, ownSteady, pierced } from "../../shared/rulebook-subplay.ts";
 import { SPARED } from "../../shared/rulebook-hits.ts";
@@ -88,6 +91,7 @@ import { justNow, takesOf, type Takes } from "../../shared/rulebook-takes.ts";
 import { feetLeft, missing, useGives, type Cost, type Spends, type TurnLeft } from "../../shared/rulebook-turn.ts";
 import { fightOf } from "../../shared/rulebook-fight.ts";
 import { charge, d4sNow, lastingNow, linesNow, pay, stanceNow, turnLeftNow } from "./stance.ts";
+import { mending } from "./mends.ts";
 import { breaksSays, charmedWhy, charmersNow, showsSays } from "./charmed.ts";
 import { heldOff } from "./proof.ts";
 import { auraOf, aurasNow, foesOf } from "./aura.ts";
@@ -169,6 +173,9 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
   const wants = ownWants(uses.cls);
   const pack = wants.pack ? packFor(world, person.id) : null;
   const holds = spellsHeld(world, storyId).find((h) => h.by === person.id);
+  const scene = sceneIds(world, storyId).map((id) => ({ id, name: world.getPerson(id)?.name ?? "", state: standingNow(world, storyId, id, events).state }));
+  const foes = foesOf(lines, person.id);
+  const carries = carriesNow(world, storyId, person, pack ?? packFor(world, person.id), scene, fightOf(lines.flatMap((l) => (l.fight ? [l.fight] : [])))?.fighters.map((f) => f.personId), foes);
   return {
     ...(((): boolean => {
       const last = lines.findLast((l) => l.fight?.type === "turn" || l.spends?.personId === person.id);
@@ -187,6 +194,7 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
     slots: casting ? slotsLeft(casting, castingOf(spellEvents(world, storyId), person.id)) : [],
     people: peopleOf(world, storyId, events, lines, wants.hitDice),
     ...(pack ? { ...(pack.kept ? { pack: pack.things } : {}), kits: kitsUsed(world, person.id) } : {}),
+    ...(carries ? { carries } : {}),
     did: lastingNow(world, storyId).flatMap((g) => (g.by === person.id ? [{ personId: g.personId, what: g.what }] : [])),
     just: justNow(lines, person.id, waitsFor),
     lastHit: blow?.event.taken ?? lastHitOf(events, person.id),
@@ -197,6 +205,8 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
     ...servedBy(world, storyId, person.id),
     ...pageOf(world, storyId, person.id, uses.resources),
     ...auraIn(world, storyId, person.id, sheet, lines),
+    reaches: reachesNow(world, storyId, person),
+    ...(foes.length > 0 ? { foes } : {}),
     casts: castsNow(world, storyId, person.id, turn !== null, lines),
     kept: keptDice(world, storyId, person.id),
     ...(study ? { study } : {}),
@@ -210,12 +220,12 @@ export function recoveredNow(world: WorldDb, storyId: number, person: { id: numb
   return recoveries(uses.cls, nowOf(world, storyId, person, sheetOf(world, person.id), uses, bookEvents(world, storyId), linesNow(world, storyId)), fillSlots);
 }
 
-/** Who is said to stand in a Paladin's aura, and in a fight who is no ally of theirs: what the use that says it reads. */
-function auraIn(world: WorldDb, storyId: number, holderId: number, sheet: Sheet, lines: readonly DiceRoll[]): Pick<UseNow, "aura" | "foes"> {
+/** Who stands in a Paladin's aura, and whether the fight's map says so: what the use that says it reads. */
+function auraIn(world: WorldDb, storyId: number, holderId: number, sheet: Sheet, lines: readonly DiceRoll[]): Pick<UseNow, "aura" | "measured"> {
   const cls = classStateOf(sheet);
   if (!cls || !auraKeeps(cls).paladin || levelIn(cls, "paladin") < AURA_LEVEL) return {};
-  const foes = foesOf(lines, holderId);
-  return { aura: auraOf(world, storyId, holderId, lines).map((personId) => ({ personId, name: world.getPerson(personId)?.name ?? "Someone" })), ...(foes.length > 0 ? { foes } : {}) };
+  const aura = auraOf(world, storyId, holderId, levelIn(cls, "paladin"), lines);
+  return { ...(aura.measured ? { measured: true as const } : {}), aura: aura.in.map((personId) => ({ personId, name: world.getPerson(personId)?.name ?? "Someone" })) };
 }
 
 /** The names on a Warlock's page, in the order they were written: what their Gift of the Protectors keeps. */
@@ -277,7 +287,7 @@ export function usesView(world: WorldDb, storyId: number): UsesView[] {
       counted: uses.resources.filter((r) => !r.tally).map((r) => ({ id: r.id, name: r.name, left: now.left[r.id] ?? 0, max: r.max, unit: r.unit, back: r.back === "one-long" && (uses.state.spent[r.id] ?? 0) > 1 ? `${restsWords(uses.state.spent[r.id]!).replace(/^b/, "B")}.` : BACK_WORDS[r.back] })),
       on: [
         ...uses.state.on.map((id) => ({ id, name: stateName(id, ownStates(uses.cls)), ...(id === "rage" && rageNote ? { note: rageNote } : id === "wild-shape" && shape ? { note: `as ${/^[aeiou]/i.test(shape.name) ? "an" : "a"} ${shape.name}` } : {}) })),
-        // Who is said to stand in a Paladin's aura, which is not a thing switched on: it is told here all the same, where the player looks for how things stand.
+        // Who stands in a Paladin's aura, which is not a thing switched on: it is told here all the same, where the player looks for how things stand.
         ...(now.aura && now.aura.length > 0 ? [{ id: AURA, name: "Aura of Protection", note: `${listed(now.aura.map((a) => a.name))} ${now.aura.length === 1 ? "stands" : "stand"} in it${auras.some((a) => a.by === personId) ? "" : ", and it is out while they have the Incapacitated condition"}` }] : []),
       ],
       actions,
@@ -332,6 +342,9 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
   // What it writes stands or falls together: a companion who comes with it, and the line that says so.
   return world.db.transaction(() => useOnce(world, storyId, raw, opts));
 }
+
+/** What the line of a use begins with: whether it came of somebody's training or out of their pack. */
+const headOf = (action: string): string => (action === FIRST_AID_ID ? "First aid" : action.startsWith(CARRIED_ID) ? "From the pack" : "Class feature");
 
 interface UseOpts {
   writing: boolean;
@@ -463,8 +476,10 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     const { leaves, said: why } = heldOff(world, storyId, target, all, person.id);
     if (!told) notes.push(...why);
     if (leaves.length === 0) return;
-    if (!fighting) unkept = true;
-    else gives.push(...givenFrom(leaves, { personId: target.id, who: target.name, speed: vitalsNow(world, storyId, target.id).speed, dex: abilityModifier(sheetIn(world, storyId, target.id).scores.dex) }, person.id, source, save));
+    // What lasts by the hour lasts outside a fight as well, by the story's clock (Antitoxin).
+    const keeps = fighting ? leaves : leaves.filter((l) => l.minutes !== undefined);
+    if (keeps.length < leaves.length) unkept = true;
+    if (keeps.length > 0) gives.push(...givenFrom(keeps, { personId: target.id, who: target.name, speed: vitalsNow(world, storyId, target.id).speed, dex: abilityModifier(sheetIn(world, storyId, target.id).scores.dex) }, person.id, source, save).map((g) => (g.minutes !== undefined && scene.storyTime ? { ...g, since: scene.storyTime } : g)));
   };
   const spellsNow = spellEvents(world, storyId);
   // Relentless Endurance answers once: a second blow inside this one line finds it spent. So does a Warlock's page,
@@ -489,6 +504,9 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     said.push(words ? words(after, max) : eventLine(event, stood));
     if (held) said.push(heldLine(held));
   };
+
+  /** Somebody lies dying no longer. */
+  const aid = (id: number): void => touch({ id, name: world.getPerson(id)?.name ?? "" }, { type: "aid", personId: id, who: world.getPerson(id)?.name ?? "" });
 
   // Whoever comes with it comes whole, however they were when they were last here.
   if (out.brings) {
@@ -580,7 +598,9 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
       touch(target, { type: "damage", personId: target.id, who: target.name, amount, kind: ask.damage.kind, taken, crit: false, knockOut: false, max: maxOf(target.id), fate: fateOf(world, storyId, target.id), because, ...endureOf(world, storyId, target.id) });
     }
     // Hit Points a success brings: Relentless Rage sets a Barbarian at 0 to twice their level.
-    if (ask.heal && ask.heal > 0 && save.success) touch(target, { type: "heal", personId: target.id, who: target.name, amount: ask.heal, max: maxOf(target.id) });
+    if (ask.heal && ask.heal > 0 && save.success) touch(target, mending(world, storyId, target, ask.heal, maxOf(target.id)));
+    // First aid that came out well: whoever lies there is no longer dying.
+    if (ask.aids !== undefined && save.success) aid(ask.aids);
     leave(target, left, { ability: ask.ability, dc: ask.dc }, spared);
   }
 
@@ -661,11 +681,13 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
       // "you decide whether to keep the ones you have or to gain the new ones": the app keeps whichever is more.
       if (before.temp >= effect.amount) notes.push(`${target.name} keeps the ${before.temp} Temporary Hit Points they have: the ${effect.amount} this gives are no more.`);
       else touch(target, { type: "temp", personId: target.id, who: target.name, amount: effect.amount });
+    } else if (effect.type === "aid") {
+      aid(target.id);
     } else if (effect.type === "heal") {
       // Beacon of Hope: the dice that heal somebody count as their highest number, where the healing is what they came to.
       const best = out.dice && out.sides && out.total === effect.amount ? hopeMore(lastingNow(world, storyId), target.id, out.dice, out.sides) : 0;
       if (best > 0) notes.push(hopeWhy(target.name));
-      touch(target, { type: "heal", personId: target.id, who: target.name, amount: effect.amount + best, max: maxOf(target.id) });
+      touch(target, mending(world, storyId, target, effect.amount + best, maxOf(target.id)));
     } else if (effect.type === "harm") {
       // Damage with no roll to avoid it, taken through their defences like any other.
       const { taken, because } = damageAgainst(effect.pierces ? { ...vitalsNow(world, storyId, target.id), resist: [] } : pierced(classStateOf(sheet), vitalsNow(world, storyId, target.id), []).v, effect.amount, effect.kind);
@@ -747,7 +769,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     notes,
   };
   // What it does to what they carry: a kit used up, a thing made.
-  const things = [...(out.emptied ? [{ name: out.kit!, count: -1 }] : []), ...(out.made ? [{ name: out.made, count: 1 }] : [])];
+  const things = [...(out.emptied ? [{ name: out.kit!, count: -1 }] : []), ...(out.uses ? [{ name: out.uses, count: -1 }] : []), ...(out.made ? [{ name: out.made, count: 1 }] : [])];
   if (out.emptied) said.push(`That was the last of the ${out.kit}.`);
   const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...(things.length > 0 ? { goods: { personId: person.id, who: person.name, things, copper: 0 } } : {}), ...paid, ...(gives.length > 0 ? { gives } : {}), ...(away.length > 0 ? { away } : {}), ...(lifts.length > 0 ? { lifts } : {}), ...(cards.length > 0 ? { cards } : {}) };
   // What the line keeps, in words, for the player's screen.
@@ -774,7 +796,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     // The feature's own change: it is no change of the list after a Long Rest, and is not held to one.
     setSheet(world, person.id, { ...kept, casting: { ...kept.casting, spells: kept.casting.spells.map((s, i) => (i === at ? { name: out.swaps!.into, per: 0, asLevel: 0, ...(s.of ? { of: s.of } : {}) } : s)) } }, { studied: true });
   }
-  writeRoll(world, { storyId, sceneId: scene.id, text: `Class feature. ${said.filter((x) => x !== "").join(" ")}`, data: roll });
+  writeRoll(world, { storyId, sceneId: scene.id, text: `${headOf(typeof r.action === "string" ? r.action : "")}. ${said.filter((x) => x !== "").join(" ")}`, data: roll });
   if (served) familiarArrives(world, storyId, person, served, opts);
   if (out.orders) ordered(world, storyId, out.orders, opts);
   // What begins with it begins now, each with a line of its own.
@@ -789,7 +811,8 @@ A dice line that begins "Class feature" says that someone used something their t
 - Write it into the story in the story's own words, as something that person does or draws on. Never write a number of uses, points or dice, and never a word of the game such as a feature's name in capitals, a saving throw or a spell slot.
 - Where the line says how a saving throw came out and what follows from it, that is what happened to them. Someone the line does not name is as they were.
 - A line that says something has begun (a rage, a beast's shape, a weapon that shines) means it lasts until another line says it has ended. You do not end it. One thing ends a rage or a beast's shape with no line of its own: the one in it is knocked out.
-- You do not decide that someone uses such a thing, and you never write what it would do before a line says so. If the story reaches a moment where your own people would, have them act in ways that need no line. Healing hands are the exception: you call for those as for a spell.`;
+- You do not decide that someone uses such a thing, and you never write what it would do before a line says so. If the story reaches a moment where your own people would, have them act in ways that need no line. Healing hands are the exception: you call for those as for a spell.
+- A dice line that begins "From the pack" says that someone used something they carry: a potion, a flask that was thrown, a net, a poisoned blade. One that begins "First aid" says that someone tried to keep a dying person alive with their bare hands. Both are settled in the same way, and written in the same way.`;
 
 /** The rule book's standing part of the prompt: everything before it, and in a world played the Full way what a class feature is. */
 export function bookPartUses(world: WorldDb): string {

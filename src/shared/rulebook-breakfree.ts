@@ -21,6 +21,8 @@ export interface BreakRule {
   others?: true;
   /** "On a success, the spell ends": the caster holds it no longer. */
   ends?: true;
+  /** No roll at all: "The target or a creature within 5 feet of it can detach the stirge as an action." (docs/rulebook.md R222) */
+  sure?: true;
   /** What is rolled, where it is no Strength (Athletics) check. */
   tries?: { kind: "save" | "check"; ability: Ability; skill?: SkillId; asks: string; button: string; says: (who: string) => string; came: (who: string, success: boolean) => string };
 }
@@ -28,7 +30,17 @@ export interface BreakRule {
 /** By the spell's name in the book. A spell that is not here is broken free of by whoever it holds, and goes on for the others. */
 export const BREAK_RULES: Readonly<Record<string, BreakRule>> = {
   Entangle: {},
+  // equipment/adventuring-gear/net-1-gp: "the target or a creature within 5 feet of it must take an action to make a DC 10
+  // Strength (Athletics) check, freeing the Restrained creature on a success" (docs/rulebook.md R220).
+  Net: { others: true },
   "Ensnaring Strike": { others: true, ends: true },
+  // What clings, by the name of the attack it came with (docs/rulebook.md R222). The Stirge's, in the words `sure` has.
+  Proboscis: { others: true, sure: true },
+  // The Cloaker's: "The target or a creature within 5 feet of it can take an action to try to detach the cloaker, doing so by
+  // succeeding on a DC 14 Strength (Athletics) check."
+  Attach: { others: true },
+  // The Darkmantle's: "A creature can take an action to try to detach the darkmantle from itself", and nobody else for them.
+  Crush: {},
   // "A creature Restrained by the webs can take an action to make a Strength (Athletics) check against your spell save
   // DC. If it succeeds, it is no longer Restrained." They stand in the webs still (src/shared/rulebook-area.ts).
   Web: {},
@@ -78,8 +90,8 @@ export const BREAK_RULES: Readonly<Record<string, BreakRule>> = {
 
 /** What the try is, in words: "a Strength (Athletics) check". */
 export const breakAsks = (source: string): string => breakRule(source).tries?.asks ?? "a Strength (Athletics) check";
-/** The button that asks for it. */
-export const breakButton = (source: string): string => (breakRule(source).tries ? `${breakRule(source).tries!.button} (${source})` : `Break free of ${source}`);
+/** The button that asks for it. `by`: who clings to them, where it is that which is to come off. */
+export const breakButton = (source: string, by = ""): string => (by ? `Pull ${by} off` : breakRule(source).tries ? `${breakRule(source).tries!.button} (${source})` : `Break free of ${source}`);
 
 export const breakRule = (source: string): BreakRule => BREAK_RULES[source] ?? {};
 
@@ -99,6 +111,10 @@ export const freeable = (on: readonly Given[], friends: Iterable<number>): Given
 /** The line's first sentence: who strains at what. */
 export const breakTries = (who: string, held: string, source: string): string => (who === held ? `${who} strains to break free of ${source}.` : `${who} pulls at what ${source} holds ${held} with.`);
 
+/** The same of something that clings: who pulls at it, and how that came out (docs/rulebook.md R222). */
+export const pullTries = (who: string, held: string, by: string): string => (who === held ? `${who} takes hold of ${by} to get it off.` : `${who} takes hold of ${by} to get it off ${held}.`);
+export const pullCame = (held: string, by: string, success: boolean): string => (success ? `${by} comes off ${held}.` : `${by} clings on.`);
+
 /** How it came out. */
 export const breakCame = (held: string, source: string, success: boolean, ends: boolean): string => (success ? `${held} is free.${ends ? ` ${source} ends.` : ""}` : `${source} holds.`);
 
@@ -106,7 +122,8 @@ export const breakCame = (held: string, source: string, success: boolean, ends: 
 export const notTheirSide = (who: string, held: string): string => `${who} fights against ${held}, and frees them of nothing.`;
 
 /** What the vines of a spell do as a turn begins, as the reason beside the damage. */
-export const startsWhy = (source: string, dice: readonly number[], sides: number): string => `${source}: ${dice.length}d${sides} as their turn begins, ${dice.join(" + ")}${dice.length > 1 ? ` = ${dice.reduce((a, b) => a + b, 0)}` : ""}.`;
+export const startsWhy = (source: string, dice: readonly number[], sides: number, plus = 0, whose = "their turn"): string =>
+  `${source}: ${dice.length}d${sides}${plus ? ` + ${plus}` : ""} as ${whose} begins, ${[...dice, ...(plus ? [plus] : [])].join(" + ")}${dice.length > 1 || plus ? ` = ${dice.reduce((a, b) => a + b, plus)}` : ""}.`;
 
 /**
  * The label of the saving throw that follows that damage. spells/spell-descriptions/searing-smite: "At the start of

@@ -20,6 +20,7 @@ import { ConnectionForm, FailureView, kindLabel, PRESETS, type ConnectionPreset 
 import { dollars, seconds } from "../lib.ts";
 import { Button, Field, Modal, Notice, Spinner } from "../ui.tsx";
 import { BackupsSection, KeyLockNote } from "./Backups.tsx";
+import { ContextFields } from "./ContextFields.tsx";
 import { ComfortSection } from "./Comfort.tsx";
 import { LookSection } from "./Look.tsx";
 import { StoryLookSection } from "./StoryLook.tsx";
@@ -30,6 +31,8 @@ import { AiSwitchesSection } from "./AiSwitches.tsx";
 import { PromptsSection } from "./Prompts.tsx";
 import { RemoteSection } from "./Remote.tsx";
 import { ServicesSection } from "./Services.tsx";
+import { CoreSection } from "./Core.tsx";
+import { ExtensionsSection } from "./Extensions.tsx";
 import { UpdateSection } from "./Update.tsx";
 import { PicturesSection } from "./Pictures.tsx";
 import { EFFORTS, FULL_SCENES } from "../../shared/choices.ts";
@@ -38,6 +41,7 @@ import { VoicesSection } from "./Voices.tsx";
 import { groupsFor, partIn } from "./settingsOrder.ts";
 import { FoundInSettings, showSetting } from "./SettingsSearch.tsx";
 import type { Setting } from "./settingsSearch.ts";
+import { STEP_LIMITS } from "../../shared/between.ts";
 import { LengthField } from "./LengthField.tsx";
 import { PromptLogSection } from "./PromptLog.tsx";
 import { takeToPart } from "../comfort.ts";
@@ -285,6 +289,10 @@ export function Settings() {
             <PromptLogSection open={open === "log"} />
           </Part>
 
+          <Part id="core">
+            <CoreSection open={open === "core"} onChanged={() => void refreshApp()} />
+          </Part>
+
           <Part id="notes">
             <section className="section" id="settings-notes">
               <h3>The note-taker</h3>
@@ -320,6 +328,23 @@ export function Settings() {
                 />
                 <span>Keep the links of a world</span>
               </label>
+            </section>
+          </Part>
+
+          <Part id="between">
+            <section className="section" id="settings-between" data-settings="between">
+              <h3>How people get on</h3>
+              <p className="muted">
+                Everyone the narrator plays has three numbers for each person they know: familiarity, trust and liking. When a scene ends, the note-taker's AI says how it went for each of them,
+                without being told why it is asked, and the app moves the numbers. That is one more small request for each scene. The narrator is told only how each person acts because of it. You see
+                the numbers on a person's page, under Relationships.
+              </p>
+              <label className="check">
+                <input type="checkbox" checked={app.between.on} onChange={(e) => void api.setBetween({ on: e.target.checked }).then(() => refreshApp(), (err: unknown) => setError(messageOf(err)))} />
+                <span>Keep how people get on</span>
+              </label>
+              <StepSlider step={app.between.step} on={app.between.on} onSet={(step) => void api.setBetween({ step }).then(() => refreshApp(), (err: unknown) => setError(messageOf(err)))} />
+              <p className="fine">A tag can change this for one person. At 1 point, a stranger is familiar after three scenes and close after seven.</p>
             </section>
           </Part>
 
@@ -391,8 +416,8 @@ export function Settings() {
             <section className="section" id="settings-heads">
               <h3>The two heads</h3>
               <p className="muted">
-                Evil and Chaos change what happens in a story. Neither writes any of it, and neither makes anything up: each is handed things that are already true and says how one of them could arrive
-                now. They think in the background after the notes are taken, so they need the note-taker switched on. How often they act is set beside the story, under The heads.
+                Evil and Chaos change what happens in a story. Neither writes any of it: each is handed things that are already true and says how one of them could arrive now. Only with
+                nothing to work from does a head make something up. They think in the background after the notes are taken, so they need the note-taker switched on. How often they act is set beside the story, under The heads.
               </p>
               <div className="form-two">
                 <HeadJobForm head="evil" key={app.connections.length} />
@@ -409,6 +434,30 @@ export function Settings() {
                 is told a person, a goal and some habits, and nothing about what is being tested. You start one from a world's page.
               </p>
               <PretendJobForm key={app.connections.length} />
+            </section>
+          </Part>
+
+          <Part id="mystery">
+            <section className="section" id="settings-mystery">
+              <h3>A mystery</h3>
+              <p className="muted">
+                Something for your character to find out, with its answer settled before anybody goes looking. With this on, a story gains a page, A mystery, where you ask for one. The AI that writes the
+                story thinks it up out of your world, a second request checks that it holds together, and you are told only the question. The clues are written from the answer. Everything else in the
+                story is scenery, and the narrator is told to leave it at that. What the two heads make up is kept true as well. This is the newest part of Cerberus, and the least sure to work.
+              </p>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={app.truth}
+                  onChange={(e) => {
+                    api
+                      .setTruth(e.target.checked)
+                      .then(() => refreshApp())
+                      .catch((err: unknown) => setError(messageOf(err)));
+                  }}
+                />
+                <span>Let a story have a mystery</span>
+              </label>
             </section>
           </Part>
 
@@ -550,6 +599,10 @@ export function Settings() {
             </section>
           </Part>
 
+          <Part id="extensions">
+            <ExtensionsSection open={open === "extensions"} onChanged={() => void refreshApp()} />
+          </Part>
+
           <Part id="backups">
             <section className="section" id="settings-backups">
               <h3>Backups</h3>
@@ -592,6 +645,19 @@ export function Settings() {
             <section className="section" id="settings-update">
               <h3>Update</h3>
               <UpdateSection away={away} />
+            </section>
+          </Part>
+
+          <Part id="report">
+            <section className="section" id="settings-report">
+              <h3>Report a bug</h3>
+              <p className="muted">
+                Makes a text file that says which Cerberus this is, which pieces are on and how everything is set. Add what went wrong at the top, and send the file along. It never holds a key, a
+                story, a world, a person, or anything else you wrote, so it can be posted where others read it.
+              </p>
+              <a className="btn" href={api.bugReportUrl} download>
+                Make a bug report
+              </a>
             </section>
           </Part>
 
@@ -776,12 +842,21 @@ function NarratorJobForm() {
   const connection = app.connections.find((c) => c.id === job.connectionId);
   const models = useModels(job.connectionId);
 
-  function save(next: NarratorJob): void {
+  // Two sliders may come to rest in the same moment, before the page is drawn
+  // again. Each change goes onto the newest job, and they are sent one by one.
+  const newest = useRef(job);
+  const sending = useRef<Promise<unknown>>(Promise.resolve());
+  const effort = useRef(app.narrator.effort);
+  effort.current = app.narrator.effort;
+
+  function save(change: Partial<NarratorJob>): void {
+    const next = { ...newest.current, ...change };
+    newest.current = next;
     setJob(next);
     setError(null);
-    api
+    sending.current = sending.current
       // How hard it thinks is set in the part after this one, and may have changed since this form was drawn.
-      .setNarrator({ ...next, effort: app.narrator.effort })
+      .then(() => api.setNarrator({ ...next, effort: effort.current }))
       .then(setApp)
       .catch((err: unknown) => setError(messageOf(err)));
   }
@@ -804,7 +879,7 @@ function NarratorJobForm() {
         <Field label="Which AI narrates">
           <select
             value={job.connectionId ?? ""}
-            onChange={(e) => save({ ...job, connectionId: e.target.value === "" ? null : Number(e.target.value), model: "" })}
+            onChange={(e) => save({ connectionId: e.target.value === "" ? null : Number(e.target.value), model: "" })}
           >
             {job.connectionId === null && <option value="">Choose a connection</option>}
             {app.connections.map((c) => (
@@ -818,12 +893,12 @@ function NarratorJobForm() {
           value={job.model}
           models={models}
           usual={fallbackModel}
-          onPick={(model) => save({ ...job, model })}
+          onPick={(model) => save({ model })}
         />
       </div>
-      <LengthField range={job} onPick={(range) => save({ ...job, ...range })} />
+      <LengthField range={job} onPick={(range) => save(range)} />
       <label className="check">
-        <input type="checkbox" checked={job.cutEchoes} onChange={(e) => save({ ...job, cutEchoes: e.target.checked })} />
+        <input type="checkbox" checked={job.cutEchoes} onChange={(e) => save({ cutEchoes: e.target.checked })} />
         <span>
           Cut a first question that only repeats my words{" "}
           <span className="field-hint">
@@ -836,7 +911,7 @@ function NarratorJobForm() {
         label="Scenes sent word for word"
         hint="Scenes further back are sent as the short account written when each one ended, with the facts that matter recalled from memory. A scene that has no account yet is always sent in full."
       >
-        <select value={job.fullScenes} onChange={(e) => save({ ...job, fullScenes: e.target.value as FullScenes })}>
+        <select value={job.fullScenes} onChange={(e) => save({ fullScenes: e.target.value as FullScenes })}>
           {FULL_SCENES.map(([value, label]) => (
             <option key={value} value={value}>
               {label}
@@ -844,6 +919,7 @@ function NarratorJobForm() {
           ))}
         </select>
       </Field>
+      <ContextFields limits={job} onPick={(change) => save(change)} />
       {error && <Notice>{error}</Notice>}
       <p className="fine">Changes are saved as you make them and apply from the next reply.</p>
     </div>
@@ -856,8 +932,8 @@ function ConnectFirst() {
 }
 
 const HEAD_BLURB: Record<HeadName, string> = {
-  evil: "Saves up points while the story is calm, then turns a Knife: something already true about a person that can be used against them.",
-  chaos: "Rolls after each reply. On a low roll it brings in luck, good as often as bad, from a chance card or from two unrelated things in memory.",
+  evil: "Acts when things have gone too well for your character for too long, or when its dice say so. It turns a Knife: something already true about a person that can be used against them.",
+  chaos: "Acts when the story has been calm for a while. It brings in luck, good as often as bad, from a chance card or from two unrelated things in memory.",
 };
 
 function HeadJobForm({ head }: { head: HeadName }) {
@@ -868,12 +944,14 @@ function HeadJobForm({ head }: { head: HeadName }) {
   const connection = app.connections.find((c) => c.id === usedId);
   const models = useModels(usedId);
   const name = HEAD_LABEL[head];
+  /** The save before this one. Each waits for it, so that an older change can never land on a newer one. */
+  const before = useRef<Promise<void>>(Promise.resolve());
 
   function save(next: HeadJob): void {
     setJob(next);
     setError(null);
-    api
-      .setHead(head, next)
+    before.current = before.current
+      .then(() => api.setHead(head, next))
       .then(setApp)
       .catch((err: unknown) => setError(messageOf(err)));
   }
@@ -1194,5 +1272,21 @@ function NoteTakerJobForm() {
       {error && <Notice>{error}</Notice>}
       <p className="fine">Changes are saved as you make them and apply from the next reply.</p>
     </div>
+  );
+}
+
+/** How far one scene moves a number. Saved when it is let go of. */
+function StepSlider({ step, on, onSet }: { step: number; on: boolean; onSet: (step: number) => void }) {
+  const [draft, setDraft] = useState(step);
+  const done = (): void => {
+    if (draft !== step) onSet(draft);
+  };
+  return (
+    <label className="head-slider">
+      <span>
+        A scene moves a number by at most <strong>{draft}</strong> {draft === 1 ? "point" : "points"}
+      </span>
+      <input type="range" min={STEP_LIMITS.least} max={STEP_LIMITS.most} step={STEP_LIMITS.by} value={draft} disabled={!on} onChange={(e) => setDraft(Number(e.target.value))} onPointerUp={done} onKeyUp={done} onBlur={done} />
+    </label>
   );
 }

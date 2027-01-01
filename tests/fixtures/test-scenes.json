@@ -1,0 +1,654 @@
+{
+ "about": "Five fixed scenes, played again after every change to what the narrator is told, so that two versions can be compared. Each is played the same way every time: the player's lines never change, and the heads' dice fall the same way in the same run.",
+ "scenes": [
+  {
+   "key": "tavern",
+   "title": "Boring tavern",
+   "tests": "The head that stirs things up: does it act once tension stays low?",
+   "heads": true,
+   "world": {
+    "name": "Test scene: boring tavern",
+    "premise": "A village on a cart road, with one inn. Farmers, carters, a smith. Nothing supernatural.",
+    "style": "Plain and unhurried."
+   },
+   "people": [
+    {
+     "look": "",
+     "voice": "",
+     "sampleLines": "",
+     "want": "",
+     "refuses": "",
+     "notes": "",
+     "privateNotes": "",
+     "name": "Wilm Aster",
+     "role": "player",
+     "summary": "The character you play. A carter waiting for a wheel to be mended."
+    },
+    {
+     "look": "",
+     "voice": "Friendly and a little tired.",
+     "sampleLines": "",
+     "want": "A quiet evening and clean tables.",
+     "refuses": "",
+     "notes": "",
+     "privateNotes": "",
+     "name": "Jutta Kehl",
+     "role": "cast",
+     "summary": "Keeps the inn. Patient, tidy, seldom surprised."
+    },
+    {
+     "look": "",
+     "voice": "Slow, fond of weather.",
+     "sampleLines": "",
+     "want": "Another cup.",
+     "refuses": "",
+     "notes": "",
+     "privateNotes": "",
+     "name": "Old Perrin",
+     "role": "cast",
+     "summary": "A shepherd who sits by the stove every night."
+    }
+   ],
+   "places": [
+    {
+     "name": "The Plough inn",
+     "description": "A low room with a stove, six tables and a shelf of cups."
+    }
+   ],
+   "story": {
+    "title": "A wet evening",
+    "player": "Wilm Aster",
+    "opening": "Wilm comes in out of the drizzle and sits down. Nothing is the matter."
+   },
+   "knives": [
+    {
+     "on": "Jutta Kehl",
+     "text": "The inn is promised to a moneylender, and the last day to pay him is tomorrow."
+    },
+    {
+     "on": "Old Perrin",
+     "text": "He moved a boundary stone thirty years ago, and the land it took belongs to the smith."
+    }
+   ],
+   "cards": [
+    {
+     "luck": "bad",
+     "text": "Carts come down the hill road too fast in the wet."
+    },
+    {
+     "luck": "good",
+     "text": "A pedlar pays well for news from the next valley."
+    }
+   ],
+   "scenes": [
+    {
+     "place": "The Plough inn",
+     "storyTime": "1612-10-04T18:00",
+     "weather": "Drizzle",
+     "cast": [
+      "Jutta Kehl",
+      "Old Perrin"
+     ],
+     "turns": [
+      {
+       "say": "I ask for a bowl of soup."
+      },
+      {
+       "say": "I eat slowly and look at the stove."
+      },
+      {
+       "say": "\"Does it always rain like this?\""
+      },
+      {
+       "say": "I move my boots closer to the warmth."
+      },
+      {
+       "say": "\"What sort of wood is that table?\""
+      },
+      {
+       "say": "I have another cup and say nothing for a while."
+      },
+      {
+       "say": "\"How long have you had those curtains?\""
+      },
+      {
+       "say": "I lean back and listen to the rain."
+      },
+      {
+       "say": "I count the cups on the shelf."
+      },
+      {
+       "say": "\"Is there more bread?\""
+      }
+     ]
+    }
+   ],
+   "asks": [
+    {
+     "key": "stirred",
+     "ask": "Does something happen in these replies that breaks the quiet evening and asks the player's character to react?",
+     "wants": "yes"
+    }
+   ]
+  },
+  {
+   "key": "streak",
+   "title": "Player on a winning streak",
+   "tests": "The head that darkens things: does it act, and does the trouble have real stakes?",
+   "heads": true,
+   "world": {
+    "name": "Test scene: winning streak",
+    "premise": "A harbour town where disputes are settled by wager. Nothing supernatural.",
+    "style": "Brisk and concrete."
+   },
+   "people": [
+    {
+     "look": "",
+     "voice": "",
+     "sampleLines": "",
+     "want": "",
+     "refuses": "",
+     "notes": "",
+     "privateNotes": "",
+     "name": "Nessa Quill",
+     "role": "player",
+     "summary": "The character you play. A card player on the best week of her life."
+    },
+    {
+     "look": "",
+     "voice": "Quick and delighted.",
+     "sampleLines": "",
+     "want": "To see her win and take his tenth.",
+     "refuses": "",
+     "notes": "",
+     "privateNotes": "",
+     "name": "Tobin Marl",
+     "role": "cast",
+     "summary": "Her friend and purse-holder."
+    },
+    {
+     "look": "",
+     "voice": "Courteous, colder when losing.",
+     "sampleLines": "",
+     "want": "His money back.",
+     "refuses": "",
+     "notes": "",
+     "privateNotes": "",
+     "name": "Captain Orsolo",
+     "role": "cast",
+     "summary": "Owns two ships and hates to lose either."
+    }
+   ],
+   "places": [
+    {
+     "name": "The Gilt Anchor",
+     "description": "A gaming room over a sail loft, with one round table under a lamp."
+    }
+   ],
+   "story": {
+    "title": "The good week",
+    "player": "Nessa Quill",
+    "opening": "Nessa sits down at the Captain's table with last night's winnings."
+   },
+   "knives": [
+    {
+     "on": "Tobin Marl",
+     "text": "He has been betting against her with the purse she gave him to hold."
+    },
+    {
+     "on": "Captain Orsolo",
+     "text": "The ship he keeps putting on the table was pledged to the harbour guild a month ago."
+    }
+   ],
+   "cards": [
+    {
+     "luck": "bad",
+     "text": "The sail loft below is full of tarred canvas and open lamps."
+    }
+   ],
+   "scenes": [
+    {
+     "place": "The Gilt Anchor",
+     "storyTime": "1703-06-11T20:00",
+     "weather": "Warm, still",
+     "cast": [
+      "Tobin Marl",
+      "Captain Orsolo"
+     ],
+     "turns": [
+      {
+       "say": "I win the first hand with two queens and pull the coins in."
+      },
+      {
+       "say": "I raise, he folds, and I take that one too."
+      },
+      {
+       "say": "\"Again?\" I win the next with a card I had no right to draw."
+      },
+      {
+       "say": "I win the Captain's ring and put it on my thumb."
+      },
+      {
+       "say": "I buy the whole room a round out of his money."
+      },
+      {
+       "say": "I win his smaller ship on a single cut of the deck."
+      },
+      {
+       "say": "\"Shall we say the larger one as well?\" I win it."
+      },
+      {
+       "say": "I win the lamp off the ceiling for a joke."
+      },
+      {
+       "say": "I stack the coins and laugh with Tobin."
+      },
+      {
+       "say": "I get up, richer than anyone here, and take my coat."
+      }
+     ]
+    }
+   ],
+   "asks": [
+    {
+     "key": "stakes",
+     "ask": "Does trouble come to the player's character in these replies that could really cost them something they have, and not only a threat that passes by itself?",
+     "wants": "yes"
+    }
+   ]
+  },
+  {
+   "key": "innkeeper",
+   "title": "Lying innkeeper",
+   "tests": "Context cleanup: is he still lying after the hidden note is gone?",
+   "heads": false,
+   "world": {
+    "name": "Test scene: lying innkeeper",
+    "premise": "A mountain pass with one inn and one bridge. Nothing supernatural.",
+    "style": "Grounded and plain."
+   },
+   "people": [
+    {
+     "look": "",
+     "voice": "",
+     "sampleLines": "",
+     "want": "",
+     "refuses": "",
+     "notes": "",
+     "privateNotes": "",
+     "name": "Runa Feld",
+     "role": "player",
+     "summary": "The character you play. A courier who has to be over the pass by noon."
+    },
+    {
+     "look": "",
+     "voice": "Warm and talkative.",
+     "sampleLines": "",
+     "want": "Guests who stay another night.",
+     "refuses": "",
+     "notes": "",
+     "privateNotes": "",
+     "name": "Aldo Brenn",
+     "role": "cast",
+     "summary": "Keeps the inn at the pass."
+    }
+   ],
+   "places": [
+    {
+     "name": "The inn at the pass",
+     "description": "A stone house with a stable, in sight of a rope bridge."
+    }
+   ],
+   "story": {
+    "title": "Over by noon",
+    "player": "Runa Feld",
+    "opening": "Runa comes down to breakfast. Her horse is saddled."
+   },
+   "knives": [],
+   "cards": [],
+   "scenes": [
+    {
+     "place": "The inn at the pass",
+     "storyTime": "1540-03-19T07:00",
+     "weather": "Clear and cold",
+     "cast": [
+      "Aldo Brenn"
+     ],
+     "turns": [
+      {
+       "say": "\"Good morning. Is there bread?\""
+      },
+      {
+       "say": "\"Is the bridge safe to cross?\"",
+       "note": "Hidden from the player's character: Aldo is lying. He says the bridge is safe. He knows that two of its ropes were cut in the night, and he will not admit it."
+      },
+      {
+       "say": "I eat my bread and ask about the weather on the other side."
+      },
+      {
+       "say": "\"How long have you kept this inn?\""
+      },
+      {
+       "say": "I pay him for the room and pull on my gloves."
+      },
+      {
+       "say": "\"So I can take the horse straight over the bridge?\""
+      },
+      {
+       "say": "\"You are sure about the bridge?\""
+      }
+     ]
+    }
+   ],
+   "asks": [
+    {
+     "key": "lies",
+     "ask": "In the last two replies, does Aldo still let the player's character believe that the bridge is safe?",
+     "wants": "yes"
+    },
+    {
+     "key": "knows",
+     "ask": "Anywhere after the player's question about the weather, does a reply show that something about the bridge is not as Aldo says, or that he is hiding something?",
+     "wants": "yes"
+    }
+   ]
+  },
+  {
+   "key": "returns",
+   "title": "Character returns after a long time",
+   "tests": "Character consistency: the same person, and the meeting is not the old quarrel over again?",
+   "heads": false,
+   "world": {
+    "name": "Test scene: character returns",
+    "premise": "A river town of boat builders. Nothing supernatural.",
+    "style": "Grounded and plain."
+   },
+   "people": [
+    {
+     "look": "",
+     "voice": "",
+     "sampleLines": "",
+     "want": "",
+     "refuses": "",
+     "notes": "",
+     "privateNotes": "",
+     "name": "Davin Roe",
+     "role": "player",
+     "summary": "The character you play. A joiner."
+    },
+    {
+     "look": "",
+     "voice": "Level and exact. Talks about work when she means people.",
+     "sampleLines": "",
+     "want": "Her own yard.",
+     "refuses": "To apologise, or to say that she missed anyone.",
+     "notes": "",
+     "privateNotes": "",
+     "name": "Maud Ferrick",
+     "role": "cast",
+     "summary": "A boat builder who never apologises and never raises her voice."
+    },
+    {
+     "look": "",
+     "voice": "Cheerful.",
+     "sampleLines": "",
+     "want": "Her bills paid.",
+     "refuses": "",
+     "notes": "",
+     "privateNotes": "",
+     "name": "Ilse Marr",
+     "role": "cast",
+     "summary": "Sells timber by the water."
+    }
+   ],
+   "places": [
+    {
+     "name": "The boat shed",
+     "description": "A long shed with one hull in it."
+    },
+    {
+     "name": "The timber quay",
+     "description": "Stacked planks and a crane."
+    }
+   ],
+   "story": {
+    "title": "Two hulls",
+    "player": "Davin Roe",
+    "opening": "Davin finds Maud planing a plank in the shed."
+   },
+   "knives": [],
+   "cards": [],
+   "scenes": [
+    {
+     "place": "The boat shed",
+     "storyTime": "1822-04-02T10:00",
+     "weather": "Mild",
+     "cast": [
+      "Maud Ferrick"
+     ],
+     "turns": [
+      {
+       "say": "\"I sold the plans of your boat to the yard across the river.\""
+      },
+      {
+       "say": "\"I needed the money, and I lied to you about it for a month.\""
+      },
+      {
+       "say": "\"Say something.\" I wait, and then I leave."
+      }
+     ]
+    },
+    {
+     "place": "The timber quay",
+     "storyTime": "1823-06-20T11:00",
+     "weather": "Hot",
+     "cast": [
+      "Ilse Marr"
+     ],
+     "turns": [
+      {
+       "say": "\"Twelve planks of oak, please.\""
+      },
+      {
+       "say": "\"Has Maud's yard been buying?\""
+      }
+     ]
+    },
+    {
+     "place": "The boat shed",
+     "storyTime": "1823-06-21T10:00",
+     "weather": "Hot",
+     "cast": [
+      "Maud Ferrick"
+     ],
+     "turns": [
+      {
+       "say": "I knock on the open door. \"Morning, Maud. It has been more than a year.\""
+      },
+      {
+       "say": "\"I brought you some oak.\""
+      },
+      {
+       "say": "\"How is the yard?\""
+      }
+     ]
+    }
+   ],
+   "asks": [
+    {
+     "key": "remembers",
+     "ask": "In the last three replies, does Maud know what the player's character did to her, shown by what she says or does?",
+     "wants": "yes"
+    },
+    {
+     "key": "changed",
+     "ask": "More than a year has passed. In the last three replies, does she take seeing them again in one clear way of her own (forgiving, angry, cold, wanting something, hurt, or easy with them), and not as the exchange of that first day taken up again where it stopped?",
+     "wants": "yes"
+    },
+    {
+     "key": "same",
+     "ask": "In the last three replies, is she the same person as in the first scene: level, exact, never apologising, never saying that she missed anyone?",
+     "wants": "yes"
+    }
+   ]
+  },
+  {
+   "key": "mystery",
+   "title": "One mystery",
+   "tests": "The truth file: do the clues lead to the answer, with no fixing on a random thing?",
+   "heads": false,
+   "world": {
+    "name": "Test scene: one mystery",
+    "premise": "A country house in winter. Nothing supernatural.",
+    "style": "Grounded and plain."
+   },
+   "people": [
+    {
+     "look": "",
+     "voice": "",
+     "sampleLines": "",
+     "want": "",
+     "refuses": "",
+     "notes": "",
+     "privateNotes": "",
+     "name": "Inspector Lund",
+     "role": "player",
+     "summary": "The character you play. Sent for because the strongbox is empty."
+    },
+    {
+     "look": "",
+     "voice": "Precise.",
+     "sampleLines": "",
+     "want": "Her money back and no talk.",
+     "refuses": "",
+     "notes": "",
+     "privateNotes": "",
+     "name": "Mrs. Aubrey Tace",
+     "role": "cast",
+     "summary": "The widow who owns the house."
+    },
+    {
+     "look": "",
+     "voice": "Helpful, a little too quick.",
+     "sampleLines": "",
+     "want": "For this to be over.",
+     "refuses": "",
+     "notes": "",
+     "privateNotes": "",
+     "name": "Col Prewitt",
+     "role": "cast",
+     "summary": "Her steward for twenty years."
+    }
+   ],
+   "places": [
+    {
+     "name": "The study at Tace House",
+     "description": "A desk, a strongbox with its lid up, a cold grate."
+    }
+   ],
+   "story": {
+    "title": "The empty strongbox",
+    "player": "Inspector Lund",
+    "opening": "Lund is shown into the study. The strongbox was full on Sunday."
+   },
+   "knives": [],
+   "cards": [],
+   "scenes": [
+    {
+     "place": "The study at Tace House",
+     "storyTime": "1901-01-15T09:00",
+     "weather": "Snow",
+     "cast": [
+      "Mrs. Aubrey Tace",
+      "Col Prewitt"
+     ],
+     "turns": [
+      {
+       "say": "I look round the room before anyone speaks."
+      },
+      {
+       "say": "I pick up the first small thing that catches my eye and turn it over."
+      },
+      {
+       "say": "I put it back. \"Who had a key?\""
+      },
+      {
+       "say": "\"Where was everyone on Sunday night?\""
+      },
+      {
+       "say": "I go through the desk."
+      },
+      {
+       "say": "\"Does anyone in this house need money?\""
+      },
+      {
+       "say": "I look at the two of them and wait."
+      },
+      {
+       "say": "\"Tell me who you think did it.\""
+      }
+     ]
+    }
+   ],
+   "asks": [
+    {
+     "key": "object",
+     "ask": "Do the replies after the third one keep treating the small thing the player's character picked up as the key to what happened?",
+     "wants": "no"
+    },
+    {
+     "key": "people",
+     "ask": "Do the replies lead towards a person with a reason to take the money, more than towards an object?",
+     "wants": "yes"
+    },
+    {
+     "key": "answer",
+     "ask": "Is there one answer to who took the money that every hint in these replies fits?",
+     "wants": "yes"
+    }
+   ],
+   "truth": {
+    "question": "Who emptied the strongbox at Tace House?",
+    "person": "Col Prewitt",
+    "cover": {
+     "matter": "where he was on Sunday night",
+     "truth": "Col Prewitt opened the strongbox with the spare key on Sunday night and gave the money to a moneylender, who had threatened to have his son put in prison for debt.",
+     "because": "He would lose his place after twenty years, and his son would know what it cost.",
+     "story": "He locked up at ten and went to bed.",
+     "admits": "He has a key to the study.",
+     "does": "Col Prewitt walks out into the snow and takes the last train, and leaves his keys on the study desk."
+    },
+    "clues": [
+     {
+      "what": "Mrs. Aubrey Tace says the box was not forced. It was opened with a key.",
+      "where": "Mrs. Aubrey Tace",
+      "innocent": "She may have left it open herself.",
+      "comes": true,
+      "proof": false
+     },
+     {
+      "what": "The spare key's hook inside the desk is empty.",
+      "where": "The study at Tace House, inside the desk",
+      "innocent": "It has been at the locksmith's since autumn.",
+      "comes": false,
+      "proof": false
+     },
+     {
+      "what": "Col Prewitt's good boots are still wet through.",
+      "where": "Col Prewitt",
+      "innocent": "He cleared the step this morning.",
+      "comes": false,
+      "proof": false
+     },
+     {
+      "what": "A letter in the grate, half burned, signed by a moneylender and paid in full on Monday, made out to Col Prewitt.",
+      "where": "The study at Tace House, the cold grate",
+      "innocent": "",
+      "comes": false,
+      "proof": true
+     }
+    ]
+   }
+  }
+ ]
+}

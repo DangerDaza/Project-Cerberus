@@ -18,6 +18,71 @@
   gap: var(--gap);
 }
 
+/*
+ * Herself, behind the box: she stands on its upper edge, at the far end of
+ * the line that asks. A picture is 118 by 84 and is drawn at just that size,
+ * so that its dots stay square. The sheet has a row of 27 for waiting (three
+ * breaths, a blink in the last) and a row of 8 for thinking.
+ */
+.sibyl-ask {
+  position: relative;
+}
+
+.sibyl-figure {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 118px;
+  height: 84px;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+  animation: sibyl-waits 6.5s steps(27) infinite;
+}
+
+.sibyl-figure[data-doing="thinking"] {
+  background-position-y: -84px;
+  animation: sibyl-thinks 1.2s steps(8) infinite;
+}
+
+@keyframes sibyl-waits {
+  to {
+    background-position-x: -3186px;
+  }
+}
+
+@keyframes sibyl-thinks {
+  to {
+    background-position-x: -944px;
+  }
+}
+
+/* Less motion, as in styles.css: she stands still, and while she thinks her orb is lit. */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]) .sibyl-figure {
+    animation: none;
+  }
+
+  :root:not([data-motion="full"]) .sibyl-figure[data-doing="thinking"] {
+    background-position-x: -826px;
+  }
+}
+
+:root[data-motion="less"] .sibyl-figure {
+  animation: none;
+}
+
+:root[data-motion="less"] .sibyl-figure[data-doing="thinking"] {
+  background-position-x: -826px;
+}
+
+.sibyl-ask > .field > .field-label {
+  display: flex;
+  align-items: flex-end;
+  min-height: 78px;
+  padding-right: 130px;
+}
+
 .sibyl-asks {
   display: flex;
   flex-direction: column;

@@ -115,6 +115,18 @@ function CoverDetails({ person, covers, actions, onClose, onEdit }: { person: Pe
             )}
             <dt>What they say instead</dt>
             <dd>{c.story}</dd>
+            {c.does && (
+              <>
+                <dt>What they do once it is out</dt>
+                <dd>{c.does}</dd>
+              </>
+            )}
+            {c.orElse && (
+              <>
+                <dt>If that can't happen any more</dt>
+                <dd>{c.orElse}</dd>
+              </>
+            )}
             {c.admits && (
               <>
                 <dt>What they own up to</dt>
@@ -218,6 +230,8 @@ export function CoversEditor({
           because: c.because,
           story: c.story,
           admits: c.admits,
+          does: c.does ?? "",
+          orElse: c.orElse ?? "",
           // Everything a thing to find carries is kept, also what this screen has no field for,
           // or saving here would quietly take it away.
           clues: c.clues.map((k) => ({
@@ -234,7 +248,7 @@ export function CoversEditor({
   );
   const [skill, setSkill] = useState<LiarSkill>(existing[0]?.skill ?? "ordinary");
   const [busy, setBusy] = useState(false);
-  const set = (index: number, key: "matter" | "truth" | "because" | "story" | "admits", value: string): void =>
+  const set = (index: number, key: "matter" | "truth" | "because" | "story" | "admits" | "does" | "orElse", value: string): void =>
     setCovers((old) => old.map((c, i) => (i === index ? { ...c, [key]: value } : c)));
   const setClues = (index: number, change: (clues: ClueInput[]) => ClueInput[]): void =>
     setCovers((old) => old.map((c, i) => (i === index ? { ...c, clues: change(c.clues) } : c)));
@@ -295,6 +309,18 @@ export function CoversEditor({
               </Field>
               <Field label="Why they hide it" hint="For you. It is not sent to the narrator either.">
                 <input type="text" value={c.because} onChange={(e) => set(i, "because", e.target.value)} maxLength={240} />
+              </Field>
+            </div>
+            <p className="cover-heading">What {person.name} does once it is out</p>
+            <p className="fine">
+              Decide it now, and it happens: when the truth comes out, the next reply shows it done, and nobody is in time to stop it. Leave both empty and nothing follows by itself.
+            </p>
+            <div className="form-two">
+              <Field label="What they do" hint="As done, such as: he burns the warehouse down with the men inside.">
+                <textarea value={c.does ?? ""} onChange={(e) => set(i, "does", e.target.value)} rows={2} maxLength={300} />
+              </Field>
+              <Field label="If that can't happen any more" hint="What they do instead, when the story has made the first impossible.">
+                <textarea value={c.orElse ?? ""} onChange={(e) => set(i, "orElse", e.target.value)} rows={2} maxLength={300} />
               </Field>
             </div>
             <p className="cover-heading">What can be found about it</p>

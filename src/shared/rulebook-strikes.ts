@@ -58,14 +58,27 @@ export interface StrikeTick {
   says: string;
   /** Ticked when the panel opens. */
   start: boolean;
+  /** Only while this one goes with the blow as well, or has gone with one of this turn: a Frenzy follows a Reckless Attack. */
+  after?: StrikeId;
   /** The damage types to choose among, the first unless another is named: a request says "primal-strike:Fire". */
   kinds?: readonly DamageType[];
 }
+
+/** Whether a tick is ticked before anybody touches it. `had`: what they had of it this turn. `on`: whether another one is ticked. */
+export const startsOn = (t: { id: string; start: boolean; after?: string }, had: readonly string[], on: (id: string) => boolean): boolean => t.start && !had.includes(t.id) && (!t.after || had.includes(t.after) || on(t.after));
+
+/**
+ * What goes with a blow by itself, where nobody was asked what should: told to the narrator, or struck by the app. It is
+ * what starts ticked, which costs nothing and is theirs with every such blow (docs/rulebook.md R216).
+ */
+export const freeTicks = (ticks: readonly StrikeTick[]): string[] => ticks.filter((t) => t.start).map((t) => (t.kinds ? `${t.id}:${t.kinds[0]}` : t.id));
 
 /** What an attack is, as far as a class's ticks care. */
 export interface StrikeScene {
   /** The attack's name on the sheet: a Monk's Empowered Strikes are for their Unarmed Strike alone. */
   attack?: string;
+  /** A fight is on, where the app knows who stands beside whom: a Sneak Attack starts ticked there, and is held to the book. */
+  fighting?: boolean;
   /** The spell the attacker is concentrating on: Hunter's Mark adds to a hit only while it lasts. */
   holding?: string;
   /** What is left of a Goliath's gift before a Long Rest. */
@@ -162,7 +175,7 @@ export function strikeTicks(s: ClassState | null, on: readonly string[], how: "m
     // A weapon the book has made with Dexterity alone gets none, and one made with Strength always does, thrown or swung.
     if (weapon?.with !== "dex") out.push({ id: "rage-damage", name: "Made with Strength", says: `Rage Damage: ${rageDamage(L)} more on a hit with a weapon or an Unarmed Strike that uses Strength.`, start: how === "melee" || weapon?.with === "str" });
     // classes/barbarian/barbarian-subclass-path-of-the-berserker/level-3-frenzy
-    if (sub) out.push({ id: "frenzy", name: "Frenzy", says: `After a Reckless Attack, the first hit of their turn made with Strength deals ${rageDamage(L)}d6 more.`, start: false });
+    if (sub) out.push({ id: "frenzy", name: "Frenzy", says: `After a Reckless Attack, the first hit of their turn made with Strength deals ${rageDamage(L)}d6 more.`, start: true, after: "reckless-attack" });
   }
   if (key === "barbarian" && L >= BRUTAL_LEVEL) {
     // classes/barbarian/barbarian-class-features/level-9-brutal-strike
@@ -186,13 +199,13 @@ export function strikeTicks(s: ClassState | null, on: readonly string[], how: "m
       id: "sneak-attack",
       name: "Sneak Attack",
       says: `Once a turn, with a Finesse or a Ranged weapon: ${sneakDice(L)}d6 more when they have Advantage, or an ally who can act is within 5 feet of the target and they have no Disadvantage.`,
-      start: false,
+      start: scene.fighting === true,
     });
     for (const c of CUNNING) if (L >= c.from && (!c.thief || sub)) out.push({ id: c.id, name: c.name, says: c.says, start: false });
   }
   if (key === "ranger" && sub && has(s, "prey", "colossus-slayer")) {
     // classes/ranger/ranger-subclass-hunter/level-3-hunters-prey
-    out.push({ id: "colossus-slayer", name: "Colossus Slayer", says: "Once a turn, a hit with a weapon deals 1d8 more to a creature that is missing any of its Hit Points.", start: false });
+    out.push({ id: "colossus-slayer", name: "Colossus Slayer", says: "Once a turn, a hit with a weapon deals 1d8 more to a creature that is missing any of its Hit Points.", start: true });
   }
   if (key === "ranger" && plain(scene.holding ?? "") === "hunter's mark" && !scene.markKnown) {
     // spells/spell-descriptions/hunters-mark: "you deal an extra 1d6 Force damage to the target whenever you hit it with an attack roll".
@@ -213,15 +226,15 @@ export function strikeTicks(s: ClassState | null, on: readonly string[], how: "m
   }
   if (key === "cleric" && L >= 7 && has(s, "blessed-strikes", "divine-strike")) {
     // classes/cleric/cleric-class-features/level-7-blessed-strikes
-    out.push({ id: "divine-strike", name: "Divine Strike", says: `Once a turn, a hit with a weapon deals ${blessedDice(L, 14)}d8 more Radiant or Necrotic damage.`, start: false, kinds: ["Radiant", "Necrotic"] });
+    out.push({ id: "divine-strike", name: "Divine Strike", says: `Once on each of their turns, a hit with a weapon deals ${blessedDice(L, 14)}d8 more Radiant or Necrotic damage.`, start: true, kinds: ["Radiant", "Necrotic"] });
   }
   if (key === "druid" && L >= 7 && has(s, "elemental-fury", "primal-strike")) {
     // classes/druid/druid-class-features/level-7-elemental-fury
     out.push({
       id: "primal-strike",
       name: "Primal Strike",
-      says: `Once a turn, a hit with a weapon or a Beast form's attack deals ${blessedDice(L, 15)}d8 more Cold, Fire, Lightning or Thunder damage.`,
-      start: false,
+      says: `Once on each of their turns, a hit with a weapon or a Beast form's attack deals ${blessedDice(L, 15)}d8 more Cold, Fire, Lightning or Thunder damage.`,
+      start: true,
       kinds: ["Cold", "Fire", "Lightning", "Thunder"],
     });
   }

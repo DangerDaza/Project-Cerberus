@@ -431,7 +431,7 @@ test("a character card brought in as a person brings its lorebook with it, in us
   };
 
   await page.goto(`/#/world/${story.worldId}/people`);
-  await page.getByLabel("A SillyTavern character card").setInputFiles({ name: "Odile Marsh.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(cardFile)) });
+  await page.getByLabel("A character's file, from Cerberus or SillyTavern").setInputFiles({ name: "Odile Marsh.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(cardFile)) });
   const form = page.getByRole("dialog", { name: "A new person" });
   await expect(form.locator("[data-card-said]")).toContainText("lorebook of 2 entries. It comes in with them");
   // Called something else on the way in: the book is still hers.

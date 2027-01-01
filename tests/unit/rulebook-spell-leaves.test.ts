@@ -35,6 +35,7 @@ describe("what the book says of each spell on the list", () => {
   /** The sentence of each spell that says what it leaves, and for how long. */
   const SAID: Record<string, string[]> = {
     "Ray of Frost": ["On a hit, it takes 1d8 Cold damage, and its Speed is reduced by 10 feet until the start of your next turn."],
+    "Chill Touch": ["On a hit, the target takes 1d10 Necrotic damage, and it can't regain Hit Points until the end of your next turn."],
     "Shocking Grasp": ["On a hit, the target takes 1d8 Lightning damage, and it can't make Opportunity Attacks until the start of its next turn."],
     "Vicious Mockery": ["The target must succeed on a Wisdom saving throw or take 1d6 Psychic damage and have Disadvantage on the next attack roll it makes before the end of its next turn."],
     "Animal Friendship": ["The target must succeed on a Wisdom saving throw or have the Charmed condition for the duration.", "If you or one of your allies deals damage to the target, the spells ends."],
@@ -457,7 +458,7 @@ describe("in a story", () => {
   const vitals = (hpMax: number, initiative: number) => ({ hpMax, ac: 10, speed: 30, initiative, resist: [], immune: [], vulnerable: [], deathSaves: false });
   const fists = { name: "Fists", reach: "melee" as const, span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides: 4, plus: 2, kind: "Bludgeoning" as const }], rider: "" };
   // A sheet holds 60 spells at most: the highest are tried in rulebook-power.test.ts, those that move people in rulebook-aloft.test.ts, and Aid in rulebook-aid.test.ts.
-  const KNOWN = Object.keys(SPELL_LEAVES).filter((name) => entryOf(name).level < 6 && !["Aid", "Warding Bond", "Beacon of Hope", "Blink", "Banishment", "Death Ward", "Fire Shield", "Freedom of Movement", "Resilient Sphere", "Fly", "Levitate", "Gust of Wind", "Suggestion", "Dominate Beast", "Dominate Person", "Compulsion", "Confusion", "Calm Emotions", "Bestow Curse", "Enlarge/Reduce"].includes(name));
+  const KNOWN = Object.keys(SPELL_LEAVES).filter((name) => entryOf(name).level < 6 && !["Aid", "Chill Touch", "Warding Bond", "Beacon of Hope", "Blink", "Banishment", "Death Ward", "Fire Shield", "Freedom of Movement", "Resilient Sphere", "Fly", "Levitate", "Gust of Wind", "Suggestion", "Dominate Beast", "Dominate Person", "Compulsion", "Confusion", "Calm Emotions", "Bestow Curse", "Enlarge/Reduce"].includes(name));
   /** Sam casts everything on the list, with slots to spare; Sarah and Walter have their fists. Walter has Hit Points to spare. */
   const people = (): void => {
     setSheet(t.world, sam(), {

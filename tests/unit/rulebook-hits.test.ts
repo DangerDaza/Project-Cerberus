@@ -217,8 +217,26 @@ describe("the ticks the rules let stand", () => {
     expect(heldTicks(["reckless-attack"], scene({ fighting: false, attacked: true })).ticks).toEqual(["reckless-attack"]);
   });
 
+  it("gives a Berserker's Frenzy by itself: raging, reckless, in their own turn, and once", () => {
+    expect(heldTicks([], scene({ berserk: true, reckless: true })).ticks).toEqual(["frenzy"]);
+    expect(heldTicks(["reckless-attack"], scene({ berserk: true })).ticks).toEqual(["reckless-attack", "frenzy"]);
+    for (const not of [{ reckless: false }, { strength: false }, { mine: false }, { used: ["frenzy"] }]) {
+      expect(heldTicks([], scene({ berserk: true, reckless: true, ...not })), JSON.stringify(not)).toEqual({ ticks: [], why: [] });
+    }
+  });
+
+  it("keeps what is for their own turn out of a blow struck in somebody else's", () => {
+    for (const [id, name] of [["divine-strike", "Divine Strike"], ["primal-strike", "Primal Strike"]] as const) {
+      expect(heldTicks([id], scene({ mine: false }))).toEqual({ ticks: [], why: [`${name} was left out: it is for their own turn.`] });
+      expect(heldTicks([id], scene({ fighting: false, mine: false })).ticks).toEqual([id]);
+    }
+    // "Once per turn": a Sneak Attack and a Colossus Slayer go with an Opportunity Attack too.
+    for (const id of ["sneak-attack", "colossus-slayer"]) expect(heldTicks([id], scene({ mine: false })).ticks).toEqual([id]);
+  });
+
   it("gives Frenzy and a Brutal Strike only after a Reckless Attack", () => {
-    expect(heldTicks(["frenzy"], scene()).why).toEqual(["Frenzy was left out: it follows a Reckless Attack made with Strength."]);
+    // Nobody asks for a Frenzy, so nobody is told that there was none.
+    expect(heldTicks(["frenzy"], scene())).toEqual({ ticks: [], why: [] });
     expect(heldTicks(["brutal-strike"], scene()).why).toEqual(["Brutal Strike was left out: it follows a Reckless Attack made with Strength."]);
     expect(heldTicks(["reckless-attack", "frenzy"], scene()).ticks).toEqual(["reckless-attack", "frenzy"]);
     expect(heldTicks(["frenzy", "brutal-strike"], scene({ reckless: true, attacked: true })).ticks).toEqual(["frenzy", "brutal-strike"]);
@@ -333,6 +351,13 @@ describe("in a story", () => {
     attackWith(t.world, storyId, { personId: sam(), targetId: walter(), attack: name, extras, ...more }, { writing: false });
     return last(storyId);
   };
+  /** Sarah steps up to Walter and strikes in her own turn, and it is Sam's again, with her beside him. */
+  const withSarah = (storyId: number): void => {
+    next(storyId);
+    attackWith(t.world, storyId, { personId: sarah(), targetId: walter(), attack: "Fists" }, { writing: false });
+    next(storyId);
+    next(storyId);
+  };
   const style = { choices: { method: "own", scores, subclass: false, picks: { style: ["great-weapon-fighting"] } } };
 
   it("counts a 1 or a 2 on a Greatsword's dice as 3 for whoever has Great Weapon Fighting", async () => {
@@ -423,6 +448,7 @@ describe("in a story", () => {
   it("holds Sneak Attack to once a turn, to the right weapon and to an attack without Disadvantage", async () => {
     people("rogue", 1, [attack("Shortsword", 1, 6), attack("Dagger", 1, 4), attack("Greatsword", 2, 6)]);
     const storyId = await brawl();
+    withSarah(storyId);
     const first = strike(storyId, "Shortsword", ["sneak-attack"]);
     expect(first.damage).toHaveLength(2);
     expect(first.extras).toEqual(["sneak-attack"]);
@@ -530,10 +556,11 @@ describe("in a story", () => {
     const storyId = await brawl();
     useFeature(t.world, storyId, { personId: sam(), action: "rage" }, { writing: false });
     const plain = strike(storyId, "Greataxe", ["frenzy"]);
-    expect(plain.because).toContain("Frenzy was left out: it follows a Reckless Attack made with Strength.");
+    expect(plain.because.join(" ")).not.toContain("Frenzy");
     expect(plain.damage).toHaveLength(2);
     round(storyId);
-    const wild = strike(storyId, "Greataxe", ["reckless-attack", "frenzy"]);
+    // Nobody has to ask for it: "you deal extra damage to the first target you hit on your turn".
+    const wild = strike(storyId, "Greataxe", ["reckless-attack"]);
     expect(wild.damage).toHaveLength(3);
     expect(wild.extras).toEqual(expect.arrayContaining(["reckless-attack", "frenzy", "rage-damage"]));
     const again = strike(storyId, "Greataxe", ["frenzy"]);

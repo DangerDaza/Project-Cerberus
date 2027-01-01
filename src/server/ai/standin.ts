@@ -55,9 +55,14 @@ import { LINK_RULES_LABEL, LINK_START_RULES_LABEL } from "../links/reader.ts";
 import { PICTURE_RULES_LABEL, PORTRAIT_RULES_LABEL } from "../pictures/describe.ts";
 import { ACCOUNT_RULES_LABEL, NOTE_RULES_LABEL } from "../memory/notetaker.ts";
 import { KEEPER_RULES_LABEL } from "../rules/keeper.ts";
+import { MYSTERY_CHECK_LABEL, MYSTERY_RULES_LABEL } from "../rules/truth.ts";
 import { HAND_RULES_LABEL } from "../rules/knife.ts";
 import { GRAPEVINE_RULES_LABEL } from "../rules/rumours.ts";
-import { BLANK_RULES_LABEL, CHAOS_RULES_LABEL, EVIL_RULES_LABEL } from "../rules/heads.ts";
+import { BETWEEN_RULES_LABEL, MANNERS_RULES_LABEL } from "../rules/between.ts";
+import { RETURN_RULES_LABEL } from "../rules/returns.ts";
+import { STILL_RULES_LABEL } from "../rules/exposed.ts";
+import { BLANK_RULES_LABEL, CHAOS_RULES_LABEL, EVIL_RULES_LABEL, MADE_RULES_LABEL } from "../rules/heads.ts";
+import { DONE_RULES_LABEL } from "../rules/windup.ts";
 import { BEATS as BEAT_KINDS } from "../../shared/rules.ts";
 import { questKindFromWords } from "../rules/quests.ts";
 import { flatten, words } from "../memory/words.ts";
@@ -177,7 +182,7 @@ export function standinReply(req: AiRequest, salt = 0): string {
   // player's line says "Nothing may happen now.", which is how a script gets
   // a narrator that leaves it out.
   const last = (req.prompt.messages.at(-1)?.parts ?? []).map((p) => p.text).join("\n");
-  const happens = /<happens>\nThis happens in this reply: (.+)\n/.exec(last)?.[1]?.trim();
+  const happens = /<happens>\n(?:This happens in this reply|.+ and nobody is in time to stop it): (.+)\n/.exec(last)?.[1]?.trim();
   if (happens && !last.includes("Nothing may happen now.")) parts.push(happens);
   else parts.push("Nothing else happens, because nobody is here to imagine it.");
   // A person's own way of showing a moment is used, word for word, when the
@@ -657,10 +662,13 @@ export function standinNotes(req: AiRequest): string {
   // How tense it was: 2, unless the player's message says "The tension is 7."
   // The beat is "quiet" unless it says "The beat is threat."
   const told = /<narrator>\n([\s\S]*?)\n<\/narrator>/.exec(text)?.[1] ?? "";
-  const scoreSaid = /\bThe tension is (\d+)\./.exec(text)?.[1];
+  const newest = playerLines(text).at(-1) ?? "";
+  const scoreSaid = /\bThe tension is (\d+)\./.exec(newest)?.[1];
   const beatSaid = /\bThe beat is ([a-z]+)\./.exec(text)?.[1] ?? "";
   const proof = sentencesOf(told)[0] ?? sentencesOf(playerLines(text).join(" "))[0] ?? "";
   const tension = { score: scoreSaid ? Number(scoreSaid) : 2, beat: (BEAT_KINDS as readonly string[]).includes(beatSaid) ? beatSaid : "quiet", quote: proof };
+  // How well things go: 5, unless the player's message says "The going is 9."
+  const going = Number(/\bThe going is (\d+)\./.exec(newest)?.[1] ?? 5);
   // Whether the narrator brought in what it was asked to: only if its words are there.
   const askedFor = section("What the storyteller was asked to bring in").trim();
   const brought = askedFor ? { shown: flatten(told).includes(flatten(askedFor)), quote: askedFor.split(/\s+/).slice(0, 12).join(" ") } : undefined;
@@ -669,7 +677,7 @@ export function standinNotes(req: AiRequest): string {
     .map((m) => ({ number: Number(m[1]), quote: m[2] ?? "" }))
     .filter((n) => flatten(told).includes(flatten(n.quote)));
   // Wrapped the way a chatty model might, to keep the reader honest.
-  return `Here are the notes.\n\n\`\`\`json\n${JSON.stringify({ tension, brought, notes, arrived, ended, settled, learned, over: conditionsOver, body: bodies, moved, said, found: foundThings, doubt: doubts, heard }, null, 1)}\n\`\`\``;
+  return `Here are the notes.\n\n\`\`\`json\n${JSON.stringify({ tension, going, brought, notes, arrived, ended, settled, learned, over: conditionsOver, body: bodies, moved, said, found: foundThings, doubt: doubts, heard }, null, 1)}\n\`\`\``;
 }
 
 /**
@@ -712,13 +720,25 @@ const HEAD_KINDS: [RegExp, string][] = [
  * A scripted head. It has no ideas: for each piece it was handed it says the
  * piece itself comes to a head now, and names the kind by the piece's words.
  * A piece that says "(never fits)" is given no place. With a blank page it
- * says the same thing every time, which is the point the test makes.
+ * says the same thing every time, which is the point the test makes. Asked to
+ * write something as done, it does, unless the event says "(never done)"; and
+ * an event of someone's is still possible unless the passage says "Number 1
+ * can't happen now."
  */
 export function standinHead(req: AiRequest): string {
   if (req.prompt.system[0]?.label === BLANK_RULES_LABEL) {
     return JSON.stringify({ ideas: [{ idea: "(Stand-in head with a blank page) A stranger arrives with bad news.", kind: "arrival", likely: 3 }] });
   }
   const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
+  const label = req.prompt.system[0]?.label ?? "";
+  if (label === STILL_RULES_LABEL) return JSON.stringify(Object.fromEntries([1, 2].map((n) => [n, text.includes(`Number ${n} can't happen now.`) ? "no" : "yes"])));
+  if (label === DONE_RULES_LABEL) {
+    const events = [...text.matchAll(/^\[(\d+)\] (.+)$/gm)].map((m) => ({ number: Number(m[1]), event: (m[2] ?? "").includes("(never done)") ? m[2] : (m[2] ?? "").replace(/\b(?:starts|begins|tries|is about) to (\w+)/g, "does $1") }));
+    return JSON.stringify({ events });
+  }
+  if (Object.values(MADE_RULES_LABEL).includes(label)) {
+    return JSON.stringify({ ideas: [{ idea: "(Stand-in head, making it up) The lamp goes out and the cash box is gone when it is lit again.", kind: "loss", likely: 3 }] });
+  }
   const pieces = /# The pieces\n([\s\S]*?)(?:\n\n# |$)/.exec(text)?.[1] ?? "";
   const ideas = [...pieces.matchAll(/^\[(\d+)\] (.+)$/gm)].map((m) => {
     const piece = m[2] ?? "";
@@ -765,6 +785,21 @@ export function standinAccount(req: AiRequest): string {
   return `(Stand-in account: scripted text, no AI.) ${body}`.slice(0, 900);
 }
 
+/** A scene went 6 for everyone, unless the player wrote "The scene went 1." A person's ways are their name and the level. */
+export function standinBetween(req: AiRequest): string {
+  const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
+  const score = Number([...playerLines(text).join("\n").matchAll(/\bThe scene went (\d+)\./g)].at(-1)?.[1] ?? 6);
+  const [lines = "", met = ""] = (text.split("# The lines\n")[1] ?? "").split("# For the last time they met\n");
+  const numbers = (block: string): string[] => [...block.matchAll(/^(\d+)\. /gm)].map((m) => m[1] ?? "");
+  const all = (block: string, say: unknown): object => Object.fromEntries(numbers(block).map((n) => [n, say]));
+  return JSON.stringify({ scores: all(lines, score), wrongs: score === 1 ? all(lines, "(Stand-in) They were sold out for forty crowns.") : {}, last: all(met, "(Stand-in) They shared a table and talked about the weather.") });
+}
+
+export function standinManners(req: AiRequest): string {
+  const name = /^Name: (.+)$/m.exec(req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "")?.[1] ?? "They";
+  return JSON.stringify({ stranger: `${name} calls the other friend and gives no name.`, familiar: `${name} uses the other's name and talks shop.`, close: `${name} uses a nickname and answers what is asked.` });
+}
+
 /** The first one or two beside the player call back. "Name, take Enemy" makes that one go for them, if both are there. */
 export function standinTalk(req: AiRequest): string {
   const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
@@ -789,6 +824,9 @@ export function standinTalk(req: AiRequest): string {
  * for one of the player's side is a hand lent with a task, "hide" is the Hide
  * action (behind three-quarters cover when it comes with "behind the cart"),
  * "look for" is the Search action for whoever is hidden,
+ * "throw" with something they carry throws it at NAME,
+ * "ready" with one of their attacks or spells is the Ready action, for when the
+ * enemy it names "attacks", "moves" or "casts", or else comes near,
  * "guard" guards, "dash" is the Dash action,
  * "I send" has a companion move, and "grab", "shove down", "break free" and
  * "let go" do that with NAME.
@@ -797,7 +835,7 @@ export function standinTalk(req: AiRequest): string {
 export function standinTell(req: AiRequest): string {
   const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
   const part = (head: string): string => new RegExp(`# ${head}[^\\n]*\\n([\\s\\S]*?)(?=\\n\\n# |$)`).exec(text)?.[1] ?? "";
-  const people = (block: string): string[] => [...block.matchAll(/^(?!Out of sight:|Within reach of:|Attacks:|Spells:|Carries:)([^:\n]+?)(?: \(the player's character\))?: /gm)].map((m) => m[1] ?? "");
+  const people = (block: string): string[] => [...block.matchAll(/^(?!Out of sight:|Holds back with:|Within reach of:|Attacks:|Spells:|Carries:)([^:\n]+?)(?: \(the player's character\))?: /gm)].map((m) => m[1] ?? "");
   const own = /^([^:\n]+?) \(the player's character\): /m.exec(text)?.[1] ?? "";
   const line = part("The player tells you").trim();
   const said = line.toLowerCase();
@@ -816,9 +854,15 @@ export function standinTell(req: AiRequest): string {
     answer.says = says(`${turn} kneels beside ${named}.`);
     answer.roll = { who: turn, kind: "check", ability: "Wisdom", skill: "Medicine", difficulty: "easy", for: `keeping ${named} alive`, yes: { says: `The bleeding stops. Only healing would wake ${named}.`, does: [{ do: "first aid", who: named }] }, no: { says: "It does not stop." } };
   } else if (said.includes("potion") && named) answer.does = [{ do: "potion", who: named, from: own, with: "Potion of Healing" }];
+  else if (/\bthrow\b/.test(said) && foe) answer.does = [{ do: "use", who: turn, with: /\bnet\b/.test(said) ? "Net" : (/\b(?:acid|alchemist's fire|holy water|oil)\b/.exec(said)?.[0] ?? ""), target: foe }];
   else if (/\bberr(?:y|ies)\b/.test(said)) answer.does = [{ do: "berry", who: named || turn }];
   else if (/grab|shove down|break free|let go/.test(said) && named) answer.does = [{ do: /grab|shove down|break free|let go/.exec(said)![0], who: turn, target: named }];
-  else if (said.includes("scare") && named) answer.does = [{ do: "leaves", who: named }];
+  // A fire put out: the one named, and whoever's turn it is when nobody is.
+  else if (said.includes("put out the fire")) answer.does = [{ do: "put out", who: turn, target: named || turn }];
+  else if (/\bready\b/.test(said)) {
+    const has = [...(new RegExp(`^${turn}[^\\n]*(?:\\n(?!\\n)[^\\n]+)*`, "m").exec(text)?.[0] ?? "").matchAll(/^(?:Attacks|Spells): (.+)\.$/gm)].flatMap((m) => (m[1] ?? "").split(", "));
+    answer.does = [{ do: "ready", who: turn, with: has.find((x) => said.includes(x.toLowerCase())) ?? has[0] ?? "", when: /\battacks\b/.test(said) ? "attacks" : /\bmoves\b/.test(said) ? "moves" : /\bcasts\b/.test(said) ? "casts" : "near", target: foe }];
+  } else if (said.includes("scare") && named) answer.does = [{ do: "leaves", who: named }];
   else if (said.includes("strike") && named) answer.does = [{ do: "attack", who: turn, target: named, with: new RegExp(`^${turn}[^\\n]*\\nAttacks: ([^,.\\n]+)`, "m").exec(text)?.[1] ?? "" }];
   else if (hides) answer.does = [{ do: "hide", who: turn }];
   else if (said.includes("look for")) answer.does = [{ do: "search", who: turn }];
@@ -923,6 +967,19 @@ export class StandinConnector implements Connector {
         const answer = req.model === "stand-in-unreadable-notes" ? "" : job === TALK_RULES_LABEL ? standinTalk(req) : standinFought(req);
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
+      if (job === BETWEEN_RULES_LABEL || job === MANNERS_RULES_LABEL) {
+        const answer = req.model === "stand-in-unreadable-notes" ? "Nothing in the form you asked for." : job === MANNERS_RULES_LABEL ? standinManners(req) : standinBetween(req);
+        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
+      }
+      if (job === RETURN_RULES_LABEL) {
+        const said = /Takes a wrong in way (\d)/.exec(req.prompt.messages.at(-1)?.parts.map((x) => x.text).join("\n") ?? "");
+        const answer = JSON.stringify(said ? { way: Number(said[1]), words: said[0] } : { way: 0, words: "" });
+        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
+      }
+      if (job === MYSTERY_RULES_LABEL || job === MYSTERY_CHECK_LABEL) {
+        const answer = req.model === "stand-in-unreadable-notes" ? "It was someone." : job === MYSTERY_RULES_LABEL ? standinMystery(req) : standinMysteryCheck(req);
+        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
+      }
       if (job === DAY_PLAN_RULES_LABEL) {
         const answer = standinDays(req);
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
@@ -955,7 +1012,7 @@ export class StandinConnector implements Connector {
         const answer = req.model === "stand-in-unreadable-notes" ? "Nothing in the form you asked for." : standinLinks(req);
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
-      const isHead = job === EVIL_RULES_LABEL || job === CHAOS_RULES_LABEL || job === BLANK_RULES_LABEL;
+      const isHead = job === EVIL_RULES_LABEL || job === CHAOS_RULES_LABEL || job === BLANK_RULES_LABEL || job === DONE_RULES_LABEL || job === STILL_RULES_LABEL || Object.values(MADE_RULES_LABEL).includes(job ?? "");
       if (isHead || job === NOTE_RULES_LABEL || job === ACCOUNT_RULES_LABEL || job === KEEPER_RULES_LABEL || job === HAND_RULES_LABEL || job === GRAPEVINE_RULES_LABEL || job === PRETEND_RULES_LABEL || job === TRACKER_RULES_LABEL || job === NEWCOMER_RULES_LABEL || job === STOCK_RULES_LABEL) {
         const answer =
           isHead
@@ -1130,6 +1187,37 @@ export function standinBlow(req: AiRequest, spell: boolean): string {
  * dealt, and one piece that names someone the world already has, as an AI
  * that ignored the rules would write, so the reader's throwing-away is tried.
  */
+const mysteryText = (req: AiRequest): string => req.prompt.messages.flatMap((m) => m.parts.map((p) => p.text)).join("\n");
+
+/** A mystery about the first person it may be about, with its clues in the first place. Asked for "one that falls apart", its first plan is refused. */
+function standinMystery(req: AiRequest): string {
+  const text = mysteryText(req);
+  const under = (head: string): string[] => (text.split(`# ${head}\n`)[1]?.split("\n\n")[0] ?? "").split("\n").filter((l) => l.startsWith("- "));
+  const who = under("Whom it can be about")[0]?.slice(2) ?? "";
+  const where = under("Its places")[0]?.slice(2).split(":")[0] ?? "";
+  const weak = text.includes("one that falls apart") && !text.includes("# What is wrong with it");
+  return JSON.stringify({
+    question: "Who emptied the blue tin?",
+    person: who,
+    matter: "the blue tin",
+    truth: `${who} emptied the blue tin on Sunday night to pay a debt.${weak ? " Nobody knows why." : ""}`,
+    because: "It would cost them everyone's trust.",
+    story: "I never went near the tin.",
+    admits: "",
+    does: `${who} leaves on the morning bus with what is left of the money.`,
+    clues: [
+      { what: "The blue tin is light, and empty when it is opened.", where, innocent: "Somebody paid the milkman.", comes: true, proof: false },
+      { what: "A pawn ticket lies folded in the bread bin.", where, innocent: "It is an old one.", comes: false, proof: false },
+      { what: "A bus timetable has one line underlined.", where, innocent: "Someone was going to the coast.", comes: false, proof: false },
+      { what: "A signed receipt for the debt is behind the clock.", where, innocent: "", comes: false, proof: true },
+    ],
+  });
+}
+
+function standinMysteryCheck(req: AiRequest): string {
+  return JSON.stringify({ fails: mysteryText(req).includes("Nobody knows why.") ? [{ question: 1, weight: "breaks", why: "It never says why." }] : [{ question: 7, weight: "small", why: "They could have asked for a loan." }] });
+}
+
 export function standinSeeds(req: AiRequest): string {
   if (req.model === "stand-in-unreadable-notes") return "I read about the world, but I have nothing in the form you asked for.";
   const text = req.prompt.messages.at(-1)?.parts.map((p) => p.text).join("\n") ?? "";

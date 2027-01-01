@@ -1,0 +1,39 @@
+/* Over everything, the red wipe included. Black until its first picture is drawn. */
+.opening {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  overflow: hidden;
+  background: #000;
+  cursor: pointer;
+  touch-action: none;
+}
+
+/* From then on the page shows wherever the picture has run off it. */
+.opening[data-drawn] {
+  background: none;
+}
+
+.opening canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.opening button {
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--intro-paper);
+  font-family: var(--type-intro);
+  font-size: 22px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 0 #000, 0 0 6px #000;
+  cursor: pointer;
+}

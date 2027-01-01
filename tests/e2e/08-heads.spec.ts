@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { MaterialView } from "../../src/shared/rules.ts";
-import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
+import type { AppState, PlayState, WorldDetail } from "../../src/shared/types.ts";
 import { backToStory, ensureConnected, finished, json, newStreet, openElse, replies, say, sayFrom, drawnAs } from "./helpers.ts";
 
 // The two heads. The test server starts with them asleep and with dice that
@@ -13,6 +13,8 @@ import { backToStory, ensureConnected, finished, json, newStreet, openElse, repl
 
 const DEBT = "Walter owes the Ferrymen forty crowns and the note falls due this week.";
 const IDEA = `(Stand-in head) About Walter Brask: ${DEBT.slice(0, -1)}. It comes to a head now.`;
+
+const PICTURES = process.env.CERBERUS_PICTURES;
 
 const panel = (page: Page) => page.getByRole("region", { name: "The heads" });
 const row = (page: Page, head: "evil" | "chaos") => panel(page).locator(`.head-row[data-head="${head}"]`);
@@ -47,7 +49,7 @@ test.afterEach(({ request }) => drawnAs(request, "rows"));
 
 test.afterEach(async ({ request }) => {
   // Back to sleep, so the tests after this one play the plain narrator.
-  await tune(request, { on: false, evilAt: 24, chaosChance: 8, chaosCooldown: 2, rest: 5 });
+  await tune(request, { on: false, evilFrom: 8, evilWait: 4, evilRest: 12, evilDice: 0, chaosFrom: 3, chaosWait: 3, chaosRest: 6 });
 });
 
 test("the heads sleep until they are woken from their page", async ({ page, request }) => {
@@ -57,8 +59,9 @@ test("the heads sleep until they are woken from their page", async ({ page, requ
   // The switch moves once the server has taken the change.
   await panel(page).getByRole("checkbox").click();
   await expect(panel(page).getByRole("checkbox")).toBeChecked();
-  await expect(panel(page)).toContainText("Tension 2.0");
-  await expect(row(page, "evil")).toContainText("3 of 24 points");
+  await expect(panel(page)).toContainText("Tension 2 of 10");
+  await expect(panel(page)).toContainText("Going well 5 of 10 for your character");
+  await expect(row(page, "evil")).toContainText("Starts counting once things go 8 or better.");
   await expect(panel(page).getByLabel("Tension of reply 1")).toHaveValue("read");
 
   // What they are doing can be hidden, and stays hidden when the page is opened again.
@@ -72,7 +75,7 @@ test("the heads sleep until they are woken from their page", async ({ page, requ
 });
 
 test("Evil is handed a Knife, its page shows its working, the narrator is told one thing, and the story shows it in red", async ({ page, request }) => {
-  await tune(request, { on: true, evilAt: 6, chaosChance: 0, rest: 2 });
+  await tune(request, { on: true, evilFrom: 1, evilWait: 1, evilRest: 2, evilDice: 0, chaosFrom: 1, chaosWait: 20, chaosRest: 6 });
   let worldId = "";
   const { base } = await open(page, request, async (world) => {
     worldId = world.id;
@@ -82,9 +85,9 @@ test("Evil is handed a Knife, its page shows its working, the narrator is told o
   // Nothing in the story is coloured before a head has acted.
   await expect(page.locator("[data-head]")).toHaveCount(0);
   await openElse(page, "The two heads");
-  await expect(row(page, "evil")).toContainText("3 of 6 points");
-  await expect(row(page, "evil")).toContainText("Saving up. The last reply added 3.");
-  await expect(row(page, "chaos")).toContainText("0 in 100 after each reply");
+  await expect(row(page, "evil")).toContainText("0 of 1 reply counted");
+  await expect(row(page, "evil")).toContainText("Counting: it acts after 1 more reply where things go 1 or better.");
+  await expect(row(page, "chaos")).toContainText("Starts counting once tension is 1 or less.");
 
   await sayFrom(page, "The two heads", "I sit down.");
   await expect(events(page)).toHaveCount(1);
@@ -94,7 +97,7 @@ test("Evil is handed a Knife, its page shows its working, the narrator is told o
   await expect(event.locator(".head-pieces li")).toHaveText([`About Walter Brask: ${DEBT}`]);
   await expect(event.locator(".head-ideas li")).toContainText([IDEA]);
   await expect(event.locator(".head-ideas li")).toContainText(["Its kind: a debt or a favour is called in. Likely 3 of 5. Chosen by the dice"]);
-  await expect(event).toContainText("The draw had 5 lots, 2 of them for nothing at all. Lot 1 came up.");
+  await expect(event).toContainText("The draw had 3 lots. Lot 1 came up.");
   await expect(event).toContainText("What the narrator will be told");
   await expect(event.locator(".head-note")).toContainText(`This happens in this reply: ${IDEA}`);
   await expect(row(page, "evil")).toContainText("What was chosen has not been shown yet.");
@@ -123,12 +126,15 @@ test("Evil is handed a Knife, its page shows its working, the narrator is told o
   expect(state.heads.material.evil).toEqual({ fresh: 0, used: 1, away: 0 });
   expect(state.heads.events[0]).toMatchObject({ state: "shown", verdict: "" });
 
-  // A score can be corrected, and Evil's points follow.
-  await panel(page).getByLabel("Tension of reply 1").selectOption("8");
-  await expect(panel(page).getByLabel("Tension of reply 1")).toHaveValue("8");
-  await expect(panel(page)).toContainText("Tension 4.0");
+  // A score can be corrected, and what the head goes by follows.
+  await panel(page).getByLabel("Tension of reply 3").selectOption("8");
+  await expect(panel(page).getByLabel("Tension of reply 3")).toHaveValue("8");
+  await expect(panel(page)).toContainText("Tension 8 of 10");
+  await panel(page).getByLabel("Going well of reply 3").selectOption("9");
+  await expect(panel(page)).toContainText("Going well 9 of 10");
   state = await json<PlayState>(await request.get(base));
-  expect(state.heads.tension[0]).toMatchObject({ score: 8, byHand: true, read: 2 });
+  expect(state.heads.tension[2]).toMatchObject({ score: 8, byHand: true, read: 2 });
+  expect(state.heads.going[2]).toMatchObject({ score: 9, byHand: true, read: 5 });
 
   // The world's page lists the Knife, and a chance card can be written there.
   await page.goto(`/#/world/${worldId}`);
@@ -153,7 +159,7 @@ test("Evil is handed a Knife, its page shows its working, the narrator is told o
 test("a head's colour is full while its reply is the newest, and drained once the story has moved on", async ({ page, request }) => {
   // Older words pale only in "Only the words". The Doom Scroll keeps them as they were.
   await drawnAs(request, "words");
-  await tune(request, { on: true, evilAt: 6, chaosChance: 0, rest: 2 });
+  await tune(request, { on: true, evilFrom: 1, evilWait: 1, evilRest: 2, evilDice: 0, chaosFrom: 1, chaosWait: 20, chaosRest: 6 });
   await open(page, request, async (world) => {
     const walter = world.people.find((p) => p.name === "Walter Brask")!.id;
     await json<MaterialView>(await request.post(`/api/worlds/${world.id}/knives`, { data: { personId: walter, text: DEBT } }));
@@ -179,12 +185,12 @@ test("a head's colour is full while its reply is the newest, and drained once th
   await expect(page.locator("[data-head]")).toHaveCount(1);
 });
 
-test("Chaos rolls after a reply, the story shows it in blue, and the sliders change what it needs", async ({ page, request }) => {
-  await tune(request, { on: true, evilAt: 60, chaosChance: 8, rest: 2 });
+test("Chaos acts once the story is calm, the story shows it in blue, and the sliders change when", async ({ page, request }) => {
+  await tune(request, { on: true, evilFrom: 10, evilWait: 20, evilDice: 0, chaosFrom: 3, chaosWait: 0, chaosRest: 2 });
   await open(page, request, async (world) => {
     await json<MaterialView>(await request.post(`/api/worlds/${world.id}/cards`, { data: { luck: "good", text: "A travelling fair sets up on the common." } }));
   });
-  // The test dice come up 1, so it struck after the opening, and the luck fell well.
+  // It waits for no reply here, so it acted after the opening, and the luck fell well.
   await openElse(page, "The two heads");
   const event = events(page).first();
   await expect(event).toContainText("Chaos looked after reply 1");
@@ -197,17 +203,62 @@ test("Chaos rolls after a reply, the story shows it in blue, and the sliders cha
   await expect(replies(page).last().locator(".by-chaos")).toContainText("A travelling fair sets up on the common.");
   await expect(page.locator(".by-evil")).toHaveCount(0);
   await openElse(page, "The two heads");
-  await expect(row(page, "chaos")).toContainText("Sitting out 2 more scenes, this one included.");
+  await expect(row(page, "chaos")).toContainText("Leaving the story alone for 1 more reply.");
 
-  // Too much: both stay quiet for twice as long.
+  // Too much: it stays quiet for twice as long.
   await event.getByRole("button", { name: "Too much" }).click();
-  await expect(row(page, "evil")).toContainText("Leaving the story alone for 3 more replies.");
+  await expect(row(page, "chaos")).toContainText("Leaving the story alone for 3 more replies.");
 
   await panel(page).getByText("Tune the heads").click();
-  const slider = panel(page).getByRole("slider", { name: /Chaos's chance each reply/ });
+  const slider = panel(page).getByRole("slider", { name: /Counts while tension is at most/ });
   await slider.focus();
   await slider.press("ArrowRight");
-  await expect(row(page, "chaos")).toContainText("9 in 100 after each reply");
+  await expect.poll(async () => (await json<AppState>(await request.get("/api/state"))).heads.chaosFrom).toBe(4);
+  if (PICTURES) {
+    await event.getByRole("button", { name: "Too much" }).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${PICTURES}/heads-tune.png`, fullPage: true });
+  }
+});
+
+test("what a person does once their secret is out is written with it, and the next reply shows it done", async ({ page, request }) => {
+  await tune(request, { on: true, evilFrom: 10, evilWait: 20, evilRest: 2, evilDice: 0, chaosFrom: 1, chaosWait: 20, chaosRest: 2 });
+  const { worldId, base } = await open(page, request);
+  const walter = (await json<{ people: { id: number; name: string }[] }>(await request.get(`/api/worlds/${worldId}`))).people.find((p) => p.name === "Walter Brask")!;
+  await openElse(page, "Who is here");
+  await page.getByRole("button", { name: "Give Walter Brask something to hide" }).click();
+  const form = page.getByRole("dialog", { name: "What Walter Brask hides" });
+  await form.getByLabel("What it is about").fill("the fire at the mill");
+  await form.getByLabel("What is really so").fill("He set the mill alight.");
+  await form.getByLabel("What they say instead").fill("A lamp was knocked over.");
+  await form.getByLabel(/^What they do/).fill("He tries to burn the ferry house down.");
+  await form.getByRole("button", { name: "Save" }).click();
+  // Refused in plain words, with everything typed still there.
+  await expect(page.getByText(/Write it as done/).first()).toBeVisible();
+  await expect(form.getByLabel("What it is about")).toHaveValue("the fire at the mill");
+  await form.getByLabel(/^What they do/).fill("He burns the ferry house down.");
+  if (PICTURES) {
+    await form.getByLabel(/^What they do/).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${PICTURES}/secret-desktop.png` });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await form.getByLabel(/^What they do/).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${PICTURES}/secret-phone.png` });
+    await page.setViewportSize({ width: 1280, height: 720 });
+  }
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(form).toBeHidden();
+  const cover = (await json<{ covers: { id: number; personId: number }[] }>(await request.get(`/api/worlds/${worldId}/covers`))).covers.find((c) => c.personId === walter.id)!;
+  await json(await request.post(`${base}/covers/${cover.id}/out`, { data: { reason: "" } }));
+  await expect.poll(async () => (await json<PlayState>(await request.get(base))).heads.events[0]?.state).toBe("waiting");
+  await backToStory(page);
+  await say(page, "I run after him.");
+  await expect(replies(page).last().locator(".by-evil")).toContainText("He burns the ferry house down.");
+  await openElse(page, "The two heads");
+  await expect(events(page).first()).toContainText("A secret came out after reply 1");
+  await expect(events(page).first()).toContainText("This is what happens");
+  if (PICTURES) {
+    await expect(page.locator(".wipe")).toHaveCount(0);
+    await page.screenshot({ path: `${PICTURES}/secret-out.png`, fullPage: true });
+  }
 });
 
 test("Settings chooses which AI thinks for each head", async ({ page, request }) => {
@@ -227,4 +278,23 @@ test("Settings chooses which AI thinks for each head", async ({ page, request })
   // Put it back for the tests that follow.
   await page.locator('[data-head-job="evil"]').getByRole("checkbox", { name: "Let Evil act" }).check();
   await page.locator('[data-head-job="evil"]').getByLabel("Effort").selectOption("medium");
+});
+
+test("two quick changes to a head are saved in the order they were made, however slow the first one is", async ({ page, request }) => {
+  await ensureConnected(request);
+  await page.goto("/#/settings/heads");
+  const evil = page.locator('[data-head-job="evil"]');
+  await page.route("**/api/heads/evil", async (route) => {
+    if (route.request().postData()?.includes('"enabled":true')) await new Promise((done) => setTimeout(done, 600));
+    await route.continue();
+  });
+  const before = page.waitForResponse((r) => r.request().postData()?.includes('"enabled":true') === true);
+  const after = page.waitForResponse((r) => r.request().postData()?.includes('"enabled":false') === true);
+  await evil.getByLabel("Effort").selectOption("high");
+  await evil.getByRole("checkbox", { name: "Let Evil act" }).uncheck();
+  await Promise.all([before, after]);
+  const kept = (await (await request.get("/api/state")).json()) as { evil: { enabled: boolean; effort: string; connectionId: number | null; model: string } };
+  expect(kept.evil).toMatchObject({ enabled: false, effort: "high" });
+  // Put it back for the tests that follow.
+  await request.put("/api/heads/evil", { data: { ...kept.evil, enabled: true, effort: "medium" } });
 });

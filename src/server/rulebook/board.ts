@@ -13,6 +13,7 @@ import { classStateOf, levelIn } from "../../shared/rulebook-classes.ts";
 import type { Fighter, FightState, Side } from "../../shared/rulebook-fight.ts";
 import { canAct } from "../../shared/rulebook-full.ts";
 import { dragCost, handsWhy, holding } from "../../shared/rulebook-grapple.ts";
+import { clingersOf, clingsTo, clingsWalk } from "../../shared/rulebook-clings.ts";
 import { droppedFor } from "../../shared/rulebook-heat-metal.ts";
 import { GROUNDS, groundOf, type ReadyGround } from "../../shared/rulebook-grounds.ts";
 import { STORY_GROUND, groundFromWords, type PlaceWords } from "../../shared/rulebook-ground-make.ts";
@@ -37,6 +38,7 @@ import { countedConditions, familiarLinks, sheetOf } from "./light.ts";
 import { sheetIn } from "./shape.ts";
 import { unseenNow } from "./sight.ts";
 import { charge, lastingNow, linesNow, stanceNow, turnLeftNow } from "./stance.ts";
+import { meets, metOn, readiedNow, settleReady } from "./ready.ts";
 import { opening } from "./tell.ts";
 import { vitalsNow } from "./used.ts";
 import { wieldable } from "./wield.ts";
@@ -186,6 +188,9 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
   const speed = Math.max(0, vitalsNow(world, storyId, personId).speed - slowedBy(stance, personId));
   const held = holding(lasting, personId);
   const drags = held.length > 0 && dragCost(sizedSheet(world, storyId, personId), held.map((h) => sizedSheet(world, storyId, h.personId)), ownDrags(classStateOf(sheetIn(world, storyId, personId)))) === 2;
+  // Whoever they drag goes along, and so does what clings to them, which slows nobody (docs/rulebook.md R222).
+  const along = [...held.map((h) => h.personId), ...clingersOf(lasting, personId).map((g) => g.by)];
+  const clings = clingsTo(lasting, personId);
   const prone = stance.prone.has(personId) || keyed(mine).includes("prone");
   const fears = lasting.filter((g) => g.what === "frightened" && g.personId === personId).flatMap((g) => standOf(board, g.by) ?? []);
   const stuck = mine.find((c) => SPEED_ZERO.has(bookCondition(c.name)?.key ?? ""));
@@ -193,6 +198,8 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
     ? `${me.name} is down, and goes nowhere.`
     : stuck
       ? `${stuck.name.trim()}: ${me.name} cannot move.`
+      : clings
+        ? clingsWalk(me.name, clings)
       : !turn?.mine
         ? "It is not their turn yet."
         : turn.left.told
@@ -211,7 +218,7 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
   // Action." That action is the Dash action alone: slipping away stays what it was.
   const sprint = can && left?.bonus === true && !hurry.includes("bonus") && lastingSprint(lasting, personId);
   const others: Other[] = board.stands
-    .filter((s) => s.personId !== personId && !held.some((h) => h.personId === s.personId) && !["dead", "gone"].includes(stateOf(s.personId)))
+    .filter((s) => s.personId !== personId && !along.includes(s.personId) && !["dead", "gone"].includes(stateOf(s.personId)))
     .map((s) => ({ ...s, ally: fight.fighters.find((f) => f.personId === s.personId)?.side === me.side, helpless: !up(s.personId) || !actsNow(world, storyId, s.personId) }));
   const blink = turn?.mine && up(personId) ? board.blinks.get(personId) : undefined;
   return {
@@ -222,7 +229,7 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
     dashed,
     hurry,
     ...(sprint ? { sprint: true as const } : {}),
-    strikers: strikersAt(world, storyId, fight, me, board, up, held.map((h) => h.personId)),
+    strikers: strikersAt(world, storyId, fight, me, board, up, along),
     bodies: board.stands.filter((s) => s.personId !== personId && !["dead", "gone"].includes(stateOf(s.personId))),
     cannot,
     areas: areasFor(world, storyId, personId, board),
@@ -278,7 +285,7 @@ export function mapView(world: WorldDb, storyId: number): MapView | null {
 
 // ---- the walk
 
-/** Where whoever is dragged ends up: on the square behind, or the nearest free one. */
+/** Where whoever is dragged ends up, and what clings to whoever walks: on the square behind, or the nearest free one. */
 function draggedTo(ground: Ground, me: Stand, path: readonly Square[], held: readonly Stand[], others: readonly Stand[]): Stand[] {
   const out: Stand[] = [];
   const end = { ...me, ...path.at(-1)! };
@@ -324,15 +331,22 @@ export function walkWay(world: WorldDb, storyId: number, personId: number, way: 
   const me = fight?.fighters.find((f) => f.personId === personId);
   if (!board || !v || !fight || !me) throw new UserError("They are on no map.", 409);
   if (way.path.length === 0) return true;
+  // Whoever was ready for what was done last does it before anybody takes a step (ready.ts; docs/rulebook.md R215).
+  const ready = readiedNow(world, storyId).size > 0;
+  if (ready) {
+    settleReady(world, storyId);
+    if (!standingView(world, storyId).some((s) => s.personId === personId && canAct(s.standing))) return false;
+  }
   const runs = way.feet > v.feet;
   const costs = hurryCosts(v.hurry, { dash: runs, slips: how.slips === true }, v.sprint === true);
   if (!costs) throw new UserError(`${me.name} has nothing left this turn to ${how.slips ? "take the Disengage action" : "take the Dash action"} with.`, 409);
   /** What each step of it costs. Whoever is stopped on the way has spent the feet as far as they got. */
   let each = costOf(walkedGround(board.ground, v.areas), v.walker, v.others, way.path) ?? way.path.map(() => way.feet / way.path.length);
-  const held = holding(lastingNow(world, storyId), personId).flatMap((h) => standOf(board, h.personId) ?? []);
+  const grips = holding(lastingNow(world, storyId), personId).map((h) => h.personId);
+  const held = [...new Set([...grips, ...clingersOf(lastingNow(world, storyId), personId).map((g) => g.by)])].flatMap((id) => standOf(board, id) ?? []);
   const nameOf = (id: number): string => fight.fighters.find((f) => f.personId === id)?.name ?? "";
   const past = how.slips ? [] : way.past;
-  const meets = meetsAt(world, storyId, board, fight, standOf(board, personId)!, way.path);
+  const onto = meetsAt(world, storyId, board, fight, standOf(board, personId)!, way.path);
   // spells/spell-descriptions/spike-growth: "When a creature moves into or within the area, it takes 2d4 Piercing damage
   // for every 5 feet it travels." A square is 5 feet: every step onto a square of such an area is dealt as it is taken
   // (docs/rulebook.md R136), so whoever it brings down lies on that square.
@@ -357,7 +371,7 @@ export function walkWay(world: WorldDb, storyId: number, personId: number, way: 
     const ends = [...(cross ? cross.out.map((g) => `out of ${areaOf(g.source)}`) : []), ...(cross ? cross.into.map((z) => `into ${areaOf(z.given.source)}`) : [])];
     const says =
       path.length > 0
-        ? walkWords(me.name, path.length * 5, last ? is.map(nameOf) : [], { dash: runs, crawls: v.walker.crawls === true, drags: held.map((h) => nameOf(h.personId)), feet, ends })
+        ? walkWords(me.name, path.length * 5, last ? is.map(nameOf) : [], { dash: runs, crawls: v.walker.crawls === true, drags: grips.map(nameOf), feet, ends })
         : `${me.name} makes to leave ${past.map((p) => nameOf(p.personId)).join(" and ")}.`;
     // A Champion's step after a Critical Hit is walked first, and is none of the turn's own feet.
     const speed = Math.max(0, vitalsNow(world, storyId, personId).speed - slowedBy(stanceNow(world, storyId), personId));
@@ -397,7 +411,9 @@ export function walkWay(world: WorldDb, storyId: number, personId: number, way: 
   let there = true;
   // "The attack occurs right before it leaves your reach": they are on the square before as the blow falls. An area is
   // met on the first of its squares.
-  const breaks = [...new Set([...past.map((p) => p.step), ...meets, ...stings.map((h) => h.step + 1), way.path.length])].sort((a, b) => a - b);
+  // Whoever waits for them to come within reach does it on the square where they do.
+  const waits = ready ? metOn(world, storyId, board, { id: personId, name: me.name }, way.path) : [];
+  const breaks = [...new Set([...past.map((p) => p.step), ...waits.map((x) => x.step), ...onto, ...stings.map((h) => h.step + 1), way.path.length])].sort((a, b) => a - b);
   for (const at of breaks) {
     const opens = past.filter((p) => p.step === at);
     if ((at > done || first === undefined) && (at > done || opens.length > 0)) there = goes(at, at === way.path.length) && (at === way.path.length || able());
@@ -405,10 +421,15 @@ export function walkWay(world: WorldDb, storyId: number, personId: number, way: 
     if (!there) break;
     for (const p of opens) {
       const down = opening(world, storyId, p.personId, personId, me.name);
+      // An Opportunity Attack is an attack too, for whoever waited for one.
+      if (ready) settleReady(world, storyId);
       // Brought down, held or driven off their way, they get no farther.
       if (down || !able()) there = false;
       if (!there) break;
     }
+    for (const x of waits) if (there && x.step === at && (meets(world, storyId, x.ready, { id: personId, name: me.name }) || !able())) there = false;
+    // Brought down where they were going, they have got there, and do nothing more.
+    if (!there && at === way.path.length) break;
     if (!there) {
       writeMove(world, storyId, { who: "", you: "", says: `${me.name} gets no farther.`, moved: { personId, left: [], near: [], path: [] } }, {});
       break;
