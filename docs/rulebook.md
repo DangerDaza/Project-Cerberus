@@ -16541,5 +16541,5 @@ Not done: what *Polymorph* makes of somebody is still the story’s, and only it
 Tarrasque it was thrown at; and that no spell finds out a Rakshasa’s thoughts or its kind, which stays with the story.
 
 Code: `greater-magic-resistance` in `src/shared/rulebook-features.ts`, `succeeds` in `src/shared/rulebook-play.ts`, `reflects` and `fixed` in
-`src/shared/rulebook-traits.ts`, `src/server/rulebook/cast.ts`. Tests: `tests/unit/rulebook-spellproof.test.ts`. With the stand-in only, all
-of R286 to R288.
+`src/shared/rulebook-traits.ts`, `src/server/rulebook/cast.ts`. Tests: `tests/unit/rulebook-spellproof.test.ts`,
+`tests/e2e/13-rulebook-ink.spec.ts` for all three. With the stand-in only, all of R286 to R288.

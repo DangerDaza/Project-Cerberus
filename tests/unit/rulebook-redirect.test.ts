@@ -33,7 +33,7 @@ describe("what the book says", () => {
 
   // The six after these are in rulebook-big-reactions.test.ts.
   it("a Goblin Boss, a Rust Monster and a Stone Giant have one each", () => {
-    const all = book.ofKind("creature").flatMap((c) => retortsOf(beast(c.name)).filter((r) => !["parries", "splits", "helps", "whirls", "shields", "stares", "follows", "shrieks"].includes(r.does.is)).map((r) => `${c.name}: ${r.name}`)).sort();
+    const all = book.ofKind("creature").flatMap((c) => retortsOf(beast(c.name)).filter((r) => !["parries", "splits", "helps", "whirls", "shields", "stares", "follows", "shrieks", "inks"].includes(r.does.is)).map((r) => `${c.name}: ${r.name}`)).sort();
     expect(all).toEqual(["Goblin Boss: Redirect Attack", "Rust Monster: Reflexive Antennae", "Stone Giant: Deflect Missile"]);
   });
 

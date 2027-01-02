@@ -69,8 +69,8 @@ describe("what the book says", () => {
     expect(spell("spell:darkness")).toContain("For the duration, magical Darkness spreads from a point within range and fills a 15-foot-radius Sphere. Darkvision can't see through it, and nonmagical light can't illuminate it.");
     // Sleet Storm came with docs/rulebook.md R118.
     expect(spell("spell:sleet-storm")).toContain("The area is Heavily Obscured, and exposed flames in the area are doused.");
-    // And what is no spell, a Darkmantle's (rulebook-veils.test.ts).
-    expect(Object.keys(OBSCURED).filter((name) => name !== "Darkness Aura").sort()).toEqual([DARK, FC, "Sleet Storm", SC]);
+    // And what is no spell: a Darkmantle's (rulebook-veils.test.ts), and an octopus's ink (rulebook-ink.test.ts).
+    expect(Object.keys(OBSCURED).filter((name) => name !== "Darkness Aura" && name !== "Ink Cloud").sort()).toEqual([DARK, FC, "Sleet Storm", SC]);
     expect(OBSCURED[DARK]).toEqual({ dark: true });
     expect(OBSCURED[FC]).toEqual({});
     expect(OBSCURED[SC]).toEqual({});

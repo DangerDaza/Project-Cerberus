@@ -25,6 +25,7 @@ import { ABILITIES, ABILITY_NAME, plainSheet, signed, type RulebookPlay } from "
 import type { Ability, SpellEntry } from "../../shared/rulebook.ts";
 import {
   castHead,
+  glancedSays,
   castHolds,
   heldLine,
   CASTER_LEVEL_MAX,
@@ -775,6 +776,7 @@ export function CastLine({ roll, text }: { roll: DiceRoll; text: string }) {
           ))}
         </ul>
       )}
+      {c.glanced && <p data-cast-glanced>{glancedSays(c)}</p>}
       {roll.book && roll.stood && <p>{`${c.who}: ${didWords(roll.book)}, ${afterWords(roll.stood)}.${roll.held ? ` ${heldLine(roll.held)}` : ""}`}</p>}
       {(own || ownMore) && <p data-cast-own>{`${c.who}: ${own || ownMore}.`}</p>}
       {(c.off ?? []).map((says) => (

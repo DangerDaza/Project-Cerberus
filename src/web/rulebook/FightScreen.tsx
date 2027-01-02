@@ -38,6 +38,7 @@ import { areaOf, hurtsDice, standsIn, steersBonus, walkCosts, walkShort } from "
 import { lampNamed, lampsOf } from "../../shared/rulebook-lamps.ts";
 import { areaAt, areaCast, areaWords, bestArea, isAimed, isCaught, laidWhy, spellArea, spillArea, spillWhy, squaresIn } from "../../shared/rulebook-zone.ts";
 import { spillOf } from "../../shared/rulebook-spills.ts";
+import { INK } from "../../shared/rulebook-ink.ts";
 import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
 import { breakButton, breakTakes, breakable, breakRule, breakSure, freeable, midst, mundane } from "../../shared/rulebook-breakfree.ts";
 import { DETACH_FEET, clingsTo } from "../../shared/rulebook-clings.ts";
@@ -93,6 +94,9 @@ import { MASTERY_WORDS, selfCastWhy } from "../../shared/rulebook-picks.ts";
 const FINGERS = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 /** The Metamagic options that ask something besides (who is kept safe, whose saving throw, which damage type): they are on the whole Cast form. */
 const SAID: readonly string[] = ["careful-spell", "heightened-spell", "transmuted-spell"];
+/** What was spilled and an octopus's ink lie where they were let go, and whoever let go of them keeps nothing up. */
+const liesLoose = (g: Given): boolean => g.what === "lays" && (g.source === INK || spillOf(g.source) !== undefined);
+
 /** How long a turn the app plays waits, so that the one before it can be read. */
 const PLAY_AFTER_MS = 1000;
 /** The first one waits for the red to be off the screen as well. */
@@ -1161,7 +1165,7 @@ export function FightScreen({
                   , ready
                 </span>
               ))}
-            {f.side === "against" && up(f.personId) && beside.has(f.personId) && !outside(lasting, f.personId) && `, within reach${whom?.own ? "" : ` of ${whom?.name}`}`}
+            {f.side === "against" && up(f.personId) && beside.has(f.personId) && !outside(lasting, f.personId) && !(whom && Math.abs(heightOf(lasting, whom.personId) - heightOf(lasting, f.personId)) > 5) && `, within reach${whom?.own ? "" : ` of ${whom?.name}`}`}
             {(book.bardic ?? [])
               .filter((d) => d.personId === f.personId)
               .map((d) => (
@@ -1171,7 +1175,7 @@ export function FightScreen({
               ))}
             {lasting
               // What they laid on the ground the map shows, and it is nothing on them (docs/rulebook.md R238).
-              .filter((g) => g.personId === f.personId && g.what !== "prone" && !(g.what === "lays" && spillOf(g.source)))
+              .filter((g) => g.personId === f.personId && g.what !== "prone" && !liesLoose(g))
               .map((g, i) => (
                 <span key={i} className="fighter-given" title={givenWords(g)}>
                   , {shortOf(g)}
@@ -2090,7 +2094,7 @@ export function FightScreen({
         <p aria-live="polite">
           <b>{looked.name}.</b> {cardWords(stands(looked.personId))}
           {grounded(looked.personId) && ", on the ground"}
-          {lasting.filter((g) => g.personId === looked.personId && g.what !== "prone" && !(g.what === "lays" && spillOf(g.source))).map((g) => `, ${shortOf(g)}`)}
+          {lasting.filter((g) => g.personId === looked.personId && g.what !== "prone" && !liesLoose(g)).map((g) => `, ${shortOf(g)}`)}
           {me && to && looked.personId !== fight.turn && `, ${feetApart(me, to)} feet from ${now?.own ? "you" : nameOf(fight.turn)}`}.
         </p>
         <div className="fight-moves">
