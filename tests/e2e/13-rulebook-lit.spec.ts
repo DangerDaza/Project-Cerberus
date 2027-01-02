@@ -65,7 +65,8 @@ async function darkens(page: Page, request: APIRequestContext, name: string): Pr
   await form.locator(`[data-told="dark"]`).click();
   if (PICTURES) await page.screenshot({ path: `${PICTURES}/lit-form-${name}.png` });
   await form.getByRole("button", { name: "Make it so" }).click();
-  await expect(light(page)).toHaveText("Darkness: you cannot see in it");
+  // Sam stands in the light that Sarah gives.
+  await expect(light(page)).toHaveText("Darkness: you have light where you stand");
   await expect(page.locator('[data-map-shade="dark"]')).toBeAttached();
   if (PICTURES) await page.screenshot({ path: `${PICTURES}/lit-${name}.png` });
   // Who does see there is said where the light is changed.

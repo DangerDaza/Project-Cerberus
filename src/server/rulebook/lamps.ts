@@ -41,11 +41,14 @@ export function lampsNow(world: WorldDb, storyId: number, person: Who, scene: re
   if (!carries && mine.length === 0) return undefined;
   const { board, me } = standHere(world, storyId, person.id);
   const near = nearBy(me);
-  /** Something burns within their reach that a torch is held to: another torch, a campfire, a flame in a hand, somebody on fire. */
+  /**
+   * Something burns within their reach that a torch is held to: another torch, a campfire, somebody on fire. No flame of
+   * Produce Flame is one: it "emits no heat and ignites nothing" (spells/spell-descriptions/produce-flame).
+   */
   const flame =
     (board?.ground.light?.fires ?? []).some(near) ||
     on.some((g) => {
-      if (!(lampNamed(g.source) && g.what === "glows" && !g.cast) && !(g.what === "glows" && g.source === "Produce Flame") && g.what !== "burning") return false;
+      if (!(lampNamed(g.source) && g.what === "glows" && !g.cast) && g.what !== "burning") return false;
       if (g.lies) return near(g.lies);
       const there = board ? standOf(board, g.personId) : undefined;
       return scene.includes(g.personId) && (!me || (there !== undefined && near(there)));

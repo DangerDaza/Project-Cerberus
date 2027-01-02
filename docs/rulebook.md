@@ -15209,3 +15209,119 @@ app’s own ghosts do not hide in walls between two blows.
 Code: `src/shared/rulebook-traits.ts` reads the words, `src/shared/rulebook-map.ts` has what they do to a way (`through`,
 `shares`), `src/server/rulebook/board.ts` who walks so, and `src/server/rulebook/nearby.ts` the two kinds of damage. Tests:
 `tests/unit/rulebook-ways.test.ts` and `tests/e2e/13-rulebook-ways.spec.ts`. With the stand-in only.
+
+## R244. Light and darkness: who sees whom in a fight
+
+“The presence or absence of light determines the category of illumination in an area, as defined below.” There are three, and
+until now the app knew none of them: a fight at midnight was fought as if at noon.
+
+**Darkness.** “An area of Darkness is Heavily Obscured.” Nobody sees whoever stands in it, so a blow at them has
+Disadvantage, theirs at somebody who cannot see them has Advantage, a spell for somebody its caster can see finds nobody, and
+no Opportunity Attack is made at whoever walks away. Two who see nothing of each other strike as they always do. Unlike fog,
+it hides nobody who stands in the light: whoever carries a torch is seen by all.
+
+**Darkvision**: “you can see in Dim Light within a specified range as if it were Bright Light and in Darkness within that
+range as if it were Dim Light.” Blindsight and Truesight see there too. It is read off a stat block’s Senses line and off
+somebody’s species, and can be written on a sheet.
+
+**Hiding.** Somebody can hide where it is dark around them for everyone against them. A Shadow hides in Dim Light as well,
+for a Bonus Action. To find somebody by sight in Dim Light is a check with Disadvantage.
+
+**Who cannot bear it.** “While in sunlight, the kobold has Disadvantage on ability checks and attack rolls.” So for every
+stat block that says so, and for the ones that say it of Bright Light. A Vampire Spawn also burns as its turn begins in the
+sun. And some give light: a Fire Elemental, a Magmin, a Will-o’-Wisp.
+
+The fight begins as light as the story says it is there: by the words of the place, then by the kind of place and the hour.
+The map has lines over what is dim and closer ones over what is dark, and a word in its corner that says whether the one
+whose turn it is sees in it. *Change the light* sets it to sunlight, bright light, dim light or darkness, and so does a line
+of the form that begins a fight.
+
+Where the book leaves it open:
+
+- It is dim from six to seven in the morning and from seven to nine in the evening, and dark from nine until six, which are
+  the hours the app gives a story that begins at dawn, at dusk or at night (pick 1556).
+- A room has its lamps lit unless the story says it is dark. A cave is dark. Lanterns in a street at night make it dim
+  (pick 1557).
+- A campfire lights as far as a torch does, and so does each torch on the wall of a dungeon, which is dark but for those
+  (pick 1558).
+- A fight on no map keeps no light, and neither does one that began before this: everybody sees there (pick 1559).
+- Whoever takes up more than one square stands in the best lit of them (pick 1560).
+
+Code: `src/shared/rulebook-lit.ts` and `src/server/rulebook/lit.ts`. Tests: `tests/unit/rulebook-lit.test.ts` and
+`tests/e2e/13-rulebook-lit.spec.ts`. With the stand-in only.
+
+## R245. Torches, lanterns and the spells that give light
+
+“A Torch burns for 1 hour, casting Bright Light in a 20-foot radius and Dim Light for an additional 20 feet.” A Candle, a
+Lamp, a Hooded Lantern and a Bullseye Lantern each shed what the book says, and a lantern burns a flask of Oil for six hours.
+
+Lighting one with a Tinderbox “takes a Bonus Action”, and it can be lit from a torch or a fire beside them too, though not
+from Produce Flame, which “emits no heat and ignites nothing”. It is under *Items*, and while the player stands in a dark they
+cannot see in, a button *Light a Torch* is right there in the fight.
+
+A light takes a hand. Somebody who holds one swings nothing that needs both, and with a Shield on the other arm swings nothing
+at all. So it can be set down, for nothing, and burns on where they stood: a small flame on the map. It can be taken up again
+from within reach. A Hooded Lantern’s hood goes down and up for a Bonus Action.
+
+**Spells.** Light, Continual Flame, Dancing Lights, Daylight, Produce Flame, Flame Blade, Fire Shield, Sunbeam, Moonbeam,
+Starry Wisp, Faerie Fire, Shining Smite and a Paladin’s Sacred Weapon all shed what their words say, as far as they say.
+Whoever Faerie Fire, Starry Wisp or Shining Smite clings to is seen whatever hides them. The spell Darkvision gives somebody
+150 feet of it.
+
+Darkness and light put each other out: “If any of this spell’s area overlaps with an area of Bright Light or Dim Light
+created by a spell of level 2 or lower, that other spell is dispelled.” Daylight does it to a Darkness of level 3 or lower.
+No torch lights a magical Darkness. A Sleet Storm and a Gust of Wind put out torches and candles, and leave a lantern burning.
+
+**Friends.** When somebody against them sees them and they do not see back, whoever the app plays lights what they carry
+before they strike, and sets it down at once where they need the hand. One with the spell Light and nothing to burn casts
+that. Nobody lights one while a friend is hiding.
+
+Where the book leaves it open:
+
+- Putting out any light in hand is the Utilize action, as the book has it for burning Oil (pick 1561).
+- A flask of Oil is used up as the lantern is lit (pick 1562).
+- Only whoever set a light down takes it up again. After the fight it is in their hand once more (pick 1563).
+- A Bullseye Lantern points at the nearest enemy who is not hidden (pick 1564).
+- Light and Continual Flame go along with their caster, as if on something they wear (pick 1565).
+- Dancing Lights is a 20-foot square with Dim Light for 10 feet about it, and not four lights apart (pick 1566).
+- Prestidigitation and Druidcraft light no torch here: the story can have them do it out of a fight (pick 1567).
+
+Code: `src/shared/rulebook-lamps.ts`, `src/server/rulebook/lamps.ts` and the list of things carried
+(`src/shared/rulebook-carried.ts`). Tests: `tests/unit/rulebook-lamps.test.ts` and `tests/e2e/13-rulebook-lamps.spec.ts`. With
+the stand-in only.
+
+## R246. Spells that go on, and ending one early
+
+Some spells are cast once and strike for as long as they last. The app cast them anew each time, or not at all.
+
+- **Produce Flame**: “Until the spell ends, you can take a Magic action to hurl fire at a creature or an object within 60 feet
+  of you.” Casting it is a Bonus Action and strikes nobody: the flame is in a hand and gives light. Hurling it is an action.
+- **Flame Blade**: “As a Magic action, you can make a melee spell attack with the fiery blade.” The same, with a blade.
+- **Vampiric Touch** strikes “again on each of your turns as a Magic action”, and now it heals: “you regain Hit Points equal to
+  half the amount of Necrotic damage dealt.”
+- **Spiritual Weapon**, **Arcane Sword**, **Arcane Hand** and **Conjure Fey** strike again for a Bonus Action “on your later
+  turns”, so not in the turn they were cast in.
+- **Call Lightning** and **Sunbeam** come down again for a Magic action, at the same place or another, and on the map are
+  pointed there.
+
+None of them takes a new slot for it. The list of spells says so under each one that is going, and the button says *Hurl*,
+*Strike again with*, *Call down*. Once it is over, or the flame is gone, striking with it is refused.
+
+**Ending a spell.** “While a time-span spell that you cast is ongoing, you can dismiss it (no action required) if you don’t
+have the Incapacitated condition.” Under *Cast* there is a button for each that can be ended, and for the one that is
+concentrated on. It costs nothing of the turn.
+
+Where the book leaves it open:
+
+- A flame and a blade each take a hand, which can hold nothing else meanwhile (pick 1568).
+- Told in words, such a spell is cast and struck with in one go where the turn allows both. Told again while it is going, it
+  strikes again and takes no slot (pick 1569).
+- The app does not keep where a Spiritual Weapon, a sword or a hand floats. It strikes at anybody within the spell’s range
+  (pick 1570).
+- A spell that lasts until it is dispelled is not one that can be dismissed (pick 1571).
+
+Not done: letting go of a Flame Blade and evoking it again, the other things an Arcane Hand does, and the 1d10 more of a Call
+Lightning that is cast outdoors in a storm.
+
+Code: `src/shared/rulebook-goes-on.ts` has the list, and `castAndStrike` in `src/server/rulebook/cast.ts` does both in one.
+Tests: `tests/unit/rulebook-goes-on.test.ts` and `tests/e2e/13-rulebook-lamps.spec.ts`. With the stand-in only.

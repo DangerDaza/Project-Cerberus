@@ -129,6 +129,8 @@ describe("a light in somebody's hand", () => {
     await begun("Torch");
     expect(why("carried-torch")).toContain("nothing to light it with");
     expect(() => use("carried-torch")).toThrow(/nothing to light it with/);
+    // "While there, the flame emits no heat and ignites nothing".
+    expect(spellSays("produce-flame")).toContain("the flame emits no heat and ignites nothing");
     f.sheet("sarah", fighter());
     setGoods(f.t.world, f.sarah, "Candle, Tinderbox");
     f.until(f.sarah);
@@ -234,6 +236,16 @@ describe("spells that give light", () => {
     expect([where(f.sam), where(f.walter)]).toEqual(["bright", "dim"]);
     f.put(f.sam, 2, 9);
     expect(where(f.walter)).toBe("bright");
+  });
+
+  it("no torch is lit from Produce Flame, which ignites nothing", async () => {
+    f.sheet("sarah", { character: { cls: "class:fighter", level: 5 } });
+    setGoods(f.t.world, f.sarah, "Torch");
+    await begun();
+    f.cast("Produce Flame");
+    f.put(f.sarah, 3, 13);
+    f.until(f.sarah);
+    expect(usesView(f.t.world, f.storyId).find((u) => u.personId === f.sarah)!.actions.find((a) => a.id === "carried-torch")!.why).toContain("nothing to light it with");
   });
 
   it("Continual Flame, Flame Blade and Sunbeam shed theirs, and a Sunbeam's is sunlight", async () => {
