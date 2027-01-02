@@ -12,8 +12,10 @@ import type { Leaves } from "./rulebook-leaves.ts";
 import type { GivenCondition, Until } from "./rulebook-lasting.ts";
 import { limitOf, words, type ActLimit, type ActWords } from "./rulebook-actwords.ts";
 import { readOver, type Engulfs, type Over, type Sweeps } from "./rulebook-engulf.ts";
+import { readTrample } from "./rulebook-trample.ts";
 import { readRetort } from "./rulebook-retorts.ts";
 import { readRush } from "./rulebook-rushes.ts";
+import { readSong } from "./rulebook-song.ts";
 import { readTrait } from "./rulebook-traits.ts";
 import { ABILITIES, ABILITY_NAME, type CreatureSize } from "./rulebook-play.ts";
 import type { Ability } from "./rulebook.ts";
@@ -27,8 +29,11 @@ export const ACT_TEXT_MOST = 1400;
 
 /** Whom it reaches. */
 export type ActWho =
-  /** Everyone in an area. `foes`: only enemies. `sees`: only whoever can see it. `not`: nobody of these kinds. `fresh`: nobody it is on already. */
-  | { is: "area"; area: SpellArea; most: number | null; foes?: true; sees?: true; not?: string[]; fresh?: true }
+  /**
+   * Everyone in an area. `foes`: only enemies. `sees`: only whoever can see it. `kinds`: only these. `not`: nobody of
+   * these kinds. `fresh`: nobody it is on already.
+   */
+  | { is: "area"; area: SpellArea; most: number | null; foes?: true; sees?: true; kinds?: string[]; not?: string[]; fresh?: true }
   /**
    * One creature. `sees`: one it can see. `size`: no larger than this. `with`: one that has any of these. `mine`: one
    * that has any of these from it. `willing`: or one that lets it. `down`: one that lives and has 0 Hit Points.
@@ -105,6 +110,8 @@ export interface Act {
   engulfs?: Engulfs;
   /** A success keeps them from it for a day. */
   immune?: true;
+  /** It lasts for as long as whoever does it concentrates on it, and draws them there (rulebook-song.ts). */
+  sings?: true;
   /** What of it is for the story to tell. */
   yours: string;
   /** The book's words. */
@@ -363,8 +370,10 @@ export function readAct(act: ActWords): Act | undefined {
       text,
     };
   }
-  const over = readOver(text);
-  if (over) return { ...limitOf(act.name), ...(act.bonus ? { bonus: true as const } : {}), ...over, leaves: [], half: true, yours: "", text };
+  const over = readOver(text) ?? readTrample(text);
+  if (over) return { ...limitOf(act.name), ...(act.bonus ? { bonus: true as const } : {}), half: true, ...over, leaves: [], yours: "", text };
+  const song = readSong(text);
+  if (song) return { ...limitOf(act.name), ...(act.bonus ? { bonus: true as const } : {}), ...song, damage: [], half: false, yours: "", text };
   const head = new RegExp(`^(?:The devil conjures a fiery chain to bind a creature\\. |The ape hurls a boulder at a point it can see within (\\d+) feet\\. )?(${ABILITIES.map((a) => ABILITY_NAME[a]).join("|")}) Saving Throw: DC (\\d+), (.+?)\\. (?=(?:First )?Failure: )`).exec(text);
   if (!head) return undefined;
   const ability = ABILITIES.find((a) => ABILITY_NAME[a] === head[2])!;

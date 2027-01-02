@@ -378,6 +378,8 @@ export interface WalkHow {
   over?: string;
   /** Its feet are that action's, and none of their turn's. */
   paid?: true;
+  /** It does not stop on them, and runs on. */
+  runs?: true;
 }
 
 /** After how many steps of a way somebody comes into an area: whoever walks, or whoever an area around them comes over. */
@@ -417,6 +419,9 @@ export function walkWay(world: WorldDb, storyId: number, personId: number, way: 
   if (!goesWay(world, storyId, personId, flat, how)) return false;
   return up || risesTo(world, storyId, personId, rise.to);
 }
+
+/** The same for a way that is paid for already: one a Command, a song or a compulsion has somebody take (command.ts). */
+export const walksOn = (world: WorldDb, storyId: number, personId: number, way: Way): boolean => goesWay(world, storyId, personId, way, { paid: true });
 
 function goesWay(world: WorldDb, storyId: number, personId: number, way: Way, how: WalkHow): boolean {
   const board = boardNow(world, storyId);
@@ -470,9 +475,9 @@ function goesWay(world: WorldDb, storyId: number, personId: number, way: Way, ho
     const ends = [...(cross ? cross.out.map((g) => outOfArea(g.source)) : []), ...(cross ? cross.into.map((z) => intoArea(z.given.source)) : [])];
     const says =
       path.length > 0 && how.leaps
-        ? `${me.name} leaps ${feetApart(from, end)} feet${ends.length > 0 ? `, ${ends.join(" and ")}` : ""}${meets.length > 0 ? `, and lands beside ${listed(meets)}` : ""}.`
+        ? `${me.name} leaps ${feetApart(from, end)} feet${how.over ? ", and comes down on whoever is there" : ""}${ends.length > 0 ? `, ${ends.join(" and ")}` : ""}${meets.length > 0 ? `${how.over ? "" : `, and lands beside ${listed(meets)}`}` : ""}.`
         : path.length > 0 && how.over
-        ? `${me.name} comes ${feetApart(from, end)} feet closer${ends.length > 0 ? `, ${ends.join(" and ")}` : ""}, and over whoever is in the way.`
+        ? `${me.name} ${how.runs ? `charges ${path.length * SQUARE_FEET} feet` : `comes ${feetApart(from, end)} feet closer`}${ends.length > 0 ? `, ${ends.join(" and ")}` : ""}, and over whoever is in the way.`
         : path.length > 0
         ? walkWords(me.name, path.length * 5, last ? meets : [], { dash: runs, crawls: v.walker.crawls === true, flies: v.wings !== undefined && v.walker.flies === true, drags: grips.map(nameOf), feet, ends })
         : `${me.name} makes to leave ${past.map((p) => nameOf(p.personId)).join(" and ")}.`;

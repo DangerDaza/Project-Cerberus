@@ -409,7 +409,7 @@ describe("the app's own fliers", () => {
   });
 
   it("without Flyby nobody goes up from beside somebody who would strike", async () => {
-    walter("Harpy");
+    walter("Gargoyle");
     await f.begin("open");
     f.until(f.walter);
     const was = f.lines().length;
@@ -419,7 +419,7 @@ describe("the app's own fliers", () => {
   });
 
   it("they come up after somebody who flies", async () => {
-    walter("Harpy");
+    walter("Giant Vulture");
     f.sheet("sarah", { vitals: { ...vitals(60), ac: 30 } });
     await f.begin();
     f.cast("Fly", [f.sam]);
@@ -429,7 +429,7 @@ describe("the app's own fliers", () => {
     const was = f.lines().length;
     f.play();
     expect(high(f.walter)).toBe(25);
-    expect(texts(was).join("\n")).toMatch(/rises to 25 feet above the ground\.\nAttack roll for Walter Brask against Sam Calloway, with Claw/);
+    expect(texts(was).join("\n")).toMatch(/rises to 25 feet above the ground\.\nAttack roll for Walter Brask against Sam Calloway, with Gouge/);
   });
 
   it("an enemy with nobody to get at is ready for whoever comes down to them", async () => {

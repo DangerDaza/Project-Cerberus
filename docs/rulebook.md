@@ -14437,7 +14437,7 @@ saving throw.
   enemies fight plainly they strike and do no more.
 
 Not done: a Shadow’s, which hides only “While in Dim Light or Darkness”; a
-Nalfeshnee’s Horror Nimbus and a Centaur Trooper’s Trampling Charge; and changes of shape. The spells
+Nalfeshnee’s Horror Nimbus; and changes of shape. A Centaur Trooper’s Trampling Charge is in R242. The spells
 some cast as a Bonus Action are in R228. Leaps, teleports, a Clay Golem’s Hasten, and what follows a
 blow, such as a gnoll’s Rampage, are in R229. What a spirit called by a spell does by its caster’s own
 numbers is left out too.
@@ -14522,7 +14522,7 @@ Mended on the way: on a phone the panel of what has happened (R191) slid across 
 list closed over it. It waits beyond the edge now.
 
 Not done: a Will-o’-Wisp’s Vanish, which needs Concentration on something that is no spell; a Frost
-Giant’s War Cry; a Roc’s Swoop; a Centaur Trooper’s Trampling Charge; a Nalfeshnee’s Horror Nimbus; a
+Giant’s War Cry; a Roc’s Swoop; a Nalfeshnee’s Horror Nimbus; a
 Weretiger’s Prowl; changes of shape; and a Dryad’s way through the trees. A sheet saved before this
 keeps what it had; filled in from the rule book again it has these too.
 
@@ -15099,3 +15099,57 @@ that nobody carries do not catch fire.
 
 Code: `src/server/rulebook/nearby.ts`, with the words read in `src/shared/rulebook-traits.ts`. Tests:
 `tests/unit/rulebook-traits.test.ts` and `tests/e2e/13-rulebook-traits.spec.ts`. With the stand-in only.
+
+## R242. A charge over people, a leap onto them, and a Harpy’s song
+
+Three actions of monsters a party meets early, which until now were words on the sheet and no more.
+
+**Trampling Charge** (Centaur Trooper, a Bonus Action): it “moves up to its Speed without provoking Opportunity Attacks
+and can move through the spaces of Medium or smaller creatures”. Whoever it goes over makes a Strength saving throw, and a
+failure is damage and lying on the ground.
+
+**Deadly Leap** (Bulette): it “spends 5 feet of movement to jump to a space within 15 feet that contains one or more Large
+or smaller creatures.” Whoever is quick enough takes half the damage and is thrown clear.
+
+**Luring Song** (Harpy): she “sings a magical melody, which lasts until the harpy’s Concentration ends on it.” Every
+Humanoid and Giant who hears it makes a Wisdom saving throw. Whoever gives in is hers: they can do nothing of their own, and
+their whole turn is the way to her, past anybody who strikes at them as they go. At the end of each of their turns they try
+to shake it off. What ends it for everybody is a blow that breaks her Concentration, or anything that leaves her unable to
+act.
+
+- The app’s own centaur and bulette do it by themselves, and choose the way that gets the most people. The app’s own harpy
+  weighs the song against her claws: she sings to whoever she would rather not have swinging at her, and fights on with the
+  claws while anybody is under it.
+- The player’s side has the same three for a creature of theirs, among what its turn can do.
+- “before moving into damaging terrain (such as lava or a pit) and whenever it takes damage from a source other than the
+  harpy, the target repeats the save.” So a friend who strikes somebody under the song may wake them, and she may not.
+
+Found on the way, and mended for every spell:
+
+- **“Your Concentration ends if you have the Incapacitated condition or you die.”** The app asked for a saving throw after
+  damage, and ended nothing when somebody was paralyzed, stunned or put to sleep with no damage at all. Now whatever they
+  held ends, in a line of its own that says so, and *Take it back* brings it back with what caused it.
+- **A way somebody is made to walk** (Command, Compulsion, a Suggestion, this song) went through spikes on the map for
+  nothing. Now each step asks and deals what it does on a walk of their own (R136).
+
+Where the book leaves it open:
+
+- The app’s centaur would rather not run its own friends down, but “Each creature whose space the centaur enters” is its
+  friends too, and one in the way is caught (pick 1544).
+- A charge ends at the first free place past whoever it ran over, and they lie where they stood. It goes straight where it
+  can, and round a corner only when somebody is named whom no straight line reaches (pick 1545).
+- Whoever a leap comes down on lies beside the bulette, and not under it. Thrown clear, they are 5 feet farther off
+  (pick 1546).
+- A success at the end of a turn keeps them from her song for the day as one at the start does (pick 1547).
+- On no map everybody in the fight hears it (pick 1548).
+- The saving throw before damaging terrain is made once, as the turn begins, when the way to her goes through an area that
+  deals damage. Where a way just as short goes round it, they take that one (pick 1549).
+- She holds the song when nobody is under it any more, as a caster holds a spell, until she wants to hold something else or
+  loses it. The app’s own harpy sings again only when nobody is under it (pick 1550).
+
+Not done: a friend who acts by themselves does not think of striking the harpy first, or of waking somebody.
+
+Code: `src/shared/rulebook-trample.ts` and `src/shared/rulebook-song.ts` read the words; `src/server/rulebook/engulf.ts`
+does the charge and the leap, `src/server/rulebook/mind.ts` the turns of whoever is under the song, and `settleHolds` in
+`src/server/rulebook/hold.ts` ends what nobody can hold any more. Tests: `tests/unit/rulebook-trample.test.ts`,
+`tests/unit/rulebook-song.test.ts` and `tests/e2e/13-rulebook-song.spec.ts`. With the stand-in only.

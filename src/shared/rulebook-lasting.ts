@@ -13,6 +13,7 @@ import { DAMAGE_TYPES } from "./rulebook-full.ts";
 import { armorNamed, eatenTo } from "./rulebook-armor.ts";
 import { BOND_PLUS, bondOf, bondShared, outside, owesFor, shieldBurns, takenIn, unboundOf, wardSpent, whereGone } from "./rulebook-wards.ts";
 import { RIDES } from "./rulebook-mind.ts";
+import { isSung } from "./rulebook-song.ts";
 import { breakAsks, breakRule } from "./rulebook-breakfree.ts";
 import { areaOf, hurtsDice, inArea, intoArea } from "./rulebook-area.ts";
 import { spillOf } from "./rulebook-spills.ts";
@@ -231,6 +232,8 @@ export const GIVEN_IDS = [
   "swayed",
   /** As their next turn begins they go the way `word` says, away from whoever did it or toward them (Compulsion). */
   "driven",
+  /** Each of their turns goes on walking to whoever sings (src/shared/rulebook-song.ts). */
+  "lured",
   /** They take no Bonus Action, and a d10 says what each of their turns is (Confusion). */
   "confused",
   /** Each of their turns goes on running from whoever did it (Eyebite). */
@@ -646,7 +649,7 @@ export interface LastingLine extends Blow {
   attack?: { personId?: number; targetId?: number; name?: string; how?: string; hit?: boolean; damage?: readonly { kind: string; total: number }[]; mastery?: { name: string; save?: unknown } };
   cast?: { personId: number; spell?: string; concentration?: boolean; how?: string; fizzled?: unknown; results: readonly ({ targetId: number; attack?: unknown; save?: unknown; damage?: readonly { kind: string; total: number }[] } & Blow)[] };
   spends?: { personId: number; costs?: readonly string[] };
-  use?: { personId?: number; action?: string; jump?: { leaps?: true }; results?: readonly Blow[]; saves?: readonly { targetId: number; dice?: readonly number[]; skill?: string }[] };
+  use?: { personId?: number; action?: string; sings?: string; jump?: { leaps?: true }; results?: readonly Blow[]; saves?: readonly { targetId: number; dice?: readonly number[]; skill?: string }[] };
   check?: { personId: number; dice?: readonly number[]; kind?: string; due?: { by: number; source?: string }; dealer?: number };
   /** The damage is a spell area's, dealt with no saving throw. */
   harms?: { by: number; source: string };
@@ -763,6 +766,7 @@ export const letGoIn = (l: LastingLine): number[] => [
   ...(l.stops ?? []),
   ...blowsOf(l).flatMap((b) => (b.held && !b.held.kept ? [b.held.personId] : [])),
   ...(l.cast?.concentration && l.cast.how !== "again" ? [l.cast.personId] : []),
+  ...(l.use?.sings !== undefined && l.use.personId !== undefined ? [l.use.personId] : []),
 ];
 
 /** Spells that take someone away without crossing what lies between: nobody gets an opening, and nobody keeps hold of them. */
@@ -982,6 +986,8 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
       const due = l.check?.due;
       for (const g of on) {
         if (g.tries?.when !== "hurt") continue;
+        // A song: "whenever it takes damage from a source other than the harpy, the target repeats the save".
+        if (dealer === g.by && isSung(on, g)) continue;
         const times = hurt.filter((id) => id === g.personId).length;
         if (times > 0) g.shaken = (g.shaken ?? 0) + times;
         if (due && l.check?.personId === g.personId && due.by === g.by && due.source === g.source) g.shaken = Math.max(0, (g.shaken ?? 0) - 1);
@@ -1355,6 +1361,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   ruled: (g) => `${g.who} does as whoever rules them says${g.word === "stay" ? ", and stands still" : g.word === "leave" ? ", and goes away" : ", and fights on their side"}`,
   swayed: (g) => `${g.who} follows a suggestion${g.word ? `: ${g.word[0]!.toLowerCase()}${g.word.slice(1)}` : ""}`,
   driven: (g) => `${g.who} goes ${g.word === "toward" ? "toward" : "away from"} whoever compels them as their next turn begins`,
+  lured: (g) => `${g.who} walks toward whoever sings on each of their turns, by the shortest way, until they are within 5 feet`,
   confused: (g) => `${g.who} can take no Bonus Action, and throws a d10 as each of their turns begins for what they do in it`,
   panicked: (g) => `${g.who} runs from whoever did it in each of their turns, with the Dash action`,
   calmed: (g) => `${g.who} cannot be Charmed or Frightened, and what is on them already does nothing`,

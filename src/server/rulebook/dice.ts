@@ -32,6 +32,7 @@ import { settleAreas } from "./zones.ts";
 import { settleBursts } from "./traits.ts";
 import { settleBeads } from "./bead.ts";
 import { settleFalls } from "./height.ts";
+import { settleHolds } from "./hold.ts";
 import { chained, chainedSays } from "../../shared/rulebook-spills.ts";
 
 let open: { did: Tape["did"]; request: unknown; dice: Rolled[]; tests: Tested[]; once?: true } | null = null;
@@ -157,6 +158,8 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
   // The bead of a Delayed Blast Fireball whose spell the line ended explodes (docs/rulebook.md R154), once nothing of
   // the line can keep the spell after all.
   if (!could && !turned && !answersNow(world, line.storyId)) {
+    // Whoever it left unable to act holds no spell any longer (R242), and so what follows a spell's end comes after it.
+    settleHolds(world, line.storyId);
     // What a ward answers a blow with (R168, R169).
     settleWards(world, line.storyId);
     settleBeads(world, line.storyId);

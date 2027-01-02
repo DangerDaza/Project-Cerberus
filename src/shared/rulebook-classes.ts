@@ -1053,6 +1053,8 @@ export interface UseRoll {
   spent: { id: string; by: number }[];
   /** It takes them somewhere else, this many feet away at the most: in a blink, or in one jump (rulebook-rushes.ts). */
   jump?: { feet: number; leaps?: true };
+  /** What they concentrate on from then on that is no spell: a Harpy's song, by its name (rulebook-song.ts). */
+  sings?: string;
   /** Spell slots it spent (above 0) or gave back (below 0), by level. */
   slots?: { level: number; by: number; pact?: true }[];
   /** What it switched on or off: a key of STATES. */

@@ -21,10 +21,16 @@ export interface Over {
   /**
    * "speed": as far as its Speed once more, with nobody getting an opening at it, and everybody on the way is caught.
    * "own": on what its turn has left of its own movement, and it catches whoever is in the space where it stops.
+   * "through": as far as "speed", and it stops where nobody is, with everybody it ran over behind it (rulebook-trample.ts).
+   * "leap": one jump of so many `feet`, which `costs` so many of its own, onto whoever is where it comes down.
    */
-  moves: "speed" | "own";
+  moves: "speed" | "own" | "through" | "leap";
   /** How many Medium or smaller creatures it can have at a time. One Large creature is as many as that. */
   most: number;
+  /** Over nobody larger than this, where the words say so. */
+  size?: CreatureSize;
+  feet?: number;
+  costs?: number;
 }
 
 /** What being inside is, where it is no grip. */

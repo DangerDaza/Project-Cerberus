@@ -70,6 +70,7 @@ export function givenShort(g: Given): string {
     ruled: g.word === "stay" ? "ruled, stands still" : g.word === "leave" ? "ruled, goes away" : "ruled, fights for the other side",
     swayed: g.word ? `told to ${g.word[0]!.toLowerCase()}${g.word.slice(1)}` : "swayed",
     driven: g.word === "toward" ? "drawn near next turn" : "driven off next turn",
+    lured: "walks to the song",
     confused: "confused",
     panicked: "runs each turn",
     calmed: "calm",

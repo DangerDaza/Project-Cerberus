@@ -11,12 +11,13 @@ import { rollLean } from "./lean.ts";
 import { classStateOf, levelIn, stateIn } from "../../shared/rulebook-classes.ts";
 import type { Standing } from "../../shared/rulebook-full.ts";
 import { META_WORDS } from "../../shared/rulebook-metamagic.ts";
-import { planCheck, type RollLean } from "../../shared/rulebook-play.ts";
+import { incapacitated, planCheck, type RollLean } from "../../shared/rulebook-play.ts";
 import { isMark } from "../../shared/rulebook-held.ts";
 import { shownIn } from "../../shared/rulebook-lasting.ts";
 import { heldFor, roundsHeld, timeIsUp } from "../../shared/rulebook-minute.ts";
 import { readiedOf } from "../../shared/rulebook-ready.ts";
 import { SMITE } from "../../shared/rulebook-strikes.ts";
+import { tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
 import { castingOf, concentrationDc, heldSpells, type CastingState, type Held, type HeldSpell, type SpellEvent } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
@@ -27,6 +28,7 @@ import { d4sNow, linesNow } from "./stance.ts";
 import { spellNamed } from "./library.ts";
 import { ownPoint } from "../../shared/rulebook-subplay.ts";
 import { sheetIn } from "./shape.ts";
+import { standingNow } from "./full.ts";
 
 /**
  * Everything that changed anyone's spellcasting in a story, in the order it happened. A new scene ends all
@@ -92,6 +94,8 @@ export function spellEvents(world: WorldDb, storyId: number): SpellEvent[] {
     if (d.use) {
       for (const x of d.use.slots ?? []) events.push({ type: "slots", personId: d.use.personId, level: x.level, by: x.by, pact: x.pact === true });
       for (const r of d.use.results ?? []) if (r.held && !r.held.kept) events.push({ type: "lost", personId: r.held.personId });
+      // A Harpy's song is no spell, and is concentrated on like one (docs/rulebook.md R242).
+      if (d.use.sings) events.push({ type: "cast", personId: d.use.personId, spell: d.use.sings, how: "will", slot: 0, concentration: true, on: [...new Set((d.gives ?? []).filter((g) => g.what === "lured").map((g) => g.personId))] });
     }
     // Whose held spell the line ended or replaced has nobody under it any more; then come those it put under one.
     for (const e of events.slice(from)) if (e.type === "lost" || (e.type === "rest" && e.kind === "long" && !e.awake) || (e.type === "cast" && e.concentration && e.how !== "again")) unseen.delete(e.personId);
@@ -104,6 +108,24 @@ export function spellEvents(world: WorldDb, storyId: number): SpellEvent[] {
 export function heldNow(world: WorldDb, storyId: number, events = spellEvents(world, storyId)): HeldSpell[] {
   return heldSpells(events, isMark);
 }
+
+/**
+ * Whoever can act no longer holds no spell any longer (docs/rulebook.md R242). rules-glossary/rules-definitions/
+ * concentration: "Your Concentration ends if you have the Incapacitated condition or you die." A blow that takes them
+ * down says so itself (`holdCheck`); this is for whatever else does it: a stunning strike, a spell that holds them, a
+ * word that kills, a card given by hand.
+ */
+export function settleHolds(world: WorldDb, storyId: number): void {
+  const scene = world.currentScene(storyId);
+  if (!scene) return;
+  for (const h of heldSpells(spellEvents(world, storyId))) {
+    const up = standingNow(world, storyId, h.by).state === "up";
+    if (up && !incapacitated(countedConditions(world, storyId, h.by).map((c) => c.name))) continue;
+    const tell: FightTell = { who: "", you: "", says: holdsNoMore(world.getPerson(h.by)?.name ?? "", h.spell) };
+    world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: tellLine(tell), data: { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, tell, began: true, stops: [h.by] } satisfies DiceRoll });
+  }
+}
+const holdsNoMore = (who: string, spell: string): string => `${who} can keep their mind on nothing now, and ${spell} ends.`;
 
 /**
  * Whose held spell has run its time as a fight hands over the turn with this event, the newest of all and not yet in

@@ -97,6 +97,7 @@ import { settleBursts, wakes } from "./traits.ts";
 import { nearbyEnds } from "./nearby.ts";
 import { settleBeads } from "./bead.ts";
 import { liesProne, settleFalls } from "./height.ts";
+import { settleHolds } from "./hold.ts";
 import { ownGrounds } from "./grounds.ts";
 
 /** Everything a fight has done in a story as it stands, oldest first. A new scene ends a fight. */
@@ -274,6 +275,7 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   settleSplits(world, storyId);
   settleBursts(world, storyId);
   settleSwallows(world, storyId);
+  settleHolds(world, storyId);
   // And the bead of a Delayed Blast Fireball whose spell a blow ended while a roll of that could still be mended (R154).
   settleWards(world, storyId);
   settleBeads(world, storyId);

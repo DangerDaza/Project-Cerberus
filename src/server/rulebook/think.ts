@@ -694,6 +694,8 @@ function deedsOf(m: Mind): Deed[] {
   };
   for (const act of theirActs) {
     if (spentWhy(act, actSpent)) continue;
+    // Whoever follows a song does so until it ends, and to sing again would end it.
+    if (act.sings && lasting.some((g) => g.what === "lured" && g.by === id)) continue;
     const cost = actCost(left, true, sheet, act.name);
     if ("problem" in cost) continue;
     const within = cost.costs.includes("attack");
@@ -739,7 +741,7 @@ function deedsOf(m: Mind): Deed[] {
         const own = struck.reduce((sum, x) => sum + worthAt(x), 0) - plan.ids.filter(isMine).reduce((sum, x) => sum + 2 * worthAt(x), 0) - (plan.walk?.feet ?? 0) * 0.02;
         const at = struck[0] === undefined ? undefined : state.fighters.find((f) => f.personId === struck[0]);
         if (!at || own <= 0) continue;
-        add({ key: `act/${act.name}/${plan.ids.join("/")}`, worth: own + nearer(at.personId), takes: "action", says: struck.length > 1 ? `${me.name} sees a chance to catch more than one of them.` : goesFor(at), run: () => {
+        add({ key: `act/${act.name}/${plan.ids.join("/")}`, worth: own + nearer(at.personId), ...(act.bonus ? { first: true as const } : {}), takes: act.bonus ? "bonus" : "action", says: struck.length > 1 ? `${me.name} sees a chance to catch more than one of them.` : goesFor(at), run: () => {
           if (plan.walk && !walkWay(world, storyId, id, plan.walk)) throw new UserError("Not from where they can get to.");
           useFeature(world, storyId, { personId: id, action: `${ACT_ID}${act.name}`, targets: plan.ids }, { writing: false });
         } });

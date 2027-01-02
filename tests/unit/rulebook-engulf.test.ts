@@ -43,7 +43,7 @@ describe("what the book says", () => {
       ability: "str", dc: 15, limit: { is: "recharge", from: 4 }, who: { is: "over", moves: "own", most: 2 }, damage: [{ count: 4, sides: 8, plus: 4, kind: "Bludgeoning" }], half: true,
       grip: { escape: 14, what: ["restrained"], saps: { count: 2, sides: 8, plus: 0, kind: "Bludgeoning" }, size: "large", sweeps: { breaks: 14, drowns: true } },
     });
-    expect(book.ofKind("creature").filter((c) => actsOf(beast(c.name)).some((a) => a.who.is === "over")).map((c) => c.name).sort()).toEqual([CUBE, WATER]);
+    expect(book.ofKind("creature").filter((c) => actsOf(beast(c.name)).some((a) => a.who.is === "over" && (a.engulfs || a.grip))).map((c) => c.name).sort()).toEqual([CUBE, WATER]);
     expect(readOver("Strength Saving Throw: DC 15, each creature in the elemental's space. Failure: The target is wet.")).toBeUndefined();
   });
 

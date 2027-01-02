@@ -16,6 +16,7 @@ import { listed } from "../../shared/rulebook-aura.ts";
 import { saveTotal, useSaveLine, type ActionView, type UseRoll, type UseSave } from "../../shared/rulebook-classes.ts";
 import { rustable } from "../../shared/rulebook-eaten.ts";
 import { asideSays, bulk, engulfGives, engulfSays, sweepSays } from "../../shared/rulebook-engulf.ts";
+import { clearSays } from "../../shared/rulebook-trample.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
 import { applyEvent, eventLine, type BookEvent, type Standing } from "../../shared/rulebook-full.ts";
 import { holding, sizesOver } from "../../shared/rulebook-grapple.ts";
@@ -24,6 +25,7 @@ import { feebleDamageWhy, feebleDie, givenWords, lastingFeeble, type Given, type
 import { givenFrom, type Leaves } from "../../shared/rulebook-leaves.ts";
 import { ABILITY_NAME, abilityModifier, bookCondition, incapacitated, planCheck, type Sheet } from "../../shared/rulebook-play.ts";
 import type { Reach } from "../../shared/rulebook-reach.ts";
+import { followsAlready, notSung, withstood } from "../../shared/rulebook-song.ts";
 import { leavesSays, stateSays } from "../../shared/rulebook-rider.ts";
 import { honedOn } from "../../shared/rulebook-spell-weapons.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
@@ -152,6 +154,9 @@ export function actSpares(world: WorldDb, storyId: number, person: Person, act: 
   if (who.is === "held") return holding(on, person.id).some((g) => g.personId === target.id) ? "" : `${act.name} is for whoever ${person.name} has hold of, and ${target.name} is not.`;
   if (who.is === "area") {
     if (who.foes && sideOf(world, storyId, target.id) !== undefined && sideOf(world, storyId, target.id) === sideOf(world, storyId, person.id)) return `${act.name} is for enemies, and ${target.name} is none.`;
+    const kind = who.kinds ? kindOf(sheetIn(world, storyId, target.id)) : undefined;
+    if (kind && !who.kinds!.includes(kind)) return notSung(act.name, target.name, who.kinds!);
+    if (act.sings && on.some((g) => g.what === "lured" && g.personId === target.id && g.by !== person.id)) return followsAlready(target.name);
     if (who.not?.includes(kindOf(sheetIn(world, storyId, target.id)) ?? "")) return `${act.name} does nothing to ${target.name}: ${who.not.join(" or ")}.`;
     if (who.sees && theirs("blinded")) return `${target.name} cannot see ${person.name}, and ${act.name} does nothing to them.`;
     if (who.fresh && on.some((g) => g.what === act.leaves[0]?.what && g.personId === target.id && g.source === act.name)) return `${target.name} is under ${act.name} already.`;
@@ -172,6 +177,12 @@ export function actSpares(world: WorldDb, storyId: number, person: Person, act: 
   if (act.grip && on.some((g) => g.what === "grappled" && g.personId === target.id && g.by === person.id && g.source === act.name)) return `${person.name} holds ${target.name} already.`;
   if (act.grip?.one && on.some((g) => g.what === "grappled" && g.by === person.id && g.source === act.name)) return `${person.name} holds somebody with ${act.name} already, and can hold one at a time.`;
   return "";
+}
+
+/** Everybody else in the fight, or in the scene while none is on, who is not dead. */
+function hearersNow(world: WorldDb, storyId: number, singer: number): number[] {
+  const all = fightNow(world, storyId)?.fighters.map((f) => f.personId) ?? sceneIds(world, storyId);
+  return all.filter((id) => id !== singer && standingNow(world, storyId, id).state !== "dead");
 }
 
 /** What is no "living creature": neither kind has a life to take. */
@@ -205,7 +216,7 @@ export function actViews(world: WorldDb, storyId: number, person: Person): Actio
       (cost && "problem" in cost ? cost.problem : "") ||
       (near.length > 0 ? "" : fits.length > 0 && reach ? `Nobody is within ${reach.feet} feet of them${reach.sees ? " where they can see them" : ""}.` : swaths && fits.length > 0 ? "There is nobody they can get over from where they stand." : "There is nobody here it does anything to.");
     // Whoever stands in an Emanation, and whoever it has hold of, is in it whether they are named or not.
-    const all = act.who.is === "held" || (act.who.is === "area" && act.who.area.shape === "emanation" && mapped);
+    const all = act.who.is === "held" || act.sings === true || (act.who.is === "area" && act.who.area.shape === "emanation" && mapped);
     const things = act.rusts ? [...new Set(near.flatMap((id) => metalNow(world, storyId, id, on)))] : [];
     return {
       id: `${ACT_ID}${act.name}`,
@@ -249,7 +260,8 @@ export function actReaches(world: WorldDb, storyId: number, person: Person, act:
   const around = act.who.area.shape === "emanation";
   if (named.length === 0 && !around) return { problem: `Say whom ${act.name} is to catch.` };
   for (const id of named) if (spares(id)) return { problem: spares(id) };
-  const caught = reaches.caught(act.who.area, act.who.most, named, from);
+  // Without a map everybody in the fight hears a song: it carries for 300 feet.
+  const caught = reaches.caught(act.who.area, act.who.most, named, from) ?? (act.sings ? { ids: hearersNow(world, storyId, person.id) } : null);
   if (caught && "problem" in caught) return caught;
   const ids = (caught?.ids ?? [...named]).filter((id) => named.includes(id) || spares(id) === "");
   const missed = named.find((id) => !ids.includes(id));
@@ -350,11 +362,12 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
   const results: NonNullable<UseRoll["results"]> = [];
   const gives: Given[] = [];
   const away: Apart[] = [];
-  /** How much more it can take in, and who stands aside from it then. */
-  const board = over ? boardNow(world, storyId) : null;
+  /** How much more it can take in, and who stands aside from it then. Whoever a charge ran over is behind it, and lies where they stood. */
+  const board = over && isOver(act) && act.who.moves !== "through" ? boardNow(world, storyId) : null;
   let room = isOver(act) ? roomFor(world, storyId, person.id, act, on) : 0;
   const has = isOver(act) ? hasBy(on, person.id, act) : [];
   const aside: Stand[] = [];
+  const lands = isOver(act) && act.who.moves === "leap";
 
   // One roll for everybody it reaches: "a damage roll for a saving throw that forces more than one target".
   const rolled = rollOf(act.damage);
@@ -447,9 +460,10 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
       }
     }
     if (!failed) {
-      if (act!.immune && fighting) gives.push({ what: "unmoved", personId: target.id, who: target.name, by: person!.id, source, until: "fight", minutes: 60 * 24, ...(scene!.storyTime ? { since: scene!.storyTime } : {}) });
+      if (act!.immune && fighting) gives.push(withstood({ personId: target.id, who: target.name, by: person!.id, source }, scene!.storyTime));
       if (taken.all === 0) said.push(`${target.name} withstands it.`);
-      if (after.state !== "dead") steps(target, beside);
+      if (lands) thrown(target);
+      else if (after.state !== "dead") steps(target, beside);
       return;
     }
     // Whoever goes down in the middle of it is in it all the same.
@@ -469,11 +483,18 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
   }
 
   /** Nobody stays in the space of something that went over them and does not have them: on the map they stand beside it. */
-  function steps(target: Person, to = board && !has.includes(target.id) ? asideFor(board, person!.id, target.id, aside, false) : undefined): void {
+  function steps(target: Person, to = board && !has.includes(target.id) ? asideFor(board, person!.id, target.id, aside, false) : undefined, says = asideSays(target.name)): void {
     const was = to && board!.stands.find((s) => s.personId === target.id);
     if (!to || (was && sameSquare(was, to))) return;
     aside.push(to);
-    if (stands(target.id).state === "up") said.push(asideSays(target.name));
+    if (stands(target.id).state === "up" && says !== "") said.push(says);
+  }
+
+  /** "the target is pushed 5 feet straight away from the bulette", and out from under it. */
+  function thrown(target: Person): void {
+    if (stands(target.id).state === "dead") return;
+    steps(target, undefined, "");
+    if (stands(target.id).state === "up") said.push(clearSays(person!.name, target.name));
   }
 
   function hurts(target: Person, save: UseSave, conditions: readonly string[], before: Standing): { all: number; by: Map<string, number> } {
@@ -544,7 +565,7 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
       const keeps = fighting ? leaves : leaves.filter((l) => l.minutes !== undefined);
       if (keeps.length < leaves.length) notes.push("No fight is on, so no turns count how long it lasts: give the card by hand if it should.");
       const to = { personId: target.id, who: target.name, speed: vitalsNow(world, storyId, target.id).speed, dex: abilityModifier(sheetIn(world, storyId, target.id).scores.dex) };
-      gives.push(...givenFrom(keeps, to, person!.id, source, { ability: act!.ability, dc: act!.dc }).map((g) => (g.minutes !== undefined && scene!.storyTime ? { ...g, since: scene!.storyTime } : g)));
+      gives.push(...givenFrom(keeps, to, person!.id, source, { ability: act!.ability, dc: act!.dc }).map((g) => (g.minutes !== undefined && scene!.storyTime ? { ...g, since: scene!.storyTime } : g)).map((g) => (act!.sings ? { ...g, spell: source } : g)));
       says.push(...leftSays(leaves, target.name, person!.name));
     };
     if (instead.length > 0) lays(instead);
@@ -609,6 +630,8 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
       away.push({ personId: target.id, feet: act!.push });
       says.push(`${target.name} is driven up to ${act!.push} feet back.`);
     }
+    // On the map whoever a leap came down on lies beside it, as nobody shares a square there (docs/rulebook.md R235).
+    if (lands) steps(target, undefined, "");
     if (act!.prone && fits(act!.prone.size) && ![...names(target.id)].some((n) => bookCondition(n)?.key === "prone")) {
       const not = off("prone");
       if (!not && fighting) gives.push({ ...base, what: "prone" });
@@ -622,7 +645,7 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
   for (const g of gives) if (g.what !== "eaten") notes.push(givenWords(g));
   const harmed = [...new Set(results.flatMap((res) => (res.book.type === "damage" && res.book.taken > 0 && res.book.personId !== person.id ? [res.book.personId] : [])))];
   if (harmed.length > 0) said.push(...showsSays(world, storyId, person), ...harmed.flatMap((id) => breaksSays(world, storyId, person.id, { id, name: world.getPerson(id)?.name ?? "" })));
-  const use: UseRoll = { personId: person.id, who: person.name, action: `${ACT_ID}${act.name}`, name: act.name, spent: [], ...(saves.length > 0 ? { saves } : {}), ...(results.length > 0 ? { results } : {}), notes };
+  const use: UseRoll = { personId: person.id, who: person.name, action: `${ACT_ID}${act.name}`, name: act.name, spent: [], ...(act.sings && fighting ? { sings: source } : {}), ...(saves.length > 0 ? { saves } : {}), ...(results.length > 0 ? { results } : {}), notes };
   const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...(opts.answers?.itself ? { began: true as const } : {}), ...paid, ...(gives.length > 0 ? { gives } : {}), ...(away.length > 0 ? { away } : {}), ...(aside.length > 0 ? { board: { stands: aside } } : {}) };
   writeRoll(world, { storyId, sceneId: scene.id, text: `${opts.answers?.itself ? act.name : opts.answers ? "Reaction" : "Special action"}. ${said.filter((x) => x !== "").join(" ")}`, data: roll });
   oneWithWalk(world, storyId, over?.first);
@@ -631,6 +654,7 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
 
 const SAID: Partial<Record<string, (who: string) => string>> = {
   speed: (who) => `${who} is slowed.`,
+  lured: (who) => `${who} will walk to where the song comes from.`,
   enfeebled: (who) => `The strength goes out of ${who}.`,
   either: (who) => `${who} can manage only half of what they would in a turn.`,
   "no-reaction": (who) => `${who} is too slow to answer what others do.`,

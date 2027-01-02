@@ -15,6 +15,7 @@ import { mindAgain } from "./mind.ts";
 import { babbleAgain } from "./nearby.ts";
 import { ledBy, type FightState } from "../../shared/rulebook-fight.ts";
 import { GIVEN_CONDITIONS, savesDue, type SaveDue } from "../../shared/rulebook-lasting.ts";
+import { isSung, luredBy, withstood } from "../../shared/rulebook-song.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
@@ -64,6 +65,9 @@ function rollDue(world: WorldDb, storyId: number, personId: number, d: SaveDue, 
   const won = count.saved >= 2;
   const lost = count.failed >= 2;
   const against = d.what.filter((w) => (GIVEN_CONDITIONS as readonly string[]).includes(w));
+  // A success against a song keeps them from it for a day, whenever it is made (docs/rulebook.md R242).
+  const on = lastingNow(world, storyId);
+  const sung = isSung(on, { personId, by: d.by, source: d.source }) ? luredBy(on, personId) : undefined;
   return rollCheckNow(
     world,
     storyId,
@@ -75,7 +79,7 @@ function rollDue(world: WorldDb, storyId: number, personId: number, d: SaveDue, 
       // in its place (Sleep: "If the target fails the second save, the target has the Unconscious condition"),
       // what waited on the saving throw goes and that comes.
       lifts: (success) => (d.thrice && !(success ? won : lost) ? [] : success ? [{ personId, by: d.by, source: d.source }] : d.then.length > 0 ? d.what.map((what) => ({ personId, by: d.by, source: d.source, what })) : []),
-      gives: (success) => (success || (d.thrice && !lost) ? [] : d.then),
+      gives: (success) => (success && sung ? [withstood(sung, world.currentScene(storyId)?.storyTime)] : success || (d.thrice && !lost) ? [] : d.then),
       // Flesh to Stone: "keep track of both until the target collects three of a kind."
       ...(d.thrice ? { comes: (success: boolean) => [thriceSays(success ? count.saved + 1 : count.failed + 1, success)] } : {}),
       // Phantasmal Killer: "On a failed save, it takes the Psychic damage again. On a successful save, the spell ends."

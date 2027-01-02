@@ -2,6 +2,8 @@
 // docs/rulebook.md R235). It walks there first, with a line for every stretch of it like any walk, and then its action
 // is done to whoever it came over (acts.ts), in a line of its own that stays the last: so a saving throw of it can be
 // mended, and is made again from where the monster stands by then. "Take it back" takes off both.
+// A charge that tramples whoever is in the way, and a leap onto them (src/shared/rulebook-trample.ts, docs/rulebook.md
+// R242), are done the same way, and have nobody in the end.
 
 import { ACT_ID, type Act } from "../../shared/rulebook-acts.ts";
 import { listed } from "../../shared/rulebook-aura.ts";
@@ -12,6 +14,8 @@ import { hasFeature } from "../../shared/rulebook-features.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
 import { freeNear, overlap, type Square, type Stand } from "../../shared/rulebook-map.ts";
 import type { CreatureSize } from "../../shared/rulebook-play.ts";
+import { sizesOver } from "../../shared/rulebook-grapple.ts";
+import { landsOn, runsOver, windsOver } from "../../shared/rulebook-trample.ts";
 import { slowedBy } from "../../shared/rulebook-tell.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -44,6 +48,7 @@ export const roomFor = (world: WorldDb, storyId: number, personId: number, act: 
 
 /** Why it does not go over somebody, whoever asks. Empty when it can. */
 export function overSpares(world: WorldDb, storyId: number, person: Person, act: OverAct, target: Person, on: readonly Given[]): string {
+  if (act.who.size) return sizesOver(sizedSheet(world, storyId, target.id), { size: act.who.size }) > 0 ? `${target.name} is too large for ${act.name}.` : "";
   // Whoever is in the space of it already is in it still: "each creature in the elemental's space".
   if (!act.engulfs) return "";
   if (hasBy(on, person.id, act).includes(target.id)) return `${person.name} has ${target.name} inside already.`;
@@ -61,13 +66,18 @@ export function chokesIn(world: WorldDb, storyId: number, personId: number, by: 
 
 // ---- the way there ---------------------------------------------------------------------------------
 
-/** Every way it could go over somebody now, or null when the fight is on no map. `from`: a square it would have walked to first. */
-export function swathsNow(world: WorldDb, storyId: number, person: Person, act: OverAct, from?: Square): Swath[] | null {
+/**
+ * Every way it could go over somebody now, or null when the fight is on no map. `from`: a square it would have walked to
+ * first, for so many `walked` feet. `at`: a charge is looked for through these places alone.
+ */
+export function swathsNow(world: WorldDb, storyId: number, person: Person, act: OverAct, from?: Square, { walked = 0, at }: { walked?: number; at?: readonly Square[] } = {}): Swath[] | null {
   const board = boardNow(world, storyId);
   const v = walkOf(world, storyId, person.id, board);
   if (!board || !v) return null;
   const on = lastingNow(world, storyId);
+  if (act.who.moves === "leap") return landsOn(board.ground, v, v.cannot ? -1 : v.feet - walked, act.who, from);
   const speed = Math.max(0, vitalsNow(world, storyId, person.id).speed - slowedBy(stanceNow(world, storyId), person.id));
+  if (act.who.moves === "through") return runsOver(board.ground, v, v.cannot ? 0 : speed, act.who, { ...(from ? { from } : {}), ...(at ? { at } : {}) });
   return swathsOf(board.ground, v, v.cannot ? 0 : act.who.moves === "own" ? v.feet : speed, act.who, roomFor(world, storyId, person.id, act, on), { ...(from ? { from } : {}), has: act.who.moves === "own" ? hasBy(on, person.id, act) : [] });
 }
 
@@ -93,8 +103,16 @@ export function overReaches(world: WorldDb, storyId: number, person: Person, act
     const full = named.reduce((n, id) => n + (bulk(sizeOf(world, storyId, id), act.who.most) ?? 0), 0);
     return act.engulfs && full > roomFor(world, storyId, person.id, act, on) ? { problem: `${person.name} has no room for that many.` } : { ids: [...named] };
   }
-  const best = swathFor(world, storyId, person, act, named, swaths);
-  return best ? { ids: best.caught, way: best.way } : { problem: `${person.name} cannot get over ${listed(named.map((id) => nameOf(world, id)))} from where they stand.` };
+  const best = swathFor(world, storyId, person, act, named, swaths) ?? (act.who.moves === "through" ? roundTo(world, storyId, person, act, named, from) : undefined);
+  return best ? { ids: best.caught, way: best.way } : { problem: `${person.name} cannot ${act.who.moves === "leap" ? "leap onto" : "get over"} ${listed(named.map((id) => nameOf(world, id)))} from where they stand.` };
+}
+
+/** A charge over these that is no straight one: "moves up to its Speed" asks for no line. */
+export function roundTo(world: WorldDb, storyId: number, person: Person, act: OverAct, named: readonly number[], from?: Square): Swath | undefined {
+  const board = boardNow(world, storyId);
+  const v = walkOf(world, storyId, person.id, board);
+  if (!board || !v || v.cannot) return undefined;
+  return windsOver(board.ground, v, Math.max(0, vitalsNow(world, storyId, person.id).speed - slowedBy(stanceNow(world, storyId), person.id)), act.who, named, from);
 }
 
 /**
@@ -115,11 +133,13 @@ export function oversFrom(world: WorldDb, storyId: number, person: Person, act: 
   takes(now);
   const board = boardNow(world, storyId);
   const v = walkOf(world, storyId, person.id, board);
-  if (act.who.moves === "speed" && board && v && !v.cannot) {
+  if (act.who.moves !== "own" && board && v && !v.cannot) {
     const ways = waysOf(board.ground, v, v.feet);
+    // A charge from somewhere else is straight at one of them: there are too many lines to try every one from everywhere.
+    const at = act.who.moves === "through" ? v.others.filter((o) => !o.ally && !o.off) : undefined;
     for (const s of ways.clean.values()) {
       const way = s.taken || s.from === null ? null : wayTo(ways, v, s);
-      if (way) takes(swathsNow(world, storyId, person, act, s) ?? [], way);
+      if (way) takes(swathsNow(world, storyId, person, act, s, { walked: s.feet, ...(at ? { at } : {}) }) ?? [], way);
     }
   }
   return [...best.values()].map(({ ids, walk }) => ({ ids, ...(walk ? { walk } : {}) }));
@@ -156,18 +176,19 @@ export function goesOver(world: WorldDb, storyId: number, person: Person, act: O
     const at = overReaches(world, storyId, person, act, named);
     if ("problem" in at) throw new UserError(at.problem, 409);
     if (!at.way) return { ids: at.ids };
-    walkWay(world, storyId, person.id, at.way, { over: act.name, ...(act.who.moves === "speed" ? { paid: true as const } : {}) });
+    walkWay(world, storyId, person.id, at.way, { over: act.name, ...(act.who.moves === "leap" ? { leaps: true as const } : act.who.moves !== "own" ? { paid: true as const } : {}), ...(act.who.moves === "through" ? { runs: true as const } : {}) });
     went = wentOver(world, storyId, person.id, act);
   }
   const board = boardNow(world, storyId);
   const me = board?.stands.find((s) => s.personId === person.id);
+  const lands = act.who.moves === "own" || act.who.moves === "leap";
   const ids = act.who.moves === "own" ? hasBy(lastingNow(world, storyId), person.id, act) : [];
   // Where it stands for the one, and every square it came to for the other.
-  for (const at of me && board ? (act.who.moves === "own" ? [me] : (went?.path ?? [])) : [])
+  for (const at of me && board ? (lands ? [me] : (went?.path ?? [])) : [])
     for (const s of board!.stands) if (s.personId !== person.id && !ids.includes(s.personId) && overlap({ ...me!, ...at }, s) && !["dead", "gone"].includes(standingNow(world, storyId, s.personId).state)) ids.push(s.personId);
   const up = standingNow(world, storyId, person.id).state === "up";
   const last = world.listMessages(storyId).at(-1);
-  return { ids, ...(went ? { first: went.first } : {}), ...((!up || (ids.length === 0 && act.who.moves === "own")) && last?.data ? { stopped: JSON.parse(last.data) as DiceRoll } : {}) };
+  return { ids, ...(went ? { first: went.first } : {}), ...((!up || (ids.length === 0 && act.who.moves !== "speed")) && last?.data ? { stopped: JSON.parse(last.data) as DiceRoll } : {}) };
 }
 
 /** The walk and the action are one thing that was done: "Take it back" takes off both. */
