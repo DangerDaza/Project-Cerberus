@@ -149,7 +149,7 @@ import { readyHeld, type Readied } from "../../shared/rulebook-ready.ts";
 import { boardNow } from "./board.ts";
 import { DOOR, DOOR_KEEPS, areaFeet, bodiesOf, castWhy, insideOf, spellFeet, standOf, type Board } from "../../shared/rulebook-board.ts";
 import { SQUARE_FEET, coverFrom, feetApart, type AreaAt, type Stand } from "../../shared/rulebook-map.ts";
-import { areaAt, areaWords, bestArea, inCore, isCaught, isIn, laidWhy, spellArea, squaresIn } from "../../shared/rulebook-zone.ts";
+import { CARRIED, areaAt, areaCast, areaWords, bestArea, castOnThing, inCore, isCaught, isIn, laidWhy, spellArea, squaresIn } from "../../shared/rulebook-zone.ts";
 import { familiarComes, familiarForms, familiarTime, formAsked, isFamiliarSpell } from "../../shared/rulebook-familiar.ts";
 import { familiarArrives, makeFamiliar } from "./familiar.ts";
 import { hitsOf } from "./hits.ts";
@@ -234,6 +234,8 @@ function heldView(entry: SpellEntry): Pick<SpellView, "keeps" | "most" | "more" 
 
 /** A spell whose leavings hang on a choice made with the casting asks it as Guidance asks its skill: Command's word (src/shared/rulebook-command.ts). */
 function wordView(entry: SpellEntry): Pick<SpellView, "choice"> {
+  // And Darkness can be on a thing that is carried off, in place of somewhere on the ground (docs/rulebook.md R249).
+  if (castOnThing(entry.name)) return { choice: { what: "place", options: [CARRIED], none: "In one place" } };
   const its = ownDoes(entry.name);
   const asks = spellLeaves(entry.name)?.choice ?? its?.choice ?? (its?.calls ? { what: its.calls.what, options: its.calls.forms.map((f) => f.name) } : undefined);
   return asks ? { choice: { what: asks.what, options: [...asks.options] } } : {};
@@ -1197,7 +1199,10 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   // On a map the squares of its area say who is in it (docs/rulebook.md R132).
   const reach = reachFor(sheet, entry);
   const distantFar = bent("distant-spell") ? (distantRange(reach) ?? reach) : (goes?.range ?? reach);
-  const laid = bead ? beadLaid(world, storyId, bead) : r.plain !== true && (how !== "again" || steering || goesAgain || spellArea(entry.name)?.shape === "line") ? putArea(world, storyId, caster, entry, { spot: spot.id, asked: r.area, named: [...new Set(namedIds)], range: distantFar, heals: !!effect?.heal, steers: steering, slot }) : null;
+  // Darkness on a thing they pick up is around them from then on, wherever they go (docs/rulebook.md R249).
+  const carried = how !== "again" && r.plain !== true && castOnThing(entry.name) && r.choice === CARRIED;
+  if (carried && spot.id !== caster.id) throw new UserError(`${caster.name} picks up what ${entry.name} is on, so it is cast from their own space.`, 409);
+  const laid = bead ? beadLaid(world, storyId, bead) : r.plain !== true && (how !== "again" || steering || goesAgain || spellArea(entry.name)?.shape === "line") ? putArea(world, storyId, caster, entry, { spot: spot.id, asked: r.area, named: [...new Set(namedIds)], range: distantFar, heals: !!effect?.heal, steers: steering, slot, ...(carried ? { carried: true as const } : {}) }) : null;
   if (bead) targetIds = laid ? laid.for : namedIds.length > 0 ? [...new Set(namedIds)] : beadNear(world, storyId, bead);
   else if (laid) {
     const stood = stoodIn.map((g) => g.personId);
@@ -1416,7 +1421,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     throw new UserError(`${entry.name} is for ${most === 1 ? "one creature" : `at most ${most} creatures`}${kept.more && entry.level > 0 ? ` with a level ${slot} spell slot${twinnedWords}` : ""}.`);
   }
   if (kept?.named && targets.length === 0) throw new UserError(`Say who ${entry.name} is cast on.`);
-  let choice = "";
+  let choice = carried ? CARRIED : "";
   if (rule && how !== "again") {
     const mostNow = heldMost(rule, entry.level, slotFor);
     if (rule.other && (targets.length === 0 || targets.some((t) => t.id === caster.id))) throw new UserError(`Say which creature ${entry.name} is cast on: another than ${caster.name}.`);
@@ -2441,7 +2446,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     // An area is cast around whoever is named, and around nobody when nobody is: its caster stands outside it.
     // Whoever the casting's own damage killed is left nothing.
     else if (kept.on === "target") {
-      for (const t of kept.area || targets.length > 0 ? targets : [caster]) if (!results.some((res) => res.targetId === t.id && gone(res))) hold(t);
+      for (const t of carried && !targets.some((x) => x.id === caster.id) ? [caster, ...targets] : kept.area || targets.length > 0 ? targets : [caster]) if (!results.some((res) => res.targetId === t.id && gone(res))) hold(t);
     } else for (const res of results) if (!gone(res) && (kept.on === "fail" ? res.save && !res.save.success : res.attack?.hit)) hold({ id: res.targetId, name: res.target });
     // An area around its caster (Spirit Guardians): what it asks stays with them, for whoever comes into it later.
     const around = stays ? leaves.find((l) => l.what === "within" && l.around) : undefined;
@@ -2454,7 +2459,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     if (wards) for (const g of lastingNow(world, storyId)) if (g.what === "within" && g.by === caster.id && g.source === entry.name && !gives.some((x) => x.personId === g.personId)) lifts.push({ personId: g.personId, what: "within", by: caster.id, source: entry.name });
     // On a map an area that stays lies where it was put, whoever is in it now.
     const lies = around ? undefined : (stays ? leaves : (kept.stands ?? [])).find((l) => l.what === "within");
-    if (laid && lies) gives.push(...givenFrom([{ ...lies, what: "lays" }], { personId: caster.id, who: caster.name, speed: 0 }, caster.id, entry.name, undefined, spell).map((g) => ({ ...g, at: laid.at, ...(steering ? { passed: true as const } : {}) })));
+    if (laid && lies) gives.push(...givenFrom([{ ...lies, what: "lays" }], { personId: caster.id, who: caster.name, speed: 0 }, caster.id, entry.name, undefined, spell).map((g) => ({ ...g, at: laid.at, ...(carried ? { carrier: caster.id } : {}), ...(steering ? { passed: true as const } : {}) })));
     // Where everyone it was cast around stands from now on, whatever their saving throw came to (rulebook-area.ts).
     if (how !== "again" && kept.stands) {
       for (const t of laid ? laid.there.flatMap((x) => world.getPerson(x) ?? []) : targets) {
@@ -2569,6 +2574,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     // Darkness), and one that does both says both (Stinking Cloud).
     if (staysAsks && staysAsks.enters?.ability === "") ownWhy.push(standsHurt(there, entry.name));
     else if (staysAsks) ownWhy.push(standsWords(there, entry.name, ABILITY_NAME[staysAsks.enters?.ability as Ability] ?? "", staysAsks.enters?.when === "end" ? "end" : "start"));
+    else if (carried) ownWhy.push(`${hidesWords(entry.name)} It goes along with ${caster.name}.`);
     else if (isObscured(entry.name)) ownWhy.push(hiddenWords(there, entry.name));
     else if (staysWalks?.walks) ownWhy.push(standsWalks(there, entry.name, staysWalks.walks));
     else ownWhy.push(standsPlain(there, entry.name));
@@ -2841,8 +2847,8 @@ function gazeSpot(world: WorldDb, storyId: number, caster: { id: number; name: s
  * Puts a spell's area on the map: where the caster pointed, or where it catches everyone named, then as many of whom
  * it is meant for and as few of the others as can be. Null for a spell with none, and in a fight on no map.
  */
-function putArea(world: WorldDb, storyId: number, caster: { id: number; name: string }, entry: SpellEntry, how: { spot: number; asked: unknown; named: number[]; range: string; heals: boolean; steers: boolean; slot: number; /** Where they will stand when they cast it. */ from?: Stand }): Laid | null {
-  const area = spellArea(entry.name, how.slot);
+function putArea(world: WorldDb, storyId: number, caster: { id: number; name: string }, entry: SpellEntry, how: { spot: number; asked: unknown; named: number[]; range: string; heals: boolean; steers: boolean; slot: number; /** It is on a thing they pick up. */ carried?: true; /** Where they will stand when they cast it. */ from?: Stand }): Laid | null {
+  const area = areaCast(entry.name, how.slot, how.carried ? CARRIED : "");
   const board = area ? boardNow(world, storyId) : null;
   const me = board && (how.from ?? standOf(board, how.spot));
   if (!area || !board || !me) return null;
@@ -2876,9 +2882,9 @@ function putArea(world: WorldDb, storyId: number, caster: { id: number; name: st
   }
   const squares = squaresIn(board.ground, at);
   // Whoever casts it inside somebody has it go off in there: on that one, on whoever else is inside, and on themselves (docs/rulebook.md R234).
-  const there = bodies.filter((s) => !(area.rolls && passesOver(on, entry.name, s.personId)) && (insideOf(board, caster.id) === undefined ? isCaught(at, squares, s, caster.id) : !area.self || s.personId !== caster.id)).map((s) => s.personId);
+  const there = bodies.filter((s) => !(area.rolls && passesOver(on, entry.name, s.personId)) && (insideOf(board, caster.id) === undefined ? isCaught(at, squares, s, area.rides ? 0 : caster.id) : !area.self || area.rides || s.personId !== caster.id)).map((s) => s.personId);
   // An area around its caster leaves their own side alone (area.ts, `spared`), whoever comes into it later as well.
-  if (area.shape === "emanation") return { board, at, there, for: there.filter((x) => side(x) !== side(caster.id)), core: [], bodies };
+  if (area.shape === "emanation" && !area.rides) return { board, at, there, for: there.filter((x) => side(x) !== side(caster.id)), core: [], bodies };
   // "Creatures of your choice": those who were named, and they have to be in it.
   const missed = area.choose ? how.named.find((x) => !there.includes(x)) : undefined;
   if (missed !== undefined) throw new UserError(`${nameOf(missed)} is not in it there.`, 409);

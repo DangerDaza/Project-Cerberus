@@ -10,7 +10,7 @@ import type { Given, Lift } from "../../shared/rulebook-lasting.ts";
 import { feetApart, type Square, type Stand } from "../../shared/rulebook-map.ts";
 import { isDark } from "../../shared/rulebook-sight.ts";
 import { tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
-import { squaresIn } from "../../shared/rulebook-zone.ts";
+import { laidSquares } from "../../shared/rulebook-zone.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { boardNow } from "./board.ts";
@@ -89,7 +89,9 @@ export function levelCast(world: WorldDb, storyId: number, by: number, spell: st
 export function settleLights(world: WorldDb, storyId: number): void {
   const on = lastingNow(world, storyId);
   const areas = on.filter((g) => g.what === "lays" && g.at);
-  if (!areas.some((g) => isDark(g.source) || DOUSED_BY.has(g.source))) return;
+  // A Darkmantle's is no spell: it ends none, and none ends it (docs/rulebook.md R249).
+  const dark = (g: Given): boolean => g.cast === true && isDark(g.source);
+  if (!areas.some((g) => dark(g) || DOUSED_BY.has(g.source))) return;
   const board = boardNow(world, storyId);
   const scene = world.currentScene(storyId);
   if (!board || !scene) return;
@@ -110,10 +112,10 @@ export function settleLights(world: WorldDb, storyId: number): void {
     ends(by, spell, says);
   };
   for (const g of areas) {
-    const squares = squaresIn(board.ground, g.at!);
+    const squares = laidSquares(board, g);
     const meets = (lit: Iterable<string>): boolean => [...lit].some((key) => squares.has(key));
-    if (isDark(g.source)) {
-      const day = areas.find((d) => d.source === "Daylight" && levelCast(world, storyId, g.by, g.source) <= DAY_ENDS && meets(squaresIn(board.ground, d.at!)));
+    if (dark(g)) {
+      const day = areas.find((d) => d.source === "Daylight" && levelCast(world, storyId, g.by, g.source) <= DAY_ENDS && meets(laidSquares(board, d)));
       if (day) {
         once(g.by, g.source, dayTakes(g.source, day.source));
         continue;

@@ -423,6 +423,8 @@ export interface Given {
   bound?: true;
   /** An attack roll of theirs, damage they deal or a spell they cast ends it. */
   shows?: true;
+  /** For what ends as they show themselves: it ends with this action of their stat block too, whatever comes of that (rulebook-veils.ts). */
+  spoils?: string;
   /** An action, a Bonus Action or a Reaction of theirs ends it. */
   stirs?: true;
   /** For "jinxed": the ability whose saving throws it is about. For "enhanced": the ability whose checks it is about. */
@@ -586,6 +588,8 @@ export interface Given {
   most?: number;
   /** For "lays": where it was put. */
   at?: AreaAt;
+  /** For "lays": it is around whoever this is wherever they go, and no longer where it was put (rulebook-zone.ts, `liesAt`). */
+  carrier?: number;
   /** For "glows": the square of the map the light was set down on. */
   lies?: Square;
   /**
@@ -728,6 +732,9 @@ export const shownIn = (l: LastingLine): number[] => [
   ...(l.cast && (l.cast.how !== "again" || l.cast.results.some((r) => harms(r, l.cast!.personId))) ? [l.cast.personId] : []),
   ...(l.use?.personId !== undefined && l.use.results?.some((r) => r.book?.type === "damage" && r.book.personId !== l.use!.personId) ? [l.use.personId] : []),
 ];
+
+/** Whether a line has somebody using the one action that ends what they have about them (`Given.spoils`). */
+export const spoilt = (g: Pick<Given, "personId" | "spoils">, l: LastingLine): boolean => g.spoils !== undefined && l.use?.personId === g.personId && l.use.action === `act/${g.spoils}`;
 
 const STIRS: ReadonlySet<string> = new Set(["action", "magic", "bonus", "reaction", "attack", "strike", "given", "nick", "horde", "cleave", "haste"]);
 /** Whoever a line has taking an action, a Bonus Action or a Reaction, or nobody. */
@@ -965,7 +972,7 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
     if (on.length > 0) {
       const rolled = rolledIn(l);
       const shown = shownIn(l);
-      on = on.filter((g) => !(FOR_A_ROLL.has(g.what) && rolled.includes(g.personId)) && !(g.shows && shown.includes(g.personId)) && !(g.stirs && stirredIn(l) === g.personId));
+      on = on.filter((g) => !(FOR_A_ROLL.has(g.what) && rolled.includes(g.personId)) && !(g.shows && (shown.includes(g.personId) || spoilt(g, l))) && !(g.stirs && stirredIn(l) === g.personId));
     }
     if (l.cast) on = on.filter((g) => !(g.what === "cursed" && g.by === l.cast!.personId && l.cast!.results.some((r) => r.targetId === g.personId && r.save)));
     // What the line ended before it gave anything: damage, a spell let go, whoever did it going down, and what it lifts.

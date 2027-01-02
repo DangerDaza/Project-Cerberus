@@ -32,7 +32,7 @@ import { READY, READY_DOES, readyNote } from "../../shared/rulebook-ready.ts";
 import { ReadyChoices, type ReadyAsk } from "./ReadyChoices.tsx";
 import { areaOf, hurtsDice, standsIn, steersBonus, walkCosts, walkShort } from "../../shared/rulebook-area.ts";
 import { lampNamed, lampsOf } from "../../shared/rulebook-lamps.ts";
-import { areaAt, areaWords, bestArea, isAimed, isCaught, laidWhy, spellArea, spillArea, spillWhy, squaresIn } from "../../shared/rulebook-zone.ts";
+import { areaAt, areaCast, areaWords, bestArea, isAimed, isCaught, laidWhy, spellArea, spillArea, spillWhy, squaresIn } from "../../shared/rulebook-zone.ts";
 import { spillOf } from "../../shared/rulebook-spills.ts";
 import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
 import { breakAsks, breakButton, breakable, breakRule, freeable, midst } from "../../shared/rulebook-breakfree.ts";
@@ -960,7 +960,7 @@ export function FightScreen({
   // A spell with an area of its own: the squares say whom it catches, so it is the area that is aimed (docs/rulebook.md R132).
   const lay = map && move === "lay" && canMove && laying ? laying : null;
   const spill = lay ? spillOf(lay.spill) : undefined;
-  const area = spill ? spillArea(spill) : map && move === "cast" && canMove && spell && !moving && !(repeating && isBead(spell.name)) && placed(fight.turn) ? spellArea(spell.name, bySlot ? slotNow : spell.asLevel || spell.level) : undefined;
+  const area = spill ? spillArea(spill) : map && move === "cast" && canMove && spell && !moving && !(repeating && isBead(spell.name)) && placed(fight.turn) ? areaCast(spell.name, bySlot ? slotNow : spell.asLevel || spell.level, choiceNow) : undefined;
   const heals = !!spell?.effect?.heal;
   const laid = useMemo((): { at: AreaAt; squares: Set<string>; why: string; most: number | null } | null => {
     const layer = map && lay && spill && standOf(map, lay.personId);
@@ -991,13 +991,13 @@ export function FightScreen({
   /** Everyone alive in it, and whom of them it is for. */
   const within = !!swallowedIn(lasting, caster1);
   // Cast inside what swallowed them it goes off in there, and nothing outside is in it (docs/rulebook.md R234).
-  const inIt = laid && map ? fight.fighters.filter((f) => !dead(f.personId) && !!placed(f.personId) && !outOfReach(lasting, { id: caster1, name: "" }, { id: f.personId, name: "" }) && (within ? !area?.self || f.personId !== caster1 : isCaught(laid.at, laid.squares, placed(f.personId)!, caster1)) && !(area?.rolls && passesOver(lasting, spell?.name ?? "", f.personId))) : [];
+  const inIt = laid && map ? fight.fighters.filter((f) => !dead(f.personId) && !!placed(f.personId) && !outOfReach(lasting, { id: caster1, name: "" }, { id: f.personId, name: "" }) && (within ? !area?.self || f.personId !== caster1 : isCaught(laid.at, laid.squares, placed(f.personId)!, area?.rides ? 0 : caster1)) && !(area?.rolls && passesOver(lasting, spell?.name ?? "", f.personId))) : [];
   const meant = (f: Fighter): boolean => ((f.side === now?.side) === heals) !== other.includes(f.personId);
   const sparing = !!area?.choose && isAimed(area);
-  const caughtIn = !area || spill ? [] : area.shape === "emanation" ? inIt.filter((f) => f.side !== now?.side) : sparing ? inIt.filter(meant) : inIt;
+  const caughtIn = !area || spill ? [] : area.shape === "emanation" && !area.rides ? inIt.filter((f) => f.side !== now?.side) : sparing ? inIt.filter(meant) : inIt;
   /** One that stays may be put where nobody stands yet. */
   const mayBeEmpty = !!area && (!!area.stays || area.shape === "emanation" || !!spellLeaves(spell?.name ?? "")?.stands || (spellLeaves(spell?.name ?? "")?.leaves ?? []).some((l) => l.what === "within"));
-  const areaStops = !area || !laid ? "" : spill ? laid.why : laid.why || (caughtIn.length === 0 && !mayBeEmpty ? (inIt.length > 0 ? "It is for nobody there. Press whom it is for." : "Nobody stands in it there.") : most > 0 && caughtIn.length > most ? `It is for ${most} at most. Press whom to leave out.` : "") || (needsChoice && !choiceNow ? `Choose the ${spell!.choice!.what} first.` : "") || (meta?.problem ?? "");
+  const areaStops = !area || !laid ? "" : spill ? laid.why : laid.why || (caughtIn.length === 0 && !mayBeEmpty ? (inIt.length > 0 ? "It is for nobody there. Press whom it is for." : "Nobody stands in it there.") : most > 0 && caughtIn.length > most ? `It is for ${most} at most. Press whom to leave out.` : "") || (needsChoice && !choiceNow && !spell!.choice!.none ? `Choose the ${spell!.choice!.what} first.` : "") || (meta?.problem ?? "");
   const layIt = (): void => {
     if (!lay || !laid || areaStops) return;
     void byPlayer(() => actions.use({ personId: lay.personId, action: lay.action, place: laid.at.from })).then((ok) => {

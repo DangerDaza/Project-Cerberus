@@ -38,6 +38,8 @@ export interface SpellArea {
    * nobody stands, and later its caster rolls it this many feet over the ground (Flaming Sphere; docs/rulebook.md R247).
    */
   rolls?: number;
+  /** It is around its caster, themselves in it, and goes where they go: a Darkness on something they carry (docs/rulebook.md R249). */
+  rides?: true;
 }
 
 const ball = (feet: number, more: Partial<SpellArea> = {}): SpellArea => ({ shape: "sphere", feet, ...more });
@@ -109,6 +111,18 @@ export function spellArea(name: string, slot = 0): SpellArea | undefined {
   const more = area?.grows ? area.grows.by * Math.max(0, slot - area.grows.above) : 0;
   return area && more > 0 ? { ...area, feet: area.feet + more } : area;
 }
+
+/** What is chosen with a casting of Darkness to have it go along with whoever casts it. */
+export const CARRIED = "On something they pick up";
+/**
+ * The spells that are cast on a thing as well as at a place. spells/spell-descriptions/darkness: "Alternatively, you
+ * cast the spell on an object that isn't being worn or carried, causing the Darkness to fill a 15-foot Emanation
+ * originating from that object." A stone at their feet is one until they pick it up, and from then on it goes with them.
+ */
+const ON_A_THING: Readonly<Record<string, SpellArea>> = { Darkness: { shape: "emanation", feet: 15, self: true, rides: true } };
+export const castOnThing = (name: string): boolean => ON_A_THING[name] !== undefined;
+/** The area of one casting of a spell, by what was chosen with it. */
+export const areaCast = (name: string, slot: number, choice: string): SpellArea | undefined => (choice === CARRIED ? ON_A_THING[name] : undefined) ?? spellArea(name, slot);
 
 /** What it is, for the screen: "a 20-foot-radius Sphere". */
 export const areaWords = (a: SpellArea): string =>
@@ -321,10 +335,29 @@ export interface Zone {
   squares: Set<string>;
 }
 
+/** Where an area that stays is now: where it was put, or around whoever it goes along with. */
+export function liesAt(board: Board, g: Given): AreaAt | undefined {
+  if (g.what !== "lays" || !g.at || g.carrier === undefined) return g.what === "lays" ? g.at : undefined;
+  const s = standOf(board, g.carrier);
+  return s && { ...g.at, from: { x: s.x, y: s.y, size: s.size } };
+}
+
+/**
+ * The squares one of them fills now. Whoever it goes along with is in it: what it comes from is a thing of theirs, and
+ * of an Emanation around themselves "isn't included in the area of effect unless its creator decides otherwise".
+ */
+export function laidSquares(board: Board, g: Given): Set<string> {
+  const at = liesAt(board, g);
+  if (!at) return new Set();
+  const squares = squaresIn(board.ground, at);
+  if (g.carrier !== undefined) for (const s of squaresOf(at.from, at.from.size ?? "medium")) squares.add(keyOf(s));
+  return squares;
+}
+
 /** Every area that stays, with the squares it fills now. */
 export function zonesOf(on: readonly Given[], board: Board): Zone[] {
   return on.flatMap((g): Zone[] => {
-    if (g.what === "lays" && g.at) return [{ given: g, squares: squaresIn(board.ground, g.at) }];
+    if (g.what === "lays" && g.at) return [{ given: g, squares: laidSquares(board, g) }];
     const me = g.what === "emanates" ? standOf(board, g.personId) : undefined;
     // Whoever shares its caster's space is in it as well, and the caster and their friends are spared it (area.ts).
     return me ? [{ given: g, squares: new Set([...squaresIn(board.ground, { shape: "emanation", feet: (g.out ?? 0) - AROUND_STEP, from: { x: me.x, y: me.y, size: me.size } }), ...squaresOf(me, me.size).map(keyOf)]) }] : [];

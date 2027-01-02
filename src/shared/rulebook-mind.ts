@@ -7,6 +7,7 @@
 
 import type { Given, GivenId } from "./rulebook-lasting.ts";
 import { SPHERE } from "./rulebook-wards.ts";
+import { CARRIED } from "./rulebook-zone.ts";
 import { tiedElsewhere } from "./rulebook-clings.ts";
 import type { Leaves } from "./rulebook-leaves.ts";
 
@@ -203,6 +204,7 @@ export function choseWords(spell: string, choice: string): string {
   if (spell === EYEBITE || spell === CALM) return `, to leave them ${choice.toLowerCase()}`;
   if (spell === CURSE) return `, with the curse "${choice}"`;
   if (spell === RESIZE) return `, to ${choice.toLowerCase()} them`;
+  if (choice === CARRIED) return `, ${CARRIED[0]!.toLowerCase()}${CARRIED.slice(1)}`;
   return "";
 }
 

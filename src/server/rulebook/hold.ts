@@ -13,7 +13,7 @@ import type { Standing } from "../../shared/rulebook-full.ts";
 import { META_WORDS } from "../../shared/rulebook-metamagic.ts";
 import { incapacitated, planCheck, type RollLean } from "../../shared/rulebook-play.ts";
 import { isMark } from "../../shared/rulebook-held.ts";
-import { shownIn } from "../../shared/rulebook-lasting.ts";
+import { shownIn, spoilt, type Given } from "../../shared/rulebook-lasting.ts";
 import { heldFor, roundsHeld, timeIsUp } from "../../shared/rulebook-minute.ts";
 import { readiedOf } from "../../shared/rulebook-ready.ts";
 import { SMITE } from "../../shared/rulebook-strikes.ts";
@@ -40,6 +40,8 @@ export function spellEvents(world: WorldDb, storyId: number): SpellEvent[] {
   const events: SpellEvent[] = [];
   // By caster: who is still under the spell they hold, of those whose own doings end it for them.
   const unseen = new Map<number, Set<number>>();
+  // And what one other thing of their own ends as well (Vanish: "or uses Consume Life").
+  const spoils: Given[] = [];
   for (const m of world.listMessages(storyId)) {
     if (m.kind === "scene") {
       events.push({ type: "scene" });
@@ -52,7 +54,7 @@ export function spellEvents(world: WorldDb, storyId: number): SpellEvent[] {
     const from = events.length;
     if (unseen.size > 0) {
       // Before the line's own casting: a spell cast by whoever was hidden is a new one, and is theirs to hold.
-      const shown = shownIn(d);
+      const shown = [...shownIn(d), ...spoils.filter((g) => spoilt(g, d)).map((g) => g.personId)];
       for (const [by, under] of unseen) {
         const before = under.size;
         for (const id of shown) under.delete(id);
@@ -94,12 +96,15 @@ export function spellEvents(world: WorldDb, storyId: number): SpellEvent[] {
     if (d.use) {
       for (const x of d.use.slots ?? []) events.push({ type: "slots", personId: d.use.personId, level: x.level, by: x.by, pact: x.pact === true });
       for (const r of d.use.results ?? []) if (r.held && !r.held.kept) events.push({ type: "lost", personId: r.held.personId });
-      // A Harpy's song is no spell, and is concentrated on like one (docs/rulebook.md R242).
-      if (d.use.sings) events.push({ type: "cast", personId: d.use.personId, spell: d.use.sings, how: "will", slot: 0, concentration: true, on: [...new Set((d.gives ?? []).filter((g) => g.what === "lured").map((g) => g.personId))] });
+      // A Harpy's song is no spell, and is concentrated on like one (docs/rulebook.md R242). So is a Darkmantle's darkness, and a wisp's being out of sight (R249).
+      if (d.use.sings) events.push({ type: "cast", personId: d.use.personId, spell: d.use.sings, how: "will", slot: 0, concentration: true, on: [...new Set((d.gives ?? []).filter((g) => g.what === "lured" || g.what === "invisible").map((g) => g.personId))] });
     }
     // Whose held spell the line ended or replaced has nobody under it any more; then come those it put under one.
     for (const e of events.slice(from)) if (e.type === "lost" || (e.type === "rest" && e.kind === "long" && !e.awake) || (e.type === "cast" && e.concentration && e.how !== "again")) unseen.delete(e.personId);
-    for (const g of d.gives ?? []) if (g.shows && g.spell !== undefined) unseen.set(g.by, (unseen.get(g.by) ?? new Set<number>()).add(g.personId));
+    for (const g of d.gives ?? []) if (g.shows && g.spell !== undefined) {
+      unseen.set(g.by, (unseen.get(g.by) ?? new Set<number>()).add(g.personId));
+      if (g.spoils !== undefined) spoils.push(g);
+    }
   }
   return events;
 }

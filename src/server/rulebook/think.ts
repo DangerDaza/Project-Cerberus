@@ -12,6 +12,7 @@ import { heightOf } from "../../shared/rulebook-aloft.ts";
 import { ACT_ID, actsOf } from "../../shared/rulebook-acts.ts";
 import { bloodOn, rushesOf } from "../../shared/rulebook-rushes.ts";
 import { chargeAt } from "./rushes.ts";
+import { veiledBy, veilsOf } from "../../shared/rulebook-veils.ts";
 import { bestOf, holds, readMultiattack } from "../../shared/rulebook-multiattack.ts";
 import { canSlip, rangeOf, standOf, wayTo, waysOf, type Way } from "../../shared/rulebook-board.ts";
 import { coverOf, drawnTo, feetApart, SQUARE_FEET, type Stand } from "../../shared/rulebook-map.ts";
@@ -62,7 +63,7 @@ import { readyView } from "./ready.ts";
 import { changeGoods, goodsOf } from "./goods.ts";
 import { bestWay, grab } from "./grapple.ts";
 import { hideSpot } from "./hide.ts";
-import { spellEvents } from "./hold.ts";
+import { heldNow, spellEvents } from "./hold.ts";
 import { spellNamed, spellText } from "./library.ts";
 import { countedConditions, getSetting, sheetOf } from "./light.ts";
 import { lampTurned, lampsNow } from "./lamps.ts";
@@ -71,7 +72,7 @@ import { rollLean } from "./lean.ts";
 import { POTIONS, healsFor } from "./potions.ts";
 import { searchOut, searchView } from "./search.ts";
 import { sheetIn } from "./shape.ts";
-import { unseenNow } from "./sight.ts";
+import { sightOf, unseenNow } from "./sight.ts";
 import { lastingNow, leanNow, linesNow, pay, stanceNow, turnLeftNow } from "./stance.ts";
 import { useFeature, usesView } from "./uses.ts";
 import { vitalsNow } from "./used.ts";
@@ -970,6 +971,26 @@ function deedsOf(m: Mind): Deed[] {
         landAt(world, storyId, { id, name: me.name }, gain.at);
       } });
     }
+  }
+
+  // What it puts about itself and keeps its mind on (veils.ts; docs/rulebook.md R249): blows at it with Disadvantage and
+  // its own with Advantage, from everybody who sees nothing there. A friend who would be left in the dark with them
+  // keeps it from being spread; and what takes a Bonus Action and ends with a blow of its own comes after the action.
+  for (const veil of veilsOf(sheet)) {
+    const { does } = veil;
+    if (!free([veil.bonus ? "bonus" : "action"]) || spentWhy(veil, actSpent) || veiledBy(lasting, id, veil) || (heldNow(world, storyId).some((h) => h.by === id))) continue;
+    if (does.is === "vanishes" && ((veil.bonus && !spent) || lasting.some((g) => g.personId === id && g.what === "invisible"))) continue;
+    const blind = (x: number): boolean => ((s) => !s.all && !(does.is === "darkens" && s.dark))(sightOf(world, storyId, x));
+    if (does.is === "darkens" && mine.some((f) => f.personId !== id && blind(f.personId))) continue;
+    const lost = enemies.length > 0 ? enemies.filter((f) => blind(f.personId)).length / enemies.length : 0;
+    const gain = (0.45 * dealt(weigh(id).incoming) + 0.25 * outputOf(id)) * lost;
+    add({
+      key: `veil/${veil.name}`,
+      worth: does.is === "darkens" ? gain * Math.min(rounds, 3) - USE_WORTH : gain,
+      takes: veil.bonus ? "bonus" : "action",
+      says: does.is === "darkens" ? `${me.name} draws the dark about them.` : `${me.name} would rather not be seen.`,
+      run: () => void useFeature(world, storyId, { personId: id, action: `${ACT_ID}${veil.name}` }, { writing: false }),
+    });
   }
 
   // A Fire Elemental goes into whoever's space it has not been in this turn, where the way there gives nobody an opening

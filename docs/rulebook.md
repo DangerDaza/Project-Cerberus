@@ -10062,8 +10062,8 @@ spell's `Leaves` only; nothing of `gives` or `lifts` changed shape.
 for an attacker who can see the target, and Blur's and an Invisible
 creature's against Blindsight. A cloud that lies between two people who
 both stand outside it. A strong wind that disperses the fog. Darkness
-cast on an object that is carried or covered, and its dispelling of a
-light spell. True Seeing and See Invisibility. Somebody who flees at a
+cast on an object that is covered. (Cast on one that is carried is R249,
+and its dispelling of a light spell is R245.) True Seeing and See Invisibility. Somebody who flees at a
 Command keeps standing in the area by the app's count, as before. A
 sheet filled from a stat block before this piece has "Blindsight or
 Truesight" and neither of the two new features until it is filled again
@@ -14521,7 +14521,7 @@ says so (pick 1481).
 Mended on the way: on a phone the panel of what has happened (R191) slid across the map each time a
 list closed over it. It waits beyond the edge now.
 
-Not done: a Will-o’-Wisp’s Vanish, which needs Concentration on something that is no spell; a Frost
+Not done: a Frost
 Giant’s War Cry; a Roc’s Swoop; a Nalfeshnee’s Horror Nimbus; a
 Weretiger’s Prowl; changes of shape; and a Dryad’s way through the trees. A sheet saved before this
 keeps what it had; filled in from the rule book again it has these too.
@@ -15382,3 +15382,42 @@ does from the Ethereal Plane, are for the story (pick 1578). No enemy casts Fog 
 
 Code: `quickFromStatBlock` and `quickTakes` in `src/shared/rulebook-spells.ts`, `src/server/rulebook/quickcast.ts` and
 `src/server/rulebook/think.ts`. Tests: `tests/unit/rulebook-quickcast.test.ts`. With the stand-in only.
+
+## R249. Darkness that goes along, and a wisp that vanishes
+
+**Darkness on a thing.** The spell has a second way to be cast, and the app had only the first: “Alternatively, you cast the
+spell on an object that isn’t being worn or carried, causing the Darkness to fill a 15-foot Emanation originating from that
+object.” A list beside the spell slot asks which it is, *In one place* or *On something they pick up*.
+
+- Picked up, it is around its caster from then on. They walk, are pushed or are carried off, and the Darkness goes with them,
+  over everybody they come near: friends, enemies and themselves. Whoever they leave behind is out of it.
+- It is a 15-foot Emanation, so it reaches 15 feet from the edges of their own space, and they stand in it.
+- Who sees whom in it goes by R116 and R244, as for a Darkness that lies still. It ends with their Concentration.
+
+**A Darkmantle’s Darkness Aura**, once a day: “Magical Darkness fills a 15-foot Emanation originating from the darkmantle. This
+effect lasts while the darkmantle maintains Concentration on it, up to 10 minutes.” It sees in there with its Blindsight, and
+nobody else does.
+
+**A Will-o’-Wisp’s Vanish**: “The wisp and its light have the Invisible condition until the wisp’s Concentration ends on this
+effect, which ends early immediately after the wisp makes an attack roll or uses Consume Life.” Its light goes out on the map
+with it and comes back with it.
+
+Both are kept up with Concentration though neither is a spell, as a Harpy’s song is (R242): a blow that hurts them asks for the
+saving throw. An enemy that thinks (R210) uses them by itself. A Darkmantle opens with its Darkness, unless one of its own side
+would be blinded in there; a wisp strikes first and is gone after it.
+
+Where the book leaves it open:
+
+- Picking the thing up takes the one free thing of a turn, and the app does not count that (pick 1579).
+- The thing lies in the caster’s own space as they cast, and they are the one who picks it up (pick 1580).
+- The aura puts out no light made by a spell, and Daylight does not end it: that is a sentence of the spell, and the aura is none.
+  While it lasts “no light can illuminate it” (pick 1581).
+- Consume Life ends Vanish whether its saving throw is made or missed: using it is what the book asks for (pick 1582).
+
+Not done: “Covering that object with something opaque, such as a bowl or helm, blocks the Darkness”; handing the thing to
+somebody else, or throwing it; and a Darkness cast this way through another’s eyes with Gaze of Two Minds, which is refused
+with the reason.
+
+Code: `src/shared/rulebook-veils.ts`, `src/server/rulebook/veils.ts`, `areaCast` and `laidSquares` in
+`src/shared/rulebook-zone.ts`, and `carrier` in `src/shared/rulebook-lasting.ts`. Tests: `tests/unit/rulebook-veils.test.ts` and
+`tests/e2e/13-rulebook-veils.spec.ts`. With the stand-in only.

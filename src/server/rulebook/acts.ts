@@ -10,6 +10,7 @@ import type { ActLimit } from "../../shared/rulebook-actwords.ts";
 import { ACT_ID, actsOf, type Act } from "../../shared/rulebook-acts.ts";
 import { retortsOf } from "../../shared/rulebook-retorts.ts";
 import { rushesOf } from "../../shared/rulebook-rushes.ts";
+import { veilsOf } from "../../shared/rulebook-veils.ts";
 import { ATTACK_EFFECTS, conditionsFor, damageTaken, type DamagePart, type DamageRolled } from "../../shared/rulebook-attack.ts";
 import { armorNamed } from "../../shared/rulebook-armor.ts";
 import { listed } from "../../shared/rulebook-aura.ts";
@@ -99,10 +100,10 @@ export function actsSpent(world: WorldDb, storyId: number, personId: number): { 
   return { recharge, day };
 }
 
-/** What of a stat block's can be used only so often: its actions, the Bonus Actions that move somebody (rushes.ts), and what answers a blow (retorts.ts). */
+/** What of a stat block's can be used only so often: its actions, the Bonus Actions that move somebody (rushes.ts), what it puts about itself (veils.ts), and what answers a blow (retorts.ts). */
 function limitedNow(world: WorldDb, storyId: number, personId: number): { name: string; limit?: ActLimit }[] {
   const sheet = sheetIn(world, storyId, personId);
-  return [...actsOf(sheet), ...rushesOf(sheet), ...retortsOf(sheet)].filter((a) => a.limit);
+  return [...actsOf(sheet), ...rushesOf(sheet), ...veilsOf(sheet), ...retortsOf(sheet)].filter((a) => a.limit);
 }
 
 /** Why an action cannot be used again yet, or nothing. */
@@ -646,6 +647,8 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
   // What rust had of a thing is said with all that was had of it before.
   for (const g of gives) if (g.what !== "eaten") notes.push(givenWords(g));
   const harmed = [...new Set(results.flatMap((res) => (res.book.type === "damage" && res.book.taken > 0 && res.book.personId !== person.id ? [res.book.personId] : [])))];
+  // "or uses Consume Life": whatever comes of that (docs/rulebook.md R249).
+  if (harmed.length === 0) said.push(...on.filter((g) => g.personId === person.id && g.spoils === act.name).map((g) => `${g.source} ends for ${person.name}.`));
   if (harmed.length > 0) said.push(...showsSays(world, storyId, person), ...harmed.flatMap((id) => breaksSays(world, storyId, person.id, { id, name: world.getPerson(id)?.name ?? "" })));
   const use: UseRoll = { personId: person.id, who: person.name, action: `${ACT_ID}${act.name}`, name: act.name, spent: [], ...(act.sings && fighting ? { sings: source } : {}), ...(saves.length > 0 ? { saves } : {}), ...(results.length > 0 ? { results } : {}), notes };
   const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...(opts.answers?.itself ? { began: true as const } : {}), ...paid, ...(gives.length > 0 ? { gives } : {}), ...(away.length > 0 ? { away } : {}), ...(aside.length > 0 ? { board: { stands: aside } } : {}) };

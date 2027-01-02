@@ -53,7 +53,7 @@ export function areasFor(world: WorldDb, storyId: number, personId: number, boar
 
 /** What somebody who comes into an area has on them from then on. */
 export function withinOf(world: WorldDb, storyId: number, g: Given, to: { id: number; name: string }): Given[] {
-  const { at: _at, passed: _passed, ...rest } = g;
+  const { at: _at, carrier: _carrier, passed: _passed, ...rest } = g;
   // An area of a minute has for them only what it has left.
   const within: Given = { ...rest, what: "within", personId: to.id, who: to.name, ...(g.until === "minute" ? { joins: g.personId } : {}), ...(g.around ? { out: spellArea(g.source)?.feet ?? g.out ?? 0 } : {}), ...(g.enters ? { enters: { ...g.enters, then: g.enters.then.map((t) => ({ ...t, personId: to.id, who: to.name })) } } : {}) };
   return [within, ...slowed(g, to, vitalsNow(world, storyId, to.id).speed)];
@@ -171,11 +171,13 @@ export function laidAgain(world: WorldDb, storyId: number, board: Board): Pick<D
   const lasting = lastingNow(world, storyId);
   const gives: Given[] = [];
   const lifts: Lift[] = [];
+  // What goes along with somebody is around them on any ground.
+  const rides = (g: Given): boolean => lasting.some((x) => x.what === "lays" && x.carrier !== undefined && x.by === g.by && x.source === g.source);
   for (const g of lasting) {
     const known = spellArea(g.source);
     // As large as it was cast.
     const area = known && { ...known, feet: lasting.find((x) => x.what === "lays" && x.by === g.by && x.source === g.source)?.at?.feet ?? known.feet };
-    if (g.what !== "within" || g.around || !area || gives.some((x) => x.by === g.by && x.source === g.source)) continue;
+    if (g.what !== "within" || g.around || !area || rides(g) || gives.some((x) => x.by === g.by && x.source === g.source)) continue;
     const there = lasting.filter((x) => x.what === "within" && x.by === g.by && x.source === g.source).flatMap((x) => standOf(board, x.personId) ?? []);
     const me = standOf(board, g.by) ?? there[0];
     if (!me) continue;
@@ -188,7 +190,7 @@ export function laidAgain(world: WorldDb, storyId: number, board: Board): Pick<D
     gives.push({ ...rest, what: "lays", personId: g.by, who: world.getPerson(g.by)?.name ?? "", passed: true, at });
   }
   for (const g of lasting) if (g.what === "within" && spillOf(g.source)) lifts.push({ personId: g.personId, what: "within", by: g.by, source: g.source });
-  for (const g of lasting) if (g.what === "lays" && !gives.some((x) => x.by === g.by && x.source === g.source)) lifts.push({ personId: g.personId, what: "lays", by: g.by, source: g.source });
+  for (const g of lasting) if (g.what === "lays" && !rides(g) && !gives.some((x) => x.by === g.by && x.source === g.source)) lifts.push({ personId: g.personId, what: "lays", by: g.by, source: g.source });
   return { ...(gives.length > 0 ? { gives } : {}), ...(lifts.length > 0 ? { lifts } : {}) };
 }
 

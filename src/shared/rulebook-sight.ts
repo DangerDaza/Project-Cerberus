@@ -42,6 +42,9 @@ export const OBSCURED: Readonly<Record<string, { dark?: true }>> = {
   // spells/spell-descriptions/darkness: "magical Darkness spreads from a point within range and fills a
   // 15-foot-radius Sphere." rules-glossary/rules-definitions/darkness: "An area of Darkness is Heavily Obscured."
   Darkness: { dark: true },
+  // And what is no spell: monsters-a-z/darkmantle, "Magical Darkness fills a 15-foot Emanation originating from the
+  // darkmantle." "Darkvision can't penetrate this area, and no light can illuminate it."
+  "Darkness Aura": { dark: true },
   // spells/spell-descriptions/sleet-storm: "The area is Heavily Obscured, and exposed flames in the area are doused."
   "Sleet Storm": {},
 };

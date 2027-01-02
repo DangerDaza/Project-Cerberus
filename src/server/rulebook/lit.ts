@@ -10,7 +10,8 @@ import { SQUARE_FEET, feetApart, heightOf, squaresOf, widthOf, type AreaAt, type
 import { bornOf } from "../../shared/rulebook-played.ts";
 import { isDark, obscuring, type Sight } from "../../shared/rulebook-sight.ts";
 import { traitOf } from "../../shared/rulebook-traits.ts";
-import { areaAt, coreOf, spellArea, squaresIn } from "../../shared/rulebook-zone.ts";
+import { areaAt, coreOf, laidSquares, spellArea, squaresIn } from "../../shared/rulebook-zone.ts";
+import { veilsLight } from "../../shared/rulebook-veils.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { boardNow } from "./board.ts";
 import { fightNow } from "./fight.ts";
@@ -49,7 +50,7 @@ export function litNow(world: WorldDb, storyId: number): Here | null {
 
 function litOf(world: WorldDb, storyId: number, board: Board, light: Lighting): Lit {
   const all = lightsOf(world, storyId, board);
-  const gloom = new Set(lastingNow(world, storyId).flatMap((g) => (g.what === "lays" && g.at && isDark(g.source) ? [...squaresIn(board.ground, g.at)] : [])));
+  const gloom = new Set(lastingNow(world, storyId).flatMap((g) => (g.what === "lays" && isDark(g.source) ? [...laidSquares(board, g)] : [])));
   return litBy(board.ground, light, all.flatMap((l) => l.shines), all.flatMap((l) => l.patches), gloom);
 }
 
@@ -65,6 +66,7 @@ export interface LightHere {
 /** Everything that gives light on the map of a fight but the ground's own fires (docs/rulebook.md R245). */
 export function lightsOf(world: WorldDb, storyId: number, board: Board): LightHere[] {
   const out: LightHere[] = [];
+  const all = lastingNow(world, storyId);
   const add = (shines: Shine[], patches: Patch[], spell?: LightHere["spell"]): void => {
     out.push({ shines, patches, ...(spell ? { spell } : {}), squares: () => litBy(board.ground, { level: "dark" }, shines, patches).squares.keys() });
   };
@@ -72,15 +74,14 @@ export function lightsOf(world: WorldDb, storyId: number, board: Board): LightHe
     const sheet = sheetIn(world, storyId, s.personId);
     // Whoever gives light by themselves: a Fire Elemental, a Giant Fire Beetle. Nothing that is dead does.
     const trait = traitOf(sheet, "shines");
-    if (trait && standingIn(world, storyId, s.personId).standing.state !== "dead") add([{ at: s, bright: trait.does.bright, dim: trait.does.dim }], []);
+    if (trait && standingIn(world, storyId, s.personId).standing.state !== "dead" && !veilsLight(sheet, all, s.personId)) add([{ at: s, bright: trait.does.bright, dim: trait.does.dim }], []);
     if (levelIn(classStateOf(sheet), "paladin") > 0) {
       if (isOn(world, storyId, s.personId, "sacred-weapon")) add([{ at: s, ...SACRED_WEAPON }], []);
       // classes/paladin/paladin-subclass-oath-of-devotion/level-20-holy-nimbus: "The aura is filled with Bright Light that is sunlight."
       if (isOn(world, storyId, s.personId, "holy-nimbus")) add([{ at: s, bright: NIMBUS_FEET, dim: 0, sun: true }], []);
     }
   }
-  const on = lastingNow(world, storyId);
-  for (const g of on) {
+  for (const g of all) {
     const spell = { by: g.by, name: g.source };
     if (g.what === "lays") {
       const glow = AREA_GLOWS[g.source];
@@ -101,7 +102,7 @@ export function lightsOf(world: WorldDb, storyId: number, board: Board): LightHe
   // A spell that is held and leaves nothing else the app keeps: the blade of a Flame Blade, the mote of a Sunbeam.
   for (const h of heldNow(world, storyId)) {
     const glow = SPELL_GLOWS[h.spell];
-    const at = glow && !on.some((g) => g.by === h.by && g.source === h.spell && glowOf(g)) ? standOf(board, h.by) : undefined;
+    const at = glow && !all.some((g) => g.by === h.by && g.source === h.spell && glowOf(g)) ? standOf(board, h.by) : undefined;
     if (glow && at) add([{ at, bright: glow.bright, dim: glow.dim, ...(glow.sun ? { sun: true as const } : {}) }], [], { by: h.by, name: h.spell });
   }
   return out;

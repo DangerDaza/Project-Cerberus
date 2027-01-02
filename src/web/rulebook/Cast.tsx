@@ -6,7 +6,7 @@
 import type { ClassKey } from "../../shared/rulebook-classkeys.ts";
 import { EYEBITE } from "../../shared/rulebook-mind.ts";
 import { isBead } from "../../shared/rulebook-bead.ts";
-import { areaWords, spellArea } from "../../shared/rulebook-zone.ts";
+import { areaCast, areaWords, spellArea } from "../../shared/rulebook-zone.ts";
 import { steersBonus } from "../../shared/rulebook-area.ts";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { againWords } from "../../shared/rulebook-inspire.ts";
@@ -459,7 +459,10 @@ export function CastForm({
           </div>
           {book.map && !again && !plain && spellArea(spell.name) && (
             <p className="fine" data-cast-area>
-              On the map {spell.name} is {areaWords(spellArea(spell.name, slotLevel)!)}. From here the app puts it where it catches whoever is ticked, and everyone else who stands in it is caught too. To choose the place yourself, press Cast on the fight's own screen.
+              On the map {spell.name} is {areaWords(areaCast(spell.name, slotLevel, chosen)!)}.{" "}
+              {areaCast(spell.name, slotLevel, chosen)!.rides
+                ? `It is around ${caster.name} from then on, and goes where they go.`
+                : "From here the app puts it where it catches whoever is ticked, and everyone else who stands in it is caught too. To choose the place yourself, press Cast on the fight's own screen."}
             </p>
           )}
           {shots && sharedOut && shotTotal > 1 && (
