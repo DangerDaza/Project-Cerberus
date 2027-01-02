@@ -28,7 +28,7 @@ const HELPERS: Record<HelperJob, string> = {
   pictures: "Describing scenes to draw",
   opponents: "Opponents from the story",
   rolls: "Which roll, attack or spell to make",
-  dungeons: "What the party says in a dungeon",
+  dungeons: "What is told and said in a dungeon",
 };
 
 const plural = (n: number, one: string, many: string): string => `${count(n)} ${n === 1 ? one : many}`;
