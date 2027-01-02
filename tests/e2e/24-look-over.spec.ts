@@ -33,19 +33,19 @@ test("Settings is one list in two halves, shows only its groups at first, and ev
     "Thinking",
     "Fresh material",
     "The note-taker",
-    "The tracker",
+    "Scene tracker",
     "Links",
     "How people get on",
     "Made-up people",
     "Made-up places",
     "The two heads",
     "Ideas",
-    "Word of you",
-    "Days of their own",
-    "A mystery",
+    "Reputation",
+    "Schedules",
+    "Mystery",
     "The telling you left",
     "Where you left off",
-    "Fill in a world",
+    "World builder",
     "The pretend player",
     "The AI's own switches",
     "The prompts",
@@ -136,9 +136,9 @@ test("from a story, Settings is the same menu, with its world already picked and
   await openElse(page, "Settings");
   await expect(page).toHaveURL(/#\/settings$/);
   await expect(page.locator("[data-settings-world]")).toHaveValue(story.worldId);
-  await (await part(page, "The tracker")).click();
+  await (await part(page, "Scene tracker")).click();
   await expect(page).toHaveURL(/#\/settings\/tracker$/);
-  await expect(page.getByRole("heading", { name: "The tracker", exact: true })).toBeInViewport();
+  await expect(page.getByRole("heading", { name: "Scene tracker", exact: true })).toBeInViewport();
   await page.getByRole("link", { name: "Back to the story" }).click();
   await expect(composer(page)).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/story/${story.storyId}$`));
@@ -227,7 +227,7 @@ test("a story's other pages are a short list, and the Atlas shows its chapters o
   await expect(elseList(page).getByRole("link")).toHaveText(["Atlas", "Sibyl", "Who is here", "Find in the story", "Prompt inspector", "Settings", "Guide", "Leave the story"]);
 
   await elseList(page).getByRole("link", { name: /^Atlas/ }).click();
-  await expect(elseList(page).getByRole("link", { name: "People", exact: true })).toBeVisible();
+  await expect(elseList(page).getByRole("link", { name: "Characters", exact: true })).toBeVisible();
   // Nothing is called "The world" beside "The world now".
   await expect(elseList(page).getByRole("link", { name: "The world", exact: true })).toHaveCount(0);
   await openElse(page, "Big changes");

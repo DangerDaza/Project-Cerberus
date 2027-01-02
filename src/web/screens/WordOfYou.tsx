@@ -12,6 +12,7 @@ import { travels, type WordHeard, type WordHow, type WordLine, type WordPerson, 
 import type { HappeningSeen } from "../../shared/world.ts";
 import { api, messageOf } from "../api.ts";
 import { href, PageError } from "../App.tsx";
+import { chapterWord } from "../atlas/chapters.ts";
 import { Button, Loading, Notice } from "../ui.tsx";
 
 const HOW: Record<WordHow, string> = {
@@ -79,7 +80,7 @@ export function WordOfYou({ worldId, storyId, stamp }: { worldId: string; storyI
     <main className="page" data-page="word">
       <div className="page-head">
         <div>
-          <h1>Word of you</h1>
+          <h1>{chapterWord("word")}</h1>
           <p>
             What the people in {you}'s way could have heard by now. It is worked out from what your stories have shown, and no AI is asked. What people make of what they hear is up to who they
             are. Anything {you} could not know of yet is left out.
@@ -88,7 +89,7 @@ export function WordOfYou({ worldId, storyId, stamp }: { worldId: string; storyI
       </div>
       {!view.on && (
         <Notice kind="info">
-          The narrator is not told any of this now. You can switch it on in <a href={href.settings("word")}>Settings</a>, under Word of you.
+          The narrator is not told any of this now. You can switch it on in <a href={href.settings("word")}>Settings</a>, under Reputation.
         </Notice>
       )}
       {problem && <Notice onDismiss={() => setProblem(null)}>{problem}</Notice>}
@@ -187,7 +188,7 @@ export function WordOfYou({ worldId, storyId, stamp }: { worldId: string; storyI
       )}
       <p className="fine">
         Hushing something up, or letting it get about, holds for every story in this world. Whoever has already been told of it in a story still knows. Everything that has happened in the world, with
-        a way to add to it by hand, is under <a href={href.world(worldId, "happened")}>What has happened</a>.
+        a way to add to it by hand, is under <a href={href.world(worldId, "happened")}>History</a>.
       </p>
     </main>
   );

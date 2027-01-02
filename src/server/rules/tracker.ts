@@ -82,7 +82,7 @@ export function ownFields(world: WorldDb): OwnField[] {
  */
 export function setOwnFields(world: WorldDb, raw: unknown): OwnField[] {
   if (!Array.isArray(raw)) throw new UserError("That is not a list of fields.");
-  if (raw.length > OWN_FIELD_LIMITS.fields) throw new UserError(`The tracker keeps at most ${OWN_FIELD_LIMITS.fields} fields of your own.`);
+  if (raw.length > OWN_FIELD_LIMITS.fields) throw new UserError(`The scene tracker keeps at most ${OWN_FIELD_LIMITS.fields} fields of your own.`);
   const had = new Map(ownFields(world).map((f) => [f.id, f]));
   let next = Math.max(Number(world.getMeta("tracker_fields_next")) || 1, ...[...had.keys()].map((id) => id + 1));
   const out: OwnField[] = [];
@@ -92,7 +92,7 @@ export function setOwnFields(world: WorldDb, raw: unknown): OwnField[] {
     if (!name) throw new UserError("Give every field a name.");
     if (out.some((o) => flatten(o.name) === flatten(name))) throw new UserError(`Two fields are called "${name}". Give each its own name.`);
     if ([...Object.values(FACT_LABEL), ...Object.values(LINE_LABEL), "Doing", "Look", "Seems"].some((l) => flatten(l) === flatten(name))) {
-      throw new UserError(`The tracker already keeps "${name}" by itself. Call your field something else.`);
+      throw new UserError(`The scene tracker already keeps "${name}" by itself. Call your field something else.`);
     }
     const about = f.about === "person" ? "person" : "scene";
     const hint = typeof f.hint === "string" ? f.hint.replace(/\s+/g, " ").trim().slice(0, OWN_FIELD_LIMITS.hint) : "";
@@ -465,7 +465,7 @@ function lineOf(world: WorldDb, cast: readonly CastMember[], what: string, perso
     return { key: what, personId };
   }
   const field = ownFields(world).find((f) => ownKey(f.id) === what);
-  if (!field) throw new UserError("The tracker keeps no such line.", 404);
+  if (!field) throw new UserError("The scene tracker keeps no such line.", 404);
   if (field.about === "scene") return { key: what, personId: null };
   if (personId === undefined || !cast.some((c) => c.personId === personId)) throw new UserError("That person isn't in this scene.", 404);
   return { key: what, personId };

@@ -31,7 +31,7 @@ test("a stranger two days on has heard what was done, until it is hushed up", as
   await say(page, "Sam nods to the man with the cart.");
   await expect(replies(page).last()).not.toContainText("has heard about you");
   await openElse(page, "Who is here");
-  await expect(elseWord(page, "Word of you")).toHaveCount(0);
+  await expect(elseWord(page, "Reputation")).toHaveCount(0);
 
   await page.goto("/#/settings/word");
   const box = page.locator("[data-word] input[type=checkbox]");
@@ -45,7 +45,7 @@ test("a stranger two days on has heard what was done, until it is hushed up", as
   await finished(page);
   await say(page, "Sam buys a bag of chestnuts.");
   await expect(replies(page).last()).toContainText(HEARD);
-  await openElse(page, "Word of you");
+  await openElse(page, "Reputation");
   const person = page.locator('[data-word-person="Old Ferris"]');
   await expect(person).toContainText("No story has shown them meeting Sam Calloway before this scene. They have heard:");
   await expect(person).toContainText(`${WINDOW} Talk of this part of the world.`);
@@ -63,7 +63,7 @@ test("a stranger two days on has heard what was done, until it is hushed up", as
   await expect(replies(page).last()).not.toContainText("has heard about you");
 
   // And it can be let out again.
-  await openElse(page, "Word of you");
+  await openElse(page, "Reputation");
   await page.getByRole("button", { name: "Let it get about" }).click();
   await expect(person).toContainText(WINDOW);
 });

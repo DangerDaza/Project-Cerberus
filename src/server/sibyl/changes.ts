@@ -235,7 +235,7 @@ export function cardsFrom(world: WorldDb, raws: readonly Record<string, unknown>
             id: nextId(),
             kind: raw.do,
             folkPart: part,
-            note: near ? `This world already has ${near}. If that is the same ${kind}, pass this over.` : isDeletedName(world, kind, name) ? `You deleted ${name} before. That one can be put back from the ${kind === "person" ? "People" : "Places"} page.` : "",
+            note: near ? `This world already has ${near}. If that is the same ${kind}, pass this over.` : isDeletedName(world, kind, name) ? `You deleted ${name} before. That one can be put back from the ${kind === "person" ? "Characters" : "Places"} page.` : "",
           };
         }
         break;

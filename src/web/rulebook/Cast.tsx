@@ -154,7 +154,7 @@ export function CastForm({
   if (!caster) {
     return (
       <form ref={ref} className={cx("form cast-form", alone && "popover")} aria-label="Cast" onSubmit={(e) => e.preventDefault()}>
-        <p className="muted">Nobody here who is on their feet has spellcasting on their sheet. A class that casts spells brings it: a sheet opens from the person's own page, under People.</p>
+        <p className="muted">Nobody here who is on their feet has spellcasting on their sheet. A class that casts spells brings it: a sheet opens from the person's own page, under Characters.</p>
         {alone && (
           <div className="row">
             <Button onClick={onClose}>Close</Button>
@@ -339,7 +339,7 @@ export function CastForm({
       {!spell && divine ? (
         list
       ) : !spell ? (
-        <p className="muted">{caster.name} has no spells on their sheet yet. They are chosen on their sheet, which opens from their own page under People.</p>
+        <p className="muted">{caster.name} has no spells on their sheet yet. They are chosen on their sheet, which opens from their own page under Characters.</p>
       ) : (
         <>
           {list}

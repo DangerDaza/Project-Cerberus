@@ -100,9 +100,9 @@ test("the world now shows where everyone was last seen", async ({ page, request 
   await say(page, "Walter walks out.");
   await expect(nowLine(page)).toHaveText(/with Sarah$/);
 
-  await openElse(page, "The world now");
+  await openElse(page, "Scene tracker");
   const world = page.locator("[data-world-now]");
-  await expect(world.getByRole("heading", { name: "The world now" })).toBeVisible();
+  await expect(world.getByRole("heading", { name: "Scene tracker" })).toBeVisible();
   // Here: who is in the scene, and who has left it.
   const here = world.locator('[data-now="here"]');
   await expect(here).toContainText("The kitchen at home");
@@ -133,7 +133,7 @@ test("a place keeps how it has been left, on the scene and on the world's page",
   await expect(row(page, "the place")).toContainText("Hollin's corner shop");
   await expect(row(page, "the place's state")).toContainText("As it always was");
 
-  await openElse(page, "The world now");
+  await openElse(page, "Scene tracker");
   const world = page.locator("[data-world-now]");
   const kitchen = world.locator("[data-place-state]").filter({ hasText: "Front window boarded up." });
   await expect(kitchen).toHaveCount(1);
@@ -174,7 +174,7 @@ test("replies written while the tracker was off are read when asked, from the sc
 
     await openElse(page, "Who is here");
     const behind = page.locator("[data-track-behind]");
-    await expect(behind).toContainText("The tracker has not read 2 replies of this scene.");
+    await expect(behind).toContainText("The scene tracker has not read 2 replies of this scene.");
     await expect(row(page, "the time")).toContainText("7:40 pm");
     await expect(row(page, "the weather")).toContainText("Rain");
 
@@ -198,7 +198,7 @@ test("the tracker has a card of its own in Settings", async ({ page, request }) 
   await openStory(page, request);
   await page.goto("/#/settings/tracker");
   const card = page.locator('[data-settings="tracker"]');
-  await expect(card.getByRole("heading", { name: "The tracker" })).toBeVisible();
+  await expect(card.getByRole("heading", { name: "Scene tracker" })).toBeVisible();
   const box = card.getByRole("checkbox", { name: /Keep the scene up to date/ });
   await expect(box).toBeChecked();
   await box.uncheck();

@@ -244,7 +244,7 @@ const TOO_LARGE = "That file is too large to be a chat Cerberus can bring in.";
 async function chatIn(c: Context, hidden: boolean): Promise<{ chat: ChatRead; fileName: string }> {
   const bytes = new Uint8Array(await c.req.arrayBuffer());
   if (bytes.length > CHAT_LIMITS.fileBytes) throw new UserError(TOO_LARGE, 413);
-  const notText = whatBytesAre(bytes) ?? (isPng(bytes) ? "That file is a picture, not a chat. If it is a character's picture, it is brought in on the People page." : null);
+  const notText = whatBytesAre(bytes) ?? (isPng(bytes) ? "That file is a picture, not a chat. If it is a character's picture, it is brought in on the Characters page." : null);
   if (notText) throw new UserError(notText);
   const read = readChatFile(Buffer.from(bytes).toString("utf8"), { hidden });
   if (!read.ok) throw new UserError(read.why);

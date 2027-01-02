@@ -85,11 +85,11 @@ test("on a phone Settings is its groups, a group opens to its parts, and nothing
   await openStory(page, request);
   await page.goto("/#/settings");
   await expect(page.getByRole("group", { name: "This world" })).toBeVisible();
-  await (await part(page, "The tracker")).tap();
-  await expect(page.getByRole("heading", { name: "The tracker", exact: true })).toBeInViewport();
+  await (await part(page, "Scene tracker")).tap();
+  await expect(page.getByRole("heading", { name: "Scene tracker", exact: true })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await page.goBack();
   // The group is as it was left.
-  await expect(page.getByRole("link", { name: "The tracker" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Scene tracker" })).toBeVisible();
   await context.close();
 });

@@ -78,7 +78,7 @@ export function Hour({
   const here = view.people.filter((p) => p.here || p.present);
   const away = view.people.filter((p) => !p.here && !p.present && p.line);
   const free = view.people.filter((p) => !p.here && !p.present && !p.line);
-  const daysPage = <a href={href.world(worldId, "days")}>Their days</a>;
+  const daysPage = <a href={href.world(worldId, "days")}>Schedules</a>;
 
   return (
     <main className="page" data-page="hour">
@@ -93,7 +93,7 @@ export function Hour({
       </div>
       {!view.on && (
         <Notice kind="info">
-          The narrator is not told any of this now. You can switch it on in <a href={href.settings("days")}>Settings</a>, under Days of their own.
+          The narrator is not told any of this now. You can switch it on in <a href={href.settings("days")}>Settings</a>, under Schedules.
         </Notice>
       )}
       {!view.tells ? (

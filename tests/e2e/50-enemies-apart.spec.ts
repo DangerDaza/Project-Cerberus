@@ -24,14 +24,14 @@ for (const [name, size] of [["a computer", { width: 1440, height: 900 }], ["a ph
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     if (process.env.PICTURES) await page.screenshot({ path: `${process.env.PICTURES}/people-${size.width}.png`, fullPage: true });
 
-    await fold.getByRole("button", { name: "Keep Bandit 2 in People" }).click();
+    await fold.getByRole("button", { name: "Keep Bandit 2 in Characters" }).click();
     await expect(fold.locator("summary")).toHaveText("Enemies from fights (2)");
     // The fold stays as it was left, and the one kept is above it now.
     await expect(fold).toHaveAttribute("open", "");
     await expect(fold.locator('[data-person-row="Bandit 2"]')).toHaveCount(0);
     await expect(personRow(page, "Bandit 2")).toBeVisible();
     const world = await json<WorldDetail>(await request.get(`/api/worlds/${worldId}`));
-    expect(world.people.find((p) => p.name === "Bandit 2")!.privateNotes).toContain("Kept in People");
+    expect(world.people.find((p) => p.name === "Bandit 2")!.privateNotes).toContain("Kept in Characters");
 
     // A new story offers the people, and the one who was kept, and no other enemy.
     await page.goto(`/#/world/${worldId}`);

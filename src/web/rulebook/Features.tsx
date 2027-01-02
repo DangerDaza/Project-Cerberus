@@ -289,7 +289,7 @@ export function FeaturesForm({
   if (!who) {
     return (
       <div ref={ref} className={shell} role="group" aria-label="Class features">
-        <p className="fine">Nobody in this scene has a class on their sheet. Give your character a class on their own page, under People.</p>
+        <p className="fine">Nobody in this scene has a class on their sheet. Give your character a class on their own page, under Characters.</p>
         {alone && (
           <div className="row">
             <Button onClick={onClose}>Close</Button>

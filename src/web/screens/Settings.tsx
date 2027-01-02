@@ -273,7 +273,7 @@ export function Settings() {
 
           <Part id="tracker">
             <section className="section" id="settings-tracker" data-settings="tracker">
-              <h3>The tracker</h3>
+              <h3>Scene tracker</h3>
               <TrackerJobForm key={app.connections.length} />
             </section>
           </Part>
@@ -284,7 +284,7 @@ export function Settings() {
               <p className="muted">
                 A world keeps a web of who is what to whom, who belongs where, who has what and who died by whose hand. It is worked out once from what is written about the world, and after each reply
                 the note-taker's AI is asked what the reply changed in it: one more small request for each reply. The narrator is told how the people in a scene are tied. The Atlas shows it
-                under The web, Who has what and Revenge.
+                under Relationships, Inventory and Revenge.
               </p>
               <label className="check">
                 <input
@@ -427,11 +427,11 @@ export function Settings() {
 
           <Part id="word">
             <section className="section" id="settings-word" data-word>
-              <h3>Word of you</h3>
+              <h3>Reputation</h3>
               <p className="muted">
                 What your character does gets about. With this on, the narrator is told what the people in a scene could have heard of it by now, and who has heard nothing at all. It goes by what
                 your stories have shown: how long ago it was, how far off, who was there, and who knows whom. The barman across the river has heard who broke the window. A stranger off the train
-                does not even know your name. The Atlas gains a chapter, Word of you, that shows who has heard what, where you can also hush a thing up or let it get about. No AI is asked anything more
+                does not even know your name. The Atlas gains a chapter, Reputation, that shows who has heard what, where you can also hush a thing up or let it get about. No AI is asked anything more
                 for this. It adds a few lines to what the narrator is sent with a reply.
               </p>
               <label className="check">
@@ -452,13 +452,13 @@ export function Settings() {
 
           <Part id="days">
             <section className="section" id="settings-days" data-days>
-              <h3>Days of their own</h3>
+              <h3>Schedules</h3>
               <p className="muted">
                 Left to itself, a story leaves its people standing where you last saw them: the smith is at the forge at three in the morning, and whoever you ask for is always in. With this on,
                 everyone in a world can have a day of their own, a few lines of where they are and what they are at, hour by hour. The narrator is told who would be where at the story's hour, who
-                has somewhere else to be, and that a place is empty at night. It is habit, not fact: what the story shows always wins. The Atlas gains two chapters, Their days and At this
+                has somewhere else to be, and that a place is empty at night. It is habit, not fact: what the story shows always wins. The Atlas gains two chapters, Schedules and At this
                 hour. No AI is asked anything for this, and it adds a few lines to what the narrator is sent with a reply. You can write the days by hand. If you would rather have them written for
-                you, a button on Their days does it with one request to the note-taker's AI each time you press it.
+                you, a button on Schedules does it with one request to the note-taker's AI each time you press it.
               </p>
               <label className="check">
                 <input
@@ -478,9 +478,9 @@ export function Settings() {
 
           <Part id="mystery">
             <section className="section" id="settings-mystery">
-              <h3>A mystery</h3>
+              <h3>Mystery</h3>
               <p className="muted">
-                Something for your character to find out, with its answer settled before anybody goes looking. With this on, the Atlas gains a chapter, A mystery, where you ask for one. The AI that writes the
+                Something for your character to find out, with its answer settled before anybody goes looking. With this on, the Atlas gains a chapter, Mystery, where you ask for one. The AI that writes the
                 story thinks it up out of your world, a second request checks that it holds together, and you are told only the question. The clues are written from the answer. Everything else in the
                 story is scenery, and the narrator is told to leave it at that. What the two heads make up is kept true as well. This is the newest part of Cerberus, and the least sure to work.
               </p>
@@ -506,7 +506,7 @@ export function Settings() {
               <p className="muted">
                 For trying a different turn from an earlier point without losing the story you have. With this on, take a few turns back with Undo and play on differently, and the turns you left are
                 kept: the words Other tellings appear under the line you write on. Press them to see what each holds, and go to one. The telling you were in is kept in its place, so you can go back
-                and forth. Only the telling you are in is the story: the notes, the tracker and the rest of the world follow it, and nothing is ever told twice. Tellings are kept until the scene ends,
+                and forth. Only the telling you are in is the story: the notes, the scene tracker and the rest of the world follow it, and nothing is ever told twice. Tellings are kept until the scene ends,
                 five at most for a story. Going to one asks the narrator for nothing: the turns come back as they were written.
               </p>
               <label className="check">
@@ -551,10 +551,10 @@ export function Settings() {
 
           <Part id="seeds">
             <section className="section" id="settings-seeds" data-seeds>
-              <h3>Fill in a world</h3>
+              <h3>World builder</h3>
               <p className="muted">
                 A story in an empty world tends to go the same way every time, because the narrator and the two heads have nothing of the world's own to work from. With this on, the Atlas gains the
-                chapter Fill in this world. There you say a line or two about the world and press Suggest, and the note-taker's AI writes a few people who want things, places, Knives, chance
+                chapter World builder. There you say a line or two about the world and press Suggest, and the note-taker's AI writes a few people who want things, places, Knives, chance
                 cards and, if you give the world's first day, a plot or two. You read them, change what you like, and tick the ones to keep. Each press is one request to that AI. Nothing is added
                 to a world that you did not tick.
               </p>
@@ -1195,7 +1195,7 @@ function TrackerJobForm() {
   if (app.connections.length === 0) {
     return (
       <div className="card muted">
-        <p><ConnectFirst /> first. The tracker uses the note-taker's AI unless you choose another.</p>
+        <p><ConnectFirst /> first. The scene tracker uses the note-taker's AI unless you choose another.</p>
       </div>
     );
   }
@@ -1209,7 +1209,7 @@ function TrackerJobForm() {
   return (
     <div className="card form">
       <p className="muted">
-        After each reply the tracker reads what was just written and brings the scene up to date: how much time went by, where the story is, the weather, who came and went, and what each person
+        After each reply the scene tracker reads what was just written and brings the scene up to date: how much time went by, where the story is, the weather, who came and went, and what each person
         there is doing, how they look and how they seem. It reports only what changed, each change has to quote the words that show it, and Cerberus throws out a change whose quote isn't really in
         the reply. The clock only ever moves forward. It works in the background, beside the note-taker, and never holds up the story.
       </p>
@@ -1218,7 +1218,7 @@ function TrackerJobForm() {
         <span>
           Keep the scene up to date
           <span className="field-hint" style={{ display: "block" }}>
-            Switched off, the time, the place and the weather move only when you change them, and people leave only when you say so. The tracker reads with the note-taker, so it also rests while
+            Switched off, the time, the place and the weather move only when you change them, and people leave only when you say so. The scene tracker reads with the note-taker, so it also rests while
             the note-taker is switched off.
           </span>
         </span>
@@ -1228,7 +1228,7 @@ function TrackerJobForm() {
         <span>
           Show how it came to be so
           <span className="field-hint" style={{ display: "block" }}>
-            Adds a section to "The world now": for each person and place of the story, every change the tracker wrote down, newest first, with the words that showed it and a way to that line.
+            Adds a section to "Scene tracker": for each person and place of the story, every change the scene tracker wrote down, newest first, with the words that showed it and a way to that line.
             It asks no AI anything, and holds only what the story you are playing has shown.
           </span>
         </span>

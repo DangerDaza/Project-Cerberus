@@ -80,7 +80,7 @@ export function Happened({ world }: { world: WorldDetail }) {
   const [editing, setEditing] = useState<Happening | "new" | null>(null);
 
   if (error) return <Notice>{error}</Notice>;
-  if (!moves) return <Loading what="what has happened" />;
+  if (!moves) return <Loading what="the history" />;
 
   // Newest first: it is read as a record, from now backwards.
   const list = [...moves.happenings].sort((a, b) => (a.when < b.when ? 1 : a.when > b.when ? -1 : b.id - a.id));
