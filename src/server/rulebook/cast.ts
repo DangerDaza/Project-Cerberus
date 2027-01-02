@@ -90,7 +90,7 @@ import { lessWhy, lessened, type HitAnswer } from "../../shared/rulebook-answers
 import { hiddenWords, hidesWords, isObscured, needsSight, unseenAttackerWhy, unseenSpell, unseenTargetWhy } from "../../shared/rulebook-sight.ts";
 import { kindOf, kindRule, kindSaid, kindSave, wrongKind } from "../../shared/rulebook-kind.ts";
 import { hitDropped, hitFor, noHitWhy, notTheOneHit, onHit, onHitDamage, onHitSays, wrongHit, type Hit } from "../../shared/rulebook-on-hit.ts";
-import { ENFEEBLED_DIE, GIVEN_CONDITIONS, feebleDamageWhy, lastingFeeble, lastingGuardSave, lastingPlus, GAZE_FEET, gazedBy, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { allEaten, feebleDie, GIVEN_CONDITIONS, feebleDamageWhy, lastingFeeble, lastingGuardSave, lastingPlus, GAZE_FEET, gazedBy, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { givenFrom, turnDone, type Leaves } from "../../shared/rulebook-leaves.ts";
 import { droppedThisTurn, heldMost, heldRule, isMark, markStrike } from "../../shared/rulebook-held.ts";
 import { sizesOver } from "../../shared/rulebook-grapple.ts";
@@ -120,6 +120,7 @@ import {
 } from "../../shared/rulebook-metamagic.ts";
 import { AID, aidAmount, ridersOf, dashesSays, spellKeeps, spellLeaves, spellMost } from "../../shared/rulebook-spell-leaves.ts";
 import { DISPEL, DISPEL_KEEPS, UNCURSE, UNCURSE_KEEPS } from "../../shared/rulebook-dispel.ts";
+import { MENDING, MENDING_KEEPS, madeWhole, nothingToMend, stings } from "../../shared/rulebook-eaten.ts";
 import { AURA, BOND, MAZE, SPHERE, UNBOUND, enclosedIn, hopeMore, hopeWhy, outOfReach, outside, wardSays } from "../../shared/rulebook-wards.ts";
 import { diceOrder, exhaustionName } from "../../shared/rulebook-rest.ts";
 import { tiredCard } from "./rest.ts";
@@ -151,7 +152,8 @@ import { blowOn } from "./blow.ts";
 import { castsNow } from "./casts.ts";
 import { ownFormSpells } from "../../shared/rulebook-subclass.ts";
 import { SPELL_ANSWER, SPELL_PLUS, ownShot, ownSpellReach, ownTwos, ownFury, ownPoints, ownRecalls, ownRethrows, ownSpellPlus, ownSpellproof, ownTurns, ownWarded, ownWays, pierced, rethrown, rethrownWhy, type OwnDone } from "../../shared/rulebook-subplay.ts";
-import { sheetIn } from "./shape.ts";
+import { hasAnother, sheetIn } from "./shape.ts";
+import { givenShort } from "../../shared/rulebook-short.ts";
 import type { ClassKey } from "../../shared/rulebook-classkeys.ts";
 import { classLevel, isMulti, partOf } from "../../shared/rulebook-multi.ts";
 
@@ -276,7 +278,7 @@ const weaponView = (entry: SpellEntry, weapons: () => string[]): Pick<SpellView,
  */
 const beadView = (entry: SpellEntry): Pick<SpellView, "keeps" | "repeats"> => (isBead(entry.name) ? { keeps: BEAD_KEEPS, repeats: true } : {});
 /** The spells that go by Hit Points, the illusion of a Phantasmal Force and the rays of a Prismatic Spray say what the app does themselves. */
-const powerView = (entry: SpellEntry): Pick<SpellView, "keeps" | "ends" | "most" | "named" | "repeats"> => ({
+const powerView = (entry: SpellEntry, worn: readonly string[]): Pick<SpellView, "keeps" | "ends" | "most" | "named" | "repeats"> => ({
   ...(POWER_KEEPS[entry.name] && !spellLeaves(entry.name) ? { ends: POWER_KEEPS[entry.name]! } : {}),
   ...(POWER_ONE.has(entry.name) ? { most: 1 } : {}),
   ...(entry.name === POWER_HEAL || entry.name === MASS_HEAL ? { named: true as const } : {}),
@@ -287,6 +289,7 @@ const powerView = (entry: SpellEntry): Pick<SpellView, "keeps" | "ends" | "most"
   ...(entry.name === DOOR ? { most: 1, ends: DOOR_KEEPS } : {}),
   ...(entry.name === DISPEL ? { most: 1, named: true as const, ends: DISPEL_KEEPS } : {}),
   ...(entry.name === UNCURSE ? { most: 1, named: true as const, ends: UNCURSE_KEEPS } : {}),
+  ...(entry.name === MENDING ? { most: 1, ends: `${MENDING_KEEPS}${worn.length > 0 ? ` Eaten away now: ${worn.join(", ")}.` : ""}` } : {}),
 });
 const heatView = (entry: SpellEntry, metal: () => string[]): Pick<SpellView, "keeps" | "most" | "named" | "choice" | "repeats"> =>
   isHeatMetal(entry.name) ? { keeps: HEAT_KEEPS, most: 1, named: true, choice: { what: "object", options: metal(), none: ONLY_METAL }, repeats: true } : {};
@@ -478,8 +481,11 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
   // And what of theirs is of metal: what Heat Metal can be on.
   let metals: string[] | undefined;
   const metal = (): string[] => (metals ??= [...new Set(sceneIds(world, storyId).flatMap((id) => metalOf(sheetIn(world, storyId, id, uses))))].sort());
+  // What Mending can put right, of whoever is here.
+  const here = sceneIds(world, storyId);
+  const worn = lasting.filter((g) => g.what === "eaten" && here.includes(g.personId) && !allEaten(g)).map((g) => `${g.who}'s ${givenShort(g)}`);
   const out: CastingView[] = [];
-  for (const personId of sceneIds(world, storyId)) {
+  for (const personId of here) {
     const person = world.getPerson(personId);
     const sheet = sheetOf(world, personId);
     const casting = sheet.casting;
@@ -524,7 +530,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         ...weaponView(entry, weapons),
         ...heatView(entry, metal),
         ...beadView(entry),
-        ...powerView(entry),
+        ...powerView(entry, worn),
         ...wayView(cls && statesOf(cls).some((p) => p.own) ? wayNow(world, storyId, person, entry) : null),
         ...reactView(setOffNow(world, storyId, person, entry.name)),
         ...(purse && how === "slot" ? pointsView(purse, entry) : {}),
@@ -557,7 +563,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
       ...weaponView(entry, weapons),
       ...heatView(entry, metal),
         ...beadView(entry),
-        ...powerView(entry),
+        ...powerView(entry, worn),
       ...more,
     });
     for (const entry of ritualsOfBook(sheet)) {
@@ -687,8 +693,9 @@ export function playViewSpells(world: WorldDb, storyId: number): RulebookPlay | 
   if (!view || view.mode !== "full") return view;
   const events = useEvents(world, storyId);
   // A base Armor Class is said with the Dexterity modifier as it is now, on a line from before it was kept as well.
+  // And what acid and rust left of somebody's things, whichever fight it was in: one that is gone is told until they have another.
   const lasting = lastingNow(world, storyId)
-    .filter((g) => g.minutes !== undefined)
+    .filter((g) => g.minutes !== undefined || (g.what === "eaten" && !(allEaten(g) && hasAnother(world, storyId, g.personId, g.word ?? ""))))
     .map((g) => (g.what === "ac-base" ? { ...g, dex: abilityModifier(sheetIn(world, storyId, g.personId, events).scores.dex) } : g));
   const acNow: Record<number, number> = {};
   for (const s of view.standing ?? []) acNow[s.personId] = vitalsNow(world, storyId, s.personId, events).ac;
@@ -1642,8 +1649,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   const feebleNow = (fell: DamageRolled[]): DamageRolled[] => {
     const thrown = ownTwos(classStateOf(sheet), fell);
     if (!feeble || !thrown.some((d) => d.dice.length > 0)) return thrown;
-    const off = die(ENFEEBLED_DIE);
-    ownWhy.push(feebleDamageWhy(feeble.source, off));
+    const off = die(feebleDie(feeble));
+    ownWhy.push(feebleDamageWhy(feeble, off));
     return lessDamage(thrown, off);
   };
   // classes/cleric/cleric-subclass-life-domain/level-17-supreme-healing: "don't roll those dice for the healing;
@@ -2408,6 +2415,13 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   let lifted: (Endings & { cards?: { id: number; name: string }[] }) | undefined;
   if (how !== "again" && r.plain !== true && entry.name === DISPEL) lifted = dispels(world, storyId, caster, targets[0]!, by.ability, slot);
   if (how !== "again" && r.plain !== true && entry.name === UNCURSE) lifted = uncurses(world, storyId, targets[0]!, true);
+  // Mending on somebody: armor or a weapon of theirs that acid or rust has been at (src/shared/rulebook-eaten.ts).
+  if (r.plain !== true && entry.name === MENDING && targets[0]) {
+    if (targets.length > 1) throw new UserError(`${MENDING} is for one thing: say whose.`);
+    const done = madeWhole(targets[0], now);
+    lifted = { lifts: done?.lifts ?? [], stops: [], says: [done?.says ?? nothingToMend(targets[0].name)] };
+    gives.push(...(done?.gives ?? []));
+  }
   for (const personId of warded_) lifts.push({ personId, what: "deathward" });
   const restored = ending ? results.find((res) => res.targetId === targets[0]?.id) : undefined;
   if (ending && restored) {
@@ -2516,6 +2530,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     ownWhy.push(...lifted.says);
     if (!ending) ended.push(...lifted.says);
   }
+  // A Black Pudding burns whoever hits it by hand, with a spell as with a blade (docs/rulebook.md R226).
+  for (const res of results) if (effect?.attack === "melee" && res.attack?.hit && hasFeature(sheetIn(world, storyId, res.targetId).features, "stinging")) gives.push(stings(caster, res.targetId));
   if (ending?.what === "exhaustion" && restored) {
     // "1 Exhaustion level": the card goes down by one, and is taken off with the last.
     const tired = tiredCard(world, storyId, restored.targetId);

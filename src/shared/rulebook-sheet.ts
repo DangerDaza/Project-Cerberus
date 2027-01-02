@@ -9,6 +9,7 @@
 // (monsters/parts-of-a-stat-block/challenge-rating/proficiency-bonus:
 // the bonus "is reflected in saving throws, skills, and other statistics").
 
+import { listed } from "./rulebook-aura.ts";
 import type { Ability, CreatureEntry, RuleStatBlock } from "./rulebook.ts";
 import { attacksFromStatBlock } from "./rulebook-attack.ts";
 import { castingFromStatBlock } from "./rulebook-spells.ts";
@@ -121,12 +122,12 @@ export function sheetFromStatBlock(block: StatBlockNumbers, asPrinted?: Pick<Rul
     }
   }
 
-  const listed = new Map<SkillId, number>();
-  for (const { skill, bonus } of readSkillsLine(block.fields.Skills ?? "")) listed.set(skill, bonus);
+  const onLine = new Map<SkillId, number>();
+  for (const { skill, bonus } of readSkillsLine(block.fields.Skills ?? "")) onLine.set(skill, bonus);
   const skills: SkillId[] = [];
   const expertise: SkillId[] = [];
   for (const s of SKILLS) {
-    const bonus = listed.get(s.id);
+    const bonus = onLine.get(s.id);
     if (bonus === undefined) continue;
     const mod = abilityModifier(scores[s.ability]);
     const over = bonus - mod;
@@ -143,7 +144,7 @@ export function sheetFromStatBlock(block: StatBlockNumbers, asPrinted?: Pick<Rul
   // way keeps it and does not use it.
   const fight = vitalsFromStatBlock(block);
   // Its attacks are in the stat block as printed, under Actions, when that was handed over too.
-  const struck = asPrinted ? attacksFromStatBlock(asPrinted) : { attacks: [], notes: [] };
+  const struck = asPrinted ? attacksFromStatBlock(asPrinted) : { attacks: [], notes: [], acts: [], unplayed: [] };
   // So is its Spellcasting: the ability, the numbers it states and its spells by how often each is cast.
   const cast = asPrinted ? castingFromStatBlock(asPrinted) : { notes: [] };
   // And the traits of its that are always on and change a roll: Magic Resistance and Evasion are the two the app plays.
@@ -167,6 +168,7 @@ export function sheetFromStatBlock(block: StatBlockNumbers, asPrinted?: Pick<Rul
       vitals: fight.vitals,
       ...(struck.attacks.length > 0 ? { attacks: struck.attacks } : {}),
       ...(struck.multiattack ? { multiattack: struck.multiattack } : {}),
+      ...(struck.acts.length > 0 ? { acts: struck.acts } : {}),
       ...(cast.casting ? { casting: cast.casting } : {}),
       ...(features.length > 0 ? { features } : {}),
       ...(challenge ? { challenge } : {}),
@@ -177,6 +179,7 @@ export function sheetFromStatBlock(block: StatBlockNumbers, asPrinted?: Pick<Rul
     fightNotes: [
       ...fight.notes,
       ...struck.notes,
+      ...(struck.unplayed.length > 0 ? [`The app does not play all that ${listed(struck.unplayed)} ${struck.unplayed.length === 1 ? "does" : "do"}, so ${struck.unplayed.length === 1 ? "it is" : "they are"} left to the story.`] : []),
       ...cast.notes,
       ...(features.length > 0 ? [`Ticked under Features, from its traits: ${features.map((id) => featureOf(id)?.name ?? id).join(", ")}.`] : []),
     ],

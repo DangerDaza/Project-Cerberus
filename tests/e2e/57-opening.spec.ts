@@ -34,7 +34,7 @@ test("a window opens with it, the front page is under it, it ends by itself and 
 test("Skip sends it on its way, and a second press ends it", async ({ page }) => {
   await page.goto("/");
   await shown(page);
-  await page.getByRole("button", { name: "Skip" }).click();
+  await page.getByRole("button", { name: "Skip", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(opening(page)).toHaveCount(0, { timeout: 500 });
   await expect(page).toHaveURL(/\/$/);

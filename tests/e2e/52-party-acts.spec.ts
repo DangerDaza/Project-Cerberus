@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { composer, finished, json, offMap, openStory } from "./helpers.ts";
+import { composer, finished, json, offMap, openStory, doorsOpen } from "./helpers.ts";
 
 // Whoever fights beside the player takes their own turn (docs/rulebook.md R179): by themselves, with the reason in a
 // line, unless the player takes it over. The test server's worlds are started the other way (CERBERUS_PARTY), so that
@@ -29,6 +29,7 @@ async function ready(page: Page, request: APIRequestContext, against = "Ogre", p
   await composer(page).fill(`I step into the yard. This comes to blows: against ${against}; beside Sarah; for an ambush in the yard.`);
   await composer(page).press("Enter");
   await expect(screen(page)).toBeVisible({ timeout: 15_000 });
+  await doorsOpen(page);
   await expect(turn(page)).toHaveText("Your turn");
   return worldId;
 }

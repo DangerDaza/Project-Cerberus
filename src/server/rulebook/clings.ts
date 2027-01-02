@@ -6,7 +6,7 @@
 import { startsWhy } from "../../shared/rulebook-breakfree.ts";
 import { DETACH_FEET, EXHAUSTION_DIES, chokedLevels, chokesSays, tieOf } from "../../shared/rulebook-clings.ts";
 import { ledBy, type FightState } from "../../shared/rulebook-fight.ts";
-import { ENFEEBLED_DIE, feebleDamageWhy, lastingFeeble, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { feebleDie, feebleDamageWhy, lastingFeeble, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
 import { tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
 import { feetLeft, type Spends } from "../../shared/rulebook-turn.ts";
@@ -53,9 +53,9 @@ export function clingsBegins(world: WorldDb, storyId: number, personId: number):
     const saps = g.saps!;
     const dice = Array.from({ length: saps.count }, () => dieOf(personId, saps.sides));
     const feeble = lastingFeeble(lastingNow(world, storyId), personId);
-    const off = feeble ? dieOf(personId, ENFEEBLED_DIE) : 0;
+    const off = feeble ? dieOf(personId, feebleDie(feeble)) : 0;
     const amount = Math.max(0, dice.reduce((a, b) => a + b, saps.plus ?? 0) - off);
-    const why = [startsWhy(g.source, dice, saps.sides, saps.plus, `${nameOf(world, personId)}'s turn`), ...(feeble ? [feebleDamageWhy(feeble.source, off)] : [])];
+    const why = [startsWhy(g.source, dice, saps.sides, saps.plus, `${nameOf(world, personId)}'s turn`), ...(feeble ? [feebleDamageWhy(feeble, off)] : [])];
     try {
       if (amount > 0) changeHitPoints(world, storyId, { personId: g.personId, action: "damage", amount, kind: saps.kind }, { writing: false, why, began: true, from: g.source });
       else tells(world, storyId, `${why.join(" ")} It does ${g.who} no harm.`);

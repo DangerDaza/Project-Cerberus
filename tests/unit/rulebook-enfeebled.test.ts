@@ -116,7 +116,7 @@ describe("in words and numbers", () => {
 
   it("why a roll is worse, and why a damage roll came to less", () => {
     expect(feebleRollWhy("Ray of Enfeeblement")).toBe("Ray of Enfeeblement: Disadvantage on a roll made with Strength.");
-    expect(feebleDamageWhy("Ray of Enfeeblement", 5)).toBe("Ray of Enfeeblement: 1d8 off the damage roll, a 5.");
+    expect(feebleDamageWhy({ source: "Ray of Enfeeblement" }, 5)).toBe("Ray of Enfeeblement: 1d8 off the damage roll, a 5.");
   });
 
   it("a number comes off a damage roll: off its first lot, then off the next, and never below 0", () => {

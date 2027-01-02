@@ -88,6 +88,8 @@ describe("the narrator's prompt", () => {
     expect(text).toContain("<event>Walter Brask joins the scene.</event>");
     expect(text).toContain("The player waits.");
     expect(text).toContain("Present now: Sam Calloway (the player), Sarah, Walter Brask.");
+    // Said again after the whole story: whoever speaks is marked, in the cast or not.
+    expect(promptOfLastReply(storyId).messages.at(-1)!.parts.at(-1)!.text).toContain("in the cast or not");
     // Someone who joins the story gets their full card from then on.
     expect(promptOfLastReply(storyId).system[2]!.text).toContain("## Walter Brask");
   });

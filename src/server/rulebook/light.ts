@@ -19,6 +19,7 @@
 
 import type { Apart } from "../../shared/rulebook-tell.ts";
 import { MULTIATTACK_MOST } from "../../shared/rulebook-multiattack.ts";
+import { readActs } from "../../shared/rulebook-acts.ts";
 import { readWorn } from "../../shared/rulebook-armor.ts";
 import { randomInt } from "node:crypto";
 import type { Condition } from "../../shared/rules.ts";
@@ -224,6 +225,8 @@ export function checkSheet(raw: unknown): Sheet {
     if (read.attacks.length > 0) sheet.attacks = read.attacks;
   }
   if (typeof r.multiattack === "string" && r.multiattack.trim() !== "") sheet.multiattack = r.multiattack.trim().slice(0, MULTIATTACK_MOST);
+  const acts = readActs(r.acts);
+  if (acts.length > 0) sheet.acts = acts;
   // What they wear. A sheet may leave it out, and then nothing follows from it.
   const worn = readWorn(r.worn);
   if ("problem" in worn) throw new UserError(worn.problem);
