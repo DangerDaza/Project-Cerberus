@@ -77,6 +77,7 @@ import { ATTACK_RULES_LABEL, CAST_RULES_LABEL } from "../rulebook/whichblow.ts";
 import { WHICH_RULES_LABEL } from "../rulebook/whichroll.ts";
 import { SKILLS } from "../../shared/rulebook-play.ts";
 import { FILL_LIST_LABEL, FILL_RULES_LABEL } from "../rulebook/fromstory.ts";
+import { DRESS_RULES_LABEL } from "../dungeon/dress.ts";
 import { BANTER_RULES_LABEL } from "../dungeon/stock.ts";
 import { SEED_RULES_LABEL } from "../seeds/seeds.ts";
 import { SIBYL_RULES_LABEL } from "../sibyl/asking.ts";
@@ -231,6 +232,9 @@ export function standinReply(req: AiRequest, salt = 0): string {
       const more = `${blows[2] ? ` beside="${blows[2]}"` : ""}${blows[3] ? ` surprised="${blows[3]}"` : ""}`;
       parts.push(`<fight against="${blows[1]}"${more}>${blows[4] ?? "a fight"}</fight>`);
     }
+    // "This comes to a dungeon: The Salt Crypt; who=dead ground=crypt size=small; for a lost girl." has it bring them there.
+    const place = /This comes to a dungeon: ([^;.]+)(?:; ([^;.]+))?(?:; for ([^;.]+))?\./.exec(said);
+    if (place && book.text.includes("Coming to a dungeon")) parts.push(`<dungeon name="${place[1]}"${(place[2] ?? "").replace(/(\w+)=(\w+)/g, ' $1="$2"').replace(/\s+/g, " ").replace(/^(?=\S)/, " ").trimEnd()}>${place[3] ?? "nobody has been inside yet"}</dungeon>`);
     // "This is cast: Cure Wounds at Bob by Sarah; Healing Word at Sarah." has it call for those, by the player's character where nobody is named.
     const cast = /This is cast: ([^.]+)\./.exec(said);
     if (cast && book.text.includes("<spell who=")) {
@@ -809,6 +813,19 @@ export function standinBanter(req: AiRequest): string {
   });
 }
 
+/** Every room and thing of a made dungeon gets its plain name with "salted" in it, and words that say which it is. */
+export function standinDress(req: AiRequest): string {
+  const plan = (req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "").split("# The plan\n")[1] ?? "";
+  const salted = (name: string): string => name.replace(/^(the|an?) /, "the salted ");
+  return JSON.stringify({
+    key: "the salt key",
+    prize: "a silver censer",
+    rooms: [...plan.matchAll(/^(r\d+): ([^.]+)\./gm)].map(([, id, name]) => ({ id, name: salted(name!), found: `(Stand-in) Salt lies on everything in ${id}.` })),
+    things: [...plan.matchAll(/^ {2}(t\d+), \w+: ([^.]+)\.( tells:)?/gm)].map(([, id, name, tells]) => ({ id, name: salted(name!), ...(tells ? { tells: `(Stand-in) There is salt on ${id}.` } : {}) })),
+    foes: [...plan.matchAll(/^(r\d+):[^\n]*(?:\n {2}[^\n]*)*?\n {2}who waits:/gm)].map(([, room]) => ({ room, comes: `(Stand-in) They come out of the salt in ${room}.` })),
+  });
+}
+
 /** The scripted account of a scene: what the player wrote in it, and nothing else. */
 export function standinAccount(req: AiRequest): string {
   const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
@@ -988,6 +1005,10 @@ export class StandinConnector implements Connector {
       }
       if (job === BANTER_RULES_LABEL) {
         const answer = req.model === "stand-in-unreadable-notes" ? "They say nothing." : standinBanter(req);
+        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
+      }
+      if (job === DRESS_RULES_LABEL) {
+        const answer = req.model === "stand-in-unreadable-notes" ? "It is dark in there." : standinDress(req);
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
       if (job === TELL_RULES_LABEL) {

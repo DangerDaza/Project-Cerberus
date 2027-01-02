@@ -5,7 +5,6 @@
 // and what was written for the visit. Walking asks no AI. The one request made here writes, as the party goes in, how
 // each room is told of and what may be said at each moment down there (stock.ts).
 
-import { DUNGEONS, dungeonOf } from "../../shared/dungeon-crypt.ts";
 import {
   FIGURES,
   fightGround,
@@ -51,9 +50,11 @@ import { getSetting, sheetOf } from "../rulebook/light.ts";
 import { takesHold } from "../rulebook/proof.ts";
 import { useOf } from "../used.ts";
 import { noGoods, goodsWords, readGoods } from "../../shared/rulebook-goods.ts";
+import { dressPlace } from "./dress.ts";
+import { placesIn, planOf } from "./places.ts";
 import { buildBanterPrompt, readBanter, type BanterAsk, type Stock } from "./stock.ts";
 import { makeSafe, notice, searchFor, sees, spring, watcher } from "./traps.ts";
-import { beenBefore, deadOf, deedOf, foesIn, foesSeen, looksOf, isUp, keepAt, keptOf, partyOn, standsAt, visitOf, type Visit } from "./visit.ts";
+import { deadOf, deedOf, foesIn, foesSeen, looksOf, isUp, keepAt, keptOf, partyOn, standsAt, visitOf, type Visit } from "./visit.ts";
 
 const STOCK_MS = 150_000;
 /** How often what has come of it so far is kept while it is being written. */
@@ -111,7 +112,7 @@ export function dungeonView(world: WorldDb, storyId: number): DungeonView | null
   const story = world.getStory(storyId);
   const scene = world.currentScene(storyId);
   if (!story || !scene || getSetting(world).mode !== "full") return null;
-  const v = visitOf(world.listMessages(storyId));
+  const v = visitOf(world, world.listMessages(storyId));
   if (v) {
     const walks = [story.player_id, ...v.run.party].flatMap((personId, i): Walks[] => {
       const p = world.getPerson(personId);
@@ -120,11 +121,10 @@ export function dungeonView(world: WorldDb, storyId: number): DungeonView | null
       if (!p || (state === "dead" && i > 0)) return [];
       return [{ personId, name: p.name, figure: v.run.figures[i] ?? "fighter", ...(state === "up" ? {} : { down: true as const }) }];
     });
-    return { ready: [], could: [], now: { ...v.run, at: standsAt(world, storyId, v).at, walks, foes: [...foesSeen(world, storyId, v), ...deadOf(world, storyId, v)], looks: [...[story.player_id, ...v.run.party].map((personId, i) => ({ personId, look: v.run.figures[i] ?? ("fighter" as const) })), ...looksOf(v)] } };
+    return { ready: [], could: [], now: { ...v.run, plan: v.d, at: standsAt(world, storyId, v).at, walks, foes: [...foesSeen(world, storyId, v), ...deadOf(world, storyId, v)], looks: [...[story.player_id, ...v.run.party].map((personId, i) => ({ personId, look: v.run.figures[i] ?? ("fighter" as const) })), ...looksOf(v)] } };
   }
   const here = partyLike(world, scene.id).filter((id) => id !== story.player_id);
-  const been = beenBefore(world.listMessages(storyId));
-  return { ready: DUNGEONS.map(({ id, name, about }) => ({ id, name, about, ...(been.has(id) ? { again: true as const } : {}) })), could: walksOf(world, [story.player_id, ...here]).slice(1), now: null };
+  return { ready: placesIn(world, storyId).filter((p) => p.here).map(({ d: { id, name, about }, been }) => ({ id, name, about, ...(been ? { again: true as const } : {}) })), could: walksOf(world, [story.player_id, ...here]).slice(1), now: null };
 }
 
 /** The words of an answer on the map: what is read beside it, and in bubbles over people's heads. */
@@ -133,16 +133,32 @@ const MAP_WORDS: WordRange = { minWords: 30, maxWords: 90 };
 export const wordsOnMap = (usual: WordRange): WordRange => ({ minWords: Math.min(MAP_WORDS.minWords, usual.minWords), maxWords: Math.min(MAP_WORDS.maxWords, usual.maxWords) });
 
 /** Whether the reply that comes next answers something said on the map, and not on the story's own page. */
-export function saidOnMap(history: readonly MessageRow[]): boolean {
+export function saidOnMap(world: WorldDb, history: readonly MessageRow[]): boolean {
   const last = history.findLast((m) => m.role !== "event");
-  return last?.role === "player" && parseJson<{ map?: boolean }>(last.data)?.map === true && visitOf(history) !== null;
+  return last?.role === "player" && parseJson<{ map?: boolean }>(last.data)?.map === true && visitOf(world, history) !== null;
 }
 
-/** What the narrator is told for a reply while the party is down there. Empty when it is not. */
+/** The dungeons this story has come to, for a narrator who may come back to one. Empty when there are none. */
+function knownLines(world: WorldDb, storyId: number, history: readonly MessageRow[]): string {
+  const known = placesIn(world, storyId, history);
+  if (known.length === 0 || getSetting(world).mode !== "full") return "";
+  const at = known.find((p) => p.here)?.d.name;
+  return [
+    "<dungeons>",
+    `Places of this story that are walked on the map, by their names: ${known.map((p) => `${p.d.name} (${p.been ? "they have been inside" : "nobody has gone in yet"})`).join("; ")}.`,
+    at ? `They are at the way into ${at} now, and the player can go in whenever they like. What is in there is not yours to tell.` : "",
+    "</dungeons>",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** What the narrator is told for a reply while the party is down there, and of such places when it is not. */
 export function dungeonLines(world: WorldDb, storyId: number, history: readonly MessageRow[]): string {
-  const v = visitOf(history);
+  const v = visitOf(world, history);
   const own = world.getPerson(world.getStory(storyId)?.player_id ?? 0);
-  if (!v || !own) return "";
+  if (!own) return "";
+  if (!v) return knownLines(world, storyId, history);
   const { d, run } = v;
   const room = roomAt(d, standsAt(world, storyId, v).at);
   const name = (id: string): string => d.rooms.find((r) => r.id === id)?.name ?? "";
@@ -173,7 +189,7 @@ export function dungeonLines(world: WorldDb, storyId: number, history: readonly 
     ways.length > 0 ? `Ways out of it: ${ways.join("; ")}.` : "",
     run.has.length > 0 ? `Found so far and carried: ${run.has.join(", ")}.` : "",
     `The map decides where they go and what is there. Do not move anyone to another room, open a door, take or find anything, or make up a room, a creature or a trap, and do not begin a fight: whoever waits down there is met on the map. What has not been looked at yet, they do not know. Leave the next step to the player.`,
-    saidOnMap(history) ? `The player reads this beside the map, so be brief: one or two people answer, in a sentence or two each, and whoever has nothing to add says nothing.` : "",
+    saidOnMap(world, history) ? `The player reads this beside the map, so be brief: one or two people answer, in a sentence or two each, and whoever has nothing to add says nothing.` : "",
     `</dungeon>`,
   ]
     .filter(Boolean)
@@ -206,11 +222,11 @@ export function dungeonDo(app: AppDb, world: WorldDb, storyId: number, raw: Reco
   if (opts.writing()) throw new UserError("The narrator is still writing. Wait for it to finish, or press Stop.", 409);
   if (fightNow(world, storyId)) throw new UserError("A fight is on. Finish it first.", 409);
   const write = (deed: DungeonDeed, text: string): MessageRow => world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dungeon", text, data: deed });
-  const v = visitOf(world.listMessages(storyId));
+  const v = visitOf(world, world.listMessages(storyId));
 
   if (raw.do === "enter") {
     if (v) throw new UserError("You are in a dungeon already.", 409);
-    const d = typeof raw.dungeon === "string" ? dungeonOf(raw.dungeon) : undefined;
+    const d = typeof raw.dungeon === "string" ? planOf(world, raw.dungeon) : undefined;
     if (!d) throw new UserError("That dungeon doesn't exist.", 404);
     const here = new Set(partyLike(world, scene.id));
     const party = [...new Set(Array.isArray(raw.party) ? raw.party : [])].filter((id): id is number => typeof id === "number" && id !== story.player_id && here.has(id));
@@ -222,7 +238,7 @@ export function dungeonDo(app: AppDb, world: WorldDb, storyId: number, raw: Reco
     const own = world.getPerson(story.player_id)!.name;
     const listed = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
     world.db.transaction(() => {
-      const entered = write({ do: "enter", dungeon: d.id, party, figures }, `${own} goes down into ${d.name}${listed ? ` with ${listed}` : " alone"}.`).id;
+      const entered = write({ do: "enter", dungeon: d.id, party, figures }, `${own} goes ${d.stone === undefined ? "down into" : "into"} ${d.name}${listed ? ` with ${listed}` : " alone"}.`).id;
       keepAt(world, storyId, { entered, fights: [] }, d.begins, 0);
       world.setMeta(stockKey(storyId), "");
     });
@@ -238,7 +254,7 @@ export function dungeonDo(app: AppDb, world: WorldDb, storyId: number, raw: Reco
     const there = new Set(world.listCast(scene.id).filter((c) => c.present).map((c) => c.personId));
     const takes = [...new Set(v.fights.flatMap((f) => f.deed?.foes.map((x) => x.personId) ?? []))].filter((id) => there.has(id));
     world.db.transaction(() => {
-      write({ do: "leave", ...(takes.length > 0 ? { takes } : {}) }, `${own} comes back up out of ${d.name}.`);
+      write({ do: "leave", ...(takes.length > 0 ? { takes } : {}) }, `${own} comes back ${d.stone === undefined ? "up out of" : "out of"} ${d.name}.`);
       for (const id of takes) world.setCastMember(scene.id, id, false, "");
     });
     return;
@@ -251,7 +267,7 @@ export function dungeonDo(app: AppDb, world: WorldDb, storyId: number, raw: Reco
   /** The enemies of the room they have come into get up, and the fight with them begins on the same squares. */
   const meet = (at: Square, foes: DungeonFoes): void => {
     world.db.transaction(() => {
-      const fighters = meetFoes(world, storyId, scene.id, visitOf(world.listMessages(storyId))!, at, foes, write);
+      const fighters = meetFoes(world, storyId, scene.id, visitOf(world, world.listMessages(storyId))!, at, foes, write);
       fightDo(world, storyId, { do: "start", fighters, why: foes.why }, { writing: false });
     });
   };
@@ -307,7 +323,7 @@ export function dungeonDo(app: AppDb, world: WorldDb, storyId: number, raw: Reco
         if (sprung) spring(world, storyId, v, trap, write, { ground, from: stands.at, way });
         else notice(world, eyes!.id, trap, write);
         // Nobody stays on a square that can go off again.
-        const stays = !sameSquare(trap, at) || !isLive(visitOf(world.listMessages(storyId))!.run, trap);
+        const stays = !sameSquare(trap, at) || !isLive(visitOf(world, world.listMessages(storyId))!.run, trap);
         speak(`${sprung ? "sprung" : "trap"}:${trap.id}`);
         keep(stays ? at : before, 0);
       });
@@ -439,7 +455,7 @@ function meetFoes(world: WorldDb, storyId: number, sceneId: number, v: Visit, at
     world.setMeta(foesKey(storyId), JSON.stringify({ entered: v.entered, rooms: { ...kept, [foes.room]: who } } satisfies KeptFoes));
   }
   const foeStands = who.map((f) => ({ personId: f.personId, x: places.get(f.personId)!.x, y: places.get(f.personId)!.y }));
-  const stands = [...partyOn(v.d, fightGround(v.d, v.run), at, party, foeStands).map(([personId, s]) => ({ personId, ...s })), ...foeStands];
+  const stands = [...partyOn(v.d, fightGround(v.d, v.run), at, party, foeStands.map((s, i) => ({ ...s, look: who[i]!.look }))).map(([personId, s]) => ({ personId, ...s })), ...foeStands];
   const brings = who.map((f) => f.personId).filter((id) => !here.has(id));
   write({ do: "fight", room: foes.room, foes: who, stands, brings }, before ? "They are still here, and they have heard you come back." : foes.comes);
   for (const id of brings) world.setCastMember(sceneId, id, true, "");
@@ -457,7 +473,7 @@ const waiting = new Set<string>();
  * `anyway`: they have gone on without waiting for it.
  */
 function tellFirst(world: WorldDb, storyId: number, opts: DungeonOpts, anyway = false): boolean {
-  const v = visitOf(world.listMessages(storyId));
+  const v = visitOf(world, world.listMessages(storyId));
   const scene = world.currentScene(storyId);
   const room = v && roomAt(v.d, v.d.begins);
   if (!v || !scene || !room || v.run.told.includes(room.id) || opts.writing() || fightNow(world, storyId)) return false;
@@ -469,7 +485,7 @@ function tellFirst(world: WorldDb, storyId: number, opts: DungeonOpts, anyway = 
 
 /** Has it written in the background, and keeps what has come of it as it comes. Without it the rooms have the plan's own words and the party is quiet, and nothing else changes. */
 function askStock(app: AppDb, world: WorldDb, storyId: number, opts: DungeonOpts): void {
-  const v = visitOf(world.listMessages(storyId));
+  const v = visitOf(world, world.listMessages(storyId));
   if (!v) return;
   const key = `${world.id}/${storyId}/${v.entered}`;
   if (waiting.has(key)) return;
@@ -479,16 +495,18 @@ function askStock(app: AppDb, world: WorldDb, storyId: number, opts: DungeonOpts
   waiting.add(key);
   const keep = (stock: Stock): void => {
     // Another visit may have begun meanwhile: what was written for this one is of no use to it.
-    if (Object.keys(stock.tells).length + stock.lines.length === 0 || visitOf(world.listMessages(storyId))?.entered !== v.entered) return;
+    if (Object.keys(stock.tells).length + stock.lines.length === 0 || visitOf(world, world.listMessages(storyId))?.entered !== v.entered) return;
     world.setMeta(stockKey(storyId), JSON.stringify({ entered: v.entered, ...stock } satisfies KeptStock));
     if (tellFirst(world, storyId, opts)) opts.changed();
   };
-  void writeStock(app, world, storyId, v.d, v.run.party, v.again ? v.run : undefined, keep)
+  // What the rooms are and what is in them is written first, if that is still being done.
+  const start = (): Promise<void> => writeStock(app, world, storyId, planOf(world, v.d.id) ?? v.d, v.run.party, v.again ? v.run : undefined, keep);
+  void (dressPlace(app, world, storyId, v.d.id)?.then(start) ?? start())
     // The world may have been closed meanwhile. A quiet party is the worst that comes of any of it.
     .catch(() => {})
     .then(() => {
       waiting.delete(key);
-      if (visitOf(world.listMessages(storyId))?.entered === v.entered && tellFirst(world, storyId, opts, true)) opts.changed();
+      if (visitOf(world, world.listMessages(storyId))?.entered === v.entered && tellFirst(world, storyId, opts, true)) opts.changed();
     })
     .catch(() => waiting.delete(key));
 }
