@@ -142,6 +142,8 @@ export interface TurnLeft {
   cleaved: boolean;
   /** They got up from the ground as the turn began, which takes half their Speed. */
   gotUp: boolean;
+  /** How many feet that took, where it is not half of the Speed they go by: whoever has wings gets up on their feet. */
+  rose?: number;
   /** Someone keeps Haste on them: their Speed is doubled, and `haste` is the action it gives, still there. */
   hasted: boolean;
   haste: boolean;
@@ -464,7 +466,7 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
         const missedBy = left.get(who)?.missedBy ?? [];
         // Someone held stays where they are, on the ground: "If your Speed is 0, you can't right yourself."
         const rises = down.has(who) && !pinned(lastingIn(lines.slice(0, at + 1)), who) && down.delete(who);
-        left.set(who, { ...FRESH, kept: (left.get(who) ?? FRESH).reaction, gotUp: rises, ...([...haste.values()].some((h) => h.to === who) ? { hasted: true, haste: true } : {}), hurtBy, missedBy, late: hurtBy.length + missedBy.length > 0 });
+        left.set(who, { ...FRESH, kept: (left.get(who) ?? FRESH).reaction, gotUp: rises, ...((feet) => (rises && feet !== undefined ? { rose: feet } : {}))(f?.type === "turn" ? f.rises?.find((x) => x.personId === who)?.feet : undefined), ...([...haste.values()].some((h) => h.to === who) ? { hasted: true, haste: true } : {}), hurtBy, missedBy, late: hurtBy.length + missedBy.length > 0 });
       }
     }
   }
@@ -764,5 +766,5 @@ export const stepFeet = (left: TurnLeft, speed: number): number => (left.step &&
 export function feetLeft(left: TurnLeft, speed: number): number {
   if (left.still) return 0;
   const now = left.hasted ? speed * 2 : speed;
-  return stepFeet(left, speed) + Math.max(0, now * (1 + left.dashes) + Math.floor(now / 2) * left.halves + left.more - (left.gotUp ? Math.floor(now / 2) : 0) - left.feet);
+  return stepFeet(left, speed) + Math.max(0, now * (1 + left.dashes) + Math.floor(now / 2) * left.halves + left.more - (left.gotUp ? (left.rose === undefined ? Math.floor(now / 2) : left.rose * (left.hasted ? 2 : 1)) : 0) - left.feet);
 }

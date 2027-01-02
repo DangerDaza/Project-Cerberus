@@ -92,6 +92,8 @@ function foesDown(world: WorldDb, storyId: number, playerId: number): { foes: Fo
     if (!person) continue;
     const { standing } = standingIn(world, storyId, personId, events);
     if (standing.state !== "dead" && standing.state !== "out" && standing.state !== "stable") continue;
+    // The half of one that came apart is worth nothing of its own: the stat block's experience is for the whole (docs/rulebook.md R233).
+    if (sheetOf(world, personId).piece) continue;
     foes.push({ personId, name: person.name, xp: sheetOf(world, personId).challenge?.xp ?? null });
   }
   return { foes, sharers };

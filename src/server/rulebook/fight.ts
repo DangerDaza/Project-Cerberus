@@ -6,7 +6,10 @@
 // reply written again need nothing more. A new scene ends whatever fight was
 // on.
 
+import { settleSplits } from "./split.ts";
+import { climbsByItself, digestsAtTurnEnd, settleSwallows, spitsAtTurnEnd } from "./swallow.ts";
 import { banishedForGood, blinksAtTurnEnd, settleWards } from "./wards.ts";
+import type { Stand } from "../../shared/rulebook-map.ts";
 import { goneFrom, outOfReach } from "../../shared/rulebook-wards.ts";
 import { awayNow, mindEnds, settleMinds } from "./mind.ts";
 import { atPeace, sidesNow } from "../../shared/rulebook-mind.ts";
@@ -14,6 +17,7 @@ import { heightOf, tooHigh } from "../../shared/rulebook-aloft.ts";
 import { rollLean } from "./lean.ts";
 import { attackCost, attacksWith, noneWhy, oneWhy } from "../../shared/rulebook-turn.ts";
 import { heldBy, handsWhy } from "../../shared/rulebook-grapple.ts";
+import { goesOn } from "../../shared/rulebook-goes-on.ts";
 import { lastingNow, linesNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { think, type Mind } from "./think.ts";
 import { answersNow } from "./answer.ts";
@@ -87,11 +91,14 @@ import { usesNow, vitalsNow } from "./used.ts";
 import { searchOut, searchView } from "./search.ts";
 import { sheetIn } from "./shape.ts";
 import { wieldable } from "./wield.ts";
-import { NO_GROUND, beginsOn, boardNow, groundAsked, groundBefore, joinsAt, mapView, runsNearer, setGround, spotFor, stepUp, walkOf, walkWay } from "./board.ts";
+import { NO_GROUND, beginsOn, boardNow, groundAsked, groundBefore, joinsAt, mapView, risesFor, runsNearer, setGround, setLight, spotFor, stepUp, walkOf, walkWay } from "./board.ts";
 import { areaFeet, type OnMap } from "../../shared/rulebook-board.ts";
 import { settleAreas } from "./zones.ts";
+import { settleBursts, wakes } from "./traits.ts";
+import { nearbyEnds } from "./nearby.ts";
 import { settleBeads } from "./bead.ts";
-import { settleFalls } from "./height.ts";
+import { liesProne, settleFalls } from "./height.ts";
+import { settleHolds } from "./hold.ts";
 import { ownGrounds } from "./grounds.ts";
 
 /** Everything a fight has done in a story as it stands, oldest first. A new scene ends a fight. */
@@ -136,7 +143,8 @@ function noTurnIn(world: WorldDb, storyId: number, fighters: readonly Fighter[])
     const { standing } = standingIn(world, storyId, personId, events);
     if (standing.state === "dead") return "dead";
     // Knocked out or no longer dying: unconscious, with no Death Saving Throw to make.
-    if (standing.state === "out" || standing.state === "stable") return "down";
+    // But whoever gets up again by themselves does it as their turn comes, or dies then (traits.ts; docs/rulebook.md R239).
+    if (standing.state === "out" || standing.state === "stable") return wakes(world, storyId, personId, standing) ? "" : "down";
     const of = fighters.find((f) => f.personId === personId)?.of;
     if (of !== undefined && acts(of)) return "led";
     return "";
@@ -209,6 +217,13 @@ function calledBy(world: WorldDb, storyId: number, holder: Fighter, but: readonl
   });
 }
 
+/** The other half of an ooze that came apart is in the fight, on the same side, and acts right after the one it was (split.ts). */
+export function halfJoins(world: WorldDb, storyId: number, half: { id: number; name: string }, whole: Fighter, at?: Stand): void {
+  // "Each new jelly [...] acts on its Initiative": what a half comes apart into acts on that of the first one too.
+  const fighter: Fighter = { personId: half.id, name: half.name, side: whole.side, own: false, dice: [], mode: "normal", bonus: 0, penalty: 0, total: whole.total, surprised: false, after: whole.half ? whole.after! : whole.personId, half: true, because: [`It came apart from ${whole.name}, and acts on the same Initiative.`] };
+  write(world, storyId, world.currentScene(storyId)!.id, { type: "join", fighter }, null, [], at ? { stands: [at] } : undefined);
+}
+
 /**
  * Put one thing a fight did into the story. When it hands the turn to someone
  * who is dying, their Death Saving Throw is rolled with it, as the book has
@@ -258,6 +273,10 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   // Passing it is a line of its own, whatever the turn held.
   // Whoever a blow drove into a spell's area while a Reaction to it was waited for (docs/rulebook.md R132).
   settleAreas(world, storyId);
+  settleSplits(world, storyId);
+  settleBursts(world, storyId);
+  settleSwallows(world, storyId);
+  settleHolds(world, storyId);
   // And the bead of a Delayed Blast Fireball whose spell a blow ended while a roll of that could still be mended (R154).
   settleWards(world, storyId);
   settleBeads(world, storyId);
@@ -274,12 +293,25 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   savesAtTurnEnd(world, storyId, state);
   // Whoever has no breath is a level of Exhaustion worse as their turn ends (clings.ts; docs/rulebook.md R222).
   chokesAtTurnEnd(world, storyId, state);
+  // What is inside somebody is digested as that one's turn ends, or let out again (swallow.ts; docs/rulebook.md R234).
+  spitsAtTurnEnd(world, storyId);
+  digestsAtTurnEnd(world, storyId, state);
+  // And a Fire Elemental's heat gets to whoever is near it (nearby.ts; docs/rulebook.md R241).
+  nearbyEnds(world, storyId, state);
+  settleBursts(world, storyId);
+  settleSwallows(world, storyId);
   // A Monk ends Charmed, Frightened or Poisoned on themself as their turn ends (restore.ts).
   restoresAtTurnEnd(world, storyId, state);
   // A companion that was told nothing does no more than Dodge.
   const guards = [...ledBy(state, state.turn).filter((f) => noTurn(f.personId) === "led" && (turnLeftNow(world, storyId, f.personId)?.left.actions ?? 0) > 0).map((f) => ({ personId: f.personId, who: f.name })), ...also];
   const had = lastingNow(world, storyId);
-  write(world, storyId, sceneId, { type: "turn", ...next, note, ...(guards.length > 0 ? { guards } : {}) }, next.turn);
+  // rules-glossary/rules-definitions/prone-condition: "half your Speed (round down)", which is what they have on their
+  // feet, whatever they fly (docs/rulebook.md R236).
+  const rises = [next.turn, ...ledBy(state, next.turn).map((f) => f.personId)].flatMap((id) => {
+    const afoot = heightOf(had, id) > 0 ? undefined : vitalsNow(world, storyId, id).afoot;
+    return afoot && liesProne(world, storyId, id) ? [{ personId: id, feet: Math.floor(afoot / 2) }] : [];
+  });
+  write(world, storyId, sceneId, { type: "turn", ...next, note, ...(guards.length > 0 ? { guards } : {}), ...(rises.length > 0 ? { rises } : {}) }, next.turn);
   // A Banishment held for its whole minute keeps some for good (R172).
   banishedForGood(world, storyId, had);
 }
@@ -368,7 +400,7 @@ function castable(world: WorldDb, storyId: number, personId: number, kind: "harm
 export function spellWants(name: string): { spell: { range: string; ranged: boolean; area: number } } {
   const entry = spellNamed(name);
   const text = entry ? spellText(entry) : "";
-  return { spell: { range: entry?.range ?? "", ranged: /\branged spell attack\b/i.test(text), area: areaFeet(text) } };
+  return { spell: { range: goesOn(name)?.range ?? entry?.range ?? "", ranged: /\branged spell attack\b/i.test(text), area: areaFeet(text) } };
 }
 
 /** The best of what they have by strength, or nothing. The first on the sheet wins a tie. */
@@ -414,6 +446,8 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
   // spells/spell-descriptions/web: whoever "starts its turn there" makes the saving throw again. Free to move, and
   // with nobody they fight within their reach, the app's fighter gets out before anything else (area.ts,
   // docs/rulebook.md R107). Whoever stays in it strikes from where they stand, as someone who cannot move does.
+  // Out of a dead monster's belly first of all (swallow.ts; docs/rulebook.md R234).
+  climbsByItself(world, storyId, me.personId);
   const leaves = up(me.personId) && !commandNow(world, storyId, me.personId) && !familiarLinks(world).has(me.personId);
   if (leaves) walksOut(world, storyId, state, me, false);
   const inside = (): Given | undefined => standsIn(lastingNow(world, storyId), me.personId).find((g) => g.out !== undefined);
@@ -462,7 +496,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
   const safe = others.some((f) => !fells(f.personId));
   const barred = !stuck && others.length > 0 && !safe ? fells(others[0]!.personId) : undefined;
   // Whoever is up in the air is left alone by whoever has nothing that gets there, while somebody else can be reached (docs/rulebook.md R159).
-  const touches = (a: Attack, at: number): boolean => a.reach === "ranged" || !tooHigh(lastingNow(world, storyId), me.personId, { id: at, name: "" }, reachFeet(a.span));
+  const touches = (a: Attack, at: number): boolean => a.reach === "ranged" || !tooHigh(lastingNow(world, storyId), me.personId, { id: at, name: "" }, reachFeet(a.span)) || !!risesFor(world, storyId, me.personId, at, reachFeet(a.span));
   const high = (id: number): boolean => heightOf(lastingNow(world, storyId), id) !== heightOf(lastingNow(world, storyId), me.personId) && !attacksOf(sheetIn(world, storyId, me.personId)).some((a) => touches(a, id)) && castable(world, storyId, me.personId, "harm").length === 0;
   const low = others.some((f) => !high(f.personId));
   const picked = (id: number): boolean => free(id) && (!low || !high(id)) && (!close || near.has(id)) && (!open || !guarded(id)) && (!safe || !fells(id));
@@ -758,7 +792,7 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
     if (rolled.length < 2) throw new UserError("A fight needs at least two people in it.");
     const first = nextUp(fighters, -1, 1, noTurnIn(world, storyId, fighters));
     if (!first) throw new UserError("Nobody named for the fight can take a turn.", 409);
-    write(world, storyId, scene.id, { type: "start", fighters, turn: first.turn, skipped: first.skipped, ...(called ? { called: called.id, why } : why ? { why } : {}) }, first.turn, owns, ground ? beginsOn(world, storyId, ground, fighters, why) : r.ground === NO_GROUND ? { ground: null } : undefined);
+    write(world, storyId, scene.id, { type: "start", fighters, turn: first.turn, skipped: first.skipped, ...(called ? { called: called.id, why } : why ? { why } : {}) }, first.turn, owns, ground ? beginsOn(world, storyId, ground, fighters, why, r.light) : r.ground === NO_GROUND ? { ground: null } : undefined);
     return;
   }
 
@@ -849,6 +883,9 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
     }
     case "map":
       setGround(world, storyId, state, r.ground);
+      return;
+    case "light":
+      setLight(world, storyId, r.light);
       return;
     case "end":
       write(world, storyId, scene.id, { type: "end" }, null);
@@ -956,6 +993,7 @@ You decide when it comes to blows. When someone in the scene attacks, or is abou
 - After a name, in round brackets, you may give the creature of the D&D rule book whose numbers fit: Bandit, Guard, Tough, Spy, Scout, Cultist, Wolf, Goblin Warrior. Choose what this group could meet and live through, unless the story has made it plain that they are facing worse.
 - beside: who fights on the player's side. surprised: who is caught unawares. Leave out either when it is nobody.
 - Between the marks: what it is, in under eight words.
+- light: how light it is where they fight, when the hour and the place do not say it already: sunlight, bright, dim or dark. A street at night with its lamps lit is light="dim", and a cellar with no lamp is light="dark". Leave it out when it is as the hour has it.
 Write up to the moment before the first blow lands and stop there. Never write the blow, or what comes of it: the player goes to the fight, and the app rolls every turn of it.
 Only a real fight gets the line. A threat, a shove or a drawn knife that somebody could still talk down does not. Neither does a fight the player's character only watches. Never write the line while a fight is on, and never beside a request for a roll.
 

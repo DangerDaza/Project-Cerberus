@@ -3,7 +3,7 @@ import type { DiceRoll } from "../../shared/types.ts";
 import { quickOften, type QuickCast, type SheetSpell } from "../../shared/rulebook-spells.ts";
 import { sheetOf } from "./light.ts";
 
-// What a stat block casts as a Bonus Action (docs/rulebook.md R228): how much of it is left, read back from the story.
+// What a stat block casts as a Bonus Action (docs/rulebook.md R228), a Reaction (R231) or an action of its own (R248): how much of it is left, read back from the story.
 // "Divine Aid (2/Day)" is twice for all its spells together. One that waits for a d6 is counted in a fight alone, as
 // for a breath (acts.ts): outside one nobody's turns are counted.
 
@@ -41,9 +41,12 @@ export function quickWhy(q: QuickCast, used: ReadonlyMap<string, number>): strin
   return `${q.name} is used up until they finish a ${q.rest ? "Short or Long" : "Long"} Rest.`;
 }
 
-/** The Bonus Action that casts a spell on a sheet, for one that has one. */
+/** The Bonus Action or Reaction that casts a spell on a sheet, for one that has one. */
 export const quickFor = (world: WorldDb, personId: number, spell: Pick<SheetSpell, "quick"> | undefined): QuickCast | undefined =>
   spell?.quick ? sheetOf(world, personId).casting?.quick?.find((q) => q.name === spell.quick) : undefined;
 
+/** What a spell takes to be cast so: a Bonus Action or an action whatever the spell itself takes, or the Reaction that the spell is. */
+export const quickTime = (q: QuickCast, castingTime: string): string => (q.reaction ? castingTime : q.action ? "Action" : "Bonus Action");
+
 /** What a spell list says of one: "Divine Aid, a Bonus Action: 2 left of twice a day." */
-export const quickView = (q: QuickCast, used: ReadonlyMap<string, number>): { name: string; left: number | null; often: string; on?: "self" | "other" } => ({ name: q.name, left: quickLeft(q, used), often: quickOften(q), ...(q.on ? { on: q.on } : {}) });
+export const quickView = (q: QuickCast, used: ReadonlyMap<string, number>): { name: string; left: number | null; often: string; reaction?: true; action?: true; on?: "self" | "other" } => ({ name: q.name, ...(q.reaction ? { reaction: true as const } : q.action ? { action: true as const } : {}), left: quickLeft(q, used), often: quickOften(q), ...(q.on ? { on: q.on } : {}) });

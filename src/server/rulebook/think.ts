@@ -8,32 +8,39 @@
 //
 // No AI is asked. The first thing done is said why, in one short sentence with no number in it.
 
+import { heightOf } from "../../shared/rulebook-aloft.ts";
 import { ACT_ID, actsOf } from "../../shared/rulebook-acts.ts";
 import { bloodOn, rushesOf } from "../../shared/rulebook-rushes.ts";
 import { chargeAt } from "./rushes.ts";
+import { veiledBy, veilsOf } from "../../shared/rulebook-veils.ts";
 import { bestOf, holds, readMultiattack } from "../../shared/rulebook-multiattack.ts";
 import { canSlip, rangeOf, standOf, wayTo, waysOf, type Way } from "../../shared/rulebook-board.ts";
-import { coverOf, drawnTo, feetApart, type Stand } from "../../shared/rulebook-map.ts";
-import { reachFeet } from "../../shared/rulebook-area.ts";
+import { coverOf, drawnTo, feetApart, SQUARE_FEET, type Stand } from "../../shared/rulebook-map.ts";
+import { ROLLING, reachFeet } from "../../shared/rulebook-area.ts";
+import { spellArea } from "../../shared/rulebook-zone.ts";
 import { ATTACK_EFFECTS, PLAIN_ATTACK, attacksOf, averageOf, conditionsFor, planAttack, type Attack, type DamagePart } from "../../shared/rulebook-attack.ts";
-import { breakable, breakRule } from "../../shared/rulebook-breakfree.ts";
-import { LEAST_WORTH, bindWorth, choose, closeTo, d20Chance, dangerOf, dealt, fellChance, findWorth, freeWorth, guardWorth, harmWorth, healWorth, lossOf, slotWorth, steadyWorth, type Blow, type Choice, type Weighed } from "../../shared/rulebook-choose.ts";
+import { breakable, breakRule, freeable, midst } from "../../shared/rulebook-breakfree.ts";
+import { LEAST_WORTH, bindWorth, choose, closeTo, d20Chance, dangerOf, dealt, fellChance, findWorth, freeWorth, guardWorth, harmWorth, healWorth, lightWorth, lossOf, slotWorth, steadyWorth, type Blow, type Choice, type Weighed } from "../../shared/rulebook-choose.ts";
 import { classStateOf, rageDamage, levelIn } from "../../shared/rulebook-classes.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
 import type { FightState, Fighter } from "../../shared/rulebook-fight.ts";
 import { pickTarget } from "../../shared/rulebook-fight.ts";
 import { bloodied, canAct } from "../../shared/rulebook-full.ts";
 import { thingKey } from "../../shared/rulebook-goods.ts";
-import { handsWhy, heldBy } from "../../shared/rulebook-grapple.ts";
+import { freeHands, handsWhy, heldBy } from "../../shared/rulebook-grapple.ts";
+import { goesOn } from "../../shared/rulebook-goes-on.ts";
 import { isMark } from "../../shared/rulebook-held.ts";
 import { HIDE_DC } from "../../shared/rulebook-hide.ts";
+import { LAMPS, TINDERBOX, lampIn, lampLine, lampsOf } from "../../shared/rulebook-lamps.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
 import { GRUDGE, hasEnough, mayRun, natureOf, seenHp, thinksOf, turnsBack } from "../../shared/rulebook-nature.ts";
 import { bookCondition, chanceOf, planCheck, type Sheet } from "../../shared/rulebook-play.ts";
 import { quickOf } from "../../shared/rulebook-quick.ts";
 import { shotCount } from "../../shared/rulebook-shots.ts";
+import { DARK } from "../../shared/rulebook-sight.ts";
 import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
 import { castingOf, effectDice, pickSlot, type CastRequest, type CastingView, type SpellView } from "../../shared/rulebook-spells.ts";
+import { sizesOver } from "../../shared/rulebook-grapple.ts";
 import { actCost, attackCost, attacksWith, limitMissing, missing, spellCost, againCost, type Cost } from "../../shared/rulebook-turn.ts";
 import { outOfReach, unboundOf } from "../../shared/rulebook-wards.ts";
 import { readRider, riderHolds, type RiderScene } from "../../shared/rulebook-rider.ts";
@@ -44,20 +51,28 @@ import { UserError } from "../errors.ts";
 import { actReaches, actWants, actsSpent, spentWhy } from "./acts.ts";
 import { answersNow } from "./answer.ts";
 import { pressedBy } from "./attack.ts";
-import { boardNow, jumpSpot, landAt, spotFor, stepUp, walkOf, walkWay, writeMove, type Wants } from "./board.ts";
+import { traitOf } from "../../shared/rulebook-traits.ts";
+import { searedNow } from "./nearby.ts";
+import { boardNow, jumpSpot, landAt, spotFor, stepUp, strikesFar, walkOf, walkWay, wingsNow, writeMove, type Wants } from "./board.ts";
 import { areaCatches, castSpell, castingView } from "./cast.ts";
+import { isOver, oversFrom } from "./engulf.ts";
 import { fightDo, spellWants, turnsOn } from "./fight.ts";
 import { changeHitPoints, rollCheckNow, sceneIds, standingIn } from "./full.ts";
+import { toHeight } from "./height.ts";
+import { readyView } from "./ready.ts";
 import { changeGoods, goodsOf } from "./goods.ts";
 import { bestWay, grab } from "./grapple.ts";
 import { hideSpot } from "./hide.ts";
-import { spellEvents } from "./hold.ts";
+import { heldNow, spellEvents } from "./hold.ts";
 import { spellNamed, spellText } from "./library.ts";
 import { countedConditions, getSetting, sheetOf } from "./light.ts";
+import { lampTurned, lampsNow } from "./lamps.ts";
+import { inGloom } from "./lit.ts";
 import { rollLean } from "./lean.ts";
 import { POTIONS, healsFor } from "./potions.ts";
 import { searchOut, searchView } from "./search.ts";
 import { sheetIn } from "./shape.ts";
+import { sightOf, unseenNow } from "./sight.ts";
 import { lastingNow, leanNow, linesNow, pay, stanceNow, turnLeftNow } from "./stance.ts";
 import { useFeature, usesView } from "./uses.ts";
 import { vitalsNow } from "./used.ts";
@@ -94,8 +109,6 @@ interface Deed extends Choice {
 }
 
 const LEAN = { ...PLAIN_ATTACK };
-/** A spell whose casting only puts something in their hand, to be thrown with a Magic action on a later turn. */
-const IN_HAND: ReadonlySet<string> = new Set(["Produce Flame"]);
 /** A Mass Healing Word and its like: "up to six creatures of your choice". */
 const MASS_MOST = 6;
 /** What of a feature's use is worth keeping for a worse moment. */
@@ -189,12 +202,13 @@ function deedsOf(m: Mind): Deed[] {
   // rules-glossary/rules-definitions/incapacitated-condition: "You can't take any action, Bonus Action, or Reaction."
   if (!acts(id)) return [];
   const free = (costs: readonly Cost[]): boolean => missing(left, true, costs) === "" && limitMissing(left, { costs }) === "";
+  const spent = left.actions <= 0 && left.attacks <= 0 && left.strikes <= 0 && left.blow === "";
 
   /** How an enemy goes about a fight. Whoever fights beside the player thinks of everything. */
   const nature = me.side === "against" ? natureOf(sheets.get(id)!) : null;
   const near = (list: readonly Fighter[]): Fighter | undefined => {
     const from = placeOf(id);
-    const feet = (f: Fighter): number => ((to) => (from && to ? feetApart(from, to) : 0))(placeOf(f.personId));
+    const feet = (f: Fighter): number => ((to) => Math.max(from && to ? feetApart(from, to) : 0, Math.abs(highOf(f.personId) - highOf(id))))(placeOf(f.personId));
     return list.reduce<Fighter | undefined>((b, f) => (b && feet(b) <= feet(f) ? b : f), undefined);
   };
 
@@ -254,18 +268,20 @@ function deedsOf(m: Mind): Deed[] {
   /** What may land on one of theirs before their next turn: whoever holds or struck an enemy last is who it turns on. */
   const board = m.onMap ? boardNow(world, storyId) : null;
   const placeOf = (x: number): Stand | undefined => (board ? standOf(board, x) : undefined);
-  /** On a map: whether an attack of somebody's gets to a place before their turn is over, walking first. */
-  const gets = (by: number, a: Attack, to: Stand | undefined): boolean => {
+  const highOf = (x: number): number => once(`high ${x}`, () => heightOf(lasting, x));
+  /** Whether an attack of somebody's gets that high before their turn is over, and on a map to a place, walking first. */
+  const gets = (by: number, a: Attack, to: Stand | undefined, high: number): boolean => {
+    if (a.reach !== "ranged" && Math.abs(high - highOf(by)) > reachFeet(a.span) + (vitals.get(by)!.fly?.feet ?? 0)) return false;
     const from = placeOf(by);
     if (!from || !to) return true;
     const feet = feetApart(from, to);
     if (a.reach === "ranged") return feet <= (rangeOf(a.span)?.long ?? 60);
     return feet <= reachFeet(a.span) + (heldBy(lasting, by).length > 0 ? 0 : vitals.get(by)!.speed);
   };
-  const incomingOf = (x: number, at: Stand | undefined = placeOf(x)): Blow[] =>
+  const incomingOf = (x: number, at: Stand | undefined = placeOf(x), high: number = highOf(x)): Blow[] =>
     enemies.filter((f) => acts(f.personId)).flatMap((f) => {
       // On a map they go for whoever they get at, before anybody they would have to run to.
-      const inReach = mine.filter((y) => y.personId !== x && attacksOf(sheets.get(f.personId)!).some((a) => gets(f.personId, a, placeOf(y.personId)))).map((y) => y.personId);
+      const inReach = mine.filter((y) => y.personId !== x && attacksOf(sheets.get(f.personId)!).some((a) => gets(f.personId, a, placeOf(y.personId), highOf(y.personId)))).map((y) => y.personId);
       const mayBe = (y: number): boolean => up(y) && (y === x || !board || inReach.includes(y));
       const goes = once(`goes ${f.personId} ${x}`, () => pickTarget(state, f.personId, mayBe, turnsOn(world, storyId, f.personId))?.personId);
       const others = board ? inReach.length : mine.length - 1;
@@ -275,8 +291,8 @@ function deedsOf(m: Mind): Deed[] {
       // Behind something a shot finds less of them. Whoever walks up to them is stopped by nothing they stand behind.
       const from = placeOf(f.personId);
       const cover = at && from ? { none: 1, half: 0.8, "three-quarters": 0.55, total: 0.25 }[coverOf(board!.ground, from, at)] : 1;
-      const hand = turnOf(f.personId, x, (a) => a.reach !== "ranged" && gets(f.personId, a, at)).map((a) => blowOf(f.personId, x, a));
-      const shot = turnOf(f.personId, x, (a) => a.reach === "ranged" && gets(f.personId, a, at)).map((a) => blowOf(f.personId, x, a)).map((b) => ({ ...b, chance: b.chance * cover }));
+      const hand = turnOf(f.personId, x, (a) => a.reach !== "ranged" && gets(f.personId, a, at, high)).map((a) => blowOf(f.personId, x, a));
+      const shot = turnOf(f.personId, x, (a) => a.reach === "ranged" && gets(f.personId, a, at, high)).map((a) => blowOf(f.personId, x, a)).map((b) => ({ ...b, chance: b.chance * cover }));
       return (dealt(shot) > dealt(hand) ? shot : hand).map((b) => ({ ...b, chance: b.chance * share }));
     });
   const weighed = new Map<number, Weighed>();
@@ -412,6 +428,7 @@ function deedsOf(m: Mind): Deed[] {
   };
   /** How likely somebody fails their saving throw against a spell of theirs. */
   const failOf = (s: SpellView, c: CastingView, at: number): number => {
+    if (s.name === "Web" && traitOf(sheets.get(at)!, "webs")) return 0;
     const ability = s.effect?.save;
     if (!ability) return 1;
     const plan = planCheck(sheets.get(at)!, conditions(at), {
@@ -462,10 +479,11 @@ function deedsOf(m: Mind): Deed[] {
     const more: Partial<CastRequest> = price.free ? { free: true } : {};
     const base = { takes, ...(price.slot ? { slot: true as const } : {}) };
     const e = s.effect;
-    // What is only taken in hand now, and thrown with a later action.
-    if (IN_HAND.has(s.name)) {
+    // What is only taken in hand now, and strikes with an action of its own (docs/rulebook.md R246).
+    if (goesOn(s.name)?.waits) {
       const at = targets[0];
-      if (!castHere(world, storyId, id, s.name) && at) add({ ...base, key: `hand/${s.name}`, first: true, worth: Math.min(4, 1 + Math.max(0, dealt(spellBlows(s, casting, at.personId, level)) - bestBlows)), says: `${me.name} calls up a flame to throw.`, run: () => void castSpell(world, storyId, { personId: id, spell: s.name, targets: [], plain: true }, { writing: false }) });
+      const more1 = at ? Math.max(0, dealt(spellBlows(s, casting, at.personId, level)) - bestBlows) : 0;
+      if (!s.going && at && freeHands(sheet.worn, lasting, id) > 0) add({ ...base, key: `hand/${s.name}`, first: true, worth: (s.level === 0 ? Math.min(4, 1 + more1) : more1 * Math.min(rounds, 3)) - cost, says: s.level === 0 ? `${me.name} calls up a flame to throw.` : `${me.name} calls up ${s.name}.`, run: () => casts(s, [], more) });
       continue;
     }
     if (e && e.when === "cast" && e.damage.length > 0) {
@@ -516,12 +534,19 @@ function deedsOf(m: Mind): Deed[] {
     }
     if (after.on !== "target" && after.on !== "self") continue;
     const whats = after.leaves.map((l) => l.what);
+    // Out of sight until they strike: a round of blows at them with Disadvantage, and their next with Advantage. So for a
+    // Bonus Action it comes after the action, or the blow of that very turn would end it (docs/rulebook.md R248).
+    const fades = whats.includes("invisible");
+    if (fades && lasting.some((g) => g.personId === id && g.what === "invisible")) continue;
+    const late = fades && takes === "bonus";
+    if (late && !spent) continue;
     const gains = (x: number): number => {
       if (lasting.some((g) => g.personId === x && whats.includes(g.what))) return 0;
       const danger = dealt(weigh(x).incoming);
       if (whats.includes("blessed")) return 0.12 * outputOf(x) * 1.6 * lasts;
       if (whats.includes("ac")) return 0.08 * (after.leaves.find((l) => l.what === "ac")!.amount as number) * danger * lasts;
       if (whats.includes("blurred") || whats.includes("duplicates")) return 0.4 * danger * lasts;
+      if (fades) return x === id ? 0.45 * danger + 0.25 * outputOf(x) : 0;
       if (whats.includes("favored")) return 2.5 * 0.6 * attacksWith(sheet, attacksOf(sheet)[0]!) * lasts;
       if (whats.includes("cudgel")) return cudgelGain(sheet, casting.modifier + sheet.proficiency, casting.modifier, bestBlows, targets[0] ? vitals.get(targets[0].personId)!.ac : 12) * lasts;
       return 0;
@@ -530,28 +555,30 @@ function deedsOf(m: Mind): Deed[] {
     const worth = list.reduce((sum, f) => sum + gains(f.personId), 0);
     // A Shillelagh is on a Club or a Quarterstaff, and is no use to whoever has neither.
     if (whats.includes("cudgel") && !attacksOf(sheet).some((a) => /^(?:club|quarterstaff)\b/i.test(a.name))) continue;
-    add({ ...base, key: `buff/${s.name}`, first: true, ...(whats.includes("cudgel") || whats.includes("favored") ? { arms: true as const } : {}), worth: worth - cost, says: after.on === "self" || (list.length === 1 && list[0]!.personId === id) ? `${me.name} makes ready with ${s.name}.` : `${me.name} helps the others with ${s.name}.`, run: () => casts(s, after.on === "self" ? [] : list.map((f) => f.personId), more) });
+    add({ ...base, key: `buff/${s.name}`, ...(late ? {} : { first: true as const }), ...(whats.includes("cudgel") || whats.includes("favored") ? { arms: true as const } : {}), worth: worth - cost, says: after.on === "self" || (list.length === 1 && list[0]!.personId === id) ? `${me.name} makes ready with ${s.name}.` : `${me.name} helps the others with ${s.name}.`, run: () => casts(s, after.on === "self" ? [] : list.map((f) => f.personId), more) });
   }
 
   // What a spell cast before still does: a beam moved onto somebody, a blade that strikes again, a flame in hand.
   for (const s of casting?.spells ?? []) {
     if (!casting) break;
     const held = casting.holding === s.name;
-    if (!(held || (IN_HAND.has(s.name) && castHere(world, storyId, id, s.name))) || !s.effect || s.effect.damage.length === 0 || s.effect.when === "end") continue;
-    if (spellLeaves(s.name)?.area || !free(againCost(spellText(spellNamed(s.name)!)).length > 0 ? againCost(spellText(spellNamed(s.name)!)) : ["action"])) continue;
-    if (linesSinceTurn(world, storyId).some((l) => l.cast?.personId === id && l.cast.spell === s.name && !IN_HAND.has(s.name))) continue;
-    const bonus = againCost(spellText(spellNamed(s.name)!)).includes("bonus");
+    if (!(held || s.going) || !s.effect || s.effect.damage.length === 0 || s.effect.when === "end") continue;
+    const takes = s.going ? [s.going.takes] : againCost(spellText(spellNamed(s.name)!));
+    if (spellLeaves(s.name)?.area || !free(takes.length > 0 ? takes : ["action"])) continue;
+    if (linesSinceTurn(world, storyId).some((l) => l.cast?.personId === id && l.cast.spell === s.name && !s.going?.waits)) continue;
+    const bonus = takes.includes("bonus");
     // Where it stays put unless it is moved, only somebody it is not on already is worth the action.
-    const on = (x: number): boolean => s.steers === true && lasting.some((g) => g.personId === x && g.by === id && g.source === s.name);
+    // A sphere of fire rolled at them burns them again, beside it already or not.
+    const on = (x: number): boolean => s.steers === true && !spellArea(s.name)?.rolls && lasting.some((g) => g.personId === x && g.by === id && g.source === s.name);
     const only = s.repeats ? (casting.on ?? []) : null;
     for (const at of targets) {
-      if (on(at.personId) || (only && !only.includes(at.personId)) || (!s.steers && !m.spellSpot(at.personId, s.name) && !IN_HAND.has(s.name))) continue;
+      if (on(at.personId) || (only && !only.includes(at.personId)) || (!s.steers && !m.spellSpot(at.personId, s.name))) continue;
       const level = Math.max(s.level, castAt(world, storyId, id, s.name));
       const laid = s.steers ? caughtBy(s, level, at.personId, true) : undefined;
       if (laid === null) continue;
       const caught = laid ? laid.filter(isMine) : s.steers && areaOf(s) >= 10 ? beside(at.personId) : [];
       const worth = harmWorth(weigh(at.personId), spellBlows(s, casting, at.personId, level)) * (s.steers ? 1.3 : 1) - caught.reduce((sum, x) => sum + 2 * dealt(spellBlows(s, casting, x, level)), 0);
-      add({ key: `again/${s.name}/${at.personId}`, worth: worth + nearer(at.personId), takes: bonus ? "bonus" : "action", says: s.steers ? `${me.name} moves ${s.name} onto ${at.name}.` : IN_HAND.has(s.name) ? `${me.name} throws the flame at ${at.name}.` : `${me.name} has ${s.name} strike ${at.name} again.`, run: () => casts(s, [at.personId], { again: true, ...(s.choice ? { choice: s.choice.options[0]! } : {}) }) });
+      add({ key: `again/${s.name}/${at.personId}`, worth: worth + nearer(at.personId), takes: bonus ? "bonus" : "action", says: s.name === ROLLING ? `${me.name} rolls the sphere at ${at.name}.` : s.steers ? `${me.name} moves ${s.name} onto ${at.name}.` : s.name === "Produce Flame" ? `${me.name} throws the flame at ${at.name}.` : `${me.name} has ${s.name} strike ${at.name} again.`, run: () => casts(s, [at.personId], { again: true, ...(s.choice ? { choice: s.choice.options[0]! } : {}) }) });
     }
   }
 
@@ -559,7 +586,7 @@ function deedsOf(m: Mind): Deed[] {
 
   function healable(x: number): boolean {
     const state = stands.get(x)!.state;
-    return state !== "dead" && stands.get(x)!.hp < vitals.get(x)!.hpMax;
+    return state !== "dead" && stands.get(x)!.hp < vitals.get(x)!.hpMax && traitOf(sheets.get(x)!, "shares")?.does.swarm !== true;
   }
   function healSays(f: Fighter): string {
     const w = weigh(f.personId);
@@ -607,22 +634,45 @@ function deedsOf(m: Mind): Deed[] {
   // ---- getting free
 
   const slips = unboundOf(lasting, id) !== undefined;
+  /** What being where they are costs somebody every round, by what has them there. Without air it is a level of Exhaustion, and the sixth of those is the end of them: a share of all the Hit Points they have, and a greater one each time. */
+  const gnawed = (g: Given): number => {
+    const hurts = [g.saps, g.starts].reduce((n, p) => n + (p ? takenOf([{ count: p.count, sides: p.sides, plus: p.plus ?? 0, kind: p.kind as DamagePart["kind"] }], g.personId) : 0), 0);
+    const air = lasting.find((x) => x.what === "choking" && x.personId === g.personId && x.by === g.by && x.source === g.source);
+    return hurts + (air ? vitals.get(g.personId)!.hpMax / Math.max(1, 6 - (air.amount ?? 0)) : 0);
+  };
   if (slips || free(["action"])) {
     for (const g of grips) {
       const holder = weigh(g.by);
       const chance = slips ? 1 : bestWay(world, storyId, { id, name: me.name }, "check", g.escape!, "grappled", g.by).chance;
       const grip = blowsOf(g.by, id);
       const w = weigh(id);
-      const worth = chance * freeWorth({ restrained: lasting.some((x) => x.personId === id && x.by === g.by && x.source === g.source && x.what === "restrained"), grip: acts(g.by) ? dealt(grip) : 0, danger: holder.hp > 0 ? fellChance(w.hp, grip) : 0, loss: lossOf(w), better: freeBlows - bestBlows });
+      const worth = chance * freeWorth({ restrained: lasting.some((x) => x.personId === id && x.by === g.by && x.source === g.source && x.what === "restrained"), grip: acts(g.by) ? dealt(grip) : 0, sure: gnawed(g), danger: holder.hp > 0 ? fellChance(w.hp, grip) : 0, loss: lossOf(w), better: freeBlows - bestBlows });
       add({ key: `escape/${g.by}`, worth, takes: slips ? "free" : "action", says: nature ? "" : `${me.name} tries to get free: held by ${nameOf(g.by)}, they can neither get away nor fight well.`, run: () => void grab(world, storyId, { personId: id, targetId: g.by, does: "escape" }, { writing: false }) });
     }
   }
+  /** What getting somebody out of what an action ends is worth, if it works. */
+  const heldWorth = (hold: Given): number => {
+    const w = weigh(hold.personId);
+    const gnaw = gnawed(hold);
+    return freeWorth({ restrained: hold.what === "restrained" || midst(hold), grip: dealt(w.incoming) * 0.3, sure: gnaw, danger: Math.max(dangerOf(w) * 0.3, gnaw > 0 ? fellChance(w.hp, [{ chance: 1, deals: gnaw }]) : 0), loss: lossOf(w), better: 0 });
+  };
   if (free(["action"])) {
+    // Somebody reaches in for a friend, where what holds them lets another try (docs/rulebook.md R235).
+    for (const hold of nature === "beast" || nature === "mindless" ? [] : freeable(lasting, state.fighters.filter((f) => f.side === me.side && f.personId !== id && here.includes(f.personId) && stands.get(f.personId)!.state !== "dead").map((f) => f.personId))) {
+      const at = midst(hold) ? hold.by : hold.personId;
+      if (!handy(hold.personId) || (at === hold.personId && !friends.some((f) => f.personId === at))) continue;
+      if (board && !spotFor(world, storyId, id, at, byHand)) continue;
+      const chance = breakRule(hold.source).sure ? 1 : bestWay(world, storyId, { id, name: me.name }, "check", hold.breaks!, "", hold.by, [{ ability: "str", skill: "athletics" }]).chance;
+      const stings = hold.stings ? takenOf([{ ...hold.stings, plus: hold.stings.plus ?? 0, kind: hold.stings.kind as DamagePart["kind"] }], id) : 0;
+      add({ key: `free/${hold.personId}/${hold.source}`, worth: chance * heldWorth(hold) * 0.8 - (stings > 0 ? 0.25 * stings + fellChance(weigh(id).hp, [{ chance: 1, deals: stings }]) * lossOf(weigh(id)) : 0), takes: "action", says: midst(hold) ? `${me.name} goes to pull ${nameOf(hold.personId)} out.` : `${me.name} goes to get ${nameOf(hold.personId)} free.`, run: () => {
+        if (!stepUp(world, storyId, id, at, byHand)) throw new UserError("Not within reach.");
+        grab(world, storyId, { personId: id, targetId: hold.personId, does: "break", by: hold.by, source: hold.source }, { writing: false });
+      } });
+    }
     for (const hold of breakable(lasting, id).slice(0, 1)) {
       const tries = breakRule(hold.source).tries;
-      const chance = bestWay(world, storyId, { id, name: me.name }, tries?.kind ?? "check", hold.breaks!, tries ? hold.what : "restrained", hold.by, [tries ? { ability: tries.ability, skill: tries.skill ?? "" } : { ability: "str", skill: "athletics" }]).chance;
-      const w = weigh(id);
-      add({ key: `break/${hold.source}`, worth: chance * freeWorth({ restrained: hold.what === "restrained", grip: dealt(w.incoming) * 0.3, danger: dangerOf(w) * 0.3, loss: lossOf(w), better: 0 }), takes: "action", says: nature ? "" : `${me.name} strains to get free of ${hold.source}.`, run: () => void grab(world, storyId, { personId: id, targetId: id, does: "break", by: hold.by, source: hold.source }, { writing: false }) });
+      const chance = bestWay(world, storyId, { id, name: me.name }, tries?.kind ?? "check", hold.breaks!, tries ? hold.what : breakRule(hold.source).is ? "" : "restrained", hold.by, [tries ? { ability: tries.ability, skill: tries.skill ?? "" } : { ability: "str", skill: "athletics" }]).chance;
+      add({ key: `break/${hold.source}`, worth: chance * heldWorth(hold), takes: "action", says: nature ? "" : `${me.name} strains to get free of ${hold.source}.`, run: () => void grab(world, storyId, { personId: id, targetId: id, does: "break", by: hold.by, source: hold.source }, { writing: false }) });
     }
   }
 
@@ -664,11 +714,14 @@ function deedsOf(m: Mind): Deed[] {
   };
   for (const act of theirActs) {
     if (spentWhy(act, actSpent)) continue;
+    // Whoever follows a song does so until it ends, and to sing again would end it.
+    if (act.sings && lasting.some((g) => g.what === "lured" && g.by === id)) continue;
     const cost = actCost(left, true, sheet, act.name);
     if ("problem" in cost) continue;
     const within = cost.costs.includes("attack");
-    const bound = [...act.leaves.map((l) => l.what as string), ...(act.grip?.what ?? []), ...(act.web ? ["restrained"] : []), ...(act.prone ? ["prone"] : [])];
+    const bound = [...act.leaves.map((l) => l.what as string), ...(act.grip?.what ?? []), ...(act.web ? ["restrained"] : []), ...(act.prone ? ["prone"] : []), ...(act.swallows?.what ?? []), ...(act.engulfs?.what ?? [])];
     const failOfAct = (at: number): number => {
+      if (act.sure) return 1;
       const plan = planCheck(sheets.get(at)!, conditions(at), {
         kind: "save", ability: act.ability, skill: "", tool: "", disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false, advantage: false, against: bound,
         lean: rollLean(world, storyId, at, { kind: "save", ability: act.ability, skill: "", against: bound, by: id }),
@@ -688,10 +741,33 @@ function deedsOf(m: Mind): Deed[] {
       const blows: Blow[] = falls ? [{ chance: fails, deals: w.hp }] : deals > 0 ? [{ chance: act.half ? 1 : fails, deals: act.half ? deals * (fails + (1 - fails) / 2) : deals }] : [];
       // A bare grip keeps them where they are, and lays them open to whoever's own blows are for somebody it holds.
       const holdsOnly = act.grip && act.damage.length === 0 && !keys(at).includes("grappled") ? 1 + 0.2 * w.output : 0;
-      const gnaws = holdsOnly + [act.grip?.starts, act.grip?.saps].reduce((n, p) => n + (p ? takenOf([p], at) : 0), 0);
+      // What is inside somebody is digested this turn or the next, and as long again for as long as it stays there.
+      const acid = act.swallows && !(act.swallows.size && sizesOver(sheets.get(at)!, { size: act.swallows.size }) > 0) ? takenOf(act.swallows.hurts, at) : 0;
+      if (acid > 0) blows.push({ chance: fails, deals: acid });
+      // What closes over them is at them from its next turn on, and keeps the air from them.
+      const melts = act.engulfs ? takenOf([act.engulfs.saps], at) : 0;
+      if (melts > 0) blows.push({ chance: fails, deals: melts });
+      const gnaws = holdsOnly + (acid > 0 && act.swallows!.when !== "once" ? acid / 2 : 0) + melts / 2 + [act.grip?.starts, act.grip?.saps].reduce((n, p) => n + (p ? takenOf([p], at) : 0), 0);
       // A web costs whoever is in it a blow to be rid of, besides what it does to them: it counts for all it is worth.
       return harmWorth(w, blows) + fails * (bindWorth(fresh(bound, at), w, sideDeals) * (isFoe(at) && !act.web ? 0.6 : 1) + gnaws + (act.rusts ? RUST_WORTH : 0));
     };
+    // What goes over people does it from wherever it catches the most of them, and is walked there first where it has
+    // feet of its own for that (engulf.ts; docs/rulebook.md R235).
+    if (isOver(act)) {
+      const plans = board ? oversFrom(world, storyId, { id, name: me.name }, act) : targets.map((f) => ({ ids: [f.personId], walk: undefined }));
+      for (const plan of plans) {
+        if (!plan.ids.some((x) => targets.some((f) => f.personId === x))) continue;
+        const struck = plan.ids.filter((x) => isFoe(x) && up(x));
+        const own = struck.reduce((sum, x) => sum + worthAt(x), 0) - plan.ids.filter(isMine).reduce((sum, x) => sum + 2 * worthAt(x), 0) - (plan.walk?.feet ?? 0) * 0.02;
+        const at = struck[0] === undefined ? undefined : state.fighters.find((f) => f.personId === struck[0]);
+        if (!at || own <= 0) continue;
+        add({ key: `act/${act.name}/${plan.ids.join("/")}`, worth: own + nearer(at.personId), ...(act.bonus ? { first: true as const } : {}), takes: act.bonus ? "bonus" : "action", says: struck.length > 1 ? `${me.name} sees a chance to catch more than one of them.` : goesFor(at), run: () => {
+          if (plan.walk && !walkWay(world, storyId, id, plan.walk)) throw new UserError("Not from where they can get to.");
+          useFeature(world, storyId, { personId: id, action: `${ACT_ID}${act.name}`, targets: plan.ids }, { writing: false });
+        } });
+      }
+      continue;
+    }
     const held = enemies.filter((f) => heldBy(lasting, f.personId).some((g) => g.by === id));
     const fallen = act.who.is === "one" && act.who.down ? state.fighters.filter((f) => f.side !== me.side && here.includes(f.personId) && stands.get(f.personId)!.hp <= 0 && stands.get(f.personId)!.state !== "dead") : [];
     for (const at of act.who.is === "held" ? held.slice(0, 1) : act.who.is === "one" && act.who.down ? fallen : targets) {
@@ -764,6 +840,14 @@ function deedsOf(m: Mind): Deed[] {
       } });
     }
   }
+  // Nobody is to be got at, and somebody up in the air comes down to strike: a blow is ready for when they do
+  // (docs/rulebook.md R215, R236).
+  if (free(["action"]) && left.reaction && !deeds.some((d) => d.key.startsWith("attack/"))) {
+    const comes = could.filter((f) => highOf(f.personId) > highOf(id) && acts(f.personId) && attacksOf(sheets.get(f.personId)!).some((a) => a.reach !== "ranged" && gets(f.personId, a, placeOf(id), highOf(id))));
+    const hands = comes.length > 0 ? (readyView(world, storyId, id)?.attacks ?? []).filter((a) => a.how === "melee").flatMap((a) => attacksOf(sheet).find((x) => x.name === a.name) ?? []) : [];
+    const best = comes.flatMap((f) => hands.map((a) => ({ f, a, worth: 0.6 * harmWorth(weigh(f.personId), [blowOf(id, f.personId, a)]) }))).sort((a, b) => b.worth - a.worth)[0];
+    if (best) add({ key: "wait", worth: best.worth, takes: "action", says: `${me.name} waits for ${best.f.name} to come down.`, run: () => void grab(world, storyId, { personId: id, targetId: id, does: "ready", on: "near", attack: best.a.name, how: "melee" }, { writing: false }) });
+  }
   // ---- somebody they have lost sight of
 
   // Whoever is hidden is looked for once nobody in sight is left to go for (docs/rulebook.md R202, R210).
@@ -772,12 +856,48 @@ function deedsOf(m: Mind): Deed[] {
     if (whom) add({ key: "search", worth: findWorth(whom.chance, bestBlows, sideDeals - outputOf(id), outputOf(whom.personId)), takes: "action", says: `${me.name} has lost sight of ${whom.name}, and looks for them.`, run: () => void searchOut(world, storyId, { personId: id }, { writing: false }) });
   }
 
+  // ---- a light, where the dark hides whoever can see them
+
+  // Nobody lights one beside a friend who is hiding in that dark (docs/rulebook.md R245).
+  const from = placeOf(id);
+  if (from && board!.ground.light && !mine.some((f) => stance.hidden.has(f.personId))) {
+    /** What a light that reaches so far would show each of their own, who cannot see it now and is seen. */
+    const shows = (feet: number): number =>
+      lightWorth(mine.map((f) => {
+        const shown = enemies.filter((x) => ((at) => at && feetApart(from, at) <= feet)(placeOf(x.personId)) && unseenNow(world, storyId, f.personId, x.personId)?.source === DARK && !unseenNow(world, storyId, x.personId, f.personId));
+        return { share: shown.length / enemies.length, own: outputOf(f.personId), comes: dealt(weigh(f.personId).incoming) };
+      }));
+    const says = nature ? "" : `${me.name} cannot fight what nobody can see, and makes a light.`;
+    if (free(["bonus"])) {
+      const things = goodsOf(world, id).things;
+      for (const l of LAMPS) {
+        const t = l.cone || lampsOf(lasting, id).length > 0 ? undefined : lampIn(things, l);
+        const fuel = l.oil ? things.find((x) => x.count > 0 && thingKey(x.name) === thingKey("Oil")) : t;
+        const worth = t && fuel ? shows(l.glow.bright + l.glow.dim) : 0;
+        if (worth < LEAST_WORTH) continue;
+        const can = lampsNow(world, storyId, { id, name: me.name }, here, true)!;
+        if (!can.hand || !(can.flame || things.some((x) => x.count > 0 && thingKey(x.name) === thingKey(TINDERBOX)))) continue;
+        add({ key: `light/${l.name}`, first: true, worth, takes: "bonus", says, run: () => {
+          writeMove(world, storyId, { who: "", you: "", says: lampLine(me.name, l, { name: l.name, to: "up" }) }, { ...pay(world, storyId, { id, name: me.name }, "bonus"), ...lampTurned(world, storyId, { id, name: me.name }, { name: l.name, to: "up" }) });
+          changeGoods(world, storyId, { personId: id, loses: fuel!.name }, { writing: false });
+          // It goes to the ground at once where the hand is needed for what they fight with.
+          const next = enemies[0] ? turnOf(id, enemies[0].personId, () => true)[0] : undefined;
+          const now = lastingNow(world, storyId);
+          if (!next || !handsWhy(sheet, now, id, next, next.reach === "ranged" ? "ranged" : "melee")) return;
+          const down = { name: l.name, from: "up", to: "down" } as const;
+          writeMove(world, storyId, { who: "", you: "", says: lampLine(me.name, l, down) }, lampTurned(world, storyId, { id, name: me.name }, down));
+        } });
+      }
+    }
+    const spark = free(["action"]) ? casting?.spells.find((s) => s.name === "Light" && !s.barred) : undefined;
+    if (spark) add({ key: "light/Light", worth: shows(40), takes: "action", says, run: () => casts(spark, []) });
+  }
+
   // ---- where they stand
 
   const badly = (w: Weighed): boolean => w.hp * 2 <= w.max && dangerOf(w) >= 0.15;
-  const spent = left.actions <= 0 && left.attacks <= 0 && left.strikes <= 0 && left.blow === "";
   const feet = board ? walkOf(world, storyId, id, board) : null;
-  const quick = quickOf(sheet);
+  const quick = quickOf(sheet, inGloom(world, storyId, id));
 
   // Whoever runs for a Bonus Action gets at somebody their own feet would not reach, and has their action still
   // (docs/rulebook.md R227).
@@ -853,6 +973,49 @@ function deedsOf(m: Mind): Deed[] {
     }
   }
 
+  // What it puts about itself and keeps its mind on (veils.ts; docs/rulebook.md R249): blows at it with Disadvantage and
+  // its own with Advantage, from everybody who sees nothing there. A friend who would be left in the dark with them
+  // keeps it from being spread; and what takes a Bonus Action and ends with a blow of its own comes after the action.
+  for (const veil of veilsOf(sheet)) {
+    const { does } = veil;
+    if (!free([veil.bonus ? "bonus" : "action"]) || spentWhy(veil, actSpent) || veiledBy(lasting, id, veil) || (heldNow(world, storyId).some((h) => h.by === id))) continue;
+    if (does.is === "vanishes" && ((veil.bonus && !spent) || lasting.some((g) => g.personId === id && g.what === "invisible"))) continue;
+    const blind = (x: number): boolean => ((s) => !s.all && !(does.is === "darkens" && s.dark))(sightOf(world, storyId, x));
+    if (does.is === "darkens" && mine.some((f) => f.personId !== id && blind(f.personId))) continue;
+    const lost = enemies.length > 0 ? enemies.filter((f) => blind(f.personId)).length / enemies.length : 0;
+    const gain = (0.45 * dealt(weigh(id).incoming) + 0.25 * outputOf(id)) * lost;
+    add({
+      key: `veil/${veil.name}`,
+      worth: does.is === "darkens" ? gain * Math.min(rounds, 3) - USE_WORTH : gain,
+      takes: veil.bonus ? "bonus" : "action",
+      says: does.is === "darkens" ? `${me.name} draws the dark about them.` : `${me.name} would rather not be seen.`,
+      run: () => void useFeature(world, storyId, { personId: id, action: `${ACT_ID}${veil.name}` }, { writing: false }),
+    });
+  }
+
+  // A Fire Elemental goes into whoever's space it has not been in this turn, where the way there gives nobody an opening
+  // (docs/rulebook.md R243).
+  const burns = traitOf(sheet, "shares");
+  if (burns?.does.sears && board && feet && !feet.cannot && grips.length === 0) {
+    const [part, done] = [burns.does.sears, searedNow(world, storyId, id, burns.name)];
+    for (const at of enemies.filter((f) => !done.includes(f.personId))) {
+      const way = spotFor(world, storyId, id, at.personId, { spell: { range: `${SQUARE_FEET} feet`, ranged: false, area: 0, space: true } }, feet);
+      if (way && way.path.length > 0) add({ key: `sear/${at.personId}`, worth: harmWorth(weigh(at.personId), [{ chance: 1, deals: takenOf([part], at.personId) }]) - way.feet * 0.02, takes: "free", says: `${me.name} goes over ${at.name}.`, run: () => void walkWay(world, storyId, id, way) });
+    }
+  }
+
+  // Whoever flies goes up out of the reach of every hand on what is left of their feet, once their blows are struck:
+  // out of somebody's reach with Flyby alone, and otherwise where nobody stands by who would strike as they go
+  // (docs/rulebook.md R236). No higher than that takes, so that they come down again the turn after.
+  const wings = spent && left.blow === "" && grips.length === 0 ? wingsNow(world, storyId, id) : undefined;
+  if (wings && wings.feet > 0) {
+    const watched = feet ? feet.strikers.some((f) => feetApart(f, feet.walker) <= f.reach) : (stance.near.get(id)?.size ?? 0) > 0;
+    const hands = enemies.filter((f) => acts(f.personId)).map((f) => highOf(f.personId) + strikesFar(world, storyId, f.personId));
+    const to = Math.floor(Math.max(0, ...hands) / SQUARE_FEET) * SQUARE_FEET + SQUARE_FEET;
+    const gain = to > wings.height && to - wings.height <= wings.feet ? dealt(incomingOf(id)) - dealt(incomingOf(id, placeOf(id), to)) : 0;
+    if (gain > 0 && (!watched || hasFeature(sheet.features, "flyby"))) add({ key: "off", worth: gain * 0.8, takes: "free", says: `${me.name} is up in the air again, out of their reach.`, run: () => void toHeight(world, storyId, { personId: id, feet: to }, { writing: false }) });
+  }
+
   // Whoever hides for a Bonus Action does it once their blows are struck: what comes at them has Disadvantage until
   // they strike again, and that next blow has Advantage.
   const watch = enemies.filter((f) => acts(f.personId));
@@ -880,7 +1043,7 @@ function deedsOf(m: Mind): Deed[] {
       let best: { at: Stand; feet: number } | null = null;
       for (const s of ways.clean.values()) {
         const at = { ...from, x: s.x, y: s.y };
-        if (s.taken || s.from === null || (best && best.feet <= s.feet) || !behind(at) || !watch.some((f) => ((p) => p && feetApart(p, at) <= 60)(placeOf(f.personId)))) continue;
+        if (s.taken || s.inside || s.from === null || (best && best.feet <= s.feet) || !behind(at) || !watch.some((f) => ((p) => p && feetApart(p, at) <= 60)(placeOf(f.personId)))) continue;
         best = { at, feet: s.feet };
       }
       const way = best && wayTo(ways, feet, best.at);
@@ -906,7 +1069,7 @@ function deedsOf(m: Mind): Deed[] {
       for (const s of ways.clean.values()) {
         const at = { ...placeOf(id)!, x: s.x, y: s.y };
         // They stay in the fight: near enough to somebody against them to do something about it next turn.
-        if (s.taken || s.from === null || !enemies.some((f) => ((p) => p && feetApart(p, at) <= 60)(placeOf(f.personId)))) continue;
+        if (s.taken || s.inside || s.from === null || !enemies.some((f) => ((p) => p && feetApart(p, at) <= 60)(placeOf(f.personId)))) continue;
         const gain = here - cost(at) - s.feet * 0.02;
         if (gain > (most?.gain ?? 0)) most = { to: at, gain };
       }
@@ -987,12 +1150,6 @@ const cudgelGain = (sheet: Sheet, bonus: number, modifier: number, now: number, 
 function linesSinceTurn(world: WorldDb, storyId: number): DiceRoll[] {
   const lines = linesNow(world, storyId);
   return lines.slice(lines.findLastIndex((l) => l.fight?.type === "turn" || l.fight?.type === "start") + 1);
-}
-
-/** Whether they cast it since the fight began. */
-function castHere(world: WorldDb, storyId: number, id: number, spell: string): boolean {
-  const lines = linesNow(world, storyId);
-  return lines.slice(lines.findLastIndex((l) => l.fight?.type === "start") + 1).some((l) => l.cast?.personId === id && l.cast.spell === spell);
 }
 
 /** How many came to the fight on a side, or joined it later: whoever fell or left is counted too. */

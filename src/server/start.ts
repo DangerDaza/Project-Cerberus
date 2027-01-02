@@ -109,6 +109,9 @@ type Fetch = (request: Request) => Response | Promise<Response>;
 function listen(fetch: Fetch, port: number, hostname: string): Promise<Server> {
   return new Promise((done, failed) => {
     const server = serve({ fetch, port, hostname }) as Server;
+    // Whoever asks again over a connection that was quiet for a while may do so just as it is shut for that, and is cut
+    // off. Node shuts one after 5 seconds, which is about as long as somebody reads before they press something.
+    server.keepAliveTimeout = 65_000;
     server.once("listening", () => done(server));
     server.once("error", failed);
   });

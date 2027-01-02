@@ -33,9 +33,9 @@ What the app can do, under "does", three things at most
 - {"do": "first aid", "who": "the one who is down"}: they stop dying, and stay unconscious. A Medicine check (Wisdom, easy) unless a Healer's Kit is used.
 - {"do": "potion", "who": "who drinks it", "from": "who carries it", "with": "Potion of Healing"}: only one that someone is listed as carrying. This does wake someone who is down.
 - {"do": "berry", "who": "who eats it", "from": "who carries them"}: one of the berries a spell made, only where someone is listed as carrying them. Whoever eats one does it themselves, in their own turn, so someone who is down cannot be fed one. It is counted by itself, so "uses" is "none" for it.
-- {"do": "use", "who": "", "with": "", "target": ""}: something "who" is listed as carrying. Acid, Alchemist's Fire, Holy Water, Oil or a Net is thrown at "target", in place of a blow, and the app rolls whether it gets them. Antitoxin is drunk. Basic Poison is put on a weapon, and "target" is then the weapon. It is counted by itself, so "uses" is "none" for it.
+- {"do": "use", "who": "", "with": "", "target": ""}: something "who" is listed as carrying. Acid, Alchemist's Fire, Holy Water, Oil or a Net is thrown at "target", in place of a blow, and the app rolls whether it gets them. Antitoxin is drunk. Basic Poison is put on a weapon, and "target" is then the weapon. Caltrops, Ball Bearings and a Hunting Trap are laid on the ground between them and whoever comes, and the app rolls for whoever steps there. It is counted by itself, so "uses" is "none" for it.
 - {"do": "grab", "who": "", "target": ""}: takes hold of someone, who then cannot move away. {"do": "shove down", "who": "", "target": ""} puts them on the ground, {"do": "shove back", "who": "", "target": ""} drives them off. Each is in place of a blow, and the app rolls whether it works.
-- {"do": "break free", "who": "", "target": "who holds them"}: someone who is held tries to get loose, or pulls off what clings to them, or to a friend right beside them: "target" is then the one that clings. The app settles whether it works. {"do": "let go", "who": "", "target": "whom they hold"} takes no effort.
+- {"do": "break free", "who": "", "target": "who holds them"}: someone who is held tries to get loose, or pulls off what clings to them, or to a friend right beside them: "target" is then the one that clings. Someone inside what swallowed them climbs out of it in the same way, once it is dead. Someone in the middle of something that closed over them or swept them up fights to get out in the same way, and a friend beside it pulls them out: "target" is then whoever is in there. The app settles whether it works. {"do": "let go", "who": "", "target": "whom they hold"} takes no effort.
 - {"do": "put out", "who": "", "target": "who is on fire"}: someone who is burning drops and rolls until the fire is out, or a friend right beside them smothers it; for oneself, "who" and "target" are the same. Only when somebody is given to you as on fire. It takes their action.
 - {"do": "cut free", "who": "", "target": "who is in the web"}: someone who is stuck in a web strikes at the web itself, or a friend right beside them does it for them; for oneself, "who" and "target" are the same. Only when somebody is given to you as stuck in a web. It is in place of a blow, and the app rolls whether the web gives.
 - {"do": "hide", "who": ""}: someone tries to get out of sight where they are. Only behind something that covers nearly all of them, which you give under "where" with "cover" three-quarters in the same answer, or in fog or darkness. The app rolls it, and it takes their action.
@@ -89,6 +89,11 @@ export interface TellPerson {
   /** What clings to them, by name, and to whom they cling (src/shared/rulebook-clings.ts). */
   clung: string[];
   clings: string;
+  /** What swallowed them whole, by name, and whom they have inside (src/shared/rulebook-swallow.ts). */
+  inside?: string;
+  /** What closed over them, or swept them up, and has them in the middle of it, by name (src/shared/rulebook-engulf.ts). */
+  amid?: string;
+  swallowed?: string[];
   /** They cannot breathe. */
   chokes: boolean;
   /** What they hold back with, and for when: "Longsword, for when Walter Brask attacks". */
@@ -124,6 +129,9 @@ const personLines = (p: TellPerson, own: string): string =>
     p.holds.length > 0 ? `Has hold of: ${p.holds.join(", ")}.` : "",
     p.clung.length > 0 ? `Clinging to them: ${p.clung.join(", ")}.` : "",
     p.clings ? `Clings to: ${p.clings}.` : "",
+    p.inside ? `Swallowed whole, and inside: ${p.inside}. Nothing outside gets at them, and they get at nothing outside.` : "",
+    p.amid ? `In the middle of: ${p.amid}, and carried along by it. Somebody beside it can pull them out.` : "",
+    p.swallowed?.length ? `Has inside it: ${p.swallowed.join(", ")}.` : "",
     p.chokes ? "Cannot breathe." : "",
     p.attacks.length > 0 ? `Attacks: ${p.attacks.join(", ")}.` : "",
     p.spells.length > 0 ? `Spells: ${p.spells.join(", ")}.` : "",

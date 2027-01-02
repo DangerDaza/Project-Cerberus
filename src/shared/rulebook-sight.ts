@@ -42,6 +42,9 @@ export const OBSCURED: Readonly<Record<string, { dark?: true }>> = {
   // spells/spell-descriptions/darkness: "magical Darkness spreads from a point within range and fills a
   // 15-foot-radius Sphere." rules-glossary/rules-definitions/darkness: "An area of Darkness is Heavily Obscured."
   Darkness: { dark: true },
+  // And what is no spell: monsters-a-z/darkmantle, "Magical Darkness fills a 15-foot Emanation originating from the
+  // darkmantle." "Darkvision can't penetrate this area, and no light can illuminate it."
+  "Darkness Aura": { dark: true },
   // spells/spell-descriptions/sleet-storm: "The area is Heavily Obscured, and exposed flames in the area are doused."
   "Sleet Storm": {},
 };
@@ -53,6 +56,12 @@ const hiding = (source: string): { dark?: true } | undefined => {
 
 /** Whether a spell's area hides whoever stands in it. */
 export const isObscured = (source: string): boolean => hiding(source) !== undefined;
+/** Whether it is magical Darkness that does. */
+export const isDark = (source: string): boolean => hiding(source)?.dark === true;
+
+/** What keeps somebody from being seen where no light falls on them (rulebook-lit.ts, docs/rulebook.md R244). Nobody is in the area of any spell there. */
+export const DARK = "dark";
+const whereIn = (source: string): string => (source === DARK ? "the dark" : areaOf(source));
 
 /** What somebody has to see with where others see nothing. */
 export interface Sight {
@@ -90,7 +99,7 @@ export function unseenIn(on: readonly Given[], looker: number, seen: number, sig
 }
 
 /** "Sarah cannot see Walter Brask in the fog", "Walter Brask cannot see Sarah from inside the fog": with no full stop, for a reason that goes on. */
-export const unseenWhy = (looker: string, seen: string, u: Unseen): string => (u.inside === "seen" ? `${looker} cannot see ${seen} in ${areaOf(u.source)}` : `${looker} cannot see ${seen} from inside ${areaOf(u.source)}`);
+export const unseenWhy = (looker: string, seen: string, u: Unseen): string => (u.inside === "seen" ? `${looker} cannot see ${seen} in ${whereIn(u.source)}` : `${looker} cannot see ${seen} from inside ${areaOf(u.source)}`);
 
 /** Under an attack roll made at somebody its maker cannot see. */
 export const unseenTargetWhy = (attacker: string, target: string, u: Unseen): string => `${unseenWhy(attacker, target, u)}: Disadvantage.`;

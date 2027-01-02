@@ -7,6 +7,7 @@ import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
 import { aKind, kindOf } from "../../shared/rulebook-kind.ts";
 import { guardLean, lastingDice, lastingGuard, lastingHelp, lastingLean, lastingLess, lastingOf, type DiceFor, type Given, type SceneMark } from "../../shared/rulebook-lasting.ts";
 import { inAura } from "./wards.ts";
+import { shownBy } from "../../shared/rulebook-lamps.ts";
 import { helpLean } from "../../shared/rulebook-help.ts";
 import { takingHold } from "../../shared/rulebook-proof.ts";
 import { guardWhy, leanOf, stanceOf, type Stance } from "../../shared/rulebook-tell.ts";
@@ -21,6 +22,7 @@ import { ownProof } from "./light.ts";
 import { usesNow } from "./used.ts";
 import { sheetIn } from "./shape.ts";
 import { dodgeIdle } from "./dodge.ts";
+import { traitAims } from "./tilts.ts";
 
 /** The dice lines of the scene that is on, oldest first. */
 export function linesNow(world: WorldDb, storyId: number): DiceRoll[] {
@@ -121,7 +123,7 @@ export function d4sNow(world: WorldDb, storyId: number, personId: number, die: (
  * What the next attack by someone against someone gains or loses, and why: by what was told and done in the fight.
  * `notes`: what changes nothing about the roll and is said under it all the same.
  */
-export function leanNow(world: WorldDb, storyId: number, by: number, target: number, targetName: string, stance: Stance = stanceNow(world, storyId)): { better: string[]; worse: string[]; notes: string[] } {
+export function leanNow(world: WorldDb, storyId: number, by: number, target: number, targetName: string, stance: Stance = stanceNow(world, storyId), how: "melee" | "ranged" = "melee"): { better: string[]; worse: string[]; notes: string[] } {
   const told = leanOf(stance, by, target, targetName);
   // The Dodge action is worth its Disadvantage only against an attacker they can see, and nothing to whoever is
   // Incapacitated or has a Speed of 0 (dodge.ts, docs/rulebook.md R138).
@@ -144,7 +146,9 @@ export function leanNow(world: WorldDb, storyId: number, by: number, target: num
   const place = (id: number): number => fight?.fighters.findIndex((f) => f.personId === id) ?? -1;
   const uses = usesNow(world, storyId, by);
   const aims = uses ? ownAims(uses.cls, uses.state.on, { opening: fight?.round === 1 && !fight.again && place(target) > place(fight.turn), holds: holding(lasting, by).some((g) => g.personId === target) }) : [];
-  return { better: [...told.better, ...given.better, ...beside.better, ...aims], worse: [...told.worse, ...given.worse, ...beside.worse], notes: idle ? [idle] : [] };
+  // What the Traits of either do to it (tilts.ts; docs/rulebook.md R240).
+  const tilts = traitAims(world, storyId, by, { id: target, name: targetName }, how);
+  return { better: [...told.better, ...given.better, ...beside.better, ...aims, ...tilts.better], worse: [...told.worse, ...given.worse, ...beside.worse, ...tilts.worse], notes: idle ? [idle] : [] };
 }
 
 /** Why no attack roll has Advantage against someone now, or nothing. */
@@ -180,7 +184,16 @@ function besideLean(world: WorldDb, storyId: number, by: number, target: number,
 /** Whether the first round of a fight is on. */
 export const openingNow = (world: WorldDb, storyId: number): boolean => fightOf(linesNow(world, storyId))?.round === 1;
 
-export const stanceNow = (world: WorldDb, storyId: number): Stance => stanceOf(linesNow(world, storyId));
+export const stanceNow = (world: WorldDb, storyId: number): Stance => {
+  const stance = stanceOf(linesNow(world, storyId));
+  // Hiding is the Invisible condition, and nobody has anything of that while a Faerie Fire or its like clings to them
+  // (docs/rulebook.md R245).
+  if (stance.hidden.size > 0) {
+    const on = lastingNow(world, storyId);
+    for (const id of [...stance.hidden.keys()]) if (shownBy(on, id)) stance.hidden.delete(id);
+  }
+  return stance;
+};
 
 /**
  * What someone has left in the fight that is on, or null when none is, or they are not in it: then nothing is counted.
