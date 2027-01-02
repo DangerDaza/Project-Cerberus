@@ -2155,7 +2155,7 @@ export function createApp(deps: AppDeps): Hono {
     const w = world(c);
     const storyId = id(c, "story");
     const changed = (): void => play.nudge(w, storyId);
-    dungeonDo(appDb, w, storyId, await body(c), { writing: play.isWriting(w, storyId), changed });
+    dungeonDo(appDb, w, storyId, await body(c), { writing: () => play.isWriting(w, storyId), changed });
     changed();
     return c.json(play.getState(w, storyId));
   });

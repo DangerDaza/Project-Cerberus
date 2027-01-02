@@ -7679,9 +7679,9 @@ nothing new. Where the party stands is kept beside the story, because a step
 is not worth a line.
 
 **Du2. Walking asks no AI.** 2027-01-01. One request as the party goes in
-writes the short things they may say, each for a kind of moment, and the app
-picks from them. That AI is told nothing of what is down there, and nothing
-sealed. If it fails, the party is quiet. Answering somebody goes to the
+writes everything that is told and said on the way (Du8), and the app shows
+each piece at its moment. Nothing sealed is sent. If it fails, the rooms have
+the plan's own words and the party is quiet. Answering somebody goes to the
 narrator as ever, who is told where everybody stands and what is not known
 yet, and moves nobody. On the map the answer is 30 to 90 words, from one or
 two of them. *Into the story* gives the usual length, and that is how a moment
@@ -7715,6 +7715,27 @@ are waiting in the same room with the wounds they had. Somebody of the party
 who is down is carried, somebody dead stays where they fell, and while the
 player's own character is down nobody goes anywhere. The narrator is told who
 waits, and begins no fight of its own down there.
+
+**Du8. What is said down there is about what is there.** 2027-01-02. The owner
+played it: the party said things for the sake of saying them, where they should
+speak of the room, of what just happened and of what may be waiting, and the
+narrator should tell of each room as it is found. So every line now belongs to
+one moment of this very dungeon: a room come into, a thing looked at, a locked
+door, a fight won or run from, somebody carried. The AI sees the whole plan to
+write them, and is told what nobody knows yet at each. That it is all written
+beforehand, by the narrator's AI, is mine: a room that had to be asked for
+would be a wait at every door. It is kept as it comes, so the first room is
+told of after some seconds. Whoever walks faster than it is written reads the
+plan's own words.
+
+**Du9. Told in rows, like the story.** 2027-01-02. The owner's. A room, a door,
+a thing and whatever gets up out of the dark are the narrator's rows. What
+somebody says has their face and their colour, beside the map and on the
+story's page.
+
+**Du10. The left button only walks.** 2027-01-02. The owner's trouble: a click
+moved the map when the mouse slipped. The right button looks around now. A
+finger still does both, and a quick tap that slipped is a tap.
 
 ## The test scenes
 

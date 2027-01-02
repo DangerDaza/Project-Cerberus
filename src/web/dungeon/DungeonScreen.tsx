@@ -10,7 +10,7 @@ import type { LiveInfo, PlayState } from "../../shared/types.ts";
 import { fitHeight } from "../lib.ts";
 import { follows, spotOf } from "../play/away.ts";
 import { StoryText } from "../play/StoryText.tsx";
-import { EventMessage } from "../play/Transcript.tsx";
+import { DungeonTold, EventMessage, isTold } from "../play/Transcript.tsx";
 import { Button } from "../ui.tsx";
 import { DungeonMap, type Bubble, type MapHandle } from "./DungeonMap.tsx";
 
@@ -241,6 +241,7 @@ function Inside({ worldId, state, live, busy, colours, storyHref, fightHref, dra
         >
           {lines.map((m, i) => {
             const age = i === lines.length - 1 ? 0 : 1;
+            if (isTold(m)) return <DungeonTold key={m.id} message={m} age={age} worldId={worldId} people={state.people} knownNames={names} colours={colours} />;
             if (m.role === "event") return <EventMessage key={m.id} message={m} seq={1} age={age} />;
             if (m.role === "player") {
               return (

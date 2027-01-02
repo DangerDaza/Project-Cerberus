@@ -23,8 +23,6 @@ export interface DungeonRoom extends Box {
   name: string;
   /** What the party sees as it comes in the first time. It goes into the story as it stands. */
   found: string;
-  /** Which of the party's lines fit here. */
-  mood: Moment;
 }
 
 export interface DungeonThing extends Square {
@@ -36,7 +34,7 @@ export interface DungeonThing extends Square {
   /** It can be walked over. */
   flat?: true;
   /** The word for what is done with it, and what that shows. Left out: it is only there to be seen. */
-  act?: { word: string; tells: string; mood: Moment; gives?: string };
+  act?: { word: string; tells: string; gives?: string };
 }
 
 export interface DungeonDoor extends Square {
@@ -91,13 +89,10 @@ export interface Dungeon {
   out: string;
 }
 
-/** When somebody of the party might say something. */
-export const MOMENTS = ["start", "quiet", "dark", "bones", "blood", "holy", "treasure", "locked", "tomb"] as const;
-export type Moment = (typeof MOMENTS)[number];
-
 /** What one line of the story did in a dungeon. */
 export type DungeonDeed =
   | { do: "enter"; dungeon: string; party: number[]; /** What the player's character and the party are walked as, in that order. */ figures: Figure[] }
+  /** A room is told of: the one they come in by a moment later, and every other as they first set foot in it. */
   | { do: "room"; id: string }
   | { do: "open"; id: string }
   | { do: "use"; id: string }
@@ -114,6 +109,8 @@ export interface DungeonRun {
   party: number[];
   figures: Figure[];
   rooms: string[];
+  /** Those of the rooms that were told of. */
+  told: string[];
   open: string[];
   used: string[];
   has: string[];
@@ -127,11 +124,16 @@ export interface DungeonRun {
 export function runOf(deeds: readonly DungeonDeed[], dungeonOf: (id: string) => Dungeon | undefined): DungeonRun | null {
   let run: DungeonRun | null = null;
   for (const d of deeds) {
-    if (d.do === "enter") run = { dungeon: d.dungeon, party: d.party, figures: d.figures, rooms: [], open: [], used: [], has: [], said: [], met: [] };
-    else if (d.do === "leave") run = null;
+    if (d.do === "enter") {
+      const plan = dungeonOf(d.dungeon);
+      const first = plan && roomAt(plan, plan.begins)?.id;
+      run = { dungeon: d.dungeon, party: d.party, figures: d.figures, rooms: first ? [first] : [], told: [], open: [], used: [], has: [], said: [], met: [] };
+    } else if (d.do === "leave") run = null;
     else if (!run) continue;
-    else if (d.do === "room") run.rooms.push(d.id);
-    else if (d.do === "open") run.open.push(d.id);
+    else if (d.do === "room") {
+      run.told.push(d.id);
+      if (!run.rooms.includes(d.id)) run.rooms.push(d.id);
+    } else if (d.do === "open") run.open.push(d.id);
     else if (d.do === "say") run.said.push(d.line);
     else if (d.do === "fight") run.met.push(d.room);
     else {

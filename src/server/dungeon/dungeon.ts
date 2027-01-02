@@ -2,7 +2,8 @@
 //
 // What matters is a line of the story, and how the dungeon stands is read from those lines (src/shared/dungeon.ts), so
 // Undo and "Put it back" need nothing of their own here. Two things are kept beside the story: where the party stands,
-// and the lines it may say. Walking asks no AI. The one request made here writes those lines as the party goes in.
+// and what was written for the visit. Walking asks no AI. The one request made here writes, as the party goes in, how
+// each room is told of and what may be said at each moment down there (stock.ts).
 
 import { DUNGEONS, dungeonOf } from "../../shared/dungeon-crypt.ts";
 import {
@@ -15,11 +16,11 @@ import {
   wayTo,
   type Beast,
   type Dungeon,
+  type DungeonRoom,
   type DungeonDeed,
   type DungeonFoes,
   type DungeonView,
   type Figure,
-  type Moment,
   type Pressed,
   type Walks,
 } from "../../shared/dungeon.ts";
@@ -28,7 +29,7 @@ import { isOnlyEnemy } from "../../shared/enemies.ts";
 import { budgetFor, levelOf } from "../../shared/rulebook-encounter.ts";
 import { solidAt, type Square } from "../../shared/rulebook-map.ts";
 import { sheetFromStatBlock } from "../../shared/rulebook-sheet.ts";
-import { makeConnector } from "../ai/connect.ts";
+import { makeConnector, resolveModel } from "../ai/connect.ts";
 import { aiOptions } from "../ai/inforce.ts";
 import { estimateCostUsd } from "../ai/pricing.ts";
 import type { AppDb } from "../db/appdb.ts";
@@ -40,24 +41,24 @@ import { fightDo, fightNow } from "../rulebook/fight.ts";
 import { standingIn } from "../rulebook/full.ts";
 import { srd } from "../rulebook/library.ts";
 import { makeOpponents } from "../rulebook/opponents.ts";
-import { storyReader } from "../rulebook/filling.ts";
 import { getSetting, sheetOf } from "../rulebook/light.ts";
 import { takesHold } from "../rulebook/proof.ts";
 import { useOf } from "../used.ts";
-import { buildBanterPrompt, readBanter, type BanterAsk, type BanterLine } from "./stock.ts";
+import { buildBanterPrompt, readBanter, type BanterAsk, type Stock } from "./stock.ts";
 import { deadOf, deedOf, foesIn, foesSeen, looksOf, isUp, keepAt, keptOf, partyOn, standsAt, visitOf, type Visit } from "./visit.ts";
 
-const BANTER_MS = 120_000;
+const STOCK_MS = 150_000;
+/** How often what has come of it so far is kept while it is being written. */
+const KEEP_MS = 400;
 /** How many squares are walked in quiet before somebody says something for no reason. */
-const QUIET_FOR = 22;
+const QUIET_FOR = 14;
 
 const stockKey = (storyId: number): string => `dungeon.lines.${storyId}`;
 const foesKey = (storyId: number): string => `dungeon.foes.${storyId}`;
 
-/** The party's ready lines, for the visit that began with the line `entered`. */
-interface KeptStock {
+/** What was written for the visit that began with the line `entered`. */
+interface KeptStock extends Stock {
   entered: number;
-  lines: BanterLine[];
 }
 /** The people made for each room's enemies in this visit, so that a fight taken back and met again is with the same ones. */
 interface KeptFoes {
@@ -176,13 +177,20 @@ const squareOf = (raw: unknown): Square => {
   return { x: s.x as number, y: s.y as number };
 };
 
+export interface DungeonOpts {
+  /** Whether the narrator is writing just now. */
+  writing: () => boolean;
+  /** Something was added to the story after the request was answered. */
+  changed: () => void;
+}
+
 /** One thing the player does with a dungeon: `enter`, `move`, `use` a door or a thing, or `leave`. */
-export function dungeonDo(app: AppDb, world: WorldDb, storyId: number, raw: Record<string, unknown>, opts: { writing: boolean; changed: () => void }): void {
+export function dungeonDo(app: AppDb, world: WorldDb, storyId: number, raw: Record<string, unknown>, opts: DungeonOpts): void {
   const story = world.getStory(storyId);
   const scene = world.currentScene(storyId);
   if (!story || !scene) throw new UserError("That story doesn't exist in this world.", 404);
   if (getSetting(world).mode !== "full") throw new UserError("A dungeon needs a world played by the full rules. That is set on the world's Rule book page.", 409);
-  if (opts.writing) throw new UserError("The narrator is still writing. Wait for it to finish, or press Stop.", 409);
+  if (opts.writing()) throw new UserError("The narrator is still writing. Wait for it to finish, or press Stop.", 409);
   if (fightNow(world, storyId)) throw new UserError("A fight is on. Finish it first.", 409);
   const write = (deed: DungeonDeed, text: string): MessageRow => world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dungeon", text, data: deed });
   const v = visitOf(world.listMessages(storyId));
@@ -202,12 +210,10 @@ export function dungeonDo(app: AppDb, world: WorldDb, storyId: number, raw: Reco
     const listed = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
     world.db.transaction(() => {
       const entered = write({ do: "enter", dungeon: d.id, party, figures }, `${own} goes down into ${d.name}${listed ? ` with ${listed}` : " alone"}.`).id;
-      const room = roomAt(d, d.begins);
-      if (room) write({ do: "room", id: room.id }, room.found);
       keepAt(world, storyId, { entered, fights: [] }, d.begins, 0);
       world.setMeta(stockKey(storyId), "");
     });
-    askLines(app, world, storyId, opts.changed);
+    askStock(app, world, storyId, opts);
     return;
   }
 
@@ -233,20 +239,29 @@ export function dungeonDo(app: AppDb, world: WorldDb, storyId: number, raw: Reco
   const meet = (at: Square, foes: DungeonFoes): void => {
     world.db.transaction(() => {
       const fighters = meetFoes(world, storyId, scene.id, visitOf(world.listMessages(storyId))!, at, foes, write);
-      fightDo(world, storyId, { do: "start", fighters, why: foes.why }, { writing: opts.writing });
+      fightDo(world, storyId, { do: "start", fighters, why: foes.why }, { writing: false });
     });
   };
   // A fight that was taken back, or that never began: whoever waits in this room has not gone.
   const beside = foesIn(world, storyId, v, roomAt(d, stands.at)?.id);
   if (beside) return meet(stands.at, beside);
-  // A restart, or a request that failed, leaves a party without its lines. They are asked for once more.
-  askLines(app, world, storyId, opts.changed);
+  // A restart, or a request that failed, leaves a visit without what was to be written for it. It is asked for once more.
+  askStock(app, world, storyId, opts);
+  const stock = keptOf<KeptStock>(world, stockKey(storyId), entered);
+  const tell = (r: DungeonRoom): MessageRow => write({ do: "room", id: r.id }, stock?.tells[r.id] ?? r.found);
+  /** Rooms they come into for the first time, each told of in its turn. The one they began in comes first, if it still waits. */
+  const find = (rooms: readonly DungeonRoom[]): void => {
+    if (rooms.length > 0) tellFirst(world, storyId, opts, true);
+    rooms.forEach(tell);
+  };
 
-  /** Somebody of the party says one of their lines for this moment, if there is one left that nobody has said. */
-  const speak = (when: Moment): boolean => {
-    const lines = keptOf<KeptStock>(world, stockKey(storyId), entered)?.lines ?? [];
+  /** Somebody of the party says one of the lines for the first of these moments that has one left nobody has said. */
+  const speak = (...moments: string[]): boolean => {
+    const lines = stock?.lines ?? [];
     const last = lines[run.said.at(-1) ?? -1]?.personId;
-    const fits = lines.map((l, i) => ({ ...l, i })).filter((l) => l.when === when && !run.said.includes(l.i) && run.party.includes(l.personId));
+    const able = (id: number): boolean => run.party.includes(id) && isUp(world, storyId, id);
+    const left = lines.map((l, i) => ({ ...l, i })).filter((l) => !run.said.includes(l.i) && able(l.personId));
+    const fits = moments.map((at) => left.filter((l) => l.at === at)).find((some) => some.length > 0) ?? [];
     // Not the same one twice in a row, where somebody else has something to say.
     const line = fits.find((l) => l.personId !== last) ?? fits[0];
     const who = line && world.getPerson(line.personId);
@@ -254,9 +269,7 @@ export function dungeonDo(app: AppDb, world: WorldDb, storyId: number, raw: Reco
     write({ do: "say", line: line.i, personId: who.id }, `${who.name}: "${line.line}"`);
     return true;
   };
-  /** Whether the thing that happened last was not somebody saying something. */
   const lastDeed = world.listMessages(storyId).flatMap((m) => deedOf(m) ?? []).at(-1);
-  const quietBefore = lastDeed?.do !== "say";
 
   if (raw.do === "move") {
     const wanted = squareOf(raw.to);
@@ -269,19 +282,30 @@ export function dungeonDo(app: AppDb, world: WorldDb, storyId: number, raw: Reco
     const found = [...new Set(way.map((s) => roomAt(d, s)).filter((r) => r !== undefined))].filter((r) => !run.rooms.includes(r.id));
     if (met >= 0) {
       world.db.transaction(() => {
-        for (const r of found) write({ do: "room", id: r.id }, r.found);
+        find(found);
         keep(to, 0);
         meet(to, foesIn(world, storyId, v, roomAt(d, to)?.id)!);
       });
       return;
     }
     world.db.transaction(() => {
-      for (const r of found) write({ do: "room", id: r.id }, r.found);
+      find(found);
       const walked = stands.quiet + way.length;
-      // A room is worth a word, and one that was fought for has it after the fight. So is a long walk in silence.
-      const won = lastDeed?.do === "fight" ? d.rooms.find((r) => r.id === lastDeed.room) : undefined;
-      const when: Moment | null = won ? won.mood : found.length > 0 ? found.at(-1)!.mood : run.said.length === 0 && run.rooms.length === 1 ? "start" : walked >= QUIET_FOR ? "quiet" : null;
-      const said = when !== null && speak(when);
+      // A fight is worth a word once it is over, and so is a room. After a while in silence somebody says more of where
+      // they are, or of what they have seen on the way.
+      const now = roomAt(d, to)?.id;
+      const fought = lastDeed?.do === "fight" ? v.fights.findLast((f) => f.over && f.deed?.room === lastDeed.room) : undefined;
+      const carried = run.party.some((id) => !isUp(world, storyId, id) && standingIn(world, storyId, id).standing.state !== "dead");
+      const about = fought
+        ? [...(carried ? ["down"] : []), fought.outcome === "fled" || fought.outcome === "lost" ? "fled" : `won:${fought.deed!.room}`]
+        : found.length > 0
+          ? [`room:${found.at(-1)!.id}`]
+          : run.said.length === 0 && run.rooms.length === 1
+            ? [`room:${run.rooms[0]}`]
+            : walked >= QUIET_FOR
+              ? [`room:${now}`, ...[...run.rooms].reverse().map((id) => `walk:${id}`)]
+              : [];
+      const said = speak(...about);
       keep(to, said ? 0 : walked);
     });
     return;
@@ -294,20 +318,19 @@ export function dungeonDo(app: AppDb, world: WorldDb, storyId: number, raw: Reco
     if (!p) throw new UserError("There is nothing to do with that.", 409);
     if (!reaches(p, stands.at)) throw new UserError("Go closer first.", 409);
     world.db.transaction(() => {
-      let when: Moment | null = null;
+      let about = "";
       if (door) {
         if (door.needs && !run.has.includes(door.needs)) {
           // Nothing happened, so nothing is written but what somebody says of it. The screen shows that it is shut.
-          if (quietBefore) speak("locked");
+          speak(`lock:${door.id}`);
           return;
         }
         write({ do: "open", id: door.id }, door.tells);
-        when = "dark";
       } else if (!run.used.includes(thing!.id)) {
         write({ do: "use", id: thing!.id }, `${capital(thing!.name)}. ${thing!.act!.tells}`);
-        when = thing!.act!.mood;
+        about = `use:${thing!.id}`;
       }
-      if (when && quietBefore && speak(when)) keep(stands.at, 0);
+      if (about && speak(about)) keep(stands.at, 0);
     });
     return;
   }
@@ -356,47 +379,79 @@ function meetFoes(world: WorldDb, storyId: number, sceneId: number, v: Visit, at
   return sides(who);
 }
 
-// ---- the party's lines -------------------------------------------------------------------------------------------
+// ---- what is written for a visit ---------------------------------------------------------------------------------
 
-/** The visits whose lines have been asked for since the app started, and how often. */
+/** The visits it has been asked for since the app started, and how often. */
 const asked = new Map<string, number>();
 const waiting = new Set<string>();
 
-/** Asks for the party's lines in the background. Without them the party is quiet, and nothing else changes. */
-function askLines(app: AppDb, world: WorldDb, storyId: number, changed: () => void): void {
+/**
+ * Tells of the room the party came in by: as soon as that is written, or in the plan's own words when it will not be.
+ * `anyway`: they have gone on without waiting for it.
+ */
+function tellFirst(world: WorldDb, storyId: number, opts: DungeonOpts, anyway = false): boolean {
   const v = visitOf(world.listMessages(storyId));
-  if (!v || v.run.party.length === 0 || keptOf(world, stockKey(storyId), v.entered)) return;
-  const key = `${world.id}/${storyId}/${v.entered}`;
-  const times = asked.get(key) ?? 0;
-  if (waiting.has(key) || times > 1) return;
-  asked.set(key, times + 1);
-  waiting.add(key);
-  void writeLines(app, world, storyId, v.d, v.run.party)
-    .then((lines) => {
-      if (lines.length === 0) return;
-      world.setMeta(stockKey(storyId), JSON.stringify({ entered: v.entered, lines } satisfies KeptStock));
-      changed();
-    })
-    // The world may have been closed meanwhile. A quiet party is the worst that comes of any of it.
-    .catch(() => {})
-    .finally(() => waiting.delete(key));
+  const scene = world.currentScene(storyId);
+  const room = v && roomAt(v.d, v.d.begins);
+  if (!v || !scene || !room || v.run.told.includes(room.id) || opts.writing() || fightNow(world, storyId)) return false;
+  const text = keptOf<KeptStock>(world, stockKey(storyId), v.entered)?.tells[room.id] ?? (anyway ? room.found : "");
+  if (!text) return false;
+  world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dungeon", text, data: { do: "room", id: room.id } satisfies DungeonDeed });
+  return true;
 }
 
-async function writeLines(app: AppDb, world: WorldDb, storyId: number, d: Dungeon, party: readonly number[]): Promise<BanterLine[]> {
-  const { row, model, effort } = storyReader(app, "No AI is set up.");
+/** Has it written in the background, and keeps what has come of it as it comes. Without it the rooms have the plan's own words and the party is quiet, and nothing else changes. */
+function askStock(app: AppDb, world: WorldDb, storyId: number, opts: DungeonOpts): void {
+  const v = visitOf(world.listMessages(storyId));
+  if (!v) return;
+  const key = `${world.id}/${storyId}/${v.entered}`;
+  if (waiting.has(key)) return;
+  const times = asked.get(key) ?? 0;
+  if (keptOf(world, stockKey(storyId), v.entered) || times > 1) return void tellFirst(world, storyId, opts, true);
+  asked.set(key, times + 1);
+  waiting.add(key);
+  const keep = (stock: Stock): void => {
+    // Another visit may have begun meanwhile: what was written for this one is of no use to it.
+    if (Object.keys(stock.tells).length + stock.lines.length === 0 || visitOf(world.listMessages(storyId))?.entered !== v.entered) return;
+    world.setMeta(stockKey(storyId), JSON.stringify({ entered: v.entered, ...stock } satisfies KeptStock));
+    if (tellFirst(world, storyId, opts)) opts.changed();
+  };
+  void writeStock(app, world, storyId, v.d, v.run.party, keep)
+    // The world may have been closed meanwhile. A quiet party is the worst that comes of any of it.
+    .catch(() => {})
+    .then(() => {
+      waiting.delete(key);
+      if (visitOf(world.listMessages(storyId))?.entered === v.entered && tellFirst(world, storyId, opts, true)) opts.changed();
+    })
+    .catch(() => waiting.delete(key));
+}
+
+/** Written by the narrator's own AI: it is the story that is told here. */
+async function writeStock(app: AppDb, world: WorldDb, storyId: number, d: Dungeon, party: readonly number[], keep: (stock: Stock) => void): Promise<void> {
+  const job = app.getNarrator();
+  const row = job.connectionId === null ? undefined : app.getConnection(job.connectionId);
+  if (!row) return;
+  const model = resolveModel(row, job.model);
   const q = banterAsk(world, storyId, d, party);
   const used = useOf({ world, storyId, as: "dungeons" });
+  let [text, kept] = ["", 0];
   const result = await makeConnector(row)
-    .stream({ prompt: buildBanterPrompt(q), model, effort, maxTokens: 6000, signal: AbortSignal.timeout(BANTER_MS), options: aiOptions("noteTaker"), ...logAs(world, storyId, "dungeons") }, () => {})
+    .stream({ prompt: buildBanterPrompt(q), model, effort: "low", maxTokens: 9000, signal: AbortSignal.timeout(STOCK_MS), options: aiOptions("narrator"), ...logAs(world, storyId, "dungeons") }, (e) => {
+      if (e.type !== "text") return;
+      text += e.text;
+      if (Date.now() - kept < KEEP_MS || !e.text.includes("}")) return;
+      kept = Date.now();
+      keep(readBanter(text, q));
+    })
     .catch((err: unknown) => {
       used(false, model, null);
       throw err;
     });
   const cost = estimateCostUsd(result.model || model, result.usage);
   if (cost) app.addCost(cost);
-  const lines = result.problem === "refusal" ? [] : readBanter(result.text, q.party);
-  used(lines.length > 0, result.model || model, result.usage);
-  return lines;
+  const stock: Stock = result.problem === "refusal" ? { tells: {}, lines: [] } : readBanter(result.text, q);
+  used(Object.keys(stock.tells).length > 0, result.model || model, result.usage);
+  keep(stock);
 }
 
 function banterAsk(world: WorldDb, storyId: number, d: Dungeon, ids: readonly number[]): BanterAsk {
@@ -413,7 +468,8 @@ function banterAsk(world: WorldDb, storyId: number, d: Dungeon, ids: readonly nu
     name: own?.name ?? "the player's character",
     party,
     conditions: conditionLines(party.map((p) => ({ id: p.personId, name: p.name })), inForce, own?.id ?? 0).shown,
-    place: { name: d.name, about: d.about },
+    d,
+    style: world.getMeta("style"),
     lately: world
       .listMessages(storyId)
       .filter((m) => m.role !== "event" && m.text.trim())

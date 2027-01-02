@@ -2,7 +2,8 @@
 // people say (docs/decisions.md Du1).
 //
 // Walking happens here and asks the server nothing but to remember where it ended, and what a room that was found looks
-// like. A tap walks there, or up to a door or a thing. A drag looks around, and two fingers or the wheel make it larger.
+// like. A tap walks there, or up to a door or a thing. A finger that drags looks around, and so does
+// the mouse with its right button: its left one only walks. Two fingers or the wheel make it larger.
 
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type PointerEvent, type Ref } from "react";
 import { groundNow, inReach, nameFor, placesBeside, pressedAt, reaches, roomAt, wayTo, wayToReach, wordFor, type Dungeon, type DungeonView, type Pressed } from "../../shared/dungeon.ts";
@@ -18,8 +19,10 @@ const FINGER = 52;
 const MOUSE = 64;
 const SMALLEST = 20;
 const LARGEST = 128;
-/** How far a finger may slip and still be a tap. */
-const SLIP = 9;
+/** How far a finger may slip and still be a tap, and how far when it is off again at once: a quick one is never a look around. */
+const SLIP = 12;
+const QUICK_SLIP = 32;
+const QUICK_MS = 220;
 
 const clamp = (n: number, low: number, high: number): number => Math.max(low, Math.min(high, n));
 type Now = NonNullable<DungeonView["now"]>;
@@ -388,8 +391,10 @@ export function DungeonMap({
   // ---- fingers and the mouse ----------------------------------------------------------------
 
   const fingers = useRef(new Map<number, { x: number; y: number }>());
-  const from = useRef({ x: 0, y: 0 });
+  /** Where and when the first finger came down, and what the map showed then. */
+  const from = useRef({ x: 0, y: 0, ms: 0, camera: null as Moving["camera"], along: true });
   const slipped = useRef(false);
+  const several = useRef(false);
   const spotOf = (e: { clientX: number; clientY: number }): { x: number; y: number } => {
     const r = canvas.current!.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -416,16 +421,19 @@ export function DungeonMap({
     return () => el.removeEventListener("wheel", wheel);
   }, [zoom]);
   const onDown = (e: PointerEvent<HTMLCanvasElement>): void => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 && !(e.pointerType === "mouse" && e.button === 2)) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     fingers.current.set(e.pointerId, spotOf(e));
-    slipped.current = fingers.current.size > 1;
-    if (fingers.current.size === 1) from.current = spotOf(e);
+    several.current = fingers.current.size > 1;
+    slipped.current = several.current;
+    if (fingers.current.size === 1) from.current = { ...spotOf(e), ms: e.timeStamp, camera: m.current!.camera && { ...m.current!.camera }, along: m.current!.along };
   };
   const onDrag = (e: PointerEvent): void => {
     const was = fingers.current.get(e.pointerId);
     const v = m.current!.camera;
     if (!was || !v) return;
+    // The mouse's left button only walks, wherever it slips to.
+    if (e.pointerType === "mouse" && !(e.buttons & 2)) return;
     const p = spotOf(e);
     if (!slipped.current && Math.hypot(p.x - from.current.x, p.y - from.current.y) < SLIP) return;
     const start = slipped.current ? was : from.current;
@@ -440,9 +448,17 @@ export function DungeonMap({
   };
   const onUp = (e: PointerEvent): void => {
     const was = fingers.current.delete(e.pointerId);
-    const v = m.current!.camera;
-    if (!was || slipped.current || fingers.current.size > 0 || !v) return;
-    const p = spotOf(e);
+    const g = m.current!;
+    if (!was || e.button === 2 || fingers.current.size > 0 || !g.camera) return;
+    let p = spotOf(e);
+    const { ms, camera, along, ...began } = from.current;
+    if (slipped.current) {
+      if (several.current || e.timeStamp - ms > QUICK_MS || Math.hypot(p.x - began.x, p.y - began.y) > QUICK_SLIP) return;
+      // A quick tap that slipped: what it pulled along goes back, and it counts where it came down.
+      p = began;
+      if (camera) [g.camera, g.along] = [camera, along];
+    } else if (e.pointerType === "mouse") p = began;
+    const v = g.camera;
     const { w, h } = size.current;
     goTo({ x: Math.floor(v.x + (p.x - w / 2) / v.cell), y: Math.floor(v.y + (p.y - h / 2) / v.cell) });
   };
@@ -463,6 +479,7 @@ export function DungeonMap({
         onPointerMove={onDrag}
         onPointerUp={onUp}
         onPointerCancel={onCancel}
+        onContextMenu={(e) => e.preventDefault()}
       />
       {failed && <p className="dungeon-failed">{failed}</p>}
       {bubbles.map((b) => (
