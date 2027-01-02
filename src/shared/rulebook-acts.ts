@@ -10,21 +10,17 @@ import { DAMAGE_TYPES, type DamageType } from "./rulebook-full.ts";
 import type { DamagePart } from "./rulebook-attack.ts";
 import type { Leaves } from "./rulebook-leaves.ts";
 import type { GivenCondition, Until } from "./rulebook-lasting.ts";
+import { limitOf, words, type ActLimit, type ActWords } from "./rulebook-actwords.ts";
+import { readRetort } from "./rulebook-retorts.ts";
+import { readRush } from "./rulebook-rushes.ts";
 import { ABILITIES, ABILITY_NAME, type CreatureSize } from "./rulebook-play.ts";
 import type { Ability } from "./rulebook.ts";
 import type { SpellArea } from "./rulebook-zone.ts";
 
-/** An action as a sheet keeps it: its name as the book prints it, with how often it can be used, and its words. */
-export interface ActWords {
-  name: string;
-  text: string;
-}
+export type { ActLimit, ActWords } from "./rulebook-actwords.ts";
 export const ACTS_MOST = 8;
 export const ACT_NAME_MOST = 60;
 export const ACT_TEXT_MOST = 1400;
-
-/** How often it can be used: "Recharge 5-6" comes back on a 5 or a 6, "1/Day" after a Long Rest. */
-export type ActLimit = { is: "recharge"; from: number } | { is: "day"; times: number };
 
 /** Whom it reaches. */
 export type ActWho =
@@ -32,9 +28,9 @@ export type ActWho =
   | { is: "area"; area: SpellArea; most: number | null; foes?: true; sees?: true; not?: string[]; fresh?: true }
   /**
    * One creature. `sees`: one it can see. `size`: no larger than this. `with`: one that has any of these. `mine`: one
-   * that has any of these from it. `willing`: or one that lets it.
+   * that has any of these from it. `willing`: or one that lets it. `down`: one that lives and has 0 Hit Points.
    */
-  | { is: "one"; feet: number; sees?: true; size?: CreatureSize; with?: GivenCondition[]; mine?: GivenCondition[]; willing?: true }
+  | { is: "one"; feet: number; sees?: true; size?: CreatureSize; with?: GivenCondition[]; mine?: GivenCondition[]; willing?: true; down?: true }
   /** Everyone it has hold of. */
   | { is: "held" };
 
@@ -63,6 +59,8 @@ export interface ActWeb {
 export interface Act {
   /** Its name, without how often it can be used. */
   name: string;
+  /** It takes a Bonus Action. */
+  bonus?: true;
   limit?: ActLimit;
   ability: Ability;
   dc: number;
@@ -71,8 +69,10 @@ export interface Act {
   damage: DamagePart[];
   /** A success takes half of it. */
   half: boolean;
-  /** Whoever has this many Hit Points or fewer drops to 0 in place of the damage, or dies. */
-  fells?: { hp: number; dies?: true };
+  /** Whoever has this many Hit Points or fewer drops to 0 in place of the damage, or dies, or has this on them. */
+  fells?: { hp: number; dies?: true; leaves?: Leaves };
+  /** Whoever did it regains this much from a failure. */
+  feeds?: DamagePart;
   /** Their Hit Point maximum is lower by the damage they took, or by what they took of one type. `heals`: whoever did it regains as much. `either`: on a success too. */
   drains?: { kind?: DamageType; heals?: true; either?: true };
   /** What a failure leaves on them that ends by itself or by a saving throw. */
@@ -103,16 +103,6 @@ const DICE = "(\\d+)(?: \\((\\d+)d(\\d+)(?: ([+-]) (\\d+))?\\))? (\\w+) damage";
 /** "the dragon's", "the swarm's", "the sphinx's". */
 const ITS = "the [\\w ]+?'s?";
 
-const words = (text: string): string =>
-  text
-    .replace(/\*/g, "")
-    .replace(/[\u2018\u2019]/g, "'")
-    .replace(/[\u2212\u2013]/g, "-")
-    .replace(/\s+/g, " ")
-    .trim()
-    // Some breaths of the book begin with a full stop of their own.
-    .replace(/^\.\s*/, "");
-
 const conditionsIn = (list: string): GivenCondition[] => [...list.matchAll(new RegExp(CONDITION, "g"))].map((m) => m[0].toLowerCase() as GivenCondition);
 const sizeIn = (word: string | undefined): { size?: CreatureSize } => (word ? { size: word.toLowerCase() as CreatureSize } : {});
 const isType = (word: string): word is DamageType => (DAMAGE_TYPES as readonly string[]).includes(word);
@@ -126,15 +116,6 @@ function partAt(m: RegExpExecArray, at: number): DamagePart | undefined {
 
 /** A condition that turns the last save has to end, left for good: nothing in the book's words ends it but magic. */
 export const FOR_GOOD = 60 * 24 * 365;
-
-/** "Fire Breath (Recharge 5-6)" as a name and how often. Anything else in brackets is about when it can be used at all. */
-export function limitOf(name: string): { name: string; limit?: ActLimit } {
-  const m = /^(.*?)\s*\(([^)]*)\)\s*$/.exec(words(name));
-  if (!m) return { name: words(name) };
-  const again = /^Recharge (\d)(?:-6)?/.exec(m[2]!);
-  const day = /^(\d)\/Day/.exec(m[2]!);
-  return { name: m[1]!, ...(again ? { limit: { is: "recharge" as const, from: Number(again[1]) } } : day ? { limit: { is: "day" as const, times: Number(day[1]) } } : {}) };
-}
 
 /** Whom the words name, or nothing when they name somebody the app cannot tell apart. */
 function whoOf(said: string): ActWho | undefined {
@@ -156,23 +137,30 @@ function whoOf(said: string): ActWho | undefined {
     return undefined;
   }
   if (/^each creature Grappled by the [\w ]+$/.test(s)) return { is: "held" };
-  m = new RegExp(`^one (?:(${CONDITION}) )?(?:(${SIZE}) or smaller )?creature(.*)$`).exec(s);
+  const living = s.startsWith("one living creature");
+  m = new RegExp(`^one (?:living )?(?:(${CONDITION}) )?(?:(${SIZE}) or smaller )?creature(.*)$`).exec(s);
   if (!m) return undefined;
   const has = m[1] ? { with: conditionsIn(m[1]) } : {};
   const big = sizeIn(m[2]);
   let rest = m[3]!;
   const one = { is: "one" as const, ...big, ...has };
+  // "one living creature the wisp can see within 5 feet that has 0 Hit Points".
+  const dying = / that has 0 Hit Points$/.test(rest);
+  if (dying) rest = rest.replace(/ that has 0 Hit Points$/, "");
+  if (dying !== living) return undefined;
   // "one creature in the swarm's space": whoever it is on top of. On a map nobody stands where somebody else does, so it is whoever is beside it.
   if (new RegExp(`^ in ${ITS} space$`).test(rest)) return { ...one, feet: 5 };
   let sees = false;
   rest = rest.replace(/ (?:that )?the [\w ]+? can see/, () => ((sees = true), ""));
   const feet = / within (\d+) feet/.exec(rest);
   rest = rest.replace(/ within \d+ feet/, "").trim();
-  const base = { ...one, ...(sees ? { sees: true as const } : {}) };
+  const base = { ...one, ...(sees ? { sees: true as const } : {}), ...(dying ? { down: true as const } : {}) };
   if (rest === "") return feet ? { ...base, feet: Number(feet[1]) } : undefined;
   let a = new RegExp(`^(?:that is )?(${CONDITION})(?: or (${CONDITION}))? by the [\\w ]+$`).exec(rest);
   // Whoever it has hold of is beside it, as far as its own hold goes.
   if (a) return { ...base, feet: feet ? Number(feet[1]) : 15, mine: conditionsIn(`${a[1]} ${a[2] ?? ""}`) };
+  a = new RegExp(`^that has the (${CONDITION}) condition$`).exec(rest);
+  if (a && feet) return { ...base, feet: Number(feet[1]), with: conditionsIn(a[1]!) };
   a = new RegExp(`^that is willing or that has the (.+) condition$`).exec(rest);
   if (a && feet) return { ...base, feet: Number(feet[1]), willing: true, with: conditionsIn(a[1]!) };
   return undefined;
@@ -186,7 +174,7 @@ const WAKES = "if (?:the target|it) takes damage or a creature within 5 feet of 
 /** What a Second Failure brings in place of the first. */
 function secondOf(said: string): Leaves[] | undefined {
   let m = new RegExp(`^The target has the (${CONDITION}) condition for (\\d+) minutes?\\. This effect ends for the target ${WAKES}\\.$`).exec(said);
-  if (m) return [{ what: conditionsIn(m[1]!)[0]!, ...(m[2] === "1" ? { until: "minute" as const } : { until: "fight" as const, minutes: Number(m[2]) }), hurt: true }];
+  if (m) return [{ what: conditionsIn(m[1]!)[0]!, ...(m[2] === "1" ? { until: "minute" as const } : { until: "fight" as const, minutes: Number(m[2]) }), hurt: true, shakes: true }];
   m = new RegExp(`^The target has the (${CONDITION}) condition, and it ${AGAIN}\\.$`).exec(said);
   if (m) return [{ what: conditionsIn(m[1]!)[0]!, until: "minute", again: true }];
   m = new RegExp(`^The target has the (${CONDITION}) condition instead of the (?:${CONDITION}) condition\\.$`).exec(said);
@@ -199,6 +187,16 @@ const step = (source: string, does: Step[1]): Step => [new RegExp(`^${source}(?=
 const T = "(?:the target|the creature|it)";
 
 const STEPS: readonly Step[] = [
+  // An Incubus's Nightmare: sleep for whoever is nearly spent, and damage for everybody else.
+  step(`If ${T} has (\\d+) Hit Points or fewer, it has the (${CONDITION}) condition for 1 hour, until it takes damage, or until a creature within 5 feet of it takes an action to wake it\\. Otherwise, the target takes ${DICE}`, (m, now) => {
+    now.fells = { hp: Number(m[1]), leaves: { what: conditionsIn(m[2]!)[0]!, until: "fight", minutes: 60, hurt: true, shakes: true } };
+    return dealt(now, [partAt(m, 3)]);
+  }),
+  // A Will-o'-Wisp's Consume Life.
+  step(`The target dies, and the [\\w'-]+ regains (\\d+) \\((\\d+)d(\\d+)\\) Hit Points`, (m, now) => {
+    now.fells = { hp: 0, dies: true };
+    now.feeds = { count: Number(m[2]), sides: Number(m[3]), plus: 0, kind: "" };
+  }),
   step(`If ${T} has (\\d+) Hit Points or fewer, it (drops to 0 Hit Points|dies)\\. (?:Otherwise, the target|It otherwise) takes ${DICE}(?: plus ${DICE})?`, (m, now) => {
     now.fells = { hp: Number(m[1]), ...(m[2] === "dies" ? { dies: true as const } : {}) };
     return dealt(now, [partAt(m, 3), ...(m[14] ? [partAt(m, 9)] : [])]);
@@ -270,6 +268,8 @@ function rides(now: Read, on: string, what: Pick<Leaves, "what">[]): boolean {
 
 /** Sentences that ask nothing of the app: what it does anyway, or what the story tells. */
 const TOLD: readonly RegExp[] = [/^When the [\w ]+ moves, the Grappled target moves with it, costing it no extra movement$/];
+/** A Basilisk that meets its own gaze: whether there is a mirror in the way is the story's to say. */
+const REFLECTION = /\. (If the [\w ]+ sees its reflection in the Cone, the [\w ]+ must make this save)$/;
 const YOURS: readonly RegExp[] = [/^Emptying a flask of Holy Water on the target ends the effect early$/, /^A Humanoid reduced to 0 Hit Points by this damage and then buried /, /^A Humanoid slain by this attack rises /, /^The wight can have no more than /];
 
 /** What a failure brings, or nothing when a part of it is not understood. */
@@ -312,6 +312,8 @@ export function readAct(act: ActWords): Act | undefined {
   const head = new RegExp(`^(?:The devil conjures a fiery chain to bind a creature\\. |The ape hurls a boulder at a point it can see within (\\d+) feet\\. )?(${ABILITIES.map((a) => ABILITY_NAME[a]).join("|")}) Saving Throw: DC (\\d+), (.+?)\\. (?=(?:First )?Failure: )`).exec(text);
   if (!head) return undefined;
   const ability = ABILITIES.find((a) => ABILITY_NAME[a] === head[2])!;
+  const mirror = REFLECTION.exec(head[4]!)?.[1];
+  if (mirror) head[4] = head[4]!.replace(REFLECTION, "");
   const who = whoOf(head[1] ? head[4]!.replace(/centered on that point$/, `centered on a point within ${head[1]} feet`) : head[4]!);
   if (!who) return undefined;
   // Each label with what stands behind it.
@@ -343,25 +345,35 @@ export function readAct(act: ActWords): Act | undefined {
   }
   const success = said.get("Success") ?? "";
   const half = /^Half damage(?: only)?\.$/.test(success);
-  const immune = /^The target is immune to this [\w ]+?'s? .+ for 24 hours\.$/.test(success);
+  const immune = /^The target is immune to this [\w ]+?'s? .+ for (?:the next )?24 hours\.$/.test(success);
   if (success !== "" && !half && !immune && success !== "The chain disappears.") return undefined;
   if (half && read.damage.length === 0) return undefined;
+  if (mirror) yours.push(`${mirror}.`);
   if (/demons succeed automatically/.test(head[4]!)) yours.push("Demons succeed automatically.");
-  return { ...limitOf(act.name), ability, dc: Number(head[3]), who, ...read, half, ...(immune ? { immune: true as const } : {}), yours: yours.join(" "), text };
+  return { ...limitOf(act.name), ...(act.bonus ? { bonus: true as const } : {}), ability, dc: Number(head[3]), who, ...read, half, ...(immune ? { immune: true as const } : {}), yours: yours.join(" "), text };
 }
 
 /**
- * What a stat block's Actions hold besides attack rolls. `acts`: those the app plays, as a sheet keeps them. `unplayed`:
+ * What a stat block's Actions and Bonus Actions hold besides attack rolls. `acts`: those the app plays, as a sheet keeps them. `unplayed`:
  * the names of those that ask for a saving throw and do something the app cannot do.
  */
 export function actsFromStatBlock(block: { sections: readonly { title: string; entries: readonly { name: string; text: string }[] }[] }): { acts: ActWords[]; unplayed: string[] } {
   const acts: ActWords[] = [];
   const unplayed: string[] = [];
   for (const section of block.sections) {
-    if (section.title !== "Actions") continue;
+    // A Reaction that turns a blow aside (rulebook-retorts.ts).
+    if (section.title === "Reactions") {
+      for (const entry of section.entries) {
+        const act: ActWords = { name: words(entry.name).slice(0, ACT_NAME_MOST), text: words(entry.text).slice(0, ACT_TEXT_MOST), reaction: true };
+        if (readRetort(act) && acts.length < ACTS_MOST) acts.push(act);
+      }
+    }
+    if (section.title !== "Actions" && section.title !== "Bonus Actions") continue;
     for (const entry of section.entries) {
+      const act = { name: words(entry.name).slice(0, ACT_NAME_MOST), text: words(entry.text).slice(0, ACT_TEXT_MOST), ...(section.title === "Bonus Actions" ? { bonus: true as const } : {}) };
+      // A Bonus Action that moves somebody asks for no saving throw (rulebook-rushes.ts).
+      if (readRush(act) && acts.length < ACTS_MOST) acts.push(act);
       if (!/Saving Throw:/.test(entry.text) || /Attack Roll:/.test(entry.text)) continue;
-      const act = { name: words(entry.name).slice(0, ACT_NAME_MOST), text: words(entry.text).slice(0, ACT_TEXT_MOST) };
       if (readAct(act) && acts.length < ACTS_MOST) acts.push(act);
       else unplayed.push(limitOf(entry.name).name);
     }
@@ -377,9 +389,9 @@ export function readActs(raw: unknown): ActWords[] {
   return (Array.isArray(raw) ? raw : [])
     .flatMap((a: unknown): ActWords[] => {
       const r = (a && typeof a === "object" ? a : {}) as Record<string, unknown>;
-      return typeof r.name === "string" && typeof r.text === "string" ? [{ name: words(r.name).slice(0, ACT_NAME_MOST), text: words(r.text).slice(0, ACT_TEXT_MOST) }] : [];
+      return typeof r.name === "string" && typeof r.text === "string" ? [{ name: words(r.name).slice(0, ACT_NAME_MOST), text: words(r.text).slice(0, ACT_TEXT_MOST), ...(r.bonus === true ? { bonus: true as const } : r.reaction === true ? { reaction: true as const } : {}) }] : [];
     })
-    .filter((a) => a.name !== "" && readAct(a) !== undefined)
+    .filter((a) => a.name !== "" && (readAct(a) ?? readRush(a) ?? readRetort(a)) !== undefined)
     .slice(0, ACTS_MOST);
 }
 
@@ -387,7 +399,7 @@ const known = new Map<string, Act | undefined>();
 /** The actions of a sheet that the app plays. Read once for each, since a fight asks often. */
 export function actsOf(sheet: { acts?: readonly ActWords[] }): Act[] {
   return (sheet.acts ?? []).flatMap((a) => {
-    const key = `${a.name}/${a.text}`;
+    const key = `${a.bonus ? "bonus/" : ""}${a.name}/${a.text}`;
     if (!known.has(key)) known.set(key, readAct(a));
     return known.get(key) ?? [];
   });

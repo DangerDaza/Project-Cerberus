@@ -5882,6 +5882,10 @@ button.fighter[aria-pressed="true"] {
     visibility: hidden;
     transition: transform 220ms ease-out, visibility 0s 220ms;
   }
+  /* While a form lies over the map the panel waits where it was, so that it does not cross the map as the form closes. */
+  .fight[data-map][data-form] > .fight-chat {
+    transform: translateX(100%);
+  }
   .fight[data-map][data-chat="open"] > .fight-chat {
     transform: none;
     visibility: visible;

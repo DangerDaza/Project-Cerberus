@@ -9,6 +9,7 @@ import { webOn } from "../../shared/rulebook-web.ts";
 import { moveFirst, standsIn } from "../../shared/rulebook-area.ts";
 import { attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { classStateOf, fastHands, levelIn } from "../../shared/rulebook-classes.ts";
+import { quickOf, quickWords } from "../../shared/rulebook-quick.ts";
 import { clingersOf, clingsTo } from "../../shared/rulebook-clings.ts";
 import { berriesCarried, berriesHeld } from "../../shared/rulebook-berries.ts";
 import { goodsWords, noGoods, thingKey } from "../../shared/rulebook-goods.ts";
@@ -99,11 +100,13 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
   /** The conditions somebody's own sheet keeps off them (docs/rulebook.md R115). */
   const sheetKeeps = (id: number): readonly string[] => ownProof(world, id);
   const left = turnsLeft(lines.map((l) => l.roll), sheetKeeps)(state.turn);
-  // Running for a Bonus Action is a Rogue's Cunning Action and a Monk's Step of the Wind, from level 2. For everyone else it is the action.
+  // Running for a Bonus Action is a Rogue's Cunning Action, a Monk's Step of the Wind and a spy's own
+  // (src/shared/rulebook-quick.ts). For everyone else it is the action.
   const theirs = now ? classStateOf(sheetOf(world, now.personId)) : null;
-  const quick = levelIn(theirs, "rogue") >= 2 || levelIn(theirs, "monk") >= 2;
+  const able = now ? quickOf(sheetIn(world, storyId, now.personId)) : { dash: false, slips: false, hides: false };
+  const quick = able.dash && able.slips;
   const leftWords = (name: string): string =>
-    `${name} has ${left.actions > 0 ? "their action" : left.attacks > 0 ? `${left.attacks} more of their attacks, and no other action` : "no action left"}, ${left.bonus ? "their Bonus Action" : "no Bonus Action left"}, and ${feetLeft(left, speed)} feet of moving.${quick ? ` Running or slipping away takes only their Bonus Action${levelIn(theirs, "rogue") >= 2 ? ", and so does hiding" : ""}.` : left.bonus && lastingSprint(lasting, state.turn) ? " Running takes only their Bonus Action: slipping away still takes their action." : ""}${fastHands(theirs) ? " So does a Sleight of Hand check, or using an object." : ""}${left.one && left.one.had.length === 0 ? " This turn they can do only one of those three: move, take their action, or take their Bonus Action." : ""}${left.slow && left.actions > 0 && left.bonus ? " This turn they can take their action or their Bonus Action, not both." : ""}${left.actions <= 0 && left.haste ? " One more action is theirs this turn, for running, slipping away or hiding only." : ""}`;
+    `${name} has ${left.actions > 0 ? "their action" : left.attacks > 0 ? `${left.attacks} more of their attacks, and no other action` : "no action left"}, ${left.bonus ? "their Bonus Action" : "no Bonus Action left"}, and ${feetLeft(left, speed)} feet of moving.${able.dash || able.slips || able.hides ? ` ${quickWords({ ...able, dash: able.dash || (left.bonus && lastingSprint(lasting, state.turn)) })}` : left.bonus && lastingSprint(lasting, state.turn) ? " Running takes only their Bonus Action: slipping away still takes their action." : ""}${fastHands(theirs) ? " So does a Sleight of Hand check, or using an object." : ""}${left.one && left.one.had.length === 0 ? " This turn they can do only one of those three: move, take their action, or take their Bonus Action." : ""}${left.slow && left.actions > 0 && left.bonus ? " This turn they can take their action or their Bonus Action, not both." : ""}${left.actions <= 0 && left.haste ? " One more action is theirs this turn, for running, slipping away or hiding only." : ""}`;
   // A companion moves in the same turn on feet of its own, and what it does besides is told it with a button.
   const led = mine ? ledBy(state, state.turn).filter((f) => standing.find((s) => s.personId === f.personId)?.standing.state === "up") : [];
   const speedOf = (id: number): number => Math.max(0, vitalsNow(world, storyId, id).speed - slowedBy(stance, id));
@@ -165,11 +168,13 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     // spells/spell-descriptions/expeditious-retreat: "until the spell ends, you can take that action again as a Bonus
     // Action." Their Bonus Action takes the run while it is there, whatever the answer wrote. Where a roll is told with
     // it, the action may be the roll's, and it is taken as it was written.
-    const sprint = read.dash && !quick && read.roll === null && rest.bonus && lastingSprint(lasting, state.turn);
+    const spare = !quick && read.roll === null && rest.bonus;
+    const sprint = read.dash && spare && (able.dash || lastingSprint(lasting, state.turn));
+    const slinks = read.slips && spare && able.slips;
     // A Rogue or a Monk who runs for their action, where the answer says so, keeps the Bonus Action (R56).
     const ways = hurriesOf(rest, quick);
     if (read.uses === "action" && besides.length === 0 && ways[0] === "bonus" && ways.length > 1) ways.push(ways.shift()!);
-    const ran = hurries ? hurryCosts(ways, read, sprint) : [];
+    const ran = hurries ? hurryCosts(ways, read, sprint, slinks) : [];
     const costs: Cost[] = hurries ? [...besides, ...(ran ?? ["action"])] : read.uses === "none" ? [] : [read.uses];
     const acts = costs.length > 0 || read.feet > 0 || steps !== null || read.does.some((d) => d.do !== "hurt" && d.do !== "leaves");
     const name = now?.name ?? "";

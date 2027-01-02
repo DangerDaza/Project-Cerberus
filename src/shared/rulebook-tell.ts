@@ -10,7 +10,7 @@ import type { GiftDone } from "./rulebook-born.ts";
 import { saveTotal, type UseSave } from "./rulebook-classes.ts";
 import { HELP_ID } from "./rulebook-help.ts";
 import { HIDE, HIDE_DC } from "./rulebook-hide.ts";
-import { blinksWith, lastingOf, pinned, type LastingLine } from "./rulebook-lasting.ts";
+import { blinksWith, lastingOf, pinned, vanishes, type LastingLine } from "./rulebook-lasting.ts";
 import type { Order } from "./rulebook-subclass.ts";
 
 /** The most letters one telling may have. Longer than a call to the team, still a move and not a chapter. */
@@ -276,7 +276,7 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
     // Bestow Curse: "be forced to take the Dodge action on that turn."
     for (const g of roll.gives ?? []) if (g.what === "cowed") s.guard.add(g.personId);
     // Somewhere else in a blink: no longer beside, or behind, what they were.
-    if (roll.use?.action === "clouds-jaunt") {
+    if (roll.use && vanishes(roll.use)) {
       s.places.delete(roll.use.personId);
       part(roll.use.personId);
     }
