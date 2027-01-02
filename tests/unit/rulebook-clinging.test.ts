@@ -540,12 +540,16 @@ describe("in a fight", () => {
       expect(lasts(sam())).toEqual([]);
     });
 
-    it("the Darkmantle plays its own turn there and stays on them", async () => {
+    it("the Darkmantle plays its own turns there and stays on them", async () => {
       await met("Darkmantle");
       strike("Crush");
       until(walter());
+      // It puts out the light around them first, which it does once a day (docs/rulebook.md R249), and crushes them after.
       fightDo(t.world, storyId, { do: "play" }, quiet);
-      expect(lasts(sam())).toEqual(["attached", "blinded", "choking"]);
+      expect(lasts(sam())).toEqual(["attached", "within"]);
+      until(walter());
+      fightDo(t.world, storyId, { do: "play" }, quiet);
+      expect(lasts(sam()).filter((x) => x !== "within")).toEqual(["attached", "blinded", "choking"]);
       expect(beside(walter(), sam())).toBe(1);
     });
   });
