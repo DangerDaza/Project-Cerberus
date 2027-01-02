@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { composer, finished, json, openStory } from "./helpers.ts";
+import { composer, doorsOpen, finished, json, openStory } from "./helpers.ts";
 
 // The rule book: the Bonus Actions of a stat block that move somebody (docs/rulebook.md R229). A hyena bites again
 // at the sight of blood; and a sheet with a Leap on it leaps over the map by a press.
@@ -24,6 +24,7 @@ async function ready(page: Page, request: APIRequestContext, call: string, more:
   await composer(page).fill(`I step into the cellar. This comes to blows: ${call}.`);
   await composer(page).press("Enter");
   await expect(screen(page)).toBeVisible({ timeout: 15_000 });
+  await doorsOpen(page);
 }
 
 const placeOf = async (page: Page, name: string): Promise<[number, number]> => (await piece(page, name).getAttribute("data-at"))!.split(",").map(Number) as [number, number];
