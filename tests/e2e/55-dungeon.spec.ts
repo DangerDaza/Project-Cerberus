@@ -73,12 +73,37 @@ test("the crypt is walked with the mouse and the keys, and the map stands still 
   const said = /"([^"]+)"/.exec(await reply.innerText())![1]!;
   await expect(page.locator(".dungeon-bubble").first()).toContainText(said.slice(0, 20));
 
+  // Undo says what it took, hands the words back to the line, and puts them back.
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("Taken back: Stay close to me.")).toBeVisible();
+  await expect(reply).toHaveCount(0);
+  await expect(line).toHaveValue("Stay close to me.");
+  await page.getByRole("button", { name: "Put it back" }).click();
+  await expect(reply).toBeVisible();
+  await expect(line).toHaveValue("");
+
   // Out to the story, where all of it stands, and back to the same square.
   await page.getByRole("link", { name: "Into the story" }).click();
   await expect(page.getByText("hooded stone saints")).toBeVisible();
   await page.getByRole("link", { name: "Back to the map" }).click();
   await stands(page, "17,11");
   expect(errors).toEqual([]);
+});
+
+test("Undo on the map stops where the party went in, and the story before it stays", async ({ page, request }) => {
+  const story = await goIn(page, request);
+  const lines = async () => (await json<PlayState>(await request.get(`/api/worlds/${story.worldId}/stories/${story.storyId}`))).messages;
+  const entered = (await lines()).findIndex((m) => m.deed?.do === "enter");
+  await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
+  await tap(page, 0, -3, 64, { x: 17, y: 22 });
+  await expect.poll(async () => (await now(request, story)).open).toEqual(["hall-door"]);
+  const undo = page.getByRole("button", { name: "Undo" });
+  // As somebody presses who sees nothing happen: until there is no button left.
+  for (let i = 0; i < 12 && (await undo.count()) > 0; i++) await undo.click({ timeout: 1500 }).catch(() => {});
+  await expect(undo).toHaveCount(0);
+  await expect(page.getByText(/Taken back: /)).toBeVisible();
+  expect((await lines()).length).toBe(entered + 2);
+  expect((await now(request, story)).open).toEqual([]);
 });
 
 test.describe("on a phone", () => {

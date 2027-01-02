@@ -7723,6 +7723,14 @@ unlike the rest of the app.
 found going into *Belongings*, dungeons the app makes, and a map editor. There
 is one dungeon, made by hand.
 
+**Du11. Undo on the map never reaches the story.** 2027-01-02. The owner's,
+after it took about 25 lines of their story while the map seemed to stand
+still. Undo down there stops at the line the party went in with, says what it
+took back, and has *Put it back* beside it. Going in is not undone there: the
+stairs lead out. What was done on the map before something was said used to
+come off with those words, all at once. It comes off a step at a time now, on
+the story's page too.
+
 ## The test scenes
 
 **Ts1. Five scenes, played again after each change.** 2027-01-01. The five are
