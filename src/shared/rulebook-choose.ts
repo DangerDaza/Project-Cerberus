@@ -108,8 +108,8 @@ export function slotWorth(level: number, foesLeft: number): number {
 }
 
 /** What getting out of a grip or a spell's hold is worth, once it works. */
-export function freeWorth(at: { restrained: boolean; /** What whoever holds them may deal them, and how likely that brings them down. */ grip: number; danger: number; loss: number; /** How much better their turn would be with their feet and hands free. */ better: number }): number {
-  return 2 + (at.restrained ? 4 : 0) + 0.4 * at.grip + 0.5 * at.danger * at.loss + ROUNDS_AHEAD * Math.max(0, at.better);
+export function freeWorth(at: { restrained: boolean; /** What whoever holds them may deal them, and how likely that brings them down. */ grip: number; danger: number; loss: number; /** How much better their turn would be with their feet and hands free. */ better: number; /** What it takes from them every round for as long as they are in it, whatever anybody rolls. */ sure?: number }): number {
+  return 2 + (at.restrained ? 4 : 0) + 0.4 * at.grip + 0.5 * at.danger * at.loss + ROUNDS_AHEAD * (Math.max(0, at.better) + 0.5 * (at.sure ?? 0));
 }
 
 /** What each thing a spell can leave on an enemy keeps them from, in turns of theirs. */

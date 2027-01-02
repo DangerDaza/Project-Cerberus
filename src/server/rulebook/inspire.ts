@@ -17,6 +17,7 @@ import { fightDo } from "./fight.ts";
 import { changeHitPoints } from "./full.ts";
 import { checkAgain } from "./lasting.ts";
 import { takeRest } from "./rest.ts";
+import { isRetort } from "./retorts.ts";
 import { playViewAnswer } from "./answer.ts";
 import { useFeature } from "./uses.ts";
 
@@ -52,7 +53,8 @@ export const REMAKE: Record<Tape["did"], (world: WorldDb, storyId: number, reque
   attack: attackWith,
   grab,
   cast: castSpell,
-  use: useFeature,
+  // What answered a blow (retorts.ts) answers it still.
+  use: (world, storyId, request, opts) => useFeature(world, storyId, request, isRetort(world, storyId, request) ? { ...opts, answering: true } : opts),
   rest: takeRest,
   fight: fightDo,
 };

@@ -34,6 +34,7 @@ import type { Held } from "./rulebook-spells.ts";
 import type { HitAnswer } from "./rulebook-answers.ts";
 import type { Inspires } from "./rulebook-mend.ts";
 import { clad, hindersOf } from "./rulebook-armor.ts";
+import type { AreaAt, Square } from "./rulebook-map.ts";
 import type { Given, GivenId } from "./rulebook-lasting.ts";
 import { flurryHit, monkHit, timesUsed, type HitDone, type Leaves, type TurnDone } from "./rulebook-leaves.ts";
 import { featFeatures } from "./rulebook-featlist.ts";
@@ -1050,6 +1051,8 @@ export interface UseRoll {
   name: string;
   /** What it took from what they count, and what it gave back (a number below 0). */
   spent: { id: string; by: number }[];
+  /** It takes them somewhere else, this many feet away at the most: in a blink, or in one jump (rulebook-rushes.ts). */
+  jump?: { feet: number; leaps?: true };
   /** Spell slots it spent (above 0) or gave back (below 0), by level. */
   slots?: { level: number; by: number; pact?: true }[];
   /** What it switched on or off: a key of STATES. */
@@ -1079,7 +1082,7 @@ export interface UseRoll {
   /** Who is said to stand in their Aura of Protection from now on, all of them: the newest saying of a scene is how things stand (rulebook-aura.ts). */
   aura?: number[];
   /** What it did to the hit it answered, which the attack made again carries out. */
-  answer?: Pick<HitAnswer, "halve" | "less" | "off" | "resist">;
+  answer?: Pick<HitAnswer, "halve" | "less" | "off" | "resist" | "guard">;
   /** It answered the last blow they took: one Reaction for one blow. */
   answered?: true;
   /** Whose blow it answered, when it was somebody else's. */
@@ -1343,7 +1346,9 @@ export type Ask =
   // A second thing chosen beside the first: the spell that comes in for the one that goes.
   | { kind: "other"; label: string; options: { id: string; name: string }[] }
   | { kind: "slots"; label: string; budget: number; levels: { level: number; spent: number }[] }
-  | { kind: "text"; label: string };
+  | { kind: "text"; label: string }
+  // A place on the map of a fight, pointed at there. `spill`: what is laid on it, and `at` where that goes when nobody says.
+  | { kind: "place"; label: string; spill: string; at: AreaAt };
 
 export interface UseInput {
   target?: number;
@@ -1354,6 +1359,8 @@ export interface UseInput {
   other?: string;
   slots?: number[];
   text?: string;
+  /** The point on the map what is laid goes about. */
+  place?: Square;
 }
 
 /** One thing that can be used, as the play screen shows it. */
@@ -1422,6 +1429,8 @@ export interface UseOutcome {
   plus?: number;
   total?: number;
   what?: string;
+  /** What is laid on the map, and where: nearest to an enemy when nobody says (docs/rulebook.md R238). */
+  lays?: { name: string; place?: Square };
   /** How long what it switches on lasts, where the book counts that in hours. */
   hours?: number;
   /** A prepared spell swapped for another of their spellbook: the server changes the sheet that is kept. */
@@ -3251,7 +3260,7 @@ const ACTIONS: readonly ActionDef[] = [
     takes: "bonus",
     says: () => "A Bonus Action: draconic wings and a Fly Speed of 60 feet, for an hour or until they dismiss them.",
     blocked: (_s, now) => (now.on.includes("dragon-wings") ? "They have their wings already." : ""),
-    run: ({ now }) => ({ on: "dragon-wings", line: `Draconic wings unfold from ${now.who}'s back (Dragon Wings): for the next hour they can fly.`, notes: ["They last an hour: the app ends them with a rest, or when you end them."] }),
+    run: ({ now }) => ({ on: "dragon-wings", line: `Draconic wings unfold from ${now.who}'s back (Dragon Wings): for the next hour they can fly.`, notes: ["In a fight they go by them, up and down as well. They last an hour: the app ends them with a rest, or when you end them."] }),
   },
   {
     id: "dragon-wings-end",
@@ -3565,7 +3574,7 @@ const ACTIONS: readonly ActionDef[] = [
     run: ({ now }) => ({
       on: "draconic-flight",
       line: `${now.who} sprouts spectral wings on their back: for ten minutes, or until they retract them or cannot act, they can fly as fast as they walk.`,
-      notes: ["It ends with a rest or a new scene, or when you end it. The book also ends it if they have the Incapacitated condition: end it then."],
+      notes: ["In a fight they go by them, up and down as well. It ends with a rest or a new scene, when they cannot act, or when you end it."],
     }),
   },
   {

@@ -11,8 +11,10 @@ import { ownDoes } from "./rulebook-own-now.ts";
 import type { Given } from "./rulebook-lasting.ts";
 import type { Board } from "./rulebook-board.ts";
 import { standOf } from "./rulebook-board.ts";
+import { outOfReach } from "./rulebook-wards.ts";
 import { AROUND_STEP, type Walks } from "./rulebook-area.ts";
-import { SQUARE_FEET, areaSquares, clearLine, keyOf, sameSquare, squaresOf, wideOf, type AreaAt, type AreaShape, type Ground, type Square, type Stand } from "./rulebook-map.ts";
+import type { Spill } from "./rulebook-spills.ts";
+import { SQUARE_FEET, areaSquares, clearLine, feetApart, keyOf, sameSquare, squaresOf, terrainAt, wideOf, type AreaAt, type AreaShape, type Ground, type Square, type Stand } from "./rulebook-map.ts";
 
 /** What a spell fills. */
 export interface SpellArea {
@@ -160,8 +162,9 @@ function nearest(me: number, wide: number, mid: number, feet: number): number {
 /** Whether somebody's space is in these squares, with any part of it. */
 export const isIn = (squares: ReadonlySet<string>, s: Stand): boolean => squaresOf(s, s.size).some((q) => squares.has(keyOf(q)));
 
-/** Whether somebody stands in an Emanation around another: some of their space is in it, nothing solid is between, and neither is too high up for it. */
+/** Whether somebody stands in an Emanation around another: some of their space is in it, nothing solid is between, neither is too high up for it, and neither has been swallowed by somebody else. */
 export const standsAround = (board: Board, on: readonly Given[], from: Stand, to: Stand, feet: number): boolean =>
+  outOfReach(on, { id: from.personId, name: "" }, { id: to.personId, name: "" }) === "" &&
   gapOf(on, from.personId, to.personId) <= feet && isIn(squaresIn(board.ground, { shape: "emanation", feet, from: { x: from.x, y: from.y, size: from.size } }), to);
 
 export const squaresIn = (ground: Ground, at: AreaAt): Set<string> => new Set(areaSquares(ground, at).map(keyOf));
@@ -197,6 +200,50 @@ export function bestArea(ground: Ground, me: Stand, a: SpellArea, most: number |
     const off = Math.hypot(p.x - mid.x, p.y - mid.y);
     if (!best || worth > best.worth || (worth === best.worth && off < best.off - 1e-9)) best = { at, worth, off };
   }
+  return best?.at ?? null;
+}
+
+// ---- what is spilled out of a pack (docs/rulebook.md R238) ------------------------------------
+
+/** What it covers, as a spell's area is written. */
+export const spillArea = (s: Spill): SpellArea => patch(s.feet, { stays: "plain" });
+
+/**
+ * Why it cannot be laid there, or nothing. equipment/adventuring-gear/ball-bearings-1-gp: "They spread to cover a level,
+ * 10-foot-square area within 10 feet of yourself." The whole of the square lies within those feet, where a spell's only
+ * begins there. `there`: everybody who stands somewhere, for a trap nobody steps on who is on it already.
+ */
+export function spillWhy(ground: Ground, me: Stand, s: Spill, at: AreaAt, there: readonly Stand[]): string {
+  const squares = areaSquares(ground, at);
+  if (squares.length === 0) return "There is no ground there to lay it on.";
+  const far = Math.max(...squares.map((q) => feetApart(me, { ...q, size: "medium" })));
+  if (far > s.within) return `Part of that is ${far} feet away, and the whole of it lies within ${s.within} feet of them. Put it nearer.`;
+  const eyes = squaresOf(me, me.size).map((q) => ({ x: q.x + 0.5, y: q.y + 0.5 }));
+  if (!eyes.some((e) => clearLine(ground, e, at.from))) return "Something solid stands in the way of that place.";
+  if (s.level && squares.some((q) => terrainAt(ground, q) === "o")) return "That is no level ground: something stands on part of it. Put it beside that.";
+  if (s.once && there.some((o) => isIn(new Set(squares.map(keyOf)), o))) return "Somebody stands there, and a trap is for whoever steps on it. Put it on a free square.";
+  return "";
+}
+
+/** Where it goes when nobody says: the nearest place to an enemy that nobody stands in, and of two as near the one nearer to whoever lays it. */
+export function bestSpill(ground: Ground, me: Stand, s: Spill, there: readonly Stand[], foes: readonly Stand[]): AreaAt | null {
+  const area = spillArea(s);
+  const middle = (o: Stand): Square => ({ x: o.x + wideOf(o.size) / 2, y: o.y + wideOf(o.size) / 2 });
+  const off = (p: Square, o: Stand): number => Math.hypot(p.x - middle(o).x, p.y - middle(o).y);
+  const near = foes.toSorted((a, b) => off(middle(me), a) - off(middle(me), b))[0];
+  const most = s.within / SQUARE_FEET + 2;
+  let best: { at: AreaAt; on: number; foe: number; own: number } | null = null;
+  for (let y = Math.floor(me.y) - most; y <= me.y + wideOf(me.size) + most; y++)
+    for (let x = Math.floor(me.x) - most; x <= me.x + wideOf(me.size) + most; x++) {
+      const at = areaAt(area, me, { x, y });
+      if (spillWhy(ground, me, s, at, there)) continue;
+      const squares = squaresIn(ground, at);
+      // A square that is part wall covers less than it could.
+      const on = there.filter((o) => isIn(squares, o)).length + ((s.feet / SQUARE_FEET) ** 2 - squares.size) / 10;
+      const foe = near ? off(at.from, near) : 0;
+      const own = off(at.from, me);
+      if (!best || on < best.on || (on === best.on && (foe < best.foe - 1e-9 || (foe < best.foe + 1e-9 && own < best.own - 1e-9)))) best = { at, on, foe, own };
+    }
   return best?.at ?? null;
 }
 
