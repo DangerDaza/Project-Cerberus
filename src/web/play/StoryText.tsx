@@ -4,7 +4,7 @@
 // head caused are set apart, and nothing else is.
 
 import { memo, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
-import { drawnLabel, EMPHASIS, parseBlocks, rowsOf } from "../../shared/blocks.ts";
+import { drawnLabel, EMPHASIS, pageBlocks, rowsOf } from "../../shared/blocks.ts";
 import { cutBlock, markBlocks } from "../../shared/marks.ts";
 import { colourOf, type ColourGround } from "../../shared/personcolour.ts";
 import type { HeadMark } from "../../shared/rules.ts";
@@ -52,7 +52,7 @@ export const StoryText = memo(function StoryText({
   /** The theme's colours, when each speaker is drawn in one of their own. */
   colours?: ColourGround | null;
 }) {
-  const blocks = parseBlocks(text, { knownNames, streaming });
+  const blocks = pageBlocks(text, { knownNames, streaming });
   const spans = marks && marks.length > 0 && !streaming ? markBlocks(blocks, marks).spans : null;
   const caret = streaming ? <span className="caret" aria-hidden="true" /> : null;
 

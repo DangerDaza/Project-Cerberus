@@ -2,7 +2,7 @@
 // the kinds of voice service, what a picked voice is, and which words of a
 // reply are said. Nothing here reaches a service; see src/server/voice.
 
-import { drawnLabel, parseBlocks, type Block } from "./blocks.ts";
+import { drawnLabel, pageBlocks, type Block } from "./blocks.ts";
 
 /**
  * builtin: no service at all, and a real voice: a small model that Cerberus
@@ -437,7 +437,7 @@ export function replyAfter(messages: readonly ReadableMessage[], after: number, 
     const m = messages[i]!;
     if (m.role !== "narrator" || !m.text.trim()) continue;
     if (m.variant && (m.variant.status === "writing" || m.variant.status === "failed")) continue;
-    const blocks = readFrom(parseBlocks(m.text, { knownNames }), 0);
+    const blocks = readFrom(pageBlocks(m.text, { knownNames }), 0);
     if (blocks.length > 0) return { messageId: m.id, blocks };
   }
   return null;

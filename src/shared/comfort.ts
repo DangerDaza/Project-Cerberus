@@ -24,7 +24,7 @@
 //   - The focus line: WCAG 2.2, 2.4.13 Focus Appearance asks for a line at
 //     least 2 pixels thick; this one is 3.
 
-import { parseBlocks } from "./blocks.ts";
+import { pageBlocks } from "./blocks.ts";
 import { FACES } from "./themes.ts";
 import { saidOf } from "./voice.ts";
 
@@ -192,7 +192,7 @@ export function saidAtEnd(say: Say, end: ReplyEnd, text: string, knownNames: rea
 export function spoken(text: string, knownNames: readonly string[] = []): string {
   const parts: string[] = [];
   let last: string | null = null;
-  for (const block of parseBlocks(text, { knownNames })) {
+  for (const block of pageBlocks(text, { knownNames })) {
     const said = saidOf(block);
     if (!said) continue;
     const speaker = block.type === "speech" ? block.speaker : null;

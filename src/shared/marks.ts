@@ -99,8 +99,10 @@ export function markBlocks(blocks: readonly Block[], marks: readonly { head: Hea
   let reply = "";
   const at: number[] = [];
   blocks.forEach((b, i) => {
-    if (i > 0) reply += "\n\n";
-    if (b.type === "speech") reply += `[${b.speaker}] `;
+    // Cut from one paragraph for the page: put back as it was written.
+    const joined = b.type !== "drawn" && b.joined === true;
+    if (i > 0) reply += joined ? " " : "\n\n";
+    if (b.type === "speech" && !joined) reply += `[${b.speaker}] `;
     at.push(reply.length);
     reply += b.text;
   });
