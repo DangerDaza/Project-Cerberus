@@ -15,7 +15,7 @@ import { rollCheckNow } from "../../src/server/rulebook/full.ts";
 import { inspireView, throwAgain } from "../../src/server/rulebook/inspire.ts";
 import { srd } from "../../src/server/rulebook/library.ts";
 import { bookDice, setSetting, setSheet } from "../../src/server/rulebook/light.ts";
-import { mendRoll, mendView } from "../../src/server/rulebook/mend.ts";
+import { mendRoll, mendTheirs, mendView } from "../../src/server/rulebook/mend.ts";
 import { heldNow } from "../../src/server/rulebook/menders.ts";
 import { takeRest } from "../../src/server/rulebook/rest.ts";
 import { useFeature, usesView } from "../../src/server/rulebook/uses.ts";
@@ -408,7 +408,9 @@ describe("in a story", () => {
     next(storyId);
     expect(attackWith(t.world, storyId, { personId: walter(), targetId: sam(), attack: "Fists", how: "melee" }, quiet).attack).toMatchObject({ hit: false });
     expect(state(storyId).rulebook!.answer).toBeUndefined();
-    mend(storyId, walter(), "bardic-inspiration");
+    // An enemy's die is the app's to add, and nobody is asked about it (R237).
+    expect(mendView(t.world, storyId)).toEqual([]);
+    mendTheirs(t.world, storyId);
     expect(last(storyId)).toMatchObject({ total: 17, attack: { hit: true }, mended: { made: true } });
     expect(hp(storyId, sam())).toBe(26);
     expect(state(storyId).rulebook!.answer!.answers.map((a) => a.id)).toEqual(["shield"]);

@@ -67,7 +67,7 @@ import { UserError, type Play } from "../play.ts";
 import { RULE_KINDS, spellsListed, srd, type Rulebook } from "./library.ts";
 import { answerHit } from "./answer.ts";
 import { throwAgain } from "./inspire.ts";
-import { mendRoll } from "./mend.ts";
+import { mendRoll, mendTheirs } from "./mend.ts";
 import { attackWith } from "./attack.ts";
 import { castSpell } from "./cast.ts";
 import { skipFightCall } from "./callfight.ts";
@@ -278,6 +278,7 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
     const w = world(c);
     const s = story(c, w);
     rollCheckNow(w, s, await body(c), { writing: play.isWriting(w, s) });
+    mendTheirs(w, s);
     play.nudge(w, s);
     return c.json(play.getState(w, s));
   });
@@ -295,6 +296,7 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
     const w = world(c);
     const s = story(c, w);
     changeHitPoints(w, s, await body(c), { writing: play.isWriting(w, s) });
+    mendTheirs(w, s);
     play.nudge(w, s);
     return c.json(play.getState(w, s));
   });
@@ -303,6 +305,7 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
     const w = world(c);
     const s = story(c, w);
     attackWith(w, s, await body(c), { writing: play.isWriting(w, s) });
+    mendTheirs(w, s);
     play.nudge(w, s);
     return c.json(play.getState(w, s));
   });
@@ -311,6 +314,7 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
     const w = world(c);
     const s = story(c, w);
     grab(w, s, await body(c), { writing: play.isWriting(w, s) });
+    mendTheirs(w, s);
     play.nudge(w, s);
     return c.json(play.getState(w, s));
   });
@@ -319,6 +323,7 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
     const w = world(c);
     const s = story(c, w);
     answerHit(w, s, await body(c), { writing: play.isWriting(w, s) });
+    mendTheirs(w, s);
     play.nudge(w, s);
     return c.json(play.getState(w, s));
   });
@@ -327,6 +332,7 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
     const w = world(c);
     const s = story(c, w);
     castSpell(w, s, await body(c), { writing: play.isWriting(w, s) });
+    mendTheirs(w, s);
     play.nudge(w, s);
     return c.json(play.getState(w, s));
   });
@@ -335,6 +341,7 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
     const w = world(c);
     const s = story(c, w);
     throwAgain(w, s, await body(c), { writing: play.isWriting(w, s) });
+    mendTheirs(w, s);
     play.nudge(w, s);
     return c.json(play.getState(w, s));
   });
@@ -351,6 +358,7 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
     const w = world(c);
     const s = story(c, w);
     takeRest(w, s, await body(c), { writing: play.isWriting(w, s) });
+    mendTheirs(w, s);
     play.nudge(w, s);
     return c.json(play.getState(w, s));
   });
@@ -359,6 +367,7 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
     const w = world(c);
     const s = story(c, w);
     useFeature(w, s, await body(c), { writing: play.isWriting(w, s) });
+    mendTheirs(w, s);
     play.nudge(w, s);
     return c.json(play.getState(w, s));
   });
@@ -394,6 +403,7 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
     const b = await body(c);
     if (b.do === "play" && app) await playAsking(app, w, s, b, { writing: play.isWriting(w, s) });
     else fightDo(w, s, b, { writing: play.isWriting(w, s) });
+    mendTheirs(w, s);
     play.nudge(w, s);
     return c.json(play.getState(w, s));
   });
@@ -403,6 +413,7 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
     const w = world(c);
     const s = story(c, w);
     walkTo(w, s, await body(c), { writing: play.isWriting(w, s) });
+    mendTheirs(w, s);
     play.nudge(w, s);
     return c.json(play.getState(w, s));
   });

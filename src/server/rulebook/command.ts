@@ -30,13 +30,15 @@ import { standingIn, standingView } from "./full.ts";
 import { countedConditions, familiarLinks } from "./light.ts";
 import { heldOff } from "./proof.ts";
 import { unseenNow } from "./sight.ts";
-import { boardNow, nearerWay, walkOf, windWay } from "./board.ts";
+import { boardNow, nearerWay, slipsBy, walkOf, walksOn, windWay } from "./board.ts";
 import { answersNow } from "./answer.ts";
+import { dropsNow } from "./drops.ts";
 import { attackWith } from "./attack.ts";
 import { dieOf } from "./dice.ts";
 import { UserError } from "../errors.ts";
-import { feetApart } from "../../shared/rulebook-map.ts";
-import { besideOf, standOf } from "../../shared/rulebook-board.ts";
+import { EYEBITE, FEAR } from "../../shared/rulebook-mind.ts";
+import { feetApart, type Stand } from "../../shared/rulebook-map.ts";
+import { besideOf, standOf, type Board, type WalkView, type Way } from "../../shared/rulebook-board.ts";
 import { sheetIn } from "./shape.ts";
 import { lastingNow, linesNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { opening } from "./tell.ts";
@@ -54,6 +56,23 @@ export function obeyedNow(world: WorldDb, storyId: number, personId: number): bo
     if (l.tell?.obeys?.personId === personId) done = true;
   }
   return done;
+}
+
+/**
+ * What would hurt somebody on the way to whoever draws them, as far as this turn takes them: the areas that deal damage
+ * to whoever goes into one or through it, by their names (docs/rulebook.md R242).
+ */
+export function perilsTo(world: WorldDb, storyId: number, personId: number, toId: number): string[] {
+  const on = lastingNow(world, storyId);
+  const hurts = (g: Given): boolean => g.walks !== undefined || g.enters?.hurts !== undefined;
+  const board = boardNow(world, storyId);
+  const goal = board && standOf(board, toId);
+  if (!board || !goal) return [...new Set(wayOf(world, storyId, personId, toId).ins.filter(hurts).map((g) => g.source))];
+  const v = walkOf(world, storyId, personId, board);
+  const turn = turnLeftNow(world, storyId, personId)?.left;
+  const way = v && turn && v.cannot === "" ? nearerWay(board, { ...v, walker: { ...v.walker, drags: false } }, goal, feetLeft(turn.told?.plain ?? turn, vitalsNow(world, storyId, personId).speed), true) : null;
+  const met = (way?.into ?? []).filter((x) => on.some((g) => (g.what === "lays" || g.what === "emanates") && g.by === x.by && g.source === x.source && hurts(g)));
+  return [...new Set([...met, ...(way?.hurts ?? [])].map((x) => x.source))];
 }
 
 /**
@@ -113,6 +132,16 @@ interface Followed {
   lash?: number;
 }
 
+/** "by the safest route" (Fear), "by the safest and shortest route available" (Eyebite): a Command to flee asks for the fastest. */
+const byTheSafest = (g: Given): boolean => g.source === FEAR || g.source === EYEBITE;
+/** Away by a way that gives nobody an opening, where there is one that gets at least half as far as the best of all. */
+function safestWay(board: Board, v: WalkView, from: Stand, feet: number): Way | null {
+  const any = nearerWay(board, v, from, feet, true, true);
+  const safe = nearerWay(board, v, from, feet, false, true);
+  const gets = (w: Way): number => feetApart({ ...from, ...w.to, size: v.walker.size }, from);
+  return any && safe && gets(safe) * 2 >= gets(any) ? safe : any;
+}
+
 /** Their one melee attack at whoever it falls on: the one of theirs worth most. */
 function lashOut(world: WorldDb, storyId: number, me: Fighter, at: number, source: string): void {
   const worth = (a: Attack): number => a.damage.reduce((n, d) => n + (d.count * (d.sides + 1)) / 2 + d.plus, 0);
@@ -170,6 +199,12 @@ export function follow(world: WorldDb, storyId: number, state: FightState, me: F
     only(says(by.length === 0 ? { gone: true } : {}));
     return { may: [], ...(by.length > 0 ? { lash: by[by.length === 1 ? 0 : dieOf(me.personId, by.length) - 1]! } : {}) };
   }
+  // "The target drops whatever it is holding and then ends its turn."
+  if (word === "Drop") {
+    const drops = dropsNow(world, storyId, { id: me.personId, name: me.name }, given.by);
+    write({ who: "", you: "", says: says(drops.says ? { drops: drops.says } : {}), ...(obeys ? { obeys } : {}) }, { ...(drops.gives.length > 0 ? { gives: drops.gives } : {}), ...(drops.lifts.length > 0 ? { lifts: drops.lifts } : {}) });
+    return { may: [] };
+  }
   if (!COMMAND_MOVES[word].moves) return only(says());
 
   // ---- Approach, Flee and Wander: the move
@@ -198,7 +233,7 @@ export function follow(world: WorldDb, storyId: number, state: FightState, me: F
   const v = board && goal ? walkOf(world, storyId, me.personId, board) : null;
   const legs = v && { ...v, walker: { ...v.walker, drags: false } };
   // Confusion's wind is a way over the map; every other move is by where the caster stands.
-  const way = !board || !legs ? null : word === "Wander" ? windWay(board, legs, given.amount ?? 1, feet) : goal ? nearerWay(board, legs, goal, feet, true, word === "Flee") : null;
+  const way = !board || !legs ? null : word === "Wander" ? windWay(board, legs, given.amount ?? 1, feet) : !goal ? null : byTheSafest(given) ? safestWay(board, legs, goal, feet) : nearerWay(board, legs, goal, feet, true, word === "Flee");
   const from = board && standOf(board, me.personId);
   const stand = way && from ? { ...from, ...way.to } : null;
   // Whoever they hold is let go: dragging them along is neither the fastest way nor the shortest.
@@ -213,14 +248,21 @@ export function follow(world: WorldDb, storyId: number, state: FightState, me: F
   // leaves your reach". Whoever is Invisible gives nobody an opening, and neither does someone out of sight.
   const unseen = countedConditions(world, storyId, me.personId).some((c) => bookCondition(c.name)?.key === "invisible") || stance.hidden.has(me.personId);
   // Nor does whoever leaves through fog give one to somebody who cannot see them for it (docs/rulebook.md R116).
-  const foes = unseen ? [] : left.filter((id) => sideOf(id) !== undefined && sideOf(id) !== me.side && up(id) && !stance.numb.has(id) && unseenNow(world, storyId, id, me.personId, { close: true, lasting }) === undefined);
+  // With no map to say it by the way itself, nor does whoever slips out of a reach by a Trait of theirs (docs/rulebook.md R243).
+  const foes = unseen || (!board && slipsBy(world, storyId, me.personId, true)) ? [] : left.filter((id) => sideOf(id) !== undefined && sideOf(id) !== me.side && up(id) && !stance.numb.has(id) && unseenNow(world, storyId, id, me.personId, { close: true, lasting }) === undefined);
   // Somebody on the player's side has the Reaction to spend or keep, and is offered the blow.
   const links = familiarLinks(world);
   const may = foes.filter((id) => sideOf(id) === "with" && !links.has(id) && turnLeftNow(world, storyId, id)?.left.reaction === true && attacksOf(sheetIn(world, storyId, id)).some((a) => a.reach !== "ranged"));
   const strikes = me.side === "with" ? foes.length > 0 : may.length > 0;
   // On a map the squares say which areas the way ends in or leaves, and that is settled with the move (zones.ts).
   if (board) {
-    write({ who: "", you: "", says: says({ feet: (way?.path.length ?? 0) * 5, ...(COMMAND_MOVES[word].dash && !dash ? { dash: false } : {}) }), moved: { personId: me.personId, left, near, ...(way ? { path: way.path } : {}), ...(strikes ? { ran: true as const } : {}) }, ...(obeys ? { obeys } : {}) }, { spends, ...(stand ? { board: { stands: [stand] } } : {}), ...(lifts.length > 0 ? { lifts } : {}) });
+    // A way through an area is walked as any other is, square by square: what each of them asks or deals, it does as
+    // they come onto it (docs/rulebook.md R242).
+    if (way && way.into.length + way.hurts.length > 0) {
+      const sets = write({ who: "", you: "", says: says({ feet: way.path.length * 5, way: true, ...(COMMAND_MOVES[word].dash && !dash ? { dash: false } : {}) }), moved: { personId: me.personId, left, near: [], ...(strikes ? { ran: true as const } : {}) }, ...(obeys ? { obeys } : {}) }, { spends, ...(lifts.length > 0 ? { lifts } : {}) });
+      return { may, first: sets, walk: () => walksOn(world, storyId, me.personId, { ...way, past: [] }) && standingIn(world, storyId, me.personId).standing.state === "up" };
+    }
+    write({ who: "", you: "", says: says({ feet: (way?.path.length ?? 0) * 5, ...(COMMAND_MOVES[word].dash && !dash ? { dash: false } : {}), ...(word === "Approach" && !near.includes(given.by) ? { way: true as const } : {}) }), moved: { personId: me.personId, left, near, ...(way ? { path: way.path } : {}), ...(strikes ? { ran: true as const } : {}) }, ...(obeys ? { obeys } : {}) }, { spends, ...(stand ? { board: { stands: [stand] } } : {}), ...(lifts.length > 0 ? { lifts } : {}) });
     // The squares they end on may lie in a spell's area, or out of the one they stood in (docs/rulebook.md R132).
     if (stand) settleAreas(world, storyId);
     return { may };

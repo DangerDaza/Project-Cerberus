@@ -15,6 +15,8 @@
 
 import { ATTACK_EFFECTS } from "./rulebook-attack.ts";
 import { featureOf, hasFeature, withLuck } from "./rulebook-features.ts";
+import type { LegendDone } from "./rulebook-legends.ts";
+import type { LightPick } from "./rulebook-lit.ts";
 import { BOOK_EFFECTS, bookCondition, type RollMode } from "./rulebook-play.ts";
 
 /** Which side someone fights on, seen from the player's own character. */
@@ -50,8 +52,10 @@ export interface Fighter {
   twice?: true;
   /** They act in this person's turn and have none of their own, unless that person is kept from acting: a companion. */
   of?: number;
-  /** They rolled nothing and act on their own turn, right after this person's: a spirit a spell called. */
+  /** They rolled nothing and act on their own turn, right after this person's: a spirit a spell called, or the other half of an ooze. */
   after?: number;
+  /** They came apart from whoever they act after. */
+  half?: true;
   /** Each thing that changed the roll, in plain words, for the screen. */
   because: string[];
 }
@@ -196,9 +200,11 @@ export type FightEvent =
       called?: number;
       /** What the narrator said it is: "an ambush at the ford". */
       why?: string;
+      /** It is fought in the lair of whoever in it has one (docs/rulebook.md R251). */
+      lair?: true;
     }
   /** The turn passes to `turn`, for the second time this round when `again`. `fresh` when that began a new round. `note` says why the one before did nothing, when the app played them. */
-  | { type: "turn"; turn: number; who: string; round: number; fresh: boolean; skipped: Skipped[]; note: string; again?: true; /** The companions of whoever had the turn before that were told nothing in it: they do no more than guard themselves. */ guards?: { personId: number; who: string }[] }
+  | { type: "turn"; turn: number; who: string; round: number; fresh: boolean; skipped: Skipped[]; note: string; again?: true; /** The companions of whoever had the turn before that were told nothing in it: they do no more than guard themselves. */ guards?: { personId: number; who: string }[]; /** What getting up from the ground takes, in feet, for whoever goes by wings: half of what they have on their feet, and not of what they fly (docs/rulebook.md R236). */ rises?: { personId: number; feet: number }[] }
   /** Someone joins a fight that is on, with their own roll. */
   | { type: "join"; fighter: Fighter }
   /** Someone is out of it: fled, yielded, taken away. `turn` and `round` are how it stands afterwards; `over` when that left nobody to fight, `ran` when they turned their back and ran. */
@@ -244,22 +250,28 @@ export interface FightState {
   turn: number;
   /** It is their second turn of the first round: a Thief's Reflexes. */
   again?: true;
+  /** They have it for a Legendary Action alone, which comes after somebody else's turn (src/shared/rulebook-legends.ts). */
+  legend?: LegendDone;
   /** Everyone in it, in the order they act. */
   fighters: Fighter[];
+  /** It is fought in the lair of whoever in it has one. */
+  lair?: true;
 }
+
+const lairOf = (s: FightState): { lair?: true } => (s.lair ? { lair: true } : {});
 
 /** What one event does to a fight. Pure, so a story's lines can be replayed in order. */
 export function applyFight(state: FightState | null, e: FightEvent): FightState | null {
   switch (e.type) {
     case "start":
-      return { round: 1, turn: e.turn, fighters: e.fighters };
+      return { round: 1, turn: e.turn, fighters: e.fighters, ...(e.lair ? { lair: true as const } : {}) };
     case "turn":
-      return state ? { round: e.round, turn: e.turn, ...(e.again ? { again: true as const } : {}), fighters: state.fighters } : null;
+      return state ? { round: e.round, turn: e.turn, ...(e.again ? { again: true as const } : {}), ...lairOf(state), fighters: state.fighters } : null;
     case "join":
       return state ? { ...state, fighters: orderFighters([...state.fighters.filter((f) => f.personId !== e.fighter.personId), e.fighter]) } : null;
     case "leave":
       if (!state || e.over) return null;
-      return { round: e.round, turn: e.turn, ...(e.again ? { again: true as const } : {}), fighters: state.fighters.filter((f) => f.personId !== e.personId && f.of !== e.personId) };
+      return { round: e.round, turn: e.turn, ...(e.again ? { again: true as const } : {}), ...lairOf(state), fighters: state.fighters.filter((f) => f.personId !== e.personId && f.of !== e.personId) };
     case "side":
       return state ? { ...state, fighters: state.fighters.map((f) => (f.personId === e.personId || f.of === e.personId ? { ...f, side: e.side } : f)) } : null;
     case "end":
@@ -425,7 +437,7 @@ export function fightLine(e: FightEvent): string {
 /** One person's Initiative roll with its numbers: "Sarah: d20 12 + 3 = 15". */
 export function initiativeNumbers(f: Fighter): string {
   if (f.of !== undefined && f.dice.length === 0) return `${f.name}: none of their own`;
-  if (f.after !== undefined && f.dice.length === 0) return `${f.name}: ${f.total}, as whoever called it`;
+  if (f.after !== undefined && f.dice.length === 0) return `${f.name}: ${f.total}, as ${f.half ? "what it came apart from" : "whoever called it"}`;
   const used = f.mode === "advantage" ? Math.max(...f.dice) : f.mode === "disadvantage" ? Math.min(...f.dice) : (f.dice[0] ?? 0);
   const two = f.dice.length === 2 ? ` (the ${f.mode === "advantage" ? "higher" : "lower"} of ${f.dice[0]} and ${f.dice[1]})` : "";
   const net = f.bonus - f.penalty;
@@ -473,10 +485,12 @@ export interface FighterInput {
 }
 
 export type FightRequest =
-  /** `ground`: the ready-made map it is fought on (rulebook-grounds.ts). Left out or "none": on no map. */
-  | { do: "start"; fighters: FighterInput[]; ground?: string }
+  /** `ground`: the ready-made map it is fought on (rulebook-grounds.ts). Left out or "none": on no map. `light`: how light it is there (rulebook-lit.ts), when it is not as the story has it. */
+  | { do: "start"; fighters: FighterInput[]; ground?: string; light?: LightPick; lair?: true }
   /** The fight that is on goes onto a map, onto another, or on without one ("none"). */
   | { do: "map"; ground: string }
+  /** How light it is where they fight. */
+  | { do: "light"; light: LightPick }
   /** The turn passes to the next in the order. `personId`, here and in "play", is whose turn the screen takes it to be: refused when it has moved on since. */
   | { do: "next"; personId?: number }
   /** The app plays the turn of whoever has it (never the player's own character), then passes it on. */

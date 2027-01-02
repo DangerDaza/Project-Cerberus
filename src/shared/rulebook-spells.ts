@@ -19,9 +19,11 @@ import type { Cost } from "./rulebook-turn.ts";
 import type { Ability, RuleStatBlock, SpellEntry } from "./rulebook.ts";
 import type { DamagePart, DamageRolled } from "./rulebook-attack.ts";
 import { commandWord } from "./rulebook-command.ts";
+import type { GoesOn } from "./rulebook-goes-on.ts";
 import { imageSays, type ImageHit } from "./rulebook-image.ts";
 import { DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "./rulebook-full.ts";
 import { CLASS_KEYS, type ClassKey } from "./rulebook-classkeys.ts";
+import { covenFromStatBlock } from "./rulebook-coven.ts";
 import { classLevel, slotLevel, type Classed } from "./rulebook-multi.ts";
 import { ABILITIES, ABILITY_NAME, abilityFrom, abilityModifier, signed, type RollMode, type Sheet } from "./rulebook-play.ts";
 
@@ -184,13 +186,16 @@ export interface SheetSpell {
    */
   ability?: Ability;
   born?: true;
-  /** The Bonus Action of theirs that casts it, by name (`Casting.quick`, docs/rulebook.md R228). It is cast no other way. */
+  /** The Bonus Action, Reaction or action of theirs that casts it, by name (`Casting.quick`, docs/rulebook.md R228, R231, R248). It is cast no other way. */
   quick?: string;
+  /** One of a hag's Coven Magic, with the ability it is cast with: only with two other hags near (src/shared/rulebook-coven.ts, docs/rulebook.md R277). */
+  coven?: Ability;
 }
 
 /**
- * A Bonus Action of a stat block that casts a spell: "Divine Aid (2/Day)" (docs/rulebook.md R228). Each of the spells
- * it can cast carries its name, and they share how often it can be used.
+ * A Bonus Action of a stat block that casts a spell: "Divine Aid (2/Day)" (docs/rulebook.md R228), or a Reaction that
+ * does, as a Mage's "Protective Magic (3/Day)" (R231), or an action apart from Spellcasting, as a Dust Mephit's "Sleep
+ * (1/Day)" (R248). Each of the spells it can cast carries its name, and they share how often it can be used.
  */
 export interface QuickCast {
   name: string;
@@ -200,8 +205,16 @@ export interface QuickCast {
   from?: number;
   /** Once, until they finish a Short or Long Rest. */
   rest?: true;
+  /** It is a Reaction, taken when the spell says it is, and no Bonus Action. */
+  reaction?: true;
+  /** It is an action, and no Bonus Action. */
+  action?: true;
+  /** It is a Legendary Action, taken right after another creature's turn (docs/rulebook.md R252). */
+  legend?: true;
   /** Only ever on themselves, or only ever on another. */
   on?: "self" | "other";
+  /** "requiring no spell components": no voice, no hand and no thing. */
+  still?: true;
   /** What its words say besides, which only the story can tell. */
   yours?: string;
 }
@@ -219,12 +232,16 @@ export function readQuickCasts(raw: unknown): QuickCast[] {
     out.push({
       name,
       ...(day ? { day } : from ? { from } : q.rest === true ? { rest: true as const } : {}),
+      ...(q.reaction === true ? { reaction: true as const } : q.action === true ? { action: true as const } : q.legend === true ? { legend: true as const } : {}),
       ...(q.on === "self" || q.on === "other" ? { on: q.on } : {}),
+      ...(q.still === true ? { still: true as const } : {}),
       ...(typeof q.yours === "string" && q.yours.trim() !== "" ? { yours: q.yours.trim().slice(0, 600) } : {}),
     });
   }
   return out;
 }
+/** What one takes, in words: "a Bonus Action". */
+export const quickTakes = (q: Pick<QuickCast, "reaction" | "action" | "legend">): string => (q.reaction ? "a Reaction" : q.action ? "an action" : q.legend ? "a Legendary Action" : "a Bonus Action");
 /** How often one can be used, in words: "twice a day", or nothing for one that is there every turn. */
 export const quickOften = (q: QuickCast): string =>
   q.day ? `${q.day === 1 ? "once" : q.day === 2 ? "twice" : `${q.day} times`} a day` : q.from ? `and then again after a d6 of ${q.from === 6 ? "6" : `${q.from} or higher`}` : q.rest ? "once before a rest" : "";
@@ -240,7 +257,7 @@ export const SPELL_DC_HIGH = 40;
 export function quickSays(casting: Pick<Casting, "quick" | "spells">, s: Pick<SheetSpell, "quick">): string {
   const q = casting.quick?.find((x) => x.name === s.quick);
   const often = q ? quickOften(q) : "";
-  return `As a Bonus Action, ${s.quick ?? ""}${often ? `: ${often}${casting.spells.filter((x) => x.quick === s.quick).length > 1 ? " for all its spells together" : ""}` : ""}`;
+  return `As ${q ? quickTakes(q) : "a Bonus Action"}, ${s.quick ?? ""}${often ? `: ${often}${casting.spells.filter((x) => x.quick === s.quick).length > 1 ? " for all its spells together" : ""}` : ""}`;
 }
 
 /** The spell slots a class of the book has at a level, or nothing for a class that casts none. */
@@ -346,7 +363,8 @@ export function readCasting(raw: unknown): { casting: Casting | undefined } | { 
       if (!(free >= 0 && free <= PER_DAY_MOST)) return { problem: `How often ${name} can be cast without a spell slot should be 0 to ${PER_DAY_MOST} times before a Long Rest.` };
       const of = (Array.isArray(s.of) ? s.of : []).flatMap((k) => CLASS_KEYS.find((x) => x === k) ?? []);
       const by = typeof s.quick === "string" ? quick.find((q) => q.name === (s.quick as string).trim())?.name : undefined;
-      spells.push({ name, per: by ? -1 : per, asLevel: per === 0 && !by ? 0 : asLevel, ...(per === 0 && free > 0 && !by ? { free } : {}), ...(of.length > 0 ? { of: [...new Set(of)] } : {}), ...(by ? { quick: by } : {}) });
+      const coven = per > 0 && !by ? ABILITIES.find((a) => a === s.coven) : undefined;
+      spells.push({ name, per: by ? -1 : per, asLevel: per === 0 && !by ? 0 : asLevel, ...(coven ? { coven } : {}), ...(per === 0 && free > 0 && !by ? { free } : {}), ...(of.length > 0 ? { of: [...new Set(of)] } : {}), ...(by ? { quick: by } : {}) });
     }
   }
   const spellbook: string[] = [];
@@ -382,6 +400,16 @@ const ITALIC = /\*([^*]+)\*(?:\s*\(level (\d+) version\))?/g;
  * ("At Will", "2/Day Each", "1/Day"). A stat block has no spell slots.
  */
 export function castingFromStatBlock(block: Pick<RuleStatBlock, "name" | "sections">): { casting?: Casting; notes: string[] } {
+  const made = quickCasting(block);
+  const coven = covenFromStatBlock(block, abilityFrom);
+  if (!coven) return made;
+  const casting: Casting = made.casting ?? { ability: coven.ability, level: 1, slots: nine([]), pact: null, dc: null, attack: null, spells: [] };
+  const more = coven.spells.filter((name) => !casting.spells.some((s) => s.name.toLowerCase() === name.toLowerCase())).slice(0, SPELLS_MOST - casting.spells.length);
+  return { ...made, casting: { ...casting, spells: [...casting.spells, ...more.map((name): SheetSpell => ({ name, per: 1, asLevel: 0, coven: coven.ability }))] } };
+}
+
+/** What is printed under "Spellcasting", with what its other actions cast. */
+function quickCasting(block: Pick<RuleStatBlock, "name" | "sections">): { casting?: Casting; notes: string[] } {
   const made = printedCasting(block);
   const quick = quickFromStatBlock(block);
   if (quick.length === 0) return made;
@@ -403,11 +431,15 @@ export function castingFromStatBlock(block: Pick<RuleStatBlock, "name" | "sectio
 
 /**
  * The Bonus Actions of a stat block that cast a spell, with the spells each is for: "The couatl casts *Bless*, *Lesser
- * Restoration*, or *Sanctuary*". `ability` and `dc`: what it casts them with, where its words say so themselves.
+ * Restoration*, or *Sanctuary*", its Reactions that do: "The mage casts *Counterspell* or *Shield* in response to
+ * the spell's trigger", and its actions apart from Spellcasting: "The imp casts *Invisibility* on itself". `ability` and
+ * `dc`: what it casts them with, where its words say so themselves. One that casts a spell twice over is not read.
+ * Of its Legendary Actions those that cast a spell it has no other way, as "The lich casts *Fear*" (R252).
  */
 export function quickFromStatBlock(block: Pick<RuleStatBlock, "sections">): { cast: QuickCast; spells: { name: string; asLevel: number }[]; ability?: Ability; dc?: number }[] {
   const out: ReturnType<typeof quickFromStatBlock> = [];
-  for (const entry of block.sections.filter((s) => s.title === "Bonus Actions").flatMap((s) => s.entries)) {
+  for (const entry of block.sections.filter((s) => s.title === "Bonus Actions" || s.title === "Reactions" || s.title === "Actions" || s.title === "Legendary Actions").flatMap((s) => s.entries.map((e) => ({ ...e, reaction: s.title === "Reactions", action: s.title === "Actions", legend: s.title === "Legendary Actions" })))) {
+    if (entry.action && (/^Spellcasting\b/.test(entry.name) || /\) twice\b/.test(entry.text))) continue;
     const said = /^The [\w ]+? (?:casts|touches another creature with its horn and casts) ([^.]+)\.\s*(.*)$/s.exec(entry.text.replace(/\u2019/g, "'").trim());
     if (!said || out.length >= QUICK_MOST) continue;
     const spells = [...said[1]!.matchAll(ITALIC)].map((m) => ({ name: m[1]!.trim(), asLevel: m[2] ? Number(m[2]) : 0 }));
@@ -417,12 +449,14 @@ export function quickFromStatBlock(block: Pick<RuleStatBlock, "sections">): { ca
     const ability = abilityFrom(/using (\w+) as the spellcasting ability/.exec(said[1]!)?.[1] ?? "");
     const dc = /spell save DC (\d+)/.exec(said[1]!);
     if (spells.length === 0 || (!ability && !/using the same spellcasting ability as Spellcasting/.test(said[1]!))) continue;
-    const yours = [/ and (the duration is [^.]+)$/.exec(said[1]!)?.[1]?.replace(/^the/, "The"), said[2]!.trim()].filter((x) => x).join(". ").replace(/\*/g, "");
+    const yours = [/ and (the duration is [^.]+)$/.exec(said[1]!)?.[1]?.replace(/^the/, "The"), entry.legend ? "" : said[2]!.trim()].filter((x) => x).join(". ").replace(/\*/g, "");
     const [cast] = readQuickCasts([
       {
         name: name.replace(/\s*\(.*$/, ""),
         ...(day ? { day: Number(day[1]) } : again ? { from: Number(again[1]) } : /Recharge after a Short or Long Rest/.test(name) ? { rest: true } : {}),
+        ...(entry.reaction ? { reaction: true } : entry.action ? { action: true } : entry.legend ? { legend: true } : {}),
         ...(/\* on itself\b/.test(said[1]!) ? { on: "self" } : /^The [\w ]+? touches another creature/.test(entry.text) ? { on: "other" } : {}),
+        ...(/\brequiring no spell components\b/.test(said[1]!) ? { still: true } : {}),
         ...(yours !== "" ? { yours } : {}),
       },
     ]);
@@ -590,6 +624,12 @@ export const SAVED_LATER: readonly { words: string; when: "later" | "end" }[] = 
   { words: "When the spell ends, the bead explodes", when: "end" },
 ];
 
+/**
+ * Spells whose casting strikes nobody, by the book's own words for the blow: it is a Magic action of its own, taken
+ * with what the casting put in their hand. Produce Flame, Flame Blade (docs/rulebook.md R246).
+ */
+export const STRIKES_LATER: readonly string[] = ["you can take a Magic action to hurl fire", "As a Magic action, you can make a melee spell attack"];
+
 /** When the first saving throw a spell names is made: read from what is said before it, and in its own sentence. */
 function savedWhen(text: string, at: number): SpellEffect["when"] {
   const stop = text.indexOf(".", at);
@@ -679,7 +719,8 @@ export function spellEffect(entry: Pick<SpellEntry, "level" | "scaling">, text: 
     if (dice) perSlot = { count: Number(dice[1]), sides: Number(dice[2]), plus: 0, kind: "", all: false };
     else if (flat) perSlot = { count: 0, sides: 0, plus: Number(flat[1]), kind: "", all: false };
   }
-  return { attack, save, half, when: save && saves[0] ? savedWhen(text, saves[0].at) : "cast", damage, heal, perSlot, cantrip };
+  const when = save && saves[0] ? savedWhen(text, saves[0].at) : attack && STRIKES_LATER.some((w) => text.includes(w)) ? "later" : "cast";
+  return { attack, save, half, when, damage, heal, perSlot, cantrip };
 }
 
 /**
@@ -913,8 +954,15 @@ export interface CastRoll {
   concentration: boolean;
   /** A boon of theirs left the slot unspent. */
   recalled?: true;
-  /** The Bonus Action of a stat block it was cast by: "Divine Aid". */
+  /** It was cast outdoors in a storm, and does more damage for as long as it lasts (Call Lightning). */
+  storm?: true;
+  /** The Bonus Action of a stat block it was cast by: "Divine Aid". Or the Reaction: "Protective Magic". */
   quick?: string;
+  quickReaction?: true;
+  /** That was an action (docs/rulebook.md R248). */
+  quickAction?: true;
+  /** Or it was a Legendary Action. */
+  quickLegend?: true;
   /**
    * It ended as it was cast, by its own words: everyone it was cast at made the saving throw (Ensnaring Strike's "On
    * a successful save, the vines shrivel away, and the spell ends"). Nobody concentrates on it.
@@ -997,6 +1045,8 @@ export interface CastRequest {
   divine?: boolean;
   /** Spend the slot and roll nothing. */
   plain?: boolean;
+  /** Call Lightning: whether they are outdoors in a storm already. Left out, the app goes by what the story says (src/shared/rulebook-storm.ts). */
+  storm?: boolean;
   /** The spell is already cast: roll what it does once more, and spend nothing. */
   again?: boolean;
   advantage?: boolean;
@@ -1023,6 +1073,8 @@ export interface CastRequest {
   through?: boolean;
   /** Not a casting: they stop concentrating. */
   stop?: boolean;
+  /** Not a casting: a spell of theirs that needs no Concentration ends now, for nothing (docs/rulebook.md R246). */
+  dismiss?: string;
 }
 
 const usedOf = (r: { dice: number[]; mode: RollMode }): number => (r.mode === "advantage" ? Math.max(...r.dice) : r.mode === "disadvantage" ? Math.min(...r.dice) : (r.dice[0] ?? 0));
@@ -1086,10 +1138,10 @@ export function castHolds(c: Pick<CastRoll, "personId" | "who" | "spell" | "conc
 }
 
 /** What a casting cost, for the player's screen: "A level 3 spell slot." */
-export function castCost(c: Pick<CastRoll, "how" | "slot" | "level" | "countered" | "released" | "quick">): string {
+export function castCost(c: Pick<CastRoll, "how" | "slot" | "level" | "countered" | "released" | "quick" | "quickReaction" | "quickAction" | "quickLegend">): string {
   if (c.released) return "Cast before, when it was readied: nothing more is spent but the Reaction.";
   if (c.countered && c.how !== "cantrip" && c.how !== "day") return "The spell was countered: no spell slot is spent.";
-  if (c.quick) return `${c.quick}, a Bonus Action: no spell slot.`;
+  if (c.quick) return `${c.quick}, ${quickTakes({ ...(c.quickReaction ? { reaction: true as const } : {}), ...(c.quickAction ? { action: true as const } : {}), ...(c.quickLegend ? { legend: true as const } : {}) })}: no spell slot.`;
   switch (c.how) {
     case "cantrip":
       return "A cantrip: no spell slot.";
@@ -1285,6 +1337,8 @@ export interface SpellView {
   /** Where it is in the rule book. */
   section: string;
   concentration: boolean;
+  /** Call Lightning, where there is a sky over them: whether it is a storm they cast it in, by what the story says, or cast it in when they hold it already. */
+  storm?: boolean;
   /** From this spell slot level up it needs no Concentration. 0 when it needs it at every level. */
   freeFrom: number;
   ritual: boolean;
@@ -1294,12 +1348,16 @@ export interface SpellView {
   left: number;
   /** The level it is cast at, for a spell cast at will or by the day. */
   asLevel: number;
-  /** The Bonus Action that casts it, how often that can be used, and how many are left (null: nothing is counted). */
-  quick?: { name: string; left: number | null; often: string; on?: "self" | "other" };
+  /** The Bonus Action or Reaction of their stat block that casts it, how often that can be used, and how many are left (null: nothing is counted). */
+  /** One of a hag's Coven Magic (docs/rulebook.md R277). */
+  coven?: true;
+  quick?: { name: string; left: number | null; often: string; reaction?: true; action?: true; legend?: true; on?: "self" | "other" };
   /** For a spell cast with a spell slot: castings without one that are left before a Long Rest. Left out when it has none at all. */
   free?: number;
-  /** The feature one of those castings comes from, when a class feature counts it (src/shared/rulebook-free.ts). `shared`: it is one for several spells, so it is asked for and not taken by itself. */
-  freeBy?: { feature: string; back: string; shared?: true };
+  /** The feature one of those castings comes from, when a class feature counts it (src/shared/rulebook-free.ts). `shared`: it is one for several spells, so it is asked for and not taken by itself. `self`: it is on themselves alone, as often as they like, and asked for as well. */
+  freeBy?: { feature: string; back: string; shared?: true; self?: true };
+  /** They cast it on themselves and on nobody else: the feature that has it so. */
+  onSelf?: string;
   /** What the app rolls for it; null when it only casts it. */
   effect: SpellEffect | null;
   /** The numbers of a spell that is not cast with the class's ability: one a species or a feat gives. Left out for the rest. */
@@ -1336,14 +1394,18 @@ export interface SpellView {
   steers?: true;
   /** Held, it deals its damage again for a Bonus Action on each later turn, to whoever it is on (Heat Metal). */
   repeats?: true;
+  /** It is cast already and lasts, and this is how it strikes again now (docs/rulebook.md R246). */
+  going?: GoesOn;
   /** Another way a subclass of the world's own lets them cast it now, which the app takes by itself. `free`: it costs no spell slot. */
   way?: { free: boolean; says: string; /** What it takes of the turn. Left out: what the spell always does. */ costs?: Cost[]; /** It answers what has just hurt them, whoever's turn it is. */ answers?: true; /** Whom it can be cast at then, when it is for whoever hurt them. */ at?: number[] };
   /** What it can be cast for in place of a spell slot: how many, of what, and how many are left. */
   points?: { cost: number; name: string; left: number };
   /** For a caster with Metamagic: why an option of theirs cannot change this spell, by the option's id. An option not named here can. */
   unfit?: Record<string, string>;
-  /** Why this one spell is not cast now, in words: in a Beast's form, one whose Material component has a price or is used up. */
+  /** Why this one spell is not cast now, in words: in a Beast's form, one whose Material component has a price or is used up; or for want of a component. */
   barred?: string;
+  /** What goes with it of their belongings, for a spell that asks for a thing with a price: "Diamond worth 300 GP, used up". */
+  asks?: string;
   /** It is a Reaction that nothing has set off, which is why it is not cast now (src/shared/rulebook-reactions.ts). */
   reacts?: true;
   /** In a Wizard's spellbook and not prepared: Ritual Adept casts it as a Ritual, and no other way. */
@@ -1366,6 +1428,8 @@ export interface CastingView {
   holding: string;
   /** Whom that spell is on, where the app keeps it: a Hex, a Hunter's Mark, Guidance and the like. */
   on?: number[];
+  /** The spells of theirs that go on without Concentration, and that they can end for nothing. Left out when there are none. */
+  ends?: string[];
   /** Shillelagh is on the Club or Quarterstaff they hold. */
   cudgel?: true;
   /** Divine Favor is on them: their hits with weapons deal 1d4 Radiant damage more. */

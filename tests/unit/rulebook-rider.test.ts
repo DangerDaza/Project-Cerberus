@@ -83,11 +83,15 @@ describe("what the book says, and what the app reads in it", () => {
     expect(readRider("")).toEqual([]);
   });
 
-  it("what the app cannot do whole is not half done", () => {
-    for (const [creature, attack] of [["Death Dog", "Bite"], ["Otyugh", "Bite"], ["Pit Fiend", "Bite"], ["Rakshasa", "Cursed Touch"]] as const) {
-      expect(does(creature, attack), creature).toEqual([]);
-      expect(readRider(rider(creature, attack)).map((p) => p.words).join(" "), creature).toBe(rider(creature, attack));
+  it("what the app leaves to whoever plays is this and no more", () => {
+    const left: string[] = [];
+    for (const c of book.ofKind("creature")) {
+      const block = book.entry(c.id)?.statBlock;
+      if (!block) continue;
+      for (const a of sheetFromStatBlock(c as CreatureEntry, block).sheet.attacks ?? []) if (readRider(riderDone(a.rider)?.left ?? a.rider).some((p) => !p.does)) left.push(`${c.name}: ${a.name}`);
     }
+    // A type the GM chooses, which is filled in as the creature is brought (docs/rulebook.md R258).
+    expect(left.sort()).toEqual(["Half-Dragon: Claw"]);
   });
 
   it("nothing of any attack in the book is lost: its parts together are its words", () => {
@@ -101,7 +105,7 @@ describe("what the book says, and what the app reads in it", () => {
         expect(read.map((p) => p.words).join(" "), `${c.name}: ${a.name}`).toBe(a.rider.trim());
       }
     }
-    expect(parts).toBe(99);
+    expect(parts).toBe(115);
   });
 
   it("the form says beforehand what the app sees to, and what is left to whoever plays", () => {

@@ -134,7 +134,7 @@ describe("used in a fight", () => {
   });
 
   it("nothing is offered to somebody with nothing of the kind, and nothing they do not carry can be used", async () => {
-    await begun("Rope\n10 GP");
+    await begun("Ladder\n10 GP");
     expect(usesView(t.world, storyId).find((u) => u.personId === sam())!.actions.filter((a) => a.id.startsWith("carried-"))).toEqual([]);
     expect(() => use("carried-acid", { target: walter() })).toThrow("They do not carry that");
   });
@@ -302,7 +302,7 @@ describe("used in a fight", () => {
     expect(read({ do: "throw", who: SAM, with: "Net", target: WALTER })).toMatchObject({ uses: "none", does: [{ do: "use", who: sam(), with: "Net", target: walter() }] });
     expect(read({ do: "use", who: SAM, with: "Basic Poison", target: "the shortsword" })).toMatchObject({ does: [{ do: "use", who: sam(), with: "Basic Poison", on: "the shortsword" }] });
     expect(TELL_RULES).toContain("Acid, Alchemist's Fire, Holy Water, Oil or a Net is thrown at");
-    expect(["a vial of acid", "healing potions", "Healer\u2019s Kit", "Flask of Oil", "rope"].map(carriedNamed)).toEqual(["carried-acid", "carried-potion-of-healing", "carried-healer-s-kit", "carried-oil", undefined]);
+    expect(["a vial of acid", "healing potions", "Healer\u2019s Kit", "Flask of Oil", "ladder"].map(carriedNamed)).toEqual(["carried-acid", "carried-potion-of-healing", "carried-healer-s-kit", "carried-oil", undefined]);
   });
 
   it("the tenth use of a kit is its last", async () => {

@@ -26,6 +26,10 @@ import {
   type Stood,
   DAMAGE_TYPES,
 } from "../../shared/rulebook-full.ts";
+import { bondOn, bondTold } from "../../shared/rulebook-bonds.ts";
+import { formTold } from "../../shared/rulebook-forms.ts";
+import { possessedTold } from "../../shared/rulebook-possess.ts";
+import { turnedNow } from "../../shared/rulebook-curses.ts";
 import { HARM_ABILITIES } from "../../shared/rulebook-harm.ts";
 import { conditionsFor } from "../../shared/rulebook-attack.ts";
 import { auraPlus } from "../../shared/rulebook-aura.ts";
@@ -38,6 +42,8 @@ import { UserError } from "../errors.ts";
 import { heldLine, type Held } from "../../shared/rulebook-spells.ts";
 import { heldNow, holdCheck } from "./hold.ts";
 import { easeNow } from "./heldon.ts";
+import { becameOf, selfIn, turnsAt0 } from "./curses.ts";
+import { walkingDead } from "./remains.ts";
 import { bookDice, bookPart, calledLinks, companionLinks, countedConditions, familiarLinks, getSetting, playView, rollCheck, sheetOf } from "./light.ts";
 import { familiarGone } from "../../shared/rulebook-familiar.ts";
 import { hpRaised, isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
@@ -52,7 +58,9 @@ import { eatBerry } from "./berries.ts";
 import { lastingSaves, unhealedBy, type Given, type Lift, type Settled } from "../../shared/rulebook-lasting.ts";
 import { BOND_PLUS, bondOf } from "../../shared/rulebook-wards.ts";
 import { lastingNow } from "./stance.ts";
-import { mending } from "./mends.ts";
+import { bodily, wakes } from "./traits.ts";
+import { isSwarm, mending } from "./mends.ts";
+import { swarmKeeps } from "../../shared/rulebook-traits.ts";
 import { inAura } from "./wards.ts";
 
 export function requireFull(world: WorldDb): void {
@@ -112,9 +120,10 @@ export function fateOf(world: WorldDb, storyId: number, personId: number): Fate 
  * Rest. Spread into a damage event beside its `fate`; whether the blow is one
  * it answers is the shared rules' to say (`endures`).
  */
-export function endureOf(world: WorldDb, storyId: number, personId: number): { endure?: true; ward?: true; page?: { by: number; who: string } } {
+export function endureOf(world: WorldDb, storyId: number, personId: number): Pick<Extract<BookEvent, { type: "damage" }>, "endure" | "ward" | "page" | "turns"> {
   // Death Ward stands before both, and in any form (docs/rulebook.md R168).
-  const page = { ...pageOver(world, storyId, personId), ...(lastingNow(world, storyId).some((g) => g.what === "deathward" && g.personId === personId) ? { ward: true as const } : {}) };
+  const page: ReturnType<typeof endureOf> = { ...pageOver(world, storyId, personId), ...(lastingNow(world, storyId).some((g) => g.what === "deathward" && g.personId === personId) ? { ward: true as const } : {}) };
+  Object.assign(page, turnsAt0(lastingNow(world, storyId), personId));
   const now = usesNow(world, storyId, personId);
   // Nor in a Beast's form, which keeps no trait of a species (NOT_IN_FORM).
   if (!now || now.state.on.includes("wild-shape") || !now.resources.some((r) => r.id === ENDURE)) return page;
@@ -182,8 +191,8 @@ export function sceneIds(world: WorldDb, storyId: number): number[] {
 export function standingIn(world: WorldDb, storyId: number, personId: number, events = bookEvents(world, storyId)): { standing: Standing; max: number } {
   // What a spell added to their Hit Point maximum counts (Aid): they began the story without it.
   const raised = hpRaised(world, storyId, personId);
-  const max = vitalsOf(sheetOf(world, personId)).hpMax + raised;
-  return { standing: standingOf(events, personId, max, raised), max };
+  const max = vitalsOf(selfIn(world, storyId, personId)).hpMax + raised;
+  return { standing: standingOf(events, personId, max, raised, vitalsOf(sheetOf(world, personId)).hpMax), max };
 }
 
 /** How somebody stands now, with a Hit Point maximum a spell raised counted. Every line that asks goes through here. */
@@ -199,7 +208,8 @@ export function standingView(world: WorldDb, storyId: number): StandingView[] {
     const person = world.getPerson(personId);
     if (!person) continue;
     const { standing, max } = standingIn(world, storyId, personId, events);
-    out.push({ personId, name: person.name, max, standing, words: standingWords(standing, max), own: personId === story.player_id, fate: fateOf(world, storyId, personId) });
+    const lies = wakes(world, storyId, personId, standing);
+    out.push({ personId, name: person.name, max, standing, words: lies ? "down: unconscious, and not dead" : standingWords(standing, max), own: personId === story.player_id, fate: fateOf(world, storyId, personId), ...(lies ? { wakes: true as const } : {}) });
   }
   return out;
 }
@@ -217,7 +227,7 @@ export function standingView(world: WorldDb, storyId: number): StandingView[] {
  * and your allies in the aura gain a bonus to saving throws".
  */
 export function rollDeathSave(world: WorldDb, storyId: number, person: { id: number; name: string }, /** The turn that is passing to them, when it is rolled for that: what ends with the one before is over by then. */ passing?: DiceRoll): Extract<BookEvent, { type: "death-save" }> {
-  const features = sheetOf(world, person.id).features;
+  const features = selfIn(world, storyId, person.id).features;
   let lucky = false;
   const d20 = d20For(world, storyId, person.id, []);
   const die = (): number => {
@@ -232,7 +242,7 @@ export function rollDeathSave(world: WorldDb, storyId: number, person: { id: num
   // spells/spell-descriptions/beacon-of-hope: "Advantage on Wisdom saving throws and Death Saving Throws"; and Holy
   // Aura's "Advantage on all saving throws".
   const better = [...lastingSaves(inAura(world, storyId, lastingNow(world, storyId)), person.id, undefined, "wis").better];
-  const dogged = ownPoint(classStateOf(sheetOf(world, person.id)), "dogged");
+  const dogged = ownPoint(classStateOf(selfIn(world, storyId, person.id)), "dogged");
   if (dogged) better.push(`${dogged}: Advantage.`);
   const dice = defy || better.length > 0 ? [die(), die()] : [die()];
   const high = Math.max(...dice);
@@ -314,18 +324,21 @@ function damageTo(
   storyId: number,
   person: { id: number; name: string },
   vitals: ReturnType<typeof vitalsNow>,
+  before: Standing,
   amount: number,
   kind: DamageType | "",
-  more: { why?: readonly string[]; from?: string; crit?: boolean; knockOut?: boolean; beside?: { amount: number; kind: DamageType | "" } },
-): Extract<BookEvent, { type: "damage" }> {
-  const dealt = damageAgainst(vitals, amount, kind);
+  more: { why?: readonly string[]; from?: string; crit?: boolean; knockOut?: boolean; bled?: boolean; bare?: boolean; beside?: { amount: number; kind: DamageType | "" } },
+): BookEvent {
+  // Hit Points lost to a wound are no damage: nothing of theirs resists them, and no Trait answers them (docs/rulebook.md R262).
+  if (more.bled) return { type: "damage", personId: person.id, who: person.name, amount, kind: "", taken: amount, bled: true, crit: false, knockOut: false, max: vitals.hpMax, fate: fateOf(world, storyId, person.id), because: [...(more.why ?? [])], ...(more.from ? { from: more.from } : {}), ...endureOf(world, storyId, person.id) };
+  const dealt = damageAgainst(more.bare ? { ...vitals, resist: [] } : vitals, amount, kind);
   // Resistance held on them takes 1d4 off damage of the type chosen with it (src/shared/rulebook-held.ts).
   const ease = kind ? easeNow(world, storyId, person, [{ sides: 0, kind, plus: amount, dice: [], total: amount }], dealt.taken) : null;
   // Damage of a second type in the same blow, against what they resist of that one.
   const second = more.beside && more.beside.amount > 0 ? damageAgainst(vitals, more.beside.amount, more.beside.kind) : null;
   const taken = (ease?.taken ?? dealt.taken) + (second?.taken ?? 0);
   const because = [...(more.why ?? []), ...dealt.because, ...(ease?.because ?? []), ...(second?.because ?? [])];
-  return {
+  const event: BookEvent = {
     type: "damage",
     personId: person.id,
     who: person.name,
@@ -341,6 +354,7 @@ function damageTo(
     ...(more.from ? { from: more.from } : {}),
     ...endureOf(world, storyId, person.id),
   };
+  return bodily(world, storyId, person, before, event, [{ kind, total: amount }, ...(more.beside ? [{ kind: more.beside.kind, total: more.beside.amount }] : [])]);
 }
 
 /**
@@ -354,9 +368,9 @@ export function hurtNow(world: WorldDb, storyId: number, personId: number, amoun
   const max = vitals.hpMax;
   const before = standingNow(world, storyId, person.id);
   if (before.state === "dead") return null;
-  const book = damageTo(world, storyId, person, vitals, amount, kind, more);
+  const book = damageTo(world, storyId, person, vitals, before, amount, kind, more);
   const after = applyEvent(before, book);
-  const held = holdCheck(world, storyId, person, book.taken, after);
+  const held = holdCheck(world, storyId, person, book.type === "damage" ? book.taken : 0, after);
   return { book, stood: { before, after, max }, ...(held ? { held } : {}) };
 }
 
@@ -378,6 +392,10 @@ export function changeHitPoints(
     from?: string;
     /** What a ward owed that this answers (wards.ts). */
     settled?: Settled;
+    /** For damage: Hit Points they lose to a wound, which is no damage (wound.ts). */
+    bled?: boolean;
+    /** For damage: no Resistance of theirs is any help against it. */
+    bare?: boolean;
   },
   was?: DiceRoll,
 ): DiceRoll {
@@ -423,7 +441,7 @@ export function changeHitPoints(
         if (!named) throw new UserError(`"${r.kind}" is not one of the rule book's damage types.`);
         kind = named;
       }
-      event = damageTo(world, storyId, person, vitals, amount, kind, { ...(opts.why ? { why: opts.why } : {}), ...(opts.from ? { from: opts.from } : {}), crit: r.crit === true, knockOut: r.knockOut === true });
+      event = damageTo(world, storyId, person, vitals, before, amount, kind, { ...(opts.why ? { why: opts.why } : {}), ...(opts.from ? { from: opts.from } : {}), crit: r.crit === true, knockOut: r.knockOut === true, ...(opts.bled ? { bled: true } : {}), ...(opts.bare ? { bare: true } : {}) });
       break;
     }
     case "heal":
@@ -432,6 +450,7 @@ export function changeHitPoints(
       break;
     case "temp":
       if (!(amount >= 0 && amount <= DAMAGE_HIGH)) throw new UserError(`Temporary Hit Points should be a whole number from 0 to ${DAMAGE_HIGH}.`);
+      if (amount > 0 && isSwarm(world, storyId, person.id)) throw new UserError(swarmKeeps(who), 409);
       event = { type: "temp", personId: person.id, who, amount };
       break;
     case "set":
@@ -466,7 +485,7 @@ export function changeHitPoints(
   const after = applyEvent(before, event);
   const stood = { before, after, max };
   // Hurt, down or dead while concentrating on a spell: what becomes of it, in the same line.
-  const held = holdCheck(world, storyId, person, event.type === "damage" ? event.taken : 0, after);
+  const held = holdCheck(world, storyId, person, event.type === "damage" && !event.bled ? event.taken : 0, after);
   const roll: DiceRoll = { label: "", sides: rolled > 0 ? 20 : 0, rolled, bonus: off === 0 ? 0 : -off, total: rolled - off, book: event, stood, ...(held ? { held } : {}), ...(opts.settled ? { settled: opts.settled } : {}), ...(opts.began ? { began: true as const } : {}) };
   writeRoll(world, { storyId, sceneId: scene.id, text: `${eventLine(event, stood)}${held ? ` ${heldLine(held)}` : ""}`, data: roll });
   return roll;
@@ -502,9 +521,26 @@ export function bookPartFull(world: WorldDb): string {
  */
 export function hurtLines(world: WorldDb, storyId: number): string {
   if (getSetting(world).mode !== "full") return "";
+  const walks = walkingDead(world, storyId);
   const lines = standingView(world, storyId)
     .filter((s) => s.words !== "unhurt")
-    .map((s) => `- ${s.name}: ${s.words}.`);
+    .map((s) => `- ${s.name}: ${s.words}${((as) => (as === undefined ? "" : `, and walking as ${world.getPerson(as)?.name ?? "something else"}`))(walks.get(s.personId))}.`);
+  // Whoever a curse has made into something else is the narrator's to tell of: nobody else says what they do outside a fight.
+  lines.push(...standingView(world, storyId).flatMap((s) => {
+    const was = becameOf(world, storyId, s.personId);
+    return was ? [`- ${s.name}: ${turnedNow(was)}.`] : [];
+  }));
+  // So is whoever is tied up, which nobody's fight ends (docs/rulebook.md R270).
+  const lasting = lastingNow(world, storyId);
+  for (const g of lasting) {
+    const tied = bondOn(g);
+    if (!tied || g.breaks === undefined || !sceneIds(world, storyId).includes(g.personId)) continue;
+    lines.push(`- ${world.getPerson(g.personId)?.name ?? g.who}: ${bondTold(tied, lasting.some((x) => x.what === "restrained" && x.personId === g.personId && x.source === g.source && x.by === g.by))}.`);
+  }
+  // And whoever has somebody else in their body (docs/rulebook.md R276).
+  for (const g of lasting) if (g.what === "possessed" && sceneIds(world, storyId).includes(g.personId)) lines.push(`- ${world.getPerson(g.personId)?.name ?? g.who}: ${possessedTold(g.as ?? "Something")}.`);
+  // And whoever is in another shape of theirs (docs/rulebook.md R274).
+  for (const g of lasting) if (g.what === "formed" && sceneIds(world, storyId).includes(g.personId)) lines.push(`- ${world.getPerson(g.personId)?.name ?? g.who}: ${formTold(g)}.`);
   // A familiar that was struck down is in no scene, but the scene's own list still names it: the narrator is told it is gone.
   lines.push(...vanished(world, storyId).map((v) => `- ${v.name}: ${familiarGone(v.holder)}.`));
   if (lines.length === 0) return "";

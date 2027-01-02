@@ -270,7 +270,15 @@ export interface CalledOf {
   spell: string;
 }
 
+/** Whose half somebody is: of an ooze that came apart in a fight (docs/rulebook.md R233). Or out of whose body they rose, and at whose will (`by`; R258). */
+export interface PieceOf {
+  of: number;
+  by?: number;
+}
+
 export interface Sheet {
+  /** Set on the sheet of the new half of an ooze that came apart. The rest of it is what the other half has. */
+  piece?: PieceOf;
   /** Set on the sheet of a spirit a spell called. The casting writes that sheet, and the next one writes it anew. */
   called?: CalledOf;
   /** Set on the sheet of a subclass's companion. The rest of that sheet is worked out from its holder's each time it is read. */
@@ -342,6 +350,8 @@ export interface Sheet {
    * taken as a Humanoid.
    */
   kind?: CreatureKind;
+  /** A Fiend that is a demon, as its heading in the book says: a Vrock's Stunning Screech does nothing to one. */
+  demon?: true;
   /**
    * What the sheet was made from by the rule book's steps: class, level,
    * background, species and each choice, kept so that they can go up a level
@@ -1186,7 +1196,7 @@ export interface RulebookPlay {
    * In a fight: whose turn it is, when they stand where the Hide action can be taken and are not hidden already
    * (src/shared/rulebook-hide.ts). Left out otherwise.
    */
-  hide?: { personId: number };
+  hide?: { personId: number; /** It takes only their Bonus Action: a goblin, and a Shadow out of the light. */ quick?: true };
   /**
    * In a fight: whose turn it is, when somebody against them is hidden and they could take the Search action, with whom
    * they could find (src/shared/rulebook-search.ts). Left out otherwise.

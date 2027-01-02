@@ -1,6 +1,6 @@
 // The Bonus Actions of a stat block that move somebody, or that follow a blow with another: a Blink Dog's Teleport, a
-// Bulette's Leap, a Troll's Charge, a gnoll's Rampage, an Ettercap's Reel, a Clay Golem's Hasten (docs/rulebook.md
-// R229). None asks for a saving throw, so none is among the actions of rulebook-acts.ts. They are kept on the sheet
+// Bulette's Leap, a Troll's Charge, a gnoll's Rampage, an Ettercap's Reel, a Clay Golem's Hasten, a Weretiger's Prowl
+// (docs/rulebook.md R229, R257). None asks for a saving throw, so none is among the actions of rulebook-acts.ts. They are kept on the sheet
 // beside those, by their words, and share what those have: the button, what a turn pays for it, and how often.
 
 import { limitOf, words, type ActLimit, type ActWords } from "./rulebook-actwords.ts";
@@ -8,7 +8,7 @@ import { bloodied, type BookEvent, type Stood } from "./rulebook-full.ts";
 
 export type Does =
   /** Somewhere else in a blink, no farther than this, where they can see. */
-  | { is: "teleports"; feet: number }
+  | { is: "teleports"; feet: number; /** Out of a tree they stand by and into another within so many feet of it, seen or not (docs/rulebook.md R279). */ trees?: number }
   /** A jump this far, for so many feet of their movement. */
   | { is: "leaps"; feet: number; costs: number }
   /** Straight at an enemy they can see, as far as their Speed or half of it takes them. */
@@ -18,7 +18,14 @@ export type Does =
   /** Somebody held by what another of their actions left is drawn toward them. */
   | { is: "reels"; within: number; feet: number; by: string }
   /** The Dash and the Disengage action, both at once. */
-  | { is: "hastens" };
+  | { is: "hastens" }
+  /** Their whole Speed to move with no opening for anyone, and the Hide action at the end of it. */
+  | { is: "prowls" }
+  /** Everybody they have hold of is drawn toward them: an action, and one of those a Multiattack holds (a Roper's Reel; docs/rulebook.md R273). */
+  | { is: "hauls"; feet: number };
+
+/** Whether it is an action, and no Bonus Action. */
+export const isHaul = (rush: Pick<Rush, "does">): boolean => rush.does.is === "hauls";
 
 export interface Rush {
   /** Its name, without how often it can be used. */
@@ -38,6 +45,11 @@ const READS: readonly { says: RegExp; reads: (m: RegExpExecArray) => { does: Doe
     says: new RegExp(`^The ${IT} teleports (?:itself or (a willing ${IT} within \\d+ feet of itself) )?up to (\\d+) feet to an unoccupied space (?:it|the ${IT}) can see\\.$`),
     reads: (m) => ({ does: { is: "teleports", feet: Number(m[2]) }, ...(m[1] ? { yours: `It can send ${m[1]} instead of itself.` } : {}) }),
   },
+  // monsters-a-z/dryad. Five feet to the first tree, and five from the second.
+  {
+    says: new RegExp(`^If within 5 feet of a Large or bigger tree, the ${IT} teleports to an unoccupied space within 5 feet of a second Large or bigger tree that is within (\\d+) feet of the previous tree\\.$`),
+    reads: (m) => ({ does: { is: "teleports", feet: Number(m[1]) + 10, trees: Number(m[1]) } }),
+  },
   { says: new RegExp(`^The ${IT} jumps up to (\\d+) feet by spending (\\d+) feet of movement\\.$`), reads: (m) => ({ does: { is: "leaps", feet: Number(m[1]), costs: Number(m[2]) } }) },
   // "or Burrow Speed": through the earth there is no map.
   { says: new RegExp(`^The ${IT} moves up to (half )?its Speed(?: or Burrow Speed)? straight toward an enemy it can (?:see|sense)\\.$`), reads: (m) => ({ does: { is: "charges", half: m[1] !== undefined } }) },
@@ -50,12 +62,21 @@ const READS: readonly { says: RegExp; reads: (m: RegExpExecArray) => { does: Doe
     reads: (m) => ({ does: { is: "reels", within: Number(m[1]), by: m[2]!, feet: Number(m[3]) } }),
   },
   { says: new RegExp(`^The ${IT} takes the Dash and Disengage actions\\.$`), reads: () => ({ does: { is: "hastens" } }) },
+  {
+    says: new RegExp(`^The ${IT} moves up to its Speed without provoking Opportunity Attacks\\. At the end of this movement, the ${IT} can take the Hide action\\.$`),
+    reads: () => ({ does: { is: "prowls" } }),
+  },
 ];
+
+const HAULS = new RegExp(`^The ${IT} pulls each creature Grappled by it up to (\\d+) feet straight toward it\\.$`);
 
 /** Reads one of them, or nothing when the app does not play it. */
 export function readRush(act: ActWords): Rush | undefined {
-  if (!act.bonus) return undefined;
   const text = words(act.text);
+  if (!act.bonus) {
+    const m = act.trait || act.legend || act.reaction ? null : HAULS.exec(text);
+    return m ? { ...limitOf(act.name), does: { is: "hauls", feet: Number(m[1]) }, yours: "", text } : undefined;
+  }
   for (const { says, reads } of READS) {
     const m = says.exec(text);
     if (!m) continue;

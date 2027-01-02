@@ -15,7 +15,7 @@
 
 import { groundStrikes } from "./rulebook-subpath.ts";
 import { readMultiattack } from "./rulebook-multiattack.ts";
-import { actsFromStatBlock, actsOf, type ActWords } from "./rulebook-acts.ts";
+import { actsFromStatBlock, usesOf, type ActWords } from "./rulebook-acts.ts";
 import { martialArtsEnded } from "./rulebook-armor.ts";
 import type { MasteryDone } from "./rulebook-mastery.ts";
 import { imageSays, type ImageHit } from "./rulebook-image.ts";
@@ -250,7 +250,7 @@ export function attacksFromStatBlock(block: Pick<RuleStatBlock, "name" | "sectio
   }
   const kept = attacks.slice(0, ATTACKS_MOST);
   // A Multiattack that names none of those (it "uses" other things) stays a note.
-  if (multiattack && readMultiattack(multiattack, kept, actsOf({ acts })).length === 0) {
+  if (multiattack && readMultiattack(multiattack, kept, usesOf({ acts })).length === 0) {
     notes.push(`Multiattack: ${multiattack}`);
     multiattack = "";
   }

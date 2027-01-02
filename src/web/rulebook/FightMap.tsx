@@ -11,11 +11,12 @@
 // still move the map.
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
-import type { MapView, Way } from "../../shared/rulebook-board.ts";
+import { standOf, type MapView, type Way } from "../../shared/rulebook-board.ts";
 import type { Side } from "../../shared/rulebook-fight.ts";
 import { STORY_GROUND } from "../../shared/rulebook-ground-make.ts";
 import { GROUNDS, groundOf } from "../../shared/rulebook-grounds.ts";
-import { heightOf, sameSquare, squaresOf, terrainAt, widthOf, wideOf, type Ground, type Square, type Stand } from "../../shared/rulebook-map.ts";
+import { LIGHTS, LIGHT_NAME, LIGHT_SAYS, lightHere, lightLine, type LightPick, type LightView } from "../../shared/rulebook-lit.ts";
+import { heightOf, overlap, sameSquare, squaresOf, terrainAt, widthOf, wideOf, type Ground, type Square, type Stand } from "../../shared/rulebook-map.ts";
 import type { AreaView } from "../../shared/rulebook-zone.ts";
 import { asReady, type OwnGround } from "../../shared/rulebook-own-ground.ts";
 import { isDungeonGround, type DungeonView } from "../../shared/dungeon.ts";
@@ -82,6 +83,7 @@ export const Drawn = memo(function Drawn({ ground }: { ground: Ground }) {
     <g>
       <path className="map-grid" d={[...Array.from({ length: widthOf(ground) + 1 }, (_, x) => `M${x} 0V${heightOf(ground)}`), ...Array.from({ length: heightOf(ground) + 1 }, (_, y) => `M0 ${y}H${widthOf(ground)}`)].join("")} />
       <path className="map-rough" d={of("~").flatMap((s) => dots.map(([x, y]) => `M${s.x + x} ${s.y + y}h0`)).join("")} />
+      <path className="map-water" d={of("w").flatMap((s) => [0.28, 0.72].map((y) => `M${s.x + 0.1} ${s.y + y}q.2 -.16 .4 0t.4 0`)).join("")} data-map-water={of("w").length || undefined} />
       <path className="map-wall" d={of("#").map((s) => `M${s.x} ${s.y}h1v1h-1z`).join("")} />
       {of("T").map((s) => (
         <circle key={`${s.x},${s.y}`} className="map-tree" cx={s.x + 0.5} cy={s.y + 0.5} r={0.46} />
@@ -105,6 +107,10 @@ function edgeOf(squares: ReadonlySet<string>): string {
 }
 const fillOf = (squares: Iterable<string>): string => [...squares].map((key) => key.split(",")).map(([x, y]) => `M${x} ${y}h1v1h-1z`).join("");
 
+/** A flame, for a light that lies there and a sphere of fire. */
+const BLADE = "M7 -9L8 -5L-1 4L1 6L-1 8L-4 5L-7 8L-9 6L-6 3L-9 0L-7 -2L-5 0L4 -9Z";
+const FLAME = "M0 -9C5 -3 6 0 6 3A6 6 0 0 1 -6 3C-6 0 -4 -1 -3 -4C-1 -3 0 -5 0 -9Z";
+
 /** The areas of spells that stay on the ground: hatched where they are Difficult Terrain. */
 const Zones = memo(function Zones({ zones }: { zones: readonly AreaView[] }) {
   return (
@@ -121,6 +127,27 @@ const Zones = memo(function Zones({ zones }: { zones: readonly AreaView[] }) {
           <path className="map-zone-edge" d={edgeOf(new Set(z.squares))} />
         </g>
       ))}
+    </g>
+  );
+});
+
+/** How light it is: ruled lines over the squares that are dim, and closer ones over those that are dark. Where it is bright there are none. */
+const Shade = memo(function Shade({ ground, light }: { ground: Ground; light: LightView }) {
+  if (light.pick === "sun" || light.pick === "bright") return null;
+  const lit = new Set([...light.bright, ...(light.pick === "dark" ? light.dim : [])]);
+  const rest = Array.from({ length: widthOf(ground) * heightOf(ground) }, (_, i) => `${i % widthOf(ground)},${Math.floor(i / widthOf(ground))}`).filter((key) => !lit.has(key));
+  return (
+    <g data-map-shade={light.pick}>
+      <defs>
+        <pattern id="map-dusk" width="0.5" height="0.5" patternUnits="userSpaceOnUse">
+          <path className="map-rule" d="M0 0.25H0.5" />
+        </pattern>
+        <pattern id="map-night" width="0.2" height="0.2" patternUnits="userSpaceOnUse">
+          <path className="map-rule" d="M0 0.1H0.2" />
+        </pattern>
+      </defs>
+      <path className="map-dusk" fill="url(#map-dusk)" d={fillOf(light.pick === "dim" ? rest : light.dim)} />
+      {light.pick === "dark" && <path className="map-night" fill="url(#map-night)" d={fillOf(rest)} />}
     </g>
   );
 });
@@ -145,6 +172,12 @@ interface View {
   x: number;
   y: number;
 }
+
+/** Where on the one that swallowed them each of them is drawn, in halves of it. */
+const CORNERS = [[0.6, 0.6], [-0.6, 0.6], [0.6, -0.6], [-0.6, -0.6], [0, 0.8], [0, -0.8]] as const;
+
+/** Two of a size on the same squares, a swarm and whoever it is on: each is drawn smaller, to one side and the other. */
+const SHARED = [[-0.42, -0.36], [0.42, 0.36], [0.42, -0.36], [-0.42, 0.36]] as const;
 
 const clamp = (n: number, low: number, high: number): number => Math.max(low, Math.min(high, n));
 
@@ -198,7 +231,7 @@ export function FightMap({
   /** True while a finger is, or may be, bringing in the panel beside the map: the map stays where it is. */
   leave?: RefObject<boolean>;
 }) {
-  const { ground, stands } = map;
+  const { ground, stands, inside: swallowed } = map;
   const [wide, high] = [widthOf(ground), heightOf(ground)];
   const box = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
@@ -210,10 +243,25 @@ export function FightMap({
   const inside = pictured ? dungeon : null;
   const looks = inside ? looksIn(inside) : null;
 
+  const lying = tokens.flatMap((t) => (t.down ? [t.personId] : [])).join(",");
   const placeOf = useCallback((id: number): { x: number; y: number; r: number } | null => {
+    const mid = (s: Stand) => ({ x: s.x + wideOf(s.size) / 2, y: s.y + wideOf(s.size) / 2, r: wideOf(s.size) / 2 });
     const s = stands.find((x) => x.personId === id);
-    return s ? { x: s.x + wideOf(s.size) / 2, y: s.y + wideOf(s.size) / 2, r: wideOf(s.size) / 2 } : null;
-  }, [stands]);
+    if (s) {
+      const both = stands.filter((x) => sameSquare(x, s) && wideOf(x.size) === wideOf(s.size) && !lying.split(",").includes(String(x.personId)));
+      const n = both.length > 1 ? both.indexOf(s) : -1;
+      if (n < 0) return mid(s);
+      const [c, [dx, dy]] = [mid(s), SHARED[n % SHARED.length]!];
+      return { x: c.x + dx * c.r, y: c.y + dy * c.r, r: c.r * 0.62 };
+    }
+    // Whoever has been swallowed is drawn small, on the one that did it, in a corner of their own.
+    const into = swallowed?.find((x) => x.personId === id);
+    const by = into && stands.find((x) => x.personId === into.by);
+    if (!into || !by) return null;
+    const [c, n] = [mid(by), swallowed!.filter((x) => x.by === into.by).indexOf(into)];
+    const [dx, dy] = CORNERS[n % CORNERS.length]!;
+    return { x: c.x + dx * c.r, y: c.y + dy * c.r, r: Math.max(0.34, c.r * 0.42) };
+  }, [stands, swallowed, lying]);
   /** A view with the edge of the ground no farther in than the middle of the window. */
   const kept = useCallback((v: View): View => {
     const [w, h] = [size.w / v.cell, size.h / v.cell];
@@ -338,8 +386,15 @@ export function FightMap({
     const tall = looks !== null && !lit.has(`${pressed.x},${pressed.y}`) && !stands.some((s) => sameSquare(s, pressed)) && tokens.some((t) => !t.down && looks.has(t.personId) && stands.some((s) => s.personId === t.personId && sameSquare(s, below))) && y - pressed.y > 0.4;
     const square = tall ? below : pressed;
     const on = stands.filter((s) => tokens.some((t) => t.personId === s.personId) && squaresOf(s, s.size).some((q) => sameSquare(q, square)));
-    // Whoever still stands comes before whoever lies on the same square.
-    const who = on.find((s) => !tokens.find((t) => t.personId === s.personId)!.down) ?? on[0];
+    // Whoever is drawn on another, inside them, comes first, and whoever still stands before whoever lies on the same square.
+    const within = swallowed?.find((s) => {
+      const c = tokens.some((t) => t.personId === s.personId) ? placeOf(s.personId) : null;
+      return c && Math.hypot(c.x - x, c.y - y) <= c.r * 0.9;
+    });
+    // Of two in the same space it is the smaller one, and of two as large as each other whoever is drawn nearer.
+    const offTo = (s: Stand): number => ((c) => (c ? Math.hypot(c.x - x, c.y - y) : 0))(placeOf(s.personId));
+    const up = on.filter((s) => !tokens.find((t) => t.personId === s.personId)!.down).sort((a, b) => wideOf(a.size) - wideOf(b.size) || offTo(a) - offTo(b));
+    const who = within ?? up[0] ?? on[0];
     if (aiming && !(who && aiming.people)) return aiming.onPoint?.({ x: clamp(x, 0, wide), y: clamp(y, 0, high) });
     if (who) return onPerson(who.personId);
     if (lit.has(`${square.x},${square.y}`)) return onSquare(square);
@@ -372,7 +427,7 @@ export function FightMap({
       aiming.onPoint?.({ x: clamp(aiming.point.x + by[0], 0, wide), y: clamp(aiming.point.y + by[1], 0, high) });
       return;
     }
-    const start = spot ?? stands.find((s) => s.personId === (aim?.to ?? focus)) ?? { x: 0, y: 0 };
+    const start = spot ?? standOf(map, aim?.to ?? focus) ?? { x: 0, y: 0 };
     const to = { x: clamp(start.x + by[0], 0, wide - 1), y: clamp(start.y + by[1], 0, high - 1) };
     const on = stands.find((s) => tokens.some((t) => t.personId === s.personId && !t.down) && squaresOf(s, s.size).some((q) => sameSquare(q, to)));
     if (on && on.personId !== focus) onPerson(on.personId);
@@ -380,9 +435,11 @@ export function FightMap({
   };
 
   // ---- the drawing -----------------------------------------------------------------------
+  const wide1 = (t: Token): number => ((s) => (s ? wideOf(s.size) : 0))(stands.find((s) => s.personId === t.personId));
+  const isInside = (t: Token): boolean => swallowed?.some((s) => s.personId === t.personId) === true;
   const { cell } = at;
   const px = (x: number): number => x * cell;
-  const me = stands.find((s) => s.personId === focus);
+  const me = standOf(map, focus);
   const lineOf = (from: readonly Square[], half: number): string => from.map((s) => `${s.x + 0.5 + half},${s.y + 0.5 + half}`).join(" ");
   const target = aim && placeOf(aim.to);
   const lits = useMemo(() => {
@@ -435,6 +492,7 @@ export function FightMap({
           <path className="map-far" d={lits.dash} />
           {!inside && <Drawn ground={ground} />}
           <Zones zones={map.zones} />
+          {map.light && <Shade ground={ground} light={map.light} />}
           <path className="map-dim" d={dimmed} />
           {!aiming && struck && <path className="map-struck" d={edgeOf(struck)} data-map-struck />}
           {aiming && (
@@ -461,11 +519,34 @@ export function FightMap({
             );
           })}
           {[...tokens]
-            .sort((a, b) => Number(b.down) - Number(a.down))
+            .sort((a, b) => Number(b.down) - Number(a.down) || Number(isInside(a)) - Number(isInside(b)) || wide1(b) - wide1(a))
             .map((t) => {
               const p = placeOf(t.personId);
-              return p && <Piece key={t.personId} t={t} x={px(p.x)} y={px(p.y)} r={px(p.r) * 0.78} square={stands.find((s) => s.personId === t.personId)!} foot={looks?.has(t.personId) === true} />;
+              return p && <Piece key={t.personId} t={t} x={px(p.x)} y={px(p.y)} r={px(p.r) * 0.78} square={standOf(map, t.personId)!} foot={looks?.has(t.personId) === true && !isInside(t)} />;
             })}
+          {map.zones.map((z) => {
+            const at = z.sits;
+            if (!at) return null;
+            const shared = map.stands.some((s) => overlap({ ...at, size: "medium" }, s));
+            return (
+              <g key={`sits/${z.by}/${z.source}`} className="map-lamp" transform={`translate(${px(at.x + (shared ? 0.84 : 0.5))} ${px(at.y + (shared ? 0.8 : 0.56))}) scale(${clamp(cell / 36, 0.7, 1.4) * (shared ? 1 : 1.5)})`} data-map-sits={z.source} data-at={`${at.x},${at.y}`}>
+                <title>{z.source}</title>
+                <path d={FLAME} />
+              </g>
+            );
+          })}
+          {map.fallen?.map((l) => (
+            <g key={`fell/${l.who}/${l.name}`} className="map-fell" transform={`translate(${px(l.x + 0.2)} ${px(l.y + 0.8)}) scale(${clamp(cell / 36, 0.7, 1.4)})`} data-map-fell={l.name} data-at={`${l.x},${l.y}`}>
+              <title>{`${l.who}'s ${l.name}, on the ground`}</title>
+              <path d={BLADE} />
+            </g>
+          ))}
+          {map.light?.lies?.map((l, i) => (
+            <g key={i} className="map-lamp" transform={`translate(${px(l.x + 0.84)} ${px(l.y + 0.8)}) scale(${clamp(cell / 36, 0.7, 1.4)})`} data-map-lamp={l.name} data-at={`${l.x},${l.y}`}>
+              <title>{`${l.name}, lit and lying there`}</title>
+              <path d={FLAME} />
+            </g>
+          ))}
         </g>
       </svg>
       {away.map(({ t, x, y, turn }) => (
@@ -484,7 +565,10 @@ export function FightMap({
           </svg>
         </button>
       )}
-      <p className="map-scale">1 square is 5 feet</p>
+      <p className="map-scale">
+        {map.light && <span data-map-light={map.light.pick}>{lightHere(map.light, tokens.find((t) => t.personId === focus)?.short === "You" ? "you" : (tokens.find((t) => t.personId === focus)?.name ?? "they"), tokens.find((t) => t.personId === focus)?.name ?? "", standOf(map, focus))}</span>}
+        1 square is 5 feet
+      </p>
       <div className="map-look" role="group" aria-label="The view of the map">
         <button type="button" aria-label="Closer" onClick={() => zoom(1.3)}>
           +
@@ -542,7 +626,7 @@ function Piece({ t, x, y, r, square, foot = false }: { t: Token; x: number; y: n
   );
 }
 
-const NO_MAP = "none";
+export const NO_MAP = "none";
 
 /** What a ground is called where one is picked. */
 export const groundName = (id: string, own: readonly OwnGround[]): string => (id === STORY_GROUND ? "as the story tells it" : (groundOf(id) ?? own.find((g) => g.id === id))?.name ?? "no map");
@@ -563,6 +647,54 @@ export function GroundPick({ value, own, onPick, disabled }: { value: string; ow
       disabled={disabled ?? false}
       data-ground-pick=""
     />
+  );
+}
+
+/** How light it is where a fight is: each with what it does, to read before one is picked. `story`: it can be left to the story, which is null. */
+export function LightPicks({ value, onPick, story = false, disabled }: { value: LightPick | null; onPick: (light: LightPick | null) => void; story?: boolean; disabled?: boolean }) {
+  return (
+    <ToldPick
+      label="How light it is"
+      options={[
+        ...(story ? [{ id: "story" as const, name: "As the story has it", about: "By the hour, the weather and the kind of place. A cave is dark, and so is the open at night." }] : []),
+        ...LIGHTS.map((l) => ({ id: l, name: LIGHT_NAME[l], about: LIGHT_SAYS[l] })),
+      ]}
+      value={value ?? (story ? ("story" as const) : null)}
+      onPick={(id) => onPick(id === "story" ? null : id)}
+      disabled={disabled ?? false}
+      data-light-pick=""
+    />
+  );
+}
+
+/** While a fight is on: somebody lit the lamps, or the sun went down. */
+export function LightForm({ now, seers, onDo, onClose }: { now: LightPick | undefined; seers: readonly string[]; onDo: (light: LightPick) => Promise<boolean>; onClose: () => void }) {
+  const [picked, setPicked] = useState<LightPick | null>(now ?? null);
+  const [working, setWorking] = useState(false);
+  const same = picked === null || picked === now;
+  return (
+    <form
+      className="form popover"
+      aria-label="The light"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (same) return;
+        setWorking(true);
+        void onDo(picked).then((ok) => {
+          setWorking(false);
+          if (ok) onClose();
+        });
+      }}
+    >
+      <p className="muted">{now ? lightLine(now, seers) : "This fight began before the app asked how light it is, so everybody sees everywhere."}</p>
+      <LightPicks value={picked} onPick={setPicked} disabled={working} />
+      <div className="row">
+        <Button look="primary" type="submit" disabled={working || same}>
+          {same ? "It is like this now" : "Make it so"}
+        </Button>
+        <Button onClick={onClose}>Close</Button>
+      </div>
+    </form>
   );
 }
 

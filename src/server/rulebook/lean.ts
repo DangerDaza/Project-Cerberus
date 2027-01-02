@@ -20,6 +20,7 @@ import { usesNow } from "./used.ts";
 import { auraPlus } from "../../shared/rulebook-aura.ts";
 import { aurasNow } from "./aura.ts";
 import { dodgesNow } from "./dodge.ts";
+import { traitRolls } from "./tilts.ts";
 
 export function rollLean(world: WorldDb, storyId: number, personId: number, at: LeanAt): RollLean {
   const uses = usesNow(world, storyId, personId);
@@ -64,5 +65,7 @@ export function rollLean(world: WorldDb, storyId: number, personId: number, at: 
   // next turn begins and not while they are Incapacitated or their Speed is 0 (dodge.ts).
   const name = at.kind === "save" && at.ability === "dex" ? world.getPerson(personId)?.name : undefined;
   const dodging = name !== undefined && dodgesNow(world, storyId, { id: personId, name }) ? [DODGE_WORDS.save(name)] : [];
-  return { ...own, better: [...own.better, ...given.better, ...braced, ...guarded, ...dodging, ...enhanced, ...sized.better], worse: [...given.worse, ...burdens, ...hexed, ...heightened, ...weak, ...scorched, ...sized.worse, ...dulled], extra: [...own.extra, ...(aura ? [{ amount: aura.amount, why: aura.why }] : []), ...(slowed ? [slowed] : []), ...(bond ? [{ amount: BOND_PLUS, why: "Warding Bond: +1 on the saving throw." }] : [])] };
+  // And what the Traits of a stat block say of it (tilts.ts; docs/rulebook.md R240).
+  const tilts = traitRolls(world, storyId, personId, at.kind, at.skill);
+  return { ...own, better: [...own.better, ...tilts.better, ...given.better, ...braced, ...guarded, ...dodging, ...enhanced, ...sized.better], worse: [...given.worse, ...tilts.worse, ...burdens, ...hexed, ...heightened, ...weak, ...scorched, ...sized.worse, ...dulled], extra: [...own.extra, ...(aura ? [{ amount: aura.amount, why: aura.why }] : []), ...(slowed ? [slowed] : []), ...(bond ? [{ amount: BOND_PLUS, why: "Warding Bond: +1 on the saving throw." }] : [])] };
 }

@@ -7,10 +7,12 @@
 // the one before it (`settleReady`). Only whoever comes into reach is met on their way: on a map at the very square
 // (board.ts), and off one before the blow they walk up for (attack.ts).
 
+import { reachFeet } from "../../shared/rulebook-area.ts";
 import { ATTACK_EFFECTS, attacksOf, howOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { areaFeet, aimAt, castWhy, standOf, type Board } from "../../shared/rulebook-board.ts";
 import { canAct } from "../../shared/rulebook-full.ts";
 import { handsWhy } from "../../shared/rulebook-grapple.ts";
+import { fellFor } from "../../shared/rulebook-drops.ts";
 import { heldRule, isMark } from "../../shared/rulebook-held.ts";
 import type { Square, Stand } from "../../shared/rulebook-map.ts";
 import { letsPass } from "../../shared/rulebook-mind.ts";
@@ -23,7 +25,7 @@ import { spellArea } from "../../shared/rulebook-zone.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
-import { gapOf } from "../../shared/rulebook-aloft.ts";
+import { gapOf, heightOf } from "../../shared/rulebook-aloft.ts";
 import { attackWith } from "./attack.ts";
 import { boardNow } from "./board.ts";
 import { castSpell, castingView, reachFor } from "./cast.ts";
@@ -43,7 +45,7 @@ const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger
 export const readiedNow = (world: WorldDb, storyId: number): Map<number, Readied> => readiedOf(linesNow(world, storyId));
 
 /** Whether somebody is on their feet and nothing keeps them from acting. */
-function able(world: WorldDb, storyId: number, personId: number): boolean {
+export function able(world: WorldDb, storyId: number, personId: number): boolean {
   return canAct(standingNow(world, storyId, personId)) && !countedConditions(world, storyId, personId).some((c) => ATTACK_EFFECTS[bookCondition(c.name)?.key ?? ""]?.noAction);
 }
 
@@ -77,7 +79,7 @@ export function readyView(world: WorldDb, storyId: number, personId: number, cas
   const sheet = sheetIn(world, storyId, personId);
   const on = lastingNow(world, storyId);
   const ways = (a: Attack): ("melee" | "ranged")[] => (a.reach === "either" ? ["melee", "ranged"] : [howOf(a, "melee")]);
-  const attacks = attacksOf(sheet).flatMap((a) => (wieldable(world, person, sheet, a) ? ways(a).flatMap((how) => (handsWhy(sheet, on, personId, a, how) ? [] : [{ name: a.name, how }])) : []));
+  const attacks = attacksOf(sheet).flatMap((a) => (wieldable(world, person, sheet, a) && !fellFor(on, personId, a) ? ways(a).flatMap((how) => (handsWhy(sheet, on, personId, a, how) ? [] : [{ name: a.name, how }])) : []));
   const view = castings.find((c) => c.personId === personId);
   const state = castingNow(world, storyId, personId);
   const spells =
@@ -222,18 +224,9 @@ export function metComing(world: WorldDb, storyId: number, by: { id: number; nam
 export function metOn(world: WorldDb, storyId: number, board: Board, by: { id: number; name: string }, path: readonly Square[]): { step: number; ready: Readied }[] {
   const start = standOf(board, by.id);
   if (!start) return [];
-  const gap = (id: number): number => gapOf(lastingNow(world, storyId), id, by.id);
   return waiting(world, storyId, by.id, ["near"]).flatMap((ready) => {
-    const from = standOf(board, ready.personId);
-    const w = ready.with;
-    const sheet = sheetIn(world, storyId, ready.personId);
-    const attack = w.kind === "attack" ? attacksOf(sheet).find((a) => a.name === w.name) : undefined;
-    const entry = w.kind === "spell" ? spellNamed(w.name) : undefined;
-    if (!from || !(attack || entry)) return [];
-    const reached = (to: Stand): boolean =>
-      attack
-        ? aimAt(board.ground, from, to, attack, w.kind === "attack" ? w.how : "melee", board.stands, { target: by.name }, gap(ready.personId)).problem === ""
-        : castWhy(board.ground, from, to, reachFor(sheet, entry!), 0, by.name, gap(ready.personId)) === "";
+    const reached = reachOn(world, storyId, board, ready, by, gapOf(lastingNow(world, storyId), ready.personId, by.id));
+    if (!reached) return [];
     let was = reached(start);
     for (const [i, square] of path.entries()) {
       const is = reached({ ...start, ...square });
@@ -242,6 +235,44 @@ export function metOn(world: WorldDb, storyId: number, board: Board, by: { id: n
     }
     return [];
   });
+}
+
+/** On a map: whether what somebody has ready gets at another from where they are, so many feet higher or lower. Undefined when it is nothing of theirs any more. */
+function reachOn(world: WorldDb, storyId: number, board: Board, ready: Readied, by: { id: number; name: string }, gap: number): ((to: Stand) => boolean) | undefined {
+  const from = standOf(board, ready.personId);
+  const w = ready.with;
+  const sheet = sheetIn(world, storyId, ready.personId);
+  const attack = w.kind === "attack" ? attacksOf(sheet).find((a) => a.name === w.name) : undefined;
+  const entry = w.kind === "spell" ? spellNamed(w.name) : undefined;
+  if (!from || !(attack || entry)) return undefined;
+  return (to) =>
+    attack
+      ? aimAt(board.ground, from, to, attack, w.kind === "attack" ? w.how : "melee", board.stands, { target: by.name }, gap).problem === ""
+      : castWhy(board.ground, from, to, reachFor(sheet, entry!), 0, by.name, gap) === "";
+}
+
+/**
+ * Somebody who flies has come down, or gone up, and is where they were but for that (height.ts; docs/rulebook.md R236):
+ * whoever waited for them to move has seen it, and whoever waited for them to come within reach strikes if they did.
+ * `was`: how high they were before. With no map, somebody by hand gets at whoever is beside them, no higher than they reach.
+ */
+export function metHigher(world: WorldDb, storyId: number, by: { id: number; name: string }, was: number): void {
+  for (const r of waiting(world, storyId, by.id, ["near", "moves"])) {
+    if (r.on === "near") {
+      const on = lastingNow(world, storyId);
+      const board = boardNow(world, storyId);
+      const at = board && standOf(board, by.id);
+      const own = heightOf(on, r.personId);
+      const gets = (high: number): boolean => {
+        const gap = Math.abs(high - own);
+        if (board && at) return reachOn(world, storyId, board, r, by, gap)?.(at) === true;
+        const attack = r.with.kind === "attack" && r.with.how === "melee" ? attacksOf(sheetIn(world, storyId, r.personId)).find((a) => a.name === r.with.name) : undefined;
+        return !attack || (stanceNow(world, storyId).near.get(r.personId)?.has(by.id) === true && gap <= reachFeet(attack.span));
+      };
+      if (!gets(heightOf(on, by.id)) || gets(was)) continue;
+    }
+    fire(world, storyId, r, by, r.on);
+  }
 }
 
 /** Somebody on their way comes within reach of whoever waited for it. True when they can go no farther. */

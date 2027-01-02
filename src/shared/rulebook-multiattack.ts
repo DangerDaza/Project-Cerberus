@@ -53,11 +53,12 @@ export function readMultiattack(says: string | undefined, attacks: readonly Pick
     .map((way): Combination => {
       const slots: string[][] = [];
       // monsters/hydra: "The hydra has five heads".
-      const heads = /as many (.+?) attacks? as it has heads/i.exec(way);
-      const many = heads ? [["", "five", heads[1]!]] : [...way.matchAll(/\b(one|two|three|four|five|six) (.*?)\battacks?\b(, using ([^.]+?) in any combination)?/gi)].map((m) => ["", m[1]!, m[4] ?? m[2]!]);
+      // How many it has by now stands behind it on the sheet a story plays by (rulebook-heads.ts).
+      const heads = /as many (.+?) attacks? as it has heads(?: \((\d+)\))?/i.exec(way);
+      const many = heads ? [["", heads[2] ?? "five", heads[1]!]] : [...way.matchAll(/\b(one|two|three|four|five|six) (.*?)\battacks?\b(, using ([^.]+?) in any combination)?/gi)].map((m) => ["", m[1]!, m[4] ?? m[2]!]);
       for (const [, count, piece] of many) {
         const names = named(piece!, attacks);
-        if (names.length > 0) for (let i = 0; i < NUMBERS[count!.toLowerCase()]!; i++) slots.push(names);
+        if (names.length > 0) for (let i = 0; i < (NUMBERS[count!.toLowerCase()] ?? Number(count)); i++) slots.push(names);
       }
       // "The chuul makes two Pincer attacks and uses Paralyzing Tentacles."
       for (const m of way.matchAll(/\b(?:uses|can use) (.+?)( twice)?(?=,? and makes |\.|$)/gi)) {

@@ -8,6 +8,7 @@
 // in the scene that is on, with no rest since, died within the last minute.
 
 import { applyEvent, freshStanding, type BookEvent } from "./rulebook-full.ts";
+import { noBody, type Gone } from "./rulebook-remains.ts";
 import { applyFight, type FightEvent, type FightState } from "./rulebook-fight.ts";
 
 export const REVIVIFY = "Revivify";
@@ -19,7 +20,7 @@ export const ROUNDS_A_MINUTE = 10;
 
 /** What the Cast form says the app does with it, before it is cast. */
 export const REVIVE_KEEPS =
-  "The app brings whoever it is cast on back to life with 1 Hit Point. It is for somebody who died within the last minute: in this scene, with no rest since, and in a fight no more than ten rounds ago. The diamond it uses up is not counted: take it off their gear yourself.";
+  "The app brings whoever it is cast on back to life with 1 Hit Point. It is for somebody who died within the last minute: in this scene, with no rest since, and in a fight no more than ten rounds ago. It uses up a diamond worth 300 GP, which the app takes from what its caster carries, once their belongings are written down.";
 
 /** A dice line of the story as far as this reads it, in the order the story holds them. */
 export interface DeathLine {
@@ -36,6 +37,8 @@ export interface DeathAge {
   scene: boolean;
   /** A rest has been taken since. */
   rested: boolean;
+  /** Nothing is left of the body (rulebook-remains.ts). */
+  gone?: Gone;
   /** Rounds of a fight that have gone by since: the times the turn they died on has come round again. 0 outside a fight. */
   rounds: number;
 }
@@ -103,11 +106,11 @@ export function deathAge(lines: readonly (DeathLine | "scene")[], personId: numb
       const was = standing.state;
       standing = applyEvent(standing, e);
       if (standing.state !== "dead") age = null;
-      else if (was !== "dead") age = { scene: false, rested: false, rounds: 0, before: 0, on: fight?.turn ?? null, came: 0, last: fight?.round ?? 0 };
+      else if (was !== "dead") age = { scene: false, rested: false, ...(e.type === "damage" && e.gone ? { gone: e.gone } : {}), rounds: 0, before: 0, on: fight?.turn ?? null, came: 0, last: fight?.round ?? 0 };
     }
     if (l.rest && age) age = { ...age, rested: true };
   }
-  return age ? { scene: age.scene, rested: age.rested, rounds: roundsOf(age) } : null;
+  return age ? { scene: age.scene, rested: age.rested, ...(age.gone ? { gone: age.gone } : {}), rounds: roundsOf(age) } : null;
 }
 
 const FOR = "Revivify is for a creature that has died within the last minute";
@@ -115,6 +118,7 @@ const FOR = "Revivify is for a creature that has died within the last minute";
 /** Why Revivify is not cast at somebody, or nothing when they died within the last minute. `age` is null for whoever is not dead. */
 export function reviveWhy(who: string, age: DeathAge | null): string {
   if (!age) return `${who} is not dead, and ${FOR}.`;
+  if (age.gone) return `${noBody(who)} ${REVIVIFY} is for a creature you touch.`;
   if (age.scene) return `${who} died before this scene began, and ${FOR}.`;
   if (age.rested) return `${who} died before the rest, and ${FOR}.`;
   if (age.rounds >= ROUNDS_A_MINUTE) return `${who} died ${age.rounds} rounds ago, and ${FOR}: ten rounds.`;

@@ -381,7 +381,7 @@ describe("in a story", () => {
     expect(fightNow(t.world, storyId)!.turn).toBe(sam());
     const raged = use(storyId, sam(), "rage");
     expect(lastLine(storyId).text).toBe("Class feature. Sam Calloway enters a Rage, and their fear is gone.");
-    expect(raged.lifts).toEqual([{ personId: sam(), what: "frightened" }]);
+    expect(raged.lifts).toContainEqual({ personId: sam(), what: "frightened" });
     expect(all(storyId, sam())).toEqual([]);
   });
 
@@ -404,7 +404,7 @@ describe("in a story", () => {
     next(storyId);
     const fear = cast(storyId, sarah(), "Fear", [sam(), walter()]);
     expect(fear.cast!.own).toContain("Sam Calloway cannot be Frightened while their Aura of Protection is up: Aura of Courage.");
-    expect(fear.gives!.map((g) => g.who)).toEqual(["Walter Brask"]);
+    expect([...new Set(fear.gives!.map((g) => g.who))]).toEqual(["Walter Brask"]);
     expect(all(storyId, sam())).toEqual([]);
   });
 
@@ -478,7 +478,7 @@ describe("in a story", () => {
 
   it("frees a Monk from a spell that holds them by a charm: what rides on the charm goes with it", async () => {
     expect(ridersOf("Hypnotic Pattern", "charmed")).toEqual(["incapacitated", "speed"]);
-    expect(ridersOf("Fear", "frightened")).toEqual([]);
+    expect(ridersOf("Fear", "frightened")).toEqual(["panicked"]);
     // Being kept from acting does not stop what takes no action.
     expect(usableStill(SELF_RESTORATION)).toBe(true);
     expect(usableStill("rage")).toBe(false);

@@ -9,22 +9,23 @@ import type { Given, Lift } from "../../shared/rulebook-lasting.ts";
 import { mustReach } from "./wards.ts";
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
 import { standOf } from "../../shared/rulebook-board.ts";
-import { SUGGESTS, COMPULSION, EYE_FEET, EYEBITE, cowedWhy, driveSays, driveWord, muddle, muddleSays, orderSays, ruleOrder, shakeSays, sleepOf } from "../../shared/rulebook-mind.ts";
+import { SUGGESTS, COMPULSION, EYE_FEET, EYEBITE, cowedWhy, driveSays, driveWord, hidSays, muddle, muddleSays, orderSays, ruleOrder, shakeSays, sleepOf } from "../../shared/rulebook-mind.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
+import { balksSays, followsSays, isSung, luredBy, withstood } from "../../shared/rulebook-song.ts";
 import { tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { mapAim } from "./attack.ts";
 import { boardNow } from "./board.ts";
-import { follow } from "./command.ts";
+import { follow, perilsTo } from "./command.ts";
 import { apart, beginRoll, dieOf, writeRoll } from "./dice.ts";
 import { fightNow } from "./fight.ts";
 import { requireFull, rollCheckNow, sceneIds, standingIn } from "./full.ts";
 import { countedConditions } from "./light.ts";
 import { unseenNow } from "./sight.ts";
 import { charge, lastingNow, linesNow, pay, turnLeftNow } from "./stance.ts";
-import { feetApart } from "../../shared/rulebook-map.ts";
+import { coverOf, feetApart } from "../../shared/rulebook-map.ts";
 import { letsGo } from "./wounds.ts";
 
 const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
@@ -38,25 +39,30 @@ function tells(world: WorldDb, storyId: number, says: string, more: Pick<DiceRol
   world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: tellLine(tell), data: { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, tell, began: true, ...more } satisfies DiceRoll });
 }
 
-/** One saving throw of `tries`: what it was for stays with what was asked, so it is made again as what it was (`mindAgain`). */
-function tryNow(world: WorldDb, storyId: number, g: Given, opts: { writing: boolean }): DiceRoll {
+/**
+ * One saving throw of `tries`: what it was for stays with what was asked, so it is made again as what it was
+ * (`mindAgain`). `edge`: no damage brought it, but what lies on the way a song leads them.
+ */
+function tryNow(world: WorldDb, storyId: number, g: Given, opts: { writing: boolean; edge?: true }): DiceRoll {
   const tries = g.tries!;
+  const sung = isSung(lastingNow(world, storyId), g);
+  const since = world.currentScene(storyId)?.storyTime;
   const cowed: Given = { what: "cowed", personId: g.personId, who: g.who, by: g.by, source: g.source, until: "their-start", cast: true };
   return rollCheckNow(
     world,
     storyId,
-    { personId: g.personId, kind: "save", ability: tries.ability, dc: tries.dc, label: g.source, against: g.what === "charmed" ? ["charmed"] : [], mind: { by: g.by, source: g.source } },
+    { personId: g.personId, kind: "save", ability: tries.ability, dc: tries.dc, label: g.source, against: g.what === "charmed" || g.what === "frightened" ? [g.what] : [], mind: { by: g.by, source: g.source, ...(opts.edge ? { edge: true } : {}) } },
     {
       writing: opts.writing,
       began: true,
       spell: true,
-      ...(tries.when === "hurt" ? { due: { by: g.by, source: g.source } } : {}),
+      ...(tries.when === "hurt" && !opts.edge ? { due: { by: g.by, source: g.source } } : {}),
       lifts: (success) => (success && tries.when !== "start" ? [{ personId: g.personId, by: g.by, source: g.source }] : []),
       ...(tries.when === "start"
         ? { gives: (success: boolean) => (success ? [] : [cowed]), comes: (success: boolean) => [success ? `${g.who} keeps their turn.` : cowedWhy(g.source)] }
-        : { comes: (success: boolean) => [success ? `${g.source} has ${g.who} no longer.` : `${g.source} holds on to ${g.who}.`] }),
-      // A Dominate is on one creature, so the spell ends with it. A Compulsion goes on for the others.
-      ...(tries.when === "hurt" ? { dealer: g.by, hurts: (success: boolean) => (success ? letsGo(world, storyId, g.by, g.source) : null) } : {}),
+        : { comes: (success: boolean) => [success ? `${g.source} has ${g.who} no longer.` : `${g.source} holds on to ${g.who}.`], ...(sung ? { gives: (success: boolean) => (success ? [withstood(g, since)] : []) } : {}) }),
+      // A Dominate is on one creature, so the spell ends with it. A Compulsion goes on for the others, and so does a song.
+      ...(tries.when === "hurt" && !sung ? { dealer: g.by, hurts: (success: boolean) => (success ? letsGo(world, storyId, g.by, g.source) : null) } : {}),
     },
   );
 }
@@ -74,10 +80,10 @@ function quietly(doing: () => unknown): boolean {
 
 /** That saving throw, made again from what was asked for. Null when the request was no such roll, or nothing of the kind is on them any longer. */
 export function mindAgain(world: WorldDb, storyId: number, request: unknown, opts: { writing: boolean }): DiceRoll | null {
-  const r = (request && typeof request === "object" ? request : {}) as { personId?: unknown; mind?: { by?: unknown; source?: unknown } };
+  const r = (request && typeof request === "object" ? request : {}) as { personId?: unknown; mind?: { by?: unknown; source?: unknown; edge?: unknown } };
   if (!r.mind || typeof r.mind !== "object") return null;
   const g = lastingNow(world, storyId).find((x) => x.tries !== undefined && x.personId === whole(r.personId) && x.by === r.mind!.by && x.source === r.mind!.source);
-  return g ? tryNow(world, storyId, g, opts) : null;
+  return g ? tryNow(world, storyId, g, { ...opts, ...(r.mind.edge === true ? { edge: true as const } : {}) }) : null;
 }
 
 /** "Whenever the target takes damage, it repeats the save, ending the spell on itself on a success." Once for each time. */
@@ -123,7 +129,20 @@ export function mindBegins(world: WorldDb, storyId: number, personId: number): v
   if (swayed) held(swayed, swayed.word === SUGGESTS[1] ? "Halt" : "Flee", `${swayed.who} follows the suggestion${swayed.word === SUGGESTS[1] ? " to stand aside" : " to leave"}.`);
   const ruled = mine("ruled");
   if (ruled && ruled.word !== "fight" && ruled.word !== undefined) held(ruled, ruled.word === "stay" ? "Halt" : "Flee", `${ruled.who} does as they were told.`);
-  // Eyebite: "On each of its turns, the Frightened target must take the Dash action and move away from you".
+  // A Harpy's song: "the target moves on its turn toward the harpy by the most direct route", and "before moving into
+  // damaging terrain", it "repeats the save" (docs/rulebook.md R242).
+  const lured = luredBy(lastingNow(world, storyId), personId);
+  if (lured) {
+    const perils = perilsTo(world, storyId, personId, lured.by);
+    const charm = lastingNow(world, storyId).find((g) => g.what === "charmed" && g.tries !== undefined && g.personId === personId && g.by === lured.by && g.source === lured.source);
+    if (perils.length > 0 && charm) {
+      tells(world, storyId, balksSays(lured.who, perils));
+      quietly(() => tryNow(world, storyId, charm, { writing: false, edge: true }));
+    }
+    if (luredBy(lastingNow(world, storyId), personId)) held(lured, "Approach", followsSays(lured.who, fightNow(world, storyId)?.fighters.find((f) => f.personId === lured.by)?.name ?? "somebody"));
+  }
+  // Eyebite: "On each of its turns, the Frightened target must take the Dash action and move away from you". And Fear:
+  // "takes the Dash action and moves away from you by the safest route on each of its turns unless there is nowhere to move".
   const panicked = mine("panicked");
   if (panicked) held(panicked, "Flee", `${panicked.who} is panicked, and can only run.`);
 
@@ -147,8 +166,24 @@ function between(world: WorldDb, storyId: number, a: number, b: number): number 
   return from && to ? feetApart(from, to) : undefined;
 }
 
-/** A turn is about to pass. Eyebite: "If the target moves to a space at least 60 feet away from you where it can't see you, this effect ends." */
+/** Whether nothing of one of them is in the other's line of sight: something solid is between them on the map, or fog or the dark hides one from the other. */
+export function outOfSight(world: WorldDb, storyId: number, from: number, to: number): boolean {
+  const board = boardNow(world, storyId);
+  const me = board && standOf(board, from);
+  const them = board && standOf(board, to);
+  return (!!me && !!them && coverOf(board.ground, me, them) === "total") || unseenNow(world, storyId, from, to) !== undefined;
+}
+
+/**
+ * A turn is about to pass. Eyebite: "If the target moves to a space at least 60 feet away from you where it can't see you,
+ * this effect ends." Fear: "If the creature ends its turn in a space where it doesn't have line of sight to you, the
+ * creature makes a Wisdom saving throw."
+ */
 export function mindEnds(world: WorldDb, storyId: number, personId: number): void {
+  for (const fear of lastingNow(world, storyId).filter((x) => x.personId === personId && x.tries?.when === "unseen"))
+    if (upNow(world, storyId, personId) && outOfSight(world, storyId, personId, fear.by)) quietly(() => tryNow(world, storyId, fear, { writing: false }));
+  for (const g of lastingNow(world, storyId).filter((x) => x.personId === personId && x.hides && outOfSight(world, storyId, personId, x.by)))
+    tells(world, storyId, hidSays(g.who, world.getPerson(g.by)?.name ?? "whoever did it", g.source), { lifts: [{ personId, what: g.what, by: g.by, source: g.source }] });
   const g = lastingNow(world, storyId).find((x) => x.what === "panicked" && x.source === EYEBITE && x.personId === personId);
   if (!g || (between(world, storyId, personId, g.by) ?? 0) < EYE_FEET || !unseenNow(world, storyId, personId, g.by)) return;
   tells(world, storyId, `${g.who} is ${EYE_FEET} feet away and more, out of sight: ${g.source} has them no longer.`, { lifts: [{ personId, by: g.by, source: g.source }] });

@@ -340,7 +340,7 @@ test.describe("on a small touch screen", () => {
     await expect(pick(maker, "invocations", "thirsting-blade")).toBeEnabled();
     await pick(maker, "invocations", "armor-of-shadows").check();
     await makerPage(maker, "spells");
-    await expect(maker.locator("[data-maker-always]")).toContainText("Mage Armor (Armor of Shadows, without a spell slot)");
+    await expect(maker.locator("[data-maker-always]")).toContainText("Mage Armor (Armor of Shadows, on themselves, without a spell slot)");
 
     const measure = (part: Locator) =>
       part.evaluate((el) => {

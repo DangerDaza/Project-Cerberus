@@ -1,6 +1,7 @@
 // Types shared by the server and the screen. Nothing here may import from
 // either side, so both can depend on it.
 
+import type { Rising } from "./rulebook-remains.ts";
 import type { DungeonDeed, DungeonView } from "./dungeon.ts";
 import type { BetweenTuning } from "./between.ts";
 import type { SibylJob } from "./sibyl.ts";
@@ -443,6 +444,7 @@ import type { ScenePictures } from "./pictures.ts";
 import type { CheckRoll, RulebookPlay } from "./rulebook-play.ts";
 import type { AttackRoll } from "./rulebook-attack.ts";
 import type { FightEvent, FightTalk } from "./rulebook-fight.ts";
+import type { LegendDone } from "./rulebook-legends.ts";
 import type { Again } from "./rulebook-answers.ts";
 import type { Given, Lift, Settled } from "./rulebook-lasting.ts";
 import type { OwnDone } from "./rulebook-subplay.ts";
@@ -604,6 +606,14 @@ export interface DiceRoll {
   inspired?: { personId: number; who: string; was: number; sides: number; now: number };
   /** One of its rolls failed and was mended, and the line was made again with it: a Bardic Inspiration die added, a saving throw rolled anew (rulebook-mend.ts). */
   mended?: Mended;
+  /** Somebody takes a Legendary Action right after another's turn: which, and what it lets them do (docs/rulebook.md R252). */
+  legend?: LegendDone;
+  /** Who failed a saving throw of it and succeeded instead, by which Trait of theirs (src/server/rulebook/legends.ts). */
+  defied?: { personId: number; act: string }[];
+  /** Who died of it out of whose body something rises hours later: what, and when (src/shared/rulebook-remains.ts). The story is told of it when it comes. */
+  rises?: Rising[];
+  /** Out of whose body it rose, and who it is. */
+  risen?: { personId: number; as: number };
   /** What it took off anyone of what earlier lines left on them. */
   lifts?: Lift[];
   /** The app's own answer of a ward (Warding Bond, Fire Shield, Holy Aura): which one, so that it is not given again. */

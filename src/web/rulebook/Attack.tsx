@@ -4,7 +4,7 @@
 // only asks for them and shows what a roll will be before it is made.
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { aimAt } from "../../shared/rulebook-board.ts";
+import { aimAt, standOf } from "../../shared/rulebook-board.ts";
 import {
   ATTACKS_MOST,
   ATTACK_BONUS_HIGH,
@@ -49,6 +49,7 @@ import { MASTERY_WORDS } from "../../shared/rulebook-picks.ts";
 import { isAnswer, ownShot, ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
 import { hitWords } from "../../shared/rulebook-hits.ts";
 import { takesWhy, wielding } from "../../shared/rulebook-wield.ts";
+import { fellSays, pickedSays } from "../../shared/rulebook-drops.ts";
 import { afterWords, didWords, strikeWords } from "../../shared/rulebook-short.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
 import type { FilledAttack, Which } from "../../shared/rulebook-whichblow.ts";
@@ -188,7 +189,7 @@ export function AttackForm({
   const theirs = conditionsFor(target ? (book.counted[target.personId] ?? []) : [], target?.standing);
   const under = (key: string): boolean => own.some((n) => bookCondition(n)?.key === key);
   // On a map the squares say all of this, as the app will measure it when it rolls (src/server/rulebook/attack.ts).
-  const [here, there] = [attacker, target].map((x) => book.map?.stands.find((s) => s.personId === x?.personId));
+  const [here, there] = [attacker, target].map((x) => (book.map && x ? standOf(book.map, x.personId) : undefined));
   const measured = book.map && here && there && target ? aimAt(book.map.ground, here, there, attack, how, book.map.walks.find((w) => w.personId === attacker?.personId)?.bodies ?? [], { target: target.name }, Math.abs((book.map.heights?.[attacker?.personId ?? 0] ?? 0) - (book.map.heights?.[target.personId] ?? 0))) : null;
   const aimed: AttackInput = {
     ...PLAIN_ATTACK,
@@ -461,8 +462,10 @@ export function AttackLine({ roll, text }: { roll: DiceRoll; text: string }) {
       }
     >
       {a.chance && `${a.chance} `}
+      {roll.lifts && pickedSays(roll, a.who) && `${pickedSays(roll, a.who)} `}
       <b>{a.who}</b> {strikeWords(a)} <b>{a.target}</b> with {a.name}.{roll.answered && ` ${roll.answered} answered it.`}{a.mastery?.name === "Graze" && ` ${a.mastery.says}`}{roll.book && (roll.book.type === "damage" && roll.book.taken <= 0 ? " It does no harm." : ` ${didWords(roll.book)}.`)}
       {roll.book && roll.stood && ` ${a.target} ${afterWords(roll.stood)}.`}
+      {roll.gives && fellSays(roll) && ` ${fellSays(roll)}`}
       {a.mastery?.says && a.mastery.name !== "Graze" && ` ${a.mastery.says}`}
       {a.lays && ` ${a.lays}`}
       {a.step && ` ${a.step}`}
