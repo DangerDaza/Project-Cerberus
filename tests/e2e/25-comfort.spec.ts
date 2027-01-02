@@ -74,15 +74,13 @@ test("the letters grow at once, stay that size on this device, and follow a chan
   expect((await body(page)).size).toBeCloseTo(before.size * 1.5, 1);
 
   // Another theme, picked on the screen: one and a half times that theme's letters, not the last one's.
-  // (Settings shows a part at a time: the look is the part before this one.)
-  await (await settingsPart(page, "The look")).click();
+  // (Theme and Accessibility are both on the Appearance page.)
   await page.locator("#settings-look").getByRole("button", { name: /^Show all \d+ themes$/ }).click();
   await page.getByRole("button", { name: /^Bone(\. |$)/ }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "bone");
   await expect.poll(async () => (await body(page)).size).toBeCloseTo(sizeOf("bone") * 1.5, 1);
 
   // And back to exactly the theme's own when it is all switched off.
-  await (await settingsPart(page, "Comfort")).click();
   await part(page).getByRole("button", { name: "Switch all of this off" }).click();
   await expect.poll(async () => (await body(page)).size).toBe(sizeOf("bone"));
   expect(await page.evaluate(() => document.documentElement.getAttribute("style") ?? "")).toBe("");
