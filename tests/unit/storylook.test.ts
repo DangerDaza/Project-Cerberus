@@ -40,10 +40,12 @@ it("keeps a person's colour, leaves it alone when a form sends none, and gives t
 
 it("keeps how a story is drawn, a piece at a time", async () => {
   const look = async (): Promise<AppState["storyLook"]> => ((await (await call("GET", "/api/state")).json()) as AppState).storyLook;
-  expect(await look()).toEqual({ chat: "rows", cast: true });
+  expect(await look()).toEqual({ chat: "rows", cast: true, scene: "none" });
   await call("PUT", "/api/storylook", { chat: "cards" });
   await call("PUT", "/api/storylook", { cast: false });
-  expect(await look()).toEqual({ chat: "cards", cast: false });
+  await call("PUT", "/api/storylook", { scene: "dungeon" });
+  expect(await look()).toEqual({ chat: "cards", cast: false, scene: "dungeon" });
   await call("PUT", "/api/storylook", { chat: "bubbles" });
-  expect((await look()).chat).toBe("cards");
+  await call("PUT", "/api/storylook", { scene: "beach" });
+  expect(await look()).toMatchObject({ chat: "cards", scene: "dungeon" });
 });

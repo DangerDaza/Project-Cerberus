@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { COMFORT_OFF, type Comfort } from "../../src/shared/comfort.ts";
 import { THEMES } from "../../src/shared/theme-list.ts";
 import { themeVars } from "../../src/shared/themes.ts";
-import { composer, elseList, ensureConnected, newStory, finished, openStory, replies, say } from "./helpers.ts";
+import { composer, elseList, ensureConnected, newStory, finished, openStory, part as settingsPart, replies, say } from "./helpers.ts";
 
 // Comfort (Settings, Comfort): larger letters, more room in the text, an easy
 // typeface, less motion, a thick focus line, finding your way by keyboard or
@@ -75,14 +75,14 @@ test("the letters grow at once, stay that size on this device, and follow a chan
 
   // Another theme, picked on the screen: one and a half times that theme's letters, not the last one's.
   // (Settings shows a part at a time: the look is the part before this one.)
-  await page.getByRole("navigation", { name: "Parts of Settings" }).getByRole("link", { name: "The look" }).click();
+  await (await settingsPart(page, "The look")).click();
   await page.locator("#settings-look").getByRole("button", { name: /^Show all \d+ themes$/ }).click();
   await page.getByRole("button", { name: /^Bone(\. |$)/ }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "bone");
   await expect.poll(async () => (await body(page)).size).toBeCloseTo(sizeOf("bone") * 1.5, 1);
 
   // And back to exactly the theme's own when it is all switched off.
-  await page.getByRole("navigation", { name: "Parts of Settings" }).getByRole("link", { name: "Comfort" }).click();
+  await (await settingsPart(page, "Comfort")).click();
   await part(page).getByRole("button", { name: "Switch all of this off" }).click();
   await expect.poll(async () => (await body(page)).size).toBe(sizeOf("bone"));
   expect(await page.evaluate(() => document.documentElement.getAttribute("style") ?? "")).toBe("");
@@ -194,7 +194,7 @@ test("finding your way: a way past the list of pages, the new page's heading tak
   await expect(page).toHaveTitle("Settings · Cerberus");
 
   // One part of Settings picked from its list: the keyboard goes to that part's heading.
-  await page.getByRole("navigation", { name: "Parts of Settings" }).getByRole("link", { name: "Comfort" }).click();
+  await (await settingsPart(page, "Comfort")).click();
   await expect(page.getByRole("heading", { name: "Comfort", exact: true })).toBeFocused();
 
   // Switched off again, the window has its plain name, and the way past the list stays.
@@ -214,7 +214,7 @@ test("finding your way on a narrow screen, where one part of Settings is a page 
   await page.getByRole("navigation", { name: "Cerberus" }).getByRole("link", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeFocused();
   // A part picked from it is a page too. "Settings" stayed behind with the list, so the part's own heading is taken to.
-  await page.getByRole("navigation", { name: "Parts of Settings" }).getByRole("link", { name: "Comfort" }).click();
+  await (await settingsPart(page, "Comfort")).click();
   await expect(page.getByRole("heading", { name: "Comfort", exact: true })).toBeFocused();
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeHidden();
 
@@ -256,7 +256,7 @@ test("with larger letters Settings keeps its list of parts beside the part only 
   await back.click();
   await expect(column).toBeVisible();
   await expect(page.locator(".settings-page")).toBeHidden();
-  await column.getByRole("link", { name: "Comfort" }).click();
+  await (await settingsPart(page, "Comfort")).click();
   await expect(part(page).getByLabel("Size of the letters")).toHaveValue("200");
 
   // In a window wide enough for all three at that size, they are side by side again.

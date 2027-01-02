@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { PlayState, PromptView, WorldDetail } from "../../src/shared/types.ts";
-import { backToStory, json, openElse, openStory, say, sayFrom, yesTakeAway } from "./helpers.ts";
+import { chapter, backToStory, json, openElse, openStory, say, sayFrom, yesTakeAway } from "./helpers.ts";
 
 // What a person hides, on the page "Who is here" and on a person's page. The stand-in
 // reads "NAME gives her answer.", "NAME adds that DETAIL." and "The truth
@@ -121,7 +121,7 @@ test("mark the truth as out by hand, take it back, change the answer and keep wh
 test("what someone hides can be written on their page, and the rules are the server's to keep", async ({ page, request }) => {
   const { worldId } = await openStory(page, request);
   await page.goto(`/#/world/${worldId}`);
-  await page.getByRole("link", { name: "People", exact: true }).click();
+  await chapter(page, "People");
   await page.getByRole("button", { name: /Walter Brask/ }).click();
   const person = page.getByRole("dialog", { name: "Walter Brask", exact: true });
   await person.getByRole("tab", { name: "Secrets" }).click();

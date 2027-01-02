@@ -10,11 +10,13 @@ import { EFFORTS, FULL_SCENES } from "../../shared/choices.ts";
 import { rangeFrom, WORDS_HIGHEST, WORDS_LOWEST } from "../../shared/replylength.ts";
 import { HEAD_LABEL, TUNING_LIMITS } from "../../shared/rules.ts";
 import type { SibylClash, SibylSetting } from "../../shared/sibyl.ts";
-import { CHAT_LOOK_NAMES, CHAT_LOOKS, cleanStoryLook, type ChatLook, type StoryLook } from "../../shared/storylook.ts";
+import { CHAT_LOOK_NAMES, CHAT_LOOKS, cleanStoryLook, SCENE_NAMES, SCENES, type ChatLook, type SceneName, type StoryLook } from "../../shared/storylook.ts";
 import { THEMES } from "../../shared/theme-list.ts";
 import type { Effort, FullScenes } from "../../shared/types.ts";
 import { VOICE_SPEEDS, type VoiceJob } from "../../shared/voice.ts";
 import { useThinking } from "../ai/inforce.ts";
+import { inWorld } from "../atworld.ts";
+import { getBargains, setBargains } from "../rules/bargain.ts";
 import type { AppDb } from "../db/appdb.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { getFresh, setFresh } from "../fresh/freshening.ts";
@@ -30,7 +32,7 @@ import { getTellings, setTellings } from "../tellings.ts";
 import { getThinking, setThinking } from "../thoughts.ts";
 import { getVoiceJob, listVoiceServices, setVoiceJob } from "../voice/store.ts";
 
-/** Where a setting is kept: most on the PC, for every world, and one in the world itself. */
+/** Where a setting is kept: in the world itself for what each world has of its own (db/ownsettings.ts), or on the PC for every world. */
 export interface Home {
   app: AppDb;
   world: WorldDb;
@@ -43,7 +45,7 @@ interface Setting {
   id: string;
   /** What the page calls it. */
   name: string;
-  /** The part of Settings it stands in, "world" for the world's own page, or "beside a story" for what is set there, under The heads. */
+  /** The part of Settings it stands in, or "world" for the world's own page. */
   part: string;
   /** What it does, for her. */
   about: string;
@@ -84,10 +86,10 @@ const head = (which: "evil" | "chaos", about: string): Setting =>
   onOff(which, `Let ${HEAD_LABEL[which]} act`, "heads", about, ({ app }) => app.getHead(which).enabled, ({ app }, on) => app.setHead(which, { ...app.getHead(which), enabled: on }));
 const tuning = (key: keyof typeof TUNING_LIMITS, about: string): Setting => {
   const { min, max, head: which, label, unit } = TUNING_LIMITS[key];
-  return { id: key, name: `${HEAD_LABEL[which]}: ${label.replace(/,$/, "").toLowerCase()}`, part: "beside a story", about, takes: { min, max, unit }, get: ({ app }) => String(app.getTuning()[key]), set: ({ app }, v) => void app.setTuning({ [key]: Number(v) }) };
+  return { id: key, name: `${HEAD_LABEL[which]}: ${label.replace(/,$/, "").toLowerCase()}`, part: "heads", about, takes: { min, max, unit }, get: ({ app }) => String(app.getTuning()[key]), set: ({ app }, v) => void app.setTuning({ [key]: Number(v) }) };
 };
 
-const SETTINGS: readonly Setting[] = [
+const LIST: readonly Setting[] = [
   choice(
     "theme",
     "Theme",
@@ -99,6 +101,7 @@ const SETTINGS: readonly Setting[] = [
   ),
   choice("story_look", "How a story is drawn", "story", "rows or cards with everyone in their own colour, or only the words with no colour and no box", () => CHAT_LOOKS.map((l) => [l, CHAT_LOOK_NAMES[l]] as const), (h) => storyLook(h).chat, (h, v) => setLook(h, { chat: v as ChatLook })),
   onOff("cast_view", "Show Cast View", "story", "who is in the scene, beside the story or as a row of faces on a phone; not in \"words\"", (h) => storyLook(h).cast, (h, on) => setLook(h, { cast: on })),
+  choice("story_scene", "Behind the story", "story", "a moving pixel art scene behind every story's words, such as a dungeon with torches, or nothing", () => SCENES.map((n) => [n, SCENE_NAMES[n]] as const), (h) => storyLook(h).scene, (h, v) => setLook(h, { scene: v as SceneName })),
   {
     id: "reply_length",
     name: "Length of a reply",
@@ -143,8 +146,9 @@ const SETTINGS: readonly Setting[] = [
   onOff("tracker_history", "Show how it came to be so", "tracker", "every change the tracker wrote down, in \"The world now\"", ({ app }) => app.getTracker().history === true, ({ app }, on) => app.setTracker({ ...app.getTracker(), history: on })),
   onOff("links", "Keep the links of a world", "links", "who is tied to whom and what, kept from what stories show", ({ app }) => getLinks(app), ({ app }, on) => setLinks(app, on)),
   onOff("newcomers", "Keep the people the narrator makes up", "newcomers", "whether someone new in a story joins People", ({ app }) => getNewcomers(app), ({ app }, on) => setNewcomers(app, on)),
-  onOff("material", "Offer material to start from on a world's pages", "seeds", "suggested people, places and plots", ({ app }) => getSeeds(app), ({ app }, on) => setSeeds(app, on)),
-  onOff("heads", "The two heads", "beside a story", "both Evil and Chaos together: whether they change what happens in stories at all", ({ app }) => app.getTuning().on, ({ app }, on) => void app.setTuning({ on })),
+  onOff("material", "Offer to fill in a world", "seeds", "suggested people, places and plots", ({ app }) => getSeeds(app), ({ app }, on) => setSeeds(app, on)),
+  onOff("heads", "The two heads", "heads", "both Evil and Chaos together: whether they change what happens in stories at all", ({ app }) => app.getTuning().on, ({ app }, on) => void app.setTuning({ on })),
+  onOff("bargains", "Evil may offer a bargain", "heads", "two ways out of a loss, each at a price somebody else pays", ({ app }) => getBargains(app), ({ app }, on) => setBargains(app, on)),
   head("evil", "turns something true about a person against them, once enough calm has gone by"),
   head("chaos", "brings in luck, good or bad"),
   tuning("evilFrom", "how well things must go for the player's character before Evil starts counting: lower and Evil acts more often"),
@@ -168,42 +172,50 @@ const SETTINGS: readonly Setting[] = [
   choice("voices_speed", "How fast it is read", "voices", "1 is the voice's own speed", ({ app }) => [...new Set([...VOICE_SPEEDS, getVoiceJob(app).speed])].sort((a, b) => a - b).map((s) => [String(s), `${s} times`] as const), ({ app }) => String(getVoiceJob(app).speed), (h, v) => setVoices(h, { speed: Number(v) })),
 ];
 
-/**
- * The parts of Settings, for when she can only say where something is. A test
- * holds this list against the page's own.
- */
-export const PARTS: readonly (readonly [id: string, holds: string])[] = [
-  ["connections", "AI connections and their keys"],
-  ["look", "the theme, and making one of your own"],
-  ["story", "how a story is drawn"],
-  ["comfort", "bigger letters, more room between lines, less movement, help for a keyboard or a screen reader; kept on each device by itself"],
+/** The list, each read and set for the world she is asked in: what that world has of its own is its own here too. */
+const SETTINGS: readonly Setting[] = LIST.map((s) => ({
+  ...s,
+  get: (home) => inWorld(home.world, () => s.get(home)),
+  set: (home, value) => inWorld(home.world, () => s.set(home, value)),
+}));
+
+type Part = readonly [id: string, holds: string];
+/** The parts of Settings where each world is set by itself. */
+const OF_A_WORLD: readonly Part[] = [
   ["narrator", "which AI and model narrates, length of replies"],
   ["thinking", "how the narrator thinks"],
-  ["presets", "making and changing presets, bringing one in from SillyTavern"],
   ["fresh", "against repeated phrases"],
-  ["switches", "an AI service's own switches, such as temperature and the longest reply in tokens"],
-  ["prompts", "the wording of every prompt the app uses"],
-  ["log", "the prompt log: every request sent to an AI, and what came back"],
-  ["core", "what works behind every story, and one switch for all of it"],
   ["notes", "the note-taker and its AI"],
   ["tracker", "the tracker and its AI"],
   ["links", "links"],
   ["between", "how people get on: how well they know, trust and like one another"],
   ["newcomers", "people the narrator makes up"],
-  ["seeds", "material to start a world from"],
-  ["sibyl", "which AI you yourself are"],
-  ["meaning", "finding memories by what they mean, rather than by their words"],
-  ["heads", "each head and its AI; how often they act is set beside a story, under The heads"],
-  ["pretend", "the pretend player and its AI"],
-  ["mystery", "a mystery with its answer settled before the first clue, and its AI"],
+  ["heads", "the two heads: whether they are awake, how often they act, each head and its AI"],
   ["ideas", "ideas for what to do next"],
   ["word", "word of you"],
   ["days", "days of their own"],
+  ["mystery", "a mystery with its answer settled before the first clue, and its AI"],
   ["tellings", "the telling you left"],
   ["leftoff", "where you left off"],
+  ["seeds", "filling in a world: suggested people, places and trouble"],
+  ["pretend", "the pretend player and its AI"],
+  ["switches", "an AI service's own switches, such as temperature and the longest reply in tokens"],
+  ["prompts", "the wording of every prompt the app uses"],
+  ["core", "what works behind every story, and one switch for all of it"],
+];
+/** The parts where one choice holds in every world. */
+const OF_EVERY_WORLD: readonly Part[] = [
+  ["connections", "AI connections and their keys"],
+  ["look", "the theme, and making one of your own"],
+  ["story", "how a story is drawn"],
+  ["comfort", "bigger letters, more room between lines, less movement, help for a keyboard or a screen reader; kept on each device by itself"],
+  ["presets", "making and changing presets, bringing one in from SillyTavern"],
   ["voices", "voice services, the Narrator's voice, reading aloud"],
   ["pictures", "making pictures of scenes and people"],
+  ["meaning", "finding memories by what they mean, rather than by their words"],
+  ["sibyl", "which AI you yourself are"],
   ["extensions", "what others have made for the app, and what each may use"],
+  ["log", "the prompt log: every request sent to an AI, and what came back"],
   ["backups", "backups of worlds, and a second place for them"],
   ["devices", "the phone link and its password"],
   ["services", "running in the background"],
@@ -211,6 +223,14 @@ export const PARTS: readonly (readonly [id: string, holds: string])[] = [
   ["report", "a bug report to copy, with nothing private in it"],
   ["spent", "what the AI has cost so far"],
 ];
+/**
+ * All of them, for when she can only say where something is. A test holds
+ * these lists against the page's own.
+ */
+export const PARTS: readonly Part[] = [...OF_A_WORLD, ...OF_EVERY_WORLD];
+
+/** Whether a setting in this part is set for the world she is asked in, and no other. */
+export const ofThisWorld = (part: string): boolean => part === "world" || OF_A_WORLD.some(([id]) => id === part);
 
 const find = (id: unknown): Setting | undefined => SETTINGS.find((s) => s.id === id);
 
@@ -272,7 +292,7 @@ export function drawSetting(home: Home, change: { id: string; to: string }): { t
   const can = readValue(s, home, change.to) !== null;
   return {
     title: s.name,
-    rows: [{ label: s.part === "world" ? "In this world" : "In every world", was: wordsFor(s, home, now), now: wordsFor(s, home, change.to) }],
+    rows: [{ label: ofThisWorld(s.part) ? "In this world" : "In every world", was: wordsFor(s, home, now), now: wordsFor(s, home, change.to) }],
     note: can ? (s.note?.(change.to, home) ?? "") : "",
     stuck: can ? "" : "What it was to be set to is no longer there.",
     stamp: now,

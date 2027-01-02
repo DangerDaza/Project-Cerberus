@@ -74,12 +74,12 @@ test("on a phone what is found takes the place of the list, and is there again o
   await context.close();
 });
 
-test("inside a story the search stays among the story's pages, and Esc in it does not leave", async ({ page, request }) => {
-  const story = await openStory(page, request);
+test("from a story the search works the same, and Esc in it does not leave", async ({ page, request }) => {
+  await openStory(page, request);
   await openElse(page, "Settings");
   await box(page).fill("tracker");
   await found(page).first().click();
-  await expect(page).toHaveURL(new RegExp(`/story/${story.storyId}/settings/tracker$`));
+  await expect(page).toHaveURL(/#\/settings\/tracker$/);
   await box(page).press("Escape");
   await expect(page.getByRole("heading", { name: "The tracker", exact: true })).toBeVisible();
 });

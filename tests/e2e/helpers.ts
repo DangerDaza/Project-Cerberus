@@ -96,30 +96,72 @@ export async function openStory(page: Page, request: APIRequestContext): Promise
 // one key away, listed under "Everything else".
 
 /** The words that name a story's other pages, as the list of everything else reads. */
-export type ElseWord = "Who is here" | "The world now" | "At this hour" | "The last reply" | "Memory" | "Owed and promised" | "What you have heard" | "The two heads" | "Big changes" | "Word of you" | "A mystery" | "Time and cost" | "Extensions" | "Settings";
+export type ElseWord = "Sibyl" | "Who is here" | "The world now" | "At this hour" | "The last reply" | "Memory" | "Owed and promised" | "What you have heard" | "The two heads" | "Big changes" | "Word of you" | "A mystery" | "Time and cost" | "Extensions" | "Settings";
 
 /** The list of everything a story has besides its words. */
 export const elseList = (page: Page) => page.getByRole("navigation", { name: "Everything else" });
 
-/** One word of that list. Its name can end in a note, such as "Owed and promised 2 open". */
-export const elseWord = (page: Page, word: ElseWord) => elseList(page).getByRole("link", { name: new RegExp(`^${word}`) });
+/** The leaves of the prompt inspector, by the word that leads to each. */
+const LEAVES: readonly ElseWord[] = ["The last reply", "Time and cost"];
+/** What is a chapter of the Atlas, and so a word of the list only while the Atlas is open. */
+const CHAPTERS: readonly ElseWord[] = ["The world now", "At this hour", "Memory", "Owed and promised", "What you have heard", "Big changes", "Word of you", "A mystery"];
+
+/** One word of that list, or of the prompt inspector's leaves. Its name can end in a note, such as "Owed and promised 2 open". */
+export const elseWord = (page: Page, word: ElseWord) =>
+  word === "The two heads"
+    ? page.getByRole("navigation", { name: "Parts of Settings" }).getByRole("link", { name: word, exact: true })
+    : (LEAVES.includes(word) ? page.getByRole("navigation", { name: "Prompt inspector" }) : elseList(page)).getByRole("link", { name: new RegExp(`^${word}`) });
 
 /**
  * Leaves the story's words for one of its other pages, the way a player does: Tab from the
  * line they write on, then the word. From another of those pages, the word alone.
  */
 export async function openElse(page: Page, word: ElseWord): Promise<void> {
+  // Settings is no page of the story, so the way from there is through the story.
+  if (word !== "The two heads" && word !== "Settings" && (await page.locator(".settings").isVisible())) await backToStory(page);
+  if (word === "The two heads" && (await elseWord(page, word).isVisible())) return elseWord(page, word).click();
   if (!(await elseList(page).isVisible())) {
     await composer(page).focus();
     await page.keyboard.press("Tab");
+  }
+  if (word === "Settings" || word === "The two heads") {
+    await elseList(page).getByRole("link", { name: "Settings", exact: true }).click();
+    await expect(page.locator(".settings")).toBeVisible();
+    if (word === "Settings") return;
+  } else if (LEAVES.includes(word)) {
+    await elseList(page).getByRole("link", { name: "Prompt inspector" }).click();
+  } else if (CHAPTERS.includes(word) && !(await elseWord(page, word).isVisible())) {
+    await elseList(page).getByRole("link", { name: /^Atlas/ }).click();
   }
   await elseWord(page, word).click();
   await expect(elseWord(page, word)).toHaveAttribute("aria-current", "page");
 }
 
+/** Opens one chapter of a world's Atlas, from any page of the world that has its list beside it. */
+export async function chapter(page: Page, word: string): Promise<void> {
+  const link = page.locator(".frame-index").getByRole("link", { name: word, exact: true });
+  if (!(await link.isVisible())) await page.locator(".frame-index").getByRole("link", { name: /^Atlas/ }).click();
+  await link.click();
+}
+
+/** What is set now in a world, or in the one Settings opens on: the one played last. */
+export async function stateNow(request: APIRequestContext, worldId?: string): Promise<AppState> {
+  const all = await json<AppState>(await request.get("/api/state"));
+  const of = worldId ?? all.settingsFirst;
+  return of ? json<AppState>(await request.get(`/api/state?of=${of}`)) : all;
+}
+
+/** A part of Settings by its word in the column, once the group it is in has been opened. */
+export async function part(page: Page, word: string): Promise<Locator> {
+  const list = page.getByRole("navigation", { name: "Parts of Settings" });
+  const link = list.getByRole("link", { name: word, exact: true });
+  if (!(await link.isVisible())) await list.locator(".settings-group", { has: page.locator("a", { hasText: new RegExp(`^${word}$`) }) }).locator("button.settings-group-name").click();
+  return link;
+}
+
 /** Back to the story's words, by the hint that says Esc does it (on a narrow screen, by the words "The story"). */
 export async function backToStory(page: Page): Promise<void> {
-  await page.getByRole("link", { name: /back to the story$|^The story$/ }).click();
+  await page.getByRole("link", { name: /back to the story$|^The story$/i }).click();
   await expect(composer(page)).toBeVisible();
 }
 
@@ -163,7 +205,8 @@ export async function byHand(sheet: Locator): Promise<void> {
 
 /** Someone's own page, opened from their portrait on the People page unless it is up already. */
 export async function openPerson(page: Page, worldId: string, name: string, tab?: string): Promise<Locator> {
-  if (!page.url().endsWith(`#/world/${worldId}/people`)) await page.goto(`/#/world/${worldId}/people`);
+  // From a story the page lies over it, at the story's own address.
+  if (!new RegExp(`#/world/${worldId}(/story/\\d+)?/people$`).test(page.url())) await page.goto(`/#/world/${worldId}/people`);
   const person = page.getByRole("dialog", { name, exact: true });
   if (!(await person.isVisible())) {
     // Somebody else's page is in the way.

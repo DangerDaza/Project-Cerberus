@@ -48,8 +48,8 @@ describe("how a story is drawn", () => {
   it("is the Doom Scroll in rows until something else is picked, and never something unknown", () => {
     expect(cleanStoryLook(null)).toEqual(STORY_LOOK);
     expect(cleanStoryLook({ chat: "bubbles", cast: "yes" })).toEqual(STORY_LOOK);
-    expect(cleanStoryLook({ chat: "words", cast: false })).toEqual({ chat: "words", cast: false });
-    expect(inColour({ chat: "cards", cast: true })).toBe(true);
-    expect(inColour({ chat: "words", cast: true })).toBe(false);
+    expect(cleanStoryLook({ chat: "words", cast: false })).toEqual({ chat: "words", cast: false, scene: "none" });
+    expect(inColour({ chat: "cards", cast: true, scene: "none" })).toBe(true);
+    expect(inColour({ chat: "words", cast: true, scene: "none" })).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { PlayState } from "../../src/shared/types.ts";
-import { ensureConnected, finished, json, newStreet, openElse, say } from "./helpers.ts";
+import { ensureConnected, finished, json, newStreet, openElse, say, stateNow } from "./helpers.ts";
 
 // Evil's bargain on the screen. The stand-in Evil sees a loss in a line that
 // says "has lost", and the first person the player's character knows pays.
@@ -10,7 +10,7 @@ const PRICE = "Walter Brask breaks a leg. It will never be right.";
 
 async function begin(page: Page, request: APIRequestContext): Promise<string> {
   await ensureConnected(request);
-  await json(await request.put("/api/heads", { data: { on: true, evilAt: 60, chaosChance: 0, bargains: true } }));
+  await json(await request.put("/api/heads", { data: { on: true, evilWait: 20, evilDice: 0, chaosWait: 20, bargains: true } }));
   const world = await newStreet(request);
   const id = (name: string): number => world.people.find((p) => p.name === name)!.id;
   const { storyId } = await json<{ storyId: number }>(
@@ -27,7 +27,7 @@ const smoke = (page: Page) => page.getByRole("dialog", { name: "An offer out of 
 const offers = (page: Page) => page.locator(".bargain-offer");
 
 test.afterEach(async ({ request }) => {
-  await request.put("/api/heads", { data: { on: false, evilAt: 24, chaosChance: 8, bargains: true } });
+  await request.put("/api/heads", { data: { on: false, evilWait: 4, evilDice: 0, chaosWait: 3, bargains: true } });
 });
 
 for (const [size, viewport] of [["a PC", { width: 1280, height: 760 }], ["a phone", { width: 390, height: 844 }]] as const) {
@@ -56,7 +56,7 @@ for (const [size, viewport] of [["a PC", { width: 1280, height: 760 }], ["a phon
     await expect(page.locator("main")).toContainText("All that was lost is back as it was.");
     await say(page, "I walk on.");
     await expect(page.locator("main")).toContainText("Walter Brask falls on the stairs");
-    await page.goto(`${page.url().replace(/\/$/, "")}/heads`);
+    await page.goto("/#/settings/heads");
     await expect(page.locator(".head-bargain")).toContainText(PRICE);
     await expect(page.locator(".head-bargain")).toContainText("It is over.");
   });
@@ -79,8 +79,10 @@ test("with less motion it stands at once; it can be looked away from, brought ba
 });
 
 test("the switch in Settings keeps it away", async ({ page, request }) => {
-  await begin(page, request);
+  const base = await begin(page, request);
   await page.goto("/#/settings/heads");
   await page.getByRole("checkbox", { name: "Evil may offer a bargain" }).click();
-  await expect.poll(async () => (await json<{ bargains: boolean }>(await request.get("/api/state"))).bargains).toBe(false);
+  // For this world alone.
+  await expect.poll(async () => (await stateNow(request, base.split("/")[3])).bargains).toBe(false);
+  expect((await json<{ bargains: boolean }>(await request.get("/api/state"))).bargains).toBe(true);
 });

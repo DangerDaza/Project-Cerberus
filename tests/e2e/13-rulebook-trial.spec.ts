@@ -231,7 +231,7 @@ test("where spells are chosen, each says what it is and opens the rule book's ow
 });
 
 test("under Features a name to press is underlined and what only counts is not, and the panels say where a sheet is", async ({ page, request }) => {
-  const { worldId } = await openStory(page, request);
+  const { worldId, storyId } = await openStory(page, request);
   const id = await people(request, worldId);
   const sam = id("Sam Calloway");
   await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
@@ -256,5 +256,5 @@ test("under Features a name to press is underlined and what only counts is not, 
   await openRoll(page);
   const check = page.getByRole("form", { name: "Roll a check" });
   await expect(check).toContainText("A sheet opens from the person's own page, on the world's People page.");
-  await expect(check.getByRole("link", { name: "the world's People page" })).toHaveAttribute("href", `#/world/${worldId}/people`);
+  await expect(check.getByRole("link", { name: "the world's People page" })).toHaveAttribute("href", `#/world/${worldId}/story/${storyId}/people`);
 });

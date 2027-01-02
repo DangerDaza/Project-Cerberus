@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import type { AppState, WorldDetail, WorldSummary } from "../../src/shared/types.ts";
 import { freePair } from "../helpers/free-ports.ts";
-import { elseList, finished, json, openElse, openStory, replies } from "./helpers.ts";
+import { chapter, elseList, finished, json, openElse, openStory, replies } from "./helpers.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 let nextPort = 42181;
@@ -131,10 +131,10 @@ test.describe("the first launch", () => {
     await expect(page.getByText("This world keeps 4 plots, 3 things people hide and 4 pieces of talk sealed.")).toBeVisible();
     expect(await ground()).not.toBe(before);
     await expect.poll(async () => (await state(copy!)).firstLaunch).toBe(false);
-    await page.getByRole("link", { name: "Plots", exact: true }).click();
+    await chapter(page, "Plots");
     await expect(page.getByText("No plots that this page can show.")).toBeVisible();
     await expect(page.getByText("This world keeps 4 plots sealed.")).toBeVisible();
-    await page.getByRole("link", { name: "Knives and chance" }).click();
+    await chapter(page, "Knives and chance");
     await expect(page.getByRole("heading", { name: "Knives", exact: true })).toBeVisible();
     // Knives are never sealed. One that would give a secret away is worded so that it does not.
     await expect(page.getByText("Is eleven months from her pension, and cannot afford one mark against her name before then.")).toBeVisible();
@@ -172,9 +172,9 @@ test.describe("the first launch", () => {
     await expect(page.getByText(/This world keeps/)).toHaveCount(0);
     // No AI was connected on the way, and the world's page says so.
     await expect(page.getByText("No AI is connected yet", { exact: false })).toBeVisible();
-    await page.getByRole("link", { name: "Plots", exact: true }).click();
+    await chapter(page, "Plots");
     for (const title of ["The wardenship", "The last caravan", "The folded fleeces", "The Duke's levy"]) await expect(page.getByText(title, { exact: true })).toBeVisible();
-    await page.getByRole("link", { name: "What people are saying" }).click();
+    await chapter(page, "What people are saying");
     await expect(page.getByText("Nothing is going round yet.")).toHaveCount(0);
     expect((await state(copy)).firstLaunch).toBe(false);
   });

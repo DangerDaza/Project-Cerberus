@@ -120,3 +120,61 @@ test("a sealed condition leaves no trace on the screen or in anything it can ask
   expect(seen.length).toBeGreaterThan(5);
   for (const answer of seen) expect(answer).not.toContain("ZEBRA-FINCH");
 });
+
+for (const size of [
+  { name: "PC", width: 1280, height: 800 },
+  { name: "phone", width: 390, height: 780 },
+]) {
+  test(`a picked tag is unpicked by a second press, and one they have comes off from the same page, on a ${size.name}`, async ({ page, request }) => {
+    await openStory(page, request);
+    await openElse(page, "Who is here");
+    await give(page, "Sarah", async (dialog) => {
+      // Nobody has anything yet, so nothing is listed, and nothing is picked for the player.
+      await expect(dialog.getByRole("group", { name: "Sarah has now" })).toHaveCount(0);
+      await expect(dialog.getByRole("radiogroup", { name: "Tag" }).getByRole("radio", { checked: true })).toHaveCount(0);
+      await expect(dialog.getByRole("button", { name: "Give it" })).toBeDisabled();
+      await told(dialog, "Tag", "Jealous").check();
+    });
+
+    await castRow(page, "Sarah").hover();
+    await castRow(page, "Sarah").getByRole("button", { name: "Give Sarah a tag" }).click();
+    const dialog = page.getByRole("dialog", { name: "Give Sarah a tag" });
+    await page.setViewportSize({ width: size.width, height: size.height });
+    const hurt = told(dialog, "Tag", "Hurt");
+    const giveIt = dialog.getByRole("button", { name: "Give it" });
+    await hurt.click();
+    await expect(hurt).toBeChecked();
+    await expect(giveIt).toBeEnabled();
+    await hurt.click();
+    await expect(hurt).not.toBeChecked();
+    await expect(giveIt).toBeDisabled();
+    // By its words, and by the keyboard.
+    const words = dialog.locator('[data-told="Hurt"] .pick-name');
+    await words.click();
+    await expect(hurt).toBeChecked();
+    await words.click();
+    await expect(hurt).not.toBeChecked();
+    await hurt.press("Space");
+    await expect(hurt).toBeChecked();
+    await hurt.press("Space");
+    await expect(hurt).not.toBeChecked();
+    // Another pick moves the mark, as ever.
+    await hurt.click();
+    await told(dialog, "Tag", "Exhausted").click();
+    await expect(told(dialog, "Tag", "Exhausted")).toBeChecked();
+    await expect(hurt).not.toBeChecked();
+    await told(dialog, "Tag", "Exhausted").click();
+
+    const now = dialog.getByRole("group", { name: "Sarah has now" });
+    await now.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: test.info().outputPath("has-now.png") });
+    await now.getByRole("button", { name: "Jealous" }).click();
+    await page.getByRole("dialog", { name: "Sarah is Jealous" }).getByRole("button", { name: "Take it away" }).click();
+    await expect(now).toHaveCount(0);
+    // The page it was opened from is still there, and with nothing changed in it, it closes without asking.
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(chips(page, "Sarah")).toHaveCount(0);
+  });
+}

@@ -95,7 +95,7 @@ for (const size of [
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     if (size.name === "PC") {
       await page.keyboard.press("Tab");
-      await expect(page.getByRole("heading", { name: "Who is here" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Atlas", level: 1 })).toBeVisible();
       await page.keyboard.press("Escape");
     } else {
       await page.getByRole("link", { name: "Everything else" }).click();

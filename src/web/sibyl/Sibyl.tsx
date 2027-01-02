@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import type { LoreKnown } from "../../shared/lore.ts";
 import { SIBYL_LIMITS, SIBYL_STATE_WORDS, type SibylCard, type SibylClash, type SibylEdit, type SibylTurn, type SibylView } from "../../shared/sibyl.ts";
 import { messageOf } from "../api.ts";
-import { href, useApp, useSettingsHref } from "../App.tsx";
+import { href, useApp } from "../App.tsx";
 import { SETTINGS_GROUPS } from "../screens/settingsOrder.ts";
 import { useUnsaved } from "../leaving.tsx";
 import { Button, Field, Loading, Modal, Notice, Spinner } from "../ui.tsx";
@@ -62,7 +62,7 @@ const canKeep = (c: SibylCard): boolean => (c.state === "waiting" || c.state ===
 const deletes = (c: SibylCard): boolean => c.kind.startsWith("delete");
 
 export function Sibyl({ worldId, onKept }: { worldId: string; onKept: () => void }) {
-  const settings = useSettingsHref();
+  const settings = href.settings();
   const { refreshApp } = useApp();
   const [view, setView] = useState<SibylView | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -356,7 +356,7 @@ function Turn({
   onPass: (card: SibylCard, back: boolean) => void;
   onEdit: (card: SibylCard, edit: SibylEdit) => Promise<boolean>;
 }) {
-  const settings = useSettingsHref();
+  const settings = href.settings();
   const [editing, setEditing] = useState<string | null>(null);
   if (turn.from === "you") {
     return (
@@ -524,7 +524,7 @@ const PAGE = { people: "See People", places: "See Places", about: "See it in Abo
 
 /** The way to what a card made or changed. */
 function WayTo({ at, worldId }: { at: NonNullable<SibylCard["at"]>; worldId: string }) {
-  const settings = useSettingsHref();
+  const settings = href.settings();
   if ("part" in at) return <a href={`${settings}/${at.part}`}>See it in Settings</a>;
   if ("page" in at) return <a href={href.world(worldId, at.page)}>{PAGE[at.page]}</a>;
   return <a href={href.lore(worldId, at.bookId, at.entryId ?? undefined)}>Open it</a>;

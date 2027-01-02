@@ -5,6 +5,8 @@
 // it. The screen listens on a separate stream, so closing the tab or locking a
 // phone never stops a reply, and the screen can catch up when it comes back.
 
+import type { DungeonDeed } from "../shared/dungeon.ts";
+import { dungeonLines, dungeonView, saidOnMap, wordsOnMap } from "./dungeon/dungeon.ts";
 import { Sibyl } from "./sibyl/sibyl.ts";
 import { randomInt } from "node:crypto";
 import { speakersIn } from "../shared/blocks.ts";
@@ -447,6 +449,7 @@ export class Play {
         text: plainLine(m.text, dice),
         note,
         dice,
+        ...(m.kind === "dungeon" ? { deed: parseJson<DungeonDeed>(m.data) ?? undefined } : {}),
         sceneStart: m.kind === "scene" ? sceneStartOf(m, scenes) : null,
         variantIndex,
         variantCount,
@@ -496,6 +499,7 @@ export class Play {
       now: this.sceneNow(world, storyId),
       rulebook: withForced(world, storyId, withGoods(world, storyId, playViewMend(world, storyId))),
       pictures: this.studio.view(world, storyId),
+      dungeon: dungeonView(world, storyId),
     };
   }
 
@@ -834,7 +838,7 @@ export class Play {
       action: opts.action,
       note: opts.note,
       rolls: this.rollsAtOnce ? rollReminder(world, storyId, settledIn(history), spellsSettledIn(world, storyId, history)) : "",
-      length: job,
+      length: saidOnMap(history) ? wordsOnMap(job) : job,
       ...(focus ? { focus } : {}),
       memory,
       now,
@@ -858,6 +862,7 @@ export class Play {
       sheets: sheetLines(world, storyId),
       hurt: hurtLines(world, storyId),
       fight: fightLines(world, storyId),
+      dungeon: dungeonLines(world, storyId, history),
       fresh: freshWays,
       spells: spellLines(world, storyId),
     };
@@ -1410,7 +1415,8 @@ export class Play {
     }
   }
 
-  send(world: WorldDb, storyId: number, input: { text: string; note: string }): void {
+  /** `map` says the line was said on a dungeon's map, where the answer is kept short. */
+  send(world: WorldDb, storyId: number, input: { text: string; note: string; map?: boolean }): void {
     this.requireStory(world, storyId);
     this.requireIdle(world, storyId);
     const text = input.text.trim();
@@ -1421,7 +1427,7 @@ export class Play {
       this.rollFirst(world, storyId);
       const turn = world.createTurn(storyId, scene.id, "send", note);
       world.adoptPendingEvents(storyId, turn.id);
-      if (text) world.addMessage({ storyId, sceneId: scene.id, turnId: turn.id, role: "player", text });
+      if (text) world.addMessage({ storyId, sceneId: scene.id, turnId: turn.id, role: "player", text, ...(input.map ? { data: { map: true } } : {}) });
       const message = world.addMessage({ storyId, sceneId: scene.id, turnId: turn.id, role: "narrator" });
       // What was being written is in the story now, whichever device it was sent from.
       dropDraft(world, storyId);

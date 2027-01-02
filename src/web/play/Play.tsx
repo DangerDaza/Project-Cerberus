@@ -10,13 +10,14 @@ import type { Person, PlayState, SinceScene } from "../../shared/types.ts";
 import { sameSquare } from "../../shared/rulebook-map.ts";
 import { api, ApiError } from "../api.ts";
 import { useBargain } from "../bargain/useBargain.tsx";
-import { Frame, go, href, PageError, useApp, type IndexWord, type StorySection } from "../App.tsx";
+import { Frame, go, href, PageError, useApp, worldPageOf, type IndexWord, type StorySection } from "../App.tsx";
 import { ExtensionHost, ExtensionsPage, useExtensions } from "../extensions/Host.tsx";
 import { PersonForm } from "../people/PersonForm.tsx";
 import { QUEST_KIND_LABEL, type QuestsNow } from "../../shared/rules.ts";
 import { patternFor } from "../../shared/find.ts";
 import { parseBlocks } from "../../shared/blocks.ts";
 import { inColour } from "../../shared/storylook.ts";
+import { DungeonScreen } from "../dungeon/DungeonScreen.tsx";
 import { themeOf } from "../../shared/theme-list.ts";
 import { Changes } from "../screens/Changes.tsx";
 import { Mystery } from "../screens/Mystery.tsx";
@@ -24,8 +25,12 @@ import { Find } from "../screens/Find.tsx";
 import { Heard } from "../screens/Heard.tsx";
 import { Memory } from "../screens/Memory.tsx";
 import { askWords, Quests } from "../screens/Quests.tsx";
-import { Settings } from "../screens/Settings.tsx";
+import { PromptLogSection } from "../screens/PromptLog.tsx";
+import { WorldInStory } from "../screens/World.tsx";
+import { atlasWords } from "../atlas/Atlas.tsx";
+import { chapterWord } from "../atlas/chapters.ts";
 import { Button, Loading, Modal, Notice } from "../ui.tsx";
+import { SceneBehind } from "../scenes/SceneBehind.tsx";
 import { CheckAskCard, RulebookContext } from "../rulebook/Check.tsx";
 import { AttackForm } from "../rulebook/Attack.tsx";
 import { CastForm } from "../rulebook/Cast.tsx";
@@ -45,7 +50,7 @@ import { CastColumn, CastRow, CastSheet, type CastOpen } from "./CastView.tsx";
 import { Composer, type Act, type Draft } from "./Composer.tsx";
 import { OverStory } from "../rulebook/Filled.tsx";
 import { RollScreen } from "../rulebook/Roll.tsx";
-import { HeadsPanel } from "./HeadsPanel.tsx";
+import { Inspector, isLeaf } from "./Inspector.tsx";
 import { LeftOffLines } from "./LeftOff.tsx";
 import { NotesSection, ReplyFacts } from "./ReplyPanel.tsx";
 import { EndScene, ScenePanel, type SceneActions } from "./ScenePanel.tsx";
@@ -231,10 +236,10 @@ function PlayPages({
   // The other pages change things the story shows: who is here, what is owed.
   // So the story is fetched afresh whenever the page changes, and it comes back at its newest words.
   const { reload } = play;
-  const lastSection = useRef<StorySection>("who");
+  const lastSection = useRef<StorySection>("atlas");
   const firstPage = useRef(true);
   useEffect(() => {
-    if (section !== null && section !== "fight" && !atIndex) lastSection.current = section;
+    if (section !== null && section !== "fight" && section !== "dungeon" && !atIndex) lastSection.current = section;
     if (section === null && soughtRef.current) {
       // The story has opened at a line that was looked for. Where that leaves the reader is read off the page.
       const el = scroller.current;
@@ -259,18 +264,20 @@ function PlayPages({
   // A fight has a screen of its own. Where one begins while the story is being read, the story goes there, and
   // when it is over it comes back. A story opened with a fight already on stays where it was opened: the way there is on it.
   const fighting = state ? !!state.rulebook?.fight : null;
+  const inDungeon = !!state?.dungeon?.now;
   const wasFighting = useRef<boolean | null>(null);
   useEffect(() => {
     if (fighting === null) return;
     const was = wasFighting.current;
     wasFighting.current = fighting;
-    if (fighting && was === false && section === null) {
+    if (fighting && was === false && (section === null || section === "dungeon")) {
       setOver(null);
       go(href.story(worldId, storyId, "fight"));
     }
     // At the fight's address with none on: it is over, or there never was one.
-    if (!fighting && section === "fight") go(href.story(worldId, storyId));
-  }, [fighting, section, worldId, storyId]);
+    // One that began on a dungeon's map goes back to it.
+    if (!fighting && section === "fight") go(href.story(worldId, storyId, inDungeon ? "dungeon" : undefined));
+  }, [fighting, inDungeon, section, worldId, storyId]);
 
   const fightActions = useMemo<FightActions>(
     () => ({
@@ -361,7 +368,7 @@ function PlayPages({
   const send = useCallback((): void => {
     const { text, note } = draftRef.current;
     stick.current = true;
-    const go = (out: { text: string; note: string }): Promise<boolean> => act(() => api.send(worldId, storyId, out.text, out.note));
+    const go = (out: { text: string; note: string }): Promise<boolean> => act(() => api.send(worldId, storyId, out.text, out.note, section === "dungeon"));
     // Extensions that may have their moment with it first. With none, it goes at once.
     if (handed.current) return;
     handed.current = changesMessages;
@@ -376,7 +383,7 @@ function PlayPages({
     ).then((ok) => {
       if (ok) setDraft(EMPTY);
     });
-  }, [act, beforeSend, changesMessages, worldId, storyId, setDraft]);
+  }, [act, beforeSend, changesMessages, worldId, storyId, section, setDraft]);
 
   /** Undo, or Delete when it is given a line. */
   const undoFrom = play.undo;
@@ -539,6 +546,30 @@ function PlayPages({
     );
   }
 
+  // ---- a dungeon ----------------------------------------------------------------
+
+  if (section === "dungeon") {
+    return (
+      <DungeonScreen
+        worldId={worldId}
+        state={state}
+        live={live}
+        busy={busy}
+        colours={doom ? theme : null}
+        storyHref={href.story(worldId, storyId)}
+        fightHref={href.story(worldId, storyId, "fight")}
+        draft={draft.text}
+        onDraft={(text) => setDraft({ ...draft, text })}
+        onSend={send}
+        onStop={play.stop}
+        onUndo={() => takeBack()}
+        act={(input) => act(() => api.dungeon(worldId, storyId, input))}
+        toStory={() => go(href.story(worldId, storyId))}
+        notices={toasts}
+      />
+    );
+  }
+
   // ---- the story ----------------------------------------------------------------
 
   if (section === null) {
@@ -547,6 +578,13 @@ function PlayPages({
       <>
         {book?.standing && <OwnHitPoints standing={book.standing} acNow={book.acNow} />}
         {book?.fight && <FightNow fight={book.fight} to={href.story(worldId, storyId, "fight")} />}
+        {inDungeon && !book?.fight && (
+          <p className="row dungeon-on">
+            <a className="btn btn-primary" href={href.story(worldId, storyId, "dungeon")}>
+              Back to the map
+            </a>
+          </p>
+        )}
       </>
     );
     const jump = away && (
@@ -594,6 +632,7 @@ function PlayPages({
       offer(true, "Edit", () => setEditing(lastNarrator.id));
       offer(true, "Continue", transcriptActions.continueStory);
     }
+    offer(!!state.dungeon && !inDungeon && !book?.fight, "Go into a dungeon", () => go(href.story(worldId, storyId, "dungeon")), { opens: true });
     offer(state.canUndo && state.messages.length > 0, "Undo", transcriptActions.undo);
     offer(state.canRedo, "Put it back", putBack);
     offer(state.messages.some((m) => m.role === "narrator"), "End the scene", () => setEnding(true), {
@@ -608,6 +647,7 @@ function PlayPages({
         data-chat={app.storyLook.chat}
         data-doom={doom ? "" : undefined}
         data-with-cast={withCast ? "" : undefined}
+        data-scene={app.storyLook.scene === "none" ? undefined : app.storyLook.scene}
         data-reading={away ? "" : undefined}
         onScroll={(e) => {
           const el = e.currentTarget;
@@ -617,8 +657,12 @@ function PlayPages({
           setAway(!stick.current && isAway(el.scrollHeight, el.scrollTop, el.clientHeight));
         }}
       >
+        {app.storyLook.scene !== "none" && <SceneBehind />}
         <div className="story-top">
           <FullWord />
+          <a className="story-else" href={href.world(worldId, "atlas")}>
+            Atlas
+          </a>
           <a className="story-else" href={href.storyElse(worldId, storyId)}>
             Everything else
           </a>
@@ -963,46 +1007,35 @@ function PlayPages({
       : `${quests.open} open${quests.asking.length > 0 ? ", one is waiting for your answer" : ""}`;
   const changeNote = state.changes > 0 ? `${plural(state.changes, "big change is", "big changes are")} waiting for your answer` : undefined;
   const word = (s: StorySection, text: string, note?: string): IndexWord => ({ to: at(s), word: text, current: section === s, note });
-  // In groups: where the story stands, what has been kept from it, what works
-  // behind it, the world it is set in, and the ways out.
+  const notes = { quests: questNote, changes: changeNote };
   const words: IndexWord[][] = [
+    ...atlasWords(app, worldId, storyId, storyId, section ?? "", notes, [...(quests.asking.length > 0 ? ["quests"] : []), "changes"]),
+    [{ to: at("sibyl"), word: "Sibyl", current: section === "sibyl" }],
     [
       word("who", "Who is here"),
-      word("now", "The world now"),
-      // Listed only when it is switched on, so that nobody who never asked for it meets it.
-      ...(app.days ? [word("hour", "At this hour")] : []),
-      word("changes", "Big changes", changeNote),
-    ],
-    [
-      word("memory", "Memory"),
-      word("quests", "Owed and promised", questNote),
-      word("heard", "What you have heard"),
-      // Listed only when it is switched on, so that nobody who never asked for it meets it.
-      ...(app.word ? [word("word", "Word of you")] : []),
-      ...(app.truth ? [word("mystery", "A mystery")] : []),
       word("find", "Find in the story"),
-    ],
-    [word("heads", "The two heads"), word("reply", "The last reply"), word("time", "Time and cost")],
-    // Listed only when there is one, so that nobody who never asked for it meets it.
-    ...(extensions.list.length > 0 ? [[word("extensions", "Extensions")]] : []),
-    // The world's own pages. They leave the story, which is kept, and lead back to it.
-    [
-      { to: href.world(worldId, "people"), word: "People", note: "everyone in this world" },
-      { to: href.world(worldId, "places"), word: "Places" },
-      { to: href.world(worldId, "sibyl"), word: "Sibyl", note: "has something made for this world" },
+      { to: at("reply"), word: "Prompt inspector", current: isLeaf(section) },
+      // Listed only when there is one, so that nobody who never asked for it meets it.
+      ...(extensions.list.length > 0 ? [word("extensions", "Extensions")] : []),
     ],
     [
-      word("settings", "Settings"),
+      { to: href.settings(), word: "Settings" },
       { to: href.guide(), word: "Guide" },
       { to: href.world(worldId), word: "Leave the story" },
     ],
   ];
+  const ofWorld = worldPageOf(section);
+  const inAtlas = (ofWorld !== null && ofWorld !== "sibyl") || (section !== null && chapterWord(section) !== "");
+  // On a narrow screen a page of the Atlas keeps the Atlas itself a press away.
+  const near: IndexWord[] | undefined = inAtlas
+    ? (["atlas", "people", "places"] as const).map((id) => ({ to: at(id), word: id === "atlas" ? "Atlas" : chapterWord(id), current: section === id }))
+    : undefined;
   const shown = state.messages.find((m) => m.id === (selectedId ?? state.lastNarratorId)) ?? null;
   const shownIsLatest = shown?.id === state.lastNarratorId;
 
   return (
     <RulebookContext.Provider value={book}>
-    <Frame name="Everything else" words={words} indexAt={href.storyElse(worldId, storyId)} atIndex={atIndex} back={href.story(worldId, storyId)} split={section === "settings"}>
+    <Frame name="Everything else" words={words} indexAt={href.storyElse(worldId, storyId)} atIndex={atIndex} back={href.story(worldId, storyId)} near={near} indexWord={near ? "More" : undefined} wide={section === "lore" || section === "web"}>
       {section === "who" && (
         <main className="page" aria-labelledby="page-title">
           <div className="page-head">
@@ -1011,6 +1044,9 @@ function PlayPages({
           <ScenePanel state={state} busy={busy} actions={sceneActions} said={play.notice} />
         </main>
       )}
+      {ofWorld && <WorldInStory worldId={worldId} storyId={storyId} section={ofWorld} notes={notes} stamp={`${state.messages.length} ${state.notes.state}`} />}
+      {isLeaf(section) && (
+        <Inspector leaf={section} at={at}>
       {section === "reply" && (
         <main className="page" aria-labelledby="page-title">
           <div className="page-head">
@@ -1027,6 +1063,14 @@ function PlayPages({
           <ReplyFacts worldId={worldId} storyId={storyId} message={shown} isLatest={shownIsLatest} writing={busy} />
         </main>
       )}
+      {section === "log" && (
+        <main className="page">
+          <PromptLogSection open />
+        </main>
+      )}
+      {section === "time" && <Time worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state}`} />}
+        </Inspector>
+      )}
       {section === "memory" && (
         <Memory
           worldId={worldId}
@@ -1037,24 +1081,13 @@ function PlayPages({
       )}
       {section === "quests" && <Quests worldId={worldId} storyId={storyId} onChanged={() => void play.reload()} />}
       {section === "heard" && <Heard worldId={worldId} storyId={storyId} />}
-      {section === "heads" && (
-        <main className="page" aria-labelledby="page-title">
-          <div className="page-head">
-            <h1 id="page-title">The two heads</h1>
-            <p>Evil turns what is written against the people in it. Chaos brings in what nobody planned. Where either one changed the story, those words are in its colour.</p>
-          </div>
-          <HeadsPanel worldId={worldId} storyId={storyId} heads={state.heads} bargain={state.bargain} act={act} />
-        </main>
-      )}
       {section === "now" && <Now worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state} ${state.scene.id} ${state.scene.storyTime} ${state.scene.place}`} onShow={showFound} />}
       {section === "hour" && <Hour worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state} ${state.scene.id} ${state.scene.storyTime} ${state.scene.place} ${state.cast.length}`} />}
       {section === "changes" && <Changes worldId={worldId} storyId={storyId} onChanged={() => void play.reload()} />}
       {section === "word" && <WordOfYou worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state} ${state.scene.id} ${state.scene.storyTime} ${state.scene.place} ${state.cast.length}`} />}
       {section === "mystery" && <Mystery worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state}`} />}
       {section === "find" && <Find worldId={worldId} storyId={storyId} state={state} onShow={showFound} />}
-      {section === "time" && <Time worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state}`} />}
       {section === "extensions" && <ExtensionsPage />}
-      {section === "settings" && <Settings />}
       {toasts}
     </Frame>
     </RulebookContext.Provider>

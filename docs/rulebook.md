@@ -14248,3 +14248,17 @@ Code: `src/shared/rulebook-clings.ts`, `src/server/rulebook/clings.ts`, `attache
 in `src/shared/rulebook-breakfree.ts`. Tests: `tests/unit/rulebook-clinging.test.ts`,
 `tests/e2e/13-rulebook-clinging.spec.ts`. With the stand-in only: no real AI has told a fight with
 one of these.
+
+## R224. Healed to all their Hit Points, nobody stays Hurt
+
+The note-taker gives somebody the Hurt tag when the story wounds them, and ended it only when the
+story showed that very wound "treated" with "time to heal". A healer's spell seldom says so: somebody
+could have all their Hit Points back while the narrator was still told that they cannot use the knee.
+
+- **What ends it.** Healing, a spell or a feature that heals, a Short Rest, or Hit Points set by hand,
+  when it leaves them with all their Hit Points. A Long Rest they finish does too, even when they had
+  none to get back. The line says "is no longer Hurt" and names the tag, so Undo brings it back (R124).
+- **What doesn't.** Healing that leaves them short of their maximum, and Temporary Hit Points. A tag
+  given by hand stays until it is ended by hand or by the story (my pick): it may stand for a wound
+  that no spell mends.
+- Only in a world played the Full way, where the app counts Hit Points.
