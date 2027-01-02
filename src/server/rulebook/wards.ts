@@ -15,6 +15,7 @@ import { tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { AURA, AURA_FEET, AURA_KINDS, BANISH, BLINK, BOND, BOND_FEET, FLAMES, auraSays, blinkSays, bondOver, bondSays, flamesSay, goneFrom, outOfReach, shieldBurns } from "../../shared/rulebook-wards.ts";
 import { halvesSays } from "../../shared/rulebook-clings.ts";
+import { swallowedIn } from "../../shared/rulebook-swallow.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { sentAway } from "./away.ts";
@@ -46,7 +47,7 @@ export function feetBetween(world: WorldDb, storyId: number, a: number, b: numbe
 /** What of it holds now: on a map, a Holy Aura is no more than 30 feet about its caster, and an aura of the world's own as far as it says. */
 export const inAura = (world: WorldDb, storyId: number, on: Given[]): Given[] => {
   const far = (g: Given): number | undefined => g.near ?? (g.what === "hallowed" ? AURA_FEET : undefined);
-  return on.some((g) => far(g) !== undefined) ? on.filter((g) => far(g) === undefined || g.personId === g.by || (feetBetween(world, storyId, g.personId, g.by) ?? 0) <= far(g)!) : on;
+  return on.some((g) => far(g) !== undefined) ? on.filter((g) => far(g) === undefined || g.personId === g.by || (!swallowedIn(on, g.personId) && !swallowedIn(on, g.by) && (feetBetween(world, storyId, g.personId, g.by) ?? 0) <= far(g)!)) : on;
 };
 
 const nameOf = (world: WorldDb, id: number): string => world.getPerson(id)?.name ?? "";

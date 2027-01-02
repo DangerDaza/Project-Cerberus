@@ -122,8 +122,8 @@ export const breakCame = (held: string, source: string, success: boolean, ends: 
 export const notTheirSide = (who: string, held: string): string => `${who} fights against ${held}, and frees them of nothing.`;
 
 /** What the vines of a spell do as a turn begins, as the reason beside the damage. */
-export const startsWhy = (source: string, dice: readonly number[], sides: number, plus = 0, whose = "their turn"): string =>
-  `${source}: ${dice.length}d${sides}${plus ? ` + ${plus}` : ""} as ${whose} begins, ${[...dice, ...(plus ? [plus] : [])].join(" + ")}${dice.length > 1 || plus ? ` = ${dice.reduce((a, b) => a + b, plus)}` : ""}.`;
+export const startsWhy = (source: string, dice: readonly number[], sides: number, plus = 0, whose = "their turn", when: "begins" | "ends" = "begins"): string =>
+  `${source}: ${dice.length}d${sides}${plus ? ` + ${plus}` : ""} as ${whose} ${when}, ${[...dice, ...(plus ? [plus] : [])].join(" + ")}${dice.length > 1 || plus ? ` = ${dice.reduce((a, b) => a + b, plus)}` : ""}.`;
 
 /**
  * The label of the saving throw that follows that damage. spells/spell-descriptions/searing-smite: "At the start of

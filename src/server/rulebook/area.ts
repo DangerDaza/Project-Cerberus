@@ -17,6 +17,7 @@ import { ownDoes } from "../../shared/rulebook-own-now.ts";
 import { SQUARE_FEET } from "../../shared/rulebook-map.ts";
 import { givenFrom } from "../../shared/rulebook-leaves.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
+import { quickOf } from "../../shared/rulebook-quick.ts";
 import { afterWords, didWords } from "../../shared/rulebook-short.ts";
 import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
 import { heldLine, type Held } from "../../shared/rulebook-spells.ts";
@@ -31,6 +32,7 @@ import { changeHitPoints, hurtNow, requireFull, rollCheckNow, sceneIds, standing
 import { castingNow } from "./hold.ts";
 import { countedConditions } from "./light.ts";
 import { heldOff } from "./proof.ts";
+import { sheetIn } from "./shape.ts";
 import { unseenNow } from "./sight.ts";
 import { charge, lastingNow, linesNow, stanceNow } from "./stance.ts";
 import { opening } from "./tell.ts";
@@ -598,8 +600,9 @@ function walkOut(world: WorldDb, storyId: number, fight: FightState, me: Fighter
     const have = feetLeft(left, speed);
     if (have >= need) return { costs: [], feet };
     // spells/spell-descriptions/expeditious-retreat: "until the spell ends, you can take that action again as a Bonus
-    // Action." While it is on them and their Bonus Action is there, that is what the Dash takes.
-    const sprint = left.bonus && lastingSprint(lasting, me.personId);
+    // Action." While it is on them and their Bonus Action is there, that is what the Dash takes, and so it is for
+    // whoever's own Bonus Action it is (src/shared/rulebook-quick.ts).
+    const sprint = left.bonus && (lastingSprint(lasting, me.personId) || quickOf(sheetIn(world, storyId, me.personId)).dash);
     const more = (left.actions > 0 || sprint) && !numbed && feetLeft({ ...left, dashes: left.dashes + 1 }, speed) >= need;
     if (dash && more) return { costs: [sprint ? "bonus" : "action"], feet, dash: true };
     return { problem: tooFar(me.name, g.source, need, have, more, g.flat) };

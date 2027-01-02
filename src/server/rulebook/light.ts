@@ -79,6 +79,7 @@ import { classKeyOf } from "../../shared/rulebook-classes.ts";
 import type { Drawn } from "../../shared/rulebook-answers.ts";
 import { companionSheet, readCompanion } from "../../shared/rulebook-companion.ts";
 import { readCalled, readFamiliar } from "../../shared/rulebook-familiar.ts";
+import { readPiece } from "../../shared/rulebook-split.ts";
 import { readKind } from "../../shared/rulebook-kind.ts";
 import { playedSheet, sheetAs } from "../../shared/rulebook-played.ts";
 import type { OwnDone } from "../../shared/rulebook-subplay.ts";
@@ -277,6 +278,8 @@ export function checkSheet(raw: unknown): Sheet {
   if (familiar) sheet.familiar = familiar;
   const called = readCalled(r.called);
   if (called) sheet.called = called;
+  const piece = readPiece(r.piece);
+  if (piece) sheet.piece = piece;
   const experience = readExperience(r.experience);
   if (experience.error) throw new UserError(experience.error);
   if (experience.experience !== null && experience.experience > 0) sheet.experience = experience.experience;
@@ -514,6 +517,7 @@ export function setSheet(world: WorldDb, personId: number, raw: unknown, opts: {
     // Nor whose familiar they are: the casting that gives them a form writes it, and nothing else takes it off.
     if (kept?.body.familiar && !sheet.familiar) sheet.familiar = kept.body.familiar;
     if (kept?.body.called && !sheet.called) sheet.called = kept.body.called;
+    if (kept?.body.piece && !sheet.piece) sheet.piece = kept.body.piece;
     if (kept) world.rules.open.setBody(kept.id, sheet);
     else world.rules.open.add({ kind: SHEET, personId, body: sheet });
   });

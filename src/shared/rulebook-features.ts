@@ -232,6 +232,30 @@ export const FEATURES = [
     full: true,
   },
   {
+    id: "quick-dash",
+    name: "Dash as a Bonus Action",
+    from: "A stat block's Bonus Action",
+    section: "",
+    does: "In a fight, they can take the Dash action for their Bonus Action.",
+    full: true,
+  },
+  {
+    id: "quick-slip",
+    name: "Disengage as a Bonus Action",
+    from: "A stat block's Bonus Action",
+    section: "",
+    does: "In a fight, they can take the Disengage action for their Bonus Action.",
+    full: true,
+  },
+  {
+    id: "quick-hide",
+    name: "Hide as a Bonus Action",
+    from: "A stat block's Bonus Action",
+    section: "",
+    does: "In a fight, they can take the Hide action for their Bonus Action.",
+    full: true,
+  },
+  {
     id: "true-senses",
     name: "Blindsight or Truesight",
     from: "A stat block's Senses",
@@ -298,11 +322,12 @@ export function featuresFor(classId: string, level: number, speciesId: string | 
 export const BLINDSIGHT_FAR = 30;
 
 /**
- * The features a stat block's own traits name: Magic Resistance, Evasion, Pack Tactics and Corrosive Form are the four here. `senses` is
+ * The features a stat block's own traits name: Magic Resistance, Evasion, Pack Tactics and Corrosive Form are the four
+ * here, and what it takes as a Bonus Action in place of its action (docs/rulebook.md R227). `senses` is
  * the stat block's Senses line ("Blindsight 60 ft.; Passive Perception 6"): Blindsight or Truesight there is a
  * feature too. The app keeps no distances, so how far the sense reaches is not kept.
  */
-export function featuresFromStatBlock(block: { sections: readonly { entries: readonly { name: string; text?: string }[] }[] } | null | undefined, senses = ""): FeatureId[] {
+export function featuresFromStatBlock(block: { sections: readonly { title?: string; entries: readonly { name: string; text?: string }[] }[] } | null | undefined, senses = ""): FeatureId[] {
   const entries = (block?.sections ?? []).flatMap((s) => s.entries);
   const names = new Set(entries.map((e) => e.name.replace(/\s*\(.*$/, "").trim()));
   const out: FeatureId[] = [];
@@ -313,6 +338,12 @@ export function featuresFromStatBlock(block: { sections: readonly { entries: rea
   // pudding with a melee attack roll takes 4 (1d8) Acid damage."
   if (names.has("Corrosive Form")) out.push("corrosive");
   if (entries.some((e) => e.name === "Corrosive Form" && /takes \d+ \(1d8\) Acid damage/.test(e.text ?? ""))) out.push("stinging");
+  // "The goblin takes the Disengage or Hide action." A Clay Golem's Hasten is both at once and has to come back, and a
+  // Shadow hides only out of the light: neither is this.
+  const quick = (block?.sections ?? []).filter((s) => s.title === "Bonus Actions").flatMap((s) => s.entries).flatMap((e) => /^The [\w ]+? takes the ((?:Dash|Disengage|Hide|, | or |or )+) action\.$/.exec((e.text ?? "").trim())?.[1] ?? []).join(" ");
+  if (quick.includes("Dash")) out.push("quick-dash");
+  if (quick.includes("Disengage")) out.push("quick-slip");
+  if (quick.includes("Hide")) out.push("quick-hide");
   if (/\b(?:Blindsight|Truesight)\b/.test(senses)) out.push("true-senses");
   // rules-glossary/rules-definitions/blindsight: "you can see within a specific range". The book's stat blocks have it
   // to 10, 30, 60 or 120 feet: the shortest is for whoever is within their reach (src/shared/rulebook-sight.ts).

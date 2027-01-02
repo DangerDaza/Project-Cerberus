@@ -11,7 +11,7 @@
 // still move the map.
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
-import type { MapView, Way } from "../../shared/rulebook-board.ts";
+import { standOf, type MapView, type Way } from "../../shared/rulebook-board.ts";
 import type { Side } from "../../shared/rulebook-fight.ts";
 import { STORY_GROUND } from "../../shared/rulebook-ground-make.ts";
 import { GROUNDS, groundOf } from "../../shared/rulebook-grounds.ts";
@@ -146,6 +146,9 @@ interface View {
   y: number;
 }
 
+/** Where on the one that swallowed them each of them is drawn, in halves of it. */
+const CORNERS = [[0.6, 0.6], [-0.6, 0.6], [0.6, -0.6], [-0.6, -0.6], [0, 0.8], [0, -0.8]] as const;
+
 const clamp = (n: number, low: number, high: number): number => Math.max(low, Math.min(high, n));
 
 export function FightMap({
@@ -198,7 +201,7 @@ export function FightMap({
   /** True while a finger is, or may be, bringing in the panel beside the map: the map stays where it is. */
   leave?: RefObject<boolean>;
 }) {
-  const { ground, stands } = map;
+  const { ground, stands, inside: swallowed } = map;
   const [wide, high] = [widthOf(ground), heightOf(ground)];
   const box = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
@@ -211,9 +214,17 @@ export function FightMap({
   const looks = inside ? looksIn(inside) : null;
 
   const placeOf = useCallback((id: number): { x: number; y: number; r: number } | null => {
+    const mid = (s: Stand) => ({ x: s.x + wideOf(s.size) / 2, y: s.y + wideOf(s.size) / 2, r: wideOf(s.size) / 2 });
     const s = stands.find((x) => x.personId === id);
-    return s ? { x: s.x + wideOf(s.size) / 2, y: s.y + wideOf(s.size) / 2, r: wideOf(s.size) / 2 } : null;
-  }, [stands]);
+    if (s) return mid(s);
+    // Whoever has been swallowed is drawn small, on the one that did it, in a corner of their own.
+    const into = swallowed?.find((x) => x.personId === id);
+    const by = into && stands.find((x) => x.personId === into.by);
+    if (!into || !by) return null;
+    const [c, n] = [mid(by), swallowed!.filter((x) => x.by === into.by).indexOf(into)];
+    const [dx, dy] = CORNERS[n % CORNERS.length]!;
+    return { x: c.x + dx * c.r, y: c.y + dy * c.r, r: Math.max(0.34, c.r * 0.42) };
+  }, [stands, swallowed]);
   /** A view with the edge of the ground no farther in than the middle of the window. */
   const kept = useCallback((v: View): View => {
     const [w, h] = [size.w / v.cell, size.h / v.cell];
@@ -338,8 +349,12 @@ export function FightMap({
     const tall = looks !== null && !lit.has(`${pressed.x},${pressed.y}`) && !stands.some((s) => sameSquare(s, pressed)) && tokens.some((t) => !t.down && looks.has(t.personId) && stands.some((s) => s.personId === t.personId && sameSquare(s, below))) && y - pressed.y > 0.4;
     const square = tall ? below : pressed;
     const on = stands.filter((s) => tokens.some((t) => t.personId === s.personId) && squaresOf(s, s.size).some((q) => sameSquare(q, square)));
-    // Whoever still stands comes before whoever lies on the same square.
-    const who = on.find((s) => !tokens.find((t) => t.personId === s.personId)!.down) ?? on[0];
+    // Whoever is drawn on another, inside them, comes first, and whoever still stands before whoever lies on the same square.
+    const within = swallowed?.find((s) => {
+      const c = tokens.some((t) => t.personId === s.personId) ? placeOf(s.personId) : null;
+      return c && Math.hypot(c.x - x, c.y - y) <= c.r * 0.9;
+    });
+    const who = within ?? on.find((s) => !tokens.find((t) => t.personId === s.personId)!.down) ?? on[0];
     if (aiming && !(who && aiming.people)) return aiming.onPoint?.({ x: clamp(x, 0, wide), y: clamp(y, 0, high) });
     if (who) return onPerson(who.personId);
     if (lit.has(`${square.x},${square.y}`)) return onSquare(square);
@@ -372,7 +387,7 @@ export function FightMap({
       aiming.onPoint?.({ x: clamp(aiming.point.x + by[0], 0, wide), y: clamp(aiming.point.y + by[1], 0, high) });
       return;
     }
-    const start = spot ?? stands.find((s) => s.personId === (aim?.to ?? focus)) ?? { x: 0, y: 0 };
+    const start = spot ?? standOf(map, aim?.to ?? focus) ?? { x: 0, y: 0 };
     const to = { x: clamp(start.x + by[0], 0, wide - 1), y: clamp(start.y + by[1], 0, high - 1) };
     const on = stands.find((s) => tokens.some((t) => t.personId === s.personId && !t.down) && squaresOf(s, s.size).some((q) => sameSquare(q, to)));
     if (on && on.personId !== focus) onPerson(on.personId);
@@ -380,9 +395,10 @@ export function FightMap({
   };
 
   // ---- the drawing -----------------------------------------------------------------------
+  const isInside = (t: Token): boolean => swallowed?.some((s) => s.personId === t.personId) === true;
   const { cell } = at;
   const px = (x: number): number => x * cell;
-  const me = stands.find((s) => s.personId === focus);
+  const me = standOf(map, focus);
   const lineOf = (from: readonly Square[], half: number): string => from.map((s) => `${s.x + 0.5 + half},${s.y + 0.5 + half}`).join(" ");
   const target = aim && placeOf(aim.to);
   const lits = useMemo(() => {
@@ -461,10 +477,10 @@ export function FightMap({
             );
           })}
           {[...tokens]
-            .sort((a, b) => Number(b.down) - Number(a.down))
+            .sort((a, b) => Number(b.down) - Number(a.down) || Number(isInside(a)) - Number(isInside(b)))
             .map((t) => {
               const p = placeOf(t.personId);
-              return p && <Piece key={t.personId} t={t} x={px(p.x)} y={px(p.y)} r={px(p.r) * 0.78} square={stands.find((s) => s.personId === t.personId)!} foot={looks?.has(t.personId) === true} />;
+              return p && <Piece key={t.personId} t={t} x={px(p.x)} y={px(p.y)} r={px(p.r) * 0.78} square={standOf(map, t.personId)!} foot={looks?.has(t.personId) === true && !isInside(t)} />;
             })}
         </g>
       </svg>

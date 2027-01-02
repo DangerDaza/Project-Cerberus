@@ -6,7 +6,10 @@
 // reply written again need nothing more. A new scene ends whatever fight was
 // on.
 
+import { settleSplits } from "./split.ts";
+import { climbsByItself, digestsAtTurnEnd, settleSwallows, spitsAtTurnEnd } from "./swallow.ts";
 import { banishedForGood, blinksAtTurnEnd, settleWards } from "./wards.ts";
+import type { Stand } from "../../shared/rulebook-map.ts";
 import { goneFrom, outOfReach } from "../../shared/rulebook-wards.ts";
 import { awayNow, mindEnds, settleMinds } from "./mind.ts";
 import { atPeace, sidesNow } from "../../shared/rulebook-mind.ts";
@@ -209,6 +212,13 @@ function calledBy(world: WorldDb, storyId: number, holder: Fighter, but: readonl
   });
 }
 
+/** The other half of an ooze that came apart is in the fight, on the same side, and acts right after the one it was (split.ts). */
+export function halfJoins(world: WorldDb, storyId: number, half: { id: number; name: string }, whole: Fighter, at?: Stand): void {
+  // "Each new jelly [...] acts on its Initiative": what a half comes apart into acts on that of the first one too.
+  const fighter: Fighter = { personId: half.id, name: half.name, side: whole.side, own: false, dice: [], mode: "normal", bonus: 0, penalty: 0, total: whole.total, surprised: false, after: whole.half ? whole.after! : whole.personId, half: true, because: [`It came apart from ${whole.name}, and acts on the same Initiative.`] };
+  write(world, storyId, world.currentScene(storyId)!.id, { type: "join", fighter }, null, [], at ? { stands: [at] } : undefined);
+}
+
 /**
  * Put one thing a fight did into the story. When it hands the turn to someone
  * who is dying, their Death Saving Throw is rolled with it, as the book has
@@ -258,6 +268,8 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   // Passing it is a line of its own, whatever the turn held.
   // Whoever a blow drove into a spell's area while a Reaction to it was waited for (docs/rulebook.md R132).
   settleAreas(world, storyId);
+  settleSplits(world, storyId);
+  settleSwallows(world, storyId);
   // And the bead of a Delayed Blast Fireball whose spell a blow ended while a roll of that could still be mended (R154).
   settleWards(world, storyId);
   settleBeads(world, storyId);
@@ -274,6 +286,10 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   savesAtTurnEnd(world, storyId, state);
   // Whoever has no breath is a level of Exhaustion worse as their turn ends (clings.ts; docs/rulebook.md R222).
   chokesAtTurnEnd(world, storyId, state);
+  // What is inside somebody is digested as that one's turn ends, or let out again (swallow.ts; docs/rulebook.md R234).
+  spitsAtTurnEnd(world, storyId);
+  digestsAtTurnEnd(world, storyId, state);
+  settleSwallows(world, storyId);
   // A Monk ends Charmed, Frightened or Poisoned on themself as their turn ends (restore.ts).
   restoresAtTurnEnd(world, storyId, state);
   // A companion that was told nothing does no more than Dodge.
@@ -344,7 +360,7 @@ function castable(world: WorldDb, storyId: number, personId: number, kind: "harm
     // A Ritual read from a Wizard's spellbook takes ten minutes longer, which no turn has.
     if (s.barred || s.bookOnly || s.lent) continue;
     // Only what is rolled at the casting, and only what takes an action: no Reaction, and nothing that takes a minute.
-    if (!effect || effect.when !== "cast" || spellNamed(s.name)?.castingTime !== "Action") continue;
+    if (!effect || effect.when !== "cast" || s.castingTime !== "Action") continue;
     if (kind === "harm" ? effect.damage.length === 0 : !effect.heal) continue;
     // A second spell to concentrate on would end the first.
     if (s.concentration && view.holding) continue;
@@ -414,6 +430,8 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
   // spells/spell-descriptions/web: whoever "starts its turn there" makes the saving throw again. Free to move, and
   // with nobody they fight within their reach, the app's fighter gets out before anything else (area.ts,
   // docs/rulebook.md R107). Whoever stays in it strikes from where they stand, as someone who cannot move does.
+  // Out of a dead monster's belly first of all (swallow.ts; docs/rulebook.md R234).
+  climbsByItself(world, storyId, me.personId);
   const leaves = up(me.personId) && !commandNow(world, storyId, me.personId) && !familiarLinks(world).has(me.personId);
   if (leaves) walksOut(world, storyId, state, me, false);
   const inside = (): Given | undefined => standsIn(lastingNow(world, storyId), me.personId).find((g) => g.out !== undefined);
@@ -885,8 +903,9 @@ export function writeTalk(world: WorldDb, storyId: number, talk: FightTalk): voi
 /** What was told the narrator and every line that came of it are one thing the player did: how many lines that is, kept by the first of them. */
 const TELL = "fight-tell";
 
-export function markTell(world: WorldDb, storyId: number, messageId: number, lines: number): void {
-  world.rules.open.add({ kind: TELL, storyId, turnId: null, body: { from: messageId, lines } });
+/** `ours`: it was the player's doing, though the first line of it is an enemy's answer to it (answer.ts). */
+export function markTell(world: WorldDb, storyId: number, messageId: number, lines: number, ours = false): void {
+  world.rules.open.add({ kind: TELL, storyId, turnId: null, body: { from: messageId, lines, ...(ours ? { ours: true } : {}) } });
 }
 
 /** Ends the fight with how it came out and the short telling that stands for it from now on. */
@@ -912,14 +931,16 @@ export function linesToTakeBack(world: WorldDb, storyId: number): number {
   let last = -1;
   /** The lines up to here came of the telling at `last`, and go with it. */
   let within = -1;
-  const marks = new Map(world.rules.open.list<{ from: number; lines: number }>(TELL, { storyId }).map((e) => [e.body.from, e.body.lines]));
+  const told = world.rules.open.list<{ from: number; lines: number; ours?: true }>(TELL, { storyId });
+  const marks = new Map(told.map((e) => [e.body.from, e.body.lines]));
+  const answered = new Set(told.flatMap((e) => (e.body.ours ? [e.body.from] : [])));
   pending.forEach((m, i) => {
     if (i < from || m.kind !== "dice") return;
     const roll = parseJson<DiceRoll>(m.data);
     const turn = state?.fighters.find((f) => f.personId === state!.turn);
     // A blow struck back in an enemy's turn is the player's doing too, and so is a Reaction that answered a hit (answer.ts).
     const reacted = roll?.cast?.personId ?? roll?.use?.personId;
-    const back = (roll?.attack && state?.fighters.find((f) => f.personId === roll.attack!.personId)?.side === "with") || (reacted !== undefined && state?.fighters.find((f) => f.personId === reacted)?.side === "with");
+    const back = (roll?.attack && state?.fighters.find((f) => f.personId === roll.attack!.personId)?.side === "with") || answered.has(m.id) || (reacted !== undefined && state?.fighters.find((f) => f.personId === reacted)?.side === "with");
     // A command an enemy followed is the app's doing, not the player's, and so are what a turn's beginning did and
     // the way out of a spell's area that the app's own fighter took (area.ts), and what an enemy thought of in its turn.
     // What somebody had ready was decided as they readied it, and happens with what set it off.
