@@ -8,6 +8,7 @@
 
 import type { ActLimit } from "../../shared/rulebook-actwords.ts";
 import { ACT_ID, actsOf, type Act } from "../../shared/rulebook-acts.ts";
+import { retortsOf } from "../../shared/rulebook-retorts.ts";
 import { rushesOf } from "../../shared/rulebook-rushes.ts";
 import { ATTACK_EFFECTS, conditionsFor, damageTaken, type DamagePart, type DamageRolled } from "../../shared/rulebook-attack.ts";
 import { armorNamed } from "../../shared/rulebook-armor.ts";
@@ -27,7 +28,7 @@ import { honedOn } from "../../shared/rulebook-spell-weapons.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
 import type { Apart } from "../../shared/rulebook-tell.ts";
 import type { Square } from "../../shared/rulebook-map.ts";
-import { actCost } from "../../shared/rulebook-turn.ts";
+import { actCost, type Cost, type TurnLeft } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
@@ -89,10 +90,10 @@ export function actsSpent(world: WorldDb, storyId: number, personId: number): { 
   return { recharge, day };
 }
 
-/** What of a stat block's can be used only so often: its actions, and the Bonus Actions that move somebody (rushes.ts). */
+/** What of a stat block's can be used only so often: its actions, the Bonus Actions that move somebody (rushes.ts), and what answers a blow (retorts.ts). */
 function limitedNow(world: WorldDb, storyId: number, personId: number): { name: string; limit?: ActLimit }[] {
   const sheet = sheetIn(world, storyId, personId);
-  return [...actsOf(sheet), ...rushesOf(sheet)].filter((a) => a.limit);
+  return [...actsOf(sheet), ...rushesOf(sheet), ...retortsOf(sheet)].filter((a) => a.limit);
 }
 
 /** Why an action cannot be used again yet, or nothing. */
@@ -263,13 +264,26 @@ export function askedOf(world: WorldDb, storyId: number, raw: unknown, opts: { w
   return { scene, r, person, here, sheet: sheetIn(world, storyId, person.id) };
 }
 
+/** What a Reaction of a stat block costs. */
+export const reacts = ({ left }: { left: TurnLeft }): { costs: Cost[] } | { problem: string } => (left.reaction ? { costs: ["reaction"] } : { problem: "Their Reaction is used until their next turn." });
+
+/** An action that comes with a Reaction of a stat block (retorts.ts; docs/rulebook.md R232), and not in their own turn. */
+export interface Answering {
+  /** What it does, where that is none of the sheet's own actions. */
+  act?: Act;
+  /** The Reaction is paid for already. */
+  paid?: true;
+  /** What was asked for: the same again, where a die of it is thrown again. */
+  asked: unknown;
+}
+
 /**
  * Somebody uses one of their stat block's actions. `{ personId, action, target?, targets? }`: the action's id, and whom
  * it is for, or whom its area has to catch.
  */
-export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
+export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean; answers?: Answering }): DiceRoll {
   const { scene, r, person, here, sheet } = askedOf(world, storyId, raw, opts);
-  const act = actsOf(sheet).find((a) => `${ACT_ID}${a.name}` === r.action);
+  const act = opts.answers?.act ?? actsOf(sheet).find((a) => `${ACT_ID}${a.name}` === r.action);
   if (!act) throw new UserError(`${person.name}'s sheet has no such action.`, 409);
 
   const events = bookEvents(world, storyId);
@@ -302,8 +316,8 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
   if (act.rusts && !rusted) throw new UserError(`${targets[0]!.name} has no ${String(r.choice)} that rust can have. ${act.name} can be at their ${listed(metal).replace(" and ", " or ")}.`, 409);
 
   // The app rolls, never the AI and never the browser.
-  beginRoll("use", raw);
-  const paid = charge(world, storyId, person, ({ left, mine }) => actCost(left, mine, sheet, act.name));
+  beginRoll("use", opts.answers?.asked ?? raw);
+  const paid = opts.answers ? (opts.answers.paid ? {} : charge(world, storyId, person, reacts)) : charge(world, storyId, person, ({ left, mine }) => actCost(left, mine, sheet, act.name));
   const spellsNow = spellEvents(world, storyId);
   const on = lastingNow(world, storyId);
   const fighting = fightNow(world, storyId) !== null;
@@ -540,7 +554,7 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
   if (harmed.length > 0) said.push(...showsSays(world, storyId, person), ...harmed.flatMap((id) => breaksSays(world, storyId, person.id, { id, name: world.getPerson(id)?.name ?? "" })));
   const use: UseRoll = { personId: person.id, who: person.name, action: `${ACT_ID}${act.name}`, name: act.name, spent: [], ...(saves.length > 0 ? { saves } : {}), ...(results.length > 0 ? { results } : {}), notes };
   const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...paid, ...(gives.length > 0 ? { gives } : {}), ...(away.length > 0 ? { away } : {}) };
-  writeRoll(world, { storyId, sceneId: scene.id, text: `Special action. ${said.filter((x) => x !== "").join(" ")}`, data: roll });
+  writeRoll(world, { storyId, sceneId: scene.id, text: `${opts.answers ? "Reaction" : "Special action"}. ${said.filter((x) => x !== "").join(" ")}`, data: roll });
   return roll;
 }
 

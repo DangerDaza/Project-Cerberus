@@ -48,7 +48,7 @@ import { easeNow } from "./heldon.ts";
 import { markOf, markStrike } from "../../shared/rulebook-held.ts";
 import { countedConditions, getSetting, sheetOf, withDice } from "./light.ts";
 import { armorNamed, hindersOf } from "../../shared/rulebook-armor.ts";
-import { askedOf, lessenedBy, type Drawn, type HitAnswer } from "../../shared/rulebook-answers.ts";
+import { askedOf, lessenedBy, meantWhy, type Drawn, type HitAnswer } from "../../shared/rulebook-answers.ts";
 import { againWords } from "../../shared/rulebook-inspire.ts";
 import { heldLine, slotsLeft } from "../../shared/rulebook-spells.ts";
 import { BURNS } from "../../shared/rulebook-fire.ts";
@@ -576,6 +576,12 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     });
     evenOut(world, storyId, attacker.id, made);
     made.because.push(...unheeded);
+    // A Goblin Boss's Redirect Attack: the roll was made before this one was its target (docs/rulebook.md R232).
+    for (const a of opts.again?.answers ?? []) {
+      if (!a.meant) continue;
+      made.mode = a.meant.mode;
+      made.because.push(meantWhy(a));
+    }
     return made;
   };
   let plan = planned();

@@ -14390,9 +14390,9 @@ the armor whole, and Undo gives it back. In a Beast’s form none of it counts. 
 gone from what they carry in every story, as an arrow is (R81).
 
 Not done: a shield, which adds 2 and has no Armor Class of its own to fall to 10 (pick 1468); an
-opponent’s own armor, which a stat block does not name; a Rust Monster’s Reflexive Antennae, which is
-a Reaction; its Destroy Metal and an ooze’s way through a door, which are for the story; and a party
-member the app plays casting *Mending* by themselves.
+opponent’s own armor, which a stat block does not name; a Rust Monster’s Destroy Metal and an ooze’s way
+through a door, which are for the story; and a party member the app plays casting *Mending* by themselves.
+Its Reflexive Antennae, a Reaction, are R232.
 
 Code: `src/shared/rulebook-eaten.ts`, `holdsOut` and `eatenTo` in `src/shared/rulebook-armor.ts`, the
 Given ids `eaten` and `stung` in `src/shared/rulebook-lasting.ts`, `AttackRoll.shotGone`, `eats` in
@@ -14567,10 +14567,10 @@ A Parry or a Riposte on the sheet of somebody on the player’s side is offered 
 
 In a world where enemies fight plainly they do none of it (pick 1486).
 
-An enemy’s answer to a spell is R231. Not done: a Parry against a melee spell attack; and the other Reactions of stat blocks: an
-Ochre Jelly’s Split, a Goblin Boss’s Redirect Attack, a Rust Monster’s Reflexive Antennae, a Shield
-Guardian’s Protection, a Stone Giant’s Deflect Missile and the like. A sheet saved before this keeps
-what it had; filled in from the rule book again it has these too.
+An enemy’s answer to a spell is R231, and a Goblin Boss, a Rust Monster and a Stone Giant are R232. Not
+done: a Parry against a melee spell attack; and the other Reactions of stat blocks: an Ochre Jelly’s
+Split, a Shield Guardian’s Protection and the like. A sheet saved before this keeps what it had; filled in
+from the rule book again it has these too.
 
 Code: `src/shared/rulebook-retorts.ts` reads them, `src/server/rulebook/retorts.ts` uses them,
 `worth` on the rows of `src/shared/rulebook-reactions.ts` says when, and `theirChoice` and
@@ -14615,3 +14615,52 @@ called at the end of `castOnce` in `src/server/rulebook/cast.ts`, and `tapeOf` i
 `src/server/rulebook/dice.ts`. Tests: `tests/unit/rulebook-counters.test.ts`,
 `tests/e2e/13-rulebook-counters.spec.ts`. With the stand-in only: no real AI has told a fight with one of
 these.
+
+## R232. Somebody else takes the blow, and two more answers to one
+
+Three more Reactions of stat blocks that a blow sets off, by the table of R148 and R230.
+
+- **Redirect Attack.** A Goblin Boss: “The goblin chooses a Small or Medium ally within 5 feet of itself. The
+  goblin and that ally swap places, and the ally becomes the target of the attack instead.” The roll stands as
+  it was made and is held against the friend’s Armor Class. On a map the two stand where the other stood.
+- **Reflexive Antennae.** A Rust Monster that is hit “uses Antennae” there and then, at the metal armor or the
+  metal weapon of whoever struck it. The blow still lands. What the antennae do is R226.
+- **Deflect Missile.** A Stone Giant takes 1d10 + 6 off what an arrow does to it, “and if that damage is
+  reduced to 0, the giant can redirect some of the attack’s force”: a DC 17 Dexterity saving throw, or 1d10 + 6
+  Force damage. It waits for a 5 or 6 on a d6 before it can again.
+
+The book lets a Goblin Boss choose as soon as it is rolled at. The app asks once it is known that the blow
+lands, as it does for *Shield*, so nobody spends a Reaction on a miss.
+
+**Which friend, and when (pick 1490).** One whose own armor turns the blow, else the one with the most Hit
+Points, and sooner one who lives through it. Changing places is done with the boss’s Reaction, and “You can make an
+Opportunity Attack when a creature that you can see leaves your reach using its action, its Bonus Action,
+its Reaction, or one of its speeds.” So where it would leave somebody’s reach it is struck at first, and it
+does it only if the blow would bring it down. Struck down as it reaches for its friend, it falls where it
+is: the blow it ran from is spent, and the friend is not hurt. The friend is moved by another, and nobody strikes at them for it.
+
+**On its own turn it changes places with nobody (pick 1491).** It is hit there by what it walked into, and it
+is on its way somewhere.
+
+**The antennae (pick 1492)** go for whoever struck, if that one is within 5 feet and has metal on them, and
+else for the first enemy who is and has. Where nobody does it keeps its Reaction.
+
+**The missile (pick 1493)** is caught when it does 5 or more, since a giant that used its hand on a dart has
+none for the crossbow. It goes back to whoever shot it, or to the next enemy it can see within 60 feet.
+
+What was aimed at the boss keeps the Advantage or Disadvantage it was rolled with. What was meant for it alone,
+a *Hex* or a *Hunter’s Mark*, adds nothing against the friend. Of the rays of a *Scorching Ray* only the
+one that is answered goes astray. A grip on either of the two ends where it no longer reaches. Somebody on the
+player’s side who has one of these is asked as the blow lands, and for Redirect Attack each friend beside them is
+an answer of its own. *Take it back* takes the blow and its answer together. In a world where enemies fight
+plainly they do none of it.
+
+Not done: two who have Redirect Attack passing one blow on between them; a Mummy Lord’s Whirlwind of Sand, which
+answers a blow too; and the Reactions that are no answer to a blow on the one who has them, a Shield Guardian’s
+Protection among them.
+
+Code: `src/shared/rulebook-retorts.ts` reads them, `src/server/rulebook/retorts.ts` finds whom they could be
+done with and uses them, `passed` in `src/shared/rulebook-reactions.ts` says what a friend in the way is worth,
+and `carryOut` in `src/server/rulebook/answer.ts` has the same roll land on somebody else. Tests:
+`tests/unit/rulebook-redirect.test.ts`, `tests/e2e/13-rulebook-redirect.spec.ts`. With the stand-in only:
+no real AI has told a fight with one of these.

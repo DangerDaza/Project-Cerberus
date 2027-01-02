@@ -1200,7 +1200,7 @@ export function FightScreen({
       return (
         <div className="fight-choices" role="group" aria-label={offer.spell ? `Answer ${offer.spell}` : "Answer the hit"} data-fight-answer>
           {offer.answers.map((a) => (
-            <button key={`${a.id}/${a.personId}/${a.amount ?? ""}`} type="button" className="fight-choice" disabled={held} onClick={() => void act("move", () => actions.answer({ answer: a.id, personId: a.personId, ...(a.amount === undefined ? {} : { amount: a.amount }) }))} data-answer={a.id}>
+            <button key={`${a.id}/${a.personId}/${a.amount ?? ""}/${a.at ?? ""}`} type="button" className="fight-choice" disabled={held} onClick={() => void act("move", () => actions.answer({ answer: a.id, personId: a.personId, ...(a.amount === undefined ? {} : { amount: a.amount }), ...(a.at === undefined ? {} : { at: a.at }) }))} data-answer={a.id}>
               <b>
                 {a.personId === own?.personId ? a.name : `${a.who}: ${a.name}`}
                 {a.paid ? `, ${a.paid}` : a.amount === undefined || a.id === "hellish-rebuke" ? "" : ` (${a.amount})`}

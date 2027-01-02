@@ -276,6 +276,12 @@ function strikersAt(world: WorldDb, storyId: number, fight: FightState, me: Figh
   });
 }
 
+/** Who strikes at somebody as a Reaction of theirs takes them to another square: everyone whose reach they are in and who has them out of it there. */
+export function leftAt(world: WorldDb, storyId: number, personId: number, to: Square): number[] {
+  const v = walkOf(world, storyId, personId);
+  return v ? v.strikers.filter((s) => feetApart(s, v.walker) <= s.reach && feetApart(s, { ...v.walker, ...to }) > s.reach).map((s) => s.personId) : [];
+}
+
 /** What the screen draws of it: the ground, everyone's place, and what whoever acts now can do with their feet. */
 export function mapView(world: WorldDb, storyId: number): MapView | null {
   const board = boardNow(world, storyId);

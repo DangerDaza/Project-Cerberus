@@ -88,7 +88,7 @@ import { heldOff } from "./proof.ts";
 import { cannotSee, unseenNow } from "./sight.ts";
 import { setOffNow } from "./react.ts";
 import { reactionSpell } from "../../shared/rulebook-reactions.ts";
-import { lessWhy, lessened, type HitAnswer } from "../../shared/rulebook-answers.ts";
+import { lessWhy, lessened, meantWhy, type HitAnswer } from "../../shared/rulebook-answers.ts";
 import { hiddenWords, hidesWords, isObscured, needsSight, unseenAttackerWhy, unseenSpell, unseenTargetWhy } from "../../shared/rulebook-sight.ts";
 import { kindOf, kindRule, kindSaid, kindSave, wrongKind } from "../../shared/rulebook-kind.ts";
 import { hitDropped, hitFor, noHitWhy, notTheOneHit, onHit, onHitDamage, onHitSays, wrongHit, type Hit } from "../../shared/rulebook-on-hit.ts";
@@ -735,7 +735,7 @@ export interface CastOpts {
   /** It answers what the app has stopped at (answer.ts), which is what sets a Reaction spell off. */
   answering?: true;
   /** The spell is made again as it was, with a Reaction's answer in it: at whom, and which of the spell's rolls at them (R148). */
-  again?: { answer: HitAnswer; at: number; roll: number };
+  again?: { answer: HitAnswer; at: number; roll: number; /** Whom each of its rolls is at, in order, where one of them has another target now. */ order?: number[] };
   /** The bead of a Delayed Blast Fireball explodes by itself (bead.ts): nobody casts anything. `held`: its spell still is, and ends with it. */
   bursts?: { held: boolean };
   /** It is cast with the Ready action: nothing comes of it yet, and its energy is held for what this says, by the level it is cast at (ready.ts; docs/rulebook.md R215). */
@@ -1622,7 +1622,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     if ("problem" in shared) throw new UserError(`${entry.name} has ${shotsWords(shots, count)}${entry.level > 0 && shots.perSlot ? ` with a level ${slot} spell slot` : ""}, and more than that were asked for.`);
     for (const x of shared.to) struck.set(x.id, x.count);
     const whose = (personId: number) => targets.find((t) => t.id === personId)!;
-    if (!shots.sure) each = shared.to.flatMap((x) => Array.from({ length: x.count }, () => whose(x.id)));
+    if (!shots.sure) each = opts.again?.order?.length === count ? opts.again.order.map(whose) : shared.to.flatMap((x) => Array.from({ length: x.count }, () => whose(x.id)));
     if (count > 1) {
       const said = shotsWords(shots, count);
       ownWhy.push(`${said[0]!.toUpperCase()}${said.slice(1)}: ${shared.to.map((x) => `${x.count} at ${whose(x.id).name}`).join(", ")}.`);
@@ -1867,6 +1867,11 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
       if (answer?.off) {
         plan.penalty += answer.off;
         plan.because.push(`${answer.name}: ${answer.off} comes off the attack roll.`);
+      }
+      // A Goblin Boss's Redirect Attack: the roll was made before this one was its target (docs/rulebook.md R232).
+      if (answer?.meant) {
+        plan.mode = answer.meant.mode;
+        plan.because.push(meantWhy(answer));
       }
       const thrown = attackFor(world, storyId, caster.id, plan);
       // "Each time a creature hits you with an attack roll": a d6 for each duplicate that is left, thrown by whoever

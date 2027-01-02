@@ -29,17 +29,18 @@ import { UserError } from "../errors.ts";
 import { attackWith, type AttackOpts } from "./attack.ts";
 import { blowOn } from "./blow.ts";
 import { castCountered, castSpell, castingView, sideWith } from "./cast.ts";
-import { apart, withDice } from "./dice.ts";
+import { apart, noTape, withDice, writeRoll } from "./dice.ts";
 import { fightNow, markTell } from "./fight.ts";
 import { bookEvents, requireFull, standingNow } from "./full.ts";
 import { spellNamed } from "./library.ts";
 import { countedConditions, familiarLinks, getSetting, sheetOf } from "./light.ts";
 import { feetNow } from "./react.ts";
-import { retortNow } from "./retorts.ts";
+import { marksNow, retortNow } from "./retorts.ts";
 import { sheetIn } from "./shape.ts";
 import { turnLeftNow } from "./stance.ts";
 import { unseenNow } from "./sight.ts";
 import { playViewUses, useFeature, usesView } from "./uses.ts";
+import type { BookEvent } from "../../shared/rulebook-full.ts";
 import { HELD } from "../../shared/rulebook-takes.ts";
 import { classLevel, totalLevel } from "../../shared/rulebook-multi.ts";
 import type { Fighter } from "../../shared/rulebook-fight.ts";
@@ -123,7 +124,7 @@ function momentOf(roll: DiceRoll, personId: number, name: string): { m: Moment; 
     if (a.targetId !== personId) return null;
     const dealt = roll.book?.type === "damage" ? roll.book.amount : 0;
     const kinds = [...new Set(a.damage.map((d) => d.kind as string).filter((k) => k !== ""))];
-    return { m: { by: a.who, to: name, hits: [{ total: roll.total, ac: a.ac, rolled20: roll.rolled === 20 }], dealt, kinds, ...(a.how === "melee" ? { melee: true as const } : {}) }, hit: true, hurt: true, up: (roll.stood?.before.state ?? "up") === "up" };
+    return { m: { by: a.who, to: name, hits: [{ total: roll.total, ac: a.ac, rolled20: roll.rolled === 20 }], dealt, kinds, ...(a.how === "melee" ? { melee: true as const } : { shot: true as const }) }, hit: true, hurt: true, up: (roll.stood?.before.state ?? "up") === "up" };
   }
   const c = roll.cast!;
   const at = c.results.filter((r) => r.targetId === personId);
@@ -136,7 +137,7 @@ function momentOf(roll: DiceRoll, personId: number, name: string): { m: Moment; 
   const dealt = first ? first.damage.reduce((n, d) => n + d.total, 0) : hurts.reduce((n, b) => n + b.amount, 0);
   const kinds = [...new Set((first ?? at[0]!).damage.map((d) => d.kind as string).filter((k) => k !== ""))];
   const hits = landed.map((r) => ({ total: usedOf(r.attack!) + r.attack!.bonus - r.attack!.penalty, ac: r.attack!.ac, rolled20: usedOf(r.attack!) === 20 }));
-  return { m: { by: c.who, to: name, hits, dealt, kinds, spell: c.spell, ...(darts ? { darts: true as const } : {}) }, hit: landed.length > 0 || darts, hurt: hurts.some((b) => b.taken > 0), up: (at.find((r) => r.stood)?.stood?.before.state ?? "up") === "up" };
+  return { m: { by: c.who, to: name, hits, dealt, kinds, spell: c.spell, ...(darts ? { darts: true as const } : {}), ...(first?.attack?.how === "ranged" ? { shot: true as const } : {}) }, hit: landed.length > 0 || darts, hurt: hurts.some((b) => b.taken > 0), up: (at.find((r) => r.stood)?.stood?.before.state ?? "up") === "up" };
 }
 
 /**
@@ -243,9 +244,21 @@ function waysOf(world: WorldDb, storyId: number, waits: Waiting, fighters: reado
     // A stat block's, by its name.
     const retort = rule.is === "act" ? retortNow(world, storyId, { id: personId, name: who.name }, rule.name) : undefined;
     if (rule.is === "act" && !retort) return;
-    if (retort) me.guard = retort.guard;
-    if (rule.fits && !rule.fits(m, me)) return;
+    if (retort?.does.is === "parries") me.guard = retort.does.guard;
+    if (retort?.does.is === "catches") me.off = `${retort.does.off.count}d${retort.does.off.sides} + ${retort.does.off.plus}`;
     const choice = { id: rule.id, personId, who: who.name, name: rule.name };
+    if (order === "before" && !usable(world, storyId, personId)) me.down = true;
+    // One that is done with somebody, or to somebody, is a way of its own for each of them.
+    const marks = retort && marksNow(world, storyId, { id: personId, name: who.name }, retort, doer.personId);
+    if (marks) {
+      for (const { id: at, ...mark } of marks) {
+        const with_ = { ...me, mark };
+        if (!rule.fits || rule.fits(m, with_)) ways.push({ choice: { ...choice, would: rule.would(m, with_), at }, rule, m, me: with_ });
+      }
+      taken.add(`${rule.id}/${personId}`);
+      return;
+    }
+    if (rule.fits && !rule.fits(m, me)) return;
     if (rule.is !== "spell") {
       if (rule.is === "feature" && !can(personId, rule.id)) return;
       ways.push({ choice: { ...choice, would: rule.would(m, me) }, rule, m, me });
@@ -366,7 +379,7 @@ export function answerHit(world: WorldDb, storyId: number, raw: unknown, opts: {
   const offer = answersNow(world, storyId);
   const waits = newestMoment(world, storyId);
   if (!offer || !waits) throw new UserError("There is no hit to answer. A Reaction to a hit is taken at once, before anything else happens.", 409);
-  const chosen = offer.answers.find((x) => x.id === r.answer && x.personId === r.personId && x.amount === (typeof r.amount === "number" ? r.amount : undefined));
+  const chosen = offer.answers.find((x) => x.id === r.answer && x.personId === r.personId && x.amount === (typeof r.amount === "number" ? r.amount : undefined) && x.at === (typeof r.at === "number" ? r.at : undefined));
   if (!isAnswer(r.answer) || !chosen) throw new UserError("That is not an answer anybody has to this hit.", 409);
   const { roll } = waits;
 
@@ -386,7 +399,7 @@ function carryOut(world: WorldDb, storyId: number, waits: Waiting, chosen: Answe
   const order = orderOf(rule, roll);
   /** The Reaction itself, by the code it goes through at any other time. */
   const react = (): DiceRoll => {
-    if (rule.is !== "spell") return useFeature(world, storyId, { personId: chosen.personId, action: rule.is === "act" ? `${ACT_ID}${rule.name}` : chosen.id }, { ...opts, ...(order === "before" ? { answering: true as const } : {}), kinds: momentOf(roll, chosen.personId, chosen.who)?.m.kinds ?? [] });
+    if (rule.is !== "spell") return useFeature(world, storyId, { personId: chosen.personId, action: rule.is === "act" ? `${ACT_ID}${rule.name}` : chosen.id, ...(chosen.at === undefined ? {} : { target: chosen.at }) }, { ...opts, ...(order === "before" || rule.is === "act" ? { answering: true as const } : {}), kinds: momentOf(roll, chosen.personId, chosen.who)?.m.kinds ?? [] });
     const casting = castingView(world, storyId).find((c) => c.personId === chosen.personId);
     const ready = castable(casting, rule, turnLeftNow(world, storyId, chosen.personId)!);
     const pay = ready?.pays.find((p) => chosen.amount === undefined || p.slot === chosen.amount);
@@ -404,20 +417,74 @@ function carryOut(world: WorldDb, storyId: number, waits: Waiting, chosen: Answe
     // What a spell leaves on whoever cast it (Shield's +5 to Armor Class) is on them now, kept by the casting's own
     // line, and what is made again meets it. A feature says what it does to the attack.
     const answer: HitAnswer = { name: rule.name, ...(used.use?.answer ?? {}) };
+    /** Who takes it instead, when whoever it was for has changed places with them (docs/rulebook.md R232). */
+    const instead = rule.id === "redirect-attack" ? chosen.at : undefined;
+    if (instead !== undefined && !usable(world, storyId, chosen.personId)) return spentOn(world, storyId, roll, chosen, rule.name);
     if (roll.cast) {
       const tape = roll.tape;
       if (!tape) throw new UserError("That spell cannot be answered any more.", 409);
       // Which of its rolls the answer is for: the first that hit whoever it was done to.
       const at = roll.cast.results.findIndex((x) => hitBy(x) && (rule.who === "side" ? sideWith(world, storyId, chosen.personId, x.targetId) : x.targetId === chosen.personId));
-      const target = roll.cast.results[at]?.targetId ?? chosen.personId;
-      return withDice(tape.dice, roll.inspired, () => castSpell(world, storyId, tape.request, { ...opts, ...(struck.releases ? { releases: struck.releases } : {}), again: { answer, at: target, roll: at } }));
+      const target = instead ?? roll.cast.results[at]?.targetId ?? chosen.personId;
+      const order = instead === undefined ? undefined : roll.cast.results.map((x, n) => (n === at ? instead : x.targetId));
+      if (instead !== undefined) answer.meant = { who: chosen.who, mode: roll.cast.results[at]!.attack!.mode };
+      // The ray that is turned is at somebody else. In the area of a burst each of the two stands where the other did.
+      const asked = (tape.request && typeof tape.request === "object" ? tape.request : {}) as { targets?: unknown[] };
+      const others = roll.cast.results.every((x) => x.attack) ? order : asked.targets?.map((x) => (Number(x) === chosen.personId ? instead : Number(x) === instead ? chosen.personId : x));
+      const request = instead === undefined ? tape.request : { ...asked, targets: others };
+      const out = withDice(tape.dice, roll.inspired, () => castSpell(world, storyId, request, { ...opts, ...(struck.releases ? { releases: struck.releases } : {}), again: { answer, at: target, roll: at, ...(order ? { order } : {}) } }));
+      if (rule.id === "deflect-missile" && caught(out.cast?.results[at])) flungBack(world, storyId, chosen, attackerId, rule.name);
+      return out;
     }
     // A die of it that somebody threw again with Heroic Inspiration stays thrown again, and stays spent.
-    const out = attackWith(world, storyId, raw ?? roll.again!.asked, { ...struck, again: { drawn: remake!.drawn, answers: [...remake!.answers, answer], ...(remake!.used.length > 0 ? { used: remake!.used } : {}), ...(roll.inspired ? { inspired: roll.inspired } : {}), ...(roll.mended ? { mended: roll.mended } : {}) } });
-    const blow = rule.is === "act" && out.attack && !out.attack.hit ? retortsOf(sheetIn(world, storyId, chosen.personId)).find((x) => x.name === rule.name)?.blow : undefined;
-    if (blow) strikeAfter(world, storyId, chosen, blow, attackerId, rule.name);
+    if (instead !== undefined) answer.meant = { who: chosen.who, mode: roll.attack!.mode };
+    const asked: Record<string, unknown> = { ...((raw ?? roll.again!.asked) as Record<string, unknown>), ...(instead === undefined ? {} : { targetId: instead }) };
+    const strike = (as: Record<string, unknown>): DiceRoll => attackWith(world, storyId, as, { ...struck, again: { drawn: remake!.drawn, answers: [...remake!.answers, answer], ...(remake!.used.length > 0 ? { used: remake!.used } : {}), ...(roll.inspired ? { inspired: roll.inspired } : {}), ...(roll.mended ? { mended: roll.mended } : {}) } });
+    let out: DiceRoll;
+    try {
+      out = strike(asked);
+    } catch (err) {
+      // What was meant for the one may be nothing for the other: a Hex, a Hunter's Mark.
+      if (!(err instanceof UserError) || instead === undefined || !Array.isArray(asked.extras) || asked.extras.length === 0) throw err;
+      out = strike({ ...asked, extras: [] });
+    }
+    if (rule.is === "act" && out.attack && !out.attack.hit) {
+      const does = retortsOf(sheetIn(world, storyId, chosen.personId)).find((x) => x.name === rule.name)?.does;
+      if (does?.is === "parries" && does.blow) strikeAfter(world, storyId, chosen, does.blow, attackerId, rule.name);
+    }
+    if (rule.id === "deflect-missile" && out.attack?.hit && caught(out)) flungBack(world, storyId, chosen, attackerId, rule.name);
     return out;
   });
+}
+
+/** Whether nothing of its damage is left to take. */
+const caught = (did: { book?: BookEvent } | undefined): boolean => did !== undefined && (did.book?.type !== "damage" || did.book.amount === 0);
+
+/** A missile that did nothing goes on to somebody else: whoever shot it, or the first of the others who can be seen and is near enough. */
+function flungBack(world: WorldDb, storyId: number, by: { personId: number }, attackerId: number, name: string): void {
+  const fighters = fightNow(world, storyId)?.fighters ?? [];
+  const side = fighters.find((f) => f.personId === by.personId)?.side;
+  for (const target of [attackerId, ...fighters.filter((f) => f.side !== side && f.personId !== attackerId).map((f) => f.personId)]) {
+    try {
+      useFeature(world, storyId, { personId: by.personId, action: `${ACT_ID}${name}`, target, back: true }, { writing: false, answering: true });
+      return;
+    } catch (err) {
+      if (!(err instanceof UserError)) throw err;
+    }
+  }
+}
+
+/** Whoever it was for was struck down reaching for an ally, and is where they were: it is spent, and does nothing to anybody in their place. */
+function spentOn(world: WorldDb, storyId: number, was: DiceRoll, fallen: AnswerChoice, name: string): DiceRoll {
+  const { tape: _tape, again: _again, waits: _waits, gives, ...kept } = was;
+  const roll: DiceRoll = { ...kept, answered: name, ...(gives ? { gives: gives.filter((g) => g.personId !== fallen.personId) } : {}) };
+  if (roll.attack) {
+    roll.attack = { ...roll.attack, hit: false, crit: false, damage: [] };
+    for (const key of ["book", "stood", "held", "away", "lifts"] as const) delete roll[key];
+  } else roll.cast = { ...roll.cast!, results: roll.cast!.results.filter((x) => x.targetId !== fallen.personId) };
+  noTape();
+  writeRoll(world, { storyId, sceneId: world.currentScene(storyId)!.id, text: `${(was.attack ?? was.cast!).who}'s blow comes down where ${fallen.who} has fallen already, and does nothing more.`, data: roll });
+  return roll;
 }
 
 /** The blow that goes with a Riposte, once what it turned has missed: "if within range", so it is left out where they cannot reach. */
@@ -466,7 +533,9 @@ export function theirChoice(world: WorldDb, storyId: number, line: { id: number;
   for (const { choice, rule, m, me } of waysOf(world, storyId, waits, fight.fighters, doer, "against")?.ways ?? []) {
     if (!rule || !m || !me) continue;
     const first = orderOf(rule, roll) === "before";
-    const worth = first && !before ? 0 : (rule.worth?.(m, me) ?? 0);
+    // On its own turn it is on its way somewhere, and changes places with nobody (pick 1491).
+    const stays = rule.id === "redirect-attack" && fight.turn === choice.personId;
+    const worth = (first && !before) || stays ? 0 : (rule.worth?.(m, me) ?? 0);
     if (worth > (best.get(choice.personId)?.worth ?? 0)) best.set(choice.personId, { way: { choice, rule, m, me }, worth, before: first });
   }
   const [it] = [...best.values()].sort((x, y) => Number(y.before) - Number(x.before) || y.worth - x.worth);

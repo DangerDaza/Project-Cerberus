@@ -35,6 +35,8 @@ export interface Moment {
   level?: number;
   /** It was an attack made by hand, not from a distance. */
   melee?: true;
+  /** It was an attack roll made from a distance, with a spell or without. */
+  shot?: true;
 }
 
 /** Whoever would take the Reaction, as far as the words need them. */
@@ -49,8 +51,14 @@ export interface Reactor {
   damage?: string;
   /** The spell is theirs to cast as often as they like: no spell slot, and nothing that is counted by the day. */
   spare?: true;
+  /** What set it off brings them down, as it stands. */
+  down?: true;
   /** What their stat block's Reaction adds to their Armor Class, where they hold a weapon to do it with. */
   guard?: number;
+  /** What it takes off the damage, in dice: "1d10 + 6". */
+  off?: string;
+  /** Whom it is done with or to. For an ally who takes the blow: their Armor Class, the Hit Points they have, and whether somebody strikes as the two change places. */
+  mark?: { who: string; ac?: number; hp?: number; opens?: true };
 }
 
 export interface ReactionRule {
@@ -106,6 +114,18 @@ const PARRIES: Pick<ReactionRule, "on" | "who" | "is" | "order" | "spells" | "fi
   would: (m, r) => shieldWould(m.hits[0]!, r.guard).words,
 };
 
+/**
+ * What a Goblin Boss saves by having an ally take the blow: all of it where the ally's armor turns it, less where the
+ * ally is hurt, and less again where it kills them. Where somebody gets to strike as the two change places nothing is
+ * saved by it, and only one whom the blow would bring down does it all the same (docs/rulebook.md, pick 1490).
+ */
+function passed(m: Moment, r: Reactor): number {
+  const hit = m.hits[0];
+  if (!hit || !r.mark || m.dealt <= 0 || (r.mark.opens && !r.down)) return 0;
+  const turns = !hit.rolled20 && hit.total < (r.mark.ac ?? 0);
+  return m.dealt * (turns ? 1 : (r.mark.hp ?? 0) > m.dealt ? 0.9 : 0.8) * (r.mark.opens ? 0.5 : 1);
+}
+
 /** What Shield would do to all that hit them. */
 function shielded(m: Moment): string {
   if (m.darts) return "No dart would do any damage.";
@@ -151,6 +171,9 @@ export const REACTIONS: readonly ReactionRule[] = [
   { id: "parry", name: "Parry", ...PARRIES, worth: (m, r) => turned(m, r.guard ?? 0) },
   // And a blow of their own, where it misses for that.
   { id: "riposte", name: "Riposte", ...PARRIES, worth: (m, r) => 2 * turned(m, r.guard ?? 0) },
+  { id: "redirect-attack", name: "Redirect Attack", on: "hit", who: "target", is: "act", order: "before", sees: true, fits: (m, r) => m.hits.length > 0 && r.mark !== undefined, would: (m, r) => `${r.mark!.who} changes places with ${m.to} and is the target instead, with an Armor Class of ${r.mark!.ac}.`, worth: passed },
+  { id: "reflexive-antennae", name: "Reflexive Antennae", on: "hit", who: "target", is: "act", order: "after", fits: (_, r) => r.mark !== undefined, would: (_, r) => `The hit stands, and rust may take what metal ${r.mark!.who} has.`, worth: () => 6 },
+  { id: "deflect-missile", name: "Deflect Missile", on: "hit", who: "target", is: "act", order: "before", harm: true, fits: (m, r) => m.shot === true && r.off !== undefined && deflects(m.kinds, 0), would: (m, r) => `${r.off} would come off its ${m.dealt} damage.`, worth: (m) => (m.dealt >= 5 ? Math.min(m.dealt, 11.5) : 0) },
 ];
 
 export const reactionNamed = (id: string): ReactionRule | undefined => REACTIONS.find((r) => r.id === id);
