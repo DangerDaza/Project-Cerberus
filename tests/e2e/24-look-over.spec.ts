@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { stateNow, composer, elseList, ensureConnected, job, openElse, openStory, part, say, settingSwitch, drawnAs } from "./helpers.ts";
+import { atlasLine, stateNow, composer, elseList, ensureConnected, job, openElse, openStory, part, say, settingSwitch, drawnAs } from "./helpers.ts";
 
 // The look-over of the whole app, once every part had its screens: Settings
 // as one list of sections with one page beside it, the words under the line in
@@ -262,17 +262,25 @@ test("the words under the line come in three groups, and the first keeps a row t
   expect(Math.abs(third.y - second.y)).toBeLessThan(2);
 });
 
-test("a story's other pages are a short list, and the Atlas shows its chapters only while it is open", async ({ page, request }) => {
+test("a story's other pages are a short list, and the Atlas's pages are the list only while one of them is open", async ({ page, request }) => {
   await openStory(page, request);
   await openElse(page, "Who is here");
-  await expect(elseList(page).getByRole("link")).toHaveText(["Atlas", "Sibyl", "Who is here", "Find in the story", "Prompt inspector", "Settings", "Guide", "Leave the story"]);
+  const short = ["Atlas", "Sibyl", "Your character", "Who is here", "Find in the story", "Prompt inspector", "Settings", "Guide", "Leave the story"];
+  await expect(elseList(page).getByRole("link")).toHaveText(short);
 
+  // The Atlas's front page lists its pages on the page itself; the list beside it stays short.
   await elseList(page).getByRole("link", { name: /^Atlas/ }).click();
-  await expect(elseList(page).getByRole("link", { name: "Characters", exact: true })).toBeVisible();
-  // Nothing is called "The world" beside "The world now".
-  await expect(elseList(page).getByRole("link", { name: "The world", exact: true })).toHaveCount(0);
+  await expect(atlasLine(page, "Characters")).toBeVisible();
+  await expect(elseList(page).getByRole("link")).toHaveText(short);
+
+  // Inside one of its pages the list is the Atlas's own, with the way back on top.
   await openElse(page, "Big changes");
   await expect(page.getByRole("heading", { name: "Big changes", level: 1 })).toBeVisible();
+  await expect(elseList(page).getByRole("link").first()).toHaveText("Atlas");
+  await expect(elseList(page).getByRole("link", { name: "Characters", exact: true })).toBeVisible();
+  await expect(elseList(page).getByRole("link", { name: "Who is here" })).toHaveCount(0);
+  // Nothing is called "The world" beside "Scene tracker".
+  await expect(elseList(page).getByRole("link", { name: "The world", exact: true })).toHaveCount(0);
 });
 
 test("a world's pages are a short list, and its Atlas holds the rest", async ({ page, request }) => {

@@ -101,7 +101,7 @@ test("the Memory page's search box finds a note that has none of the words typed
   await say(page, "The neighbour keeps a terrier called Pip. The kettle is blue. The gate squeaks at night. The shed roof leaks. The lamp on the stairs flickers.");
 
   await page.goto(`/#/world/${worldId}/memory`);
-  await expect(page.getByRole("heading", { name: "What this world remembers" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Memory", level: 1 })).toBeVisible();
   const box = page.getByPlaceholder("Search the notes");
   const close = page.locator("section", { has: page.getByRole("heading", { name: "Close in meaning" }) });
 

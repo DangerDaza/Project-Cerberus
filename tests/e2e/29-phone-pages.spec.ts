@@ -60,7 +60,10 @@ function hardToPress(page: Page): Promise<string[]> {
   return page.evaluate((finger) => {
     const found: string[] = [];
     const name = (el: Element): string => `${el.tagName.toLowerCase()} "${(el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 40)}"`;
+    // What stands behind a page opened over everything (a character's page) takes no finger until that is closed.
+    const over = document.querySelector("dialog:modal");
     for (const el of document.querySelectorAll("a[href], button, summary, select, textarea, input, [role=button]")) {
+      if (over && !over.contains(el)) continue;
       if (!el.checkVisibility({ visibilityProperty: true }) || el.classList.contains("sr-only")) continue;
       // The way past the list of pages is for the keyboard, and has no size until Tab reaches it.
       if (el.classList.contains("skip")) continue;
@@ -136,10 +139,10 @@ test("a signed-in phone can open every page, is refused nothing, and can press e
   expect(guide.length, "chapters of the guide").toBeGreaterThan(15);
   expect(ofWorld.length, "pages of a world").toBeGreaterThan(8);
   expect(ofStory.length, "pages of a story").toBeGreaterThan(8);
-  expect(ofStory).toContain(`${story}/word`);
+  expect(ofStory).toContain(`${story}/people/you`);
   expect(ofWorld).toContain(`${world}/days`);
   expect(ofWorld).toContain(`${world}/start`);
-  expect(ofStory).toContain(`${story}/hour`);
+  expect(ofStory).toContain(`${story}/days`);
 
   const every = [...new Set([...root, ...guide, ...chapter, `${world}/pages`, ...ofWorld, story, `${story}/else`, ...ofStory])];
   for (const address of every) {

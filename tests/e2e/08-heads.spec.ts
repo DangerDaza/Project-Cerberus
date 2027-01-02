@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { MaterialView } from "../../src/shared/rules.ts";
 import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { chapter, stateNow, backToStory, ensureConnected, finished, job, json, newStreet, openElse, part, replies, say, sayFrom, settingSwitch, drawnAs } from "./helpers.ts";
+import { chapter, openPerson, stateNow, backToStory, ensureConnected, finished, job, json, newStreet, openElse, part, replies, say, sayFrom, settingSwitch, drawnAs } from "./helpers.ts";
 
 // The two heads. The test server starts with them asleep and with dice that
 // always come up lowest, so a roll always strikes, the first piece is always
@@ -140,11 +140,12 @@ test("Evil is handed a Knife, its page shows its working, the narrator is told o
   expect(state.heads.tension[2]).toMatchObject({ score: 8, byHand: true, read: 2 });
   expect(state.heads.going[2]).toMatchObject({ score: 9, byHand: true, read: 5 });
 
-  // The world's page lists the Knife, and a chance card can be written there.
-  await page.goto(`/#/world/${worldId}`);
-  await chapter(page, "Knives and chance");
-  await expect(page.locator('[data-material="knives"]')).toContainText(DEBT);
-  await expect(page.locator('[data-material="knives"]')).toContainText("On Walter Brask");
+  // The Knife is on the page of whoever it is on, and a chance card is written under Random events.
+  const walter = await openPerson(page, worldId, "Walter Brask", "Secrets");
+  await expect(walter.locator("[data-knives-of]")).toContainText(DEBT);
+  await page.goto(`/#/world/${worldId}/chance`);
+  await expect(page.locator('[data-material="cards"]')).toBeVisible();
+  await expect(page.locator('[data-material="knives"]')).toHaveCount(0);
   await page.getByRole("button", { name: "Add a card" }).click();
   const form = page.getByRole("dialog", { name: "A new chance card" });
   await form.getByLabel("Which way it falls").selectOption("good");
@@ -152,12 +153,13 @@ test("Evil is handed a Knife, its page shows its working, the narrator is told o
   await form.getByRole("button", { name: "Save" }).click();
   await expect(page.locator('[data-material="cards"]')).toContainText("A travelling fair sets up on the common.");
   await expect(page.locator('[data-material="cards"]')).toContainText("Good luck");
-  await page.getByRole("button", { name: "Add a Knife" }).click();
+  const callum = await openPerson(page, worldId, "Callum Reyes", "Secrets");
+  await callum.locator("[data-knives-of]").getByRole("button", { name: "Add a Knife" }).click();
   const knife = page.getByRole("dialog", { name: "A new Knife" });
-  await knife.getByLabel("Who it is on").selectOption({ label: "Callum Reyes" });
+  await expect(knife.getByLabel("Who it is on")).toBeDisabled();
   await knife.getByLabel("What is true").fill("Callum took forty pounds from the till at Hollin's and has not put it back.");
   await knife.getByRole("button", { name: "Save" }).click();
-  await expect(page.locator('[data-material="knives"] [data-knife]')).toHaveCount(2);
+  await expect(callum.locator("[data-knives-of] [data-knife]")).toHaveCount(1);
 });
 
 test("a head's colour is full while its reply is the newest, and drained once the story has moved on", async ({ page, request }) => {

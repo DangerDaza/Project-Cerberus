@@ -904,6 +904,8 @@ dialog.modal.modal-sheet::backdrop {
 /* The way back out of a list that was opened from another: "‹ Atlas" over the Atlas's pages. */
 .frame-index a[data-way-back]::before {
   content: "\2039\00a0";
+  /* The mark is for the eye: the link is still called "Atlas". */
+  content: "\2039\00a0" / "";
 }
 
 /* The name of a group of words, over the first of them. */

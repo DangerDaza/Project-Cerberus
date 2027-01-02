@@ -44,7 +44,7 @@ export async function setNarratorModel(request: APIRequestContext, model: string
 /** One option of a choice that has what each does written beside it. */
 export const told = (scope: Page | Locator, label: string, option: string) => scope.getByRole("radiogroup", { name: label }).locator(`[data-told="${option}"] input`);
 
-/** A world's Rules in Settings, reached the way a player does: by the link on the world's Rule book page. */
+/** A world's Rules in Settings, reached the way a player does: by the link on the world's Homebrew page. */
 export async function worldRules(page: Page, worldId: string): Promise<void> {
   await page.goto(`/#/world/${worldId}/rulebook`);
   await page.locator("[data-rules-moved]").getByRole("link", { name: "Settings, under Rules" }).click();
@@ -103,15 +103,24 @@ export async function openStory(page: Page, request: APIRequestContext): Promise
 // one key away, listed under "Everything else".
 
 /** The words that name a story's other pages, as the list of everything else reads. */
-export type ElseWord = "Sibyl" | "Who is here" | "Scene tracker" | "At this hour" | "The last reply" | "Memory" | "Quests" | "What you have heard" | "The two heads" | "Big changes" | "Reputation" | "Mystery" | "Time and cost" | "Extensions" | "Settings";
+export type ElseWord = "Sibyl" | "Who is here" | "Scene tracker" | "Schedules" | "At this hour" | "The last reply" | "Memory" | "Quests" | "What you have heard" | "The two heads" | "Big changes" | "Reputation" | "Mystery" | "Time and cost" | "Extensions" | "Settings";
 
 /** The list of everything a story has besides its words. */
 export const elseList = (page: Page) => page.getByRole("navigation", { name: "Everything else" });
 
 /** The leaves of the prompt inspector, by the word that leads to each. */
 const LEAVES: readonly ElseWord[] = ["The last reply", "Time and cost"];
-/** What is a chapter of the Atlas, and so a word of the list only while the Atlas is open. */
-const CHAPTERS: readonly ElseWord[] = ["Scene tracker", "At this hour", "Memory", "Quests", "What you have heard", "Big changes", "Reputation", "Mystery"];
+/** What is a page of the Atlas, and so a word of the list only while one of the Atlas's pages is open. */
+const CHAPTERS: readonly ElseWord[] = ["Scene tracker", "Schedules", "Memory", "Big changes", "Mystery"];
+/** What was a page of the Atlas and is now on the page of whoever is played: the tab it is under. */
+const ON_YOUR_PAGE: Partial<Record<ElseWord, string>> = { Quests: "Quests", "What you have heard": "Memory", Reputation: "Reputation" };
+
+/** One of the Atlas's pages, on the Atlas's own front page: the line that leads to it. */
+export const atlasLine = (page: Page, word: string): Locator =>
+  page.locator(".atlas-chapters a", { has: page.locator(".atlas-word", { hasText: new RegExp(`^${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( \\d+)?$`) }) });
+
+/** The page of whoever is played, while it is open over the story. */
+export const yourPage = (page: Page): Locator => page.locator("dialog[open]:has(.workshop)");
 
 /** One word of that list, or of the prompt inspector's leaves. Its name can end in a note, such as "Quests 2 open". */
 export const elseWord = (page: Page, word: ElseWord) =>
@@ -128,28 +137,70 @@ export async function openElse(page: Page, word: ElseWord): Promise<void> {
   // Settings is no page of the story, so the way from there is through the story.
   if (word !== "The two heads" && word !== "Settings" && (await page.locator(".settings-page").isVisible())) await backToStory(page);
   if (word === "The two heads" && (await elseWord(page, word).isVisible())) return elseWord(page, word).click();
+  // A character's page that is still open is in the way of the list.
+  if (await yourPage(page).isVisible()) {
+    await yourPage(page).getByRole("button", { name: "Close" }).first().click();
+    await expect(yourPage(page)).toHaveCount(0);
+  }
   if (!(await elseList(page).isVisible())) {
     await composer(page).focus();
     await page.keyboard.press("Tab");
+    await expect(elseList(page)).toBeVisible();
   }
-  if (word === "Settings" || word === "The two heads") {
+  // Inside one of the Atlas's pages the list is the Atlas's own, with the way back out of it on top.
+  const out = elseList(page).locator("a[data-way-back]");
+  const mine = ON_YOUR_PAGE[word];
+  if (mine) {
+    if (await out.isVisible()) await out.click();
+    await elseList(page).getByRole("link", { name: /^Your character/ }).click();
+    await yourPage(page).getByRole("tab", { name: mine }).click();
+    if (word === "What you have heard") {
+      const fold = yourPage(page).locator('[data-fold="told"]');
+      if (!(await fold.evaluate((el) => (el as HTMLDetailsElement).open))) await fold.locator(":scope > summary").click();
+    }
+    return;
+  }
+  // Who would be where right now is the top of the Schedules page.
+  const name: ElseWord = word === "At this hour" ? "Schedules" : word;
+  if (name === "Settings" || name === "The two heads") {
+    if (await out.isVisible()) await out.click();
     await elseList(page).getByRole("link", { name: "Settings", exact: true }).click();
     await expect(page.locator(".settings-page")).toBeVisible();
-    if (word === "Settings") return;
-  } else if (LEAVES.includes(word)) {
+    if (name === "Settings") return;
+  } else if (LEAVES.includes(name)) {
+    if (await out.isVisible()) await out.click();
     await elseList(page).getByRole("link", { name: "Prompt inspector" }).click();
-  } else if (CHAPTERS.includes(word) && !(await elseWord(page, word).isVisible())) {
-    await elseList(page).getByRole("link", { name: /^Atlas/ }).click();
+  } else if (CHAPTERS.includes(name)) {
+    if (!(await elseWord(page, name).isVisible())) {
+      // From the Atlas's front page, where each of its pages has a line.
+      await elseList(page).getByRole("link", { name: /^Atlas/ }).click();
+      await atlasLine(page, name).click();
+    }
+  } else if (!(await elseWord(page, name).isVisible()) && (await out.isVisible())) {
+    await out.click();
   }
-  await elseWord(page, word).click();
-  await expect(elseWord(page, word)).toHaveAttribute("aria-current", "page");
+  await elseWord(page, name).click();
+  await expect(elseWord(page, name)).toHaveAttribute("aria-current", "page");
+  if (word === "At this hour") await expect(page.locator('[data-page="hour"]')).toBeVisible();
 }
 
-/** Opens one chapter of a world's Atlas, from any page of the world that has its list beside it. */
+/** Opens one page of a world's Atlas, from any page of the world that has its list beside it. */
 export async function chapter(page: Page, word: string): Promise<void> {
   const link = page.locator(".frame-index").getByRole("link", { name: word, exact: true });
-  if (!(await link.isVisible())) await page.locator(".frame-index").getByRole("link", { name: /^Atlas/ }).click();
+  if (!(await link.isVisible())) {
+    // From the Atlas's front page, where each of its pages has a line.
+    await page.locator(".frame-index").getByRole("link", { name: /^Atlas/ }).click();
+    await atlasLine(page, word).click();
+    return;
+  }
   await link.click();
+}
+
+/** A word of a world's own list (Stories, Settings, Guide), from any of its pages: from inside the Atlas, by the way back out of it. */
+export async function worldWord(page: Page, word: string): Promise<void> {
+  const out = page.locator(".frame-index a[data-way-back]");
+  if (await out.isVisible()) await out.click();
+  await page.locator(".frame-index").getByRole("link", { name: word, exact: true }).click();
 }
 
 /** What is set now in a world, or in the one Settings opens on: the one played last. */
@@ -179,6 +230,12 @@ export const job = (page: Page, name: string) => ({
 
 /** Back to the story's words, by the hint that says Esc does it (on a narrow screen, by the words "The story"). */
 export async function backToStory(page: Page): Promise<void> {
+  // A character's page that is open over the list is in the way of the word that leads back.
+  const person = page.locator("dialog[open]:has(.workshop)");
+  if (await person.isVisible()) {
+    await person.getByRole("button", { name: "Close" }).first().click();
+    await expect(person).toHaveCount(0);
+  }
   // In Settings the list at the left has the way back too: the first of the two is as good as the other.
   await page.getByRole("link", { name: /back to the story$|^The story$/i }).first().click();
   await expect(composer(page)).toBeVisible();

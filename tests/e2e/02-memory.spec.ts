@@ -17,9 +17,9 @@ async function setNoteTaker(request: APIRequestContext, change: Partial<AppState
 async function openMemory(page: Page, worldId: string): Promise<void> {
   await page.goto(`/#/world/${worldId}/memory`);
   // A story's own Memory page has the same heading. Coming from there, it stands until the red has covered it,
-  // and anything opened on it goes with it: the world's list of pages says that the world's page has arrived.
-  await expect(page.locator(".frame-index").getByRole("link", { name: "Stories", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "What this world remembers" })).toBeVisible();
+  // and anything opened on it goes with it: the way back to the world's Atlas says that the world's page has arrived.
+  await expect(page.locator(`.frame-index a[data-way-back][href="#/world/${worldId}/atlas"]`)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Memory", level: 1 })).toBeVisible();
 }
 
 test.afterEach(async ({ request }) => {
@@ -38,7 +38,7 @@ test("after a reply, what was written down is shown on the Memory page, with the
   await expect(lastNotes(page).locator(".note-list li")).toContainText("Walter Brask keeps a spare key under the blue flowerpot.");
 
   // Under it, on the same page, everything the world remembers. The new note is there without asking again.
-  await expect(page.getByRole("heading", { name: "What this world remembers" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Memory", level: 1 })).toBeVisible();
   const note = card(page, "Walter Brask keeps a spare key");
   await expect(note).toHaveCount(1);
   // Dated by the story's clock, with who knows it, the exact words, and where they were said.

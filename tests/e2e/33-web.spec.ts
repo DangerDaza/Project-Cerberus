@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import type { Person, Place } from "../../src/shared/types.ts";
-import { finished, json, newStreet, openStory, say } from "./helpers.ts";
+import { finished, json, newStreet, openPerson, openStory, say } from "./helpers.ts";
 
 // The web of a world: the picture to browse, who has what, what a place has seen, and who wants revenge.
 
@@ -50,12 +50,15 @@ test("the web is worked out from what is written, can be browsed and mended, and
   await finished(page);
   await say(page, "Sam Calloway wields a mace. Old Tam kills Edda Roe.");
   await finished(page);
+  // What someone has is on their own page, under Inventory; the old page of everyone's things leads to the characters.
   await page.goto(`/#/world/${worldId}/things`);
-  await page.getByLabel("Who has a...").fill("mace");
-  await expect(page.locator("[data-holder]")).toHaveCount(2);
-  await expect(page.locator('[data-holder="Sam Calloway"]')).toContainText("wields mace");
-  await page.getByLabel("Who has a...").fill("umbrella");
-  await expect(page.getByText("Nobody is known to have one.")).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`#/world/${worldId}/people$`));
+  const sam = await openPerson(page, worldId, "Sam Calloway", "Inventory");
+  await expect(sam.locator('[data-things-of] [data-held="Carrying"]')).toContainText("mace");
+  // The server still answers who has a sort of thing.
+  const has = async (what: string) => (await json<{ links: { from: { name: string } }[] }>(await request.get(`/api/worlds/${worldId}/web/has?q=${what}`))).links;
+  expect(new Set((await has("mace")).map((l) => l.from.name)).size).toBe(2);
+  expect(await has("umbrella")).toEqual([]);
 
   await page.goto(`/#/world/${worldId}/revenge`);
   const death = page.locator('[data-death="Edda Roe"]');

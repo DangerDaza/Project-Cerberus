@@ -937,8 +937,9 @@ This part is being built, and has only been played with a scripted stand-in.
   gains someone to blame or changes a detail on the way. The page shows every
   form it has taken and who has which. The narrator is told only what one
   person has heard, never whether it is so.
-- **What you have heard.** A page of that name, among a story's other pages,
-  lists everything someone told your character, under their name. Where the story
+- **What you have heard.** The page of the character you play, under Memory,
+  lists everything someone told your character, under their name; each
+  speaker's own page has what they said. Where the story
   has the person's own words, the line leads with them, and what they amount to
   stands beneath. You can read each
   person once, as they say it: the app rolls a die you never see and tells you
@@ -959,8 +960,9 @@ full, which gives away what the story hides. They play in
 This part has only been played with a scripted stand-in.
 
 A debt, a promise or a goal that comes up in the story becomes a quest. The
-page "Quests", among a story's other pages, lists what is owed,
-promised and aimed for, and its word in the list says how many are open.
+"Quests" tab of a character's page lists what is owed, promised and aimed
+for with them, and "Your character", among a story's other pages, says how
+many are open.
 
 The story never closes one. When a reply shows a debt paid, a promise kept
 or broken, or a goal reached or given up, a question appears above the
@@ -989,7 +991,8 @@ someone means. Chaos brings in luck, good as often as bad. Neither writes a
 word of the story. Now and then one of them hands the narrator a single thing
 to bring into the next reply, and most of the time they do nothing.
 
-They work from what you give them, on a world's "Knives and chance" page:
+They work from what you give them: Knives on each character's own page, and
+chance cards on a world's "Random events" page:
 
 - **Knives.** One true thing about a person that could turn on them: a debt,
   an enemy, a wrong they did. Evil works from these.
@@ -1153,10 +1156,11 @@ works for whom, who leads what, who lives where, who carries the mace.
   carry, and what someone lived through in an earlier story, if they were
   there for it.
 
-A world has four pages for it. **Relationships** draws the links; choose someone to
-see only theirs, and add, mend or take away a link by hand. **Inventory**
-answers "who has a mace?", and in a world played by the rule book everyone's
-pack is in it. **Revenge** lists each death and who would want an answer for
+A world has three pages for it, and a tab on every character's page.
+**Relationships** draws the links; choose someone to see only theirs, and add,
+mend or take away a link by hand. The **Inventory** tab of a character's page
+is what they wear, carry and own, with their pack in a world played by the
+rule book; the Atlas's search answers "who has a mace?". **Revenge** lists each death and who would want an answer for
 it: those tied to the one who died who could have heard by now, a day for
 those close by and three for those far off. What nobody saw, nobody knows.
 "Set them on it" makes it a plot of theirs. **Places** has "What happened here"
@@ -1408,7 +1412,7 @@ turned round: would this have reached them?
 - Someone met before gets only what has reached them since you last met.
 - What only those who were there know stays with them.
 
-A story then has a page, "Reputation", with who has heard what, what has got
+The page of the character you play then has a tab, "Reputation", with who has heard what, what has got
 about and how far, and what is still being kept. "Hush it up" keeps a thing to
 those who were there, and "Let it get about" does the opposite, for every
 story in the world.
@@ -1464,7 +1468,7 @@ of the dead.
 A world gains a page, "Schedules", where days are written and changed. You can
 write them by hand. Or tick some people and press the button, which makes one
 request to the note-taker's AI and shows you what it wrote; nothing is saved
-until you keep it. A story gains a page, "At this hour", with who would be
+until you keep it. The Schedules page gains a top part, "At this hour", with who would be
 where. When you begin a story or a scene, a line under "Who is there" says whose
 day has them at that place then, and ticks them if you press it.
 
@@ -2011,7 +2015,7 @@ that already has everyone in the scene on a side.
 A fight begins on a map drawn from the story's own words, whether you begin it
 or the narrator does. Pick another under "Where it is fought" as you begin it, or
 with "Change the map" at any time: one of six ready ones, or one you drew
-yourself under "Maps of this world" on the world's Rule book page. Pick "No map"
+yourself on the world's "Maps" page, in the Atlas. Pick "No map"
 there to go without, and that world's next fights do too. Press a lit square to
 see the way there, what it costs and who could strike at you for leaving, then
 press the button to walk it. Press an enemy to see how far they are and what
@@ -2539,7 +2543,7 @@ the file writes out, which the app plays as it plays a subclass. The app ships
 none.
 
 A world can have species of its own beside the rule book's nine. On the
-world's Rule book page, "Species of this world" gives each a name, your own
+world's Homebrew page, "Species of this world" gives each a name, your own
 words, and one of the book's species to play as for the rules, or none. They
 are offered wherever a character is made. The app ships none.
 

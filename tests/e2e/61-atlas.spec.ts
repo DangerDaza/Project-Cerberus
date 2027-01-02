@@ -3,7 +3,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { composer, elseList, json, newStreet, openElse, openStory, say } from "./helpers.ts";
+import { atlasLine, composer, elseList, json, newStreet, openElse, openStory, say } from "./helpers.ts";
 
 const atlas = (page: Page) => page.locator(".atlas");
 const box = (page: Page) => page.getByRole("searchbox", { name: "Search the Atlas" });
@@ -16,7 +16,9 @@ test("every chapter of a world's Atlas opens, and the Atlas is a press away from
   await page.goto(`/#/world/${worldId}`);
   await page.locator(".frame-index").getByRole("link", { name: "Atlas", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Atlas", level: 1 })).toBeVisible();
-  await expect(atlas(page).getByRole("heading", { level: 2 })).toHaveText(["Characters and places", "The story so far", "In motion", "Rules and lore"]);
+  await expect(atlas(page).getByRole("heading", { level: 2 })).toHaveText(["Characters and places", "What is happening", "Lore and rules"]);
+  // The front page says the pages once: the list at the left has none of them.
+  await expect(page.locator(".frame-index").getByRole("link", { name: "Characters", exact: true })).toHaveCount(0);
   const words = await atlas(page).locator(".atlas-chapters a").evaluateAll((all) => all.map((a) => a.getAttribute("data-chapter")!));
   expect(words.length).toBeGreaterThan(12);
   for (const id of words) {
@@ -26,7 +28,7 @@ test("every chapter of a world's Atlas opens, and the Atlas is a press away from
     await expect(page).toHaveURL(new RegExp(`${to.replace(/[/?]/g, "\\$&")}$`));
     await expect(atlas(page)).toHaveCount(0);
     await expect(page.locator(".wipe")).toHaveCount(0);
-    // The list at the left, or the row above a page that needs the whole width.
+    // The way back on top of the list at the left, or the row above a page that needs the whole width.
     await page.getByRole("link", { name: "Atlas", exact: true }).filter({ visible: true }).first().click();
     await expect(atlas(page)).toBeVisible();
   }
@@ -37,7 +39,9 @@ test("the Atlas opens over a story, its pages stay in the story, and Esc goes ba
   await composer(page).fill("Half a line");
   await composer(page).press("Tab");
   await expect(atlas(page)).toBeVisible();
-  for (const word of ["Characters", "Plots", "Memory", "Big changes"]) {
+  // The first from the Atlas's own page, the rest from the list that page opens.
+  await atlasLine(page, "Characters").click();
+  for (const word of ["Plots", "Memory", "Big changes"]) {
     await elseList(page).getByRole("link", { name: new RegExp(`^${word}`) }).click();
     await expect(page).toHaveURL(new RegExp(`/story/${storyId}/`));
     await expect(page.getByRole("link", { name: /back to the story$/ })).toBeVisible();
@@ -52,14 +56,17 @@ test("one box finds people, places and chapters, and says so when there is nothi
   await page.goto(`/#/world/${worldId}/atlas`);
   await box(page).fill("sarah");
   await expect(found(page).locator(".atlas-found-name").first()).toContainText("Sarah");
+  // A page is found by what it used to be called, and by what is on it now.
   await box(page).fill("inventory");
-  await expect(found(page).getByText("Inventory")).toBeVisible();
+  await expect(found(page).locator(".list-row-title")).toHaveText(["Characters"]);
+  await box(page).fill("chance cards");
+  await expect(found(page).locator(".list-row-title")).toHaveText(["Random events"]);
   await box(page).fill("zeppelin");
   await expect(page.getByText("Nothing in the Atlas says that.")).toBeVisible();
   // Esc empties the box before it does anything else.
   await box(page).press("Escape");
   await expect(box(page)).toHaveValue("");
-  await expect(atlas(page).getByRole("heading", { name: "In motion" })).toBeVisible();
+  await expect(atlas(page).getByRole("heading", { name: "What is happening" })).toBeVisible();
 });
 
 test("the search never tells what a player's own pages keep to themselves", async ({ page, request }) => {
@@ -79,7 +86,7 @@ test("the world picked at the top is the one the Atlas shows, and Settings follo
   await expect(page).toHaveURL(new RegExp(`#/world/${other.id}/atlas$`));
   // It has no story yet, so there is nothing that is about one.
   await expect(atlas(page).getByRole("heading", { name: "Characters and places" })).toBeVisible();
-  await expect(atlas(page).locator('[data-chapter="quests"]')).toHaveCount(0);
+  await expect(atlas(page).locator('[data-chapter="now"]')).toHaveCount(0);
   await page.locator(".frame-index").getByRole("link", { name: "Settings", exact: true }).click();
   await expect(page.locator("[data-settings-world]")).toHaveValue(other.id);
 });

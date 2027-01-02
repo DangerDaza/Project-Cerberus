@@ -163,7 +163,7 @@ export function WorldRulebook({ world }: { world: WorldDetail }) {
       <section className="section" data-rules-moved>
         <p className="muted">
           Species, subclasses, backgrounds, feats and spells of this world's own, offered beside the book's wherever a character is made. This world is played{" "}
-          {mode.id === "off" ? "without the rule book" : mode.name.replace(/^By/, "by")}: that is chosen in <a href={href.settings("rules")}>Settings, under Rules</a>.
+          {mode.id === "off" ? "without the rule book" : mode.name.replace(/^By/, "by")}. That is chosen in <a href={href.settings("rules")}>Settings, under Rules</a>.
         </p>
       </section>
 

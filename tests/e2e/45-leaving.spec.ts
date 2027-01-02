@@ -184,8 +184,10 @@ test("a Knife, a chance card and a plot are asked about before they go", async (
   const world = await json<WorldDetail>(await request.get(`/api/worlds/${worldId}`));
   await json(await request.post(`/api/worlds/${worldId}/knives`, { data: { personId: world.people[0]!.id, text: "Sam owes his brother four hundred pounds." } }));
   await json(await request.post(`/api/worlds/${worldId}/cards`, { data: { luck: "bad", text: "The boiler gives out." } }));
-  await page.goto(`/#/world/${worldId}/material`);
   for (const [words, title] of [["Sam owes his brother", "Take this Knife away?"], ["The boiler gives out", "Take this chance card away?"]] as const) {
+    // A Knife is on the page of whoever it is on; a chance card is under Random events.
+    if (title.includes("Knife")) await page.goto(`/#/world/${worldId}/people/${world.people[0]!.id}/knives`);
+    else await page.goto(`/#/world/${worldId}/chance`);
     const card = page.locator("li.card", { hasText: words });
     await card.getByRole("button", { name: "Change" }).click();
     await page.getByRole("button", { name: "Take it away", exact: true }).click();

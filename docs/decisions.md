@@ -8432,6 +8432,76 @@ back above it, and Back leads to the list before it leaves the page. A part
 of the story has the screen to itself. Someone new has no list: their form
 is open.
 
+## The Atlas in three groups
+
+**Ag1. Three groups, each page said once.** 2027-01-02. The owner asked for
+"each category, each part of the settings menu to have a name that makes
+sense. That other people will recognize, as, oh, that's the place where all
+the maps are." The Atlas had four groups and twenty-two pages. It has three
+groups: "Characters and places" (Characters, Places, Maps, Relationships,
+Tags, Schedules), "What is happening" (Scene tracker, History, Rumours,
+Plots, Big changes, Revenge, Memory, Mystery) and "Lore and rules"
+(Lorebooks, Random events, Homebrew, About this world, World builder).
+Schedules, Mystery and the World builder are there only once switched on,
+and Homebrew only in a world played by the rule book. The grouping and the
+order are picks.
+
+**Ag2. Inside a page of the Atlas the list is the Atlas's own.** The owner:
+"Just throw the current format out like the whole left panel into another
+left panel, thing. Just make it look good." and "if keeping the current menu
+is the best way, then do it. But I want whatever is best". A pick: the
+Atlas's front page names its pages once, each with a line, and the list at
+the left there is short (Stories, Atlas, Sibyl, Settings, Guide). Inside one
+of its pages the list becomes the Atlas's pages under their group names,
+with "Atlas" on top as the way back. Before, the pages were said twice on
+the front page, in the list and on the page. Sibyl stays in both lists,
+because she stands beside whatever page is open.
+
+**Ag3. What is about one character left the Atlas.** The owner said yes to
+each: "Who has what" goes and everyone gets an inventory tab; what is owed
+and promised goes "on the character sheet"; "What you have heard" is kept
+in "a hidden spot of the character"; Knives go "on character cards". Those
+tabs were built with the character's page (Cp1 to Cp7). The Atlas's pages
+Inventory, Quests, What you have heard, Reputation, At this hour and Knives
+and chance are gone, and their addresses lead on: Inventory to Characters,
+Quests, What you have heard and Reputation to the page of whoever is played
+at that tab, At this hour to Schedules, Knives and chance to Random events.
+A pick: the page of the character you play has a fold "What they have been
+told" with everything they were told by anyone, since the old page was
+theirs. In a story, "Your character" among its other pages opens that page,
+and says how many quests are open.
+
+**Ag4. Random events, Maps and Homebrew.** The owner asked that chance
+cards get "an easy spot and a name that explains them". The chance cards
+are the page "Random events". The Rule book page held three unlike things:
+how the world is played went to Settings (Sg1 to Sg7), the maps a fight can
+be on are the page "Maps", and a world's own species, subclasses,
+backgrounds, feats and spells are the page "Homebrew", at the address the
+Rule book page had. That a card is still called a chance card on its own
+page and by the heads is a pick: only the page was renamed.
+
+**Ag5. A Tags page where the tags themselves are changed.** 2027-01-02. The
+owner: "We also need to add tags to character sheets and make a tags menu
+item where you can edit them". Every world starts with the same set of
+tags. On the Tags page a world can reword one, write its own, or take one
+off the list, and put the starting set back. Picks: a world that changes
+anything keeps its whole list; a starting tag keeps its name, because the
+app does things by that name (Hurt ends when healed, the note-taker gives
+the tags of the body by name); a tag somebody already has keeps the words
+it was given with; a tag taken off the list is no longer given by the
+note-taker either. No AI is sent anything new: a reworded tag reaches the
+narrator exactly as a tag written by hand always has.
+
+**Ag6. The Tags page never shows a sealed tag.** "Who has one now" reads
+tags through the same door as every other screen, which leaves out what was
+sealed when it was given. A sealed tag is neither shown nor counted there,
+and nothing says one exists.
+
+**Ag7. Schedules and Memory.** Picks. "At this hour" is the top of the
+Schedules page, for the story that is open or the one played last, and no
+longer a page of its own. The Memory page is headed "Memory" and can show
+the notes about no one in particular, under "About no one: the world".
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

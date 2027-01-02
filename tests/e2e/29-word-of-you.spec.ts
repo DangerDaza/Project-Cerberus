@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Person } from "../../src/shared/types.ts";
-import { backToStory, composer, elseWord, finished, json, openElse, openStory, replies, say } from "./helpers.ts";
+import { backToStory, composer, elseWord, finished, json, openElse, openStory, replies, say, yourPage } from "./helpers.ts";
 
 // Word of you: what the people in a scene could have heard of the player's
 // character. Off until switched on in Settings. The stand-in narrator lets
@@ -68,11 +68,12 @@ test("a stranger two days on has heard what was done, until it is hushed up", as
   await expect(person).toContainText(WINDOW);
 });
 
-test("the page says so when it is switched off, and leads to the switch", async ({ page, request }) => {
+test("switched off, the old page leads to the character you play, who has no Reputation tab", async ({ page, request }) => {
   const { worldId, storyId } = await openStory(page, request);
   await page.goto(`/#/world/${worldId}/story/${storyId}/word`);
-  await expect(page.locator('[data-page="word"]')).toContainText("The narrator is not told any of this now.");
-  await expect(page.locator('[data-word-person="Sarah"]')).toContainText("They may well know Sam Calloway already.");
-  await page.locator('[data-page="word"]').getByRole("link", { name: "Settings" }).click();
-  await expect(page.locator("[data-word]")).toBeInViewport();
+  const yours = yourPage(page);
+  await expect(yours).toBeVisible();
+  await expect(yours.getByRole("tab", { name: "Tags" })).toBeVisible();
+  await expect(yours.getByRole("tab", { name: "Reputation" })).toHaveCount(0);
+  await expect(page.locator('[data-page="word"]')).toHaveCount(0);
 });

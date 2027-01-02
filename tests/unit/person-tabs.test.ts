@@ -23,8 +23,8 @@ describe("the tabs of a character's page", () => {
 
 describe("the address of a character", () => {
   it("reads who is named, over the world or over a story", () => {
-    expect(personInAddress("#/world/w1/people/12")).toEqual({ id: 12, tab: undefined, told: false });
-    expect(personInAddress("#/world/w1/story/3/people/12/inventory")).toEqual({ id: 12, tab: "inventory", told: false });
+    expect(personInAddress("#/world/w1/people/12")).toEqual({ id: 12, storyId: null, tab: undefined, told: false });
+    expect(personInAddress("#/world/w1/story/3/people/12/inventory")).toEqual({ id: 12, storyId: 3, tab: "inventory", told: false });
   });
 
   it("knows a tab by its own name and by the word on it", () => {
@@ -32,11 +32,16 @@ describe("the address of a character", () => {
     expect(personInAddress("#/world/w1/people/4/between")?.tab).toBe("between");
     expect(personInAddress("#/world/w1/people/4/reputation")?.tab).toBe("word");
     expect(personInAddress("#/world/w1/people/4/knives")?.tab).toBe("secrets");
-    expect(personInAddress("#/world/w1/people/4/told")).toEqual({ id: 4, tab: "memory", told: true });
+    expect(personInAddress("#/world/w1/people/4/told")).toEqual({ id: 4, storyId: null, tab: "memory", told: true });
+  });
+
+  it("reads \"you\" as whoever is played, for the page to work out", () => {
+    expect(personInAddress("#/world/w1/story/3/people/you/quests")).toEqual({ id: null, storyId: 3, tab: "quests", told: false });
+    expect(personInAddress("#/world/w1/people/you/told")).toEqual({ id: null, storyId: null, tab: "memory", told: true });
   });
 
   it("opens the page without a tab when the word is not one, and nothing when nobody is named", () => {
-    expect(personInAddress("#/world/w1/people/4/nonsense")).toEqual({ id: 4, tab: undefined, told: false });
+    expect(personInAddress("#/world/w1/people/4/nonsense")).toEqual({ id: 4, storyId: null, tab: undefined, told: false });
     expect(personInAddress("#/world/w1/people")).toBeNull();
     expect(personInAddress("#/world/w1/places/4")).toBeNull();
   });

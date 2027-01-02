@@ -1,13 +1,13 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { PlayState, QuestsView } from "../../src/shared/types.ts";
-import { backToStory, composer, elseWord, ensureConnected, finished, json, newStreet, openElse, say, yesTakeAway } from "./helpers.ts";
+import { backToStory, composer, elseList, ensureConnected, finished, json, newStreet, openElse, say, yesTakeAway, yourPage } from "./helpers.ts";
 
 // Quests: what is owed, promised and aimed for. The stand-in note-taker marks
 // a sentence that says someone owes, promised or means to do something, and
 // reads "It is done: X." as the story showing the open one that says X
 // finished, and "It has fallen through: X." as it having failed.
 // The story's screen says nothing about quests until one may be finished. How
-// many are open is said beside "Owed and promised" in the list of everything else.
+// many are open is said beside "Your character" in the list of everything else.
 
 const DEBT = "Callum owes Walter forty pounds for the gate.";
 const PROMISE = "Walter promised to lend Sam his long ladder.";
@@ -17,11 +17,12 @@ const PAID_AGAIN = "It is done: Callum owes Walter forty pounds for the gate.";
 
 const popup = (page: Page) => page.getByRole("region", { name: "A quest may be finished" });
 
-/** From the story: what the list of everything else says beside "Owed and promised", then back to the story. */
+/** From the story: what the list of everything else says beside "Your character", whose page holds the quests; then back to the story. */
 async function expectOpen(page: Page, note: string): Promise<void> {
   await composer(page).focus();
   await page.keyboard.press("Tab");
-  await expect(elseWord(page, "Quests")).toHaveAccessibleName(note === "" ? "Quests" : new RegExp(`^Quests\\s*${note}$`));
+  const yours = elseList(page).getByRole("link", { name: /^Your character/ });
+  await expect(yours).toHaveAccessibleName(note === "" ? "Your character" : new RegExp(`^Your character\\s*${note}$`));
   await backToStory(page);
 }
 const column = (page: Page, kind: "debt" | "promise" | "goal" | "closed") => page.locator(`[data-quests="${kind}"]`);
@@ -136,8 +137,9 @@ test("the page Quests lists what is owed, promised and aimed for, and lets you f
   await say(page, `Callum counted forty pounds into Walter's hand. ${PAID}`);
   await expect(popup(page)).toBeVisible();
 
+  // They are on the page of the character you play, under Quests.
   await openElse(page, "Quests");
-  await expect(page.getByRole("heading", { name: "Quests", exact: true })).toBeVisible();
+  await expect(yourPage(page).locator("[data-quests-of]")).toBeVisible();
   await expect(column(page, "debt").locator(".quest")).toHaveCount(1);
   await expect(column(page, "debt")).toContainText(DEBT);
   await expect(column(page, "debt")).toContainText("From scene 1");

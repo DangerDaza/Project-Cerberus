@@ -49,10 +49,9 @@ test("a world is played without the rule book until you turn it on, then a sheet
   const info = await json<RulebookInfo>(await request.get("/api/rulebook"));
   await expect(page.locator("[data-rule-credit]")).toHaveText(info.attribution);
 
-  // The sheets are not on this page: it says how the world is played and where the sheets are.
+  // The page is the world's own homebrew: it says how the world is played and where that is chosen.
   await expect(page.locator("[data-rules-moved]")).toContainText("This world is played by the rule book: Light.");
-  await expect(page.locator("[data-rules-moved]")).toContainText("Everyone's class, level and sheet are on their own page");
-  await page.locator("[data-rules-moved]").getByRole("link", { name: "Characters" }).click();
+  await expect(page.locator("[data-rules-moved]").getByRole("link", { name: "Settings, under Rules" })).toBeVisible();
 
   // A sheet for the character you play, from the People page. Its loose numbers are behind a fold.
   const row = page.locator("[data-person-class]");
