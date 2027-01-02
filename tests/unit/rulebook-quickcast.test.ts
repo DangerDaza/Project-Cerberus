@@ -1,18 +1,18 @@
 // What a stat block casts as a Bonus Action (docs/rulebook.md R228): a Priest's Divine Aid, a Mage's Misty Step, a
-// Stone Golem's Slow.
+// Stone Golem's Slow. And as an action apart from Spellcasting (R248): an Imp's Invisibility, a Dust Mephit's Sleep.
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { CreatureEntry } from "../../src/shared/rulebook.ts";
 import type { Sheet } from "../../src/shared/rulebook-play.ts";
 import { sheetFromStatBlock } from "../../src/shared/rulebook-sheet.ts";
-import { quickFromStatBlock, quickOften, quickSays, readCasting, readQuickCasts, type Casting } from "../../src/shared/rulebook-spells.ts";
+import { castCost, quickFromStatBlock, quickOften, quickSays, readCasting, readQuickCasts, type Casting } from "../../src/shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../src/shared/types.ts";
 import { fightDo } from "../../src/server/rulebook/fight.ts";
 import { changeHitPoints } from "../../src/server/rulebook/full.ts";
 import { takeRest } from "../../src/server/rulebook/rest.ts";
 import { srd } from "../../src/server/rulebook/library.ts";
 import { sheetOf } from "../../src/server/rulebook/light.ts";
-import { spellFight, type SpellFight } from "../helpers/spellfight.ts";
+import { blow, spellFight, vitals, type SpellFight } from "../helpers/spellfight.ts";
 
 const book = srd();
 const plain = (s: string): string => s.replace(/\u2019/g, "'").replace(/[\u2212\u2013]/g, "-").replace(/\*/g, "").replace(/\s+/g, " ");
@@ -29,8 +29,8 @@ describe("what the book says", () => {
     const all = printed.filter((p) => /\bcasts\b/.test(p.text));
     const read = book.ofKind("creature").flatMap((c) => {
       const casting = beast(c.name).casting;
-      // A Reaction that casts a spell is read the same way, and rulebook-counters.test.ts has those.
-      return (casting?.quick ?? []).filter((q) => !q.reaction).map((q) => `${c.name}: ${q.name}, ${quickOften(q) || "every turn"}: ${casting!.spells.filter((s) => s.quick === q.name).map((s) => `${s.name}${s.asLevel ? ` ${s.asLevel}` : ""}`).join(", ")}`);
+      // A Reaction that casts a spell is read the same way, and rulebook-counters.test.ts has those. An action is below.
+      return (casting?.quick ?? []).filter((q) => !q.reaction && !q.action).map((q) => `${c.name}: ${q.name}, ${quickOften(q) || "every turn"}: ${casting!.spells.filter((s) => s.quick === q.name).map((s) => `${s.name}${s.asLevel ? ` ${s.asLevel}` : ""}`).join(", ")}`);
     });
     expect(read.sort()).toEqual([
       "Archmage: Misty Step, 3 times a day: Misty Step",
@@ -51,6 +51,35 @@ describe("what the book says", () => {
       "Vampire: Charm, and then again after a d6 of 5 or higher: Charm Person",
     ]);
     expect(all).toHaveLength(read.length);
+  });
+
+  it("every action but Spellcasting that casts a spell is read too, save the two that are more than one casting", () => {
+    const said = book.ofKind("creature").flatMap((c) =>
+      (book.entry(c.id)!.statBlock?.sections ?? []).filter((s) => s.title === "Actions").flatMap((s) => s.entries.map((e) => ({ creature: c.name, name: plain(e.name), text: plain(e.text) }))),
+    );
+    const all = said.filter((p) => /^(?:While [^.]+, )?[Tt]he [\w ]+? casts\b/.test(p.text) && !p.name.startsWith("Spellcasting"));
+    const read = book.ofKind("creature").flatMap((c) => {
+      const casting = beast(c.name).casting;
+      return (casting?.quick ?? []).filter((q) => q.action).map((q) => `${c.name}: ${q.name}, ${quickOften(q) || "every turn"}: ${casting!.spells.filter((s) => s.quick === q.name).map((s) => `${s.name}${s.asLevel ? ` ${s.asLevel}` : ""}`).join(", ")}`);
+    });
+    expect(read.sort()).toEqual([
+      "Doppelganger: Read Thoughts, every turn: Detect Thoughts",
+      "Dust Mephit: Sleep, once a day: Sleep",
+      "Ghost: Etherealness, every turn: Etherealness",
+      "Ice Devil: Ice Wall, and then again after a d6 of 6: Wall of Ice 8",
+      "Ice Mephit: Fog Cloud, once a day: Fog Cloud",
+      "Imp: Invisibility, every turn: Invisibility",
+      "Quasit: Invisibility, every turn: Invisibility",
+      "Sea Hag: Illusory Appearance, every turn: Disguise Self",
+      "Sprite: Invisibility, every turn: Invisibility",
+      "Succubus: Charm, every turn: Dominate Person 8",
+    ]);
+    // A Pit Fiend casts two spells at once, and a Night Hag hers from another plane.
+    expect(all.map((p) => p.creature).filter((c) => !read.some((r) => r.startsWith(`${c}:`))).sort()).toEqual(["Night Hag", "Pit Fiend"]);
+    expect(said.find((p) => p.creature === "Imp" && p.name === "Invisibility")!.text).toBe("The imp casts Invisibility on itself, requiring no spell components and using Charisma as the spellcasting ability.");
+    expect(beast("Dust Mephit").casting).toMatchObject({ ability: "cha", dc: 10 });
+    expect(beast("Succubus").casting).toMatchObject({ ability: "cha", dc: 15 });
+    expect(quickSays(beast("Dust Mephit").casting!, { quick: "Sleep" })).toBe("As an action, Sleep: once a day");
   });
 
   it("the ability and the saving throw are the stat block's own, or those of its Spellcasting", () => {
@@ -174,6 +203,28 @@ describe("in a fight", () => {
     expect(f.view("Slow").castingTime).toBe("Bonus Action");
   });
 
+  it("an imp's takes its action, is for itself alone, and is there every turn", async () => {
+    f.sheet("sam", as("Imp"));
+    await f.begin();
+    expect(f.view("Invisibility")).toMatchObject({ castingTime: "Action", how: "will", quick: { name: "Invisibility", left: null, action: true, on: "self" } });
+    expect(() => f.cast("Invisibility", [f.sarah])).toThrow("Sam Calloway casts Invisibility on themselves, and on nobody else.");
+    const line = f.cast("Invisibility");
+    expect(line.cast).toMatchObject({ how: "will", quick: "Invisibility", quickAction: true });
+    expect(castCost(line.cast!)).toBe("Invisibility, an action: no spell slot.");
+    expect(f.left(f.sam)).toMatchObject({ bonus: true, actions: 0 });
+    expect(f.whats(f.sam)).toContain("invisible");
+  });
+
+  it("a mephit puts them to sleep once, and not again before a Long Rest", async () => {
+    f.sheet("sam", as("Dust Mephit"));
+    await f.begin();
+    f.d20s(2);
+    const line = f.cast("Sleep", [f.walter]);
+    expect(line.cast!.results[0]!.save).toMatchObject({ dc: 10, success: false });
+    round(f.sam);
+    expect(() => f.cast("Sleep", [f.walter])).toThrow("Sleep is used up until they finish a Long Rest.");
+  });
+
   describe("whoever the app plays", () => {
     const begun = async (creature: string, more: Record<string, unknown> = {}): Promise<void> => {
       f.sheet("walter", { ...as(creature), vitals: { ...beast(creature).vitals!, hpMax: 200, initiative: 0 }, ...more });
@@ -187,6 +238,24 @@ describe("in a fight", () => {
       f.d20s(8);
       f.play();
       expect(mine().map((d) => d.cast?.spell ?? "strikes")).toEqual(expect.arrayContaining(["Slow", "strikes"]));
+    });
+
+    it("an oni strikes and is gone from sight after it, so that they strike back at nobody they can see", async () => {
+      f.sheet("sam", { attacks: [blow("Longsword", 6)], vitals: vitals(200) });
+      await begun("Oni");
+      f.d20s(12);
+      f.play();
+      const did = mine().map((d) => d.cast?.spell ?? "strikes");
+      expect(did.at(-1)).toBe("Invisibility");
+      expect(did).toContain("strikes");
+      expect(f.whats(f.walter)).toContain("invisible");
+      f.until(f.sam);
+      const back = f.hit(f.sam, f.walter, "Longsword");
+      expect(back.attack!.mode).toBe("disadvantage");
+      f.until(f.walter);
+      f.play();
+      const first = mine().filter((d) => d.attack).slice(did.filter((x) => x === "strikes").length)[0]!;
+      expect(first.attack!.mode).toBe("advantage");
     });
 
     it("a priest asks for aid, and still strikes", async () => {

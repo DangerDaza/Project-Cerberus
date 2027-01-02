@@ -15359,3 +15359,26 @@ objects.
 
 Code: `src/shared/rulebook-zone.ts` (`laidWhy`, `coreOf`), `src/shared/rulebook-area.ts` and `src/server/rulebook/cast.ts`.
 Tests: `tests/unit/rulebook-rolling.test.ts` and `tests/e2e/13-rulebook-rolling.spec.ts`. With the stand-in only.
+
+## R248. Spells a stat block casts as an action of its own
+
+Ten stat blocks cast a spell as an action that stands apart from Spellcasting, and the app read none of them: “The imp casts
+*Invisibility* on itself, requiring no spell components and using Charisma as the spellcasting ability.” They are read the way
+the Bonus Actions of R228 are.
+
+- An Imp, a Quasit and a Sprite turn invisible, themselves and nobody else, as often as they like.
+- A Dust Mephit casts Sleep and an Ice Mephit Fog Cloud, each once a day.
+- A Succubus casts Dominate Person as a level 8 spell, an Ice Devil Wall of Ice as a level 8 spell, and a Doppelganger reads
+  thoughts. A Ghost has its Etherealness and a Sea Hag her Disguise Self.
+- It takes the action and no spell slot, and the line of the casting says what it was cast by.
+
+**Invisible in a fight.** An enemy that thinks (R210) now weighs turning invisible: a round of blows at it with Disadvantage and
+its own next blow with Advantage, since the spell ends as it strikes. An Oni, whose Invisibility is a Bonus Action, strikes
+first and is gone after it, every turn. One that gives its action for it does so only where that is worth more than a blow
+(pick 1577). Party members go by the same.
+
+Left alone: a Pit Fiend’s Hellfire Spellcasting, which casts two spells at once, and a Night Hag’s Nightmare Haunting, which she
+does from the Ethereal Plane, are for the story (pick 1578). No enemy casts Fog Cloud by itself.
+
+Code: `quickFromStatBlock` and `quickTakes` in `src/shared/rulebook-spells.ts`, `src/server/rulebook/quickcast.ts` and
+`src/server/rulebook/think.ts`. Tests: `tests/unit/rulebook-quickcast.test.ts`. With the stand-in only.

@@ -36,6 +36,7 @@ import {
   type Casting,
   type SpellView,
   quickSays,
+  quickTakes,
 } from "../../shared/rulebook-spells.ts";
 import { giftTick, giftsLeft } from "../../shared/rulebook-strikes.ts";
 import { perName } from "../../shared/rulebook-spell-list.ts";
@@ -63,7 +64,7 @@ import { HeldNote, Told } from "./Told.tsx";
 const levelName = (level: number): string => (level === 0 ? "Cantrips" : `Level ${level}`);
 
 function payWords(s: SpellView): string {
-  if (s.quick) return `${s.quick.name}, a ${s.quick.reaction ? "Reaction" : "Bonus Action"}: it costs no spell slot${s.quick.often ? `, and can be used ${s.quick.often}${s.quick.left !== null && s.quick.left > 0 && s.quick.often.endsWith("a day") ? ` (${s.quick.left} left)` : ""}` : ""}.`;
+  if (s.quick) return `${s.quick.name}, ${quickTakes(s.quick)}: it costs no spell slot${s.quick.often ? `, and can be used ${s.quick.often}${s.quick.left !== null && s.quick.left > 0 && s.quick.often.endsWith("a day") ? ` (${s.quick.left} left)` : ""}` : ""}.`;
   if (s.how === "cantrip") return "A cantrip: it costs no spell slot.";
   if (s.how === "will") return "Cast at will: it costs no spell slot.";
   if (s.how === "day") return s.left > 0 ? `Cast by the day: ${s.left} left today. It costs no spell slot.` : "Cast by the day, and none are left today.";

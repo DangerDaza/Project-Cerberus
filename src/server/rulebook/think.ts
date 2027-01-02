@@ -201,6 +201,7 @@ function deedsOf(m: Mind): Deed[] {
   // rules-glossary/rules-definitions/incapacitated-condition: "You can't take any action, Bonus Action, or Reaction."
   if (!acts(id)) return [];
   const free = (costs: readonly Cost[]): boolean => missing(left, true, costs) === "" && limitMissing(left, { costs }) === "";
+  const spent = left.actions <= 0 && left.attacks <= 0 && left.strikes <= 0 && left.blow === "";
 
   /** How an enemy goes about a fight. Whoever fights beside the player thinks of everything. */
   const nature = me.side === "against" ? natureOf(sheets.get(id)!) : null;
@@ -532,12 +533,19 @@ function deedsOf(m: Mind): Deed[] {
     }
     if (after.on !== "target" && after.on !== "self") continue;
     const whats = after.leaves.map((l) => l.what);
+    // Out of sight until they strike: a round of blows at them with Disadvantage, and their next with Advantage. So for a
+    // Bonus Action it comes after the action, or the blow of that very turn would end it (docs/rulebook.md R248).
+    const fades = whats.includes("invisible");
+    if (fades && lasting.some((g) => g.personId === id && g.what === "invisible")) continue;
+    const late = fades && takes === "bonus";
+    if (late && !spent) continue;
     const gains = (x: number): number => {
       if (lasting.some((g) => g.personId === x && whats.includes(g.what))) return 0;
       const danger = dealt(weigh(x).incoming);
       if (whats.includes("blessed")) return 0.12 * outputOf(x) * 1.6 * lasts;
       if (whats.includes("ac")) return 0.08 * (after.leaves.find((l) => l.what === "ac")!.amount as number) * danger * lasts;
       if (whats.includes("blurred") || whats.includes("duplicates")) return 0.4 * danger * lasts;
+      if (fades) return x === id ? 0.45 * danger + 0.25 * outputOf(x) : 0;
       if (whats.includes("favored")) return 2.5 * 0.6 * attacksWith(sheet, attacksOf(sheet)[0]!) * lasts;
       if (whats.includes("cudgel")) return cudgelGain(sheet, casting.modifier + sheet.proficiency, casting.modifier, bestBlows, targets[0] ? vitals.get(targets[0].personId)!.ac : 12) * lasts;
       return 0;
@@ -546,7 +554,7 @@ function deedsOf(m: Mind): Deed[] {
     const worth = list.reduce((sum, f) => sum + gains(f.personId), 0);
     // A Shillelagh is on a Club or a Quarterstaff, and is no use to whoever has neither.
     if (whats.includes("cudgel") && !attacksOf(sheet).some((a) => /^(?:club|quarterstaff)\b/i.test(a.name))) continue;
-    add({ ...base, key: `buff/${s.name}`, first: true, ...(whats.includes("cudgel") || whats.includes("favored") ? { arms: true as const } : {}), worth: worth - cost, says: after.on === "self" || (list.length === 1 && list[0]!.personId === id) ? `${me.name} makes ready with ${s.name}.` : `${me.name} helps the others with ${s.name}.`, run: () => casts(s, after.on === "self" ? [] : list.map((f) => f.personId), more) });
+    add({ ...base, key: `buff/${s.name}`, ...(late ? {} : { first: true as const }), ...(whats.includes("cudgel") || whats.includes("favored") ? { arms: true as const } : {}), worth: worth - cost, says: after.on === "self" || (list.length === 1 && list[0]!.personId === id) ? `${me.name} makes ready with ${s.name}.` : `${me.name} helps the others with ${s.name}.`, run: () => casts(s, after.on === "self" ? [] : list.map((f) => f.personId), more) });
   }
 
   // What a spell cast before still does: a beam moved onto somebody, a blade that strikes again, a flame in hand.
@@ -887,7 +895,6 @@ function deedsOf(m: Mind): Deed[] {
   // ---- where they stand
 
   const badly = (w: Weighed): boolean => w.hp * 2 <= w.max && dangerOf(w) >= 0.15;
-  const spent = left.actions <= 0 && left.attacks <= 0 && left.strikes <= 0 && left.blow === "";
   const feet = board ? walkOf(world, storyId, id, board) : null;
   const quick = quickOf(sheet, inGloom(world, storyId, id));
 
