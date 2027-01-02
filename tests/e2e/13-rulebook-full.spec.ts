@@ -90,7 +90,7 @@ test("Full is a third position on a world's switch, and a sheet then says what a
   await hers.getByRole("button", { name: "Save" }).click();
   await expect(hers).toBeHidden();
   await expect(page.locator('[data-vitals-of="Sarah"]')).toHaveText(
-    "Hit Points 13, Armor Class 14, speed 30 feet, Initiative +3. Immune to Poison. Vulnerable to Bludgeoning. Conditions that never take hold: Exhaustion, Poisoned. Hit Point Dice: 2d8.",
+    "Hit Points 13, Armor Class 14, speed 30 feet, Initiative +3. Immune to Poison. Vulnerable to Bludgeoning. Conditions that never take hold: Exhaustion, Poisoned. Darkvision 60 feet. Hit Point Dice: 2d8.",
   );
 
   // A number outside what a sheet holds is refused in words.
@@ -681,7 +681,7 @@ test("features that change a roll are ticked on a sheet, named before the roll, 
   const ticked = features.locator("[data-sheet-features-ticked]");
   await expect(ticked).toHaveText("None");
   await features.locator("> summary").click();
-  await expect(features.locator("[data-feature]")).toHaveCount(31);
+  await expect(features.locator("[data-feature]")).toHaveCount(37);
   await expect(features.locator('[data-feature="blindsight"]')).toContainText("Blindsight (30 feet or more)");
   await expect(features.locator('[data-feature="blindsight-close"]')).toContainText("Blindsight (10 feet)");
   await expect(features.locator('[data-feature="reliable-talent"]')).toContainText("Rogue, level 7. ");

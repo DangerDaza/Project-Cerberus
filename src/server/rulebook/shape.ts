@@ -8,7 +8,8 @@
 // that count for exactly as long as the form does, and nothing has to be put
 // on a sheet or taken off again.
 
-import type { Sheet } from "../../shared/rulebook-play.ts";
+import { inHand } from "../../shared/rulebook-lamps.ts";
+import { abilityModifier, type Sheet } from "../../shared/rulebook-play.ts";
 import { weakened } from "../../shared/rulebook-hits.ts";
 import { armorNamed } from "../../shared/rulebook-armor.ts";
 import { thingKey } from "../../shared/rulebook-goods.ts";
@@ -17,15 +18,22 @@ import { drainedOf, type Given } from "../../shared/rulebook-lasting.ts";
 import { formFromStatBlock } from "../../shared/rulebook-sheet.ts";
 import { beastNamed, shapedSheet, type BeastForm } from "../../shared/rulebook-shape.ts";
 import type { UseEvent } from "../../shared/rulebook-classes.ts";
+import { grown } from "../../shared/rulebook-gills.ts";
+import { headsOf, withHeads } from "../../shared/rulebook-heads.ts";
+import { inForm, shiftOf } from "../../shared/rulebook-forms.ts";
+import { bodyOf, inBody } from "../../shared/rulebook-possess.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { srd } from "./library.ts";
+import { isReshaped, madeSheet, selfIn } from "./curses.ts";
 import { fightNow } from "./fight.ts";
 import { packFor } from "./goods.ts";
 import { listSheets, sheetOf } from "./light.ts";
 import { lastingNow } from "./stance.ts";
 import { isOn } from "./used.ts";
 import { classLevel } from "../../shared/rulebook-multi.ts";
+
+const TORCH_NAME = "Torch";
 
 /** The book's stat blocks as forms, each read once: the book does not change while the app runs. */
 const forms = new Map<string, BeastForm | null>();
@@ -63,11 +71,21 @@ const druid = (sheet: Sheet): boolean => classLevel(sheet.character, "druid") >=
  * the Beast's stat block laid over it. Never save this one.
  */
 export function sheetIn(world: WorldDb, storyId: number, personId: number, events?: UseEvent[]): Sheet {
-  const own = sheetOf(world, personId);
+  const own = selfIn(world, storyId, personId);
   const form = druid(own) ? shapeNow(world, storyId, personId, events) : null;
   // In a Beast's form nothing of what they wear counts, and it is as it was when they have their own again.
   const taken = takes(world, storyId);
-  return weakened(form ? shapedSheet(own, form) : eatenAway(own, eatenOf(taken, personId, (thing) => hasAnother(world, storyId, personId, thing))), drainedOf(taken, personId));
+  // Nor in a shape a spell gave them (docs/rulebook.md R289).
+  const now = weakened(form ? shapedSheet(own, form) : isReshaped(world, storyId, personId) ? own : headed(torchIn(eatenAway(inForm(own, taken, personId), eatenOf(taken, personId, (thing) => hasAnother(world, storyId, personId, thing))), taken, personId), taken, personId), drainedOf(taken, personId));
+  // Whoever has somebody's body has its Strength, Dexterity and Constitution (docs/rulebook.md R276).
+  const body = bodyOf(taken, personId);
+  return body ? inBody(now, sheetIn(world, storyId, body.personId, events)) : now;
+}
+
+/** A Hydra bites as often as it has heads, and how many that is changes as it fights (heads.ts). */
+function headed(sheet: Sheet, on: readonly Given[], personId: number): Sheet {
+  const heads = sheet.multiattack ? headsOf(sheet, on, personId) : undefined;
+  return heads === undefined ? sheet : { ...sheet, multiattack: withHeads(sheet.multiattack!, heads) };
 }
 
 /**
@@ -78,17 +96,33 @@ export function sheetIn(world: WorldDb, storyId: number, personId: number, event
 export const hasAnother = (world: WorldDb, storyId: number, personId: number, thing: string): boolean =>
   !(armorNamed(thing) && fightNow(world, storyId)) && packFor(world, personId).things.some((t) => thingKey(t.name) === thingKey(thing));
 
-/** What has taken from somebody's scores in this story until a Long Rest, and from what they wear and wield until it is mended. Nearly no story has any, so its lines are read only where one does. */
+/**
+ * equipment/adventuring-gear/torch-1-cp: "you can attack with the Torch, using it as a Simple Melee weapon. On a hit,
+ * the target takes 1 Fire damage." So it is there for as long as one burns in their hand.
+ */
+function torchIn(plain: Sheet, on: readonly Given[], personId: number): Sheet {
+  // And what Alter Self has them strike with (docs/rulebook.md R285).
+  const sheet = grown(plain, on, personId);
+  const own = sheet.attacks ?? [];
+  if (!inHand(on, personId).some((g) => g.source === TORCH_NAME) || own.some((a) => a.name === TORCH_NAME)) return sheet;
+  return { ...sheet, attacks: [...own, { name: TORCH_NAME, reach: "melee", span: "reach 5 ft.", bonus: abilityModifier(sheet.scores.str) + sheet.proficiency, damage: [{ count: 0, sides: 0, plus: 1, kind: "Fire" }], rider: "" }] };
+}
+
+/** What has taken from somebody's scores in this story until a Long Rest, and from what they wear and wield until it is mended, the torches that burn, how many heads a Hydra has, which form a Werewolf is in, and whose body a Ghost has. Nearly no story has any, so its lines are read only where one does. */
 const takes = (world: WorldDb, storyId: number): Given[] =>
-  world.listMessages(storyId).some((m) => m.kind === "dice" && m.data && /"what":"(?:drained|eaten)"/.test(m.data)) ? lastingNow(world, storyId).filter((g) => g.what === "drained" || g.what === "eaten") : [];
+  world.listMessages(storyId).some((m) => m.kind === "dice" && m.data && /"what":"(?:drained|eaten|glows|heads|formed|possessed|altered)"/.test(m.data)) ? lastingNow(world, storyId).filter((g) => g.what === "formed" || g.what === "possessed" || g.what === "drained" || g.what === "eaten" || g.what === "glows" || g.what === "heads" || g.what === "altered") : [];
 
 /** Everyone's sheets as a story plays them now. */
 export function sheetsIn(world: WorldDb, storyId: number): Record<number, Sheet> {
   const sheets = listSheets(world);
   const lower = takes(world, storyId);
-  for (const [id, own] of Object.entries(sheets)) {
+  for (const [id, plain] of Object.entries(sheets)) {
+    const now = madeSheet(world, storyId, Number(id));
+    const own = now ?? plain;
+    if (now) sheets[Number(id)] = now;
     const form = druid(own) ? shapeNow(world, storyId, Number(id)) : null;
-    if (form || lower.length > 0) sheets[Number(id)] = weakened(form ? shapedSheet(own, form) : eatenAway(own, eatenOf(lower, Number(id), (thing) => hasAnother(world, storyId, Number(id), thing))), drainedOf(lower, Number(id)));
+    if (form || lower.length > 0 || shiftOf(own)) sheets[Number(id)] = weakened(form ? shapedSheet(own, form) : isReshaped(world, storyId, Number(id)) ? own : headed(torchIn(eatenAway(inForm(own, lower, Number(id)), eatenOf(lower, Number(id), (thing) => hasAnother(world, storyId, Number(id), thing))), lower, Number(id)), lower, Number(id)), drainedOf(lower, Number(id)));
   }
+  for (const g of lower) if (g.what === "possessed" && sheets[g.by] && sheets[g.personId]) sheets[g.by] = inBody(sheets[g.by]!, sheets[g.personId]!);
   return sheets;
 }

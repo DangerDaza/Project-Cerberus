@@ -15,7 +15,7 @@
 
 import { groundStrikes } from "./rulebook-subpath.ts";
 import { readMultiattack } from "./rulebook-multiattack.ts";
-import { actsFromStatBlock, actsOf, type ActWords } from "./rulebook-acts.ts";
+import { actsFromStatBlock, usesOf, type ActWords } from "./rulebook-acts.ts";
 import { martialArtsEnded } from "./rulebook-armor.ts";
 import type { MasteryDone } from "./rulebook-mastery.ts";
 import { imageSays, type ImageHit } from "./rulebook-image.ts";
@@ -250,7 +250,7 @@ export function attacksFromStatBlock(block: Pick<RuleStatBlock, "name" | "sectio
   }
   const kept = attacks.slice(0, ATTACKS_MOST);
   // A Multiattack that names none of those (it "uses" other things) stays a note.
-  if (multiattack && readMultiattack(multiattack, kept, actsOf({ acts })).length === 0) {
+  if (multiattack && readMultiattack(multiattack, kept, usesOf({ acts })).length === 0) {
     notes.push(`Multiattack: ${multiattack}`);
     multiattack = "";
   }
@@ -549,6 +549,8 @@ export interface AttackExtras {
   untrained?: string;
   /** The weapon is Heavy and they are too weak for it, in words (src/shared/rulebook-wield.ts): Disadvantage on its attack roll. */
   heavy?: string;
+  /** Why the water they are in gives it Disadvantage (rulebook-water.ts). */
+  drags?: string;
   /** The attacker cannot see the target where an area is Heavily Obscured, in words (src/shared/rulebook-sight.ts): Disadvantage. */
   unseenTarget?: string;
   /** The target cannot see the attacker there, in words: Advantage, and a shot beside them is not hindered by them. */
@@ -620,6 +622,11 @@ export function planAttack(attack: Attack, own: readonly string[], theirs: reado
   if (extras.untrained && extras.weapon !== false) {
     worse = true;
     because.push(`${extras.untrained}: Disadvantage on every roll made with Strength or Dexterity.`);
+  }
+  // playing-the-game/combat/underwater-combat/impeded-weapons (rulebook-water.ts).
+  if (extras.drags) {
+    worse = true;
+    because.push(extras.drags);
   }
   // equipment/weapons/properties/heavy: "You have Disadvantage on attack rolls with a Heavy weapon if it's a Melee
   // weapon and your Strength score isn't at least 13 or if it's a Ranged weapon and your Dexterity score isn't at least 13."

@@ -214,11 +214,12 @@ describe("in a story", () => {
     until(storyId, walter());
     bookDice.d20 = () => 5;
     cast(storyId, walter(), "Fear", [sarah()]);
-    expect(has(storyId, sarah())).toEqual(["frightened"]);
+    // Frightened, and made to run by it (docs/rulebook.md R280).
+    expect(has(storyId, sarah())).toEqual(["frightened", "panicked"]);
     next(storyId);
     until(storyId, sam());
     cast(storyId, sam(), P, [sarah()]);
-    expect(has(storyId, sarah()).sort()).toEqual(["frightened", "guarded"]);
+    expect(has(storyId, sarah()).sort()).toEqual(["frightened", "guarded", "panicked"]);
     const ADV = "Protection from Evil and Good: Advantage on a new saving throw against what left them Frightened.";
     // A saving throw made again is asked for by the name of what left it.
     expect(rollLean(t.world, storyId, sarah(), { kind: "save", ability: "wis", label: "Fear" }).better).toContain(ADV);

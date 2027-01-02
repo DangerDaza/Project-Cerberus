@@ -19,7 +19,7 @@ export function chosenOf(sheet: Pick<Sheet, "casting" | "character">): Chosen {
   const c = sheet.character;
   if (!c) return { cantrips: [], spells: [] };
   const always = alwaysPrepared({ cls: c.cls, level: c.level, sub: c.choices?.subclass ?? false, picks: c.choices?.picks ?? {} }, { spells: spells() });
-  return chosenOn(sheet.casting?.spells, (name) => spellNamed(name)?.level, always.map((a) => a.name));
+  return chosenOn(sheet.casting?.spells, (name) => spellNamed(name)?.level, always.filter((a) => !a.self).map((a) => a.name));
 }
 
 /**

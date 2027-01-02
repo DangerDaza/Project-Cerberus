@@ -66,6 +66,7 @@ export function FeaturesForm({
   over,
   only,
   onUse,
+  onLay,
   onClose,
 }: {
   book: RulebookPlay;
@@ -74,6 +75,8 @@ export function FeaturesForm({
   /** On the fight's screen the two have a button each: what somebody's class gives them, or what they carry. */
   only?: "own" | "carried";
   onUse: (input: UseRequest) => Promise<boolean>;
+  /** On the map of a fight: something is to be laid on it, and where is pointed at there. */
+  onLay?: (personId: number, a: ActionView) => void;
   onClose: () => void;
 }) {
   const line = over?.line ?? "";
@@ -241,6 +244,13 @@ export function FeaturesForm({
         </Field>
       );
     }
+    if (ask.kind === "place") {
+      return (
+        <p className="fine" key={i} data-use-place>
+          {onLay ? "The map asks where it goes." : "It goes as near to an enemy as it can. The fight's own screen lets you point at the place."}
+        </p>
+      );
+    }
     if (ask.kind === "slots") {
       // One tick box for each spent slot, so two of one level can come back.
       const boxes = ask.levels.flatMap((l) => Array.from({ length: l.spent }, (_, n) => ({ level: l.level, n })));
@@ -289,7 +299,13 @@ export function FeaturesForm({
     );
   }
 
-  const useButton = (a: ActionView, v: Answers): ReactNode => (
+  /** What is laid on a map goes there first, to be pointed at. */
+  const lays = (a: ActionView): boolean => !!onLay && a.asks.some((x) => x.kind === "place");
+  const useButton = (a: ActionView, v: Answers): ReactNode => lays(a) ? (
+    <Button look="primary" onClick={() => onLay!(who.personId, a)} disabled={working} data-use-go>
+      Choose where
+    </Button>
+  ) : (
     <Button look="primary" onClick={() => use(a, v)} disabled={working || missing(a, v) !== ""} data-use-go>
       Use {a.name}
     </Button>

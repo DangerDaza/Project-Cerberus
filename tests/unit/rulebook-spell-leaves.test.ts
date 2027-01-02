@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { givenWords, lastingAmount, lastingDice, lastingLean, lastingOf, savesDue, type Given, type LastingLine } from "../../src/shared/rulebook-lasting.ts";
 import { givenFrom } from "../../src/shared/rulebook-leaves.ts";
 import { givenShort } from "../../src/shared/rulebook-short.ts";
+import { UNTIL_DISPELLED } from "../../src/shared/rulebook-lamps.ts";
 import { SPELL_LEAVES, spellKeeps, spellLeaves, spellMost } from "../../src/shared/rulebook-spell-leaves.ts";
 import type { SpellEntry } from "../../src/shared/rulebook.ts";
 import type { DiceRoll, PlayState } from "../../src/shared/types.ts";
@@ -35,6 +36,15 @@ describe("what the book says of each spell on the list", () => {
   /** The sentence of each spell that says what it leaves, and for how long. */
   const SAID: Record<string, string[]> = {
     "Ray of Frost": ["On a hit, it takes 1d8 Cold damage, and its Speed is reduced by 10 feet until the start of your next turn."],
+    Polymorph: [
+      "The target must succeed on a Wisdom saving throw or shape-shift into a Beast form for the duration.",
+      "The target gains a number of Temporary Hit Points equal to the Hit Points of the Beast form. These Temporary Hit Points vanish if any remain when the spell ends. The spell ends early on the target if it has no Temporary Hit Points left.",
+    ],
+    "True Polymorph": [
+      "The transformation lasts for the duration or until the target dies or is destroyed, but if you maintain Concentration on this spell for the full duration, the spell lasts until dispelled.",
+    ],
+    Shapechange: ["You shape-shift into another creature for the duration or until you take a Magic action to shape-shift into a different eligible form."],
+    "Animal Shapes": ["Each target shape-shifts into a Large or smaller Beast of your choice that has a Challenge Rating of 4 or lower.", "The transformation lasts for the duration or until the target ends it as a Bonus Action."],
     "Chill Touch": ["On a hit, the target takes 1d10 Necrotic damage, and it can't regain Hit Points until the end of your next turn."],
     "Shocking Grasp": ["On a hit, the target takes 1d8 Lightning damage, and it can't make Opportunity Attacks until the start of its next turn."],
     "Vicious Mockery": ["The target must succeed on a Wisdom saving throw or take 1d6 Psychic damage and have Disadvantage on the next attack roll it makes before the end of its next turn."],
@@ -89,6 +99,11 @@ describe("what the book says of each spell on the list", () => {
     "Gust of Wind": [
       "Each creature in the Line must succeed on a Strength saving throw or be pushed 15 feet away from you in a direction following the Line. A creature that ends its turn in the Line must make the same save.",
       "As a Bonus Action on your later turns, you can change the direction in which the Line blasts from you.",
+    ],
+    "Flaming Sphere": [
+      "Any creature that ends its turn within 5 feet of the sphere makes a Dexterity saving throw, taking 2d6 Fire damage on a failed save or half as much damage on a successful one.",
+      "As a Bonus Action, you can move the sphere up to 30 feet, rolling it along the ground.",
+      "The damage increases by 1d6 for each spell slot level above 2.",
     ],
     Moonbeam: [
       "When the Cylinder appears, each creature in it makes a Constitution saving throw. On a failed save, a creature takes 2d10 Radiant damage",
@@ -228,6 +243,8 @@ describe("what the book says of each spell on the list", () => {
     Blink: ["Roll 1d6 at the end of each of your turns for the duration. On a roll of 4–6, you vanish from your current plane of existence and appear in the Ethereal Plane", "You return to the other plane at the start of your next turn"],
     Banishment: ["must succeed on a Charisma saving throw or be transported to a harmless demiplane for the duration. While there, the target has the Incapacitated condition.", "If the target is an Aberration, a Celestial, an Elemental, a Fey, or a Fiend, the target doesn't return if the spell lasts for 1 minute.", "You can target one additional creature for each spell slot level above 4."],
     "Death Ward": ["The first time the target would drop to 0 Hit Points before the spell ends, the target instead drops to 1 Hit Point, and the spell ends.", "that effect is negated against the target, and the spell ends."],
+    "Alter Self": ["You alter your physical form. Choose one of the following options. Its effects last for the duration, during which you can take a Magic action to replace the option you chose with a different one."],
+    "Water Breathing": ["This spell grants up to ten willing creatures of your choice within range the ability to breathe underwater until the spell ends."],
     "Fire Shield": ["The warm shield grants you Resistance to Cold damage, and the chill shield grants you Resistance to Fire damage.", "whenever a creature within 5 feet of you hits you with a melee attack roll, the shield erupts with flame. The attacker takes 2d8 Fire damage from a warm shield or 2d8 Cold damage from a chill shield."],
     "Freedom of Movement": ["the target's movement is unaffected by Difficult Terrain, and spells and other magical effects can neither reduce the target's Speed nor cause the target to have the Paralyzed or Restrained conditions.", "the target can spend 5 feet of movement to automatically escape from nonmagical restraints, such as manacles or a creature imposing the Grappled condition on it.", "You can target one additional creature for each spell slot level above 4."],
     "Resilient Sphere": ["encloses a Large or smaller creature or object within range. An unwilling creature must succeed on a Dexterity saving throw or be enclosed for the duration.", "can pass through the barrier, in or out"],
@@ -235,6 +252,13 @@ describe("what the book says of each spell on the list", () => {
     Maze: ["The target remains there for the duration or until it escapes the maze.", "it makes a DC 20 Intelligence (Investigation) check. If it succeeds, it escapes, and the spell ends."],
     "Bestow Curse": ["You touch a creature, which must succeed on a Wisdom saving throw or become cursed for the duration."],
     "Enlarge/Reduce": ["If the target is an unwilling creature, it can make a Constitution saving throw. On a successful save, the spell has no effect."],
+    Light: ["You touch one Large or smaller object that isn't being worn or carried by someone else. Until the spell ends, the object sheds Bright Light in a 20-foot radius and Dim Light for an additional 20 feet."],
+    "Continual Flame": ["A flame springs from an object that you touch.", "casts Bright Light in a 20-foot radius and Dim Light for an additional 20 feet"],
+    "Produce Flame": ["A flickering flame appears in your hand and remains there for the duration.", "it sheds Bright Light in a 20-foot radius and Dim Light for an additional 20 feet."],
+    "Flame Blade": ["You evoke a fiery blade in your free hand.", "it lasts for the duration", "The flaming blade sheds Bright Light in a 10-foot radius and Dim Light for an additional 10 feet."],
+    "Starry Wisp": ["until the end of your next turn, it emits Dim Light in a 10-foot radius and can't benefit from the Invisible condition."],
+    Darkvision: ["For the duration, a willing creature you touch has Darkvision with a range of 150 feet."],
+    "Dispel Evil and Good": ["For the duration, Celestials, Elementals, Fey, Fiends, and Undead have Disadvantage on attack rolls against you."],
     "Hold Monster": [
       "Choose a creature that you can see within range. The target must succeed on a Wisdom saving throw or have the Paralyzed condition for the duration.",
       "At the end of each of its turns, the target repeats the save, ending the spell on itself on a success.",
@@ -249,6 +273,7 @@ describe("what the book says of each spell on the list", () => {
   it("lasts as long as the spell's Duration: a minute for a spell of up to a minute, and its own minutes for a longer one", () => {
     // "Concentration, up to 10 minutes", "1 hour", "8 hours", in minutes.
     const minutesOf = (duration: string): number => {
+      if (duration === "Until dispelled") return UNTIL_DISPELLED;
       const m = /(\d+) (minute|hour)s?$/.exec(duration) ?? fail(`no time in ${duration}`);
       return Number(m[1]) * (m[2] === "hour" ? 60 : 1);
     };

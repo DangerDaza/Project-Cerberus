@@ -17,14 +17,17 @@
 import { madeForFight } from "../../shared/enemies.ts";
 import { OPPONENTS_MOST, opponentNames, opponentSummary } from "../../shared/rulebook-encounter.ts";
 import { FIGHTERS_MOST } from "../../shared/rulebook-fight.ts";
+import { choiceTold, gmChoice, namedChoice, withChoice } from "../../shared/rulebook-gm-choice.ts";
 import { sheetFromStatBlock } from "../../shared/rulebook-sheet.ts";
+import type { CreatureEntry } from "../../shared/rulebook.ts";
+import type { Sheet } from "../../shared/rulebook-play.ts";
 import type { CastMember } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { fightDo, fightNow } from "./fight.ts";
 import { requireFull } from "./full.ts";
 import type { Rulebook } from "./library.ts";
-import { setSheet } from "./light.ts";
+import { bookDice, setSheet } from "./light.ts";
 
 export interface OpponentsDeps {
   /** The rule book the stat blocks are looked up in. */
@@ -33,16 +36,30 @@ export interface OpponentsDeps {
   setCast: (input: CastMember) => void;
 }
 
-/** Makes that many people of the world out of one stat block. They are in no scene yet. */
-export function makeOpponents(world: WorldDb, view: NonNullable<ReturnType<Rulebook["entry"]>>, count: number): { id: number; name: string }[] {
+/**
+ * A stat block's sheet and the line of plain words the narrator has of it. What the book leaves to whoever runs the game
+ * (docs/rulebook.md R259) is what was picked, or what the story's words name, or else the dice say.
+ */
+export function numbersOf(book: Rulebook, entry: CreatureEntry, said: { choice?: string | undefined; words?: string } = {}): { sheet: Sheet; summary: string } {
+  const open = gmChoice(entry.id);
+  const picked = open && (open.options.find((o) => o.id === said.choice)?.id ?? namedChoice(entry.id, said.words ?? "") ?? open.options[(bookDice.die(open.options.length) - 1) % open.options.length]!.id);
+  const as = withChoice(entry, book.entry(entry.id)?.statBlock, picked);
+  return {
+    sheet: sheetFromStatBlock(as.entry, as.block).sheet,
+    summary: [opponentSummary(entry.name, entry.sizes, entry.type), choiceTold(entry.id, picked)].filter(Boolean).join(" "),
+  };
+}
+
+/** Makes that many people of the world out of one stat block. They are in no scene yet. `choice`: what was picked of what the book leaves open. */
+export function makeOpponents(world: WorldDb, book: Rulebook, view: NonNullable<ReturnType<Rulebook["entry"]>>, count: number, choice?: string): { id: number; name: string }[] {
   const { entry } = view;
   if (entry.kind !== "creature") return [];
-  const from = sheetFromStatBlock(entry, view.statBlock);
+  const from = numbersOf(book, entry, { choice });
   return opponentNames(entry.name, count, world.listPeople().map((p) => p.name)).map((name) => {
     const person = world.createPerson({
       name,
       role: "cast",
-      summary: opponentSummary(entry.name, entry.sizes, entry.type),
+      summary: from.summary,
       look: "",
       voice: "",
       sampleLines: "",
@@ -67,14 +84,15 @@ export function bringOpponents(world: WorldDb, storyId: number, raw: unknown, op
 
   // Everything is read and checked before anybody is made.
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const wanted: { view: NonNullable<ReturnType<Rulebook["entry"]>>; count: number }[] = [];
+  const wanted: { view: NonNullable<ReturnType<Rulebook["entry"]>>; count: number; choice?: string }[] = [];
   for (const one of Array.isArray(r.list) ? r.list : []) {
     const o = (one && typeof one === "object" ? one : {}) as Record<string, unknown>;
     const count = typeof o.count === "number" ? o.count : Number.NaN;
     if (!Number.isInteger(count) || count < 1) throw new UserError("Say how many of each to bring in: a whole number, 1 or more.");
     const view = typeof o.id === "string" ? deps.book.entry(o.id) : null;
     if (!view || view.entry.kind !== "creature") throw new UserError("The rule book has no stat block by that name.", 404);
-    wanted.push({ view, count });
+    if (typeof o.choice === "string" && o.choice !== "" && !gmChoice(view.entry.id)?.options.some((x) => x.id === o.choice)) throw new UserError(`The rule book leaves no such choice for ${view.entry.name}.`);
+    wanted.push({ view, count, ...(typeof o.choice === "string" && o.choice !== "" ? { choice: o.choice } : {}) });
   }
   const total = wanted.reduce((n, w) => n + w.count, 0);
   if (total === 0) throw new UserError("Say which of the rule book's stat blocks to bring in, and how many.");
@@ -84,7 +102,7 @@ export function bringOpponents(world: WorldDb, storyId: number, raw: unknown, op
 
   const made: { id: number; name: string }[] = [];
   for (const w of wanted) {
-    for (const one of makeOpponents(world, w.view, w.count)) {
+    for (const one of makeOpponents(world, deps.book, w.view, w.count, w.choice)) {
       deps.setCast({ personId: one.id, present: true, state: "" });
       made.push(one);
     }

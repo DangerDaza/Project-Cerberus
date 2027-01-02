@@ -2,7 +2,7 @@
 // large, and what stands in it, each read off words the narrator used. No AI draws anything: the words pick from what
 // is written here, and a number decides where each thing falls, so the same words and number always give the same map.
 
-import type { ReadyGround } from "./rulebook-grounds.ts";
+import { UNDER_WATER, type ReadyGround } from "./rulebook-grounds.ts";
 import type { Square } from "./rulebook-map.ts";
 
 /** The ground made from the words, among the ready-made ones. */
@@ -15,15 +15,17 @@ export interface PlaceWords {
   told?: string;
 }
 
-type Kind = "open" | "yard" | "street" | "road" | "room" | "ford" | "cave";
+type Kind = "open" | "yard" | "street" | "road" | "room" | "ford" | "cave" | "shore" | "under";
 
 const KINDS: readonly { kind: Kind; words: RegExp; is: string }[] = [
+  { kind: "under", words: UNDER_WATER, is: "a place under water" },
   { kind: "street", words: /\b(street|alley|alleyway|lane|passage|passageway|corridor|hallway|gangway)s?\b/i, is: "a street between walls" },
-  { kind: "open", words: /\b(field|meadow|plain|moor|heath|beach|desert|clearing|hill|hillside|hilltop|graveyard|cemetery|park|lawn|garden|orchard|steppe|tundra|car park|parking lot)s?\b/i, is: "open ground" },
+  { kind: "open", words: /\b(field|meadow|plain|moor|heath|desert|clearing|hill|hillside|hilltop|graveyard|cemetery|park|lawn|garden|orchard|steppe|tundra|car park|parking lot)s?\b/i, is: "open ground" },
   { kind: "yard", words: /\b(yard|courtyard|backyard|stable|farm|farmyard|market|marketplace|square|plaza|dock|quay|harbou?r|arena|camp|gate|gatehouse|village|town)s?\b/i, is: "a yard with walls round it" },
   { kind: "road", words: /\b(road|roadside|highway|woods?|woodland|forest|path|trail|grove|jungle|thicket|crossroads)s?\b/i, is: "a way through trees" },
   { kind: "room", words: /\b(tavern|inn|pub|bar|bedroom|room|hall|house|kitchen|taproom|shop|store|chamber|library|temple|church|chapel|cathedral|manor|cabin|hut|shed|barn|warehouse|office|study|parlou?r|apartment|flat|diner|ballroom|attic|pantry|cell)s?\b/i, is: "a room" },
-  { kind: "ford", words: /\b(ford|river|riverbank|stream|bridge|brook|creek|swamp|marsh|bog|lake|shore|canal)s?\b/i, is: "ground with water across it" },
+  { kind: "ford", words: /\b(ford|river|riverbank|stream|bridge|brook|creek|swamp|marsh|bog|canal)s?\b/i, is: "ground with water across it" },
+  { kind: "shore", words: /\b(lake|lakeside|lakeshore|shore|shoreline|beach|beache|coast|coastline|lagoon|sea|seaside|seashore|ocean|pier|jetty)s?\b/i, is: "a shore with deep water beside it" },
   { kind: "cave", words: /\b(cave|cavern|grotto|cellar|crypt|tomb|dungeon|mine|tunnel|sewer|lair|burrow)s?\b/i, is: "a hollow in the rock" },
 ];
 
@@ -34,18 +36,22 @@ const KINDS: readonly { kind: Kind; words: RegExp; is: string }[] = [
  */
 function kindIn(words: string, last = false): (typeof KINDS)[number] | null {
   const found = KINDS.flatMap((k) => [...words.matchAll(new RegExp(k.words.source, "gi"))].map((m) => ({ k, at: m.index, end: m.index + m[0].length }))).sort((a, b) => a.at - b.at);
-  if (last) return found.at(-1)?.k ?? null;
+  // Something that sinks under the water as it is told puts nobody there: that has to be said of the place.
+  if (last) return found.filter((f) => f.k.kind !== "under").at(-1)?.k ?? null;
   let one = found[0];
   for (const next of found.slice(1)) if (one && /^('s)?\s+$/.test(words.slice(one.end, next.at))) one = next;
     else break;
   return one?.k ?? null;
 }
 
+/** The kind of place some words name, for the light there (rulebook-lit.ts). Nothing when they name none. */
+export const placeKind = (said: PlaceWords): string | undefined => (kindIn(said.place) ?? kindIn(said.why ?? "") ?? kindIn(said.told ?? "", true))?.kind;
+
 /** Something that can stand on a ground: its letter there, its size in squares, and how many of it. */
 interface Thing {
   is: string;
   words: RegExp;
-  letter: "#" | "T" | "o" | "~";
+  letter: "#" | "T" | "o" | "~" | "w" | "D";
   w: number;
   h: number;
   /** For one of it, and for the plural. */
@@ -82,7 +88,9 @@ const THINGS: readonly Thing[] = [
   thing("snow", /\b(snow|snowdrift|slush)s?\b/i, "~", 4, 2, 4, 4),
   thing("ice", /\b(ice|icy|frozen)\b/i, "~", 3, 3, 2, 2),
   thing("rubble", /\b(rubble|debris|wreckage|collapsed|ruin|ruined|ruins)\b/i, "~", 2, 2, 4, 4),
-  thing("a pool", /\b(pool|pond|puddle)s?\b/i, "~", 3, 3, 1, 2),
+  thing("a pool", /\b(pool|pond|puddle)s?\b/i, "w", 3, 3, 1, 2),
+  thing("weed", /\b(kelp|seaweed|weeds|eelgrass)\b/i, "~", 2, 3, 4, 4),
+  thing("coral", /\b(coral|reef)s?\b/i, "o", 2, 1, 4, 4),
 ];
 
 const SMALL = /\b(small|little|tiny|cramped|narrow|cell|closet|hut|shed|cabin|pantry|attic)\b/i;
@@ -154,7 +162,16 @@ export function groundFromWords(said: PlaceWords, seed: number | string, roomy =
   if (kind.kind === "ford") {
     const top = Math.floor(h / 2) - 2;
     const cross = 2 + pick(w - 5);
-    for (let y = top; y < top + 4; y++) for (let x = 0; x < w; x++) if (x < cross || x > cross + 1) draw(x, y, "~");
+    for (let y = top; y < top + 4; y++) for (let x = 0; x < w; x++) if (x < cross || x > cross + 1) draw(x, y, "w");
+  }
+  if (kind.kind === "shore") {
+    // The water lies on one side, its edge in and out a little.
+    const left = rand() < 0.5;
+    let edge = Math.floor(w * 0.4);
+    for (let y = 0; y < h; y++) {
+      edge = Math.max(Math.floor(w / 4), Math.min(mid - 3, edge + pick(3) - 1));
+      for (let x = 0; x < edge + 2; x++) draw(left ? x : w - 1 - x, y, x < edge ? "D" : "w");
+    }
   }
   if (kind.kind === "cave") {
     let solid = rows.map((r, y) => r.map((_, x) => x === 0 || y === 0 || x === w - 1 || y === h - 1 || rand() < 0.4));
@@ -170,11 +187,14 @@ export function groundFromWords(said: PlaceWords, seed: number | string, roomy =
   }
 
   // What stands in it. Of a kind of place that has things of its own, some are there unsaid.
-  const named = thingsIn(near);
-  const more = thingsIn(said.told ?? "").filter((t) => !named.includes(t));
-  const usual: Partial<Record<Kind, string[]>> = { room: ["tables"], yard: ["barrels and crates"], open: ["boulders"], cave: ["rubble"], street: ["barrels and crates"], ford: ["boulders"] };
+  const deep = kind.kind === "under";
+  const fits = (t: Thing): boolean => !deep || !["a fire", "a hearth", "a pool", "trees", "undergrowth", "mud", "snow", "ice"].includes(t.is);
+  const named = thingsIn(near).filter(fits);
+  const more = thingsIn(said.told ?? "").filter((t) => fits(t) && !named.includes(t));
+  const usual: Partial<Record<Kind, string[]>> = { room: ["tables"], yard: ["barrels and crates"], open: ["boulders"], cave: ["rubble"], street: ["barrels and crates"], ford: ["boulders"], shore: ["boulders"], under: ["boulders", "weed"] };
   const chosen = [...named, ...more].slice(0, 5);
   const unsaid = chosen.length < 2 ? THINGS.filter((t) => usual[kind.kind]?.includes(t.is) && !chosen.includes(t)) : [];
+  const fires: Square[] = [];
   for (const t of [...chosen, ...unsaid]) {
     const found = t.words.exec(all)?.[0] ?? "";
     const many = /s$/i.test(found) && !/ss$/i.test(found) ? t.many : t.one;
@@ -185,11 +205,12 @@ export function groundFromWords(said: PlaceWords, seed: number | string, roomy =
       const squares: Square[] = Array.from({ length: tw * th }, (_, i) => ({ x: x + (i % tw), y: y + Math.floor(i / tw) }));
       if (!squares.every((s) => rows[s.y]![s.x] === "." && !kept(s.x, s.y))) continue;
       // Things that fill their space stand apart from each other, so that nobody is walled in by them.
-      if (t.letter !== "~" && squares.some((s) => [[0, 1], [1, 0], [0, -1], [-1, 0]].some(([dx, dy]) => isIn(s.x + dx!, s.y + dy!) && "oT".includes(rows[s.y + dy!]![s.x + dx!]!) && !squares.some((q) => q.x === s.x + dx! && q.y === s.y + dy!)))) continue;
+      if (!"~w".includes(t.letter) && squares.some((s) => [[0, 1], [1, 0], [0, -1], [-1, 0]].some(([dx, dy]) => isIn(s.x + dx!, s.y + dy!) && "oT".includes(rows[s.y + dy!]![s.x + dx!]!) && !squares.some((q) => q.x === s.x + dx! && q.y === s.y + dy!)))) continue;
       squares.forEach((s, i) => {
         // A patch has a ragged edge.
-        if (t.letter !== "~" || t.w * t.h < 4 || i % (tw * th - 1) !== 0 || rand() < 0.4) rows[s.y]![s.x] = t.letter;
+        if (!"~w".includes(t.letter) || t.w * t.h < 4 || i % (tw * th - 1) !== 0 || rand() < 0.4) rows[s.y]![s.x] = t.letter;
       });
+      if (t.is === "a fire") fires.push({ x, y });
       left--;
     }
   }
@@ -203,6 +224,8 @@ export function groundFromWords(said: PlaceWords, seed: number | string, roomy =
     begins,
     words: /(?!)/,
     rows: rows.map((r) => r.join("")),
+    ...(deep ? { deep: true as const } : {}),
+    ...(fires.length > 0 ? { fires } : {}),
   };
 }
 

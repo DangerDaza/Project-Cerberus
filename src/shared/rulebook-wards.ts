@@ -3,6 +3,8 @@
 
 import { OIL_BURNS } from "./rulebook-carried.ts";
 import type { Given, LastingLine } from "./rulebook-lasting.ts";
+import { bodyOf, inBodyWhy } from "./rulebook-possess.ts";
+import { swallowedIn } from "./rulebook-swallow.ts";
 
 export const DEATH_WARD = "Death Ward";
 export const BOND = "Warding Bond";
@@ -86,26 +88,45 @@ export const hopeWhy = (who: string): string => `${HOPE}: every healing die coun
 export const goneFrom = (on: readonly Given[], personId: number): Given | undefined => has(on, "gone", personId);
 export const enclosedIn = (on: readonly Given[], personId: number): Given | undefined => has(on, "enclosed", personId);
 
+/** Whether that is the Ethereal Plane, which lies over this one: a Blink, or a Phase Spider's Ethereal Jaunt (docs/rulebook.md R256). */
+const ethereal = (g: Pick<Given, "source" | "word"> | undefined): boolean => g?.source === BLINK || g?.word === ETHEREAL;
+/** What "gone" says of whoever went there by themselves, and walks there as they like. */
+export const ETHEREAL = "ethereal";
+export const walksThere = (on: readonly Given[], personId: number): boolean => goneFrom(on, personId)?.word === ETHEREAL;
 /** "is in the Ethereal Plane": where somebody who is gone is. */
-export const whereGone = (source: string): string => (source === BLINK ? "in the Ethereal Plane" : source === MAZE ? "lost in a maze on another plane" : "on another plane");
+export const whereGone = ({ source, word }: Pick<Given, "source" | "word">): string => (ethereal({ source, word }) ? "in the Ethereal Plane" : source === MAZE ? "lost in a maze on another plane" : "on another plane");
 
 /**
  * Why nothing somebody does gets to somebody else, or nothing said when it does. Whoever is on another plane can neither
- * touch nor be touched, unless both are where a Blink takes people; and "Nothing [...] can pass through the barrier, in
- * or out" of a Resilient Sphere.
+ * touch nor be touched, unless both are in the Ethereal Plane; and "Nothing [...] can pass through the barrier, in
+ * or out" of a Resilient Sphere. Whoever has been swallowed "has Total Cover against attacks and other effects outside
+ * the toad" (docs/rulebook.md R234): they are in reach of whoever else is in there, and have the one that did it in
+ * theirs. `undead`: what it is done with is meant for the Undead, which gets at a ghost in somebody's body.
  */
-export function outOfReach(on: readonly Given[], by: { id: number; name: string }, target: { id: number; name: string }): string {
+export function outOfReach(on: readonly Given[], by: { id: number; name: string }, target: { id: number; name: string }, undead = false): string {
   if (by.id === target.id) return "";
+  // Whoever is in somebody's body is as far off as that body is, and nothing gets at them in there (docs/rulebook.md R276).
+  const [mine, theirs] = [bodyOf(on, by.id), bodyOf(on, target.id)];
+  if (theirs && !undead) return inBodyWhy(target.name, theirs.who);
+  if (mine || theirs) return outOfReach(on, { id: mine?.personId ?? by.id, name: by.name }, { id: theirs?.personId ?? target.id, name: target.name });
   const [away, off] = [goneFrom(on, by.id), goneFrom(on, target.id)];
-  if (off && !(away?.source === BLINK && off.source === BLINK)) return `${target.name} is ${whereGone(off.source)}, and nothing done here gets there (${off.source}).`;
-  if (away && !off) return `${by.name} is ${whereGone(away.source)}, and nothing done there gets here (${away.source}).`;
+  if (off && !(ethereal(away) && ethereal(off))) return `${target.name} is ${whereGone(off)}, and nothing done here gets there (${off.source}).`;
+  if (away && !off) return `${by.name} is ${whereGone(away)}, and nothing done there gets here (${away.source}).`;
+  const [into, other] = [swallowedIn(on, by.id), swallowedIn(on, target.id)];
+  if (other && into?.by !== other.by) return `${target.name} has been ${taken(other)}, and nothing outside gets to them.`;
+  if (into && !other && into.by !== target.id) return `${by.name} has been ${taken(into)}, and gets at nothing outside.`;
   if (enclosedIn(on, by.id)) return `${by.name} is inside a ${SPHERE}, and nothing passes through it.`;
   if (enclosedIn(on, target.id)) return `${target.name} is inside a ${SPHERE}, and nothing passes through it.`;
   return "";
 }
 
+/** How they came to be inside, in a word. */
+const taken = (g: Given | undefined): string => (g?.breaks !== undefined ? "engulfed" : "swallowed");
+
 /** Whether what happens around somebody passes them by: a spell's area, or a blow of the fight they were taken from. */
-export const outside = (on: readonly Given[], personId: number): boolean => !!goneFrom(on, personId) || !!enclosedIn(on, personId);
+export const outside = (on: readonly Given[], personId: number): boolean => !!goneFrom(on, personId) || !!enclosedIn(on, personId) || !!swallowedIn(on, personId) || !!bodyOf(on, personId);
+/** What has them out of reach of it, in a word or two. */
+export const outsideWhy = (on: readonly Given[], personId: number): string => (goneFrom(on, personId) ?? enclosedIn(on, personId) ?? bodyOf(on, personId))?.source ?? `they have been ${taken(swallowedIn(on, personId))}`;
 
 // ---- what the form says, and what the lines say --------------------------------------------------
 
@@ -113,7 +134,7 @@ export const WARD_KEEPS = "The first time in 8 hours that damage would bring the
 export const BOND_KEEPS = "For an hour the target has +1 to Armor Class and saving throws and Resistance to all damage, and whenever they take damage its caster takes as much. It ends when its caster is down, when the two are more than 60 feet apart on a map, and when it is cast again on either of them.";
 export const FLAMES_KEEPS = "For 10 minutes a warm shield gives its caster Resistance to Cold damage, and a chill shield Resistance to Fire damage. Whoever hits them with a melee attack roll from within 5 feet takes 2d8 Fire damage from a warm shield, or 2d8 Cold damage from a chill one.";
 export const AURA_KEEPS = "While Holy Aura is held, for a minute at most, its caster and whoever they name have Advantage on all saving throws, and attack rolls against them have Disadvantage. A Fiend or an Undead that hits one of them with a melee attack roll makes a Constitution saving throw, and is Blinded until its next turn ends when it fails. On a map it holds within 30 feet of its caster.";
-export const UNBOUND_KEEPS = "For an hour Difficult Terrain costs the target nothing more, no spell slows them, and none leaves them Paralyzed or Restrained. A grip on them is got out of with 5 feet of movement, and no roll.";
+export const UNBOUND_KEEPS = "For an hour Difficult Terrain costs the target nothing more, no spell slows them, and none leaves them Paralyzed or Restrained. They swim as fast as they walk. A grip on them is got out of with 5 feet of movement, and no roll.";
 export const HOPE_KEEPS = "While Beacon of Hope is held, for a minute at most, each target has Advantage on Wisdom saving throws and Death Saving Throws, and every die that heals them counts as its highest number.";
 export const BANISH_KEEPS = "Whoever fails is on another plane, Incapacitated, while Banishment is held: nothing gets at them, and they at nobody. They come back when it ends. An Aberration, a Celestial, an Elemental, a Fey or a Fiend does not, when it was held for the whole minute.";
 export const MAZE_KEEPS = "The target is in a maze on another plane while Maze is held, for 10 minutes at most: nothing gets at them, and they at nobody. On their turn they can take a Study action, an Intelligence (Investigation) check against 20, and a success ends the spell.";

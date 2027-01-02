@@ -7,7 +7,8 @@
 import { bookCondition, ABILITY_NAME } from "../../shared/rulebook-play.ts";
 import { useSaveLine } from "../../shared/rulebook-classes.ts";
 import { DISPEL_BASE, dispelEnds, isCurse } from "../../shared/rulebook-dispel.ts";
-import type { Lift } from "../../shared/rulebook-lasting.ts";
+import type { Given, Lift } from "../../shared/rulebook-lasting.ts";
+import { liftedSays } from "../../shared/rulebook-curses.ts";
 import type { Ability } from "../../shared/rulebook.ts";
 import { heldRule } from "../../shared/rulebook-held.ts";
 import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
@@ -53,8 +54,9 @@ export function spellsOn(world: WorldDb, storyId: number, personId: number): OnT
     if (g.personId !== personId || !g.cast || PLACES.has(g.what)) continue;
     const entry = spellNamed(g.source);
     if (!entry || /^instantaneous/i.test(entry.duration)) continue;
-    // What a held spell leaves behind when it is over is the spell's no more: Prone in a Sleet Storm.
-    if (entry.concentration && !g.spell && !spellLeaves(g.source)?.lasts) continue;
+    // What a held spell leaves behind when it is over is the spell's no more: Prone in a Sleet Storm. A True Polymorph
+    // held for its whole hour is, "until dispelled".
+    if (entry.concentration && !g.spell && g.what !== "reshaped" && !spellLeaves(g.source)?.lasts) continue;
     add(g.by, g.source);
   }
   const fighting = fightNow(world, storyId) !== null;
@@ -76,7 +78,7 @@ export function spellsOn(world: WorldDb, storyId: number, personId: number): OnT
 }
 
 /** One of them ends on somebody. */
-function endsOn(world: WorldDb, storyId: number, personId: number, x: OnThem): Pick<Endings, "lifts" | "stops"> {
+export function endsOn(world: WorldDb, storyId: number, personId: number, x: OnThem): Pick<Endings, "lifts" | "stops"> {
   const held = heldNow(world, storyId).find((h) => h.by === x.by && h.spell === x.spell);
   const others = held && (held.on.some((id) => id !== personId && spellsOn(world, storyId, id).some((o) => o.by === x.by && o.spell === x.spell)) || lastingNow(world, storyId).some((g) => g.by === x.by && g.spell === x.spell && g.personId !== personId));
   return { lifts: [{ personId, by: x.by, source: x.spell }], stops: held && !others ? [x.by] : [] };
@@ -111,26 +113,37 @@ export function dispels(world: WorldDb, storyId: number, caster: { id: number; n
   return out;
 }
 
-/** The curses on somebody: the spells whose own words call them one, and the cards that do. */
-export function cursesOn(world: WorldDb, storyId: number, personId: number): { spells: OnThem[]; cards: { id: number; name: string }[] } {
+/** The curses on somebody: the spells whose own words call them one, what a monster's touch left in them (curses.ts), and the cards that do. */
+export function cursesOn(world: WorldDb, storyId: number, personId: number): { spells: OnThem[]; cards: { id: number; name: string }[]; touches: Given[] } {
   return {
+    touches: lastingNow(world, storyId).filter((g) => (g.what === "accursed" || (g.curse !== undefined && !g.curse.sick)) && g.personId === personId),
     spells: spellsOn(world, storyId, personId).filter((x) => isCurse(x.spell)),
     cards: allConditions(world, storyId, personId).flatMap((c) => (c.id !== undefined && !bookCondition(c.name) && /\bcurse/i.test(c.name) ? [{ id: c.id, name: c.name }] : [])),
   };
 }
 
 /** Curses lifted off somebody: every one of them (Remove Curse), or the newest alone (Greater Restoration's "A curse"). */
-export function uncurses(world: WorldDb, storyId: number, target: { id: number; name: string }, all: boolean): Endings & { cards: { id: number; name: string }[] } {
+export function uncurses(world: WorldDb, storyId: number, target: { id: number; name: string }, all: boolean): Endings & { cards: { id: number; name: string }[]; was?: string } {
   const on = cursesOn(world, storyId, target.id);
-  const spells = all ? on.spells : on.spells.slice(-1);
-  const cards = all ? on.cards : spells.length > 0 ? [] : on.cards.slice(-1);
-  const out: Endings & { cards: { id: number; name: string }[] } = { lifts: [], stops: [], says: [], cards };
+  // What goes on for days is the heaviest of them, and the one it is asked for: Greater Restoration takes it before a spell's.
+  const newest = on.touches.at(-1);
+  const touches = all ? on.touches : on.touches.filter((g) => g.by === newest!.by && g.source === newest!.source);
+  const spells = all ? on.spells : touches.length > 0 ? [] : on.spells.slice(-1);
+  const cards = all ? on.cards : touches.length + spells.length > 0 ? [] : on.cards.slice(-1);
+  const was = touches.find((g) => g.turned)?.curse?.into?.name;
+  const out: ReturnType<typeof uncurses> = { lifts: [], stops: [], says: [], cards, ...(was ? { was } : {}) };
+  for (const g of touches) {
+    out.lifts.push({ personId: target.id, what: g.what, by: g.by, source: g.source });
+    // One curse may be two conditions on them, and is lifted once.
+    const says = liftedSays(target.name, g.source, g.turned ? g.curse?.into?.name : undefined);
+    if (!out.says.includes(says)) out.says.push(says);
+  }
   for (const x of spells) {
     const end = endsOn(world, storyId, target.id, x);
     out.lifts.push(...end.lifts);
     out.stops.push(...end.stops);
     out.says.push(`The curse of ${x.spell} is lifted off ${target.name}.`);
   }
-  if (spells.length + cards.length === 0) out.says.push(`No curse is on ${target.name}, and nothing ends.`);
+  if (touches.length + spells.length + cards.length === 0) out.says.push(`No curse is on ${target.name}, and nothing ends.`);
   return out;
 }

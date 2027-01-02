@@ -150,6 +150,30 @@ describe("what else they think of", () => {
     expect(lines.some((l) => l.dice.cast?.spell === "Moonbeam")).toBe(true);
   });
 
+  it("rolls a Flaming Sphere at somebody for a Bonus Action, and has their action still: never at who is right beside them", async () => {
+    f.sheet("sarah", { ...DRUID, attacks: [blow("Shortbow", 6, "Piercing", "ranged")], casting: casting(["Flaming Sphere"]) });
+    f.sheet("walter", { ...TOAD, vitals: vitals(200, { ac: 11 }) });
+    await f.begin("open");
+    f.put(f.sam, 2, 2);
+    f.put(f.sarah, 8, 8);
+    f.put(f.walter, 9, 8);
+    f.until(f.sarah);
+    f.cast("Flaming Sphere", [], { area: { x: 12, y: 12 } }, f.sarah);
+    f.next();
+    f.until(f.sarah);
+    f.put(f.sarah, 8, 8);
+    f.put(f.walter, 9, 8);
+    expect(why(plays())).not.toContain("Sarah rolls the sphere at Walter Brask.");
+    f.until(f.sarah);
+    f.put(f.sarah, 8, 3);
+    f.put(f.walter, 12, 8);
+    const lines = plays();
+    expect(why(lines)).toContain("Sarah rolls the sphere at Walter Brask.");
+    const rolled = lines.find((l) => l.dice.cast?.spell === "Flaming Sphere")!;
+    expect(rolled.dice.cast!.results.map((r) => [r.targetId, !!r.save])).toEqual([[f.walter, true]]);
+    expect(lines.some((l) => l.dice.attack)).toBe(true);
+  });
+
   it("an enemy goes by the plain rules, and says no reason", async () => {
     await f.begin();
     f.until(f.walter);

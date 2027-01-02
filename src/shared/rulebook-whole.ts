@@ -195,8 +195,10 @@ function castingOf(c: Character, parts: readonly { key: ClassKey }[], sheets: re
       const there = spells[at]!;
       const skill = (k: ClassKey): number => abilityModifier(scores[casters.find((x) => x.key === k)!.casting.ability]);
       const of = skill(key) > skill(there.of![0]!) ? [key, ...there.of!] : [...there.of!, key];
-      const free = Math.max(there.free ?? 0, spell.free ?? 0);
-      spells[at] = { ...there, of, ...(free > 0 ? { free } : {}) };
+      // A Warlock's Mage Armor is for themselves alone; a Wizard's beside it is cast on anybody (docs/rulebook.md R255).
+      const both = (there.per === 0) !== (spell.per === 0);
+      const free = Math.max(there.free ?? 0, spell.free ?? 0, both ? Math.max(there.per, spell.per) : 0);
+      spells[at] = { ...there, ...(both ? { per: 0, asLevel: 0 } : {}), of, ...(free > 0 ? { free } : {}) };
     }
   }
   const book = casters.find((x) => x.casting.spellbook)?.casting.spellbook;

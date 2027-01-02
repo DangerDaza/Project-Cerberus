@@ -7,7 +7,8 @@ import { ABILITY_NAME, checkName, throwCheck, type CheckPlan, type SkillId, type
 import type { Ability } from "../../shared/rulebook.ts";
 import { ownFloor } from "../../shared/rulebook-subplay.ts";
 import type { WorldDb } from "../db/worlddb.ts";
-import { d20Of, diceSoFar, rollBegins, rollEnds } from "./dice.ts";
+import { d20Of, defying, diceSoFar, rollBegins, rollEnds } from "./dice.ts";
+import { defies, type Spares } from "./legends.ts";
 import { lastingNow } from "./stance.ts";
 import { usesNow } from "./used.ts";
 
@@ -35,6 +36,8 @@ export interface CheckNamed {
   ability: Ability;
   skill?: SkillId | "";
   tool?: ToolId | "";
+  /** What a success keeps from them: so many Hit Points, or something else that matters. "none": nothing, as somebody who lets it happen makes no roll. */
+  spares?: Spares;
 }
 
 /**
@@ -49,7 +52,7 @@ export function checkFor(world: WorldDb, storyId: number, personId: number, plan
   }
   // "the new roll has Advantage": with Disadvantage on the roll as well, the two cancel, however many of each there
   // are (playing-the-game/d20-tests/advantage-disadvantage/they-dont-stack).
-  if (mend?.better && !plan.fails) {
+  if (mend?.better && !plan.fails && !plan.succeeds) {
     if (plan.worse && plan.mode === "disadvantage") plan.because.push("Advantage and Disadvantage cancel: one die.");
     plan.mode = plan.worse ? "normal" : "advantage";
     // Whoever's next roll is to have neither has neither. The reason is said once.
@@ -60,7 +63,15 @@ export function checkFor(world: WorldDb, storyId: number, personId: number, plan
   const from = diceSoFar().length;
   const thrown = throwCheck(plan, dc, d20For(world, storyId, personId, plan.because));
   const what = named.kind === "save" ? `the ${ABILITY_NAME[named.ability]} saving throw` : `the ${checkName(named.ability, named.skill ?? "", named.tool ?? "")} check`;
-  rollEnds({ who: personId, kind: named.kind, what, ok: thrown.success, short: dc - thrown.total, ...(named.kind === "save" && plan.against && plan.against.length > 0 ? { against: plan.against } : {}) }, from);
+  // What a dragon and the like can do about a saving throw it failed (docs/rulebook.md R251): mended by hand, or by the app at once.
+  if (mend?.makes) thrown.success = true;
+  const stands = !thrown.success && named.kind === "save" ? defies(world, storyId, personId, plan.against ?? [], named.spares) : undefined;
+  if (stands) {
+    thrown.success = true;
+    plan.because.push(`${stands}: they succeed instead.`);
+    defying(personId, stands, what);
+  }
+  rollEnds({ who: personId, kind: named.kind, what, ok: thrown.success, short: dc - thrown.total, ...(stands || named.spares === "none" ? { flat: true as const } : {}), ...(named.kind === "save" && plan.against && plan.against.length > 0 ? { against: plan.against } : {}) }, from);
   return thrown;
 }
 

@@ -25,6 +25,7 @@ import { DODGE_WORDS, type Apart, type CompanionOrder } from "./rulebook-tell.ts
 import type { Ability } from "./rulebook.ts";
 import { ABILITIES, ABILITY_NAME, SKILLS, abilityModifier } from "./rulebook-play.ts";
 import { UNARMED } from "./rulebook-attack.ts";
+import type { LampTurn } from "./rulebook-lamps.ts";
 import { notNow, type Just, type Moment, type Takes, type When } from "./rulebook-takes.ts";
 import { DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "./rulebook-full.ts";
 import type { Sheet, SkillId } from "./rulebook-play.ts";
@@ -34,6 +35,7 @@ import type { Held } from "./rulebook-spells.ts";
 import type { HitAnswer } from "./rulebook-answers.ts";
 import type { Inspires } from "./rulebook-mend.ts";
 import { clad, hindersOf } from "./rulebook-armor.ts";
+import type { AreaAt, Square } from "./rulebook-map.ts";
 import type { Given, GivenId } from "./rulebook-lasting.ts";
 import { flurryHit, monkHit, timesUsed, type HitDone, type Leaves, type TurnDone } from "./rulebook-leaves.ts";
 import { featFeatures } from "./rulebook-featlist.ts";
@@ -485,7 +487,7 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
   },
   ranger: {
     own: [
-      n(6, "Roving", ["sheet", "story"], "Their Speed is 10 feet more while they wear no Heavy armor: the steps add it. They climb and swim as fast as they walk: for the story."),
+      n(6, "Roving", ["sheet", "story"], "Their Speed is 10 feet more while they wear no Heavy armor: the steps add it. They swim as fast as they walk, and the map of a fight reckons with it. They climb as fast as well: for the story."),
       n(9, "Expertise", ["choice", "sheet"], "Expertise in two more of their skills, chosen in the steps."),
       n(10, "Tireless", ["counted"], "As many times before a Long Rest as their Wisdom modifier, at least once: under Features they gain 1d8 plus their Wisdom modifier in Temporary Hit Points. A Short Rest takes one level of Exhaustion off them: the app changes the card as the rest ends."),
       n(13, "Relentless Hunter", ["roll"], "Damage cannot break their Concentration on Hunter's Mark: the app asks no saving throw to keep it."),
@@ -1040,6 +1042,9 @@ export function saveTotal(s: Pick<UseSave, "dice" | "mode" | "bonus" | "total">)
   return s.total ?? (s.mode === "advantage" ? Math.max(...s.dice) : s.mode === "disadvantage" ? Math.min(...s.dice) : (s.dice[0] ?? 0)) + s.bonus;
 }
 
+/** How a use takes somebody elsewhere: in a blink, in one jump with their legs, or out of a tree and into another (rulebook-board.ts). */
+export type Jump = { feet: number; leaps?: true; trees?: number; unseen?: true };
+
 /** A class feature used, kept with the dice line it made. */
 export interface UseRoll {
   personId: number;
@@ -1051,7 +1056,9 @@ export interface UseRoll {
   /** What it took from what they count, and what it gave back (a number below 0). */
   spent: { id: string; by: number }[];
   /** It takes them somewhere else, this many feet away at the most: in a blink, or in one jump (rulebook-rushes.ts). */
-  jump?: { feet: number; leaps?: true };
+  jump?: Jump;
+  /** What they concentrate on from then on that is no spell: a Harpy's song, by its name (rulebook-song.ts). */
+  sings?: string;
   /** Spell slots it spent (above 0) or gave back (below 0), by level. */
   slots?: { level: number; by: number; pact?: true }[];
   /** What it switched on or off: a key of STATES. */
@@ -1345,7 +1352,9 @@ export type Ask =
   // A second thing chosen beside the first: the spell that comes in for the one that goes.
   | { kind: "other"; label: string; options: { id: string; name: string }[] }
   | { kind: "slots"; label: string; budget: number; levels: { level: number; spent: number }[] }
-  | { kind: "text"; label: string };
+  | { kind: "text"; label: string }
+  // A place on the map of a fight, pointed at there. `spill`: what is laid on it, and `at` where that goes when nobody says.
+  | { kind: "place"; label: string; spill: string; at: AreaAt };
 
 export interface UseInput {
   target?: number;
@@ -1356,6 +1365,8 @@ export interface UseInput {
   other?: string;
   slots?: number[];
   text?: string;
+  /** The point on the map what is laid goes about. */
+  place?: Square;
 }
 
 /** One thing that can be used, as the play screen shows it. */
@@ -1400,6 +1411,8 @@ export interface SaveAsk {
   away?: Apart[];
   /** Who lies dying and no longer does after a success: first aid. */
   aids?: number;
+  /** Whom a success ties up, what that leaves on them, and the thing of theirs that is on them now (rulebook-bonds.ts). */
+  binds?: { target: number; leaves: readonly Leaves[]; uses: string };
   /** What a failure, and a success, leaves on them while a fight is on. The app keeps it and ends it (src/shared/rulebook-lasting.ts). */
   leaves?: { fail?: readonly Leaves[]; pass?: readonly Leaves[] };
 }
@@ -1424,6 +1437,14 @@ export interface UseOutcome {
   plus?: number;
   total?: number;
   what?: string;
+  /** What is laid on the map, and where: nearest to an enemy when nobody says (docs/rulebook.md R238). */
+  lays?: { name: string; place?: Square };
+  /** The oil on the ground it sets alight, by who poured it and the name it lies there under (docs/rulebook.md R271). */
+  lights?: { by: number; source: string };
+  /** What becomes of a torch, a lantern or a candle of theirs (src/shared/rulebook-lamps.ts). */
+  lamp?: LampTurn;
+  /** A weapon of theirs that lies on the ground, taken up again (src/shared/rulebook-drops.ts). */
+  picks?: string;
   /** How long what it switches on lasts, where the book counts that in hours. */
   hours?: number;
   /** A prepared spell swapped for another of their spellbook: the server changes the sheet that is kept. */
@@ -3253,7 +3274,7 @@ const ACTIONS: readonly ActionDef[] = [
     takes: "bonus",
     says: () => "A Bonus Action: draconic wings and a Fly Speed of 60 feet, for an hour or until they dismiss them.",
     blocked: (_s, now) => (now.on.includes("dragon-wings") ? "They have their wings already." : ""),
-    run: ({ now }) => ({ on: "dragon-wings", line: `Draconic wings unfold from ${now.who}'s back (Dragon Wings): for the next hour they can fly.`, notes: ["They last an hour: the app ends them with a rest, or when you end them."] }),
+    run: ({ now }) => ({ on: "dragon-wings", line: `Draconic wings unfold from ${now.who}'s back (Dragon Wings): for the next hour they can fly.`, notes: ["In a fight they go by them, up and down as well. They last an hour: the app ends them with a rest, or when you end them."] }),
   },
   {
     id: "dragon-wings-end",
@@ -3567,7 +3588,7 @@ const ACTIONS: readonly ActionDef[] = [
     run: ({ now }) => ({
       on: "draconic-flight",
       line: `${now.who} sprouts spectral wings on their back: for ten minutes, or until they retract them or cannot act, they can fly as fast as they walk.`,
-      notes: ["It ends with a rest or a new scene, or when you end it. The book also ends it if they have the Incapacitated condition: end it then."],
+      notes: ["In a fight they go by them, up and down as well. It ends with a rest or a new scene, when they cannot act, or when you end it."],
     }),
   },
   {
@@ -3735,7 +3756,7 @@ export interface UseRequest extends UseInput {
 /** The numbers of a saving throw a feature asked for, as the narrator and the player read them. */
 export function useSaveLine(s: UseSave, abilityName: string): string {
   const what = s.skill ? `Check for ${s.target}, ${abilityName} (${SKILLS.find((x) => x.id === s.skill)?.name})` : `Saving throw for ${s.target}, ${abilityName}`;
-  if (s.dice.length === 0) return `${what}: failed without a roll.`;
+  if (s.dice.length === 0) return `${what}: ${s.success ? "succeeded" : "failed"} without a roll.`;
   const used = s.mode === "advantage" ? Math.max(...s.dice) : s.mode === "disadvantage" ? Math.min(...s.dice) : (s.dice[0] ?? 0);
   const two = s.dice.length === 2 ? ` (the ${s.mode === "advantage" ? "higher" : "lower"} of ${s.dice[0]} and ${s.dice[1]})` : "";
   const bonus = s.bonus === 0 ? "" : s.bonus > 0 ? `, plus ${s.bonus}` : `, minus ${Math.abs(s.bonus)}`;

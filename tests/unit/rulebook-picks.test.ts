@@ -345,7 +345,7 @@ describe("the spells a class always has prepared", () => {
   });
 
   it("add the spell of an invocation, cast without a spell slot", () => {
-    expect(always("warlock", 2, false, { invocations: ["armor-of-shadows", "devils-sight"] })).toEqual([{ name: "Mage Armor", from: "Armor of Shadows", per: -1, free: 0 }]);
+    expect(always("warlock", 2, false, { invocations: ["armor-of-shadows", "devils-sight"] })).toEqual([{ name: "Mage Armor", from: "Armor of Shadows", per: -1, free: 0, self: true }]);
     expect(always("warlock", 5, false, { invocations: ["gift-of-the-depths"] })).toEqual([{ name: "Water Breathing", from: "Gift of the Depths", per: 1, free: 0 }]);
     // One the level is too low for gives nothing, even when it was saved.
     expect(always("warlock", 2, false, { invocations: ["ascendant-step"] })).toEqual([]);
