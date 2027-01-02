@@ -15709,3 +15709,37 @@ when it came apart in its own turn.
 
 Code: `src/shared/rulebook-raises.ts`, `src/server/rulebook/raises.ts`, `risenJoins` in `src/server/rulebook/fight.ts`. No new kind
 of event. Tests: `tests/unit/rulebook-raises.test.ts`. With the stand-in only.
+
+## R259. What a stat block leaves open, and water
+
+Two stat blocks that come into a fight leave something to whoever runs the game.
+
+- A Half-Dragon: “This choice affects other aspects of the stat block.” Its Resistance, the second half of its Claw and its
+  Dragon’s Breath are all of the type chosen, which is one of five: “Acid, Cold, Fire, Lightning, or Poison”. Before this it
+  resisted nothing, and its breath was not there to use.
+- A Swarm of Insects: “20 ft., Climb or Fly 20 ft. (GM’s choice)”. One that flies now does, as R236 has it.
+
+It stays a choice. Where opponents are brought in by hand there is a list beside the count, and where a sheet is filled from the
+rule book it is asked before the numbers are taken. Where nobody picks, the story’s own words do: a red half-dragon breathes
+fire, and a cloud of hornets flies. Where the words say nothing either, the dice do (pick 1620). All that come in by one press,
+or by one line of the narrator’s, are of one kind (pick 1621). The narrator is told what came of it in plain words.
+
+The choice is written into the stat block’s own words before a sheet is made of them, so whatever reads a stat block reads what
+it says for this one.
+
+**Water Susceptibility** (Fire Elemental): “The elemental takes 3 (1d6) Cold damage for every 5 feet the elemental moves in water
+or for every gallon of water splashed on it.”
+
+- Water is a kind of ground of its own now, drawn as waves: the ford, a river, stream or marsh drawn from the story’s words, and a
+  pool. It is as hard to walk in as it was. Who draws a map of their own has *Water* beside *Rough*.
+- Each square of it a Fire Elemental walks into deals it 1d6, as Spike Growth does (R136), and the screen says so before the walk.
+  It goes round where it can. The app’s own does not take a way through water that could be the end of it.
+- Somebody who is thrown or dragged into water has not moved in it, and nothing is dealt (pick 1622).
+- A fight begun before this has its water drawn as rubble still, and goes on as it was.
+
+Left to the story: water splashed on it by the gallon, and the one skill of a Commoner’s Training, which is the third thing the
+book leaves open.
+
+Code: `src/shared/rulebook-gm-choice.ts`, `numbersOf` in `src/server/rulebook/opponents.ts`, `watersOf` in
+`src/server/rulebook/board.ts`, `douses` in `src/server/rulebook/nearby.ts`. No new kind of event. Tests:
+`tests/unit/rulebook-gm-choice.test.ts`. With the stand-in only.

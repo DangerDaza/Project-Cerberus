@@ -58,6 +58,7 @@ import { ARMOR, SHIELD_BONUS, armorClassOf, columnWords, costWords, wornWords, t
 import { playedSheet } from "../../shared/rulebook-played.ts";
 import { newDraft, type Draft } from "../../shared/rulebook-creation.ts";
 import { LEVEL_MAX, LEVEL_MIN, sheetFromClass, speciesKey, startedFrom } from "../../shared/rulebook-character.ts";
+import { gmChoice, withChoice } from "../../shared/rulebook-gm-choice.ts";
 import { sheetFromStatBlock, type SheetFromBook } from "../../shared/rulebook-sheet.ts";
 import { CHALLENGE_RATINGS, XP_BY_RATING, XP_MOST, type Challenge } from "../../shared/rulebook-encounter.ts";
 import { CREATURE_KINDS, KIND_FIELD, KIND_HINT, readKind } from "../../shared/rulebook-kind.ts";
@@ -412,9 +413,13 @@ function FromBook({ onTaken }: { onTaken: (taken: SheetFromBook, from: { name: s
   const [hits, setHits] = useState<RuleHit[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [taking, setTaking] = useState(false);
+  /** A stat block that leaves something open (docs/rulebook.md R259): it is asked before its numbers are taken. */
+  const [asks, setAsks] = useState<RuleHit | null>(null);
+  const open = asks && gmChoice(asks.id);
 
   useEffect(() => {
     const wanted = q.trim();
+    setAsks(null);
     if (wanted.length < 2) {
       setHits(null);
       return;
@@ -442,13 +447,18 @@ function FromBook({ onTaken }: { onTaken: (taken: SheetFromBook, from: { name: s
     };
   }, [q]);
 
-  function take(hit: RuleHit): void {
+  function take(hit: RuleHit, choice?: string): void {
+    if (gmChoice(hit.id) && !choice) {
+      setAsks(hit);
+      return;
+    }
     setTaking(true);
     api
       .rulebookEntry(hit.id)
       .then((view) => {
         if (view.entry.kind !== "creature") throw new Error("That is not one of the book's stat blocks.");
-        onTaken(sheetFromStatBlock(view.entry, view.statBlock), { name: view.entry.name, page: view.entry.page });
+        const as = withChoice(view.entry, view.statBlock, choice);
+        onTaken(sheetFromStatBlock(as.entry, as.block), { name: view.entry.name, page: view.entry.page });
         setQ("");
         setHits(null);
         setError(null);
@@ -473,6 +483,16 @@ function FromBook({ onTaken }: { onTaken: (taken: SheetFromBook, from: { name: s
             <button key={h.id} type="button" className="chip sheet-hit" disabled={taking} onClick={() => take(h)}>
               {h.name}
               <span className="fine"> page {h.page}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {asks && open && (
+        <div className="chip-row sheet-hits" role="group" aria-label={`${open.label}, for ${asks.name}`} data-sheet-choice>
+          <span className="fine">{asks.name}. {open.label}:</span>
+          {open.options.map((o) => (
+            <button key={o.id} type="button" className="chip sheet-hit" disabled={taking} onClick={() => take(asks, o.id)}>
+              {o.name}
             </button>
           ))}
         </div>

@@ -15,9 +15,8 @@
 import { isMadeForFight, madeForFight } from "../../shared/enemies.ts";
 import type { CreatureEntry } from "../../shared/rulebook.ts";
 import { calledWords, readFightTag, withoutFightTag, type CalledFighter, type FightCall, type RawFightCall } from "../../shared/rulebook-call.ts";
-import { OPPONENTS_MOST, opponentNames, opponentSummary } from "../../shared/rulebook-encounter.ts";
+import { OPPONENTS_MOST, opponentNames } from "../../shared/rulebook-encounter.ts";
 import { FIGHTERS_MOST, sideGuess, type FighterInput, type Side } from "../../shared/rulebook-fight.ts";
-import { sheetFromStatBlock } from "../../shared/rulebook-sheet.ts";
 import type { DiceRoll, Person } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
@@ -27,7 +26,7 @@ import { NO_GROUND, groundBefore } from "./board.ts";
 import { STORY_GROUND } from "../../shared/rulebook-ground-make.ts";
 import { getSetting, hasSheet, listSheets, setSheet } from "./light.ts";
 import type { Rulebook } from "./library.ts";
-import type { OpponentsDeps } from "./opponents.ts";
+import { numbersOf, type OpponentsDeps } from "./opponents.ts";
 
 const CALL = "book_fight_call";
 const CALL_SKIPPED = "book_fight_call_skipped";
@@ -228,11 +227,12 @@ export function startCalledFight(world: WorldDb, storyId: number, id: number, op
       // Nobody is made up to stand beside the player: a friend is someone the world has.
       if (on === "against" && wanting > 0) {
         const entry = blockFor(deps.book, called);
+        const from = numbersOf(deps.book, entry, { words: wordsOf(called) });
         for (const n of opponentNames(single, wanting, world.listPeople().map((p) => p.name))) {
           const person = world.createPerson({
             name: n,
             role: "cast",
-            summary: opponentSummary(entry.name, entry.sizes, entry.type),
+            summary: from.summary,
             look: "",
             voice: "",
             sampleLines: "",
@@ -241,7 +241,7 @@ export function startCalledFight(world: WorldDb, storyId: number, id: number, op
             notes: "",
             privateNotes: madeForFight(entry.name, entry.page),
           });
-          giveNumbers(person.id, entry);
+          setSheet(world, person.id, from.sheet);
           found.push(person);
           made += 1;
         }
@@ -249,14 +249,13 @@ export function startCalledFight(world: WorldDb, storyId: number, id: number, op
       for (const p of found) {
         if (side.size >= FIGHTERS_MOST) return;
         // Someone met in the story with no sheet would fight as an ordinary villager. They fight as what they are.
-        if (!hasSheet(world, p.id) && (on === "against" || called.block)) giveNumbers(p.id, blockFor(deps.book, called, p.summary));
+        if (!hasSheet(world, p.id) && (on === "against" || called.block)) setSheet(world, p.id, numbersOf(deps.book, blockFor(deps.book, called, p.summary), { words: wordsOf(called, p.summary) }).sheet);
         if (!sceneIds(world, storyId).includes(p.id)) deps.setCast({ personId: p.id, present: true, state: "" });
         side.set(p.id, on);
       }
     };
-    const giveNumbers = (personId: number, entry: CreatureEntry): void => {
-      setSheet(world, personId, sheetFromStatBlock(entry, deps.book.entry(entry.id)?.statBlock).sheet);
-    };
+    /** What the story says of them, for what their stat block leaves open (docs/rulebook.md R259). */
+    const wordsOf = (called: CalledFighter, summary = ""): string => `${called.name}. ${called.block}. ${summary} ${why}`;
 
     for (const f of against) add(f, "against");
     if (side.size < 2) throw new UserError("Nobody the narrator named can be fought. Begin the fight yourself with Fight.", 409);

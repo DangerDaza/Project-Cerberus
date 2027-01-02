@@ -22,6 +22,7 @@ import {
   type PickedOpponent,
   type Sided,
 } from "../../shared/rulebook-encounter.ts";
+import { gmChoice } from "../../shared/rulebook-gm-choice.ts";
 import type { RuleHit } from "../../shared/rulebook.ts";
 import { api, messageOf } from "../api.ts";
 import { Button, Field, Notice, NumberInput } from "../ui.tsx";
@@ -169,7 +170,7 @@ export function Opponents({
 
   function bring(): void {
     if (picked.length === 0) return;
-    void onBring({ list: picked.map((p) => ({ id: p.id, count: p.count })) }).then((ok) => {
+    void onBring({ list: picked.map((p) => ({ id: p.id, count: p.count, ...(p.choice ? { choice: p.choice } : {}) })) }).then((ok) => {
       if (ok) setPicked([]);
     });
   }
@@ -241,6 +242,21 @@ export function Opponents({
                     <span className="fine opponents-why" data-opponent-why>
                       {p.why ? `From the story: ${p.why}.` : "From the story."}
                     </span>
+                  )}
+                  {gmChoice(p.id) && (
+                    <select
+                      aria-label={`${gmChoice(p.id)!.label}, for ${p.name}`}
+                      value={p.choice ?? ""}
+                      onChange={(e) => setPicked((list) => list.map((x) => (x.id === p.id ? { ...x, choice: e.target.value } : x)))}
+                      data-opponent-choice
+                    >
+                      <option value="">{gmChoice(p.id)!.label}: the app picks</option>
+                      {gmChoice(p.id)!.options.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.name}
+                        </option>
+                      ))}
+                    </select>
                   )}
                 </span>
                 <NumberInput aria-label={`How many of ${p.name}`} value={p.count} min={1} max={Math.max(1, OPPONENTS_MOST - (total - p.count))} onChange={(n) => setCount(p.id, n)} />

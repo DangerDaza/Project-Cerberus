@@ -5529,6 +5529,12 @@ button.fighter[aria-pressed="true"] {
   stroke-width: 4;
   stroke-linecap: round;
 }
+.map-water {
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
 .map-lit {
   fill: color-mix(in srgb, var(--now) 20%, var(--ground));
 }

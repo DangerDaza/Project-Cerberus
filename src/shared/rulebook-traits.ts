@@ -63,6 +63,8 @@ export type Does =
   | { is: "shares"; foes?: true; swarm?: true; sears?: DamagePart }
   /** Whoever they hold comes along at no cost. */
   | { is: "hauls" }
+  /** Every so many feet they move in water deal them this. */
+  | { is: "douses"; part: DamagePart; feet: number }
   /** They give light: Bright Light so many feet round them, and Dim Light for so many more (rulebook-lit.ts). */
   | { is: "shines"; bright: number; dim: number }
   /**
@@ -186,6 +188,10 @@ const READS: readonly { says: RegExp; reads: (m: RegExpExecArray) => Does }[] = 
     reads: (m) => ({ is: "shares", sears: partOf(m[1]!, m[2]!, m[3]!) }),
   },
   { says: new RegExp(`^The ${IT} needn't spend extra movement to move a creature it is grappling\\.$`), reads: () => ({ is: "hauls" }) },
+  {
+    says: new RegExp(`^The ${IT} takes \\d+ \\((\\d+)d(\\d+)\\) (\\w+) damage for every (\\d+) feet the ${IT} moves in water or for every gallon of water splashed on it\\.$`),
+    reads: (m) => ({ is: "douses", part: partOf(m[1]!, m[2]!, m[3]!), feet: Number(m[4]) }),
+  },
   { says: new RegExp(`^The ${IT} sheds Bright Light in a (\\d+)-foot radius and Dim Light for an additional (\\d+) feet\\.$`), reads: (m) => ({ is: "shines", bright: Number(m[1]), dim: Number(m[2]) }) },
   { says: new RegExp(`^While in sunlight, the ${IT} has Disadvantage on ability checks and attack rolls\\.$`), reads: () => ({ is: "wilts", in: "sun", checks: true }) },
   { says: new RegExp(`^While in sunlight, the ${IT} has Disadvantage on D20 Tests\\.$`), reads: () => ({ is: "wilts", in: "sun", checks: true, saves: true }) },
@@ -287,6 +293,8 @@ export const walksWebs = (who: string, act: string): string => `${act} does noth
 /** What entering somebody's space did to them, or ending a turn inside something solid to whoever did. */
 export const searsWhy = (name: string, part: DamagePart, dice: readonly number[], into: string): string =>
   `${name}: ${into} comes into their space, ${part.count}d${part.sides} ${part.kind} damage, ${dice.join(" + ")}${dice.length > 1 ? ` = ${dice.reduce((a, b) => a + b, 0)}` : ""}.`;
+export const dousedWhy = (name: string, part: DamagePart, dice: readonly number[]): string =>
+  `${name}: ${part.count}d${part.sides} ${part.kind} damage for 5 feet of water, ${dice.join(" + ")}${dice.length > 1 ? ` = ${dice.reduce((a, b) => a + b, 0)}` : ""}.`;
 export const stuckWhy = (name: string, part: DamagePart, dice: readonly number[]): string =>
   `${name}: their turn ends inside something solid, ${part.count}d${part.sides} ${part.kind} damage, ${dice.join(" + ")}${dice.length > 1 ? ` = ${dice.reduce((a, b) => a + b, 0)}` : ""}.`;
 /** What the screen says beside a square that something solid fills. */

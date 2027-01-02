@@ -48,7 +48,7 @@ export const placeKind = (said: PlaceWords): string | undefined => (kindIn(said.
 interface Thing {
   is: string;
   words: RegExp;
-  letter: "#" | "T" | "o" | "~";
+  letter: "#" | "T" | "o" | "~" | "w";
   w: number;
   h: number;
   /** For one of it, and for the plural. */
@@ -85,7 +85,7 @@ const THINGS: readonly Thing[] = [
   thing("snow", /\b(snow|snowdrift|slush)s?\b/i, "~", 4, 2, 4, 4),
   thing("ice", /\b(ice|icy|frozen)\b/i, "~", 3, 3, 2, 2),
   thing("rubble", /\b(rubble|debris|wreckage|collapsed|ruin|ruined|ruins)\b/i, "~", 2, 2, 4, 4),
-  thing("a pool", /\b(pool|pond|puddle)s?\b/i, "~", 3, 3, 1, 2),
+  thing("a pool", /\b(pool|pond|puddle)s?\b/i, "w", 3, 3, 1, 2),
 ];
 
 const SMALL = /\b(small|little|tiny|cramped|narrow|cell|closet|hut|shed|cabin|pantry|attic)\b/i;
@@ -157,7 +157,7 @@ export function groundFromWords(said: PlaceWords, seed: number | string, roomy =
   if (kind.kind === "ford") {
     const top = Math.floor(h / 2) - 2;
     const cross = 2 + pick(w - 5);
-    for (let y = top; y < top + 4; y++) for (let x = 0; x < w; x++) if (x < cross || x > cross + 1) draw(x, y, "~");
+    for (let y = top; y < top + 4; y++) for (let x = 0; x < w; x++) if (x < cross || x > cross + 1) draw(x, y, "w");
   }
   if (kind.kind === "cave") {
     let solid = rows.map((r, y) => r.map((_, x) => x === 0 || y === 0 || x === w - 1 || y === h - 1 || rand() < 0.4));
@@ -189,10 +189,10 @@ export function groundFromWords(said: PlaceWords, seed: number | string, roomy =
       const squares: Square[] = Array.from({ length: tw * th }, (_, i) => ({ x: x + (i % tw), y: y + Math.floor(i / tw) }));
       if (!squares.every((s) => rows[s.y]![s.x] === "." && !kept(s.x, s.y))) continue;
       // Things that fill their space stand apart from each other, so that nobody is walled in by them.
-      if (t.letter !== "~" && squares.some((s) => [[0, 1], [1, 0], [0, -1], [-1, 0]].some(([dx, dy]) => isIn(s.x + dx!, s.y + dy!) && "oT".includes(rows[s.y + dy!]![s.x + dx!]!) && !squares.some((q) => q.x === s.x + dx! && q.y === s.y + dy!)))) continue;
+      if (!"~w".includes(t.letter) && squares.some((s) => [[0, 1], [1, 0], [0, -1], [-1, 0]].some(([dx, dy]) => isIn(s.x + dx!, s.y + dy!) && "oT".includes(rows[s.y + dy!]![s.x + dx!]!) && !squares.some((q) => q.x === s.x + dx! && q.y === s.y + dy!)))) continue;
       squares.forEach((s, i) => {
         // A patch has a ragged edge.
-        if (t.letter !== "~" || t.w * t.h < 4 || i % (tw * th - 1) !== 0 || rand() < 0.4) rows[s.y]![s.x] = t.letter;
+        if (!"~w".includes(t.letter) || t.w * t.h < 4 || i % (tw * th - 1) !== 0 || rand() < 0.4) rows[s.y]![s.x] = t.letter;
       });
       if (t.is === "a fire") fires.push({ x, y });
       left--;

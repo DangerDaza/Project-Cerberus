@@ -257,7 +257,7 @@ describe("the ready-made grounds", () => {
     it(`${g.name}: is square with itself, has room for both sides, and a way from one to the other`, () => {
       for (const row of g.rows) {
         expect(row).toHaveLength(widthOf(g));
-        expect(row).toMatch(/^[.#To~]+$/);
+        expect(row).toMatch(/^[.#To~w]+$/);
       }
       const { with: a, against: b } = g.begins;
       for (const s of [a, b]) expect(terrainAt(g, s)).toBe(".");

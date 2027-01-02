@@ -83,6 +83,7 @@ export const Drawn = memo(function Drawn({ ground }: { ground: Ground }) {
     <g>
       <path className="map-grid" d={[...Array.from({ length: widthOf(ground) + 1 }, (_, x) => `M${x} 0V${heightOf(ground)}`), ...Array.from({ length: heightOf(ground) + 1 }, (_, y) => `M0 ${y}H${widthOf(ground)}`)].join("")} />
       <path className="map-rough" d={of("~").flatMap((s) => dots.map(([x, y]) => `M${s.x + x} ${s.y + y}h0`)).join("")} />
+      <path className="map-water" d={of("w").flatMap((s) => [0.28, 0.72].map((y) => `M${s.x + 0.1} ${s.y + y}q.2 -.16 .4 0t.4 0`)).join("")} data-map-water={of("w").length || undefined} />
       <path className="map-wall" d={of("#").map((s) => `M${s.x} ${s.y}h1v1h-1z`).join("")} />
       {of("T").map((s) => (
         <circle key={`${s.x},${s.y}`} className="map-tree" cx={s.x + 0.5} cy={s.y + 0.5} r={0.46} />

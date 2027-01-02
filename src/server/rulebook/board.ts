@@ -8,7 +8,7 @@
 import { gapOf, heightOf } from "../../shared/rulebook-aloft.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
 import { ATTACK_EFFECTS, attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
-import { intoArea, outOfArea, reachFeet, standsIn } from "../../shared/rulebook-area.ts";
+import { WATER, intoArea, outOfArea, reachFeet, standsIn } from "../../shared/rulebook-area.ts";
 import { aimAt, besideOf, bestSpot, boardOf, canRun, hurtsOf, insideOf, leapTo, riseTo, spellFeet, standOf, walkWords, waysOf, wayTo, worstOn, type Board, type MapView, type OnMap, type WalkView, type Way, type Wings } from "../../shared/rulebook-board.ts";
 import { classStateOf } from "../../shared/rulebook-classes.ts";
 import type { Fighter, FightState, Side } from "../../shared/rulebook-fight.ts";
@@ -28,9 +28,9 @@ import { groundHere } from "../dungeon/visit.ts";
 import { SPEED_ZERO, lastingSprint, type Given } from "../../shared/rulebook-lasting.ts";
 import { listed } from "../../shared/rulebook-aura.ts";
 import { unboundOf, walksThere } from "../../shared/rulebook-wards.ts";
-import { isIn, walkedGround, zonesOf, type Zone } from "../../shared/rulebook-zone.ts";
-import { SQUARE_FEET, costOf, coverOf, feetApart, freeNear, keyOf, overlap, reachOf, sameSquare, squaresApart, terrainAt, wideOf, type Ground, type Other, type Square, type Stand, type Step } from "../../shared/rulebook-map.ts";
-import { bookCondition } from "../../shared/rulebook-play.ts";
+import { isIn, walkedGround, zonesOf, type AreaMet, type Zone } from "../../shared/rulebook-zone.ts";
+import { SQUARE_FEET, costOf, coverOf, feetApart, freeNear, keyOf, overlap, reachOf, sameSquare, squaresApart, terrainAt, waterOf, wideOf, type Ground, type Other, type Square, type Stand, type Step } from "../../shared/rulebook-map.ts";
+import { bookCondition, type Sheet } from "../../shared/rulebook-play.ts";
 import { traitOf } from "../../shared/rulebook-traits.ts";
 import { quickOf } from "../../shared/rulebook-quick.ts";
 import { slowedBy, tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
@@ -55,7 +55,7 @@ import { vitalsNow } from "./used.ts";
 import { wieldable } from "./wield.ts";
 import { areasFor, crossed, crossings, laidAgain, savesIn, settleAreas, zoneViews, zonesNow } from "./zones.ts";
 import { pursues, shrieksAt } from "./vanish.ts";
-import { searedNow, sears } from "./nearby.ts";
+import { douses, searedNow, sears } from "./nearby.ts";
 import { settleBursts } from "./traits.ts";
 
 const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
@@ -225,6 +225,15 @@ export function writeMove(world: WorldDb, storyId: number, tell: FightTell, more
 /** Whether somebody can take an action at all, as they stand. */
 const actsNow = (world: WorldDb, storyId: number, personId: number): boolean => !keyed(countedConditions(world, storyId, personId)).some((k) => ATTACK_EFFECTS[k]?.noAction);
 
+/** The water of the ground, for whoever it hurts to move in it (docs/rulebook.md R259): an area like any that hurts whoever travels in it. */
+function watersOf(sheet: Sheet, personId: number, ground: Ground): AreaMet[] {
+  const trait = traitOf(sheet, "douses");
+  const squares = trait ? waterOf(ground) : [];
+  if (!trait || squares.length === 0) return [];
+  const { count, sides, kind } = trait.does.part;
+  return [{ by: personId, source: WATER, squares, rough: false, asks: false, slows: 0, hurts: { count, sides, kind, per: trait.does.feet } }];
+}
+
 /** Whether what they go by now is their wings: whoever can fly does, as long as it takes them as far as their feet (docs/rulebook.md R236). */
 const onWings = (v: Vitals): boolean => v.fly !== undefined && v.fly.feet > 0 && v.speed === v.fly.feet;
 
@@ -340,7 +349,7 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
     ...(left && stepFeet(left, speed) > 0 ? { slip: stepFeet(left, speed) } : {}),
     bodies: board.stands.filter((s) => s.personId !== personId && !["dead", "gone"].includes(stateOf(s.personId))),
     cannot,
-    areas: areasFor(world, storyId, personId, board),
+    areas: [...areasFor(world, storyId, personId, board), ...(wings ? [] : watersOf(sheet, personId, board.ground))],
     ...(blink !== undefined ? { blink } : {}),
     ...((w) => (w ? { wings: w } : {}))(cannot ? undefined : wingsNow(world, storyId, personId)),
   };
@@ -558,6 +567,10 @@ function goesWay(world: WorldDb, storyId: number, personId: number, way: Way, ho
     // The square they came onto, where travelling hurts. A saving throw the same square asks on the way in comes first.
     stings.forEach((h, n) => {
       if (h.step !== to - 1 || path.length === 0) return;
+      if (h.source === WATER) {
+        if (!douses(world, storyId, { id: personId, name: me.name })) stopped = true;
+        return;
+      }
       const mine = standsIn(lastingNow(world, storyId), personId).find((g) => g.by === h.by && g.source === h.source);
       if (mine && !squareHurt(world, storyId, mine, n + 1, stings.length)) stopped = true;
     });

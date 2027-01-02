@@ -208,7 +208,7 @@ function rollsWhy(ground: Ground, feet: number, was: AreaAt, at: AreaAt, there: 
   const into = inCore(at, there);
   // Rolled off and back again, it comes into their space once more.
   if (sameSquare(from, to)) return into.length > 0 ? "" : "It is there already. Press where it rolls to.";
-  const level: Ground = { ...ground, rows: ground.rows.map((row) => row.replace(/[o~]/g, ".")) };
+  const level: Ground = { ...ground, rows: ground.rows.map((row) => row.replace(/[o~w]/g, ".")) };
   if (!fits(level, to, "medium")) return "Something solid fills that place.";
   const others = there.filter((s) => !into.includes(s) && !overlap(from, s)).map((s) => ({ ...s, ally: false, helpless: false, shut: true as const }));
   if (reachOf(level, from, others, feet).has(keyOf(to))) return "";

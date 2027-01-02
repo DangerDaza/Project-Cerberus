@@ -12,7 +12,7 @@ import { ledBy, type FightState } from "../../shared/rulebook-fight.ts";
 import { BURNS } from "../../shared/rulebook-fire.ts";
 import { heldBy, holding } from "../../shared/rulebook-grapple.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
-import { babble, babbleKept, babbleSays, glowSays, nearSays, searsWhy, staresSays, stuckWhy, sunWhy, traitOf, traitsOf, type Does, type Trait } from "../../shared/rulebook-traits.ts";
+import { babble, babbleKept, babbleSays, dousedWhy, glowSays, nearSays, searsWhy, staresSays, stuckWhy, sunWhy, traitOf, traitsOf, type Does, type Trait } from "../../shared/rulebook-traits.ts";
 import { retortsOf } from "../../shared/rulebook-retorts.ts";
 import { squaresIn, standsAround, type AreaView } from "../../shared/rulebook-zone.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -221,6 +221,16 @@ export function sears(world: WorldDb, storyId: number, by: Person, trait: Trait 
   const to = world.getPerson(personId);
   const part = trait.does.sears;
   if (to && part && standingNow(world, storyId, personId).state !== "dead") harms(world, storyId, by, to, trait.name, part, (dice) => searsWhy(trait.name, part, dice, by.name));
+}
+
+/**
+ * They have come 5 feet through water, and it deals them what it does (docs/rulebook.md R259): "for every 5 feet the
+ * elemental moves in water". Whether they are still on their feet.
+ */
+export function douses(world: WorldDb, storyId: number, by: Person): boolean {
+  const trait = traitOf(sheetIn(world, storyId, by.id), "douses");
+  if (trait) harms(world, storyId, by, by, trait.name, trait.does.part, (dice) => dousedWhy(trait.name, trait.does.part, dice));
+  return standingNow(world, storyId, by.id).state === "up";
 }
 
 /** "It takes 5 (1d10) Force damage if it ends its turn inside an object." */

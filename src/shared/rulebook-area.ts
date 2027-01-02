@@ -22,7 +22,11 @@ import type { Given } from "./rulebook-lasting.ts";
 import type { SpellEffect } from "./rulebook-spells.ts";
 
 /** What an area is called in a sentence, by the spell's name in the book. */
+/** Water on the ground itself, as an area that hurts whom it hurts (docs/rulebook.md R259). */
+export const WATER = "water";
+
 const AREA_NAMES: Readonly<Record<string, string>> = {
+  [WATER]: "the water",
   Web: "the webs",
   Grease: "the grease",
   Entangle: "the plants",

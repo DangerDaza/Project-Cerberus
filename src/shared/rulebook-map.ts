@@ -26,9 +26,10 @@ export interface Square {
  * What a square of the ground is, as one letter.
  * "." open; "#" a wall and "T" a large tree, which fill their space; "o" something low, a table, a cart or a boulder:
  * "Furniture that is sized for creatures of your size or larger" is Difficult Terrain, and it gives cover; "~" rubble,
- * undergrowth or shallow water, Difficult Terrain and no cover.
+ * undergrowth or mud, Difficult Terrain and no cover. The letter w is shallow water, which is as hard to walk in; in a
+ * fight begun before water had a letter of its own it is drawn as rubble is.
  */
-export type Terrain = "." | "#" | "T" | "o" | "~";
+export type Terrain = "." | "#" | "T" | "o" | "~" | "w";
 
 /** A ground to fight on, row by row from the top. Every row is as long as the first. */
 export interface Ground {
@@ -64,7 +65,9 @@ export const heightOf = (g: Ground): number => g.rows.length;
 export const terrainAt = (g: Ground, s: Square): Terrain => (g.rows[s.y]?.[s.x] as Terrain | undefined) ?? "#";
 /** Whether something fills the square: nobody stands there, and nothing passes through it. */
 export const solidAt = (g: Ground, s: Square): boolean => "#T".includes(terrainAt(g, s));
-const roughAt = (g: Ground, s: Square): boolean => "o~".includes(terrainAt(g, s));
+const roughAt = (g: Ground, s: Square): boolean => "o~w".includes(terrainAt(g, s));
+/** Every square that is water, by its key. */
+export const waterOf = (g: Ground): string[] => g.rows.flatMap((row, y) => [...row].flatMap((c, x) => (c === "w" ? [keyOf({ x, y })] : [])));
 
 /** The squares a space covers. */
 export function squaresOf(at: Square, size: CreatureSize): Square[] {
