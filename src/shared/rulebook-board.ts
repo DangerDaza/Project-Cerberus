@@ -32,13 +32,22 @@ export interface BoardLine {
   cast?: { personId: number; spell?: string; fizzled?: unknown };
   use?: { personId: number; action: string; jump?: { feet: number; leaps?: true } };
   away?: readonly Apart[];
+  gives?: readonly { what: string; personId: number; by: number }[];
+  lifts?: readonly { what?: string; personId: number; by?: number }[];
 }
 
 export interface Board {
   ground: Ground;
   stands: Stand[];
+  /** Whoever has been swallowed (docs/rulebook.md R234), where the one that did it stands. They take no square, and are not among `stands`. */
+  inside?: Inside[];
   /** Who is somewhere else in a blink and has not said where yet, and how many feet away at the most. */
   blinks: Map<number, Blink>;
+}
+
+export interface Inside extends Stand {
+  /** Who swallowed them. */
+  by: number;
 }
 
 /**
@@ -63,25 +72,70 @@ const BLINK_FEET = 30;
 /** Reads the lines of a fight one after another. `now` is the board after those read so far, or null without one. */
 export function boardReader(): { take: (line: BoardLine) => void; now: () => Board | null } {
   let board: Board | null = null;
+  // Whoever is inside somebody, and how large they are. It is read beside the board, since a fight can be put on a map later.
+  let inside = new Map<number, { by: number; size: Stand["size"] }>();
+  /** Whoever no line has given a place to comes out on the nearest free square. */
+  const out = (personId: number): void => {
+    const was = inside.get(personId);
+    inside.delete(personId);
+    const by = was && board?.stands.find((s) => s.personId === was.by);
+    const at = was && by && board && freeNear(board.ground, by, was.size, board.stands, (s) => squaresApart({ ...s, size: was.size }, by) === 1);
+    if (board && was && by && !board.stands.some((s) => s.personId === personId)) board.stands = [...board.stands, { personId, x: (at ?? by).x, y: (at ?? by).y, size: was.size }];
+  };
+  const reads = (line: BoardLine): void => {
+    for (const x of line.lifts ?? []) if ((x.what === undefined || x.what === "swallowed") && inside.has(x.personId) && (x.by === undefined || x.by === inside.get(x.personId)!.by)) out(x.personId);
+    for (const g of line.gives ?? []) {
+      if (g.what !== "swallowed") continue;
+      const size = board?.stands.find((s) => s.personId === g.personId)?.size ?? inside.get(g.personId)?.size ?? "medium";
+      inside.set(g.personId, { by: g.by, size });
+    }
+    if (!board) return;
+    board.stands = board.stands.filter((s) => !inside.has(s.personId));
+    const { stands } = board;
+    board.inside = [...inside].flatMap(([personId, { by, size }]) => stands.filter((s) => s.personId === by).map((s) => ({ personId, x: s.x, y: s.y, size, by })));
+    if (board.inside.length === 0) delete board.inside;
+  };
   return {
     now: () => board,
     take(line) {
       const f = line.fight;
-      if (f?.type === "start" || f?.type === "end") board = null;
-      if (line.board?.ground === null) board = null;
-      if (line.board?.ground) board = { ground: line.board.ground, stands: [], blinks: new Map() };
-      if (!board) return;
-      if (f?.type === "turn" || f?.type === "leave") board.blinks = new Map();
-      if (f?.type === "leave") board.stands = board.stands.filter((s) => s.personId !== f.personId);
-      const jumps = line.cast && !line.cast.fizzled && blinksWith(line.cast.spell ?? "") ? line.cast.personId : line.use?.action === "clouds-jaunt" || line.use?.jump ? line.use.personId : (line.away ?? []).find((a) => a.near === undefined && a.after === undefined && a.along === undefined && a.personId === byOf(line))?.personId;
-      const brings = (line.away ?? []).find((a) => a.along !== undefined && a.along === jumps)?.personId;
-      if (jumps !== undefined) board.blinks.set(jumps, line.cast?.spell === DOOR ? { feet: DOOR_FEET, unseen: true, ...(brings !== undefined ? { brings } : {}) } : (line.use?.jump ?? { feet: BLINK_FEET }));
-      for (const s of line.board?.stands ?? []) {
-        board.stands = [...board.stands.filter((x) => x.personId !== s.personId), s];
-        if (!line.board?.ground) board.blinks.delete(s.personId);
+      if (f?.type === "start" || f?.type === "end") {
+        board = null;
+        inside = new Map();
       }
+      places(line);
+      reads(line);
     },
   };
+  function places(line: BoardLine): void {
+    const f = line.fight;
+    if (line.board?.ground === null) board = null;
+    if (line.board?.ground) board = { ground: line.board.ground, stands: [], blinks: new Map() };
+    if (!board) return;
+    if (f?.type === "turn" || f?.type === "leave") {
+      // Whoever was gone from inside somebody in a blink and never said where to.
+      for (const id of [...board.blinks.keys()]) if (inside.has(id)) out(id);
+      board.blinks = new Map();
+    }
+    if (f?.type === "leave") {
+      inside.delete(f.personId);
+      for (const [id, { by }] of [...inside]) if (by === f.personId) out(id);
+    }
+    if (f?.type === "leave") board.stands = board.stands.filter((s) => s.personId !== f.personId);
+    const jumps = line.cast && !line.cast.fizzled && blinksWith(line.cast.spell ?? "") ? line.cast.personId : line.use?.action === "clouds-jaunt" || line.use?.jump ? line.use.personId : (line.away ?? []).find((a) => a.near === undefined && a.after === undefined && a.along === undefined && a.personId === byOf(line))?.personId;
+    const brings = (line.away ?? []).find((a) => a.along !== undefined && a.along === jumps)?.personId;
+    if (jumps !== undefined) board.blinks.set(jumps, line.cast?.spell === DOOR ? { feet: DOOR_FEET, unseen: true, ...(brings !== undefined ? { brings } : {}) } : (line.use?.jump ?? { feet: BLINK_FEET }));
+    for (const s of line.board?.stands ?? []) {
+      board.stands = [...board.stands.filter((x) => x.personId !== s.personId), s];
+      if (line.board?.ground) {
+        const was = inside.get(s.personId);
+        if (was) was.size = s.size;
+        continue;
+      }
+      board.blinks.delete(s.personId);
+      inside.delete(s.personId);
+    }
+  }
 }
 
 export function boardOf(lines: readonly (BoardLine | null)[]): Board | null {
@@ -90,7 +144,10 @@ export function boardOf(lines: readonly (BoardLine | null)[]): Board | null {
   return reader.now();
 }
 
-export const standOf = (board: Board, personId: number): Stand | undefined => board.stands.find((s) => s.personId === personId);
+/** Where somebody stands, and for whoever has been swallowed where the one that did it does. */
+export const standOf = (board: Pick<Board, "stands" | "inside">, personId: number): Stand | undefined => board.stands.find((s) => s.personId === personId) ?? board.inside?.find((s) => s.personId === personId);
+/** Who swallowed somebody, or nothing. */
+export const insideOf = (board: Board, personId: number): number | undefined => board.inside?.find((s) => s.personId === personId)?.by;
 
 /** Who of the other side stands within 5 feet of whom, both ways round: what a fight without a map reads from its blows (rulebook-tell.ts). */
 export function besideOf(board: Board, fighters: FightState["fighters"]): Map<number, Set<number>> {
@@ -98,7 +155,11 @@ export function besideOf(board: Board, fighters: FightState["fighters"]): Map<nu
   for (const f of fighters) {
     const me = standOf(board, f.personId);
     if (!me) continue;
+    const mine = insideOf(board, f.personId);
     near.set(f.personId, new Set(fighters.filter((o) => o.side !== f.side).flatMap((o) => {
+      const theirs = insideOf(board, o.personId);
+      // Whoever is inside somebody is beside that one, and beside whoever else is in there.
+      if (mine !== theirs) return mine === o.personId || theirs === f.personId ? [o.personId] : [];
       const at = standOf(board, o.personId);
       return at && squaresApart(me, at) <= 1 ? [o.personId] : [];
     })));
@@ -258,6 +319,8 @@ export interface WalkRequest {
 export interface MapView {
   ground: Ground;
   stands: Stand[];
+  /** Whoever has been swallowed, where the one that did it stands. */
+  inside?: Inside[];
   /** For whoever acts now on the player's side, their companion among them. */
   walks: WalkView[];
   /** The areas of spells that stay. */

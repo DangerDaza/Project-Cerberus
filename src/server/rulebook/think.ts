@@ -34,6 +34,7 @@ import { quickOf } from "../../shared/rulebook-quick.ts";
 import { shotCount } from "../../shared/rulebook-shots.ts";
 import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
 import { castingOf, effectDice, pickSlot, type CastRequest, type CastingView, type SpellView } from "../../shared/rulebook-spells.ts";
+import { sizesOver } from "../../shared/rulebook-grapple.ts";
 import { actCost, attackCost, attacksWith, limitMissing, missing, spellCost, againCost, type Cost } from "../../shared/rulebook-turn.ts";
 import { outOfReach, unboundOf } from "../../shared/rulebook-wards.ts";
 import { readRider, riderHolds, type RiderScene } from "../../shared/rulebook-rider.ts";
@@ -667,8 +668,9 @@ function deedsOf(m: Mind): Deed[] {
     const cost = actCost(left, true, sheet, act.name);
     if ("problem" in cost) continue;
     const within = cost.costs.includes("attack");
-    const bound = [...act.leaves.map((l) => l.what as string), ...(act.grip?.what ?? []), ...(act.web ? ["restrained"] : []), ...(act.prone ? ["prone"] : [])];
+    const bound = [...act.leaves.map((l) => l.what as string), ...(act.grip?.what ?? []), ...(act.web ? ["restrained"] : []), ...(act.prone ? ["prone"] : []), ...(act.swallows?.what ?? [])];
     const failOfAct = (at: number): number => {
+      if (act.sure) return 1;
       const plan = planCheck(sheets.get(at)!, conditions(at), {
         kind: "save", ability: act.ability, skill: "", tool: "", disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false, advantage: false, against: bound,
         lean: rollLean(world, storyId, at, { kind: "save", ability: act.ability, skill: "", against: bound, by: id }),
@@ -688,7 +690,10 @@ function deedsOf(m: Mind): Deed[] {
       const blows: Blow[] = falls ? [{ chance: fails, deals: w.hp }] : deals > 0 ? [{ chance: act.half ? 1 : fails, deals: act.half ? deals * (fails + (1 - fails) / 2) : deals }] : [];
       // A bare grip keeps them where they are, and lays them open to whoever's own blows are for somebody it holds.
       const holdsOnly = act.grip && act.damage.length === 0 && !keys(at).includes("grappled") ? 1 + 0.2 * w.output : 0;
-      const gnaws = holdsOnly + [act.grip?.starts, act.grip?.saps].reduce((n, p) => n + (p ? takenOf([p], at) : 0), 0);
+      // What is inside somebody is digested this turn or the next, and as long again for as long as it stays there.
+      const acid = act.swallows && !(act.swallows.size && sizesOver(sheets.get(at)!, { size: act.swallows.size }) > 0) ? takenOf(act.swallows.hurts, at) : 0;
+      if (acid > 0) blows.push({ chance: fails, deals: acid });
+      const gnaws = holdsOnly + (acid > 0 && act.swallows!.when !== "once" ? acid / 2 : 0) + [act.grip?.starts, act.grip?.saps].reduce((n, p) => n + (p ? takenOf([p], at) : 0), 0);
       // A web costs whoever is in it a blow to be rid of, besides what it does to them: it counts for all it is worth.
       return harmWorth(w, blows) + fails * (bindWorth(fresh(bound, at), w, sideDeals) * (isFoe(at) && !act.web ? 0.6 : 1) + gnaws + (act.rusts ? RUST_WORTH : 0));
     };

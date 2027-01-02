@@ -275,6 +275,12 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
     if (roll.gift?.id === "hill") s.prone.add(roll.gift.targetId);
     // Bestow Curse: "be forced to take the Dodge action on that turn."
     for (const g of roll.gives ?? []) if (g.what === "cowed") s.guard.add(g.personId);
+    // Swallowed whole, they are beside what did it and nobody else, whoever they stood beside (docs/rulebook.md R234).
+    for (const g of roll.gives ?? [])
+      if (g.what === "swallowed") {
+        part(g.personId);
+        link(g.by, g.personId);
+      }
     // Somewhere else in a blink: no longer beside, or behind, what they were.
     if (roll.use && vanishes(roll.use)) {
       s.places.delete(roll.use.personId);

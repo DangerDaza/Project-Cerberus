@@ -14,11 +14,11 @@ import type { InspireRequest } from "../../shared/rulebook-inspire.ts";
 import type { OpponentsRequest } from "../../shared/rulebook-encounter.ts";
 import { QUICK_ATTACK, chainTicks, chainWhy, hasChain, isInvested } from "../../shared/rulebook-familiar.ts";
 import { OUTCOMES, TALK_MOST, ledBy, type FightRequest, type FightState, type Fighter, type Outcome, type Side } from "../../shared/rulebook-fight.ts";
-import { canRun, canSlip, castWhy, hurtsSays, lastMoved, leapTo, spellFeet, strikePlan, waysOf, wayTo, type StrikePlan, type WalkRequest, type Way } from "../../shared/rulebook-board.ts";
+import { canRun, canSlip, castWhy, hurtsSays, lastMoved, leapTo, spellFeet, standOf, strikePlan, waysOf, wayTo, type StrikePlan, type WalkRequest, type Way } from "../../shared/rulebook-board.ts";
 import { coverOf, SQUARE_FEET, feetApart, freeNear, keyOf, sameSquare, squaresApart, wideOf, type AreaAt, type Square, type Stand } from "../../shared/rulebook-map.ts";
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
 import { isPhantasm, phantasmOf, struckAlready } from "../../shared/rulebook-phantasm.ts";
-import { SLIP_FEET, UNBOUND, outside, unboundOf } from "../../shared/rulebook-wards.ts";
+import { SLIP_FEET, UNBOUND, outOfReach, outside, unboundOf } from "../../shared/rulebook-wards.ts";
 import { CUT, cutDoes, webOn } from "../../shared/rulebook-web.ts";
 import { isBead } from "../../shared/rulebook-bead.ts";
 import { GRABS, grabWhy, handsWhy, heldBy, holding, type Grab, type GrabRequest } from "../../shared/rulebook-grapple.ts";
@@ -34,6 +34,7 @@ import { areaAt, areaWhy, areaWords, bestArea, isAimed, isIn, spellArea, squares
 import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
 import { breakAsks, breakButton, breakable, breakRule, freeable } from "../../shared/rulebook-breakfree.ts";
 import { DETACH_FEET, clingsTo } from "../../shared/rulebook-clings.ts";
+import { swallowedIn } from "../../shared/rulebook-swallow.ts";
 import { SWAPS, canSwap, isCrossbow, isRangedWeapon, masteryOf, propertiesOf } from "../../shared/rulebook-mastery.ts";
 import { attackCost, attacksWith, cantripCost, feetLeft, isLong, lastStriker, missing, noneWords, oneWords, slowWords, spellCost, strikeAtBlow, toldWords, turnsLeft, warcastCost } from "../../shared/rulebook-turn.ts";
 import { commandHint } from "../../shared/rulebook-command.ts";
@@ -582,6 +583,11 @@ export function FightScreen({
   const grasped = fight.fighters.filter((f) => f.side === "with").flatMap((f) => holding(lasting, f.personId).map((g) => ({ by: f, g })));
   /** And whom they cling to, which takes feet of their own to end (docs/rulebook.md R222). */
   const clung = clingsTo(lasting, fight.turn);
+  /** And what swallowed them, which they can climb out of once it is dead (docs/rulebook.md R234). */
+  const into = swallowedIn(lasting, fight.turn);
+  const climb = into?.slain ? into : undefined;
+  /** What lasts on somebody, in a few words. */
+  const shortOf = (g: Given): string => (g.what === "attached" ? `${nameOf(g.by)} clings to them` : g.what === "swallowed" ? `inside ${nameOf(g.by)}${g.slain ? ", and can climb out" : ""}` : givenShort(g));
   const grab = (personId: number, targetId: number, does: Grab | "help" | "hide" | "search"): void =>
     void byPlayer(() => actions.grab({ personId, targetId, does })).then((ok) => {
       if (!ok) return;
@@ -801,7 +807,7 @@ export function FightScreen({
 
   // Gaze of Two Minds: they may cast from the space of whoever's senses they share, within 60 feet of each other.
   const eye = gazedBy(lasting, fight.turn);
-  const [here1, there1] = eye ? [fight.turn, eye.personId].map((id) => book.map?.stands.find((x) => x.personId === id)) : [];
+  const [here1, there1] = eye ? [fight.turn, eye.personId].map((id) => book.map && standOf(book.map, id)) : [];
   const eyeWhy = !eye || Math.max(here1 && there1 ? feetApart(here1, there1) : 0, gapOf(lasting, fight.turn, eye.personId)) <= GAZE_FEET ? "" : `${eye.who} is more than ${GAZE_FEET} feet away.`;
   const through = !!eye && eyeWhy === "" && throughOn === turnKey;
   /** Whose space a spell goes out from. */
@@ -851,7 +857,7 @@ export function FightScreen({
   // ---- the map ----------------------------------------------------------------------------
   const map = book.map ?? null;
   const walk = map?.walks.find((w) => w.personId === (walkerId || fight.turn)) ?? null;
-  const placed = (id: number): Stand | undefined => map?.stands.find((x) => x.personId === id);
+  const placed = (id: number): Stand | undefined => (map ? standOf(map, id) : undefined);
   const blinks = !!walk && walk.blink !== undefined && stays !== turnKey;
   const slipping = slips && !!walk && canSlip(walk);
   /** Their ways with their own feet, and with the Dash action where they can take it. */
@@ -919,11 +925,11 @@ export function FightScreen({
   const area = map && move === "cast" && canMove && spell && !moving && !(repeating && isBead(spell.name)) && placed(fight.turn) ? spellArea(spell.name, bySlot ? slotNow : spell.asLevel || spell.level) : undefined;
   const heals = !!spell?.effect?.heal;
   const laid = useMemo((): { at: AreaAt; squares: Set<string>; why: string; most: number | null } | null => {
-    const me = map?.stands.find((x) => x.personId === caster1);
+    const me = map && standOf(map, caster1);
     if (!map || !area || !me || !spell) return null;
     const most = area.self ? null : spellFeet(spellRange || "");
     const lies = steering ? lasting.find((g) => g.what === "lays" && g.by === fight.turn && g.source === spell.name)?.at : undefined;
-    const alive = map.stands.filter((x) => stands(x.personId) && stands(x.personId)!.standing.state !== "dead");
+    const alive = map.stands.filter((x) => stands(x.personId) && stands(x.personId)!.standing.state !== "dead" && !outOfReach(lasting, { id: caster1, name: "" }, { id: x.personId, name: "" }));
     const side = (x: Stand): Side | undefined => fight.fighters.find((f) => f.personId === x.personId)?.side;
     const [ours, theirs] = [alive.filter((x) => side(x) === now?.side), alive.filter((x) => side(x) !== now?.side)];
     /** Where nobody is in reach, it opens toward them: in front of its caster. */
@@ -937,7 +943,9 @@ export function FightScreen({
     return { at, squares: squaresIn(map.ground, at), why: lies ? (moved > 60 ? `That is ${moved} feet from where it is, and it moves up to 60 feet at a time.` : "") : areaWhy(map.ground, me, area, at, most), most };
   }, [map, area, spell, spellRange, steering, heals, point, fight.turn, caster1, book]);
   /** Everyone alive in it, and whom of them it is for. */
-  const inIt = laid && map ? fight.fighters.filter((f) => !dead(f.personId) && !!placed(f.personId) && isIn(laid.squares, placed(f.personId)!)) : [];
+  const within = !!swallowedIn(lasting, caster1);
+  // Cast inside what swallowed them it goes off in there, and nothing outside is in it (docs/rulebook.md R234).
+  const inIt = laid && map ? fight.fighters.filter((f) => !dead(f.personId) && !!placed(f.personId) && !outOfReach(lasting, { id: caster1, name: "" }, { id: f.personId, name: "" }) && (within ? !area?.self || f.personId !== caster1 : isIn(laid.squares, placed(f.personId)!))) : [];
   const meant = (f: Fighter): boolean => ((f.side === now?.side) === heals) !== other.includes(f.personId);
   const sparing = !!area?.choose && isAimed(area);
   const caughtIn = !area ? [] : area.shape === "emanation" ? inIt.filter((f) => f.side !== now?.side) : sparing ? inIt.filter(meant) : inIt;
@@ -961,7 +969,7 @@ export function FightScreen({
   /** The squares beyond what is being aimed: a spell's range, or a shot's normal range. */
   const dim = useMemo(() => {
     const out = new Set<string>();
-    const me = map?.stands.find((x) => x.personId === (move === "cast" ? caster1 : striker1));
+    const me = map && standOf(map, move === "cast" ? caster1 : striker1);
     const said = move === "cast" ? spellRange : move === "attack" && !grabbing && how === "ranged" ? (/range\s+(\d+)/i.exec(attack.span)?.[1] ?? "") + " feet" : "";
     const feet = said ? spellFeet(said) : null;
     if (!map || !me || feet === null) return out;
@@ -1071,7 +1079,7 @@ export function FightScreen({
               .filter((g) => g.personId === f.personId && g.what !== "prone")
               .map((g, i) => (
                 <span key={i} className="fighter-given" title={givenWords(g)}>
-                  , {g.what === "attached" ? `${nameOf(g.by)} clings to them` : givenShort(g)}
+                  , {shortOf(g)}
                   {g.what === "grappled" && g.escape !== undefined && ` by ${nameOf(g.by)}`}
                 </span>
               ))}
@@ -1913,7 +1921,7 @@ export function FightScreen({
         <p aria-live="polite">
           <b>{looked.name}.</b> {cardWords(stands(looked.personId))}
           {grounded(looked.personId) && ", on the ground"}
-          {lasting.filter((g) => g.personId === looked.personId && g.what !== "prone").map((g) => `, ${g.what === "attached" ? `${nameOf(g.by)} clings to them` : givenShort(g)}`)}
+          {lasting.filter((g) => g.personId === looked.personId && g.what !== "prone").map((g) => `, ${shortOf(g)}`)}
           {me && to && looked.personId !== fight.turn && `, ${feetApart(me, to)} feet from ${now?.own ? "you" : nameOf(fight.turn)}`}.
         </p>
         <div className="fight-moves">
@@ -2083,11 +2091,16 @@ export function FightScreen({
             ))}
           </div>
         )}
-        {move !== "end" && !over && (grasped.length > 0 || (mine && clung)) && (
+        {move !== "end" && !over && (grasped.length > 0 || (mine && (clung || climb))) && (
           <div className="fight-moves" data-grips>
             {mine && clung && (
               <Button disabled={held || (clung.ties !== "only" && feetLeft(left, walks) < DETACH_FEET)} title={`${DETACH_FEET} feet of movement`} onClick={() => grab(fight.turn, clung.personId, "release")} data-grab="release">
                 {now.own ? `Let go of ${clung.who}` : `${now.name} lets go of ${clung.who}`}
+              </Button>
+            )}
+            {mine && climb && (
+              <Button disabled={held || feet < (climb.climbs ?? 0)} title={`${climb.climbs ?? 0} feet of movement`} onClick={() => grab(fight.turn, climb.by, "release")} data-grab="release" data-climb-out>
+                {now.own ? `Climb out of ${nameOf(climb.by)}` : `${now.name} climbs out of ${nameOf(climb.by)}`} ({climb.climbs ?? 0} feet)
               </Button>
             )}
             {grasped.map(({ by, g }) => (

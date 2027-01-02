@@ -3,7 +3,7 @@
 // a failure brings and what a success does. The words are kept on the sheet, and read here into what the app does.
 //
 // An action is played only when everything it does to somebody is understood. One with a part the app cannot do is left
-// out whole and named in the notes of the sheet, so that nobody thinks the app has seen to it: a cube that swallows
+// out whole and named in the notes of the sheet, so that nobody thinks the app has seen to it: a cube that engulfs
 // people, a song that walks them off a cliff. What only the story can tell of it is kept beside it, as `yours`.
 
 import { DAMAGE_TYPES, type DamageType } from "./rulebook-full.ts";
@@ -15,6 +15,7 @@ import { readRetort } from "./rulebook-retorts.ts";
 import { readRush } from "./rulebook-rushes.ts";
 import { ABILITIES, ABILITY_NAME, type CreatureSize } from "./rulebook-play.ts";
 import type { Ability } from "./rulebook.ts";
+import type { Swallows } from "./rulebook-swallow.ts";
 import type { SpellArea } from "./rulebook-zone.ts";
 
 export type { ActLimit, ActWords } from "./rulebook-actwords.ts";
@@ -64,6 +65,8 @@ export interface Act {
   limit?: ActLimit;
   ability: Ability;
   dc: number;
+  /** It asks for no saving throw, and is done to whoever it is for: `ability` and `dc` say nothing then. */
+  sure?: true;
   who: ActWho;
   /** What a failure deals. */
   damage: DamagePart[];
@@ -88,6 +91,8 @@ export interface Act {
   deep?: { by: number; what: GivenCondition; upon: GivenCondition };
   /** One thing of metal they wear or wield is the worse for it, and no magic one (docs/rulebook.md R226). */
   rusts?: true;
+  /** They are inside whoever did it from then on (rulebook-swallow.ts). */
+  swallows?: Swallows;
   /** A success keeps them from it for a day. */
   immune?: true;
   /** What of it is for the story to tell. */
@@ -103,6 +108,13 @@ const DICE = "(\\d+)(?: \\((\\d+)d(\\d+)(?: ([+-]) (\\d+))?\\))? (\\w+) damage";
 /** "the dragon's", "the swarm's", "the sphinx's". */
 const ITS = "the [\\w ]+?'s?";
 
+/** What being inside somebody is, and the two ways out of it, as five of the seven stat blocks that swallow say it. */
+const SWALLOWED = `(?:The [\\w ]+? swallows the target, which is no longer Grappled|The target is swallowed(?: by the [\\w ]+?)?, and the Grappled condition ends|If the target is (${SIZE}) or smaller, it is swallowed and no longer Grappled)\\. (?:While swallowed, a|A swallowed) creature has the (${MANY}) conditions?( and can't teleport)?, (?:it )?has Total Cover against attacks and other effects outside the [\\w ]+?, and (?:it )?takes ${DICE}(?: plus ${DICE})? at the start of each of (the [\\w ]+?'s|its) turns\\. If the [\\w ]+? takes (\\d+) damage or more on a single turn from (?:the swallowed creature|a creature inside it), the [\\w ]+? must succeed on a DC (\\d+) Constitution saving throw at the end of that turn or regurgitate (?:the creature, which|all swallowed creatures, each of which) falls in a space within \\d+ feet of the [\\w ]+? (?:and has|with) the Prone condition\\. If the [\\w ]+? dies, (?:a|any) swallowed creature (?:is no longer Restrained|no longer has the Restrained condition) and can escape from the corpse (?:by )?using (\\d+) feet of movement, exiting Prone`;
+/** The other two, which ask for no saving throw: a Giant Toad's, and a Giant Frog's. */
+const SWALLOWS = new RegExp(
+  `^The ([\\w ]+?) swallows an? (${SIZE}) or smaller target it is grappling\\. While swallowed, the target isn't Grappled but has the (${MANY}) conditions?, and it has Total Cover against attacks and other effects outside the \\1\\. (?:In addition, the target takes ${DICE} at the end of each of the \\1's turns\\. The \\1 can have only one target swallowed at a time, and it can't use (\\w+) while it has a swallowed target\\. If|While swallowing the target, the \\1 can't use (\\w+), and if) the \\1 dies, (?:a|the) swallowed (?:creature|target) is no longer Restrained and can escape from the corpse using (\\d+) feet of movement, exiting with the Prone condition\\.(?: At the end of the \\1's next turn, the swallowed target takes ${DICE}\\. If that damage doesn't kill it, the \\1 disgorges it, causing it to exit Prone\\.)?$`,
+);
+
 const conditionsIn = (list: string): GivenCondition[] => [...list.matchAll(new RegExp(CONDITION, "g"))].map((m) => m[0].toLowerCase() as GivenCondition);
 const sizeIn = (word: string | undefined): { size?: CreatureSize } => (word ? { size: word.toLowerCase() as CreatureSize } : {});
 const isType = (word: string): word is DamageType => (DAMAGE_TYPES as readonly string[]).includes(word);
@@ -116,6 +128,12 @@ function partAt(m: RegExpExecArray, at: number): DamagePart | undefined {
 
 /** A condition that turns the last save has to end, left for good: nothing in the book's words ends it but magic. */
 export const FOR_GOOD = 60 * 24 * 365;
+
+/** How far off somebody is at the most whom one of these creatures has hold of. */
+const HELD_FEET = 15;
+/** "(the behir can have only one creature swallowed at a time)", "(it can have up to four creatures swallowed at a time)". */
+const INSIDE = / \((?:it|the [\w ]+?) can have (?:only one creature|up to (two|three|four|six) creatures) swallowed at a time\)$/;
+const COUNTS: Readonly<Record<string, number>> = { two: 2, three: 3, four: 4, six: 6 };
 
 /** Whom the words name, or nothing when they name somebody the app cannot tell apart. */
 function whoOf(said: string): ActWho | undefined {
@@ -158,7 +176,7 @@ function whoOf(said: string): ActWho | undefined {
   if (rest === "") return feet ? { ...base, feet: Number(feet[1]) } : undefined;
   let a = new RegExp(`^(?:that is )?(${CONDITION})(?: or (${CONDITION}))? by the [\\w ]+$`).exec(rest);
   // Whoever it has hold of is beside it, as far as its own hold goes.
-  if (a) return { ...base, feet: feet ? Number(feet[1]) : 15, mine: conditionsIn(`${a[1]} ${a[2] ?? ""}`) };
+  if (a) return { ...base, feet: feet ? Number(feet[1]) : HELD_FEET, mine: conditionsIn(`${a[1]} ${a[2] ?? ""}`) };
   a = new RegExp(`^that has the (${CONDITION}) condition$`).exec(rest);
   if (a && feet) return { ...base, feet: Number(feet[1]), with: conditionsIn(a[1]!) };
   a = new RegExp(`^that is willing or that has the (.+) condition$`).exec(rest);
@@ -166,7 +184,7 @@ function whoOf(said: string): ActWho | undefined {
   return undefined;
 }
 
-type Read = Omit<Act, "name" | "limit" | "ability" | "dc" | "who" | "text" | "half" | "immune" | "yours">;
+type Read = Omit<Act, "name" | "limit" | "ability" | "dc" | "sure" | "who" | "text" | "half" | "immune" | "yours">;
 
 const AGAIN = "repeats the save at the end of each of its turns, ending the effect on itself on a success(?:\\. After 1 minute, it succeeds automatically)?";
 const WAKES = "if (?:the target|it) takes damage or a creature within 5 feet of it takes an action to wake it";
@@ -244,6 +262,11 @@ const STEPS: readonly Step[] = [
   step(`${T}?\\s*has the Prone condition`, (_, now) => void (now.prone = {})),
   step(`${T} is pushed up to (\\d+) feet straight away from the [\\w ]+?`, (m, now) => void (now.push = Number(m[1]))),
   step(`If the target is (${SIZE}) or smaller, the [\\w ]+? moves the target up to (\\d+) feet straight toward itself`, (m, now) => void (now.pull = { feet: Number(m[2]), ...sizeIn(m[1]) })),
+  step(SWALLOWED, (m, now) => {
+    const hurts = [partAt(m, 4), ...(m[15] ? [partAt(m, 10)] : [])];
+    if (hurts.some((p) => !p)) return false;
+    now.swallows = { ...sizeIn(m[1]), most: 1, what: conditionsIn(m[2]!), hurts: hurts as DamagePart[], when: m[16] === "its" ? "theirs" : "begins", spits: { damage: Number(m[17]), dc: Number(m[18]) }, out: Number(m[19]), ...(m[3] ? { stays: true as const } : {}) };
+  }),
   step(`the target's Hit Point maximum decreases by an amount equal to the (?:(\\w+) )?damage taken(, and the [\\w ]+ regains Hit Points equal to that amount)?`, (m, now) => {
     if (m[1] && !isType(m[1])) return false;
     now.drains = { ...(m[1] ? { kind: m[1] as DamageType } : {}), ...(m[2] ? { heals: true as const } : {}) };
@@ -309,11 +332,35 @@ export function readAct(act: ActWords): Act | undefined {
     const ability = ABILITIES.find((a) => metal[2]!.startsWith(ABILITY_NAME[a]));
     return ability && { ...limitOf(act.name), ability, dc: Number(/\d+$/.exec(metal[2]!)![0]), who: { is: "one", feet: Number(metal[1]) }, damage: [], leaves: [], rusts: true, half: false, yours: "", text };
   }
+  const swallow = SWALLOWS.exec(text);
+  if (swallow) {
+    const toad = partAt(swallow, 4);
+    const frog = partAt(swallow, 13);
+    const hurts = toad ?? frog;
+    if (!hurts) return undefined;
+    return {
+      ...limitOf(act.name),
+      ...(act.bonus ? { bonus: true as const } : {}),
+      ability: "str",
+      dc: 0,
+      sure: true,
+      who: { is: "one", feet: HELD_FEET, ...sizeIn(swallow[2]), mine: ["grappled"] },
+      damage: [],
+      leaves: [],
+      half: false,
+      swallows: { most: 1, what: conditionsIn(swallow[3]!), hurts: [hurts], when: toad ? "ends" : "once", out: Number(swallow[12]), bars: swallow[10] ?? swallow[11]! },
+      yours: "",
+      text,
+    };
+  }
   const head = new RegExp(`^(?:The devil conjures a fiery chain to bind a creature\\. |The ape hurls a boulder at a point it can see within (\\d+) feet\\. )?(${ABILITIES.map((a) => ABILITY_NAME[a]).join("|")}) Saving Throw: DC (\\d+), (.+?)\\. (?=(?:First )?Failure: )`).exec(text);
   if (!head) return undefined;
   const ability = ABILITIES.find((a) => ABILITY_NAME[a] === head[2])!;
   const mirror = REFLECTION.exec(head[4]!)?.[1];
   if (mirror) head[4] = head[4]!.replace(REFLECTION, "");
+  // How many of them it has room for is no part of whom it is for.
+  const room = INSIDE.exec(head[4]!);
+  if (room) head[4] = head[4]!.replace(INSIDE, "");
   const who = whoOf(head[1] ? head[4]!.replace(/centered on that point$/, `centered on a point within ${head[1]} feet`) : head[4]!);
   if (!who) return undefined;
   // Each label with what stands behind it.
@@ -323,6 +370,8 @@ export function readAct(act: ActWords): Act | undefined {
   const fail = failOf(said.get("Failure") ?? said.get("First Failure") ?? "");
   if (!fail || said.size !== marks.length) return undefined;
   const { read, yours } = fail;
+  if ((read.swallows !== undefined) !== (room !== null)) return undefined;
+  if (read.swallows && room) read.swallows.most = COUNTS[room[1] ?? ""] ?? 1;
   const second = said.get("Second Failure");
   if (second !== undefined) {
     const then = secondOf(second);
@@ -373,7 +422,8 @@ export function actsFromStatBlock(block: { sections: readonly { title: string; e
       const act = { name: words(entry.name).slice(0, ACT_NAME_MOST), text: words(entry.text).slice(0, ACT_TEXT_MOST), ...(section.title === "Bonus Actions" ? { bonus: true as const } : {}) };
       // A Bonus Action that moves somebody asks for no saving throw (rulebook-rushes.ts).
       if (readRush(act) && acts.length < ACTS_MOST) acts.push(act);
-      if (!/Saving Throw:/.test(entry.text) || /Attack Roll:/.test(entry.text)) continue;
+      // And what swallows somebody it has hold of may ask for none (rulebook-swallow.ts).
+      if (/Attack Roll:/.test(entry.text) || (!/Saving Throw:/.test(entry.text) && !readAct(act)?.sure)) continue;
       if (readAct(act) && acts.length < ACTS_MOST) acts.push(act);
       else unplayed.push(limitOf(entry.name).name);
     }

@@ -7,6 +7,7 @@
 // on.
 
 import { settleSplits } from "./split.ts";
+import { climbsByItself, digestsAtTurnEnd, settleSwallows, spitsAtTurnEnd } from "./swallow.ts";
 import { banishedForGood, blinksAtTurnEnd, settleWards } from "./wards.ts";
 import type { Stand } from "../../shared/rulebook-map.ts";
 import { goneFrom, outOfReach } from "../../shared/rulebook-wards.ts";
@@ -268,6 +269,7 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   // Whoever a blow drove into a spell's area while a Reaction to it was waited for (docs/rulebook.md R132).
   settleAreas(world, storyId);
   settleSplits(world, storyId);
+  settleSwallows(world, storyId);
   // And the bead of a Delayed Blast Fireball whose spell a blow ended while a roll of that could still be mended (R154).
   settleWards(world, storyId);
   settleBeads(world, storyId);
@@ -284,6 +286,10 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   savesAtTurnEnd(world, storyId, state);
   // Whoever has no breath is a level of Exhaustion worse as their turn ends (clings.ts; docs/rulebook.md R222).
   chokesAtTurnEnd(world, storyId, state);
+  // What is inside somebody is digested as that one's turn ends, or let out again (swallow.ts; docs/rulebook.md R234).
+  spitsAtTurnEnd(world, storyId);
+  digestsAtTurnEnd(world, storyId, state);
+  settleSwallows(world, storyId);
   // A Monk ends Charmed, Frightened or Poisoned on themself as their turn ends (restore.ts).
   restoresAtTurnEnd(world, storyId, state);
   // A companion that was told nothing does no more than Dodge.
@@ -424,6 +430,8 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
   // spells/spell-descriptions/web: whoever "starts its turn there" makes the saving throw again. Free to move, and
   // with nobody they fight within their reach, the app's fighter gets out before anything else (area.ts,
   // docs/rulebook.md R107). Whoever stays in it strikes from where they stand, as someone who cannot move does.
+  // Out of a dead monster's belly first of all (swallow.ts; docs/rulebook.md R234).
+  climbsByItself(world, storyId, me.personId);
   const leaves = up(me.personId) && !commandNow(world, storyId, me.personId) && !familiarLinks(world).has(me.personId);
   if (leaves) walksOut(world, storyId, state, me, false);
   const inside = (): Given | undefined => standsIn(lastingNow(world, storyId), me.personId).find((g) => g.out !== undefined);

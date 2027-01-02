@@ -92,10 +92,11 @@ import { lessWhy, lessened, meantWhy, type HitAnswer } from "../../shared/rulebo
 import { hiddenWords, hidesWords, isObscured, needsSight, unseenAttackerWhy, unseenSpell, unseenTargetWhy } from "../../shared/rulebook-sight.ts";
 import { kindOf, kindRule, kindSaid, kindSave, wrongKind } from "../../shared/rulebook-kind.ts";
 import { hitDropped, hitFor, noHitWhy, notTheOneHit, onHit, onHitDamage, onHitSays, wrongHit, type Hit } from "../../shared/rulebook-on-hit.ts";
-import { allEaten, feebleDie, GIVEN_CONDITIONS, feebleDamageWhy, lastingFeeble, lastingGuardSave, lastingPlus, GAZE_FEET, gazedBy, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { allEaten, blinksWith, feebleDie, GIVEN_CONDITIONS, feebleDamageWhy, lastingFeeble, lastingGuardSave, lastingPlus, GAZE_FEET, gazedBy, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { givenFrom, turnDone, type Leaves } from "../../shared/rulebook-leaves.ts";
 import { droppedThisTurn, heldMost, heldRule, isMark, markStrike } from "../../shared/rulebook-held.ts";
 import { sizesOver } from "../../shared/rulebook-grapple.ts";
+import { swallowedIn } from "../../shared/rulebook-swallow.ts";
 import { shareShots, shotCount, shotsWords, spellShots } from "../../shared/rulebook-shots.ts";
 import {
   META_WORDS,
@@ -141,7 +142,7 @@ import { searchView } from "./search.ts";
 import { readiedNow, readyView, settleReady } from "./ready.ts";
 import { readyHeld, type Readied } from "../../shared/rulebook-ready.ts";
 import { boardNow } from "./board.ts";
-import { DOOR, DOOR_KEEPS, areaFeet, castWhy, spellFeet, standOf, type Board } from "../../shared/rulebook-board.ts";
+import { DOOR, DOOR_KEEPS, areaFeet, castWhy, insideOf, spellFeet, standOf, type Board } from "../../shared/rulebook-board.ts";
 import { SQUARE_FEET, coverFrom, feetApart, type AreaAt, type Stand } from "../../shared/rulebook-map.ts";
 import { areaAt, areaWhy, areaWords, bestArea, isIn, spellArea, squaresIn } from "../../shared/rulebook-zone.ts";
 import { familiarComes, familiarForms, familiarTime, formAsked, isFamiliarSpell } from "../../shared/rulebook-familiar.ts";
@@ -1193,6 +1194,13 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   // sphere itself, which is on this side of it.
   const now = lastingNow(world, storyId);
   for (const t of targets) if (!(entry.name === DISPEL && enclosedIn(now, t.id) && !outOfReach(now, caster, { ...t, id: -1 }))) mustReach(world, storyId, caster, t);
+  // monsters-a-z/tarrasque: "A swallowed creature has the Blinded and Restrained conditions and can't teleport".
+  if (how !== "again" && blinksWith(entry.name) && swallowedIn(now, caster.id)?.stays) throw new UserError(`${caster.name} is inside ${world.getPerson(swallowedIn(now, caster.id)!.by)?.name ?? "what swallowed them"}, and cannot teleport out of it.`, 409);
+  // spells/spell-descriptions/misty-step: "you teleport up to 30 feet to an unoccupied space you can see."
+  if (how !== "again" && entry.name === "Misty Step") {
+    const why = cannotSee(world, storyId, caster, { id: -1, name: "" });
+    if (why) throw new UserError(`Misty Step goes to a space its caster can see, and ${why}.`, 409);
+  }
   if (how !== "again" && r.plain !== true) {
     // "You touch another creature that is willing", and "You touch a willing creature."
     if (entry.name === BOND && targets.some((t) => t.id === caster.id)) throw new UserError(`${BOND} is between ${caster.name} and another: say whom.`);
@@ -2757,7 +2765,7 @@ function putArea(world: WorldDb, storyId: number, caster: { id: number; name: st
   const here = sceneIds(world, storyId);
   const on = lastingNow(world, storyId);
   // Whoever is on another plane or shut in a sphere is in no area (docs/rulebook.md R172).
-  const bodies = board.stands.filter((s) => here.includes(s.personId) && standingIn(world, storyId, s.personId).standing.state !== "dead" && !outOfReach(on, caster, { id: s.personId, name: "" }));
+  const bodies = [...board.stands, ...(board.inside ?? [])].filter((s) => here.includes(s.personId) && standingIn(world, storyId, s.personId).standing.state !== "dead" && !outOfReach(on, caster, { id: s.personId, name: "" }));
   const nameOf = (id: number): string => world.getPerson(id)?.name ?? "";
   const side = (id: number): string | undefined => fightNow(world, storyId)?.fighters.find((f) => f.personId === id)?.side;
   const most = area.self ? null : spellFeet(how.range);
@@ -2781,7 +2789,8 @@ function putArea(world: WorldDb, storyId: number, caster: { id: number; name: st
   const moved = lay ? Math.max(Math.abs(at.from.x - lay.from.x), Math.abs(at.from.y - lay.from.y)) * SQUARE_FEET : 0;
   if (!area.self && moved > STEERS_FEET) throw new UserError(`That is ${moved} feet from where it is, and it moves up to ${STEERS_FEET} feet at a time.`, 409);
   const squares = squaresIn(board.ground, at);
-  const there = bodies.filter((s) => isIn(squares, s)).map((s) => s.personId);
+  // Whoever casts it inside somebody has it go off in there: on that one, on whoever else is inside, and on themselves (docs/rulebook.md R234).
+  const there = bodies.filter((s) => (insideOf(board, caster.id) === undefined ? isIn(squares, s) : !area.self || s.personId !== caster.id)).map((s) => s.personId);
   // An area around its caster leaves their own side alone (area.ts, `spared`), whoever comes into it later as well.
   if (area.shape === "emanation") return { board, at, there, for: there.filter((x) => side(x) !== side(caster.id)), bodies };
   // "Creatures of your choice": those who were named, and they have to be in it.

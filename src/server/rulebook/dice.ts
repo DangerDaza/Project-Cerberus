@@ -12,6 +12,7 @@
 // die added to it, or the saving throw made again (src/shared/rulebook-mend.ts).
 
 import { settleSplits } from "./split.ts";
+import { settleSwallows } from "./swallow.ts";
 import { settleWards } from "./wards.ts";
 import { settleMinds } from "./mind.ts";
 import { INSPIRATION } from "../../shared/rulebook-classes.ts";
@@ -156,6 +157,8 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
     settleFalls(world, line.storyId);
     // And whoever a Dominate holds makes its saving throw again when the line hurt them (R163).
     settleMinds(world, line.storyId);
+    // And whoever lies in something dead, or in something that has another shape now, comes out of it (R234).
+    settleSwallows(world, line.storyId);
   }
   return row;
 }

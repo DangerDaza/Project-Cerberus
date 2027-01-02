@@ -26,6 +26,7 @@ import type { Reach } from "../../shared/rulebook-reach.ts";
 import { leavesSays, stateSays } from "../../shared/rulebook-rider.ts";
 import { honedOn } from "../../shared/rulebook-spell-weapons.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
+import { swallowGives, swallowSays, swallowedBy } from "../../shared/rulebook-swallow.ts";
 import type { Apart } from "../../shared/rulebook-tell.ts";
 import type { Square } from "../../shared/rulebook-map.ts";
 import { actCost, type Cost, type TurnLeft } from "../../shared/rulebook-turn.ts";
@@ -160,6 +161,7 @@ export function actSpares(world: WorldDb, storyId: number, person: Person, act: 
     const friend = who.willing && (sideOf(world, storyId, target.id) === undefined || sideOf(world, storyId, target.id) === sideOf(world, storyId, person.id));
     if (!friend) return `${act.name} is for somebody who is ${who.willing ? "willing, or is " : ""}${listed(who.with).replace(" and ", " or ")}, and ${target.name} is not.`;
   }
+  if (act.swallows && swallowedBy(on, person.id).length >= act.swallows.most) return `${person.name} has ${listed(swallowedBy(on, person.id).map((g) => g.who))} inside, and has no room for more.`;
   if (act.grip && on.some((g) => g.what === "grappled" && g.personId === target.id && g.by === person.id && g.source === act.name)) return `${person.name} holds ${target.name} already.`;
   if (act.grip?.one && on.some((g) => g.what === "grappled" && g.by === person.id && g.source === act.name)) return `${person.name} holds somebody with ${act.name} already, and can hold one at a time.`;
   return "";
@@ -350,7 +352,7 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
 
   function throws(target: Person, before: Standing): { save: UseSave; conditions: string[] } {
     const conditions = conditionsFor(names(target.id), before);
-    const against = [...new Set([...act!.leaves.map((l) => l.what as string), ...(act!.prone ? ["prone"] : []), ...(act!.grip ? ["grappled", ...act!.grip.what] : []), ...(act!.web ? ["restrained"] : [])])];
+    const against = [...new Set([...act!.leaves.map((l) => l.what as string), ...(act!.prone ? ["prone"] : []), ...(act!.grip ? ["grappled", ...act!.grip.what] : []), ...(act!.web ? ["restrained"] : []), ...(act!.swallows?.what ?? [])])];
     const kinds = act!.damage.flatMap((d) => (d.kind ? [d.kind] : []));
     const plan = planCheck(sheetIn(world, storyId, target.id), conditions, {
       kind: "save",
@@ -394,9 +396,10 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
   /** Everything it does to one of those it reaches: the saving throw, the damage, and what a failure brings besides. */
   function hits(target: Person): void {
     const before = stands(target.id);
-    const { save, conditions } = throws(target, before);
+    // What asks for no saving throw is done to them as if they had failed one.
+    const { save, conditions } = act!.sure ? { save: { targetId: target.id, target: target.name, ability: act!.ability, dc: 0, dice: [], mode: "normal", bonus: 0, success: false, because: [] } satisfies UseSave, conditions: conditionsFor(names(target.id), before) } : throws(target, before);
     const failed = !save.success;
-    said.push(useSaveLine(save, ABILITY_NAME[save.ability]));
+    if (!act!.sure) said.push(useSaveLine(save, ABILITY_NAME[save.ability]));
     const taken = hurts(target, save, conditions, before);
     const after = stands(target.id);
     // "the target's Hit Point maximum decreases by an amount equal to the damage taken": of one kind of it, where the words name one.
@@ -505,6 +508,12 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
       const bit = eats(world, target, rusted, on, person!.id, source);
       gives.push(bit.given);
       says.push(bit.says);
+    }
+    const { swallows } = act!;
+    if (swallows && fits(swallows.size)) {
+      const has = swallows.what.filter((key) => !off(key));
+      if (fighting) gives.push(...swallowGives(base, { ...swallows, what: has }));
+      says.push(swallowSays(person!.name, target.name, has));
     }
     if (act!.web) {
       const not = off("restrained");

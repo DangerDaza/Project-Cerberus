@@ -18,6 +18,7 @@ import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { areaBegins } from "./area.ts";
+import { climbsByItself } from "./swallow.ts";
 import { clingsBegins } from "./clings.ts";
 import { sentAway } from "./away.ts";
 import { beginRoll, dieOf, writeRoll } from "./dice.ts";
@@ -116,6 +117,8 @@ export function turnBegins(world: WorldDb, storyId: number): void {
     actsBegin(world, storyId, personId);
     // What clings to somebody hurts them as its own turn begins (clings.ts; docs/rulebook.md R222).
     clingsBegins(world, storyId, personId);
+    // And a companion climbs out of what swallowed it, once that is dead (swallow.ts; docs/rulebook.md R234).
+    if (personId !== fight.turn) climbsByItself(world, storyId, personId);
     for (const g of lastingNow(world, storyId).filter((x) => x.personId === personId && x.starts !== undefined && !(x.what === "lays" || x.what === "emanates" || x.safe))) {
       hurtAtStart(world, storyId, g);
       // Searing Smite: "the target takes 1d6 Fire damage and then makes a Constitution saving throw."

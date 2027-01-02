@@ -123,6 +123,7 @@ export function givenShort(g: Given): string {
     burning: "on fire",
     oiled: "covered in oil",
     attached: "something clings to them",
+    swallowed: g.slain ? "inside what swallowed them, and can climb out" : "swallowed whole",
     choking: g.amount ? `cannot breathe, exhaustion ${g.amount}` : "cannot breathe",
     unhealed: "cannot be healed",
     guarded: "protected from evil and good",

@@ -11,6 +11,7 @@ import { attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { classStateOf, fastHands, levelIn } from "../../shared/rulebook-classes.ts";
 import { quickOf, quickWords } from "../../shared/rulebook-quick.ts";
 import { clingersOf, clingsTo } from "../../shared/rulebook-clings.ts";
+import { swallowedBy, swallowedIn } from "../../shared/rulebook-swallow.ts";
 import { berriesCarried, berriesHeld } from "../../shared/rulebook-berries.ts";
 import { goodsWords, noGoods, thingKey } from "../../shared/rulebook-goods.ts";
 import { takesHold } from "./proof.ts";
@@ -73,6 +74,12 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     const mine = f.side === "with";
     const sheet = sheetIn(world, storyId, f.personId);
     const goods = mine ? goodsOf(world, f.personId) : null;
+    /** What they are inside of, and whether that is dead. */
+    const into = (id: number): string => {
+      const g = swallowedIn(lasting, id);
+      const by = g && state.fighters.find((x) => x.personId === g.by)?.name;
+      return by ? `${by}${g.slain ? ", which is dead: they can climb out of it" : ""}` : "";
+    };
     return {
       personId: f.personId,
       name: f.name,
@@ -88,6 +95,8 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
       webbed: webOn(lasting, f.personId) !== undefined,
       clung: clingersOf(lasting, f.personId).flatMap((g) => state.fighters.find((x) => x.personId === g.by)?.name ?? []),
       clings: clingsTo(lasting, f.personId)?.who ?? "",
+      inside: into(f.personId),
+      swallowed: swallowedBy(lasting, f.personId).map((g) => g.who),
       chokes: lasting.some((g) => g.what === "choking" && g.personId === f.personId),
       ready: waits.get(f.personId) ? readyFor(waits.get(f.personId)!) : "",
       // The berries of Goodberry they hold are told with what they carry: the narrator needs no other word for them.
@@ -334,6 +343,11 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
     case "grab": {
       // What clings to them, or to a friend beside them, is pulled off in the same word (docs/rulebook.md R222).
       const clung = deed.does === "escape" ? clingsTo(lastingNow(world, storyId), deed.target) : undefined;
+      // And getting out of what swallowed them is a climb, once that is dead (docs/rulebook.md R234).
+      if (deed.does === "escape" && swallowedIn(lastingNow(world, storyId), deed.who)?.by === deed.target) {
+        grab(world, storyId, { personId: deed.who, targetId: deed.target, does: "release" }, opts);
+        return;
+      }
       // Getting loose from a web is an attack at the web (docs/rulebook.md R225), where nobody has hold of them as well.
       if (deed.does === "escape" && !clung && webOn(lastingNow(world, storyId), deed.who) && !heldBy(lastingNow(world, storyId), deed.who).some((g) => g.by === deed.target)) {
         grab(world, storyId, { personId: deed.who, targetId: deed.who, does: "cut" }, opts);

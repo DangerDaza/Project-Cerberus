@@ -304,6 +304,8 @@ export const GIVEN_IDS = [
   "attached",
   /** They cannot breathe: a level of Exhaustion as each of their turns ends, `amount` of them so far, all gone when they can breathe again. It is no condition. */
   "choking",
+  /** They are inside whoever did it, who swallowed them whole (docs/rulebook.md R234): nothing outside gets to them, and they at nothing outside. It is no condition; what goes with it rides on it. */
+  "swallowed",
   // What acid and rust leave (docs/rulebook.md R226).
   /** Armor of theirs, or a weapon (`word`, by the book's name), is `amount` the worse for it, until it is mended. What is done to the same thing later adds up. It is no condition. */
   "eaten",
@@ -456,7 +458,7 @@ export interface Given {
    * Poisoned, the target also has the Paralyzed condition." (a Phase Spider's Bite). Or on whoever did it clinging to
    * them: "While the cloaker is attached, the target has the Blinded condition".
    */
-  upon?: GivenCondition | "attached";
+  upon?: GivenCondition | "attached" | "swallowed";
   /**
    * What whoever did it can do for as long as it lasts (docs/rulebook.md R222). "self": not the attack it came of at all
    * ("While attached, the stirge can't make Proboscis attacks"). "others": not that attack at anybody else ("the cloaker
@@ -472,6 +474,18 @@ export interface Given {
   loose?: true;
   /** For a grip: the attack whoever has hold of them cannot aim at them meanwhile, by its name ("While Grappled, the target ... can't be targeted by the crocodile's Tail."). */
   bars?: string;
+  /** For "swallowed": what it does to them as each turn of whoever did it ends. `once`: as the next one ends, and then they are out of it (a Giant Frog's). */
+  digests?: { count: number; sides: number; plus?: number; kind: string; once?: true };
+  /** For "swallowed": so much damage from inside in one turn, and whoever did it makes a Constitution saving throw against `dc` as that turn ends, or has to let everybody out. */
+  spits?: { damage: number; dc: number };
+  /** For "swallowed": they "can't teleport" out of it (the Tarrasque's). */
+  stays?: true;
+  /** For "swallowed": how many feet of movement it takes to get out of whoever did it once that one is dead. */
+  climbs?: number;
+  /** For "swallowed": whoever did it is down, and they can climb out. Read from the lines, never written. */
+  slain?: true;
+  /** For "swallowed": they died in there. Read from the lines, never written. */
+  eaten?: true;
   /** For a grip: "Ability checks made to escape this grapple have Disadvantage" (a Mimic's). */
   tight?: true;
   /** What holds them has an Armor Class and Hit Points of its own, and it is over once those are gone: `hp` is what is left of them (a Giant Spider's Web; src/server/rulebook/acts.ts). */
@@ -781,6 +795,33 @@ function torn(l: LastingLine, by: number, on: number): boolean {
   return parts({ ...rest, away, ...(attack && attack.targetId !== on ? { attack } : {}) }, by, on);
 }
 
+/**
+ * What swallowed somebody has come to (docs/rulebook.md R234). "If the toad dies, a swallowed creature is no longer
+ * Restrained and can escape from the corpse": they are inside still, and nothing of it does them harm any more. Whoever
+ * died in there stays there until it is down as well, and is no longer one it has swallowed. And nobody is inside any
+ * more who was somewhere else in a blink, or once one of the two has left the fight.
+ */
+function stillInside(on: Kept[], l: LastingLine): Kept[] {
+  if (!on.some((g) => g.what === "swallowed")) return on;
+  const fell = downIn(l);
+  const left = l.fight?.type === "leave" ? l.fight.personId : undefined;
+  for (const g of on) {
+    if (g.what !== "swallowed") continue;
+    if (fell.includes(g.by)) g.slain = true;
+    if (diesIn(l, g.personId)) g.eaten = true;
+  }
+  const inside = on.filter((g) => g.what === "swallowed" && left !== g.by && left !== g.personId && !parts({ ...l, away: (l.away ?? []).filter((x) => x.personId === g.personId) }, g.personId, g.personId));
+  const with_ = (g: Given): Kept | undefined => inside.find((s) => s.personId === g.personId && s.by === g.by && s.source === g.source);
+  return on.flatMap((g) => {
+    if (g.what !== "swallowed" && g.upon !== "swallowed") return [g];
+    const s = with_(g);
+    if (!s || (s.eaten && g !== s) || (s.slain && g.what === "restrained")) return [];
+    if (!s.slain && !s.eaten) return [g];
+    const { saps: _saps, starts: _starts, digests: _digests, spits: _spits, bars: _bars, ...rest } = g;
+    return [rest];
+  });
+}
+
 /** The conditions that say "Your Speed is 0 and can't increase" (rules-glossary/rules-definitions). */
 export const SPEED_ZERO: ReadonlySet<string> = new Set(["grappled", "paralyzed", "petrified", "restrained", "unconscious"]);
 /** Whether something left on somebody holds their Speed at 0. Prone is then not got rid of: "If your Speed is 0, you can't right yourself." */
@@ -936,6 +977,7 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
     }
     if (on.some((g) => g.escape !== undefined)) on = on.filter((g) => g.escape === undefined || !parts(l, g.by, g.personId));
     if (on.some((g) => g.what === "attached")) on = on.filter((g) => g.what !== "attached" || !torn(l, g.by, g.personId));
+    on = stillInside(on, l);
     // "When the spell ends": what follows it takes hold as it goes, and lasts by its own rule from here.
     for (const g of leaving) if (!on.includes(g)) on.push(...g.after!.map((a) => ({ ...a, begun: false, round })));
     // The same thing given again by the same person with the same means takes the place of the first.
@@ -1336,6 +1378,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   burning: (g) => `${g.who} is on fire, and can put it out with an action, going to the ground`,
   oiled: (g) => `${g.who} is covered in oil, and the next Fire damage they take does 5 more`,
   attached: (g) => `something clings to ${g.who} and goes where they go`,
+  swallowed: (g) => `${g.who} has been swallowed whole, and nothing outside gets to them`,
   choking: (g) => `${g.who} cannot breathe, and takes a level of Exhaustion as each of their turns ends${g.amount ? ` (${g.amount} so far)` : ""}`,
   eaten: (g) => (allEaten(g) ? `nothing is left of ${g.who}'s ${g.word}` : `${g.who}'s ${g.word} gives ${eatenTo(g.word ?? "", g.amount ?? 0).by} less to ${armorNamed(g.word ?? "") ? "their Armor Class" : "its attack rolls"}`),
   split: (g) => `${g.who} came apart, and is ${(g.amount ?? 1) > 1 ? `${g.amount} sizes` : "one size"} smaller`,
@@ -1379,6 +1422,9 @@ export function givenWords(g: Given): string {
       : "",
     g.banishes ? `with a ${ABILITY_WORDS[g.banishes.ability] ?? ""} saving throw as the next turn of whoever did it begins, which ends it, and sends them to another plane if it fails` : "",
     g.saps ? `taking ${hurtsDice(g.saps)} ${g.saps.kind} damage as each turn of whoever did it begins` : "",
+    g.digests ? `taking ${hurtsDice(g.digests)} ${g.digests.kind} damage as ${g.digests.once ? "the next turn of whoever did it ends, and coming out of it then" : "each turn of whoever did it ends"}` : "",
+    g.spits ? `until ${g.spits.damage} damage or more from inside in one turn has whoever did it fail a Constitution saving throw against ${g.spits.dc}` : "",
+    g.climbs !== undefined ? `and a way out for ${g.climbs} feet of movement once whoever did it is dead` : "",
     g.shares ? "taking as much as whoever did it takes, which is half of any damage dealt to that one" : "",
     g.what === "attached"
       ? breakRule(g.source).sure

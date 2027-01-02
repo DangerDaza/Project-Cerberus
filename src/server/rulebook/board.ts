@@ -8,12 +8,13 @@
 import { gapOf, heightOf } from "../../shared/rulebook-aloft.ts";
 import { ATTACK_EFFECTS, attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { areaOf, reachFeet, standsIn } from "../../shared/rulebook-area.ts";
-import { aimAt, besideOf, bestSpot, boardOf, canRun, hurtsOf, leapTo, spellFeet, standOf, walkWords, waysOf, wayTo, worstOn, type Board, type MapView, type OnMap, type WalkView, type Way } from "../../shared/rulebook-board.ts";
+import { aimAt, besideOf, bestSpot, boardOf, canRun, hurtsOf, insideOf, leapTo, spellFeet, standOf, walkWords, waysOf, wayTo, worstOn, type Board, type MapView, type OnMap, type WalkView, type Way } from "../../shared/rulebook-board.ts";
 import { classStateOf } from "../../shared/rulebook-classes.ts";
 import type { Fighter, FightState, Side } from "../../shared/rulebook-fight.ts";
 import { canAct } from "../../shared/rulebook-full.ts";
 import { dragCost, handsWhy, holding } from "../../shared/rulebook-grapple.ts";
 import { clingersOf, clingsTo, clingsWalk } from "../../shared/rulebook-clings.ts";
+import { insideWalk, swallowedIn } from "../../shared/rulebook-swallow.ts";
 import { droppedFor } from "../../shared/rulebook-heat-metal.ts";
 import { GROUNDS, groundOf, type ReadyGround } from "../../shared/rulebook-grounds.ts";
 import { STORY_GROUND, groundFromWords, type PlaceWords } from "../../shared/rulebook-ground-make.ts";
@@ -196,8 +197,11 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
   const prone = stance.prone.has(personId) || keyed(mine).includes("prone");
   const fears = lasting.filter((g) => g.what === "frightened" && g.personId === personId).flatMap((g) => standOf(board, g.by) ?? []);
   const stuck = mine.find((c) => SPEED_ZERO.has(bookCondition(c.name)?.key ?? ""));
+  const into = swallowedIn(lasting, personId);
   const cannot = !up(personId)
     ? `${me.name} is down, and goes nowhere.`
+    : into && !board.blinks.has(personId)
+      ? insideWalk(me.name, fight.fighters.find((f) => f.personId === into.by)?.name ?? "what swallowed them", into.slain ? (into.climbs ?? 0) : null)
     : stuck
       ? `${stuck.name.trim()}: ${me.name} cannot move.`
       : clings
@@ -290,7 +294,7 @@ export function mapView(world: WorldDb, storyId: number): MapView | null {
   const now = fight.fighters.filter((f) => f.personId === fight.turn || f.of === fight.turn);
   const lasting = lastingNow(world, storyId);
   const heights = Object.fromEntries(board.stands.flatMap((s) => (heightOf(lasting, s.personId) > 0 ? [[s.personId, heightOf(lasting, s.personId)]] : [])));
-  return { ground: board.ground, stands: board.stands, walks: now.flatMap((f) => (f.side === "with" ? (walkOf(world, storyId, f.personId, board) ?? []) : [])), zones: zoneViews(world, storyId, board), ...(Object.keys(heights).length > 0 ? { heights } : {}) };
+  return { ground: board.ground, stands: board.stands, ...(board.inside?.length ? { inside: board.inside } : {}), walks: now.flatMap((f) => (f.side === "with" ? (walkOf(world, storyId, f.personId, board) ?? []) : [])), zones: zoneViews(world, storyId, board), ...(Object.keys(heights).length > 0 ? { heights } : {}) };
 }
 
 // ---- the walk
@@ -378,14 +382,16 @@ export function walkWay(world: WorldDb, storyId: number, personId: number, way: 
     const after: Board = { ...now, stands: [...now.stands.filter((s) => !stands.some((x) => x.personId === s.personId)), ...stands] };
     const beside = (b: Board): number[] => [...(besideOf(b, fight.fighters).get(personId) ?? [])];
     const [was, is] = [beside(now), beside(after)];
+    // Whoever it has inside goes with it, and is nobody it comes to stand beside.
+    const meets = is.filter((x) => insideOf(after, x) !== personId).map(nameOf);
     // The squares take them into a spell's area, or out of one: the line of the walk has it on them.
     const cross = path.length > 0 ? crossings(world, storyId, after).find((c) => c.personId === personId) : undefined;
     const ends = [...(cross ? cross.out.map((g) => `out of ${areaOf(g.source)}`) : []), ...(cross ? cross.into.map((z) => `into ${areaOf(z.given.source)}`) : [])];
     const says =
       path.length > 0 && how.leaps
-        ? `${me.name} leaps ${feetApart(from, end)} feet${ends.length > 0 ? `, ${ends.join(" and ")}` : ""}${is.length > 0 ? `, and lands beside ${listed(is.map(nameOf))}` : ""}.`
+        ? `${me.name} leaps ${feetApart(from, end)} feet${ends.length > 0 ? `, ${ends.join(" and ")}` : ""}${meets.length > 0 ? `, and lands beside ${listed(meets)}` : ""}.`
         : path.length > 0
-        ? walkWords(me.name, path.length * 5, last ? is.map(nameOf) : [], { dash: runs, crawls: v.walker.crawls === true, drags: grips.map(nameOf), feet, ends })
+        ? walkWords(me.name, path.length * 5, last ? meets : [], { dash: runs, crawls: v.walker.crawls === true, drags: grips.map(nameOf), feet, ends })
         : `${me.name} makes to leave ${past.map((p) => nameOf(p.personId)).join(" and ")}.`;
     // A Champion's step after a Critical Hit is walked first, and is none of the turn's own feet.
     const speed = Math.max(0, vitalsNow(world, storyId, personId).speed - slowedBy(stanceNow(world, storyId), personId));
