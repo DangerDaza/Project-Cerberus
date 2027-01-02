@@ -73,8 +73,8 @@ describe("what the book says", () => {
     ["Mimic", "Pseudopod", "Ability checks made to escape this grapple have Disadvantage.", { does: "tight" }],
     ["Phase Spider", "Bite", "If this damage reduces the target to 0 Hit Points, the target becomes Stable, and it has the Poisoned condition for 1 hour. While Poisoned, the target also has the Paralyzed condition.", { does: "fells", at0: "stable", what: "paralyzed", minutes: 60 }],
     ["Vampire Familiar", "Umbral Dagger", "the target becomes Stable but has the Poisoned condition for 1 hour.", { does: "fells", at0: "stable", what: "paralyzed", minutes: 60 }],
-    ["Gibbering Mouther", "Bite", "The target dies if it is reduced to 0 Hit Points by this attack.", { does: "fells", at0: "dies" }],
-    ["Mummy", "Rotting Fist", "A creature dies and turns to dust if reduced to 0 Hit Points by this attack.", { does: "fells", at0: "dies" }],
+    ["Gibbering Mouther", "Bite", "The target dies if it is reduced to 0 Hit Points by this attack.", { does: "fells", at0: "dies", gone: "eaten" }],
+    ["Mummy", "Rotting Fist", "A creature dies and turns to dust if reduced to 0 Hit Points by this attack.", { does: "fells", at0: "dies", gone: "dust" }],
   ];
   it.each(each)("the %s's %s", (creature, attack, says, reads) => {
     expect(plain(rider(creature, attack))).toContain(says);

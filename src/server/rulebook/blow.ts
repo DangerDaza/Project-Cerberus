@@ -88,7 +88,7 @@ export function blowOn(world: WorldDb, storyId: number, personId: number): Blow 
     if (d.use?.answered && (d.use.answeredFor ?? d.use.personId) === personId) blow = null;
     for (const c of changesOf(d)) {
       if (c.book.personId !== personId) continue;
-      blow = c.book.type === "damage" && c.book.taken > 0 && c.stood?.before.state === "up" ? { by: c.by, ...(c.how ? { how: c.how } : {}), ...(c.roll ? { roll: c.roll } : {}), event: c.book, stood: c.stood, late: false, ...(fighting && ((d.attack && d.again && !d.attack.chance) || d.waits) ? { held: true as const } : {}), ...(d.again?.used ? { used: d.again.used } : {}) } : null;
+      blow = c.book.type === "damage" && !c.book.bled && c.book.taken > 0 && c.stood?.before.state === "up" ? { by: c.by, ...(c.how ? { how: c.how } : {}), ...(c.roll ? { roll: c.roll } : {}), event: c.book, stood: c.stood, late: false, ...(fighting && ((d.attack && d.again && !d.attack.chance) || d.waits) ? { held: true as const } : {}), ...(d.again?.used ? { used: d.again.used } : {}) } : null;
     }
     const f = d.fight;
     if (blow && (f?.type === "turn" || (f?.type === "leave" && f.next !== ""))) {

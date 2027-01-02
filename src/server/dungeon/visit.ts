@@ -198,7 +198,9 @@ export function groundHere(world: WorldDb, storyId: number): { ground: ReadyGrou
   const at = met?.stands.find((s) => s.personId === own) ?? standsAt(world, storyId, v).at;
   const stands = new Map<number, Square>(met ? met.stands.map((s) => [s.personId, { x: s.x, y: s.y }]) : partyOn(v.d, ground, at, [own, ...v.run.party], []));
   const foe = met?.foes[0] && stands.get(met.foes[0].personId);
-  return { ground: { ...ground, id: ground.id!, says: v.d.about, words: /(?!)/, begins: { with: at, against: foe ?? farIn(v.d, ground, at) } }, stands };
+  // The torches hang on the wall over a room: their light falls from the square under them.
+  const fires = v.d.torches.map((t) => ({ x: t.x, y: t.y + 1 }));
+  return { ground: { ...ground, id: ground.id!, says: v.d.about, words: /(?!)/, fires, begins: { with: at, against: foe ?? farIn(v.d, ground, at) } }, stands };
 }
 
 /** The player's character where they stand, and the others of the party about them. */

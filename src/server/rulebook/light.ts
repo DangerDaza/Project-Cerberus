@@ -79,6 +79,7 @@ import { classKeyOf } from "../../shared/rulebook-classes.ts";
 import type { Drawn } from "../../shared/rulebook-answers.ts";
 import { companionSheet, readCompanion } from "../../shared/rulebook-companion.ts";
 import { readCalled, readFamiliar } from "../../shared/rulebook-familiar.ts";
+import { readPiece } from "../../shared/rulebook-split.ts";
 import { readKind } from "../../shared/rulebook-kind.ts";
 import { playedSheet, sheetAs } from "../../shared/rulebook-played.ts";
 import type { OwnDone } from "../../shared/rulebook-subplay.ts";
@@ -92,10 +93,12 @@ import type { OwnFeat } from "../../shared/rulebook-own-feat.ts";
 import { ownSpells } from "./ownspells.ts";
 import { ownGrounds } from "./grounds.ts";
 import { ownSubclasses } from "./subclasses.ts";
+import { shownBy } from "../../shared/rulebook-lamps.ts";
 import { lastingConditions, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
-import { chokedLevels } from "../../shared/rulebook-clings.ts";
+import { agedLevels, chokedLevels, limbsMissing } from "../../shared/rulebook-clings.ts";
 import { exhaustionName } from "../../shared/rulebook-rest.ts";
 import type { SpellEntry } from "../../shared/rulebook.ts";
+import { silencedNow } from "./hush.ts";
 import { d4sNow, lastingNow } from "./stance.ts";
 import { heldNow } from "./hold.ts";
 import { guided } from "../../shared/rulebook-held.ts";
@@ -277,6 +280,8 @@ export function checkSheet(raw: unknown): Sheet {
   if (familiar) sheet.familiar = familiar;
   const called = readCalled(r.called);
   if (called) sheet.called = called;
+  const piece = readPiece(r.piece);
+  if (piece) sheet.piece = piece;
   const experience = readExperience(r.experience);
   if (experience.error) throw new UserError(experience.error);
   if (experience.experience !== null && experience.experience > 0) sheet.experience = experience.experience;
@@ -514,6 +519,7 @@ export function setSheet(world: WorldDb, personId: number, raw: unknown, opts: {
     // Nor whose familiar they are: the casting that gives them a form writes it, and nothing else takes it off.
     if (kept?.body.familiar && !sheet.familiar) sheet.familiar = kept.body.familiar;
     if (kept?.body.called && !sheet.called) sheet.called = kept.body.called;
+    if (kept?.body.piece && !sheet.piece) sheet.piece = kept.body.piece;
     if (kept) world.rules.open.setBody(kept.id, sheet);
     else world.rules.open.add({ kind: SHEET, personId, body: sheet });
   });
@@ -724,6 +730,8 @@ export function countedConditions(world: WorldDb, storyId: number, personId: num
   // What does not take hold of them: Heroism's "immune to the Frightened condition", and what a feature of their
   // own class keeps off them (a raging Berserker, a Land Druid, a Paladin in their own aura: proof.ts).
   const proof = proofNow(world, storyId, personId, all.map((c) => c.name)).map((p) => p.key);
+  // "can't benefit from the Invisible condition": they have it still, and it does nothing for them (docs/rulebook.md R245).
+  if (all.some((c) => bookCondition(c.name)?.key === "invisible") && getSetting(world).mode === "full" && shownBy(lastingNow(world, storyId), personId)) proof.push("invisible");
   return proof.length > 0 ? all.filter((c) => !proof.includes(bookCondition(c.name)?.key ?? "")) : all;
 }
 
@@ -735,11 +743,14 @@ export function allConditions(world: WorldDb, storyId: number, personId: number)
   // What a line of the fight left on them until a turn comes round. A card that says the same already says it.
   const lasting = getSetting(world).mode === "full" ? lastingNow(world, storyId) : [];
   const lines = lastingConditions(lasting, personId);
+  // "creatures have the Deafened condition while entirely inside it" (Silence; docs/rulebook.md R268).
+  if (lasting.length > 0 && !lines.includes("deafened") && silencedNow(world, storyId).has(personId)) lines.push("deafened");
   const more = lines.filter((key) => !cards.some((c) => bookCondition(c.name)?.key === key)).map((key) => ({ name: `${key[0]!.toUpperCase()}${key.slice(1)}` }));
   // The levels of Exhaustion a fight's lines have on them for want of breath come on top of a card's: "This condition is
   // cumulative" (docs/rulebook.md R222).
-  const breathless = Math.min(EXHAUSTION_MAX, chokedLevels(lasting, personId));
-  return [...cards, ...more, ...(breathless > 0 ? [{ name: exhaustionName(breathless) }] : [])];
+  // So do those a Troll has for the limbs it is short of (R250).
+  const worn = Math.min(EXHAUSTION_MAX, chokedLevels(lasting, personId) + limbsMissing(lasting, personId) + agedLevels(lasting, personId));
+  return [...cards, ...more, ...(worn > 0 ? [{ name: exhaustionName(worn) }] : [])];
 }
 
 /**

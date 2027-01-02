@@ -7,6 +7,7 @@
 
 import type { Given, GivenId } from "./rulebook-lasting.ts";
 import { SPHERE } from "./rulebook-wards.ts";
+import { CARRIED } from "./rulebook-zone.ts";
 import { tiedElsewhere } from "./rulebook-clings.ts";
 import type { Leaves } from "./rulebook-leaves.ts";
 
@@ -172,9 +173,11 @@ export const sizeLeaves = (choice = ""): readonly Leaves[] => (choice === "Enlar
 export const SIZE_DIE = 4;
 const SIZES = ["tiny", "small", "medium", "large", "huge", "gargantuan"] as const;
 export type SizeWord = (typeof SIZES)[number];
-/** "The target's size increases by one category", or decreases by one. */
+/** How many times somebody has come apart in two: an ooze's Split (docs/rulebook.md R233). */
+const apartTimes = (on: readonly Given[], personId: number): number => on.reduce((n, g) => n + (g.what === "split" && g.personId === personId ? (g.amount ?? 1) : 0), 0);
+/** "The target's size increases by one category", or decreases by one. Each time somebody comes apart takes one more off. */
 export function sizeNow(on: readonly Given[], personId: number, size: SizeWord): SizeWord {
-  const by = (on.some((g) => g.what === "enlarged" && g.personId === personId) ? 1 : 0) - (on.some((g) => g.what === "reduced" && g.personId === personId) ? 1 : 0);
+  const by = (on.some((g) => g.what === "enlarged" && g.personId === personId) ? 1 : 0) - (on.some((g) => g.what === "reduced" && g.personId === personId) ? 1 : 0) - apartTimes(on, personId);
   return SIZES[Math.min(SIZES.length - 1, Math.max(0, SIZES.indexOf(size) + by))]!;
 }
 /** Why a Strength check or saving throw of theirs has Advantage, or Disadvantage. */
@@ -201,6 +204,7 @@ export function choseWords(spell: string, choice: string): string {
   if (spell === EYEBITE || spell === CALM) return `, to leave them ${choice.toLowerCase()}`;
   if (spell === CURSE) return `, with the curse "${choice}"`;
   if (spell === RESIZE) return `, to ${choice.toLowerCase()} them`;
+  if (choice === CARRIED) return `, ${CARRIED[0]!.toLowerCase()}${CARRIED.slice(1)}`;
   return "";
 }
 

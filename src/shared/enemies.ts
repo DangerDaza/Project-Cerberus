@@ -19,6 +19,18 @@ const KEPT = "Kept in Characters. ";
 /** The private note of someone made from a stat block. The narrator is never told it. */
 export const madeForFight = (block: string, page: number): string => `${MADE}: the stat block "${block}", page ${page}.`;
 
+/** That of the half of an ooze that came apart in a fight. */
+export const madeByParting = (name: string): string => `${MADE}: half of ${name}, which came apart in a fight.`;
+
+/** That of a limb cut off somebody in a fight, which goes on by itself. */
+export const madeBySevering = (name: string): string => `${MADE}: a limb of ${name}, cut off in a fight.`;
+
+/** That of a spirit a Wraith raised out of somebody's body in a fight. */
+export const madeByRaising = (name: string): string => `${MADE}: the spirit of ${name}, raised in a fight.`;
+
+/** That of what rose out of somebody's body hours after they died. */
+export const madeByRising = (name: string): string => `${MADE}: risen out of the body of ${name}.`;
+
 /** Whether the app made them out of a stat block, and nobody has said they are to be kept. */
 export const isMadeForFight = (p: Pick<Person, "privateNotes">): boolean => p.privateNotes.startsWith(MADE);
 

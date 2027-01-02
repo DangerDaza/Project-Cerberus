@@ -230,7 +230,7 @@ export function BookLine({ roll, text }: { roll: DiceRoll; text: string }) {
           </>
         }
       >
-        <b>{e.who}</b> {berries ? berryShort(roll.stood.after.hp - roll.stood.before.hp) : e.type === "heal" ? (e.barred ? `cannot be healed: ${e.barred}` : `is healed by ${e.amount}`) : `takes ${didWords(e)}`}. {e.who} {afterWords(roll.stood)}.{berries && ` ${berryLeft(berries.who, berries.amount ?? 0)}`}{roll.held && ` ${heldLine(roll.held)}`}{roll.inspired && ` ${againWords(roll.inspired)}`}{roll.mended && ` ${mendWords(roll.mended)}`}
+        <b>{e.who}</b> {berries ? berryShort(roll.stood.after.hp - roll.stood.before.hp) : e.type === "heal" ? (e.barred ? `cannot be healed: ${e.barred}` : `is healed by ${e.amount}`) : e.type === "damage" && e.bled ? `bleeds, and loses ${e.taken} Hit Point${e.taken === 1 ? "" : "s"}` : `takes ${didWords(e)}`}. {e.who} {afterWords(roll.stood)}.{berries && ` ${berryLeft(berries.who, berries.amount ?? 0)}`}{roll.held && ` ${heldLine(roll.held)}`}{roll.inspired && ` ${againWords(roll.inspired)}`}{roll.mended && ` ${mendWords(roll.mended)}`}
       </Told>
     );
   }

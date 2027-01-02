@@ -609,8 +609,9 @@ export function sheetFromClass(
     // The steps hand the list over with the spells chosen for a feature named in it (a Warlock's Mystic Arcanum).
     const always = made.always ?? alwaysPrepared({ cls: key, level: lvl, sub, picks: made.picks ?? {} });
     const spells: SheetSpell[] = [
-      ...(made.spells ?? []).filter((x) => !always.some((y) => y.name.toLowerCase() === x.name.toLowerCase())),
-      ...always.map((x): SheetSpell => ({ name: x.name, per: x.per, asLevel: 0, ...(x.free > 0 ? { free: x.free } : {}) })),
+      // One that is theirs on themselves alone can be chosen as well, and is cast on anybody then (docs/rulebook.md R255).
+      ...(made.spells ?? []).filter((x) => !always.some((y) => !y.self && y.name.toLowerCase() === x.name.toLowerCase())),
+      ...always.filter((x) => !x.self || !(made.spells ?? []).some((y) => y.name.toLowerCase() === x.name.toLowerCase())).map((x): SheetSpell => ({ name: x.name, per: x.per, asLevel: 0, ...(x.free > 0 ? { free: x.free } : {}) })),
     ];
     sheet.casting = { ...spellcasting, dc: null, attack: null, spells, ...(made.spellbook ? { spellbook: [...made.spellbook] } : {}) };
     left.push(

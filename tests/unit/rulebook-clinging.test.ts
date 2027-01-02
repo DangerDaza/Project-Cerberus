@@ -297,7 +297,8 @@ describe("in a fight", () => {
       expect(vitalsNow(t.world, storyId, walter()).speed).toBe(0);
       grab(t.world, storyId, { personId: walter(), targetId: sam(), does: "release" }, quiet);
       expect(lasts(sam())).toEqual([]);
-      expect(vitalsNow(t.world, storyId, walter()).speed).toBe(10);
+      // On its feet it has 10 and on its wings 30 (docs/rulebook.md R236).
+      expect(vitalsNow(t.world, storyId, walter())).toMatchObject({ speed: 30, afoot: 10 });
       strike("Crush", sarah());
       expect(lasts(sarah())).toEqual(["attached"]);
     });
@@ -539,12 +540,16 @@ describe("in a fight", () => {
       expect(lasts(sam())).toEqual([]);
     });
 
-    it("the Darkmantle plays its own turn there and stays on them", async () => {
+    it("the Darkmantle plays its own turns there and stays on them", async () => {
       await met("Darkmantle");
       strike("Crush");
       until(walter());
+      // It puts out the light around them first, which it does once a day (docs/rulebook.md R249), and crushes them after.
       fightDo(t.world, storyId, { do: "play" }, quiet);
-      expect(lasts(sam())).toEqual(["attached", "blinded", "choking"]);
+      expect(lasts(sam())).toEqual(["attached", "within"]);
+      until(walter());
+      fightDo(t.world, storyId, { do: "play" }, quiet);
+      expect(lasts(sam()).filter((x) => x !== "within")).toEqual(["attached", "blinded", "choking"]);
       expect(beside(walter(), sam())).toBe(1);
     });
   });

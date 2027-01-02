@@ -100,6 +100,19 @@ export function guardWorth(w: Weighed): number {
   return ((dealt(w.incoming) - dealt(less)) * 0.6 + (dangerOf(w) - fellChance(w.hp, less)) * lossOf(w)) * 0.45;
 }
 
+/**
+ * What ending something is worth that takes so many Hit Points from them every round, a fire or a wound that bleeds:
+ * what it would still take while the fight lasts, and how much likelier it brings them down. Fire on somebody who is
+ * down already is a Death Saving Throw failed every round, so there it is worth what steadying them is.
+ */
+export function stopWorth(w: Weighed, deals: number, rounds: number): number {
+  if (deals <= 0) return 0;
+  if (w.hp <= 0) return steadyWorth(w);
+  const sooner = fellChance(w.hp, [...w.incoming, { chance: 1, deals }]) - dangerOf(w);
+  const later = deals * rounds >= w.hp ? 0.5 * lossOf(w) : 0;
+  return Math.min(w.hp, deals * rounds) * 0.8 + Math.max(sooner * lossOf(w), later);
+}
+
 /** What a spell slot is worth keeping. The higher it is the more: a big one is not spent on what is nearly over. */
 export function slotWorth(level: number, foesLeft: number): number {
   if (level <= 0) return 0;
@@ -108,13 +121,13 @@ export function slotWorth(level: number, foesLeft: number): number {
 }
 
 /** What getting out of a grip or a spell's hold is worth, once it works. */
-export function freeWorth(at: { restrained: boolean; /** What whoever holds them may deal them, and how likely that brings them down. */ grip: number; danger: number; loss: number; /** How much better their turn would be with their feet and hands free. */ better: number }): number {
-  return 2 + (at.restrained ? 4 : 0) + 0.4 * at.grip + 0.5 * at.danger * at.loss + ROUNDS_AHEAD * Math.max(0, at.better);
+export function freeWorth(at: { restrained: boolean; /** What whoever holds them may deal them, and how likely that brings them down. */ grip: number; danger: number; loss: number; /** How much better their turn would be with their feet and hands free. */ better: number; /** What it takes from them every round for as long as they are in it, whatever anybody rolls. */ sure?: number }): number {
+  return 2 + (at.restrained ? 4 : 0) + 0.4 * at.grip + 0.5 * at.danger * at.loss + ROUNDS_AHEAD * (Math.max(0, at.better) + 0.5 * (at.sure ?? 0));
 }
 
 /** What each thing a spell can leave on an enemy keeps them from, in turns of theirs. */
 const KEEPS_FROM: Readonly<Record<string, number>> = {
-  petrified: 3, unconscious: 2.4, paralyzed: 2.4, stunned: 2, incapacitated: 1.8, ruled: 2.4, "no-action": 1, blinded: 0.9, restrained: 0.9, frightened: 0.7, slowed: 0.7, either: 0.4, poisoned: 0.6, enfeebled: 0.5, charmed: 0.4, prone: 0.3, baned: 0.4, hindered: 0.4, "no-reaction": 0.1, addled: 0.1,
+  petrified: 3, unconscious: 2.4, paralyzed: 2.4, stunned: 2, incapacitated: 1.8, ruled: 2.4, "no-action": 1, blinded: 0.9, restrained: 0.9, frightened: 0.7, slowed: 0.7, either: 0.4, poisoned: 0.6, enfeebled: 0.5, charmed: 0.4, prone: 0.3, hushed: 0.6, baned: 0.4, hindered: 0.4, "no-reaction": 0.1, addled: 0.1,
 };
 /** Whom blows land on more easily: what the side of whoever did it gains, as a share of what it deals in a round. */
 const LAYS_OPEN: Readonly<Record<string, number>> = { petrified: 0.4, unconscious: 0.6, paralyzed: 0.6, stunned: 0.4, blinded: 0.3, restrained: 0.3, lit: 0.45, marked: 0.1, prone: 0.15 };
@@ -130,6 +143,13 @@ export const bindWorth = (whats: readonly string[], target: Pick<Weighed, "outpu
  * what whoever is hidden does.
  */
 export const findWorth = (chance: number, own: number, others: number, theirs: number): number => chance * (ROUNDS_AHEAD * 0.5 * own + 0.4 * others + 0.25 * theirs);
+
+/**
+ * What a light is worth in the dark (docs/rulebook.md R245), for everyone on their side who cannot see those who see
+ * them: what they do lands as it should, and what comes at them lands less. `share`: how many of those against them the
+ * light would show.
+ */
+export const lightWorth = (blind: readonly { share: number; own: number; comes: number }[]): number => blind.reduce((sum, b) => sum + b.share * ROUNDS_AHEAD * (0.5 * b.own + 0.25 * b.comes), 0);
 
 /** One thing somebody could do now. */
 export interface Choice {

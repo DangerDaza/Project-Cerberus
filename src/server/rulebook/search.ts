@@ -7,6 +7,7 @@
 
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
 import { saveTotal, useSaveLine, type UseRoll } from "../../shared/rulebook-classes.ts";
+import { dimWhy } from "../../shared/rulebook-lit.ts";
 import { ABILITY_NAME, bookCondition } from "../../shared/rulebook-play.ts";
 import { SEARCH, SEARCH_ID, searchCame, searchNobody, searchTries, type Hider, type SearchView } from "../../shared/rulebook-search.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -17,6 +18,7 @@ import { fightNow } from "./fight.ts";
 import { bookEvents, requireFull, sceneIds, standingNow } from "./full.ts";
 import { bestWay, roll, type RollWay } from "./grapple.ts";
 import { countedConditions } from "./light.ts";
+import { lightSeen } from "./lit.ts";
 import { pay, stanceNow, turnLeftNow } from "./stance.ts";
 
 const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
@@ -39,6 +41,16 @@ export function hiddenFrom(world: WorldDb, storyId: number, personId: number): H
     .sort((a, b) => a.dc - b.dc);
 }
 
+/**
+ * What the light makes of a search (docs/rulebook.md R244): "You have Disadvantage on Wisdom (Perception) checks to see
+ * something in a Lightly Obscured space" (rules-glossary/rules-definitions/lightly-obscured). In the dark it is no
+ * easier. One check is held against everybody hidden, so it is made so where the light hides every one of them.
+ */
+function dimly(world: WorldDb, storyId: number, personId: number, hiders: readonly Hider[]): string[] {
+  const lost = hiders.filter((h) => ["dim", "dark"].includes(lightSeen(world, storyId, personId, h.personId) ?? ""));
+  return hiders.length > 0 && lost.length === hiders.length ? [dimWhy(lost.map((h) => h.name))] : [];
+}
+
 /** Why somebody cannot take the Search action, apart from what their turn holds. Empty when they can. */
 export function cannotSearch(world: WorldDb, storyId: number, person: { id: number; name: string }): string {
   const state = standingNow(world, storyId, person.id).state;
@@ -58,7 +70,9 @@ export function cannotSearch(world: WorldDb, storyId: number, person: { id: numb
 export function searchView(world: WorldDb, storyId: number, personId: number): SearchView | undefined {
   const person = world.getPerson(personId);
   if (!person || cannotSearch(world, storyId, person) !== "") return undefined;
-  return { personId, whom: hiddenFrom(world, storyId, personId).map((h) => ({ ...h, chance: bestWay(world, storyId, person, "check", h.dc, "", personId, WAY).chance })) };
+  const hiders = hiddenFrom(world, storyId, personId);
+  const worse = dimly(world, storyId, personId, hiders);
+  return { personId, whom: hiders.map((h) => ({ ...h, chance: bestWay(world, storyId, person, "check", h.dc, "", personId, WAY, worse).chance })) };
 }
 
 /**
@@ -83,7 +97,7 @@ export function searchOut(world: WorldDb, storyId: number, raw: unknown, opts: {
   const hiders = hiddenFrom(world, storyId, person.id);
   // The action Haste gives is not for this: it is for "the Attack (one attack only), Dash, Disengage, Hide, or Utilize".
   const paid = pay(world, storyId, person, "action");
-  const check = roll(world, storyId, person, "check", hiders[0]!.dc, "", person.id, WAY);
+  const check = roll(world, storyId, person, "check", hiders[0]!.dc, "", person.id, WAY, dimly(world, storyId, person.id, hiders));
   // A check that fails without a roll finds nobody, whatever it is held against.
   const total = check.dice.length === 0 ? Number.NEGATIVE_INFINITY : saveTotal(check);
   const found = hiders.filter((h) => total >= h.dc);

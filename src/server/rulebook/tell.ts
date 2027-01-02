@@ -5,12 +5,16 @@
 // works on it.
 
 import { letsPass } from "../../shared/rulebook-mind.ts";
+import { caughtIn, caughtWord } from "../../shared/rulebook-breakfree.ts";
 import { webOn } from "../../shared/rulebook-web.ts";
+import { woundOn } from "../../shared/rulebook-wound.ts";
 import { moveFirst, standsIn } from "../../shared/rulebook-area.ts";
 import { attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { classStateOf, fastHands, levelIn } from "../../shared/rulebook-classes.ts";
 import { quickOf, quickWords } from "../../shared/rulebook-quick.ts";
 import { clingersOf, clingsTo } from "../../shared/rulebook-clings.ts";
+import { inTheMiddle } from "../../shared/rulebook-engulf.ts";
+import { swallowedBy, swallowedIn } from "../../shared/rulebook-swallow.ts";
 import { berriesCarried, berriesHeld } from "../../shared/rulebook-berries.ts";
 import { goodsWords, noGoods, thingKey } from "../../shared/rulebook-goods.ts";
 import { takesHold } from "./proof.ts";
@@ -31,7 +35,7 @@ import { droppedFor } from "../../shared/rulebook-heat-metal.ts";
 import { onFire } from "../../shared/rulebook-fire.ts";
 import { SPEED_ZERO, lastingSprint } from "../../shared/rulebook-lasting.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
-import { castSpell } from "./cast.ts";
+import { castAndStrike } from "./cast.ts";
 import { cannotHide } from "./hide.ts";
 import { readyFor } from "../../shared/rulebook-ready.ts";
 import { cannotReady, readiedNow, readyView } from "./ready.ts";
@@ -40,15 +44,20 @@ import { fightDo, fightNow, fightSoFar, markTell } from "./fight.ts";
 import { alone, ask, fightOn, inPlainWords, newestLine } from "./fightask.ts";
 import { changeHitPoints, rollCheckNow, standingView } from "./full.ts";
 import { changeGoods, goodsOf } from "./goods.ts";
+import { selfIn } from "./curses.ts";
 import { bookDice, countedConditions, ownProof, sheetOf } from "./light.ts";
+import { inGloom } from "./lit.ts";
 import { lastingNow, turnLeftNow } from "./stance.ts";
 import { vitalsNow } from "./used.ts";
 import { buildTellPrompt, readTell, type Deed, type Outcome, type TellPerson } from "./tellwords.ts";
 import { carriedNamed } from "../../shared/rulebook-carried.ts";
+import { OIL_SPILL } from "../../shared/rulebook-spills.ts";
+import { packsHold } from "../../shared/rulebook-packs.ts";
 import { healsFor, POTIONS, thrown } from "./potions.ts";
 import { sheetIn } from "./shape.ts";
 import { wieldable } from "./wield.ts";
-import { boardNow, walkOf, walkWay } from "./board.ts";
+import { traitOf } from "../../shared/rulebook-traits.ts";
+import { boardNow, slipsBy, walkOf, walkWay } from "./board.ts";
 import { bestSpot, standOf, waysOf, type Way } from "../../shared/rulebook-board.ts";
 import { squaresApart } from "../../shared/rulebook-map.ts";
 
@@ -73,6 +82,17 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     const mine = f.side === "with";
     const sheet = sheetIn(world, storyId, f.personId);
     const goods = mine ? goodsOf(world, f.personId) : null;
+    /** What they are inside of, and whether that is dead. */
+    const into = (id: number): string => {
+      const g = swallowedIn(lasting, id);
+      const by = g && state.fighters.find((x) => x.personId === g.by)?.name;
+      return by ? `${by}${g.slain ? ", which is dead: they can climb out of it" : ""}` : "";
+    };
+    /** What has them in the middle of it, where it did not swallow them. */
+    const amid = (id: number): string => {
+      const g = inTheMiddle(lasting, id);
+      return (g && state.fighters.find((x) => x.personId === g.by)?.name) ?? "";
+    };
     return {
       personId: f.personId,
       name: f.name,
@@ -85,13 +105,18 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
       holds: holding(lasting, f.personId).map((g) => g.who),
       hidden: stance.hidden.has(f.personId),
       burning: onFire(lasting, f.personId),
-      webbed: webOn(lasting, f.personId) !== undefined,
+      ...((on) => (!on ? {} : on.web.limb ? { limbed: on.web.limb } : { webbed: true }))(webOn(lasting, f.personId)),
+      ...(caughtIn(lasting, f.personId) ? { caught: caughtWord(caughtIn(lasting, f.personId)!.source) } : {}),
+      bleeding: woundOn(lasting, f.personId) !== undefined,
       clung: clingersOf(lasting, f.personId).flatMap((g) => state.fighters.find((x) => x.personId === g.by)?.name ?? []),
       clings: clingsTo(lasting, f.personId)?.who ?? "",
+      inside: amid(f.personId) ? "" : into(f.personId),
+      amid: amid(f.personId),
+      swallowed: swallowedBy(lasting, f.personId).map((g) => g.who),
       chokes: lasting.some((g) => g.what === "choking" && g.personId === f.personId),
       ready: waits.get(f.personId) ? readyFor(waits.get(f.personId)!) : "",
       // The berries of Goodberry they hold are told with what they carry: the narrator needs no other word for them.
-      carries: [goods && !noGoods(goods) ? goodsWords(goods) : "", mine && berriesHeld(lasting, f.personId) > 0 ? berriesCarried(berriesHeld(lasting, f.personId)) : ""].filter(Boolean).join(", "),
+      carries: [goods && !noGoods(goods) ? goodsWords(goods) : "", ...(goods ? packsHold(goods.things, (name) => carriedNamed(name) !== undefined) : []), mine && berriesHeld(lasting, f.personId) > 0 ? berriesCarried(berriesHeld(lasting, f.personId)) : ""].filter(Boolean).join(", "),
     };
   };
   const now = state.fighters.find((f) => f.personId === state.turn);
@@ -102,8 +127,8 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
   const left = turnsLeft(lines.map((l) => l.roll), sheetKeeps)(state.turn);
   // Running for a Bonus Action is a Rogue's Cunning Action, a Monk's Step of the Wind and a spy's own
   // (src/shared/rulebook-quick.ts). For everyone else it is the action.
-  const theirs = now ? classStateOf(sheetOf(world, now.personId)) : null;
-  const able = now ? quickOf(sheetIn(world, storyId, now.personId)) : { dash: false, slips: false, hides: false };
+  const theirs = now ? classStateOf(selfIn(world, storyId, now.personId)) : null;
+  const able = now ? quickOf(sheetIn(world, storyId, now.personId), inGloom(world, storyId, now.personId)) : { dash: false, slips: false, hides: false };
   const quick = able.dash && able.slips;
   const leftWords = (name: string): string =>
     `${name} has ${left.actions > 0 ? "their action" : left.attacks > 0 ? `${left.attacks} more of their attacks, and no other action` : "no action left"}, ${left.bonus ? "their Bonus Action" : "no Bonus Action left"}, and ${feetLeft(left, speed)} feet of moving.${able.dash || able.slips || able.hides ? ` ${quickWords({ ...able, dash: able.dash || (left.bonus && lastingSprint(lasting, state.turn)) })}` : left.bonus && lastingSprint(lasting, state.turn) ? " Running takes only their Bonus Action: slipping away still takes their action." : ""}${fastHands(theirs) ? " So does a Sleight of Hand check, or using an object." : ""}${left.one && left.one.had.length === 0 ? " This turn they can do only one of those three: move, take their action, or take their Bonus Action." : ""}${left.slow && left.actions > 0 && left.bonus ? " This turn they can take their action or their Bonus Action, not both." : ""}${left.actions <= 0 && left.haste ? " One more action is theirs this turn, for running, slipping away or hiding only." : ""}`;
@@ -200,7 +225,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     if (inside) throw new UserError(moveFirst(goes, inside.source, inside.out ?? 0, inside.flat), 409);
     // Whoever they hold comes with them, and every foot costs another one.
     const drags = mover && read.feet > 0 ? holding(lasting, mover.personId) : [];
-    const each = mover && drags.length > 0 ? dragCost(sizedSheet(world, storyId, mover.personId), drags.map((g) => sizedSheet(world, storyId, g.personId)), ownDrags(classStateOf(sheetIn(world, storyId, mover.personId)))) : 1;
+    const each = mover && drags.length > 0 && !traitOf(sheetIn(world, storyId, mover.personId), "hauls") ? dragCost(sizedSheet(world, storyId, mover.personId), drags.map((g) => sizedSheet(world, storyId, g.personId)), ownDrags(classStateOf(sheetIn(world, storyId, mover.personId)))) : 1;
     const reach = feetLeft(read.dash ? { ...its, dashes: its.dashes + 1 } : its, pace);
     if (each > 1 && read.feet * each > reach) {
       throw new UserError(`${goes} drags ${drags.map((g) => g.who).join(" and ")} along, so ${read.feet} feet cost ${read.feet * each}, and ${feetLeft(its, pace)} are left. Let go first, or go less far.`, 409);
@@ -249,7 +274,8 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     const leaves = mover && read.feet > 0 && !(read.near === null && read.feet <= 5) ? beside.filter((id) => !near.includes(id)) : [];
     const moved = mover && read.feet > 0 ? { moved: { personId: mover.personId, left: leaves, near } } : {};
     const slips = now && read.slips ? { slips: { personId: now.personId, who: name } } : {};
-    const flies = other !== undefined && sheetOf(world, other.personId).companion?.flyby === true;
+    // "The owl doesn't provoke an Opportunity Attack when it flies out of an enemy's reach."
+    const flies = (other !== undefined && sheetOf(world, other.personId).companion?.flyby === true) || (mover !== undefined && slipsBy(world, storyId, mover.personId, true));
     // "A creature that you can see": whoever is Invisible gives nobody an opening as they leave.
     const unseen = mover !== undefined && countedConditions(world, storyId, mover.personId).some((c) => bookCondition(c.name)?.key === "invisible");
     // Nor to somebody who cannot see them through the fog one of them stands in (docs/rulebook.md R116).
@@ -333,11 +359,37 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
     }
     case "grab": {
       // What clings to them, or to a friend beside them, is pulled off in the same word (docs/rulebook.md R222).
+      // Whoever is in the middle of something gets out of it, or is pulled out by a friend, who may have named either (docs/rulebook.md R235).
+      const inThere = deed.does === "escape" ? [deed.who, deed.target, ...state.fighters.filter((f) => f.side === "with").map((f) => f.personId)].map((id) => inTheMiddle(lastingNow(world, storyId), id)).find((g) => g && (g.personId === deed.target || g.by === deed.target)) : undefined;
+      if (inThere && !(inThere.personId === deed.who && inThere.what === "swept")) {
+        grab(world, storyId, { personId: deed.who, targetId: inThere.personId, does: "break", by: inThere.by, source: inThere.source }, opts);
+        return;
+      }
       const clung = deed.does === "escape" ? clingsTo(lastingNow(world, storyId), deed.target) : undefined;
+      // And getting out of what swallowed them is a climb, once that is dead (docs/rulebook.md R234).
+      if (deed.does === "escape" && swallowedIn(lastingNow(world, storyId), deed.who)?.by === deed.target) {
+        grab(world, storyId, { personId: deed.who, targetId: deed.target, does: "release" }, opts);
+        return;
+      }
       // Getting loose from a web is an attack at the web (docs/rulebook.md R225), where nobody has hold of them as well.
-      if (deed.does === "escape" && !clung && webOn(lastingNow(world, storyId), deed.who) && !heldBy(lastingNow(world, storyId), deed.who).some((g) => g.by === deed.target)) {
+      if (deed.does === "escape" && !clung && webOn(lastingNow(world, storyId), deed.who)?.web.limb === undefined && webOn(lastingNow(world, storyId), deed.who) && !heldBy(lastingNow(world, storyId), deed.who).some((g) => g.by === deed.target)) {
         grab(world, storyId, { personId: deed.who, targetId: deed.who, does: "cut" }, opts);
         return;
+      }
+      // Out of a rope, a net or a spell's vines, or a friend out of them (docs/rulebook.md R270). A grip on them comes first where whoever holds them is named.
+      if (deed.does === "escape" && !clung) {
+        const on = lastingNow(world, storyId);
+        const grips = heldBy(on, deed.who);
+        const named = grips.some((g) => g.by === deed.target);
+        const caught = named ? undefined : (caughtIn(on, deed.target) ?? caughtIn(on, deed.who));
+        if (caught) {
+          grab(world, storyId, { personId: deed.who, targetId: caught.personId, does: "break", by: caught.by, source: caught.source }, opts);
+          return;
+        }
+        if (!named && deed.target === deed.who && grips[0]) {
+          grab(world, storyId, { personId: deed.who, targetId: grips[0].by, does: "escape" }, opts);
+          return;
+        }
       }
       grab(world, storyId, clung ? { personId: deed.who, targetId: clung.personId, does: "break", by: clung.by, source: clung.source } : { personId: deed.who, targetId: deed.target, does: deed.does }, opts);
       return;
@@ -377,7 +429,7 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
       return;
     }
     case "cast":
-      castSpell(world, storyId, { personId: deed.who, spell: deed.spell, targets: deed.at }, opts);
+      castAndStrike(world, storyId, { personId: deed.who, spell: deed.spell, targets: deed.at }, opts);
       return;
     case "first aid":
       changeHitPoints(world, storyId, { personId: deed.who, action: "aid" }, opts);
@@ -397,7 +449,9 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
       changeHitPoints(world, storyId, { personId: deed.who, action: "berry", ...(deed.from !== undefined ? { from: deed.from } : {}) }, opts);
       return;
     case "use": {
-      const action = carriedNamed(deed.with);
+      const names = carriedNamed(deed.with);
+      // A flask of oil is thrown at somebody, and poured out where nobody is named (docs/rulebook.md R271).
+      const action = names === carriedNamed("Oil") && (deed.target === undefined || deed.target === deed.who) ? carriedNamed(OIL_SPILL) : names;
       if (!action) throw new UserError(`"${deed.with}" is nothing the app can use for ${nameOf(deed.who)}.`);
       // Basic Poison goes on a weapon: the one that was named, by its name or a part of it.
       const on = deed.on?.toLowerCase() ?? "";
