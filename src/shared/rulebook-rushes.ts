@@ -1,0 +1,106 @@
+// The Bonus Actions of a stat block that move somebody, or that follow a blow with another: a Blink Dog's Teleport, a
+// Bulette's Leap, a Troll's Charge, a gnoll's Rampage, an Ettercap's Reel, a Clay Golem's Hasten (docs/rulebook.md
+// R229). None asks for a saving throw, so none is among the actions of rulebook-acts.ts. They are kept on the sheet
+// beside those, by their words, and share what those have: the button, what a turn pays for it, and how often.
+
+import { limitOf, words, type ActLimit, type ActWords } from "./rulebook-actwords.ts";
+import { bloodied, type BookEvent, type Stood } from "./rulebook-full.ts";
+
+export type Does =
+  /** Somewhere else in a blink, no farther than this, where they can see. */
+  | { is: "teleports"; feet: number }
+  /** A jump this far, for so many feet of their movement. */
+  | { is: "leaps"; feet: number; costs: number }
+  /** Straight at an enemy they can see, as far as their Speed or half of it takes them. */
+  | { is: "charges"; half: boolean }
+  /** Right after damage to somebody Bloodied: half their Speed to move, and one attack more, with this one. */
+  | { is: "rampages"; attack: string }
+  /** Somebody held by what another of their actions left is drawn toward them. */
+  | { is: "reels"; within: number; feet: number; by: string }
+  /** The Dash and the Disengage action, both at once. */
+  | { is: "hastens" };
+
+export interface Rush {
+  /** Its name, without how often it can be used. */
+  name: string;
+  limit?: ActLimit;
+  does: Does;
+  /** What of it is for the story to tell. */
+  yours: string;
+  /** The book's words. */
+  text: string;
+}
+
+const IT = "[\\w -]+?";
+
+const READS: readonly { says: RegExp; reads: (m: RegExpExecArray) => { does: Does; yours?: string } }[] = [
+  {
+    says: new RegExp(`^The ${IT} teleports (?:itself or (a willing ${IT} within \\d+ feet of itself) )?up to (\\d+) feet to an unoccupied space (?:it|the ${IT}) can see\\.$`),
+    reads: (m) => ({ does: { is: "teleports", feet: Number(m[2]) }, ...(m[1] ? { yours: `It can send ${m[1]} instead of itself.` } : {}) }),
+  },
+  { says: new RegExp(`^The ${IT} jumps up to (\\d+) feet by spending (\\d+) feet of movement\\.$`), reads: (m) => ({ does: { is: "leaps", feet: Number(m[1]), costs: Number(m[2]) } }) },
+  // "or Burrow Speed": through the earth there is no map.
+  { says: new RegExp(`^The ${IT} moves up to (half )?its Speed(?: or Burrow Speed)? straight toward an enemy it can (?:see|sense)\\.$`), reads: (m) => ({ does: { is: "charges", half: m[1] !== undefined } }) },
+  {
+    says: new RegExp(`^Immediately after dealing damage to a creature that (?:is|was) already Bloodied, the ${IT} (?:moves|can move) up to half its Speed, and it makes one (${IT}) attack\\.$`),
+    reads: (m) => ({ does: { is: "rampages", attack: m[1]! } }),
+  },
+  {
+    says: new RegExp(`^The ${IT} pulls one creature within (\\d+) feet of itself that is Restrained by its (${IT}) up to (\\d+) feet straight toward itself\\.$`),
+    reads: (m) => ({ does: { is: "reels", within: Number(m[1]), by: m[2]!, feet: Number(m[3]) } }),
+  },
+  { says: new RegExp(`^The ${IT} takes the Dash and Disengage actions\\.$`), reads: () => ({ does: { is: "hastens" } }) },
+];
+
+/** Reads one of them, or nothing when the app does not play it. */
+export function readRush(act: ActWords): Rush | undefined {
+  if (!act.bonus) return undefined;
+  const text = words(act.text);
+  for (const { says, reads } of READS) {
+    const m = says.exec(text);
+    if (!m) continue;
+    const { does, yours = "" } = reads(m);
+    return { ...limitOf(act.name), does, yours, text };
+  }
+  return undefined;
+}
+
+const known = new Map<string, Rush | undefined>();
+/** Those of a sheet that the app plays. Read once for each, since a fight asks often. */
+export function rushesOf(sheet: { acts?: readonly ActWords[] }): Rush[] {
+  return (sheet.acts ?? []).flatMap((a) => {
+    const key = `${a.bonus ? "bonus/" : ""}${a.name}/${a.text}`;
+    if (!known.has(key)) known.set(key, readRush(a));
+    return known.get(key) ?? [];
+  });
+}
+
+/** What of a line says whose doing it was, and what it did to whose Hit Points. */
+export interface RushLine {
+  spends?: { personId: number };
+  attack?: { personId?: number };
+  cast?: { personId: number; results?: readonly { book?: BookEvent; stood?: Stood }[] };
+  use?: { personId: number; results?: readonly { book?: BookEvent; stood?: Stood }[] };
+  tell?: { moved?: { personId: number } };
+  fight?: { type: string };
+  book?: BookEvent;
+  stood?: Stood;
+}
+
+/**
+ * Whom somebody has just damaged who was Bloodied before, or nothing. "Immediately after": it is open while the last
+ * thing they did is that blow, and gone once they walk, strike again or do anything else.
+ */
+export function bloodOn(lines: readonly RushLine[], personId: number): number | undefined {
+  for (let n = lines.length - 1; n >= 0; n--) {
+    const l = lines[n]!;
+    if (l.fight) return undefined;
+    const doer = l.attack?.personId ?? l.cast?.personId ?? l.use?.personId ?? l.tell?.moved?.personId ?? l.spends?.personId;
+    if (doer !== personId) continue;
+    const hurt = [l, ...(l.cast?.results ?? []), ...(l.use?.results ?? [])].find(
+      ({ book, stood }) => book?.type === "damage" && book.personId !== personId && (book.taken ?? 0) > 0 && stood !== undefined && stood.before.hp > 0 && bloodied(stood.before, stood.max),
+    );
+    return hurt?.book?.personId;
+  }
+  return undefined;
+}

@@ -828,6 +828,9 @@ function SheetPage({
   const [hpMax, setHpMax] = useState(String(startVitals.hpMax));
   const [ac, setAc] = useState(String(startVitals.ac));
   const [speed, setSpeed] = useState(String(startVitals.speed));
+  // The feet of their wings, when they have any: left empty by nearly everybody (docs/rulebook.md R236).
+  const [fly, setFly] = useState(startVitals.fly ? String(startVitals.fly.feet) : "");
+  const [hovers, setHovers] = useState(startVitals.fly?.hover === true);
   const [initiative, setInitiative] = useState(String(startVitals.initiative));
   const [resist, setResist] = useState<DamageType[]>(startVitals.resist);
   const [immune, setImmune] = useState<DamageType[]>(startVitals.immune);
@@ -928,6 +931,8 @@ function SheetPage({
     setHpMax(String(v.hpMax));
     setAc(String(v.ac));
     setSpeed(String(v.speed));
+    setFly(v.fly ? String(v.fly.feet) : "");
+    setHovers(v.fly?.hover === true);
     setInitiative(String(v.initiative));
     setResist(v.resist);
     setImmune(v.immune);
@@ -1034,6 +1039,7 @@ function SheetPage({
     };
     if (full) {
       sheet.vitals = { hpMax: numberOf(hpMax), ac: numberOf(ac), speed: numberOf(speed), initiative: signedOf(initiative), resist, immune, vulnerable, deathSaves };
+      if (fly.trim() !== "" && numberOf(fly) !== 0) sheet.vitals.fly = { feet: numberOf(fly), ...(hovers ? { hover: true } : {}) };
       if (proof.length > 0) sheet.vitals.proof = CONDITION_KEYS.filter((k) => proof.includes(k));
       const pool = hitKinds && pooledDice(hitKinds);
       if (pool) sheet.vitals.hitDice = pool;
@@ -1060,7 +1066,7 @@ function SheetPage({
     if (!typedSheet()) return null;
     const sheet = sheetNow();
     const v = sheet.vitals;
-    if (full && v && [v.hpMax, v.ac, v.speed, v.initiative, v.hitDice?.count ?? 0].some((x) => Number.isNaN(x))) return null;
+    if (full && v && [v.hpMax, v.ac, v.speed, v.fly?.feet ?? 0, v.initiative, v.hitDice?.count ?? 0].some((x) => Number.isNaN(x))) return null;
     return sheet;
   }
 
@@ -1599,10 +1605,19 @@ function SheetPage({
               <Field label="Speed, in feet">
                 <input type="number" value={speed} onChange={(e) => setSpeed(e.target.value)} min={0} max={SPEED_HIGH} step={5} required />
               </Field>
+              <Field label="Fly Speed, in feet">
+                <input type="number" value={fly} onChange={(e) => setFly(e.target.value)} min={0} max={SPEED_HIGH} step={5} placeholder="none" data-sheet-fly />
+              </Field>
               <Field label="Initiative bonus">
                 <input type="number" value={initiative} onChange={(e) => setInitiative(e.target.value)} min={INITIATIVE_LOW} max={INITIATIVE_HIGH} step={1} required />
               </Field>
             </div>
+            {numberOf(fly) > 0 && (
+              <label className="check">
+                <input type="checkbox" checked={hovers} onChange={(e) => setHovers(e.target.checked)} data-sheet-hover />
+                <span>They can hover: in the air they stay up when they are knocked Prone or cannot act.</span>
+              </label>
+            )}
             <div className="sheet-scores sheet-hit-dice" data-sheet-hit-dice>
               {hitKinds ? (
                 hitKinds.map((k) => (

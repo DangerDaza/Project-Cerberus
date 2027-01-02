@@ -19,6 +19,8 @@ export const BREAK_FREE_ID = "break-free";
 export interface BreakRule {
   /** "The target or a creature within reach of it": somebody beside them can make the check for them. */
   others?: true;
+  /** And nobody but them: whoever is held has a grip to get out of, by a roll of its own (docs/rulebook.md R235). */
+  onlyOthers?: true;
   /** "On a success, the spell ends": the caster holds it no longer. */
   ends?: true;
   /** No roll at all: "The target or a creature within 5 feet of it can detach the stirge as an action." (docs/rulebook.md R222) */
@@ -39,6 +41,13 @@ export const BREAK_RULES: Readonly<Record<string, BreakRule>> = {
   // The Cloaker's: "The target or a creature within 5 feet of it can take an action to try to detach the cloaker, doing so by
   // succeeding on a DC 14 Strength (Athletics) check."
   Attach: { others: true },
+  // The Gelatinous Cube's (docs/rulebook.md R235): "An engulfed target can try to escape by taking an action to make a DC 12
+  // Strength (Athletics) check." And "a creature within 5 feet of the cube can pull a creature or an object out of the cube
+  // by succeeding on a DC 12 Strength (Athletics) check".
+  Engulf: { others: true },
+  // The Water Elemental's: "As an action, a creature within 5 feet of the elemental can pull a creature out of it by
+  // succeeding on a DC 14 Strength (Athletics) check."
+  Whelm: { others: true, onlyOthers: true },
   // The Darkmantle's: "A creature can take an action to try to detach the darkmantle from itself", and nobody else for them.
   Crush: {},
   // "A creature Restrained by the webs can take an action to make a Strength (Athletics) check against your spell save
@@ -90,13 +99,19 @@ export const BREAK_RULES: Readonly<Record<string, BreakRule>> = {
 
 /** What the try is, in words: "a Strength (Athletics) check". */
 export const breakAsks = (source: string): string => breakRule(source).tries?.asks ?? "a Strength (Athletics) check";
-/** The button that asks for it. `by`: who clings to them, where it is that which is to come off. */
-export const breakButton = (source: string, by = ""): string => (by ? `Pull ${by} off` : breakRule(source).tries ? `${breakRule(source).tries!.button} (${source})` : `Break free of ${source}`);
+/** The button that asks for it. `by`: who clings to them, where it is that which is to come off. `into`: what they are inside of, and `held`: who is, where it is somebody else. */
+export const breakButton = (source: string, by = "", into = "", held = ""): string => (into ? (held ? `Pull ${held} out of ${into}` : `Get out of ${into}`) : by ? `Pull ${by} off` : breakRule(source).tries ? `${breakRule(source).tries!.button} (${source})` : `Break free of ${source}`);
 
 export const breakRule = (source: string): BreakRule => BREAK_RULES[source] ?? {};
 
+/** Whether it is a thing they are in the middle of that holds them (rulebook-engulf.ts), and whoever frees them pulls them out of it. */
+export const midst = (g: Pick<Given, "what" | "breaks">): boolean => g.breaks !== undefined && (g.what === "swallowed" || g.what === "swept");
+
 /** What holds someone that an action of theirs can end. */
-export const breakable = (on: readonly Given[], personId: number): Given[] => on.filter((g) => g.breaks !== undefined && g.personId === personId);
+export const breakable = (on: readonly Given[], personId: number): Given[] => on.filter((g) => g.breaks !== undefined && g.personId === personId && !breakRule(g.source).onlyOthers);
+
+/** What of it an action of somebody's ends: of their own, or of a friend's for them. */
+export const endsFor = (on: readonly Given[], who: number, held: number): Given[] => (who === held ? breakable(on, held) : on.filter((g) => g.breaks !== undefined && g.personId === held));
 
 /**
  * Whom somebody could free with their action: those of their own side, held by a spell that lets another make the
@@ -122,8 +137,8 @@ export const breakCame = (held: string, source: string, success: boolean, ends: 
 export const notTheirSide = (who: string, held: string): string => `${who} fights against ${held}, and frees them of nothing.`;
 
 /** What the vines of a spell do as a turn begins, as the reason beside the damage. */
-export const startsWhy = (source: string, dice: readonly number[], sides: number, plus = 0, whose = "their turn"): string =>
-  `${source}: ${dice.length}d${sides}${plus ? ` + ${plus}` : ""} as ${whose} begins, ${[...dice, ...(plus ? [plus] : [])].join(" + ")}${dice.length > 1 || plus ? ` = ${dice.reduce((a, b) => a + b, plus)}` : ""}.`;
+export const startsWhy = (source: string, dice: readonly number[], sides: number, plus = 0, whose = "their turn", when: "begins" | "ends" = "begins"): string =>
+  `${source}: ${dice.length}d${sides}${plus ? ` + ${plus}` : ""} as ${whose} ${when}, ${[...dice, ...(plus ? [plus] : [])].join(" + ")}${dice.length > 1 || plus ? ` = ${dice.reduce((a, b) => a + b, plus)}` : ""}.`;
 
 /**
  * The label of the saving throw that follows that damage. spells/spell-descriptions/searing-smite: "At the start of

@@ -4,7 +4,7 @@
 // only asks for them and shows what a roll will be before it is made.
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { aimAt } from "../../shared/rulebook-board.ts";
+import { aimAt, standOf } from "../../shared/rulebook-board.ts";
 import {
   ATTACKS_MOST,
   ATTACK_BONUS_HIGH,
@@ -188,7 +188,7 @@ export function AttackForm({
   const theirs = conditionsFor(target ? (book.counted[target.personId] ?? []) : [], target?.standing);
   const under = (key: string): boolean => own.some((n) => bookCondition(n)?.key === key);
   // On a map the squares say all of this, as the app will measure it when it rolls (src/server/rulebook/attack.ts).
-  const [here, there] = [attacker, target].map((x) => book.map?.stands.find((s) => s.personId === x?.personId));
+  const [here, there] = [attacker, target].map((x) => (book.map && x ? standOf(book.map, x.personId) : undefined));
   const measured = book.map && here && there && target ? aimAt(book.map.ground, here, there, attack, how, book.map.walks.find((w) => w.personId === attacker?.personId)?.bodies ?? [], { target: target.name }, Math.abs((book.map.heights?.[attacker?.personId ?? 0] ?? 0) - (book.map.heights?.[target.personId] ?? 0))) : null;
   const aimed: AttackInput = {
     ...PLAIN_ATTACK,

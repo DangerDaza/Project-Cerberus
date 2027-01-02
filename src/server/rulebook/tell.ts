@@ -9,7 +9,10 @@ import { webOn } from "../../shared/rulebook-web.ts";
 import { moveFirst, standsIn } from "../../shared/rulebook-area.ts";
 import { attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { classStateOf, fastHands, levelIn } from "../../shared/rulebook-classes.ts";
+import { quickOf, quickWords } from "../../shared/rulebook-quick.ts";
 import { clingersOf, clingsTo } from "../../shared/rulebook-clings.ts";
+import { inTheMiddle } from "../../shared/rulebook-engulf.ts";
+import { swallowedBy, swallowedIn } from "../../shared/rulebook-swallow.ts";
 import { berriesCarried, berriesHeld } from "../../shared/rulebook-berries.ts";
 import { goodsWords, noGoods, thingKey } from "../../shared/rulebook-goods.ts";
 import { takesHold } from "./proof.ts";
@@ -49,6 +52,7 @@ import { sheetIn } from "./shape.ts";
 import { wieldable } from "./wield.ts";
 import { boardNow, walkOf, walkWay } from "./board.ts";
 import { bestSpot, standOf, waysOf, type Way } from "../../shared/rulebook-board.ts";
+import { hasFeature } from "../../shared/rulebook-features.ts";
 import { squaresApart } from "../../shared/rulebook-map.ts";
 
 const TELL_MS = 60_000;
@@ -72,6 +76,17 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     const mine = f.side === "with";
     const sheet = sheetIn(world, storyId, f.personId);
     const goods = mine ? goodsOf(world, f.personId) : null;
+    /** What they are inside of, and whether that is dead. */
+    const into = (id: number): string => {
+      const g = swallowedIn(lasting, id);
+      const by = g && state.fighters.find((x) => x.personId === g.by)?.name;
+      return by ? `${by}${g.slain ? ", which is dead: they can climb out of it" : ""}` : "";
+    };
+    /** What has them in the middle of it, where it did not swallow them. */
+    const amid = (id: number): string => {
+      const g = inTheMiddle(lasting, id);
+      return (g && state.fighters.find((x) => x.personId === g.by)?.name) ?? "";
+    };
     return {
       personId: f.personId,
       name: f.name,
@@ -87,6 +102,9 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
       webbed: webOn(lasting, f.personId) !== undefined,
       clung: clingersOf(lasting, f.personId).flatMap((g) => state.fighters.find((x) => x.personId === g.by)?.name ?? []),
       clings: clingsTo(lasting, f.personId)?.who ?? "",
+      inside: amid(f.personId) ? "" : into(f.personId),
+      amid: amid(f.personId),
+      swallowed: swallowedBy(lasting, f.personId).map((g) => g.who),
       chokes: lasting.some((g) => g.what === "choking" && g.personId === f.personId),
       ready: waits.get(f.personId) ? readyFor(waits.get(f.personId)!) : "",
       // The berries of Goodberry they hold are told with what they carry: the narrator needs no other word for them.
@@ -99,11 +117,13 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
   /** The conditions somebody's own sheet keeps off them (docs/rulebook.md R115). */
   const sheetKeeps = (id: number): readonly string[] => ownProof(world, id);
   const left = turnsLeft(lines.map((l) => l.roll), sheetKeeps)(state.turn);
-  // Running for a Bonus Action is a Rogue's Cunning Action and a Monk's Step of the Wind, from level 2. For everyone else it is the action.
+  // Running for a Bonus Action is a Rogue's Cunning Action, a Monk's Step of the Wind and a spy's own
+  // (src/shared/rulebook-quick.ts). For everyone else it is the action.
   const theirs = now ? classStateOf(sheetOf(world, now.personId)) : null;
-  const quick = levelIn(theirs, "rogue") >= 2 || levelIn(theirs, "monk") >= 2;
+  const able = now ? quickOf(sheetIn(world, storyId, now.personId)) : { dash: false, slips: false, hides: false };
+  const quick = able.dash && able.slips;
   const leftWords = (name: string): string =>
-    `${name} has ${left.actions > 0 ? "their action" : left.attacks > 0 ? `${left.attacks} more of their attacks, and no other action` : "no action left"}, ${left.bonus ? "their Bonus Action" : "no Bonus Action left"}, and ${feetLeft(left, speed)} feet of moving.${quick ? ` Running or slipping away takes only their Bonus Action${levelIn(theirs, "rogue") >= 2 ? ", and so does hiding" : ""}.` : left.bonus && lastingSprint(lasting, state.turn) ? " Running takes only their Bonus Action: slipping away still takes their action." : ""}${fastHands(theirs) ? " So does a Sleight of Hand check, or using an object." : ""}${left.one && left.one.had.length === 0 ? " This turn they can do only one of those three: move, take their action, or take their Bonus Action." : ""}${left.slow && left.actions > 0 && left.bonus ? " This turn they can take their action or their Bonus Action, not both." : ""}${left.actions <= 0 && left.haste ? " One more action is theirs this turn, for running, slipping away or hiding only." : ""}`;
+    `${name} has ${left.actions > 0 ? "their action" : left.attacks > 0 ? `${left.attacks} more of their attacks, and no other action` : "no action left"}, ${left.bonus ? "their Bonus Action" : "no Bonus Action left"}, and ${feetLeft(left, speed)} feet of moving.${able.dash || able.slips || able.hides ? ` ${quickWords({ ...able, dash: able.dash || (left.bonus && lastingSprint(lasting, state.turn)) })}` : left.bonus && lastingSprint(lasting, state.turn) ? " Running takes only their Bonus Action: slipping away still takes their action." : ""}${fastHands(theirs) ? " So does a Sleight of Hand check, or using an object." : ""}${left.one && left.one.had.length === 0 ? " This turn they can do only one of those three: move, take their action, or take their Bonus Action." : ""}${left.slow && left.actions > 0 && left.bonus ? " This turn they can take their action or their Bonus Action, not both." : ""}${left.actions <= 0 && left.haste ? " One more action is theirs this turn, for running, slipping away or hiding only." : ""}`;
   // A companion moves in the same turn on feet of its own, and what it does besides is told it with a button.
   const led = mine ? ledBy(state, state.turn).filter((f) => standing.find((s) => s.personId === f.personId)?.standing.state === "up") : [];
   const speedOf = (id: number): number => Math.max(0, vitalsNow(world, storyId, id).speed - slowedBy(stance, id));
@@ -165,11 +185,13 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     // spells/spell-descriptions/expeditious-retreat: "until the spell ends, you can take that action again as a Bonus
     // Action." Their Bonus Action takes the run while it is there, whatever the answer wrote. Where a roll is told with
     // it, the action may be the roll's, and it is taken as it was written.
-    const sprint = read.dash && !quick && read.roll === null && rest.bonus && lastingSprint(lasting, state.turn);
+    const spare = !quick && read.roll === null && rest.bonus;
+    const sprint = read.dash && spare && (able.dash || lastingSprint(lasting, state.turn));
+    const slinks = read.slips && spare && able.slips;
     // A Rogue or a Monk who runs for their action, where the answer says so, keeps the Bonus Action (R56).
     const ways = hurriesOf(rest, quick);
     if (read.uses === "action" && besides.length === 0 && ways[0] === "bonus" && ways.length > 1) ways.push(ways.shift()!);
-    const ran = hurries ? hurryCosts(ways, read, sprint) : [];
+    const ran = hurries ? hurryCosts(ways, read, sprint, slinks) : [];
     const costs: Cost[] = hurries ? [...besides, ...(ran ?? ["action"])] : read.uses === "none" ? [] : [read.uses];
     const acts = costs.length > 0 || read.feet > 0 || steps !== null || read.does.some((d) => d.do !== "hurt" && d.do !== "leaves");
     const name = now?.name ?? "";
@@ -244,7 +266,8 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     const leaves = mover && read.feet > 0 && !(read.near === null && read.feet <= 5) ? beside.filter((id) => !near.includes(id)) : [];
     const moved = mover && read.feet > 0 ? { moved: { personId: mover.personId, left: leaves, near } } : {};
     const slips = now && read.slips ? { slips: { personId: now.personId, who: name } } : {};
-    const flies = other !== undefined && sheetOf(world, other.personId).companion?.flyby === true;
+    // "The owl doesn't provoke an Opportunity Attack when it flies out of an enemy's reach."
+    const flies = (other !== undefined && sheetOf(world, other.personId).companion?.flyby === true) || (mover !== undefined && hasFeature(sheetIn(world, storyId, mover.personId).features, "flyby"));
     // "A creature that you can see": whoever is Invisible gives nobody an opening as they leave.
     const unseen = mover !== undefined && countedConditions(world, storyId, mover.personId).some((c) => bookCondition(c.name)?.key === "invisible");
     // Nor to somebody who cannot see them through the fog one of them stands in (docs/rulebook.md R116).
@@ -328,7 +351,18 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
     }
     case "grab": {
       // What clings to them, or to a friend beside them, is pulled off in the same word (docs/rulebook.md R222).
+      // Whoever is in the middle of something gets out of it, or is pulled out by a friend, who may have named either (docs/rulebook.md R235).
+      const inThere = deed.does === "escape" ? [deed.who, deed.target, ...state.fighters.filter((f) => f.side === "with").map((f) => f.personId)].map((id) => inTheMiddle(lastingNow(world, storyId), id)).find((g) => g && (g.personId === deed.target || g.by === deed.target)) : undefined;
+      if (inThere && !(inThere.personId === deed.who && inThere.what === "swept")) {
+        grab(world, storyId, { personId: deed.who, targetId: inThere.personId, does: "break", by: inThere.by, source: inThere.source }, opts);
+        return;
+      }
       const clung = deed.does === "escape" ? clingsTo(lastingNow(world, storyId), deed.target) : undefined;
+      // And getting out of what swallowed them is a climb, once that is dead (docs/rulebook.md R234).
+      if (deed.does === "escape" && swallowedIn(lastingNow(world, storyId), deed.who)?.by === deed.target) {
+        grab(world, storyId, { personId: deed.who, targetId: deed.target, does: "release" }, opts);
+        return;
+      }
       // Getting loose from a web is an attack at the web (docs/rulebook.md R225), where nobody has hold of them as well.
       if (deed.does === "escape" && !clung && webOn(lastingNow(world, storyId), deed.who) && !heldBy(lastingNow(world, storyId), deed.who).some((g) => g.by === deed.target)) {
         grab(world, storyId, { personId: deed.who, targetId: deed.who, does: "cut" }, opts);
