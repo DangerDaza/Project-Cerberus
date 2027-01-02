@@ -26,44 +26,13 @@ import { useVoices } from "../voice/store.ts";
 import { href, useApp } from "../App.tsx";
 import { useLayers } from "../leaving.tsx";
 import { useNarrow } from "../narrow.ts";
-import { PersonInventory, PersonKnives, PersonMemory, PersonQuests, PersonTags, PersonWord, playedIn, usePersonCounts, type StoryCounts, type StoryTab } from "./PersonStory.tsx";
+import { PERSON_STORY as STORY, PERSON_WHO as WHO, type PersonTab, type TabWord } from "./tabs.ts";
+import { PersonInventory, PersonKnives, PersonMemory, PersonQuests, PersonTags, PersonWord, playedIn, usePersonCounts, type StoryCounts } from "./PersonStory.tsx";
 import { ColourPick, personColour, usePeopleColour } from "./ColourPick.tsx";
 import { Between } from "./Between.tsx";
 import { PersonBooks } from "./PersonBooks.tsx";
 
-export type PersonTab = "identity" | "appearance" | "dialogue" | "description" | "voice" | "attributes" | "secrets" | "between" | StoryTab;
 type Tab = PersonTab;
-
-/** A tab: its word, and the line that says what is in it where the tabs are a list. */
-interface TabWord {
-  id: Tab;
-  word: string;
-  about: string;
-}
-
-/** What you write about them. */
-const WHO: TabWord[] = [
-  { id: "identity", word: "Identity", about: "Their name, what they want and what they will not do." },
-  { id: "appearance", word: "Appearance", about: "Their portrait, their colour and how they look." },
-  { id: "dialogue", word: "Dialogue", about: "How they talk, and a few lines as they would say them." },
-  { id: "description", word: "Description", about: "Anything else the narrator should know, and their lorebooks." },
-  { id: "voice", word: "Voice", about: "Who reads their lines aloud." },
-  { id: "attributes", word: "Attributes", about: "Their class, level and sheet." },
-  { id: "secrets", word: "Secrets and Knives", about: "What is hidden about them, and what could be turned against them." },
-];
-
-/** What the story has made of them. */
-const STORY: TabWord[] = [
-  { id: "tags", word: "Tags", about: "What they are under now: hurt, jealous, afraid." },
-  { id: "inventory", word: "Inventory", about: "What they wear, carry and own." },
-  { id: "quests", word: "Quests", about: "What is owed, promised and aimed for." },
-  { id: "between", word: "Relationships", about: "How they stand with everyone they know." },
-  { id: "memory", word: "Memory", about: "Every note about them, what they told you and what they know." },
-  { id: "word", word: "Reputation", about: "What people have heard of what they did." },
-];
-
-/** Every tab there is, for reading one out of an address. */
-export const PERSON_TABS: readonly Tab[] = [...WHO, ...STORY].map((t) => t.id);
 
 /** The number a tab of the story carries: how much is in it. */
 const countOf = (id: Tab, counts: StoryCounts): number | undefined => (id === "tags" || id === "inventory" || id === "quests" || id === "memory" ? counts[id] : undefined);
@@ -305,9 +274,11 @@ export function PersonForm({
                     {count}
                   </span>
                 )}
-                <span className="tab-about" aria-hidden="true">
-                  {about}
-                </span>
+                {listed && (
+                  <span className="tab-about" aria-hidden="true">
+                    {about}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -389,7 +360,7 @@ export function PersonForm({
             )}
           </div>
         </aside>
-        <div className="workshop-editor" data-at={listed ? "list" : away ? "part" : undefined}>
+        <div className="workshop-editor" data-at={listed ? "list" : away ? "part" : undefined} data-kind={story.some((t) => t.id === tab) ? "story" : "who"}>
           {away && (
             <button type="button" className="workshop-all" onClick={() => setListing(true)} data-all-parts>
               <span aria-hidden="true">‹ </span>All of {existing.name}

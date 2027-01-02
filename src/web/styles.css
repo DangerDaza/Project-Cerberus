@@ -9951,16 +9951,14 @@ dialog.modal > .modal-box:has(> .modal-body > .workshop) {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.workshop-row:has(> .workshop-row-name) {
-  grid-template-columns: 7.5em minmax(0, 1fr);
-  align-items: baseline;
-  column-gap: 14px;
+.workshop-row + .workshop-row {
+  margin-top: 8px;
 }
 
 .workshop-row-name {
   margin: 0;
-  font-size: var(--small);
-  letter-spacing: 0.06em;
+  font-size: calc(var(--small) * 0.86);
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--k3);
 }
@@ -9968,7 +9966,7 @@ dialog.modal > .modal-box:has(> .modal-body > .workshop) {
 .workshop-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 20px;
+  gap: 0 18px;
 }
 
 /* How much a tab of the story holds. */
@@ -9979,8 +9977,7 @@ dialog.modal > .modal-box:has(> .modal-body > .workshop) {
   color: var(--k3);
 }
 
-/* What is in a tab, said only where the tabs are a list. */
-.tab-about,
+/* The way back to the list of parts is only there on a narrow screen, inside a part. */
 .workshop-all {
   display: none;
 }
@@ -9998,8 +9995,8 @@ dialog.modal > .modal-box:has(> .modal-body > .workshop) {
 }
 
 .workshop-editor[data-at="list"] .workshop-row {
-  grid-template-columns: minmax(0, 1fr);
   row-gap: 2px;
+  margin-top: 0;
 }
 
 .workshop-editor[data-at="list"] .workshop-tabs {
@@ -10186,12 +10183,10 @@ dialog.modal > .modal-box:has(> .modal-body > .workshop) {
     gap: 0 8px;
   }
 
-  .workshop-row:has(> .workshop-row-name) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .workshop-row + .workshop-row {
-    margin-top: 6px;
+  /* A part of the story, open on a narrow screen, has the screen to itself: it saves as it is changed, and their name is on the way back. */
+  .workshop:has(> .workshop-editor[data-at="part"][data-kind="story"]) > .workshop-stage,
+  .modal-box:has(.workshop-editor[data-at="part"][data-kind="story"]) > .modal-foot {
+    display: none;
   }
 
   .workshop-tabs button {

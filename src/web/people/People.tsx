@@ -17,7 +17,8 @@ import { PersonGoods } from "../rulebook/Goods.tsx";
 import { SHEET_TO_OPEN, SheetForm, SheetLines, classLine } from "../rulebook/WorldRulebook.tsx";
 import { Button, Notice } from "../ui.tsx";
 import { personColour, usePeopleColour } from "./ColourPick.tsx";
-import { PERSON_TABS, PersonForm, type PersonTab } from "./PersonForm.tsx";
+import { PersonForm } from "./PersonForm.tsx";
+import { personInAddress, type PersonTab } from "./tabs.ts";
 import { peopleShown, type Whose } from "./shown.ts";
 
 const WHOSE: [Whose, string][] = [
@@ -25,18 +26,6 @@ const WHOSE: [Whose, string][] = [
   ["player", "You can play"],
   ["cast", "The narrator plays"],
 ];
-
-/** Words an address may use for a tab, beside the tab's own. */
-const TAB_WORDS: Record<string, PersonTab> = { relationships: "between", reputation: "word", knives: "secrets", told: "memory" };
-
-/** Who the address names, and at which tab: `…/people/<their number>/<tab>`. */
-export function personInAddress(hash: string): { id: number; tab: PersonTab | undefined; told: boolean } | null {
-  const found = /\/people\/(\d+)(?:\/([a-z]+))?/.exec(hash);
-  if (!found) return null;
-  const word = found[2] ?? "";
-  const tab = TAB_WORDS[word] ?? PERSON_TABS.find((t) => t === word);
-  return { id: Number(found[1]), tab, told: word === "told" };
-}
 
 export function People({
   world,

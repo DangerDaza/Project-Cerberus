@@ -23,8 +23,6 @@ import { Belongings } from "../screens/Web.tsx";
 import { WordOfYou } from "../screens/WordOfYou.tsx";
 import { Button, Loading, Notice } from "../ui.tsx";
 
-export type StoryTab = "tags" | "inventory" | "quests" | "memory" | "word";
-
 /** How much each tab holds. A number is left out until it is known, and where it could not be read. */
 export type StoryCounts = Partial<Record<"tags" | "inventory" | "quests" | "memory" | "knives", number>>;
 

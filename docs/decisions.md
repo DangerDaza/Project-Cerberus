@@ -8374,6 +8374,64 @@ Cerberus Core, Both awake, the second story the app plays, World builder,
 Branches, Recap, Show how it came to be so, the cut of a first question,
 Search by meaning's choice of model, Another branch, and What is running.
 
+## A character's page in two rows
+
+**Cp1. Two rows of tabs: who they are, and in the story.** 2027-01-02. The
+owner, going through the plan aloud, said yes to each of these: everyone
+gets an inventory tab, what is owed and promised goes "on the character
+sheet", what you have heard is kept in "a hidden spot of the character",
+memory is split by character, and Knives go "on character cards". A
+character's page had one row of tabs, all of them things you write. It now
+has two rows, each under its name. "Who they are" is Identity, Appearance,
+Dialogue, Description, Voice, Attributes and "Secrets and Knives", saved
+with Save as before. "In the story" is Tags, Inventory, Quests,
+Relationships, Memory and Reputation, and everything there saves as it is
+changed. That the page stays a page over the list of characters, and is not
+a place of its own, is a pick: Back already closes it, and nothing typed is
+lost by looking at another tab.
+
+**Cp2. A tab is the same list its old page holds.** A pick. Inventory is
+the world's Inventory with only what this character has, under Wearing,
+Carrying and Owns, and in a world played by the rule book what the book
+counts on them. Quests is the story's Quests that name them, or all of them
+on the character you play. Memory is the world's Memory about them, with two
+folds at its foot: "What they told you", where the Read button is, and "What
+they know". Reputation is there only on a character who is played, with
+Reputation switched on. So a thing is mended in one place whichever way it
+was reached, and nothing is kept twice. The old pages stay until the Atlas
+is redone.
+
+**Cp3. Tags on the page.** 2027-01-02. The owner: "We also need to add tags
+to character sheets and make a tags menu item where you can edit them". The
+Tags tab shows what a character is under now, with the same words to press
+as Who is here, and gives another. It reads tags through the same door as
+the rest of the screen, which hands over only tags that are not sealed from
+the player: a sealed tag is neither shown nor counted. The page where the
+tags themselves are edited comes with the Atlas.
+
+**Cp4. A number says how much a tab holds.** A pick. Tags, Inventory,
+Quests and Memory carry a count, and a tab with nothing says 0, so an empty
+tab is known to be empty without opening it. The counts are read from the
+lists the tabs show.
+
+**Cp5. This story, or every story.** A pick. Opened from inside a story,
+the tabs speak of that story, and the scene tracker's lines about the
+character are under their name. Opened from the world, they speak of every
+story, each part under its story's name.
+
+**Cp6. A character has an address.** `#/world/<world>/people/<number>`
+opens their page and `…/<number>/memory` opens it at a tab; `told` opens
+Memory with what they told you unfolded. A name in Who is here leads there.
+The address is left as it is when the page is closed, so Back closes the
+page and a second Back leaves.
+
+**Cp7. On a narrow screen the tabs are a list.** A pick. Thirteen tabs do
+not fit a phone. There the two rows are a list, each part with a line of
+what is in it and its count. A part opens in the list's place, with the way
+back above it, and Back leads to the list before it leaves the page. A part
+of the story has the screen to itself. Someone new has no list: their form
+is open.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
