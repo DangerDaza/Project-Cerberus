@@ -458,7 +458,8 @@ export function FightScreen({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [unpress, reading, setChat]);
-  const close = useCallback(() => setMove(null), []);
+  // A form that is done closes itself, and nothing that was opened since: the map's own is answered a moment after it is gone.
+  const close = useCallback(() => setMove((now) => (now === move ? null : now)), [move]);
 
   // What answers a blow just taken: a Stone or a Storm Goliath's Reaction. It can put someone back on their feet, so it is there when all are down.
   const reactions = (book.uses ?? [])
