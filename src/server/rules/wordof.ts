@@ -49,7 +49,7 @@ import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { edited } from "../edited.ts";
 import { UserError } from "../errors.ts";
 import { flatten, words } from "../memory/words.ts";
-import { findPlace, HAPPENING, heldBack, linked, momentOf, reachOf, samePlace, storyArea, type HappeningBody } from "./happenings.ts";
+import { HAPPENING, heldBack, linked, momentOf, partAt, reachOf, sameSpot, storyArea, type HappeningBody } from "./happenings.ts";
 
 export const getWord = (app: AppDb): boolean => app.getSetting<boolean>("word.on", false) === true;
 export const setWord = (app: AppDb, on: boolean): void => app.setSetting("word.on", on);
@@ -179,9 +179,8 @@ const HOURS: Record<WordHow, number> = { here: WORD_HERE_HOURS, near: REACH.near
 /** How a line would come to a person who is at this place now, if it comes at all. */
 function wayTo(b: HappeningBody, at: { place: string; area: string }, places: readonly Place[], tied: boolean): WordHow | null {
   if (b.seen === "witnessed") return null;
-  if (samePlace(b.where, at.place)) return "here";
-  const place = findPlace(places, b.where);
-  if ((place ? flatten(place.area) : b.area) === at.area) return "near";
+  if (sameSpot(places, b.where, at.place)) return "here";
+  if (partAt(places, b.where, b.area) === at.area) return "near";
   if (tied) return "tie";
   return b.wide ? "wide" : null;
 }
@@ -426,7 +425,7 @@ export function wordView(world: WorldDb, storyId: number, on: boolean): WordView
     about: lines.filter((h) => h.body.seen === "open").map(line),
     quiet: lines.filter((h) => h.body.seen === "witnessed").map(line),
     unnamed,
-    allNear: world.listPlaces().every((p) => !p.area.trim()),
+    allNear: world.listPlaces().every((p) => !p.part),
   };
 }
 

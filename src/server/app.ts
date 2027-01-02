@@ -2,6 +2,8 @@
 // came in, calls the part of the app that does the work, and sends back JSON.
 
 import { FRAME_RULES } from "./extensions/frame.ts";
+import { sizeOf } from "./db/places.ts";
+import { placeOnce, placeWorld } from "./links/placing.ts";
 import type { GitHub } from "./extensions/github.ts";
 import { extensionRoutes } from "./extensions/routes.ts";
 import type { Extensions } from "./extensions/store.ts";
@@ -344,7 +346,13 @@ function personInput(b: Body): PersonInput {
 function placeInput(b: Body): PlaceInput {
   const name = str(b, "name", 120).trim();
   if (!name) throw new UserError("A place needs a name.");
-  return { name, description: str(b, "description", 4000), area: str(b, "area", 120) };
+  return {
+    name,
+    description: str(b, "description", 4000),
+    ...(b.area === undefined ? {} : { area: str(b, "area", 120) }),
+    ...(b.size === undefined ? {} : { size: sizeOf(b.size) }),
+    ...(b.inside === undefined ? {} : { inside: b.inside === null ? null : int(b, "inside") }),
+  };
 }
 
 function sceneInput(b: Body): SceneInput {
@@ -1360,7 +1368,7 @@ export function createApp(deps: AppDeps): Hono {
     id: w.id,
     ...w.getWorldInput(),
     people: w.listPeople(),
-    places: w.listPlaces(),
+    places: w.allPlaces(),
     stories: w.listStories(),
     deleted: w.listDeleted(),
     suggestedStory: parseJson<SuggestedStory>(w.getMeta("suggested_story") || null),
@@ -1626,6 +1634,15 @@ export function createApp(deps: AppDeps): Hono {
     w.createPlace(placeInput(await body(c)));
     return c.json(fullWorld(w));
   });
+
+  /** Works out which place is inside which: one request to an AI, after a copy of the world was kept. */
+  const keepFirst = deps.backups ? (w: WorldDb): void => deps.backups!.backups.keep(w) : null;
+  hono.post("/api/worlds/:world/places/work-out", async (c) => {
+    const w = world(c);
+    const { placed, made } = await placeWorld(appDb, w, keepFirst);
+    return c.json({ placed, made, backup: keepFirst !== null, world: fullWorld(w) });
+  });
+  if (keepFirst) play.afterFirst = (w) => void placeOnce(appDb, w, keepFirst);
 
   hono.put("/api/worlds/:world/places/:id", async (c) => {
     const w = world(c);
@@ -2145,7 +2162,7 @@ export function createApp(deps: AppDeps): Hono {
       bookIds: intList(b, "bookIds"),
     });
     // How everyone hangs together is worked out as the first story of a world begins, and never in its way.
-    void workOutOnce(appDb, w);
+    void workOutOnce(appDb, w).then(() => play.afterFirst?.(w));
     return c.json({ storyId });
   });
 

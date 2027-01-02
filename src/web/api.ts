@@ -367,6 +367,8 @@ export const api = {
   setPicture: (worldId: string, id: number, picture: Blob) => call<WorldDetail>("PUT", `${worldPath(worldId)}/people/${id}/picture`, picture),
   clearPicture: (worldId: string, id: number) => call<WorldDetail>("DELETE", `${worldPath(worldId)}/people/${id}/picture`),
   createPlace: (worldId: string, input: PlaceInput) => call<WorldDetail>("POST", `${worldPath(worldId)}/places`, input),
+  /** Has an AI work out which place is inside which. */
+  placeWorld: (worldId: string) => call<{ placed: number; made: string[]; backup: boolean; world: WorldDetail }>("POST", `${worldPath(worldId)}/places/work-out`, {}),
   updatePlace: (worldId: string, id: number, input: PlaceInput) =>
     call<WorldDetail>("PUT", `${worldPath(worldId)}/places/${id}`, input),
 

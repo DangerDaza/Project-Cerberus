@@ -52,7 +52,7 @@ import type { UnreadReply } from "../db/trackdb.ts";
 import { parseJson, type MessageRow, type TurnRow, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import type { PassagePiece } from "../memory/notetaker.ts";
-import { changesView, findPlace, linked, samePlace, storyArea } from "./happenings.ts";
+import { changesView, findPlace, isPlace, linked, storyArea } from "./happenings.ts";
 import { listPlots } from "./plots.ts";
 import type { TrackerFound, TrackerInput } from "./tracker-reader.ts";
 
@@ -615,10 +615,10 @@ export function worldNow(world: WorldDb, storyId: number): WorldNow | null {
   const states = placeStates(world, storyId);
   const all: PlaceNow[] = places.map((p) => ({
     name: p.name,
-    area: p.area,
+    area: p.part,
     state: states.get(flatten(p.name))?.text.trim() ?? "",
     people: at(p.name),
-    lately: news.filter((n) => samePlace(n.where, p.name)).slice(0, 3).map((n) => ({ what: n.what, when: n.when })),
+    lately: news.filter((n) => isPlace(p, n.where)).slice(0, 3).map((n) => ({ what: n.what, when: n.when })),
   }));
   // A place the story named itself, which is not on the world's list, is still a place once something is kept about it.
   // A place that was deleted from the list stays off this page, whatever is kept about it.
@@ -639,7 +639,7 @@ export function worldNow(world: WorldDb, storyId: number): WorldNow | null {
     world: { id: world.id, name: world.getMeta("name") || world.id },
     story: { id: story.id, title: story.title },
     here,
-    area: places.find((p) => p.name === hereName)?.area ?? "",
+    area: places.find((p) => p.name === hereName)?.part ?? "",
     near,
     far,
     elsewhere: seen.filter((s) => !placed.has(s.personId)),

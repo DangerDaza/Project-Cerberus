@@ -122,6 +122,8 @@ test("on a phone the web fits, and a drag moves it without moving the page", asy
   await village(request, worldId);
   await page.goto(`/#/world/${worldId}/web`);
   await page.getByRole("button", { name: /^Work it out/ }).click();
+  // The picture is drawn anew when the links are in.
+  await expect(page.getByText(/new links?\./)).toBeAttached();
   await expect(page.locator(".web-picture")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.locator(".web-picture").evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 200));

@@ -20,6 +20,8 @@ export function writeOldFile(world: WorldDb, file: string): void {
   };
   const stamps = new Map<number, string>();
   for (const r of recordsOf(world.db)) {
+    // Places inside places came with the graph.
+    if ("link" in r && r.link === "INSIDE") continue;
     if ("link" in r && (r.link === "FOR_STORY" || r.link === "FOR_PERSON")) {
       insert(OLD_LORE_LINKS, { book_id: r.from, kind: r.link === "FOR_STORY" ? "story" : "person", ref_id: r.to });
       continue;
@@ -45,6 +47,10 @@ export function writeOldFile(world: WorldDb, file: string): void {
     if (table === "lore_books") {
       if (row.for_world === 1) insert(OLD_LORE_LINKS, { book_id: row.id, kind: "world", ref_id: 0 });
       delete row.for_world;
+    }
+    if (table === "places") {
+      delete row.size;
+      delete row.formerly;
     }
     if (table === "meta" && row.key === "layout") continue;
     insert(table, row);

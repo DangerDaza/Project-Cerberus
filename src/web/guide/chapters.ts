@@ -332,7 +332,7 @@ export const GUIDE: GuideGroup[] = [
               "Your character was there, in another story you played as them: it is not news. They know it already, and their memory brings it along.",
             ],
           },
-          { p: "So the far side of the world can burn and your story hears nothing, until the day it would. Give each place the part of the world it is in, on the *Places* page: that is how the app knows what is near." },
+          { p: "So the far side of the world can burn and your story hears nothing, until the day it would. Say what each place is inside, on the *Places* page: a room in a hall, the hall in a city. Everything inside one city is near, and the next city is not, even in the same region." },
           { where: "A world's *What has happened* and *Places* pages. In a story, *Big changes*." },
           { young: STAND_IN },
         ],

@@ -32,6 +32,8 @@ import type { Graph } from "./graph.ts";
 import { openWorldGraph } from "./graphworld.ts";
 import { RulesDb, Scrambler } from "./rulesdb.ts";
 import { now } from "./sqlite.ts";
+import { renamed, sizeOf, upFrom, withInside, type PlaceRow } from "./places.ts";
+import { UserError } from "../errors.ts";
 import { TrackDb } from "./trackdb.ts";
 
 // ---- row shapes ------------------------------------------------------------
@@ -122,7 +124,6 @@ const VARIANT_FACTS = ["id", "message_id", "status", "edited", "connection_name"
 export const toText = (bytes: Uint8Array): string => Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("base64");
 export const fromText = (kept: string): Uint8Array => new Uint8Array(Buffer.from(kept, "base64"));
 
-const toPlace = (p: Place): Place => ({ id: p.id, name: p.name, description: p.description, area: p.area });
 
 /** A person's card as it is kept. */
 const written = (p: PersonInput) => ({
@@ -373,21 +374,53 @@ export class WorldDb {
     return this.getPerson(id);
   }
 
-  listPlaces(): Place[] {
+  /** Every place of this world, whatever its size. */
+  allPlaces(): Place[] {
     const gone = this.deletedIds("places");
-    return this.db.things<Place>("Place").filter((p) => !gone.has(p.id)).map(toPlace);
+    const links = this.db.all<{ id: number; inside: number }>("MATCH (a:Place)-[:INSIDE]->(b:Place) RETURN a.id AS id, b.id AS inside");
+    return withInside(this.db.things<PlaceRow>("Place").filter((p) => !gone.has(p.id)), links);
+  }
+
+  /**
+   * The places a story is told of. One that is there only to hold others, a
+   * city or a region nothing is written about, is not among them: it would
+   * tell nobody anything, and "an alley in Dunmarch" is not Dunmarch.
+   */
+  listPlaces(): Place[] {
+    return this.allPlaces().filter((p) => p.size === "" || p.description.trim() !== "");
+  }
+
+  /** Puts a place inside another, or in the world itself. */
+  private putInside(id: number, inside: number | null): void {
+    if (inside !== null) {
+      const byId = new Map(this.allPlaces().map((p) => [p.id, p]));
+      const outer = byId.get(inside);
+      if (!outer) throw new UserError("The place it should be inside is no longer there.", 404);
+      if (upFrom(byId, inside).some((p) => p.id === id)) throw new UserError(`${outer.name} is inside it already, so it can't be the other way round too.`);
+    }
+    this.db.unlink("INSIDE", id, null);
+    if (inside !== null) this.db.link("INSIDE", id, inside);
   }
 
   createPlace(p: PlaceInput): Place {
-    const id = this.db.create("Place", { name: p.name.trim(), description: p.description.trim(), area: (p.area ?? "").trim(), created_at: now() });
-    return toPlace(this.db.thing<Place>("Place", id)!);
+    return this.db.transaction(() => {
+      const id = this.db.create("Place", { name: p.name.trim(), description: p.description.trim(), area: (p.area ?? "").trim(), size: sizeOf(p.size), created_at: now() });
+      if (p.inside != null) this.putInside(id, p.inside);
+      return this.allPlaces().find((x) => x.id === id)!;
+    });
   }
 
   updatePlace(id: number, p: PlaceInput): Place | undefined {
     if (this.deletedIds("places").has(id)) return undefined;
-    this.db.set("Place", id, { name: p.name.trim(), description: p.description.trim(), area: (p.area ?? "").trim() });
-    const place = this.db.thing<Place>("Place", id);
-    return place && toPlace(place);
+    return this.db.transaction(() => {
+      const was = this.allPlaces().find((x) => x.id === id);
+      if (!was) return undefined;
+      const name = p.name.trim();
+      const kept = this.db.thing<PlaceRow>("Place", id)!.formerly;
+      this.db.set("Place", id, { formerly: name === was.name ? kept : renamed(kept, was.name, name), name, description: p.description.trim(), area: (p.area ?? was.area).trim(), size: p.size === undefined ? was.size : sizeOf(p.size) });
+      if (p.inside !== undefined && p.inside !== was.inside) this.putInside(id, p.inside);
+      return this.allPlaces().find((x) => x.id === id);
+    });
   }
 
   // stories and scenes

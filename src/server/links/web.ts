@@ -19,7 +19,7 @@ import { UserError } from "../errors.ts";
 import { loreOf } from "../lore/loredb.ts";
 import type { PassagePiece } from "../memory/notetaker.ts";
 import { packs } from "../rulebook/goods.ts";
-import { HAPPENING, factsReaching, findPlace, linked, samePlace, type HappeningBody } from "../rules/happenings.ts";
+import { HAPPENING, factsReaching, findPlace, isPlace, linked, samePlace, type HappeningBody } from "../rules/happenings.ts";
 import { TRACK, type TrackBody } from "../db/trackdb.ts";
 import { addBond, allBonds, bondsIn, endBond, factionNamed, giveItem, listFactions, sameName, shownBond, sortOf, tidy, whoHas, type Held } from "./bonds.ts";
 import { addDeath, deathViews, listDeaths } from "./deaths.ts";
@@ -158,15 +158,15 @@ const working = new Set<string>();
 const tried = new Set<string>();
 
 /** Everything about the world that is written on its open pages, and nothing the player keeps to themselves. */
-function pagesOf(world: WorldDb): { world: string; people: { name: string; text: string }[]; places: { name: string; text: string }[]; lore: string[] } {
+export function pagesOf(world: WorldDb): { world: string; people: { name: string; text: string }[]; places: { name: string; text: string }[]; lore: string[] } {
   const line = (label: string, v: string): string => (v.trim() ? `${label}: ${v.trim()}\n` : "");
   let room = MOST_LORE;
   const lore: string[] = [];
   for (const book of loreOf(world).listBooks()) {
     if (!book.enabled) continue;
     for (const e of loreOf(world).listEntries(book.id)) {
-      // What an entry keeps from the people of the world is not for the web of it either.
-      if (!e.enabled || e.known !== "all" || !e.content.trim() || e.content.length > room) continue;
+      // What an entry keeps from the people of the world is not for the web of it either, nor is one that calls itself a spoiler.
+      if (!e.enabled || e.known !== "all" || /\bspoilers?\b/i.test(e.title ?? "") || !e.content.trim() || e.content.length > room) continue;
       room -= e.content.length;
       lore.push(`## ${(e.title ?? "").trim() || e.keys.join(", ")}\n${e.content.trim()}`);
     }
@@ -404,7 +404,8 @@ export function webView(app: AppDb, world: WorldDb, storyId: number | null = nul
   const things = new Set(bonds.filter((b) => b.type === "HOLDS").map((b) => b.to.id));
   return {
     people: world.listPeople().map((p) => ({ id: p.id, name: p.name, summary: p.summary, picture: p.picture, dead: dead.has(p.id) })),
-    places: world.listPlaces().map((p) => ({ id: p.id, name: p.name, area: p.area })),
+    places: world.allPlaces().map((p) => ({ id: p.id, name: p.name, area: p.area, size: p.size, inside: p.inside })),
+    name: world.getMeta("name") || world.id,
     factions: listFactions(world),
     items: world.db.things<{ id: number; name: string; sort: string }>("Item").filter((i) => things.has(i.id)).map((i) => ({ id: i.id, name: i.name, sort: i.sort })),
     bonds: bonds.map(shownBond),
@@ -450,17 +451,19 @@ const titleOf = (world: WorldDb, storyId: number | null): string => (storyId ===
 
 /** Everything that ever happened in a place, in every story of the world. */
 export function placePast(world: WorldDb, placeId: number): PastView {
-  const place = world.listPlaces().find((p) => p.id === placeId);
+  const place = world.allPlaces().find((p) => p.id === placeId);
   if (!place) throw new UserError("That place isn't in this world.", 404);
   return pastAt(world, place);
 }
 
 /** Everywhere the stories of the world have been that is not on its list of places, by the name the story gave it. */
 export function visited(world: WorldDb): string[] {
-  const known = world.listPlaces().map((p) => p.name);
+  const known = world.listPlaces().flatMap((p) => [p.name, ...p.formerly]);
+  // One that only holds others is known by its whole name, and "an alley in Dunmarch" is still somewhere else.
+  const holding = new Set(world.allPlaces().flatMap((p) => [p.name, ...p.formerly]).map(flatten));
   const out: string[] = [];
   const add = (name: string): void => {
-    if (name.trim() && ![...known, ...out].some((n) => samePlace(n, name))) out.push(name.trim());
+    if (name.trim() && !holding.has(flatten(name)) && ![...known, ...out].some((n) => samePlace(n, name))) out.push(name.trim());
   };
   const moved = world.rules.open.list<TrackBody>(TRACK).map((e) => e.body).filter((b) => b.field === "place");
   for (const story of world.listStories()) {
@@ -479,8 +482,8 @@ export function visitedPast(world: WorldDb, name: string): PastView {
   return pastAt(world, { name: place });
 }
 
-function pastAt(world: WorldDb, place: { name: string }): PastView {
-  const is = (name: string): boolean => samePlace(name, place.name);
+function pastAt(world: WorldDb, place: { name: string; formerly?: readonly string[] }): PastView {
+  const is = (name: string): boolean => isPlace(place, name);
   const lines: PastLine[] = [];
   const moved = world.rules.open.list<TrackBody>(TRACK).map((e) => e.body);
   const accounts = new Map(world.memory.listSceneNotes().map((n) => [n.sceneId, n.text]));
@@ -557,7 +560,7 @@ export function linkByHand(world: WorldDb, raw: Record<string, unknown>): void {
   const number = (v: unknown, kindOf: string): number | null => {
     const n = Number(v);
     if (!Number.isInteger(n) || n <= 0) return null;
-    const list = kindOf === "person" ? world.listPeople() : kindOf === "place" ? world.listPlaces() : kindOf === "faction" ? listFactions(world) : [];
+    const list = kindOf === "person" ? world.listPeople() : kindOf === "place" ? world.allPlaces() : kindOf === "faction" ? listFactions(world) : [];
     return list.some((x) => x.id === n) ? n : null;
   };
   world.db.transaction(() => {
