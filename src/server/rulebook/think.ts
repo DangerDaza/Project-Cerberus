@@ -92,6 +92,7 @@ import { limpWhy } from "./possess.ts";
 import { countedConditions, getSetting, sheetOf } from "./light.ts";
 import { lampTurned, lampsNow } from "./lamps.ts";
 import { inGloom } from "./lit.ts";
+import { swimsClear } from "./ink.ts";
 import { rollLean } from "./lean.ts";
 import { POTIONS, healsFor } from "./potions.ts";
 import { searchOut, searchView } from "./search.ts";
@@ -1015,7 +1016,11 @@ function deedsOf(m: Mind): Deed[] {
       }
     }
     // Nearer, where there is nobody yet to strike; after a spell that hides them, as far as it lets them fly.
-    if (board && at && left.legend.part && left.legend.spell === undefined && deeds.length === 0) {
+    // Or off through the water, from behind its own ink (ink.ts; docs/rulebook.md R287).
+    if (left.legend.flees) {
+      const way = left.legend.part ? swimsClear(world, storyId, id) : null;
+      if (way) add({ key: "off", worth: NEARER_WORTH, takes: "free", says: "", run: () => void walkWay(world, storyId, id, way) });
+    } else if (board && at && left.legend.part && left.legend.spell === undefined && deeds.length === 0) {
       const way = runsNearer(world, storyId, id, at.personId, { dash: false });
       if (way) add({ key: `nearer/${at.personId}`, worth: NEARER_WORTH, takes: "free", says: "", run: () => void walkWay(world, storyId, id, way) });
     }

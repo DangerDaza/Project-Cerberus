@@ -3,7 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { CreatureEntry } from "../../src/shared/rulebook.ts";
-import { ACT_ID } from "../../src/shared/rulebook-acts.ts";
+import { ACT_ID, legendsOf } from "../../src/shared/rulebook-acts.ts";
 import { feetApart } from "../../src/shared/rulebook-map.ts";
 import { standOf } from "../../src/shared/rulebook-board.ts";
 import { retortsOf } from "../../src/shared/rulebook-retorts.ts";
@@ -11,6 +11,7 @@ import { sheetFromStatBlock } from "../../src/shared/rulebook-sheet.ts";
 import { srd } from "../../src/server/rulebook/library.ts";
 import { answerHit, answersNow } from "../../src/server/rulebook/answer.ts";
 import { boardNow, walkTo } from "../../src/server/rulebook/board.ts";
+import { fightNow } from "../../src/server/rulebook/fight.ts";
 import { lastingNow } from "../../src/server/rulebook/stance.ts";
 import { useFeature, usesView } from "../../src/server/rulebook/uses.ts";
 import { spellFight, vitals, type SpellFight } from "../helpers/spellfight.ts";
@@ -192,5 +193,59 @@ describe("a Giant Octopus", () => {
     answerHit(f.t.world, f.storyId, { answer: "ink-cloud", personId: f.sam, amount: 0 }, quiet);
     expect(ink().map((g) => g.what)).toEqual(["lays", "within"]);
     expect(apart(f.sam, f.walter)).toBe(5);
+  });
+});
+
+describe("a Kraken", () => {
+  const kraken = async (ground: "under" | "open" = "under"): Promise<void> => {
+    const sheet = beast("Kraken") as { acts: { name: string; legend?: true }[]; vitals: object };
+    f.sheet("walter", { ...sheet, acts: sheet.acts.filter((a) => !a.legend || /^(Legendary|Toxic)/.test(a.name)), vitals: { ...sheet.vitals, hpMax: 400, initiative: 0 } });
+    await f.begin(ground);
+    f.put(f.walter, 10, 7, "gargantuan");
+    f.put(f.sam, 9, 8);
+    f.put(f.sarah, 1, 13);
+  };
+  /** What came between the end of this turn and the next one's beginning. */
+  const after = (): string => {
+    const was = f.lines().length;
+    f.next();
+    while (fightNow(f.t.world, f.storyId)?.legend) f.play();
+    return since(was);
+  };
+
+  it("is read as the book has it", () => {
+    expect(saysOf("Kraken")).toContain("each creature in a 15-foot Emanation originating from the kraken while it is underwater. Failure: The target has the Blinded and Poisoned conditions until the end of the kraken's next turn. The kraken then moves up to its Speed.");
+    expect(legendsOf(beast("Kraken"))!.all.find((l) => l.name === "Toxic Ink")).toMatchObject({
+      once: true, wet: true, flees: true, act: { ability: "con", dc: 23, who: { is: "area", area: { shape: "emanation", feet: 15, self: true } }, leaves: [{ what: "blinded" }, { what: "poisoned" }] },
+    });
+  });
+
+  it("blinds and poisons whoever is about it, and then is off through the water", async () => {
+    await kraken();
+    f.until(f.sam);
+    f.d20s(2);
+    const said = after();
+    expect(said).toContain("Legendary Action. Walter Brask uses Toxic Ink.");
+    expect(f.whats(f.sam)).toEqual(expect.arrayContaining(["blinded", "poisoned"]));
+    expect(f.whats(f.sarah)).toEqual([]);
+    expect(said).toMatch(/Walter Brask swims \d+ feet/);
+    expect(said).not.toContain("Opportunity");
+    expect(apart(f.sam, f.walter)).toBeGreaterThanOrEqual(15);
+    // Once until its next turn begins.
+    expect(after()).not.toContain("Toxic Ink");
+  });
+
+  it("stays where it is once nobody failed, and has none out of the water", async () => {
+    f.sheet("sam", { scores: { str: 10, dex: 10, con: 18, int: 10, wis: 10, cha: 10 } });
+    await kraken();
+    f.until(f.sam);
+    f.d20s(20);
+    const said = after();
+    expect(said).toContain("uses Toxic Ink");
+    expect(said).not.toContain("swims");
+    expect(apart(f.sam, f.walter)).toBe(5);
+    await kraken("open");
+    f.until(f.sam);
+    expect(after()).not.toContain("Toxic Ink");
   });
 });

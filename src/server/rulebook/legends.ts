@@ -16,6 +16,7 @@ import { standingNow } from "./full.ts";
 import { countedConditions, getSetting } from "./light.ts";
 import { sheetIn } from "./shape.ts";
 import { lastingNow, linesNow } from "./stance.ts";
+import { isSunk } from "./water.ts";
 
 /** One way of taking a Legendary Action: which, and what it lets them do. */
 export type LegendWay = ReturnType<typeof waysOfLegend>[number];
@@ -34,7 +35,7 @@ export function legendWays(world: WorldDb, storyId: number, fight: FightState, p
   const on = lastingNow(world, storyId);
   const has = on.some((g) => g.by === personId && (g.what === "charmed" || g.what === "grappled"));
   return legends.all
-    .filter((l) => !(l.once && had.names.includes(l.name)) && (!l.uses?.holds || has))
+    .filter((l) => !(l.once && had.names.includes(l.name)) && (!l.uses?.holds || has) && (!l.wet || isSunk(world, storyId, personId)))
     .flatMap(waysOfLegend)
     // A sheet keeps "Grave Strike (Vampire Form Only)" under all of its name.
     .flatMap((way) => (way.blow === undefined ? [way] : attacksOf(sheet).filter((a) => a.name === way.blow || a.name.startsWith(`${way.blow} (`)).map((a) => ({ ...way, blow: a.name }))));

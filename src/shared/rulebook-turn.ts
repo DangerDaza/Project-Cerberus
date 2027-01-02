@@ -179,7 +179,7 @@ export interface TurnLeft {
    */
   turned?: { kind: Turned["kind"]; name: string; from: number[]; slot?: number };
   /** They act for a Legendary Action alone: which, and what it holds still, a spell or an action of theirs; the share of their Speed they may go and whether that gives nobody an opening, or the feet they may be gone to at once. */
-  legend?: Pick<LegendDone, "name" | "spell" | "act" | "part" | "quiet" | "lands">;
+  legend?: Pick<LegendDone, "name" | "spell" | "act" | "part" | "quiet" | "flees" | "lands">;
 }
 
 /** What a Legendary Action holds besides one attack, which is `TurnLeft.blow`, and why nothing else is in it (docs/rulebook.md R252). */
@@ -404,7 +404,7 @@ function spend(left: TurnLeft, s: Spends): TurnLeft {
 }
 
 /** What everyone in the fight has left, by person. Someone not in it is who has done nothing yet. */
-export function turnsLeft(lines: readonly ({ fight?: FightEvent; legend?: LegendDone; spends?: Spends; turned?: Turned; attack?: Partial<AttackRoll>; cast?: Pick<CastRoll, "personId" | "spell" | "dropped"> & { results: readonly { targetId: number }[] }; held?: Pick<Held, "personId" | "spell" | "kept">; book?: { type: string; taken?: number }; gift?: { targetId: number; id: string }; mended?: { personId: number; by?: number; reaction?: true } } | null)[], own?: (personId: number) => readonly string[] | undefined, ready?: (personId: number) => boolean): (personId: number) => TurnLeft {
+export function turnsLeft(lines: readonly ({ fight?: FightEvent; legend?: LegendDone; spends?: Spends; turned?: Turned; attack?: Partial<AttackRoll>; cast?: Pick<CastRoll, "personId" | "spell" | "dropped"> & { results: readonly { targetId: number }[] }; held?: Pick<Held, "personId" | "spell" | "kept">; book?: { type: string; taken?: number }; gift?: { targetId: number; id: string }; mended?: { personId: number; by?: number; reaction?: true }; use?: { personId: number; saves?: readonly { success: boolean }[] } } | null)[], own?: (personId: number) => readonly string[] | undefined, ready?: (personId: number) => boolean): (personId: number) => TurnLeft {
   // What lasts on somebody, without the conditions their own sheet keeps off them (`own`, src/shared/rulebook-proof.ts).
   const lastingIn = (some: readonly unknown[]): Given[] => (own ? takingHold(lastingOf(some as (LastingLine | null)[]), own) : lastingOf(some as (LastingLine | null)[]));
   const left = new Map<number, TurnLeft>();
@@ -431,6 +431,10 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; legend?: Legend
     for (const g of (line as LastingLine | null)?.gives ?? []) if (g.what === "prone" && !g.spell && !g.save) down.add(g.personId);
     for (const x of (line as LastingLine | null)?.lifts ?? []) if (x.what === "prone") down.delete(x.personId);
     if (line?.spends) left.set(line.spends.personId, spend(left.get(line.spends.personId) ?? FRESH, line.spends));
+    // "Failure: ... The kraken then moves up to its Speed": the way off comes once somebody failed (docs/rulebook.md R287).
+    const use = line?.use;
+    const legendary = use && left.get(use.personId);
+    if (legendary?.legend?.flees && use?.saves?.some((s) => !s.success)) left.set(use.personId, { ...legendary, legend: { ...legendary.legend, part: 1 } });
     // A ward turned their attack or spell: it can still go to somebody else, until they attack or cast again. One
     // made for a Reaction was for whoever set it off, and is lost.
     const t = line?.turned;
@@ -473,8 +477,8 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; legend?: Legend
     const legend = line?.legend;
     if (legend) {
       const was = left.get(legend.personId) ?? FRESH;
-      const { name, spell, act, part, quiet, lands, blow = "" } = legend;
-      left.set(legend.personId, { ...FRESH, reaction: was.reaction, hurtBy: was.hurtBy, missedBy: was.missedBy, late: was.late, kept: was.kept, hasted: was.hasted, actions: 0, bonus: false, blow, legend: { name, spell, act, part, quiet, lands } });
+      const { name, spell, act, part, quiet, flees, lands, blow = "" } = legend;
+      left.set(legend.personId, { ...FRESH, reaction: was.reaction, hurtBy: was.hurtBy, missedBy: was.missedBy, late: was.late, kept: was.kept, hasted: was.hasted, actions: 0, bonus: false, blow, legend: { name, spell, act, part, quiet, flees, lands } });
     }
     const f = line?.fight;
     const begins = takers(f);

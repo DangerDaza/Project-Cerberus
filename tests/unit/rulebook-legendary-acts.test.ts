@@ -56,7 +56,7 @@ const after = (): { text: string; dice: ReturnType<SpellFight["last"]>["dice"] }
 const taken = (lines: ReturnType<typeof after>): string[] => lines.flatMap((l) => l.dice.legend?.name ?? []);
 
 describe("a stat block's Legendary Actions", () => {
-  it("are read from every creature that has them, each one but what only a kraken under water can do", () => {
+  it("are read from every creature that has them, each one", () => {
     const left: string[] = [];
     let many = 0;
     for (const c of creatures) {
@@ -72,7 +72,7 @@ describe("a stat block's Legendary Actions", () => {
       for (const l of got!.all) expect(!!l.once, `${c.name}: ${l.name}`).toBe(printed(c.name, l.name).includes("can't take this action again until the start of its next turn."));
     }
     expect(many).toBe(30);
-    expect(left).toEqual(["Kraken: Toxic Ink"]);
+    expect(left).toEqual([]);
     expect(printed("Kraken", "Toxic Ink")).toContain("while it is underwater");
   });
 

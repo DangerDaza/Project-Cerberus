@@ -28,6 +28,10 @@ export interface Legend {
   uses?: { act: string; feeds?: { count: number; sides: number }; holds?: true };
   /** Or what it asks of somebody by itself. */
   act?: Act;
+  /** "while it is underwater": nothing of it anywhere else. */
+  wet?: true;
+  /** "The kraken then moves up to its Speed", printed under what becomes of whoever fails: the way off comes after that, and for nothing else. */
+  flees?: true;
   /** Or Temporary Hit Points and a better Armor Class until their next turn is over, for one creature so many feet away at the most. */
   shields?: { feet: number; gains: { count: number; sides: number }; ac: number };
   text: string;
@@ -50,6 +54,8 @@ export interface LegendDone {
   guards?: { personId: number; who: string }[];
   part?: number;
   quiet?: true;
+  /** They are off with all of their Speed once somebody has failed on it. */
+  flees?: true;
   /** How many feet away they may appear. */
   lands?: number;
   blow?: string;
@@ -102,8 +108,11 @@ export function readLegend(raw: ActWords, asks: (act: ActWords) => Act | undefin
   if (m) return { ...base, shields: { feet: Number(m[1]), gains: { count: Number(m[2]), sides: Number(m[3]) }, ac: Number(m[4]) } };
   // "each creature in a 10-foot Emanation originating from the solar at its destination space"
   m = new RegExp(`^The ${IT} teleports up to (\\d+) feet to an unoccupied space it can see\\. (.+)$`).exec(said);
-  const act = asks({ name: raw.name, text: m ? m[2]!.replace(" at its destination space", "") : said });
-  return act && { ...base, ...(m ? { lands: { feet: Number(m[1]) } } : {}), act };
+  // "each creature in a 15-foot Emanation originating from the kraken while it is underwater", and off once it is done.
+  const wet = new RegExp(`( originating from the ${IT}) while it is underwater\\.`);
+  const flees = new RegExp(`^(.+ Failure: .+?\\.) The ${IT} then moves up to its Speed\\.$`);
+  const act = asks({ name: raw.name, text: m ? m[2]!.replace(" at its destination space", "") : said.replace(flees, "$1").replace(wet, "$1.") });
+  return act && { ...base, ...(m ? { lands: { feet: Number(m[1]) } } : {}), act, ...(wet.test(said) ? { wet: true as const } : {}), ...(flees.test(said) ? { flees: true as const } : {}) };
 }
 
 /** What their sheet says of it: how many uses, and each one the app plays. */
@@ -115,12 +124,12 @@ export function legendsIn(acts: readonly ActWords[] | undefined, asks: (act: Act
 }
 
 /** Each way of taking one, as the line of it would keep it: one with this attack or that is two. */
-export function waysOfLegend(l: Legend): Pick<LegendDone, "name" | "part" | "quiet" | "lands" | "blow" | "spell" | "act" | "feeds">[] {
+export function waysOfLegend(l: Legend): Pick<LegendDone, "name" | "part" | "quiet" | "flees" | "lands" | "blow" | "spell" | "act" | "feeds">[] {
   const base = { name: l.name, ...(l.part ? { part: l.part } : {}), ...(l.quiet ? { quiet: true as const } : {}), ...(l.lands ? { lands: l.lands.feet } : {}) };
   if (l.blows) return l.blows.map((blow) => ({ ...base, blow }));
   if (l.casts) return [{ ...base, spell: l.casts.spell }];
   if (l.uses) return [{ ...base, act: l.uses.act, ...(l.uses.feeds ? { feeds: l.uses.feeds } : {}) }];
-  return [{ ...base, act: l.name }];
+  return [{ ...base, ...(l.flees ? { flees: true as const } : {}), act: l.name }];
 }
 
 /** What the line of one says: "Legendary Action. Adult Red Dragon uses Pounce." */
