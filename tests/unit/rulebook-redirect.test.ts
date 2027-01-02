@@ -31,8 +31,9 @@ describe("what the book says", () => {
   const printed = (creature: string, name: string): string =>
     plain(book.entry(entry(creature).id)!.statBlock!.sections.find((s) => s.title === "Reactions")!.entries.find((e) => plain(e.name).startsWith(name))!.text);
 
-  it("a Goblin Boss, a Rust Monster and a Stone Giant have one each, and nobody else has any that answers a blow", () => {
-    const all = book.ofKind("creature").flatMap((c) => retortsOf(beast(c.name)).filter((r) => !["parries", "splits", "helps"].includes(r.does.is)).map((r) => `${c.name}: ${r.name}`)).sort();
+  // The six after these are in rulebook-big-reactions.test.ts.
+  it("a Goblin Boss, a Rust Monster and a Stone Giant have one each", () => {
+    const all = book.ofKind("creature").flatMap((c) => retortsOf(beast(c.name)).filter((r) => !["parries", "splits", "helps", "whirls", "shields", "stares", "follows", "shrieks"].includes(r.does.is)).map((r) => `${c.name}: ${r.name}`)).sort();
     expect(all).toEqual(["Goblin Boss: Redirect Attack", "Rust Monster: Reflexive Antennae", "Stone Giant: Deflect Missile"]);
   });
 

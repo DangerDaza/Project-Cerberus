@@ -273,6 +273,8 @@ const STEPS: readonly Step[] = [
     const until = (m[3] === "its" ? (m[2] === "start" ? "their-start" : "their-end") : m[2]) as Until;
     for (const what of conditionsIn(m[1]!)) now.leaves.push({ what, until, ...(/repeats/.test(m[4] ?? "") ? { again: true as const } : {}) });
   }),
+  // At the start of whose turn it comes, as a Chain Devil's Unnerving Gaze does.
+  step(`${T} has the (${MANY}) conditions? until the end of its turn`, (m, now) => void now.leaves.push(...conditionsIn(m[1]!).map((what) => ({ what, until: "turn" as const })))),
   step(`${T} has the (${MANY}) conditions? for 1 hour`, (m, now) => void now.leaves.push(...conditionsIn(m[1]!).map((what) => ({ what, until: "fight" as const, minutes: 60 })))),
   step(`${T} is cursed for 1 hour\\. Until the curse ends, the target has the (${MANY}) conditions?`, (m, now) => void now.leaves.push(...conditionsIn(m[1]!).map((what) => ({ what, until: "fight" as const, minutes: 60 })))),
   step(`${T} has the (${MANY}) conditions? and repeats the save at the end of its next turn if it is still (?:${CONDITION}), ending the effect on itself on a success`, (m, now) => void now.leaves.push(...conditionsIn(m[1]!).map((what) => ({ what, until: "their-end" as const, again: true as const })))),

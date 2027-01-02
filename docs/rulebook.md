@@ -14568,8 +14568,8 @@ A Parry or a Riposte on the sheet of somebody on the player’s side is offered 
 In a world where enemies fight plainly they do none of it (pick 1486).
 
 An enemy’s answer to a spell is R231, a Goblin Boss, a Rust Monster and a Stone Giant are R232, and an
-Ochre Jelly’s Split is R233. Not done: a Parry against a melee spell attack; and the other Reactions of
-stat blocks, a Shield Guardian’s Protection and the like. A sheet saved before this keeps what it had; filled in
+Ochre Jelly’s Split is R233. Not done: a Parry against a melee spell attack. A Shield Guardian’s
+Protection and the last of the others are R253. A sheet saved before this keeps what it had; filled in
 from the rule book again it has these too.
 
 Code: `src/shared/rulebook-retorts.ts` reads them, `src/server/rulebook/retorts.ts` uses them,
@@ -14655,9 +14655,8 @@ player’s side who has one of these is asked as the blow lands, and for Redirec
 an answer of its own. *Take it back* takes the blow and its answer together. In a world where enemies fight
 plainly they do none of it.
 
-Not done: two who have Redirect Attack passing one blow on between them; a Mummy Lord’s Whirlwind of Sand, which
-answers a blow too; and the Reactions that are no answer to a blow on the one who has them, a Shield Guardian’s
-Protection among them.
+Not done: two who have Redirect Attack passing one blow on between them. A Mummy Lord’s Whirlwind of Sand and a
+Shield Guardian’s Protection are R253.
 
 Code: `src/shared/rulebook-retorts.ts` reads them, `src/server/rulebook/retorts.ts` finds whom they could be
 done with and uses them, `passed` in `src/shared/rulebook-reactions.ts` says what a friend in the way is worth,
@@ -15535,3 +15534,49 @@ Code: `src/shared/rulebook-legends.ts` reads them, `legendFollows` in `src/serve
 `legendWays` in `src/server/rulebook/legends.ts` says what is left, and the turn of one is in `src/shared/rulebook-turn.ts`.
 No new kind of event: the line keeps a `legend`. Tests: `tests/unit/rulebook-legendary-acts.test.ts` and
 `tests/e2e/13-rulebook-legends.spec.ts`. With the stand-in only.
+
+## R253. The last of the monsters’ Reactions
+
+Five stat blocks had a Reaction that the app left as words, and a Marilith takes more of them than anybody else. Now each is
+done as the book says it.
+
+- **A Mummy Lord’s Whirlwind of Sand.** “The mummy adds 2 to its AC against the attack, possibly causing the attack to miss,
+  and the mummy teleports up to 60 feet to an unoccupied space it can see.” The 2 count against a blow and against a spell’s
+  attack roll. Then it is somewhere else, whether it was hit or not, and whoever it fights within 5 feet of that place is
+  Blinded until its next turn is over. A grip on it is gone with it.
+- **A Shield Guardian and its amulet.** “If the guardian is within 60 feet of the amulet’s wearer, half of any damage the
+  wearer takes (round up) is transferred to the guardian.” The wearer’s line says so, and the guardian’s half is a line of its
+  own. Its Protection gives whoever wears the amulet 5 more Armor Class from that blow on “until the start of the guardian’s
+  next turn”, while they are within 5 feet of it. Where the guardian is on your side you are asked, as with any other Reaction.
+- **A Chain Devil’s Unnerving Gaze.** “A creature the devil can see starts its turn within 30 feet of the devil and can see the
+  devil.” Whoever fails the saving throw is Frightened for as long as that turn lasts, and whoever succeeds is left alone by it
+  from then on.
+- **A Nalfeshnee’s Pursuit.** “Another creature the nalfeshnee can see ends its move within 120 feet of the nalfeshnee.” It is
+  beside them at once.
+- **A Shrieker Fungus’s Shriek.** It shrieks when somebody it fights walks within 30 feet of it, once a fight, and the line
+  says how far off it is heard. Who hears it is the story’s.
+- **A Marilith’s Reactive.** “The marilith can take one Reaction on every turn of combat.” So it can Parry on your turn, and
+  again on your friend’s.
+
+What the book leaves open, and what was picked:
+
+- The amulet is worn by whoever on the guardian’s side carries a thing with both “amulet” and “guardian” in its name. Where
+  nobody does, it is the first on that side who casts spells (pick 1599).
+- A guardian that the app plays steps in at the first hit on its wearer, whether the 5 turns that one aside or not (pick 1600).
+- A Mummy Lord whirls away from every hit that it lives through, once a round, to where the sand blinds the most of those it
+  fights, and to the nearest of such places. With no map it comes out beside whoever struck it (pick 1601).
+- A Chain Devil stares at the first whose turn begins near enough, and does not save it for another (pick 1602).
+- A Nalfeshnee goes after somebody only when nobody else it fights is within 10 feet of it, and only after a walk, not after
+  a shove or a spell that moves them (pick 1603).
+- In a world where enemies fight plainly (R210) enemies do none of these, but for the half of the damage a guardian takes and
+  a Shrieker’s noise, which are no choice of theirs (pick 1604).
+
+Three Reactions are still words alone: an Octopus’s and a Giant Octopus’s Ink Cloud, which need it to be underwater, and the
+Protective Magic of a Lich, a Mage and an Archmage, which is Counterspell and Shield and is done as those are.
+
+*Take it back* takes each of them back with the blow, the walk or the turn it answered.
+
+Code: `src/shared/rulebook-retorts.ts` reads them, `src/server/rulebook/guardian.ts` knows who wears an amulet,
+`src/server/rulebook/vanish.ts` moves a Mummy Lord and a Nalfeshnee, `src/server/rulebook/nearby.ts` has the Chain Devil stare,
+and `turnsLeft` in `src/shared/rulebook-turn.ts` gives a Marilith its Reaction again. No new kind of event. Tests:
+`tests/unit/rulebook-big-reactions.test.ts`. With the stand-in only.

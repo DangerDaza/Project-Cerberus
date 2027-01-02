@@ -54,6 +54,7 @@ import { opening } from "./tell.ts";
 import { vitalsNow } from "./used.ts";
 import { wieldable } from "./wield.ts";
 import { areasFor, crossed, crossings, laidAgain, savesIn, settleAreas, zoneViews, zonesNow } from "./zones.ts";
+import { pursues, shrieksAt } from "./vanish.ts";
 import { searedNow, sears } from "./nearby.ts";
 import { settleBursts } from "./traits.ts";
 
@@ -212,7 +213,7 @@ export function setLight(world: WorldDb, storyId: number, raw: unknown): void {
 }
 
 /** One line of it, as every move told in a fight is written. Answers its number. */
-export function writeMove(world: WorldDb, storyId: number, tell: FightTell, more: Pick<DiceRoll, "spends" | "gives" | "lifts" | "board">): number {
+export function writeMove(world: WorldDb, storyId: number, tell: FightTell, more: Pick<DiceRoll, "spends" | "gives" | "lifts" | "board" | "away">): number {
   const scene = world.currentScene(storyId);
   if (!scene) throw new UserError("That story has no scene to fight in.", 404);
   const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, tell, ...more };
@@ -604,6 +605,9 @@ function goesWay(world: WorldDb, storyId: number, personId: number, way: Way, ho
       break;
     }
   }
+  // Whoever goes after somebody that has walked away from it is there at once (vanish.ts; docs/rulebook.md R253).
+  pursues(world, storyId, personId);
+  shrieksAt(world, storyId, personId);
   markTell(world, storyId, first!, world.listMessages(storyId).filter((m) => m.id >= first!).length);
   return there;
 }

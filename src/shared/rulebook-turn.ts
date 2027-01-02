@@ -393,7 +393,7 @@ function spend(left: TurnLeft, s: Spends): TurnLeft {
 }
 
 /** What everyone in the fight has left, by person. Someone not in it is who has done nothing yet. */
-export function turnsLeft(lines: readonly ({ fight?: FightEvent; legend?: LegendDone; spends?: Spends; turned?: Turned; attack?: Partial<AttackRoll>; cast?: Pick<CastRoll, "personId" | "spell" | "dropped"> & { results: readonly { targetId: number }[] }; held?: Pick<Held, "personId" | "spell" | "kept">; book?: { type: string; taken?: number }; gift?: { targetId: number; id: string }; mended?: { personId: number; by?: number; reaction?: true } } | null)[], own?: (personId: number) => readonly string[] | undefined): (personId: number) => TurnLeft {
+export function turnsLeft(lines: readonly ({ fight?: FightEvent; legend?: LegendDone; spends?: Spends; turned?: Turned; attack?: Partial<AttackRoll>; cast?: Pick<CastRoll, "personId" | "spell" | "dropped"> & { results: readonly { targetId: number }[] }; held?: Pick<Held, "personId" | "spell" | "kept">; book?: { type: string; taken?: number }; gift?: { targetId: number; id: string }; mended?: { personId: number; by?: number; reaction?: true } } | null)[], own?: (personId: number) => readonly string[] | undefined, ready?: (personId: number) => boolean): (personId: number) => TurnLeft {
   // What lasts on somebody, without the conditions their own sheet keeps off them (`own`, src/shared/rulebook-proof.ts).
   const lastingIn = (some: readonly unknown[]): Given[] => (own ? takingHold(lastingOf(some as (LastingLine | null)[]), own) : lastingOf(some as (LastingLine | null)[]));
   const left = new Map<number, TurnLeft>();
@@ -479,6 +479,8 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; legend?: Legend
       // their own turn leaves them free to spend one on a Reaction in the next one's.
       for (const [who, was] of left) if (was.slot) left.set(who, { ...was, slot: false });
       for (const [who, was] of left) if (was.legend) left.set(who, { ...was, blow: "", legend: undefined });
+      // "The marilith can take one Reaction on every turn of combat": a turn is anybody's.
+      for (const [who, was] of left) if (!was.reaction && ready?.(who)) left.set(who, { ...was, reaction: true });
       for (const who of begins) {
         const hurtBy = left.get(who)?.hurtBy ?? [];
         const missedBy = left.get(who)?.missedBy ?? [];

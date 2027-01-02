@@ -527,6 +527,8 @@ export type BookEvent =
       ward?: true;
       /** What a Resistance held on them took off it, already out of `taken`: 1d4, once a turn (src/shared/rulebook-held.ts). */
       eased?: number;
+      /** Half of it, rounded up, went to what guards them, and is out of `taken` already: a Shield Guardian (docs/rulebook.md R253). */
+      bound?: { to: number; amount: number };
       /** What dealt it, where the app did so by itself and no attack or spell stands in the same line: a spell's name. */
       from?: string;
       /**

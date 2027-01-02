@@ -20,6 +20,7 @@ import { apart, noTape, writeRoll } from "./dice.ts";
 import { fightNow } from "./fight.ts";
 import { sceneIds, standingIn, standingNow } from "./full.ts";
 import { roll } from "./grapple.ts";
+import { guardOf } from "./guardian.ts";
 import { mending } from "./mends.ts";
 import { sheetIn } from "./shape.ts";
 import { lastingNow, linesNow, stanceNow } from "./stance.ts";
@@ -41,6 +42,12 @@ export interface Firm {
  */
 export function bodily(world: WorldDb, storyId: number, person: Person, before: Standing, made: BookEvent, lot: Lot, firm: Firm = {}): BookEvent {
   if (made.type !== "damage" || before.state === "dead") return made;
+  // Whoever wears a Shield Guardian's amulet takes half of it (guardian.ts; docs/rulebook.md R253).
+  const guard = made.taken > 0 ? guardOf(world, storyId, person.id) : undefined;
+  if (guard) {
+    const half = Math.ceil(made.taken / 2);
+    made = { ...made, taken: made.taken - half, bound: { to: guard.id, amount: half }, because: [...made.because, `${guard.trait}: ${half} of it goes to ${guard.name}.`] };
+  }
   const sheet = sheetIn(world, storyId, person.id);
   if (!sheet.acts?.some((a) => a.trait)) return made;
   let e = made;

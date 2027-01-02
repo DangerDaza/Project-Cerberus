@@ -23,6 +23,7 @@ import { boardNow } from "./board.ts";
 import { apart, dieOf } from "./dice.ts";
 import { fightNow } from "./fight.ts";
 import { changeHitPoints, rollCheckNow, standingIn } from "./full.ts";
+import { settleGuards } from "./guardian.ts";
 import { keptOff, keptOffWhy } from "./proof.ts";
 import { touchSays } from "../../shared/rulebook-eaten.ts";
 import { sheetIn } from "./shape.ts";
@@ -158,6 +159,7 @@ function answers(world: WorldDb, storyId: number, g: Given): void {
 
 /** Everything the wards still owe an answer to, in a line each; and the bond of two who have come too far apart. */
 export function settleWards(world: WorldDb, storyId: number): void {
+  settleGuards(world, storyId);
   for (let n = 0; n < 40; n++) {
     const g = lastingNow(world, storyId).find((x) => (x.owed?.length ?? 0) > 0 || x.what === "stung");
     if (!g) break;

@@ -1952,6 +1952,11 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
       }
       // A Reaction that answers this roll of the spell, made again on the same dice (docs/rulebook.md R148).
       const answer = opts.again?.at === target.id && opts.again.roll === results.length ? opts.again.answer : undefined;
+      // A Mummy Lord's Whirlwind of Sand: so much more Armor Class against this one alone (R253).
+      if (answer?.guard) {
+        plan.ac += answer.guard;
+        plan.because.push(`${answer.name}: ${answer.guard} more Armor Class against this attack.`);
+      }
       if (answer?.off) {
         plan.penalty += answer.off;
         plan.because.push(`${answer.name}: ${answer.off} comes off the attack roll.`);

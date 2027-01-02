@@ -6,9 +6,8 @@ import { ACT_ID, actsOf, readAct } from "../../shared/rulebook-acts.ts";
 import { attacksOf } from "../../shared/rulebook-attack.ts";
 import { standOf } from "../../shared/rulebook-board.ts";
 import type { ActionView, UseRoll } from "../../shared/rulebook-classes.ts";
-import { heldBy, holding } from "../../shared/rulebook-grapple.ts";
 import { droppedFor } from "../../shared/rulebook-heat-metal.ts";
-import { squaresApart, squaresOf, type Stand } from "../../shared/rulebook-map.ts";
+import { squaresOf, type Stand } from "../../shared/rulebook-map.ts";
 import { retortsOf, type Retort } from "../../shared/rulebook-retorts.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -19,12 +18,14 @@ import { dieOf, noTape, writeRoll } from "./dice.ts";
 import { fightNow } from "./fight.ts";
 import { standingNow } from "./full.ts";
 import { sizedSheet } from "./grapple.ts";
+import { wearerOf } from "./guardian.ts";
 import { feetNow } from "./react.ts";
 import { sheetIn } from "./shape.ts";
 import { canSplit, comesApart } from "./split.ts";
 import { charge, lastingNow } from "./stance.ts";
 import { opening } from "./tell.ts";
 import { vitalsNow } from "./used.ts";
+import { tornBy } from "./vanish.ts";
 import { wieldable } from "./wield.ts";
 import { settleAreas } from "./zones.ts";
 
@@ -32,8 +33,10 @@ type Person = { id: number; name: string };
 
 const WAITS = "It answers a blow: the fight stops as one lands, and offers it there.";
 const HELPS = "It is for a roll that fails by no more than it adds, and is offered there.";
+const ITSELF = "It comes by itself, as somebody near begins a turn or ends a move.";
+const onFoot = (x: Retort): boolean => x.does.is === "stares" || x.does.is === "follows" || x.does.is === "shrieks";
 /** Why there is nothing to press for one of them. */
-const waitsFor = (x: Retort): string => (x.does.is === "helps" ? HELPS : WAITS);
+const waitsFor = (x: Retort): string => (x.does.is === "helps" ? HELPS : onFoot(x) ? ITSELF : WAITS);
 
 const askedFor = (raw: unknown): string => ((id) => (typeof id === "string" && id.startsWith(ACT_ID) ? id.slice(ACT_ID.length) : ""))((raw as { action?: unknown } | null)?.action);
 
@@ -73,6 +76,10 @@ const ONE_SQUARE = (size: Stand["size"]): boolean => squaresOf({ x: 0, y: 0 }, s
  */
 export function marksNow(world: WorldDb, storyId: number, person: Person, retort: Retort, foe: number): Mark[] | null {
   const { does } = retort;
+  if (does.is === "shields") {
+    const wearer = wearerOf(world, storyId, person.id);
+    return wearer === undefined ? [] : [{ id: wearer, who: world.getPerson(wearer)?.name ?? "" }];
+  }
   if (does.is !== "uses" && does.is !== "swaps") return null;
   const fighters = fightNow(world, storyId)?.fighters ?? [];
   const mine = fighters.find((f) => f.personId === person.id);
@@ -129,6 +136,19 @@ export function useRetort(world: WorldDb, storyId: number, raw: unknown, opts: {
     use.notes.push(`${does.guard} more Armor Class, against this attack alone.`);
     return write(`${person.name} brings a weapon up against the blow.`);
   }
+  if (does.is === "whirls") {
+    use.answer = { guard: does.guard };
+    use.notes.push(`${does.guard} more Armor Class, against this attack alone.`);
+    return write(`Sand whirls up around ${person.name}.`);
+  }
+  if (does.is === "shields") {
+    const wearer = world.getPerson(Number(r.target));
+    if (!wearer || wearerOf(world, storyId, person.id) !== wearer.id) throw new UserError(`Nobody here wears the amulet ${person.name} is bound to.`, 409);
+    use.notes.push(`${does.plus} more Armor Class for ${wearer.name}, until ${person.name}'s next turn begins.`);
+    return write(`${person.name} steps in for ${wearer.name}.`, { gives: [{ what: "ac", personId: wearer.id, who: wearer.name, by: person.id, source: retort.name, until: "start", amount: does.plus }] });
+  }
+  // What comes as somebody walks or as their turn begins answers no blow.
+  if (onFoot(retort)) throw new UserError(`${person.name}: ${ITSELF}`, 409);
   if (does.is === "catches") {
     const { count, sides, plus } = does.off;
     const dice = Array.from({ length: count }, () => dieOf(person.id, sides));
@@ -148,12 +168,8 @@ export function useRetort(world: WorldDb, storyId: number, raw: unknown, opts: {
   // With no map nobody is beside them any more but whoever comes up to them.
   if (!me || !at) return write(says, { away: [{ personId: person.id }] });
   const stands: Stand[] = [{ ...me, x: at.x, y: at.y }, { ...at, x: me.x, y: me.y }];
-  const now = (id: number): Stand | undefined => stands.find((s) => s.personId === id) ?? standOf(board!, id);
   // rules-glossary/rules-definitions/grappled-condition: a grip ends where the two are farther apart than it reaches.
-  const on = lastingNow(world, storyId);
-  const torn = (id: number): boolean => [...heldBy(on, id).map((g) => g.by), ...holding(on, id).map((g) => g.personId)].some((o) => ((a, b) => a !== undefined && b !== undefined && squaresApart(a, b) > 1)(now(id), now(o)));
-  const away = [person.id, ally.id].filter(torn).map((personId) => ({ personId }));
-  const more = away.length > 0 ? { away } : {};
+  const more = tornBy(world, storyId, board!, stands, [person.id, ally.id]);
   // rules-glossary/rules-definitions/opportunity-attacks: whoever "leaves your reach using its action, its Bonus Action,
   // its Reaction, or one of its speeds" is struck at right before it does. The ally is moved, and uses nothing of theirs.
   const opens = leftAt(world, storyId, person.id, at);

@@ -12,7 +12,8 @@ import { ledBy, type FightState } from "../../shared/rulebook-fight.ts";
 import { BURNS } from "../../shared/rulebook-fire.ts";
 import { heldBy, holding } from "../../shared/rulebook-grapple.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
-import { babble, babbleKept, babbleSays, glowSays, nearSays, searsWhy, stuckWhy, sunWhy, traitOf, traitsOf, type Does, type Trait } from "../../shared/rulebook-traits.ts";
+import { babble, babbleKept, babbleSays, glowSays, nearSays, searsWhy, staresSays, stuckWhy, sunWhy, traitOf, traitsOf, type Does, type Trait } from "../../shared/rulebook-traits.ts";
+import { retortsOf } from "../../shared/rulebook-retorts.ts";
 import { squaresIn, standsAround, type AreaView } from "../../shared/rulebook-zone.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -23,11 +24,12 @@ import { apart, dieOf } from "./dice.ts";
 import { fightNow } from "./fight.ts";
 import { changeHitPoints, rollCheckNow, sceneIds, standingNow } from "./full.ts";
 import { kindOf } from "../../shared/rulebook-kind.ts";
+import { getSetting } from "./light.ts";
 import { inSun } from "./lit.ts";
 import { keptOff } from "./proof.ts";
 import { sheetIn } from "./shape.ts";
 import { cannotSee } from "./sight.ts";
-import { lastingNow, linesNow, stanceNow } from "./stance.ts";
+import { lastingNow, linesNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { canAct } from "./tilts.ts";
 
 type Person = { id: number; name: string };
@@ -77,7 +79,14 @@ function actOf(t: Near): Act | undefined {
   };
 }
 
-const nearsOf = (world: WorldDb, storyId: number, personId: number): Near[] => traitsOf(sheetIn(world, storyId, personId)).filter((t): t is Near => t.does.is === "reeks" || t.does.is === "glows");
+/** A Chain Devil's Unnerving Gaze is a Reaction to somebody's turn beginning near it, and is as a stench is but for that (docs/rulebook.md R253). */
+const staresOf = (sheet: Parameters<typeof retortsOf>[0]): Near[] =>
+  retortsOf(sheet).flatMap((x) => (x.does.is === "stares" ? [{ name: x.name, text: x.text, does: { is: "reeks" as const, feet: x.does.feet, act: x.does.act, foes: true as const, sees: true as const, idle: true as const, answers: true as const } }] : []));
+
+const nearsOf = (world: WorldDb, storyId: number, personId: number): Near[] => {
+  const sheet = sheetIn(world, storyId, personId);
+  return [...traitsOf(sheet).filter((t): t is Near => t.does.is === "reeks" || t.does.is === "glows"), ...staresOf(sheet)];
+};
 
 /** Whether it has come already in this turn, for this one where it is about one. */
 function cameNow(world: WorldDb, storyId: number, by: number, action: string, to?: number): boolean {
@@ -90,15 +99,23 @@ function cameNow(world: WorldDb, storyId: number, by: number, action: string, to
   return false;
 }
 
+/** What is a Reaction takes theirs, and whoever it is for is somebody they see. Enemies that fight plainly let it be. */
+function stares(world: WorldDb, storyId: number, by: Person, to: Person): boolean {
+  const me = fightNow(world, storyId)?.fighters.find((f) => f.personId === by.id);
+  if (!me || me.own || (me.side === "against" && getSetting(world).foesPlain)) return false;
+  return turnLeftNow(world, storyId, by.id)?.left.reaction === true && cannotSee(world, storyId, by, to) === undefined;
+}
+
 /** Whether somebody whose turn begins has to do with what is about another. */
 function reaches(world: WorldDb, storyId: number, by: Person, t: Near, act: Act, to: Person): boolean {
   if (t.does.is !== "reeks") return false;
-  const { feet, foes, kinds, sees, idle } = t.does;
+  const { feet, foes, kinds, sees, idle, answers } = t.does;
   if (foes && !against(world, storyId, by.id, to.id)) return false;
   if (kinds && !kinds.includes(kindOf(sheetIn(world, storyId, to.id)) ?? "")) return false;
   if (idle && !canAct(world, storyId, by.id)) return false;
   if (!nearTo(world, storyId, by.id, feet).includes(to.id)) return false;
   if (sees && cannotSee(world, storyId, to, by) !== undefined) return false;
+  if (answers && !stares(world, storyId, by, to)) return false;
   const on = lastingNow(world, storyId);
   if (act.immune && on.some((g) => g.what === "unmoved" && g.personId === to.id && g.by === by.id && g.source === act.name)) return false;
   // Nothing is rolled for what could do nothing to them: a Ghoul beside its Ghast cannot be Poisoned.
@@ -135,7 +152,7 @@ export function useNearby(world: WorldDb, storyId: number, raw: unknown, opts: {
   }
   const to = world.getPerson(whole((raw as { target?: unknown }).target));
   if (!to || !turns.includes(to.id) || cameNow(world, storyId, by.id, action, to.id) || !reaches(world, storyId, by, trait, act, to)) return no();
-  return useAct(world, storyId, { personId: by.id, action, target: to.id }, { writing: opts.writing, answers: { act, paid: true, asked: { personId: by.id, action, target: to.id }, itself: nearSays(to.name, by.name) } });
+  return useAct(world, storyId, { personId: by.id, action, target: to.id }, { writing: opts.writing, answers: { act, ...(trait.does.answers ? {} : { paid: true }), asked: { personId: by.id, action, target: to.id }, itself: trait.does.answers ? staresSays(to.name, by.name) : nearSays(to.name, by.name) } });
 }
 
 /** Whoever is no longer in the scene, or out of its reach after all, is left out of it, and the turn goes on. */

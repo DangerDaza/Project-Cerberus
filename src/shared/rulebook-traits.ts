@@ -25,6 +25,10 @@ export type Does =
   | { is: "fierce"; when: "bloodied" | "hurt"; melee?: true; saves?: true }
   /** They and their allies no farther off than this have Advantage on attack rolls and saving throws, while they can act. */
   | { is: "leads"; feet: number }
+  /** Whoever wears its amulet and is no farther off than this takes half of any damage, and it takes the other half. */
+  | { is: "bound"; feet: number }
+  /** They can take one Reaction in every turn of a fight, and not one between two of their own. */
+  | { is: "reactive" }
   /** Attack rolls against them have Disadvantage, while they can act. */
   | { is: "blurs" }
   /** Damage of this kind gives them Disadvantage on attack rolls and ability checks until the end of their next turn. */
@@ -32,8 +36,9 @@ export type Does =
   /**
    * Whoever starts their turn no farther off than this goes through what `act` says, in words an action is read from.
    * `foes`: only enemies. `kinds`: only these. `sees`: only whoever sees them. `idle`: not while they are Incapacitated.
+   * `answers`: it is a Reaction of theirs, and takes it.
    */
-  | { is: "reeks"; feet: number; act: string; foes?: true; kinds?: string[]; sees?: true; idle?: true }
+  | { is: "reeks"; feet: number; act: string; foes?: true; kinds?: string[]; sees?: true; idle?: true; answers?: true }
   /** As each turn of theirs ends, everybody this near takes the damage. `foes`: only whom they choose, which is their enemies. `burns`: and is on fire. */
   | { is: "glows"; feet: number; part: DamagePart; foes?: true; idle?: true; burns?: true }
   /** As each turn of theirs begins, whoever holds them or is held by them takes the damage. */
@@ -193,6 +198,12 @@ const READS: readonly { says: RegExp; reads: (m: RegExpExecArray) => Does }[] = 
     ),
     reads: () => ({ is: "raves" }),
   },
+  // That it can be called from afar is left to the story.
+  {
+    says: new RegExp(`^The ${IT} is magically bound to an amulet\\..* If the ${IT} is within (\\d+) feet of the amulet's wearer, half of any damage the wearer takes \\(round up\\) is transferred to the ${IT}\\.$`),
+    reads: (m) => ({ is: "bound", feet: Number(m[1]) }),
+  },
+  { says: new RegExp(`^The ${IT} can take one Reaction on every turn of combat\\.$`), reads: () => ({ is: "reactive" }) },
   { says: new RegExp(`^If the ${IT} fails a saving throw, it can choose to succeed instead\\.$`), reads: () => ({ is: "defies" }) },
   // One of several weaknesses under one name. Of running water, a stake and a threshold the app keeps nothing.
   {
@@ -241,6 +252,7 @@ export const blursWhy = (name: string, target: string): string => `${name}: ${ta
 export const shunsWhy = (name: string, kind: string): string => `${name}: the ${kind} that got to them leaves them with Disadvantage until their next turn is over.`;
 
 export const nearSays = (who: string, whom: string): string => `${who} starts their turn near ${whom}.`;
+export const staresSays = (who: string, whom: string): string => `${whom} looks ${who} in the eye as their turn begins.`;
 export const glowSays = (who: string, foes: boolean): string => `${who}'s turn ends, and it reaches ${foes ? "every enemy" : "everybody"} near them.`;
 /** What a d8 comes to for whoever listened to the babbling, in the words a Command is told in (rulebook-command.ts). */
 export const babble = (d: number): "Halt" | "Wander" | "Lash" => (d <= 4 ? "Halt" : d <= 6 ? "Wander" : "Lash");

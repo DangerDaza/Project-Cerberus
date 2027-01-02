@@ -67,8 +67,8 @@ export interface ReactionRule {
   id: (typeof ANSWER_IDS)[number];
   name: string;
   on: Trigger;
-  /** Whoever it was done to, anybody on their side, or whoever a familiar serves. */
-  who: "target" | "side" | "holder";
+  /** Whoever it was done to, anybody on their side, whoever a familiar serves, or whatever guards the one who wears its amulet. */
+  who: "target" | "side" | "holder" | "guard";
   /** "act": a Reaction of their stat block by this name (rulebook-retorts.ts). */
   is: "spell" | "feature" | "act";
   /**
@@ -176,6 +176,10 @@ export const REACTIONS: readonly ReactionRule[] = [
   { id: "redirect-attack", name: "Redirect Attack", on: "hit", who: "target", is: "act", order: "before", sees: true, fits: (m, r) => m.hits.length > 0 && r.mark !== undefined, would: (m, r) => `${r.mark!.who} changes places with ${m.to} and is the target instead, with an Armor Class of ${r.mark!.ac}.`, worth: passed },
   { id: "reflexive-antennae", name: "Reflexive Antennae", on: "hit", who: "target", is: "act", order: "after", fits: (_, r) => r.mark !== undefined, would: (_, r) => `The hit stands, and rust may take what metal ${r.mark!.who} has.`, worth: () => 6 },
   { id: "deflect-missile", name: "Deflect Missile", on: "hit", who: "target", is: "act", order: "before", harm: true, fits: (m, r) => m.shot === true && r.off !== undefined && deflects(m.kinds, 0), would: (m, r) => `${r.off} would come off its ${m.dealt} damage.`, worth: (m) => (m.dealt >= 5 ? Math.min(m.dealt, 11.5) : 0) },
+  // It is gone after that, and whoever is near where it comes out cannot see: worth it even where the blow lands, as long as it lives through it.
+  { id: "whirlwind-of-sand", name: "Whirlwind of Sand", on: "hit", who: "target", is: "act", order: "before", fits: (m, r) => r.guard !== undefined && m.hits.length > 0, would: (m, r) => `${shieldWould(m.hits[0]!, r.guard).words} ${m.to} would be somewhere else then.`, worth: (m, r) => ((saves) => (r.down && saves === 0 ? 0 : saves + 5))(turned(m, r.guard ?? 0)) },
+  // And what it adds stays until its own next turn, against whatever else comes.
+  { id: "protection", name: "Protection", on: "hit", who: "guard", is: "act", order: "before", fits: (m, r) => r.guard !== undefined && m.hits.length > 0, would: (m, r) => `${m.to} would have ${r.guard} more Armor Class until its next turn. ${shieldWould(m.hits[0]!, r.guard).words}`, worth: (m, r) => turned(m, r.guard ?? 0) + 3 },
   // An enemy's comes by itself, whatever did it harm (src/server/rulebook/split.ts): the app weighs nothing here.
   { id: "split", name: "Split", on: "met", who: "target", is: "act", order: "after", fits: (_, r) => r.parts === true, would: (m) => `${m.to} comes apart in two, each one size smaller and with half the Hit Points.` },
 ];

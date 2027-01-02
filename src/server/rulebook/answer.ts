@@ -47,6 +47,8 @@ import { classLevel, totalLevel } from "../../shared/rulebook-multi.ts";
 import type { Fighter } from "../../shared/rulebook-fight.ts";
 import { ACT_ID } from "../../shared/rulebook-acts.ts";
 import { retortsOf } from "../../shared/rulebook-retorts.ts";
+import { wearerOf } from "./guardian.ts";
+import { whirlsOff } from "./vanish.ts";
 
 /** What waits for an answer. */
 interface Waiting {
@@ -245,7 +247,8 @@ function waysOf(world: WorldDb, storyId: number, waits: Waiting, fighters: reado
     // A stat block's, by its name.
     const retort = rule.is === "act" ? retortNow(world, storyId, { id: personId, name: who.name }, rule.name) : undefined;
     if (rule.is === "act" && !retort) return;
-    if (retort?.does.is === "parries") me.guard = retort.does.guard;
+    if (retort?.does.is === "parries" || retort?.does.is === "whirls") me.guard = retort.does.guard;
+    if (retort?.does.is === "shields") me.guard = retort.does.plus;
     if (retort?.does.is === "catches") me.off = `${retort.does.off.count}d${retort.does.off.sides} + ${retort.does.off.plus}`;
     if (retort?.does.is === "splits" && comesApartAt(roll, personId, retort.does)) me.parts = true;
     const choice = { id: rule.id, personId, who: who.name, name: rule.name };
@@ -291,7 +294,7 @@ function waysOf(world: WorldDb, storyId: number, waits: Waiting, fighters: reado
       // A Warlock's Investment of the Chain Master, for their familiar: "When the familiar takes damage, you can take a
       // Reaction to grant it Resistance against that damage." The hit may have sent it away: answered, it is made again.
       const holder = rule.who === "holder" ? links.get(d.f.personId)?.of : undefined;
-      for (const f of rule.who === "target" ? [d.f] : rule.who === "side" ? ours : ours.filter((x) => x.personId === holder && usable(world, storyId, x.personId))) offer(rule, f, d.m);
+      for (const f of rule.who === "target" ? [d.f] : rule.who === "side" ? ours : rule.who === "guard" ? ours.filter((x) => guards(world, storyId, x.personId, d.f.personId)) : ours.filter((x) => x.personId === holder && usable(world, storyId, x.personId))) offer(rule, f, d.m);
     }
   }
   // What a subclass of the world's own has for a blow like this one: whatever its use says can be used now, on whoever took it.
@@ -426,7 +429,7 @@ function carryOut(world: WorldDb, storyId: number, waits: Waiting, chosen: Answe
       const tape = roll.tape;
       if (!tape) throw new UserError("That spell cannot be answered any more.", 409);
       // Which of its rolls the answer is for: the first that hit whoever it was done to.
-      const at = roll.cast.results.findIndex((x) => hitBy(x) && (rule.who === "side" ? sideWith(world, storyId, chosen.personId, x.targetId) : x.targetId === chosen.personId));
+      const at = roll.cast.results.findIndex((x) => hitBy(x) && (rule.who === "side" ? sideWith(world, storyId, chosen.personId, x.targetId) : x.targetId === (rule.who === "guard" ? chosen.at : chosen.personId)));
       const target = instead ?? roll.cast.results[at]?.targetId ?? chosen.personId;
       const order = instead === undefined ? undefined : roll.cast.results.map((x, n) => (n === at ? instead : x.targetId));
       if (instead !== undefined) answer.meant = { who: chosen.who, mode: roll.cast.results[at]!.attack!.mode };
@@ -436,6 +439,7 @@ function carryOut(world: WorldDb, storyId: number, waits: Waiting, chosen: Answe
       const request = instead === undefined ? tape.request : { ...asked, targets: others };
       const out = withDice(tape.dice, roll.inspired, () => castSpell(world, storyId, request, { ...opts, ...(struck.releases ? { releases: struck.releases } : {}), again: { answer, at: target, roll: at, ...(order ? { order } : {}) } }));
       if (rule.id === "deflect-missile" && caught(out.cast?.results[at])) flungBack(world, storyId, chosen, attackerId, rule.name);
+      vanishes(world, storyId, chosen, attackerId, rule.name);
       return out;
     }
     // A die of it that somebody threw again with Heroic Inspiration stays thrown again, and stays spent.
@@ -455,8 +459,21 @@ function carryOut(world: WorldDb, storyId: number, waits: Waiting, chosen: Answe
       if (does?.is === "parries" && does.blow) strikeAfter(world, storyId, chosen, does.blow, attackerId, rule.name);
     }
     if (rule.id === "deflect-missile" && out.attack?.hit && caught(out)) flungBack(world, storyId, chosen, attackerId, rule.name);
+    vanishes(world, storyId, chosen, attackerId, rule.name);
     return out;
   });
+}
+
+/** One that is somewhere else once the blow is made goes there now (vanish.ts). */
+function vanishes(world: WorldDb, storyId: number, by: { personId: number; who: string }, attackerId: number, name: string): void {
+  const does = retortsOf(sheetIn(world, storyId, by.personId)).find((x) => x.name === name)?.does;
+  if (does?.is === "whirls") whirlsOff(world, storyId, { id: by.personId, name: by.who }, name, does, attackerId);
+}
+
+/** Whether somebody guards this one, and is near enough to step in for them. */
+function guards(world: WorldDb, storyId: number, guardId: number, wearerId: number): boolean {
+  const does = retortsOf(sheetIn(world, storyId, guardId)).find((x) => x.does.is === "shields")?.does;
+  return does?.is === "shields" && wearerOf(world, storyId, guardId) === wearerId && (feetNow(world, storyId, guardId, wearerId) ?? 0) <= does.feet;
 }
 
 /** Whether nothing of its damage is left to take. */
@@ -528,7 +545,7 @@ export function theirChoice(world: WorldDb, storyId: number, line: { id: number;
   if (a ? fight.fighters.find((f) => f.personId === a.targetId)?.side !== "against" : doer.side !== "with") return null;
   // A spell is made again from its dice (dice.ts), and a Reaction that is a spell is not itself answered with one.
   const before = !late && (a !== undefined || (roll.tape !== undefined && reactionSpell(c!.spell) === undefined));
-  const ready = fight.fighters.filter((f) => f.side === "against" && (!a || f.personId === a.targetId) && turnLeftNow(world, storyId, f.personId)?.left.reaction === true);
+  const ready = fight.fighters.filter((f) => f.side === "against" && (!a || f.personId === a.targetId || guards(world, storyId, f.personId, a.targetId)) && turnLeftNow(world, storyId, f.personId)?.left.reaction === true);
   if (ready.length === 0) return null;
   const waits: Waiting = { id: line.id, newest: line.id, roll, since: [] };
   const best = new Map<number, { way: Required<Way>; worth: number; before: boolean }>();

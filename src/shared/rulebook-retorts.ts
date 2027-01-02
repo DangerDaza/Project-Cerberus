@@ -1,7 +1,9 @@
 // The Reactions of a stat block that answer a blow: a Bandit Captain's Parry, a Pirate Captain's Riposte (docs/rulebook.md
 // R230), a Goblin Boss's Redirect Attack, a Rust Monster's Reflexive Antennae, a Stone Giant's Deflect Missile (R232),
 // and an ooze's Split, which answers whatever harm was done to it (R233). One answers no blow at all but a roll that
-// somebody makes, and mends it where it failed (rulebook-mend.ts): a Sphinx of Wonder's Burst of Ingenuity (R237).
+// somebody makes, and mends it where it failed (rulebook-mend.ts): a Sphinx of Wonder's Burst of Ingenuity (R237). And
+// three answer what somebody does on their feet (R253): a Chain Devil's Unnerving Gaze, a Nalfeshnee's Pursuit and a
+// Shrieker Fungus's Shriek.
 // They are kept on the sheet beside its other actions, by their words, and each is a row of the table every Reaction to
 // a hit is in (rulebook-reactions.ts), so they are offered, paid for and carried out as Shield and Uncanny Dodge are.
 
@@ -19,7 +21,17 @@ export type Answers =
   /** It comes apart in two while it is of one of these sizes and has so many Hit Points: once it becomes Bloodied, or damage of one of these kinds gets at it. */
   | { is: "splits"; sizes: string[]; least: number; kinds: string[] }
   /** An ability check or a saving throw of theirs, or of anybody no farther off than this, is so much the better. */
-  | { is: "helps"; plus: number; feet: number };
+  | { is: "helps"; plus: number; feet: number }
+  /** More Armor Class against the blow, and then somewhere else at once, so many feet off at the most: whoever is this near there is Blinded. */
+  | { is: "whirls"; guard: number; feet: number; near: number }
+  /** More Armor Class for whoever wears its amulet and is this near, from that blow on until its own next turn begins. */
+  | { is: "shields"; plus: number; feet: number }
+  /** Whoever begins a turn this near goes through what `act` says, in words an action is read from. */
+  | { is: "stares"; feet: number; act: string }
+  /** Whoever ends their move no farther off than `feet` has it beside them, within `near` of where they are. */
+  | { is: "follows"; feet: number; near: number }
+  /** Whoever walks no farther off than `feet` has it shriek, and it is heard `heard` feet away. */
+  | { is: "shrieks"; feet: number; heard: number };
 
 export interface Retort {
   /** Its name, without how often it can be used. */
@@ -60,6 +72,30 @@ const READS: readonly { says: RegExp; reads: (m: RegExpExecArray) => Answers }[]
   {
     says: new RegExp(`^Trigger: The ${IT} or another creature within (\\d+) feet makes an ability check or a saving throw\\. Response: The ${IT} adds (\\d+) to the roll\\.$`),
     reads: (m) => ({ is: "helps", plus: Number(m[2]), feet: Number(m[1]) }),
+  },
+  {
+    says: new RegExp(
+      `^Trigger: The ${IT} is hit by an attack roll\\. Response: The ${IT} adds (\\d+) to its AC against the attack, possibly causing the attack to miss, and the ${IT} teleports up to (\\d+) feet to an unoccupied space it can see\\. Each creature of its choice that it can see within (\\d+) feet of its destination space has the Blinded condition until the end of the ${IT}'s next turn\\.$`,
+    ),
+    reads: (m) => ({ is: "whirls", guard: Number(m[1]), feet: Number(m[2]), near: Number(m[3]) }),
+  },
+  {
+    says: new RegExp(
+      `^Trigger: An attack roll hits the wearer of the ${IT}'s amulet while the wearer is within (\\d+) feet of the ${IT}\\. Response: The wearer gains a \\+(\\d+) bonus to AC, including against the triggering attack and possibly causing it to miss, until the start of the ${IT}'s next turn\\.$`,
+    ),
+    reads: (m) => ({ is: "shields", plus: Number(m[2]), feet: Number(m[1]) }),
+  },
+  {
+    says: new RegExp(`^Trigger: A creature the ${IT} can see starts its turn within (\\d+) feet of the ${IT} and can see the ${IT}\\. Response\u2014(\\w+ Saving Throw: DC \\d+), the triggering creature\\. (Failure: .+)$`),
+    reads: (m) => ({ is: "stares", feet: Number(m[1]), act: `${m[2]}, one creature within ${m[1]} feet. ${m[3]}` }),
+  },
+  {
+    says: new RegExp(`^Trigger: Another creature the ${IT} can see ends its move within (\\d+) feet of the ${IT}\\. Response: The ${IT} uses Teleport, but its destination space must be within (\\d+) feet of the triggering creature\\.$`),
+    reads: (m) => ({ is: "follows", feet: Number(m[1]), near: Number(m[2]) }),
+  },
+  {
+    says: new RegExp(`^Trigger: A creature or a source of Bright Light moves within (\\d+) feet of the ${IT}\\. Response: The ${IT} emits a shriek audible within (\\d+) feet of itself for 1 minute or until the ${IT} dies\\.$`),
+    reads: (m) => ({ is: "shrieks", feet: Number(m[1]), heard: Number(m[2]) }),
   },
 ];
 

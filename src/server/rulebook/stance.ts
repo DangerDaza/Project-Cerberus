@@ -11,6 +11,7 @@ import { shownBy } from "../../shared/rulebook-lamps.ts";
 import { helpLean } from "../../shared/rulebook-help.ts";
 import { takingHold } from "../../shared/rulebook-proof.ts";
 import { guardWhy, leanOf, stanceOf, type Stance } from "../../shared/rulebook-tell.ts";
+import { traitOf } from "../../shared/rulebook-traits.ts";
 import { limitMissing, limitWhy, missing, turnsLeft, type Spends, type TurnLeft } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll, SceneEventData } from "../../shared/types.ts";
 import { hoursBetween } from "../../shared/time.ts";
@@ -216,7 +217,7 @@ export function turnLeftNow(
   const fight = fightIn(lines);
   const me = fight?.fighters.find((f) => f.personId === personId);
   if (!fight || !me) return null;
-  const left = turnsLeft(lines, (id) => ownProof(world, id))(personId);
+  const left = turnsLeft(lines, (id) => ownProof(world, id), (id) => traitOf(sheetIn(world, storyId, id), "reactive") !== undefined)(personId);
   // A companion acts in the turn of whoever it belongs to.
   const holder = me.of !== undefined && fight.turn === me.of ? fight.fighters.find((f) => f.personId === me.of) : undefined;
   const numb = lastingOf(lines).some((g) => g.what === "no-reaction" && g.personId === personId);
