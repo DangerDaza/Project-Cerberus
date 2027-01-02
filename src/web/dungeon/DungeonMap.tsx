@@ -2,14 +2,15 @@
 // people say (docs/decisions.md Du1).
 //
 // Walking happens here and asks the server nothing but to remember where it ended, and what a room that was found looks
-// like. A tap walks there, or up to a door or a thing. A drag looks around, and two fingers or the wheel make it larger.
+// like. A tap walks there, or up to a door or a thing. A finger that drags looks around, and so does
+// the mouse with its right button: its left one only walks. Two fingers or the wheel make it larger.
 
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type PointerEvent, type Ref } from "react";
-import { groundNow, inReach, nameFor, placesBeside, pressedAt, reaches, roomAt, wayTo, wayToReach, wordFor, type Dungeon, type DungeonView, type Pressed } from "../../shared/dungeon.ts";
+import { groundNow, hiddenAt, hiddenNear, inReach, nameFor, placeAt, placesBeside, pressedAt, reaches, roomAt, wayTo, wayToReach, wordFor, type Dungeon, type DungeonView, type Pressed } from "../../shared/dungeon.ts";
 import { sameSquare, solidAt, type Square } from "../../shared/rulebook-map.ts";
 import { lessMotionNow } from "../comfort.ts";
 import { Button } from "../ui.tsx";
-import { drawFrame, lightOf, loadPictures, paintDark, paintGround, squaresLit, TILE, type Pictures, type Walker } from "./draw.ts";
+import { drawFrame, lightOf, loadPictures, paintDark, paintGround, squaresLit, stoneOf, TILE, type Pictures, type Walker } from "./draw.ts";
 
 /** How long one square takes, in milliseconds. */
 const STEP_MS = 190;
@@ -18,8 +19,10 @@ const FINGER = 52;
 const MOUSE = 64;
 const SMALLEST = 20;
 const LARGEST = 128;
-/** How far a finger may slip and still be a tap. */
-const SLIP = 9;
+/** How far a finger may slip and still be a tap, and how far when it is off again at once: a quick one is never a look around. */
+const SLIP = 12;
+const QUICK_SLIP = 32;
+const QUICK_MS = 220;
 
 const clamp = (n: number, low: number, high: number): number => Math.max(low, Math.min(high, n));
 type Now = NonNullable<DungeonView["now"]>;
@@ -52,7 +55,14 @@ interface Moving {
   along: boolean;
   /** How many things are on their way to the server. */
   sent: number;
+  /** They have come where somebody may be waiting, and stand still until the server has said so. */
+  waits: boolean;
 }
+
+const idOf = (p: Pressed): string => (p.kind === "door" ? p.door.id : p.kind === "trap" ? p.trap.id : p.thing.id);
+
+/** Somebody on the ground, for as long as they are. */
+const LIES: NonNullable<Walker["does"]> = { what: "fall", part: 1 };
 
 type Side = "over" | "right" | "left" | "under";
 const SIDES: readonly Side[] = ["over", "right", "left", "under"];
@@ -103,6 +113,7 @@ export function DungeonMap({
   onBubble,
   onMove,
   onUse,
+  onSearch,
   onTold,
   onLeave,
 }: {
@@ -116,6 +127,7 @@ export function DungeonMap({
   /** False when the server would not have it. */
   onMove: (to: Square) => Promise<boolean>;
   onUse: (id: string) => Promise<boolean>;
+  onSearch: () => Promise<boolean>;
   /** Something the screen can say by itself: a door that is locked, or a thing looked at before. */
   onTold: (text: string) => void;
   onLeave: () => void;
@@ -133,19 +145,20 @@ export function DungeonMap({
   live.current = { now, still, onMove, onUse, onTold, onLeave };
   const placed = (at: Square): Square[] => [at, ...placesBeside(groundNow(d, now), at, now.walks.length - 1)];
   const m = useRef<Moving | null>(null);
-  m.current ??= { at: placed(now.at), step: null, facing: now.walks.map(() => 0 as const), way: [], then: null, held: null, camera: null, along: true, sent: 0 };
+  m.current ??= { at: placed(now.at), step: null, facing: now.walks.map(() => 0 as const), way: [], then: null, held: null, camera: null, along: true, sent: 0, waits: false };
 
-  const figures = now.walks.map((w) => w.figure).join(" ");
+  const looks = [...now.walks.map((w) => w.figure), ...now.foes.map((f) => f.look)];
+  const figures = [...new Set(looks)].sort().join(" ");
   useEffect(() => {
     let gone = false;
-    loadPictures(now.walks.map((w) => w.figure)).then(
+    loadPictures(d, looks, now.foes.some((f) => f.down) || now.walks.some((w) => w.down)).then(
       (p) => !gone && setPictures(p),
       () => !gone && setFailed("The pictures of the dungeon could not be loaded."),
     );
     return () => void (gone = true);
     // The names of the figures say when others are needed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [figures]);
+  }, [figures, now.foes.length]);
 
   // ---- walking ----------------------------------------------------------------------------
 
@@ -156,6 +169,7 @@ export function DungeonMap({
     line.current = line.current.then(ask).then((ok) => {
       const g = m.current!;
       g.sent -= 1;
+      g.waits = false;
       // It would not have it: everyone goes back to where the server has them.
       if (!ok) putAt(live.current.now.at);
     });
@@ -176,12 +190,26 @@ export function DungeonMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [atX, atY, now.open.length]);
 
+  // A trap was seen, or went off: everyone stops where the server has them, and wherever they were going is forgotten.
+  const traps = now.noticed.length + now.sprung.length;
+  const knew = useRef(traps);
+  useEffect(() => {
+    if (traps > knew.current) {
+      // Also a key that is held down: it has to be pressed anew.
+      m.current!.held = null;
+      putAt({ x: atX, y: atY });
+    }
+    knew.current = traps;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [traps]);
+
   const press = useCallback((p: Pressed): void => {
     const { now: run } = live.current;
     if (p.kind === "door") {
       if (p.door.needs && !run.has.includes(p.door.needs)) live.current.onTold(p.door.shut ?? "It is locked.");
       send(() => live.current.onUse(p.door.id));
-    } else if (p.thing.id === d.out) live.current.onLeave();
+    } else if (p.kind === "trap") send(() => live.current.onUse(p.trap.id));
+    else if (p.thing.id === d.out) live.current.onLeave();
     else if (run.used.includes(p.thing.id)) live.current.onTold(p.thing.act!.tells);
     else send(() => live.current.onUse(p.thing.id));
   }, [d, send]);
@@ -224,6 +252,7 @@ export function DungeonMap({
       if (by[key]) {
         e.preventDefault();
         const g = m.current!;
+        if (e.repeat && !g.held) return;
         [g.held, g.way, g.then] = [by[key], [], null];
       } else if (key === "e" || (key === "Enter" && on === canvas.current)) {
         e.preventDefault();
@@ -264,14 +293,18 @@ export function DungeonMap({
 
   const walks = useRef(now.walks);
   walks.current = now.walks;
+  const foes = useRef(now.foes);
+  foes.current = now.foes;
   useEffect(() => {
     if (!pictures) return;
-    const ground = paintGround(d, pictures.crypt);
+    const ground = paintGround(d, pictures[stoneOf(d)]!);
     let asked = 0;
     let lit: { key: string; light: Float32Array; dark: HTMLCanvasElement } = { key: "", light: new Float32Array(0), dark: ground };
     let shown = "";
     /** Rooms whose finding is on its way to the server. */
     const told = new Set<string>();
+    /** Traps the server was asked about, which nobody saw. */
+    const missed = new Set<string>();
 
     const walk = (ms: number): void => {
       const g = m.current!;
@@ -284,7 +317,13 @@ export function DungeonMap({
         const found = room !== undefined && !run.rooms.includes(room.id) && !told.has(room.id);
         const goesOn = g.way.length > 0 || (g.held !== null && !solidAt(groundNow(d, run), { x: here.x + g.held.x, y: here.y + g.held.y }));
         if (found) told.add(room.id);
-        if (found || !goesOn || waits) send(() => live.current.onMove(here));
+        // Enemies may be in there, and only the server knows: nobody goes on until it has answered.
+        g.waits = room !== undefined && d.foes.some((f) => f.room === room.id) && (found || !run.met.includes(room.id) || foes.current.some((f) => !f.down && roomAt(d, f)?.id === room.id));
+        // The same with a trap nobody has seen: the server knows who sees it, and whether it goes off.
+        const unseen = hiddenNear(d, run, here).filter((t) => !missed.has(t.id));
+        unseen.forEach((t) => missed.add(t.id));
+        if (unseen.length > 0 || hiddenAt(d, run, here)) g.waits = true;
+        if (found || g.waits || !goesOn || waits) send(() => live.current.onMove(here));
         if (!goesOn || waits) {
           setStands(here);
           setWalking(false);
@@ -293,8 +332,9 @@ export function DungeonMap({
           if (p && !waits && reaches(p, here)) press(p);
           return;
         }
+        if (g.waits) return;
         begin(ended);
-      } else if (!g.step && !waits && (g.way.length > 0 || g.held)) begin(ms);
+      } else if (!g.step && !waits && !g.waits && (g.way.length > 0 || g.held)) begin(ms);
     };
     const begin = (since: number): void => {
       const g = m.current!;
@@ -327,8 +367,10 @@ export function DungeonMap({
       const walkers: Walker[] = walks.current.map((who, i) => {
         const to = g.at[i] ?? g.at[0]!;
         const from = g.step?.from[i] ?? to;
-        return { personId: who.personId, figure: who.figure, x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part, facing: g.facing[i] ?? 0, walking: g.step !== null && !sameSquare(from, to) };
+        return { personId: who.personId, look: who.figure, x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part, facing: g.facing[i] ?? 0, walking: g.step !== null && !sameSquare(from, to), ...(who.down ? { does: LIES } : {}) };
       });
+      // Whoever is down is carried along, and is seen only where nobody else is left to be.
+      const seen = [...walkers.filter((x, i) => i === 0 || !x.does), ...foes.current.map((f): Walker => ({ personId: f.personId, look: f.look, x: f.x, y: f.y, facing: 0, walking: false, ...(f.down ? { does: LIES } : {}) }))];
       const lead = walkers[0]!;
 
       // The camera: it goes along with whoever is played, and stops where the map does. It opens where it belongs.
@@ -354,15 +396,15 @@ export function DungeonMap({
       const k = (v.cell / TILE) * px;
       const [left, top] = [Math.round((w * px) / 2 - v.x * TILE * k), Math.round((h * px) / 2 - v.y * TILE * k)];
       // Nothing flickers and nobody moves: the same picture is not drawn again.
-      const same = `${key}/${left}/${top}/${k}/${w}/${h}/${run.used.length}/${JSON.stringify(walkers)}/${g.way.length}`;
+      const same = `${key}/${run.noticed.length}/${run.sprung.length}/${run.safe.length}/${left}/${top}/${k}/${w}/${h}/${run.used.length}/${JSON.stringify(seen)}/${g.way.length}`;
       if (!less || g.step || same !== shown) {
         shown = same;
         c.setTransform(1, 0, 0, 1, 0, 0);
         c.fillStyle = "#07080c";
         c.fillRect(0, 0, w * px, h * px);
         c.setTransform(k, 0, 0, k, left, top);
-        const near = reach && !(reach.kind === "thing" && run.used.includes(reach.thing.id)) ? squaresLit(d, reach.kind === "door" ? reach.door.id : reach.thing.id) : [];
-        drawFrame(c, { d, run, pictures, ground, dark: lit.dark, light: lit.light, walkers, near, goal: g.way.at(-1) ?? null, ms, still: less });
+        const near = reach && !(reach.kind === "thing" && run.used.includes(reach.thing.id)) ? squaresLit(d, idOf(reach)) : [];
+        drawFrame(c, { d, run, pictures, ground, dark: lit.dark, light: lit.light, walkers: seen, near, goal: g.way.at(-1) ?? null, ms, still: less });
       }
 
       placeBubbles([...overs.current.values()], walkers.map((x) => ({ id: x.personId, x: w / 2 + (x.x + 0.5 - v.x) * v.cell, y: h / 2 + (x.y + 1 - v.y) * v.cell, cell: v.cell })), w, h);
@@ -374,8 +416,10 @@ export function DungeonMap({
   // ---- fingers and the mouse ----------------------------------------------------------------
 
   const fingers = useRef(new Map<number, { x: number; y: number }>());
-  const from = useRef({ x: 0, y: 0 });
+  /** Where and when the first finger came down, and what the map showed then. */
+  const from = useRef({ x: 0, y: 0, ms: 0, camera: null as Moving["camera"], along: true });
   const slipped = useRef(false);
+  const several = useRef(false);
   const spotOf = (e: { clientX: number; clientY: number }): { x: number; y: number } => {
     const r = canvas.current!.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -402,16 +446,19 @@ export function DungeonMap({
     return () => el.removeEventListener("wheel", wheel);
   }, [zoom]);
   const onDown = (e: PointerEvent<HTMLCanvasElement>): void => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 && !(e.pointerType === "mouse" && e.button === 2)) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     fingers.current.set(e.pointerId, spotOf(e));
-    slipped.current = fingers.current.size > 1;
-    if (fingers.current.size === 1) from.current = spotOf(e);
+    several.current = fingers.current.size > 1;
+    slipped.current = several.current;
+    if (fingers.current.size === 1) from.current = { ...spotOf(e), ms: e.timeStamp, camera: m.current!.camera && { ...m.current!.camera }, along: m.current!.along };
   };
   const onDrag = (e: PointerEvent): void => {
     const was = fingers.current.get(e.pointerId);
     const v = m.current!.camera;
     if (!was || !v) return;
+    // The mouse's left button only walks, wherever it slips to.
+    if (e.pointerType === "mouse" && !(e.buttons & 2)) return;
     const p = spotOf(e);
     if (!slipped.current && Math.hypot(p.x - from.current.x, p.y - from.current.y) < SLIP) return;
     const start = slipped.current ? was : from.current;
@@ -426,9 +473,17 @@ export function DungeonMap({
   };
   const onUp = (e: PointerEvent): void => {
     const was = fingers.current.delete(e.pointerId);
-    const v = m.current!.camera;
-    if (!was || slipped.current || fingers.current.size > 0 || !v) return;
-    const p = spotOf(e);
+    const g = m.current!;
+    if (!was || e.button === 2 || fingers.current.size > 0 || !g.camera) return;
+    let p = spotOf(e);
+    const { ms, camera, along, ...began } = from.current;
+    if (slipped.current) {
+      if (several.current || e.timeStamp - ms > QUICK_MS || Math.hypot(p.x - began.x, p.y - began.y) > QUICK_SLIP) return;
+      // A quick tap that slipped: what it pulled along goes back, and it counts where it came down.
+      p = began;
+      if (camera) [g.camera, g.along] = [camera, along];
+    } else if (e.pointerType === "mouse") p = began;
+    const v = g.camera;
     const { w, h } = size.current;
     goTo({ x: Math.floor(v.x + (p.x - w / 2) / v.cell), y: Math.floor(v.y + (p.y - h / 2) / v.cell) });
   };
@@ -449,6 +504,7 @@ export function DungeonMap({
         onPointerMove={onDrag}
         onPointerUp={onUp}
         onPointerCancel={onCancel}
+        onContextMenu={(e) => e.preventDefault()}
       />
       {failed && <p className="dungeon-failed">{failed}</p>}
       {bubbles.map((b) => (
@@ -475,9 +531,16 @@ export function DungeonMap({
           {"\u2212"}
         </button>
       </div>
+      {!walking && !still && !now.walks[0]?.down && !now.searched.includes(placeAt(d, stands)) && (
+        <div className="dungeon-search">
+          <Button small onClick={() => send(onSearch)}>
+            Search for traps
+          </Button>
+        </div>
+      )}
       {near && !still && (
         <div className="dungeon-act">
-          <Button look="primary" onClick={act} data-dungeon-act={near.kind === "door" ? near.door.id : near.thing.id}>
+          <Button look="primary" onClick={act} data-dungeon-act={idOf(near)}>
             {wordFor(d, near)}: {nameFor(near)}
           </Button>
         </div>

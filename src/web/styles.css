@@ -128,6 +128,18 @@
   --intro-black: #050202;
   --intro-paper: #f3e7da;
   --intro-red: #dc1810;
+  /* What is laid over the picture of a dungeon in a fight: the picture is the same in every theme, and so are these. */
+  --crypt-now: #ffe9b8;
+  --crypt-ground: #07080c;
+  --crypt-hair: #33384a;
+  --crypt-edge: #737b93;
+  --crypt-k1: #f0e6d0;
+  --crypt-k2: #d8cfbd;
+  --crypt-k3: #b9b2a5;
+  --crypt-k4: #a19cb0;
+  --crypt-lit: #8fc4ff;
+  --crypt-foe: #ff7a5c;
+  --crypt-foe-name: #ffb49f;
   --type-intro: "League Gothic", "Arial Narrow", Impact, sans-serif;
 
   /* A theme dressed in blocks (the last part of this file): a page's name, and the thick red line. */
@@ -5631,6 +5643,58 @@ button.fighter[aria-pressed="true"] {
   fill: none;
   stroke: var(--k3);
 }
+/* In a dungeon the ground is a picture with the colours of its own (the same in every theme), and whoever stands on it
+   is drawn as themselves. What the map lays over it is light on dark. */
+.fight-map[data-pictured] {
+  --now: var(--crypt-now);
+  --ground: var(--crypt-ground);
+  --hair: var(--crypt-hair);
+  --edge: var(--crypt-edge);
+  --k1: var(--crypt-k1);
+  --k2: var(--crypt-k2);
+  --k3: var(--crypt-k3);
+  --k4: var(--crypt-k4);
+  background: var(--ground);
+}
+.fight-map > canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+[data-pictured] .map-lit {
+  fill: var(--crypt-lit);
+  opacity: 0.24;
+}
+[data-pictured] .map-far {
+  fill: var(--crypt-lit);
+  opacity: 0.1;
+}
+[data-pictured] .map-dim {
+  opacity: 0.45;
+}
+.map-foot ellipse,
+.map-piece.map-foot path,
+.map-piece.map-foot[data-side="against"] path {
+  fill: none;
+  stroke-width: 2;
+  stroke: var(--now);
+}
+.map-piece.map-foot[data-side="against"] path {
+  stroke: var(--crypt-foe);
+}
+.map-piece.map-foot[data-side] text {
+  fill: var(--now);
+  stroke: var(--ground);
+  stroke-width: 3;
+  paint-order: stroke;
+}
+.map-piece.map-foot[data-side="against"] text {
+  fill: var(--crypt-foe-name);
+}
+.map-piece.map-foot[data-marked] > ellipse:first-of-type,
+.map-piece.map-foot[data-marked] > path:first-of-type {
+  stroke-width: 5;
+}
 .map-away {
   position: absolute;
   width: 44px;
@@ -6043,6 +6107,18 @@ button.fighter[aria-pressed="true"] {
   font: inherit;
   font-size: var(--size-head);
   cursor: pointer;
+}
+.dungeon-search {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+}
+.dungeon-search > .btn {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: var(--rule) solid var(--edge);
+  background: var(--ground);
+  text-decoration: none;
 }
 .dungeon-act {
   position: absolute;

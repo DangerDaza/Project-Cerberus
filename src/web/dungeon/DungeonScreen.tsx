@@ -1,24 +1,26 @@
 // A dungeon on its own screen: the map, and beside it (on a phone under it) what was found and said, with the line to
-// talk on. Where nobody is in a dungeon yet, it asks which one, and who comes along.
+// talk on. Where nobody is in one yet, it tells of the one the story has come to, and asks who comes along.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { pageBlocks } from "../../shared/blocks.ts";
-import { dungeonOf } from "../../shared/dungeon-crypt.ts";
-import { PARTY_MOST, roomAt, type DungeonRequest } from "../../shared/dungeon.ts";
+import { PARTY_MOST, roomAt, type Dungeon, type DungeonRequest } from "../../shared/dungeon.ts";
 import type { ColourGround } from "../../shared/personcolour.ts";
-import type { LiveInfo, PlayState } from "../../shared/types.ts";
+import type { LiveInfo, PlayState, TakenBack } from "../../shared/types.ts";
 import { fitHeight } from "../lib.ts";
 import { follows, spotOf } from "../play/away.ts";
 import { StoryText } from "../play/StoryText.tsx";
-import { EventMessage } from "../play/Transcript.tsx";
+import { DungeonTold, EventMessage, isTold } from "../play/Transcript.tsx";
 import { Button } from "../ui.tsx";
 import { DungeonMap, type Bubble, type MapHandle } from "./DungeonMap.tsx";
+import { planNow } from "./plan.ts";
 
 /** How much of a reply fits over a head. The whole of it is in the chat. */
 const BUBBLE_MOST = 110;
 /** How long a bubble stays: a moment, and time to read it. */
 const staysFor = (text: string): number => 4500 + text.length * 70;
 const TOLD_MS = 7000;
+/** How much of what Undo took back is shown. */
+const TOOK_MOST = 90;
 
 export interface DungeonScreenProps {
   worldId: string;
@@ -32,7 +34,9 @@ export interface DungeonScreenProps {
   onDraft: (text: string) => void;
   onSend: () => void;
   onStop: () => void;
-  onUndo: () => void;
+  /** Takes the newest thing back that came after the line they went in with. */
+  onUndo: (since: number) => Promise<TakenBack | null>;
+  onPutBack: () => void;
   act: (input: DungeonRequest) => Promise<boolean>;
   /** Leaves for the story's own page. */
   toStory: () => void;
@@ -41,15 +45,13 @@ export interface DungeonScreenProps {
 
 export function DungeonScreen(props: DungeonScreenProps) {
   const now = props.state.dungeon?.now ?? null;
-  const d = now && dungeonOf(now.dungeon);
-  return now && d ? <Inside {...props} now={now} d={d} /> : <GoingIn {...props} />;
+  return now ? <Inside {...props} now={now} d={planNow(now.plan)} /> : <GoingIn {...props} />;
 }
 
 // ---- before going in ---------------------------------------------------------------------------
 
 function GoingIn({ state, busy, act, storyHref, notices }: DungeonScreenProps) {
   const view = state.dungeon;
-  const [picked, setPicked] = useState(view?.ready[0]?.id ?? "");
   const [party, setParty] = useState<number[]>(() => (view?.could ?? []).slice(0, PARTY_MOST).map((w) => w.personId));
   const [going, setGoing] = useState(false);
   if (!view) {
@@ -62,23 +64,24 @@ function GoingIn({ state, busy, act, storyHref, notices }: DungeonScreenProps) {
       </main>
     );
   }
+  const place = view.ready[0];
+  if (!place) {
+    return (
+      <main className="page page-alone">
+        {notices}
+        <h1>No dungeon here</h1>
+        <p>The story has not brought you to one just now. When it does, the way in stands under the story.</p>
+        <a href={storyHref}>Back to the story</a>
+      </main>
+    );
+  }
   const full = party.length >= PARTY_MOST;
+  const told = `${/[.!?]$/.test(place.about) ? place.about : `${place.about}.`}${place.again ? " You were in there before, and it is as you left it." : ""}`.replace(/^\p{L}/u, (c) => c.toUpperCase());
   return (
     <main className="page page-alone dungeon-going">
       {notices}
-      <h1>Go into a dungeon</h1>
-      <fieldset>
-        <legend>Which one</legend>
-        {view.ready.map((x) => (
-          <label key={x.id} className="dungeon-pick">
-            <input type="radio" name="dungeon" checked={picked === x.id} onChange={() => setPicked(x.id)} />
-            <span>
-              <b>{x.name}</b>
-              <small>{x.about}</small>
-            </span>
-          </label>
-        ))}
-      </fieldset>
+      <h1>{place.name}</h1>
+      <p>{told}</p>
       <fieldset>
         <legend>Who comes along, {PARTY_MOST} at most</legend>
         {view.could.length === 0 && <p className="fine">Nobody else is in the scene, so you would go alone. You can bring someone into the scene from the story first.</p>}
@@ -98,10 +101,10 @@ function GoingIn({ state, busy, act, storyHref, notices }: DungeonScreenProps) {
       <p className="row">
         <Button
           look="primary"
-          disabled={busy || going || !picked}
+          disabled={busy || going}
           onClick={() => {
             setGoing(true);
-            void act({ do: "enter", dungeon: picked, party }).then(() => setGoing(false));
+            void act({ do: "enter", dungeon: place.id, party }).then(() => setGoing(false));
           }}
         >
           Go in
@@ -115,7 +118,7 @@ function GoingIn({ state, busy, act, storyHref, notices }: DungeonScreenProps) {
 
 // ---- inside ------------------------------------------------------------------------------------
 
-function Inside({ worldId, state, live, busy, colours, storyHref, fightHref, draft, onDraft, onSend, onStop, onUndo, act, toStory, notices, now, d }: DungeonScreenProps & { now: NonNullable<NonNullable<PlayState["dungeon"]>["now"]>; d: NonNullable<ReturnType<typeof dungeonOf>> }) {
+function Inside({ worldId, state, live, busy, colours, storyHref, fightHref, draft, onDraft, onSend, onStop, onUndo, onPutBack, act, toStory, notices, now, d }: DungeonScreenProps & { now: NonNullable<NonNullable<PlayState["dungeon"]>["now"]>; d: Dungeon }) {
   const map = useRef<MapHandle>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
@@ -175,6 +178,23 @@ function Inside({ worldId, state, live, busy, colours, storyHref, fightHref, dra
     return () => window.clearTimeout(t);
   }, [told]);
 
+  // ---- taking back ------------------------------------------------------------------------
+  // Only what came after they went in, one press at a time, and it says what came off.
+  // The room they came down into was written with their going in, and goes with it.
+  const came = state.messages[entered + 1];
+  const began = (came?.deed?.do === "room" ? came : state.messages[entered])?.id ?? 0;
+  const [taking, setTaking] = useState(false);
+  function undo(): void {
+    setTaking(true);
+    void onUndo(began)
+      .then((back) => {
+        if (!back) return;
+        const took = back.took.replace(/\s+/g, " ").trim();
+        setTold(`Taken back: ${took.length > TOOK_MOST ? `${took.slice(0, TOOK_MOST - 1).trimEnd()}…` : took || "the last thing."}`);
+      })
+      .finally(() => setTaking(false));
+  }
+
   // ---- the chat ---------------------------------------------------------------------------
   const foot = useRef(true);
   const was = useRef<ReturnType<typeof spotOf>>({ top: 0, most: 0 });
@@ -196,14 +216,29 @@ function Inside({ worldId, state, live, busy, colours, storyHref, fightHref, dra
   const fighting = !!state.rulebook?.fight;
   const asks = !!state.rulebook?.ask;
   const room = roomAt(d, now.at);
+  const lies = now.walks[0]?.down === true;
+  const carried = now.walks.slice(1).filter((w) => w.down).map((w) => w.name.split(" ")[0]!);
   return (
     <div className="dungeon" data-dungeon={d.id}>
       <header className="dungeon-top">
         <h1>{d.name}</h1>
         <span className="dungeon-room" aria-live="polite">{room ? room.name : "a passage"}</span>
-        {state.canUndo && !busy && (
-          <Button small look="quiet" onClick={onUndo}>
+        {began > 0 && newest > began && !busy && (
+          <Button small look="quiet" disabled={taking} onClick={undo}>
             Undo
+          </Button>
+        )}
+        {state.canRedo && !busy && (
+          <Button
+            small
+            look="quiet"
+            disabled={taking}
+            onClick={() => {
+              setTold("");
+              onPutBack();
+            }}
+          >
+            Put it back
           </Button>
         )}
         <a href={storyHref}>Into the story</a>
@@ -222,6 +257,7 @@ function Inside({ worldId, state, live, busy, colours, storyHref, fightHref, dra
         }}
         onMove={(to) => act({ do: "move", to })}
         onUse={(id) => act({ do: "use", id })}
+        onSearch={() => act({ do: "search" })}
         onTold={setTold}
         onLeave={() => void act({ do: "leave" }).then((ok) => ok && toStory())}
       />
@@ -239,6 +275,7 @@ function Inside({ worldId, state, live, busy, colours, storyHref, fightHref, dra
         >
           {lines.map((m, i) => {
             const age = i === lines.length - 1 ? 0 : 1;
+            if (isTold(m)) return <DungeonTold key={m.id} message={m} age={age} worldId={worldId} people={state.people} knownNames={names} colours={colours} />;
             if (m.role === "event") return <EventMessage key={m.id} message={m} seq={1} age={age} />;
             if (m.role === "player") {
               return (
@@ -263,6 +300,16 @@ function Inside({ worldId, state, live, busy, colours, storyHref, fightHref, dra
         {told && (
           <p className="dungeon-told" role="status">
             {told}
+          </p>
+        )}
+        {!fighting && lies && (
+          <p className="dungeon-told" data-lies>
+            {own} is down, and the party goes nowhere until they are up again. <a href={storyHref}>Heal or rest in the story</a>
+          </p>
+        )}
+        {!fighting && !lies && carried.length > 0 && (
+          <p className="dungeon-told" data-lies>
+            {listed(carried)} {carried.length > 1 ? "are" : "is"} down, and the others carry them. <a href={storyHref}>Heal or rest in the story</a>
           </p>
         )}
         {fighting ? (
@@ -306,5 +353,7 @@ function Inside({ worldId, state, live, busy, colours, storyHref, fightHref, dra
     </div>
   );
 }
+
+const listed = (names: string[]): string => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : (names[0] ?? ""));
 
 const versionOf = (state: PlayState): string => `${state.lastNarratorId}/${state.messages.find((m) => m.id === state.lastNarratorId)?.variant?.id ?? 0}`;

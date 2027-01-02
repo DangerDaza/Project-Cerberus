@@ -8,7 +8,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { keepSame } from "../../shared/keep.ts";
-import type { LiveInfo, PlayState, StreamEvent } from "../../shared/types.ts";
+import type { LiveInfo, PlayState, StreamEvent, TakenBack } from "../../shared/types.ts";
 import type { AskedReply } from "../../shared/voice.ts";
 import { api, ApiError, messageOf } from "../api.ts";
 import { takeBegunHere } from "../voice/byItself.ts";
@@ -47,7 +47,8 @@ export interface PlayHandle {
   /** Run something that answers with the story as it now stands. True if it worked. */
   act: (request: () => Promise<PlayState>) => Promise<boolean>;
   /** Takes back the last thing that happened or, given a line, that line and everything below it. */
-  undo: (from?: number) => Promise<{ text: string; note: string } | null>;
+  /** `from` is the line Delete was pressed on. `since` is one that nothing before it is to come off. */
+  undo: (from?: number, since?: number) => Promise<TakenBack | null>;
   /** Puts back what Undo last took off. Answers with what Undo had handed to the line. */
   redo: () => Promise<{ text: string; note: string } | null>;
   stop: () => void;
@@ -333,10 +334,10 @@ export function usePlay(worldId: string, storyId: number): PlayHandle {
     [use],
   );
 
-  const undo = useCallback(async (from?: number): Promise<{ text: string; note: string } | null> => {
+  const undo = useCallback(async (from?: number, since?: number): Promise<TakenBack | null> => {
     const n = ++sent.current;
     try {
-      const result = from === undefined ? await api.undo(worldId, storyId) : await api.cut(worldId, storyId, from);
+      const result = from === undefined ? await api.undo(worldId, storyId, since) : await api.cut(worldId, storyId, from);
       use(n, result.state);
       setNotice(null);
       return result.restored;
