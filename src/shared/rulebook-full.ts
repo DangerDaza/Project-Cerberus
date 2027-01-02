@@ -540,6 +540,8 @@ export type BookEvent =
       lasts?: { name: string; stops: string[] };
       /** It was damage that one of their Traits goes by: a Troll's Regeneration does nothing on its next turn, and a Flesh Golem shrinks from Fire. */
       burnt?: true;
+      /** How much of it was of the kind that cuts a limb off them, after every defence of theirs: a Troll's Loathsome Limbs (docs/rulebook.md R250). */
+      cut?: number;
     }
   /**
    * With `raised`, it is no healing: a spell raised their Hit Point maximum by that much and their Hit Points with

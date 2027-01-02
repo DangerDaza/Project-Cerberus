@@ -32,6 +32,7 @@ import { spellEvents } from "./hold.ts";
 import { mapAim } from "./attack.ts";
 import { countedConditions } from "./light.ts";
 import { lastingNow, pay, turnLeftNow } from "./stance.ts";
+import { ravesBegins } from "./raves.ts";
 import { regrows } from "./traits.ts";
 import { nearbyBegins } from "./nearby.ts";
 
@@ -144,6 +145,8 @@ export function turnBegins(world: WorldDb, storyId: number): void {
     clingsBegins(world, storyId, personId);
     // And a Troll's wounds close, or it dies of them (traits.ts; docs/rulebook.md R239).
     regrows(world, storyId, personId);
+    // And a golem that is Bloodied may go berserk (raves.ts; docs/rulebook.md R250).
+    ravesBegins(world, storyId, personId);
     // And what whoever is near somebody goes through for it, a Ghast's stench or a Barbed Devil's hide (nearby.ts; docs/rulebook.md R241).
     nearbyBegins(world, storyId, personId);
     // And a companion climbs out of what swallowed it, once that is dead (swallow.ts; docs/rulebook.md R234).

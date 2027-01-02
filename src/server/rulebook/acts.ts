@@ -55,7 +55,7 @@ import { reachesNow } from "./reaches.ts";
 import { sheetIn } from "./shape.ts";
 import { charge, d4sNow, lastingNow, turnLeftNow } from "./stance.ts";
 import { checkFor, evenOut } from "./throw.ts";
-import { traitOf, walksWebs } from "../../shared/rulebook-traits.ts";
+import { traitOf, traitsOf, walksWebs } from "../../shared/rulebook-traits.ts";
 import { bodily, type Lot } from "./traits.ts";
 import { usesNow, vitalsNow } from "./used.ts";
 import { mustReach } from "./wards.ts";
@@ -103,7 +103,7 @@ export function actsSpent(world: WorldDb, storyId: number, personId: number): { 
 /** What of a stat block's can be used only so often: its actions, the Bonus Actions that move somebody (rushes.ts), what it puts about itself (veils.ts), and what answers a blow (retorts.ts). */
 function limitedNow(world: WorldDb, storyId: number, personId: number): { name: string; limit?: ActLimit }[] {
   const sheet = sheetIn(world, storyId, personId);
-  return [...actsOf(sheet), ...rushesOf(sheet), ...veilsOf(sheet), ...retortsOf(sheet)].filter((a) => a.limit);
+  return [...actsOf(sheet), ...rushesOf(sheet), ...veilsOf(sheet), ...retortsOf(sheet), ...traitsOf(sheet)].filter((a) => a.limit);
 }
 
 /** Why an action cannot be used again yet, or nothing. */

@@ -77,6 +77,7 @@ import { metComing, readiedNow, settleReady } from "./ready.ts";
 import { comesOver, reachInside, walkIn } from "./area.ts";
 import { markTell } from "./fight.ts";
 import { breaksSays, charmedWhy, charmersNow, showsSays } from "./charmed.ts";
+import { strayWhy } from "./raves.ts";
 import { passedWhy, turnedAttack, wardOn, wardSave } from "./ward.ts";
 import { imageKept, imageOn, imageThrow, unfooled, type ImageThrown } from "./image.ts";
 import { unfooledWhy } from "../../shared/rulebook-image.ts";
@@ -323,6 +324,9 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   if (attacker.id === target.id) throw new UserError("Nobody attacks themselves. Deal that damage from \"Hit Points\".");
   // rules-glossary/rules-definitions/charmed-condition: "You can't attack the charmer".
   if (charmersNow(world, storyId, attacker.id).includes(target.id)) throw new UserError(charmedWhy(attacker.name, target.name, "attack them"), 409);
+  // monsters-a-z/clay-golem: "On each of its turns while berserk, the golem attacks the nearest creature it can see."
+  const stray = strayWhy(world, storyId, attacker, target.id);
+  if (stray) throw new UserError(stray, 409);
 
   const sheet = sheetIn(world, storyId, attacker.id);
   // spells/spell-descriptions/find-familiar: "A familiar can't attack, but it can take other actions as normal."

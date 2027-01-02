@@ -31,6 +31,8 @@ export const tiedElsewhere = (on: readonly Given[], personId: number, other: num
 
 /** The levels of Exhaustion somebody has for want of breath: "When a creature can breathe again, it removes all levels of Exhaustion it gained from suffocating." */
 export const chokedLevels = (on: readonly Given[], personId: number): number => on.reduce((n, g) => n + (g.what === "choking" && g.personId === personId ? (g.amount ?? 0) : 0), 0);
+/** And those a Troll has for its missing limbs: "The troll has 1 Exhaustion level for each missing limb" (docs/rulebook.md R250). */
+export const limbsMissing = (on: readonly Given[], personId: number): number => on.reduce((n, g) => n + (g.what === "limbs" && g.personId === personId ? (g.amount ?? 1) : 0), 0);
 
 const held = (g: Given): string => (g.what === "attached" ? `clings to ${g.who}` : `is wrapped around ${g.who}`);
 

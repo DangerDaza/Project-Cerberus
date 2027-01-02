@@ -6,7 +6,7 @@
 //
 // Pure: no database, no AI.
 
-import { words, type ActWords } from "./rulebook-actwords.ts";
+import { limitOf, words, type ActLimit, type ActWords } from "./rulebook-actwords.ts";
 import type { DamagePart } from "./rulebook-attack.ts";
 import { WINDS } from "./rulebook-mind.ts";
 import { ABILITIES } from "./rulebook-play.ts";
@@ -64,11 +64,17 @@ export type Does =
    * In the sun, or in any Bright Light, they have Disadvantage on attack rolls, and on ability checks and saving throws
    * where it says so. `takes`: so much damage as a turn of theirs begins in it.
    */
-  | { is: "wilts"; in: "sun" | "bright"; checks?: true; saves?: true; takes?: { amount: number; kind: string } };
+  | { is: "wilts"; in: "sun" | "bright"; checks?: true; saves?: true; takes?: { amount: number; kind: string } }
+  /** A turn, anybody's, that ends with them Bloodied and that dealt them so much damage of this kind takes a limb off them, which fights on as one of these (src/server/rulebook/limbs.ts). */
+  | { is: "sheds"; least: number; kind: string; into: string }
+  /** As a turn of theirs begins with them Bloodied they roll a d6, and on a 6 go for whoever is nearest from then on (src/server/rulebook/raves.ts). */
+  | { is: "raves" };
 
 export interface Trait {
   /** Its name, without how often it can be used. */
   name: string;
+  /** How often a day. */
+  limit?: ActLimit;
   does: Does;
   /** The book's words. */
   text: string;
@@ -172,6 +178,19 @@ const READS: readonly { says: RegExp; reads: (m: RegExpExecArray) => Does }[] = 
   { says: new RegExp(`^While in sunlight, the ${IT} has Disadvantage on ability checks and attack rolls\\.$`), reads: () => ({ is: "wilts", in: "sun", checks: true }) },
   { says: new RegExp(`^While in sunlight, the ${IT} has Disadvantage on D20 Tests\\.$`), reads: () => ({ is: "wilts", in: "sun", checks: true, saves: true }) },
   { says: new RegExp(`^While in Bright Light, the ${IT} has Disadvantage on attack rolls\\.$`), reads: () => ({ is: "wilts", in: "bright" }) },
+  {
+    says: new RegExp(
+      `^If the ${IT} ends any turn Bloodied and took (\\d+)\\+ (\\w+) damage during that turn, one of the ${IT}'s limbs is severed, falls into the ${IT}'s space, and becomes a ([\\w ]+)\\. The limb acts immediately after the ${IT}'s turn\\. The ${IT} has 1 Exhaustion level for each missing limb, and it grows replacement limbs the next time it regains Hit Points\\.$`,
+    ),
+    reads: (m) => ({ is: "sheds", least: Number(m[1]), kind: m[2]!, into: m[3]! }),
+  },
+  // That its maker can talk a Flesh Golem round is left to the story: the app keeps nothing of who made it.
+  {
+    says: new RegExp(
+      `^Whenever the ${IT} starts its turn Bloodied, roll 1d6\\. On a 6, the ${IT} goes berserk\\. On each of its turns while berserk, the ${IT} attacks the nearest creature it can see\\. If no creature is near enough to move to and attack, the ${IT} attacks an object\\. Once the ${IT} goes berserk, it (?:continues to be berserk|remains so) until it is destroyed or it is no longer Bloodied\\.`,
+    ),
+    reads: () => ({ is: "raves" }),
+  },
   // One of several weaknesses under one name. Of running water, a stake and a threshold the app keeps nothing.
   {
     says: new RegExp(`Sunlight\\. The ${IT} takes (\\d+) (\\w+) damage if it starts its turn in sunlight\\. While in sunlight, it has Disadvantage on attack rolls and ability checks\\.`),
@@ -185,7 +204,7 @@ export function readTrait(act: ActWords): Trait | undefined {
   const text = words(act.text);
   for (const { says, reads } of READS) {
     const m = says.exec(text);
-    if (m) return { name: words(act.name).replace(/\s*\([^)]*\)$/, ""), does: reads(m), text };
+    if (m) return { name: words(act.name).replace(/\s*\([^)]*\)$/, ""), ...(limitOf(act.name).limit ? { limit: limitOf(act.name).limit } : {}), does: reads(m), text };
   }
   return undefined;
 }
@@ -247,3 +266,11 @@ export const stuckWhy = (name: string, part: DamagePart, dice: readonly number[]
 export const solidSays = "It is inside something solid: a turn that ends there hurts them.";
 
 export const burstSays = (who: string): string => `${who} bursts apart as they die.`;
+
+// What a Troll's Loathsome Limbs and a golem's Berserk say (docs/rulebook.md R250).
+export const shedSays = (who: string, limb: string): string => `One of ${who}'s limbs is cut off, and goes on by itself: ${limb}.`;
+export const regrownSays = (who: string, limbs: number): string => `${limbs > 1 ? `${limbs} limbs grow` : "A limb grows"} on ${who} again.`;
+export const ravesSays = (who: string, d: number): string => (d >= 6 ? `${who} is Bloodied and throws a ${d} on 1d6: berserk. From now on they go for whoever is nearest.` : `${who} is Bloodied and throws a ${d} on 1d6. They keep to what they were told.`);
+/** Why somebody berserk cannot strike at whom they were sent at. */
+export const ravesWhy = (who: string, nearest: string): string => `${who} is berserk, and attacks the nearest creature they can see: ${nearest}.`;
+export const ravesAlone = (who: string): string => `${who} is berserk with nobody near enough to get at, and beats at whatever stands there.`;

@@ -4,7 +4,7 @@
 // Each is a line of its own, and the app's doing: `began` says so, and "Take it back" passes over it.
 
 import { startsWhy } from "../../shared/rulebook-breakfree.ts";
-import { DETACH_FEET, EXHAUSTION_DIES, chokedLevels, chokesSays, tieOf } from "../../shared/rulebook-clings.ts";
+import { DETACH_FEET, EXHAUSTION_DIES, chokedLevels, chokesSays, limbsMissing, tieOf } from "../../shared/rulebook-clings.ts";
 import { ledBy, type FightState } from "../../shared/rulebook-fight.ts";
 import { feebleDie, feebleDamageWhy, lastingFeeble, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
@@ -98,7 +98,7 @@ export function chokesAtTurnEnd(world: WorldDb, storyId: number, state: FightSta
     const g = lastingNow(world, storyId).find((x) => x.what === "choking" && x.personId === personId);
     if (!g || askedAlready(world, storyId, g)) continue;
     const others = countedConditions(world, storyId, personId).reduce((n, c) => n + (c.id !== undefined && bookCondition(c.name)?.key === "exhaustion" ? bookCondition(c.name)!.level : 0), 0);
-    const level = others + chokedLevels(lastingNow(world, storyId), personId) + 1;
+    const level = others + chokedLevels(lastingNow(world, storyId), personId) + limbsMissing(lastingNow(world, storyId), personId) + 1;
     // Whoever the world spares lies there with the last of them, and it goes no further.
     if (level > EXHAUSTION_DIES) continue;
     const dies = level >= EXHAUSTION_DIES;

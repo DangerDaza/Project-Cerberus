@@ -7,9 +7,10 @@
 
 import { ACT_ID, readAct, type Act } from "../../shared/rulebook-acts.ts";
 import { useSaveLine, type UseRoll, type UseSave } from "../../shared/rulebook-classes.ts";
+import { limbsMissing } from "../../shared/rulebook-clings.ts";
 import { applyEvent, endures, eventLine, type BookEvent, type DamageType, type Standing } from "../../shared/rulebook-full.ts";
 import { ABILITY_NAME } from "../../shared/rulebook-play.ts";
-import { burstSays, closesSays, opensStill, perishesSays, traitOf } from "../../shared/rulebook-traits.ts";
+import { burstSays, closesSays, opensStill, perishesSays, regrownSays, traitOf } from "../../shared/rulebook-traits.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
@@ -21,7 +22,7 @@ import { sceneIds, standingIn, standingNow } from "./full.ts";
 import { roll } from "./grapple.ts";
 import { mending } from "./mends.ts";
 import { sheetIn } from "./shape.ts";
-import { linesNow, stanceNow } from "./stance.ts";
+import { lastingNow, linesNow, stanceNow } from "./stance.ts";
 import { vitalsNow } from "./used.ts";
 
 type Person = { id: number; name: string };
@@ -67,6 +68,17 @@ export function bodily(world: WorldDb, storyId: number, person: Person, before: 
   // elemental takes Cold damage, its Speed decreases by 20 feet until the end of its next turn."
   const shuns = traitOf(sheet, "shuns") ?? traitOf(sheet, "chills");
   if (shuns && e.taken > 0 && of([shuns.does.kind]) > 0) e = { ...e, burnt: true };
+
+  // monsters-a-z/troll: "took 15+ Slashing damage during that turn". What of it was that, after every defence of theirs;
+  // whether it was enough is asked as the turn ends (limbs.ts).
+  const sheds = traitOf(sheet, "sheds");
+  const cut = sheds ? of([sheds.does.kind]) : 0;
+  if (sheds && cut > 0) {
+    const v = vitalsNow(world, storyId, person.id);
+    const has = (list: readonly string[]): boolean => list.includes(sheds.does.kind);
+    const took = Math.min(e.taken, has(v.immune) ? 0 : Math.floor((has(v.resist) ? 0.5 : 1) * (has(v.vulnerable) ? 2 : 1) * cut));
+    if (took > 0) e = { ...e, cut: took };
+  }
 
   // monsters-a-z/zombie: "If damage reduces the zombie to 0 Hit Points, it makes a Constitution saving throw (DC 5 plus
   // the damage taken) unless the damage is Radiant or from a Critical Hit."
@@ -132,7 +144,8 @@ export function regrows(world: WorldDb, storyId: number, personId: number): void
     const stood = { before, after, max };
     write(`${trait.name}. ${says} ${eventLine(book, stood)}`, { book, stood });
   };
-  if (heals && heals.amount > 0) return done(closesSays(person.name), heals);
+  const limbs = limbsMissing(lastingNow(world, storyId), personId);
+  if (heals && heals.amount > 0) return done(`${closesSays(person.name)}${limbs > 0 ? ` ${regrownSays(person.name, limbs)}` : ""}`, heals);
   const why = burnt ? opensStill(person.name, trait.does.stops) : `${heals?.barred} keeps their wounds open.`;
   if (down) return done(burnt ? why : perishesSays(person.name, String(heals?.barred)), { type: "dead", personId, who: person.name });
   write(`${trait.name}. ${why}`, { tell: { who: "", you: "", says: `${trait.name}. ${why}` } });

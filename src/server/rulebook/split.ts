@@ -69,19 +69,30 @@ export function canSplit(world: WorldDb, storyId: number, personId: number, does
   return does.sizes.includes(sizedSheet(world, storyId, personId).size ?? "medium") && standingNow(world, storyId, personId).hp >= does.least && standsOf(world, storyId, personId) !== null;
 }
 
-/** Who the other half is: one that was taken back with an earlier split and is in nothing of this story, or somebody new. */
-function otherHalf(world: WorldDb, storyId: number, of: Person, size: Stand["size"]): Person {
+/** What somebody new that came off another is made of. */
+interface Made {
+  summary: string;
+  privateNotes: string;
+  sheet: object;
+}
+
+/** Who came off somebody: one that was taken back with an earlier time and is in nothing of this story, or somebody new by this name (an ooze's other half; a Troll's limb, limbs.ts). */
+export function pieceOf(world: WorldDb, storyId: number, of: Person, size: Stand["size"], called: string, made: () => Made): Person {
   const scene = world.currentScene(storyId)!;
   const met = new Set([...(fightNow(world, storyId)?.fighters ?? []).map((f) => f.personId), ...bookEvents(world, storyId).map((e) => e.personId)]);
   for (const [id, s] of Object.entries(listSheets(world))) {
     const person = s.piece?.of === of.id && s.size === size && !met.has(Number(id)) && !world.getCastMember(scene.id, Number(id))?.present ? world.getPerson(Number(id)) : undefined;
     if (person) return person;
   }
-  const [name] = opponentNames(of.name.replace(/ \d+$/, ""), 1, [of.name.replace(/ \d+$/, ""), ...world.listPeople().map((p) => p.name)]);
-  const person = world.createPerson({ name: name!, role: "cast", summary: world.getPerson(of.id)?.summary ?? "", look: "", voice: "", sampleLines: "", want: "", refuses: "", notes: "", privateNotes: madeByParting(of.name) });
-  setSheet(world, person.id, { ...sheetOf(world, of.id), size, piece: { of: of.id } });
+  const { sheet, ...said } = made();
+  const [name] = opponentNames(called, 1, [...(of.name.startsWith(called) ? [called] : []), ...world.listPeople().map((p) => p.name)]);
+  const person = world.createPerson({ name: name!, role: "cast", look: "", voice: "", sampleLines: "", want: "", refuses: "", notes: "", ...said });
+  setSheet(world, person.id, { ...sheet, size, piece: { of: of.id } });
   return person;
 }
+
+const otherHalf = (world: WorldDb, storyId: number, of: Person, size: Stand["size"]): Person =>
+  pieceOf(world, storyId, of, size, of.name.replace(/ \d+$/, ""), () => ({ summary: world.getPerson(of.id)?.summary ?? "", privateNotes: madeByParting(of.name), sheet: sheetOf(world, of.id) }));
 
 /** They come apart. `write` puts the Reaction's own line into the story; the other half joins the fight after it. */
 export function comesApart(world: WorldDb, storyId: number, person: Person, use: UseRoll, write: (says: string, more: Partial<DiceRoll>) => DiceRoll): DiceRoll {

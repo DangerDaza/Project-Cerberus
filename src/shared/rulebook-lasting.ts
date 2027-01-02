@@ -326,6 +326,11 @@ export const GIVEN_IDS = [
   // What an ooze's Split leaves on the half it was (docs/rulebook.md R233).
   /** They came apart in two and are `amount` sizes smaller, for good. It is no condition. */
   "split",
+  // What a stat block's own Traits leave on it (docs/rulebook.md R250).
+  /** A Troll is short of `amount` limbs, and has a level of Exhaustion for each. They grow again the next time it regains Hit Points. It is no condition. */
+  "limbs",
+  /** A golem has gone berserk, and goes for whoever is nearest until it is no longer Bloodied. It is no condition. */
+  "berserk",
 ] as const;
 /** What stays after a fight and a scene without any time to run, and adds up when it is given again. */
 const STAYS: ReadonlySet<GivenId> = new Set(["eaten", "split"]);
@@ -630,7 +635,7 @@ const REST_MINUTES: Readonly<Record<string, number>> = { short: 60, long: 480 };
 /** A change to someone's Hit Points inside a line, and what became of a spell they held. */
 interface Blow {
   book?: { type: string; personId?: number; taken?: number; ward?: true; kind?: string };
-  stood?: { before: { state: string; hp?: number; temp?: number }; after: { state: string; temp?: number } };
+  stood?: { before: { state: string; hp?: number; temp?: number }; after: { state: string; hp?: number; temp?: number }; max?: number };
   held?: { personId: number; kept: boolean; dice?: readonly number[] };
 }
 
@@ -683,6 +688,12 @@ const blowsOf = (l: LastingLine): Blow[] => [l, ...(l.cast?.results ?? []), ...(
 
 /** Everyone a line dealt damage to. */
 export const hurtIn = (l: LastingLine): number[] => blowsOf(l).flatMap((b) => (b.book?.type === "damage" && b.book.personId !== undefined && (b.book.taken ?? 0) > 0 ? [b.book.personId] : []));
+
+/** Everyone a line gave Hit Points back to. */
+const gainedIn = (l: LastingLine): number[] => blowsOf(l).flatMap((b) => (b.book?.personId !== undefined && b.stood?.before.hp !== undefined && (b.stood.after.hp ?? 0) > b.stood.before.hp ? [b.book.personId] : []));
+/** Everyone a line left with more than half their Hit Points, or dead: no longer Bloodied, either way. */
+const wholeIn = (l: LastingLine): number[] =>
+  blowsOf(l).flatMap((b) => (b.book?.personId !== undefined && b.stood?.max !== undefined && b.stood.after.hp !== undefined && (b.stood.after.hp * 2 > b.stood.max || b.stood.after.state === "dead") ? [b.book.personId] : []));
 
 /** Everyone a line took from their feet: down at 0 Hit Points, or dead. */
 const downIn = (l: LastingLine): number[] => blowsOf(l).flatMap((b) => (b.book?.personId !== undefined && b.stood && b.stood.before.state === "up" && b.stood.after.state !== "up" ? [b.book.personId] : []));
@@ -993,6 +1004,12 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
       if (hurt.length > 0) on = on.filter((g) => !(g.what === "indifferent" && hurt.some((id) => allied((x) => sides.get(x), id, g.personId))));
       // Death Ward: "the target instead drops to 1 Hit Point, and the spell ends."
       on = on.filter((g) => !(g.what === "deathward" && wardSpent(l, g.personId)));
+      // monsters-a-z/troll: "it grows replacement limbs the next time it regains Hit Points." And monsters-a-z/clay-golem:
+      // "it continues to be berserk until it is destroyed or it is no longer Bloodied."
+      if (on.some((g) => g.what === "limbs" || g.what === "berserk")) {
+        const [gained, whole] = [gainedIn(l), wholeIn(l)];
+        on = on.filter((g) => !(g.what === "limbs" && gained.includes(g.personId)) && !(g.what === "berserk" && whole.includes(g.personId)));
+      }
       // Warding Bond: "The spell ends if you drop to 0 Hit Points".
       on = on.filter((g) => !(g.what === "bonded" && fell.includes(g.by)));
       for (const g of on) {
@@ -1433,6 +1450,8 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   choking: (g) => `${g.who} cannot breathe, and takes a level of Exhaustion as each of their turns ends${g.amount ? ` (${g.amount} so far)` : ""}`,
   eaten: (g) => (allEaten(g) ? `nothing is left of ${g.who}'s ${g.word}` : `${g.who}'s ${g.word} gives ${eatenTo(g.word ?? "", g.amount ?? 0).by} less to ${armorNamed(g.word ?? "") ? "their Armor Class" : "its attack rolls"}`),
   split: (g) => `${g.who} came apart, and is ${(g.amount ?? 1) > 1 ? `${g.amount} sizes` : "one size"} smaller`,
+  limbs: (g) => `${g.who} is short of ${(g.amount ?? 1) > 1 ? `${g.amount} limbs` : "a limb"}, with a level of Exhaustion for ${(g.amount ?? 1) > 1 ? "each" : "it"}`,
+  berserk: (g) => `${g.who} is berserk, and goes for the nearest creature they can see`,
   stung: (g) => `${g.who} is burned for ${diceOf(g)} ${g.kinds?.[0] ?? ""} damage`,
   drained: (g) => `${g.who}'s ${ABILITY_WORDS[g.ability ?? ""] ?? ""} is ${Math.abs(g.amount ?? 0)} lower`,
   berries: (g) => `${g.who} holds ${g.amount ?? 0} ${g.amount === 1 ? "berry" : "berries"} (eating one takes a Bonus Action and restores 1 Hit Point)`,
@@ -1539,7 +1558,7 @@ export function givenWords(g: Given): string {
   }
   // What is gone altogether is never whole again: whoever had it has to come by another.
   if (allEaten(g)) return `${what[0]!.toUpperCase()}${what.slice(1)}.`;
-  const s = `${what} ${condition === "prone" ? "until their next turn begins" : g.rest ? "until they finish a Long Rest" : g.what === "eaten" ? "until it is mended" : g.what === "split" ? "for good" : g.minutes !== undefined ? (g.minutes >= UNTIL_DISPELLED ? "until it is dispelled" : minutesWords(g.minutes)) : UNTIL_WORDS[g.until]}${ends.length > 0 ? `, ${ends.join(", ")}` : ""}.`;
+  const s = `${what} ${condition === "prone" ? "until their next turn begins" : g.rest ? "until they finish a Long Rest" : g.what === "eaten" ? "until it is mended" : g.what === "split" ? "for good" : g.what === "limbs" ? "until they next regain Hit Points" : g.what === "berserk" ? "until they are no longer Bloodied" : g.minutes !== undefined ? (g.minutes >= UNTIL_DISPELLED ? "until it is dispelled" : minutesWords(g.minutes)) : UNTIL_WORDS[g.until]}${ends.length > 0 ? `, ${ends.join(", ")}` : ""}.`;
   return s[0]!.toUpperCase() + s.slice(1);
 }
 

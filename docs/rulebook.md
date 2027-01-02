@@ -15023,7 +15023,7 @@ Where the roll that killed it could still be mended it waits for that, and comes
 They are on the sheet beside its actions, by the book’s words (`trait` in `ActWords`), so a sheet filled from a stat
 block before this has none: fill it again. A sheet keeps twelve of these in place of eight.
 
-Not done: a Troll’s *Loathsome Limbs*; friends and enemies who act by themselves do not go for a Troll that lies there
+Not done: friends and enemies who act by themselves do not go for a Troll that lies there
 with the fire it would take; and outside a fight there are no turns for wounds to close in.
 
 Code: `src/shared/rulebook-traits.ts` (what is read), `src/server/rulebook/traits.ts` (`bodily`, `regrows`, `wakes`,
@@ -15421,3 +15421,44 @@ with the reason.
 Code: `src/shared/rulebook-veils.ts`, `src/server/rulebook/veils.ts`, `areaCast` and `laidSquares` in
 `src/shared/rulebook-zone.ts`, and `carrier` in `src/shared/rulebook-lasting.ts`. Tests: `tests/unit/rulebook-veils.test.ts` and
 `tests/e2e/13-rulebook-veils.spec.ts`. With the stand-in only.
+
+## R250. A Troll’s severed limbs, and a golem gone berserk
+
+**Loathsome Limbs**, four times a day: “If the troll ends any turn Bloodied and took 15+ Slashing damage during that turn, one
+of the troll’s limbs is severed, falls into the troll’s space, and becomes a **Troll Limb**. The limb acts immediately after
+the troll’s turn.” Any turn, so it is looked for each time one passes, whoever had it.
+
+- What counts is what got through: the Slashing part of every blow, spell and area of that turn together, after any Resistance.
+- The limb has the book’s own stat block: a card, a token and a turn of its own, straight after the Troll’s. It is kept off the
+  People list as any opponent is, and comes down in the Troll’s space on the square nearest whoever cut it off.
+- “The troll has 1 Exhaustion level for each missing limb, and it grows replacement limbs the next time it regains Hit Points.”
+  Each level takes 2 off its d20s and 5 feet off its Speed. Most often that is over as its next turn begins, with its
+  Regeneration; fire or acid keeps both from it.
+
+**Berserk**, a Clay Golem’s and a Flesh Golem’s: “Whenever the golem starts its turn Bloodied, roll 1d6. On a 6, the golem goes
+berserk. On each of its turns while berserk, the golem attacks the nearest creature it can see.” Whichever side that one is on.
+The app rolls the d6 and plays the golem so. One that is played by hand is refused anybody farther off, with the name of the
+nearest. It is over as soon as the golem has more than half its Hit Points again.
+
+Both happen in a world where enemies fight plainly (R210) as well: neither is anybody’s choice.
+
+Where the book leaves it open:
+
+- A Troll that lies at 0 Hit Points and is not dead is Bloodied, so it loses a limb there too. A dead one loses none (pick 1583).
+- One turn takes one limb, however much was cut (pick 1584).
+- A limb is worth no experience of its own: it is part of the Troll (pick 1585).
+- With 24 in the fight no limb comes off (pick 1586).
+- The nearest creature is the nearest one still up. Whoever lies at 0 Hit Points is passed over, as in every turn the app plays
+  (pick 1587). Of two that are as near, either will do for a golem played by hand.
+- “If no creature is near enough to move to and attack, the golem attacks an object.” The line says so, its action is gone on
+  it, and its feet bring it nearer to whoever is nearest (pick 1588).
+
+*Take it back* after such a turn gives the turn back with the limb lying there, and it does not fall twice. Taken back as far
+as the blow, the limb is gone as well, and the next time the same one is used again.
+
+Not done: a Flesh Golem’s creator calming it with a DC 15 Charisma (Persuasion) check, since the app keeps nothing of who made
+it; and a limb that turns into a Troll within 24 hours, which is for the story.
+
+Code: `sheds` and `raves` in `src/shared/rulebook-traits.ts`, `src/server/rulebook/limbs.ts` and
+`src/server/rulebook/raves.ts`. Tests: `tests/unit/rulebook-limbs.test.ts` and `tests/e2e/13-rulebook-limbs.spec.ts`. With the
+stand-in only.

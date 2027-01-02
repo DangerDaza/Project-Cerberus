@@ -94,6 +94,9 @@ import { wieldable } from "./wield.ts";
 import { NO_GROUND, beginsOn, boardNow, groundAsked, groundBefore, joinsAt, mapView, risesFor, runsNearer, setGround, setLight, spotFor, stepUp, walkOf, walkWay } from "./board.ts";
 import { areaFeet, type OnMap } from "../../shared/rulebook-board.ts";
 import { settleAreas } from "./zones.ts";
+import { ravesAlone } from "../../shared/rulebook-traits.ts";
+import { losesLimbs } from "./limbs.ts";
+import { nearestTo, raves } from "./raves.ts";
 import { settleBursts, wakes } from "./traits.ts";
 import { nearbyEnds } from "./nearby.ts";
 import { settleBeads } from "./bead.ts";
@@ -224,13 +227,19 @@ export function halfJoins(world: WorldDb, storyId: number, half: { id: number; n
   write(world, storyId, world.currentScene(storyId)!.id, { type: "join", fighter }, null, [], at ? { stands: [at] } : undefined);
 }
 
+/** A Troll's limb is in the fight, on the same side: "The limb acts immediately after the troll's turn" (limbs.ts). It is the app's doing, as the turn passes. */
+export function limbJoins(world: WorldDb, storyId: number, limb: { id: number; name: string }, troll: Fighter, at?: Stand): void {
+  const fighter: Fighter = { personId: limb.id, name: limb.name, side: troll.side, own: false, dice: [], mode: "normal", bonus: 0, penalty: 0, total: troll.total, surprised: false, after: troll.personId, half: true, because: [`It was cut off ${troll.name}, and acts right after them.`] };
+  write(world, storyId, world.currentScene(storyId)!.id, { type: "join", fighter }, null, [], at ? { stands: [at] } : undefined, true);
+}
+
 /**
  * Put one thing a fight did into the story. When it hands the turn to someone
  * who is dying, their Death Saving Throw is rolled with it, as the book has
  * it at the start of their turn, and the one line carries both. So it does
  * when a spell somebody holds has run its time as that turn begins.
  */
-function write(world: WorldDb, storyId: number, sceneId: number, fight: FightEvent, turnTo: number | null, owns: OwnDone[] = [], board?: OnMap): DiceRoll {
+function write(world: WorldDb, storyId: number, sceneId: number, fight: FightEvent, turnTo: number | null, owns: OwnDone[] = [], board?: OnMap, began = false): DiceRoll {
   let book: ReturnType<typeof rollDeathSave> | undefined;
   let stood: Stood | undefined;
   // A Heroism held on them gives its Temporary Hit Points as their turn begins (heldon.ts).
@@ -256,6 +265,7 @@ function write(world: WorldDb, storyId: number, sceneId: number, fight: FightEve
     ...(book && stood ? { book, stood } : gain ? gain : {}),
     ...(owns.length > 0 ? { own: owns } : {}),
     ...(board ? { board } : {}),
+    ...(began ? { began: true as const } : {}),
     ...(over.length + unused.length > 0 ? { stops: [...over, ...unused].map((x) => x.personId) } : {}),
   };
   writeRoll(world, { storyId, sceneId, text, data: roll });
@@ -285,7 +295,7 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   mindEnds(world, storyId, state.turn);
   blinksAtTurnEnd(world, storyId, state.turn);
   beginRoll("fight", { do: "next" });
-  const next = nextUp(state.fighters, from, state.round, noTurn, state.again);
+  let next = nextUp(state.fighters, from, state.round, noTurn, state.again);
   if (!next) throw new UserError("Nobody left in the fight can take a turn. End the fight.", 409);
   // A Rage that nothing kept up this turn takes the Bonus Action, or ends, before the next turn begins (rage.ts).
   ragesAtTurnEnd(world, storyId, sceneId, state);
@@ -300,6 +310,11 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   nearbyEnds(world, storyId, state);
   settleBursts(world, storyId);
   settleSwallows(world, storyId);
+  // A Troll that was cut badly enough in this turn loses a limb, which may be the next to act (limbs.ts; docs/rulebook.md R250).
+  if (losesLimbs(world, storyId)) {
+    const now = fightNow(world, storyId)!;
+    next = nextUp(now.fighters, now.fighters.findIndex((f) => f.personId === now.turn), now.round, noTurnIn(world, storyId, now.fighters), now.again) ?? next;
+  }
   // A Monk ends Charmed, Frightened or Poisoned on themself as their turn ends (restore.ts).
   restoresAtTurnEnd(world, storyId, state);
   // A companion that was told nothing does no more than Dodge.
@@ -425,7 +440,11 @@ const WAITS = "\u0000waits";
 function playTurn(world: WorldDb, storyId: number, sceneId: number, really: FightState, opts: { writing: boolean; pick?: Mind["pick"] }): void {
   // Whoever is ruled fights for the side of whoever rules them (src/shared/rulebook-mind.ts, docs/rulebook.md R163).
   const minds = lastingNow(world, storyId);
-  const state: FightState = { ...really, fighters: sidesNow(minds, really.fighters) };
+  // Whoever is berserk has no side: everybody else is somebody to strike, and the nearest of them is next (raves.ts; docs/rulebook.md R250).
+  const wild = raves(minds, really.turn);
+  const sided = sidesNow(minds, really.fighters);
+  const away = sided.find((f) => f.personId === really.turn)?.side === "with" ? ("against" as const) : ("with" as const);
+  const state: FightState = { ...really, fighters: wild ? sided.map((f) => (f.personId === really.turn ? f : { ...f, side: away })) : sided };
   const sideOf = (id: number): string | undefined => state.fighters.find((f) => f.personId === id)?.side;
   const ordered = minds.find((g) => g.what === "ruled" && g.personId === state.turn)?.foe;
   const toldTo = (id: number): number | null => ordered ?? toldToStrike(world, storyId, id);
@@ -504,7 +523,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
   const atHand = (id: number): boolean => picked(id) && (!onMap || gets(id) || !state.fighters.some((f) => f.side !== me.side && picked(f.personId) && gets(f.personId)));
   // Whoever is hidden is passed over while somebody in sight can be got at (docs/rulebook.md R202, R210).
   const unseen = stanceNow(world, storyId).hidden;
-  const foe = (id: number): boolean => atHand(id) && (!unseen.has(id) || !state.fighters.some((f) => f.side !== me.side && !unseen.has(f.personId) && atHand(f.personId)));
+  const foe = (id: number): boolean => (wild ? nearestTo(world, storyId, me.personId, free)?.personId === id : true) && (wild ? free(id) : atHand(id)) && (!unseen.has(id) || !state.fighters.some((f) => f.side !== me.side && !unseen.has(f.personId) && atHand(f.personId)));
   const reaches = (a: Attack, at: number): boolean => (onMap ? spot(at, a) : ((!far && !barred) || a.reach === "ranged") && touches(a, at));
   const spares = (): string => {
     const one = state.fighters.find((f) => f.side !== me.side && up(f.personId) && dear.includes(f.personId));
@@ -619,7 +638,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
     const struckBy = turnsOn(world, storyId, id);
     const told = toldTo(id);
     const target = pickTarget(state, id, foe, struckBy, told);
-    if (!target) return spares() || `${me!.name} has nobody left standing to attack.`;
+    if (!target) return spares() || (wild ? ravesAlone(me!.name) : `${me!.name} has nobody left standing to attack.`);
     // With nobody in sight left to go for, they look for whoever is hidden.
     if (unseen.has(target.personId) && searchView(world, storyId, id)) {
       try {
@@ -661,6 +680,11 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
       }
       // Nothing holds them, and nothing of theirs reaches: the action goes on running out of what they stand in.
       const area = inside();
+      // "If no creature is near enough to move to and attack, the golem attacks an object": its action is gone on that.
+      if (wild) {
+        if (onMap && !area) hurries(id, target.personId, false);
+        return ravesAlone(me!.name);
+      }
       // On a map they run for whoever they are after, and strike when they get there.
       if (onMap && !area) return hurries(id, target.personId, true) ? "" : `${me!.name} cannot get to anybody this turn.`;
       if (area && walksOut(world, storyId, state, me!, true)) return "";
