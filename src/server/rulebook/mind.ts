@@ -9,7 +9,7 @@ import type { Given, Lift } from "../../shared/rulebook-lasting.ts";
 import { mustReach } from "./wards.ts";
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
 import { standOf } from "../../shared/rulebook-board.ts";
-import { SUGGESTS, COMPULSION, EYE_FEET, EYEBITE, cowedWhy, driveSays, driveWord, muddle, muddleSays, orderSays, ruleOrder, shakeSays, sleepOf } from "../../shared/rulebook-mind.ts";
+import { SUGGESTS, COMPULSION, EYE_FEET, EYEBITE, cowedWhy, driveSays, driveWord, hidSays, muddle, muddleSays, orderSays, ruleOrder, shakeSays, sleepOf } from "../../shared/rulebook-mind.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
 import { balksSays, followsSays, isSung, luredBy, withstood } from "../../shared/rulebook-song.ts";
 import { tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
@@ -25,7 +25,7 @@ import { requireFull, rollCheckNow, sceneIds, standingIn } from "./full.ts";
 import { countedConditions } from "./light.ts";
 import { unseenNow } from "./sight.ts";
 import { charge, lastingNow, linesNow, pay, turnLeftNow } from "./stance.ts";
-import { feetApart } from "../../shared/rulebook-map.ts";
+import { coverOf, feetApart } from "../../shared/rulebook-map.ts";
 import { letsGo } from "./wounds.ts";
 
 const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
@@ -51,7 +51,7 @@ function tryNow(world: WorldDb, storyId: number, g: Given, opts: { writing: bool
   return rollCheckNow(
     world,
     storyId,
-    { personId: g.personId, kind: "save", ability: tries.ability, dc: tries.dc, label: g.source, against: g.what === "charmed" ? ["charmed"] : [], mind: { by: g.by, source: g.source, ...(opts.edge ? { edge: true } : {}) } },
+    { personId: g.personId, kind: "save", ability: tries.ability, dc: tries.dc, label: g.source, against: g.what === "charmed" || g.what === "frightened" ? [g.what] : [], mind: { by: g.by, source: g.source, ...(opts.edge ? { edge: true } : {}) } },
     {
       writing: opts.writing,
       began: true,
@@ -141,7 +141,8 @@ export function mindBegins(world: WorldDb, storyId: number, personId: number): v
     }
     if (luredBy(lastingNow(world, storyId), personId)) held(lured, "Approach", followsSays(lured.who, fightNow(world, storyId)?.fighters.find((f) => f.personId === lured.by)?.name ?? "somebody"));
   }
-  // Eyebite: "On each of its turns, the Frightened target must take the Dash action and move away from you".
+  // Eyebite: "On each of its turns, the Frightened target must take the Dash action and move away from you". And Fear:
+  // "takes the Dash action and moves away from you by the safest route on each of its turns unless there is nowhere to move".
   const panicked = mine("panicked");
   if (panicked) held(panicked, "Flee", `${panicked.who} is panicked, and can only run.`);
 
@@ -165,8 +166,24 @@ function between(world: WorldDb, storyId: number, a: number, b: number): number 
   return from && to ? feetApart(from, to) : undefined;
 }
 
-/** A turn is about to pass. Eyebite: "If the target moves to a space at least 60 feet away from you where it can't see you, this effect ends." */
+/** Whether nothing of one of them is in the other's line of sight: something solid is between them on the map, or fog or the dark hides one from the other. */
+export function outOfSight(world: WorldDb, storyId: number, from: number, to: number): boolean {
+  const board = boardNow(world, storyId);
+  const me = board && standOf(board, from);
+  const them = board && standOf(board, to);
+  return (!!me && !!them && coverOf(board.ground, me, them) === "total") || unseenNow(world, storyId, from, to) !== undefined;
+}
+
+/**
+ * A turn is about to pass. Eyebite: "If the target moves to a space at least 60 feet away from you where it can't see you,
+ * this effect ends." Fear: "If the creature ends its turn in a space where it doesn't have line of sight to you, the
+ * creature makes a Wisdom saving throw."
+ */
 export function mindEnds(world: WorldDb, storyId: number, personId: number): void {
+  for (const fear of lastingNow(world, storyId).filter((x) => x.personId === personId && x.tries?.when === "unseen"))
+    if (upNow(world, storyId, personId) && outOfSight(world, storyId, personId, fear.by)) quietly(() => tryNow(world, storyId, fear, { writing: false }));
+  for (const g of lastingNow(world, storyId).filter((x) => x.personId === personId && x.hides && outOfSight(world, storyId, personId, x.by)))
+    tells(world, storyId, hidSays(g.who, world.getPerson(g.by)?.name ?? "whoever did it", g.source), { lifts: [{ personId, what: g.what, by: g.by, source: g.source }] });
   const g = lastingNow(world, storyId).find((x) => x.what === "panicked" && x.source === EYEBITE && x.personId === personId);
   if (!g || (between(world, storyId, personId, g.by) ?? 0) < EYE_FEET || !unseenNow(world, storyId, personId, g.by)) return;
   tells(world, storyId, `${g.who} is ${EYE_FEET} feet away and more, out of sight: ${g.source} has them no longer.`, { lifts: [{ personId, by: g.by, source: g.source }] });

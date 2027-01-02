@@ -62,6 +62,7 @@ export function givenShort(g: Given): string {
   if (g.what === "honed") return `magic ${g.word ?? "weapon"}, ${signed(g.amount ?? 1)}`;
   if (g.what === "resists") return `resists ${(g.kinds ?? []).join(", ")}`.trim();
   if (g.what === "braced") return `better saves against ${g.against ? `${g.against[0]!.toUpperCase()}${g.against.slice(1)}` : "a condition"}`;
+  if (g.what === "dropped") return `${g.word ?? "weapon"} on the ground`;
   if (g.what === "heated") return (g.amount ?? 0) > 0 ? `red-hot ${g.word ?? "metal"}` : `${g.word ?? "weapon"} dropped, red-hot`;
   if (g.what === "aloft") return (g.amount ?? 0) > 0 ? `${g.amount} feet up` : "on the ground";
   if (g.what === "falls") return `falls ${g.amount ?? 0} feet`;

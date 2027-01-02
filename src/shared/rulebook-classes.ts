@@ -1042,6 +1042,9 @@ export function saveTotal(s: Pick<UseSave, "dice" | "mode" | "bonus" | "total">)
   return s.total ?? (s.mode === "advantage" ? Math.max(...s.dice) : s.mode === "disadvantage" ? Math.min(...s.dice) : (s.dice[0] ?? 0)) + s.bonus;
 }
 
+/** How a use takes somebody elsewhere: in a blink, in one jump with their legs, or out of a tree and into another (rulebook-board.ts). */
+export type Jump = { feet: number; leaps?: true; trees?: number; unseen?: true };
+
 /** A class feature used, kept with the dice line it made. */
 export interface UseRoll {
   personId: number;
@@ -1053,7 +1056,7 @@ export interface UseRoll {
   /** What it took from what they count, and what it gave back (a number below 0). */
   spent: { id: string; by: number }[];
   /** It takes them somewhere else, this many feet away at the most: in a blink, or in one jump (rulebook-rushes.ts). */
-  jump?: { feet: number; leaps?: true };
+  jump?: Jump;
   /** What they concentrate on from then on that is no spell: a Harpy's song, by its name (rulebook-song.ts). */
   sings?: string;
   /** Spell slots it spent (above 0) or gave back (below 0), by level. */
@@ -1440,6 +1443,8 @@ export interface UseOutcome {
   lights?: { by: number; source: string };
   /** What becomes of a torch, a lantern or a candle of theirs (src/shared/rulebook-lamps.ts). */
   lamp?: LampTurn;
+  /** A weapon of theirs that lies on the ground, taken up again (src/shared/rulebook-drops.ts). */
+  picks?: string;
   /** How long what it switches on lasts, where the book counts that in hours. */
   hours?: number;
   /** A prepared spell swapped for another of their spellbook: the server changes the sheet that is kept. */
@@ -3751,7 +3756,7 @@ export interface UseRequest extends UseInput {
 /** The numbers of a saving throw a feature asked for, as the narrator and the player read them. */
 export function useSaveLine(s: UseSave, abilityName: string): string {
   const what = s.skill ? `Check for ${s.target}, ${abilityName} (${SKILLS.find((x) => x.id === s.skill)?.name})` : `Saving throw for ${s.target}, ${abilityName}`;
-  if (s.dice.length === 0) return `${what}: failed without a roll.`;
+  if (s.dice.length === 0) return `${what}: ${s.success ? "succeeded" : "failed"} without a roll.`;
   const used = s.mode === "advantage" ? Math.max(...s.dice) : s.mode === "disadvantage" ? Math.min(...s.dice) : (s.dice[0] ?? 0);
   const two = s.dice.length === 2 ? ` (the ${s.mode === "advantage" ? "higher" : "lower"} of ${s.dice[0]} and ${s.dice[1]})` : "";
   const bonus = s.bonus === 0 ? "" : s.bonus > 0 ? `, plus ${s.bonus}` : `, minus ${Math.abs(s.bonus)}`;

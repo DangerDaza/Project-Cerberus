@@ -20,7 +20,7 @@ import { givenFrom, type Leaves } from "./rulebook-leaves.ts";
 import { GUARDED_KINDS } from "./rulebook-kind.ts";
 import { FLY, FLY_FEET, FLY_KEEPS, LEVITATE, LEVITATE_KEEPS, LIFT_FEET } from "./rulebook-aloft.ts";
 import {
-  CALM, CALMS, CALM_KEEPS, COMPULSION, COMPULSION_KEEPS, CONFUSION, CURSE, CURSES, CURSE_KEEPS, DOMINATE_KEEPS, EYEBITE, EYEBITE_KEEPS, EYES, MASS_SUGGESTION, RESIZE, SIZE_KEEPS, SIZINGS, SUGGESTION, SUGGESTION_KEEPS, SUGGESTS,
+  CALM, CALMS, CALM_KEEPS, COMPULSION, COMPULSION_KEEPS, CONFUSION, CURSE, CURSES, CURSE_KEEPS, DOMINATE_KEEPS, EYEBITE, EYEBITE_KEEPS, EYES, FEAR, FEAR_KEEPS, MASS_SUGGESTION, RESIZE, SIZE_KEEPS, SIZINGS, SUGGESTION, SUGGESTION_KEEPS, SUGGESTS,
   beastLasts, calmLeaves, compelLeaves, confusedLeaves, curseLasts, curseLeaves, eyeLeaves, massLasts, monsterLasts, monsterLeaves, personLasts, ruleLeaves, sizeLeaves, swayLeaves, type Lasts,
 } from "./rulebook-mind.ts";
 import { AURA, AURA_KEEPS, BANISH, BANISH_KEEPS, BLINK, BLINK_KEEPS, BOND, BOND_KEEPS, DEATH_WARD, FLAMES, FLAMES_KEEPS, HOPE, HOPE_KEEPS, MAZE, MAZE_KEEPS, SHIELDS, SPHERE, SPHERE_KEEPS, UNBOUND, UNBOUND_KEEPS, WARD_KEEPS, shieldKeeps } from "./rulebook-wards.ts";
@@ -298,7 +298,10 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // all damage. Also, each time it takes damage, you take the same amount of damage."
   [BOND]: { on: "target", leaves: [long("bonded", 60)], most: 1, named: true, says: BOND_KEEPS },
   // ---- level 3
-  Fear: { on: "fail", leaves: [minute("frightened")] },
+  // "A Frightened creature takes the Dash action and moves away from you by the safest route on each of its turns unless
+  // there is nowhere to move. If the creature ends its turn in a space where it doesn't have line of sight to you, the
+  // creature makes a Wisdom saving throw. On a successful save, the spell ends on that creature."
+  [FEAR]: { on: "fail", leaves: [minute("frightened", { tries: "unseen" }), minute("panicked", { with: "frightened" })], says: FEAR_KEEPS },
   // "whenever the Emanation enters a creature's space and whenever a creature enters the Emanation or ends its turn
   // there, the creature must make a Wisdom saving throw": none as it is cast (src/shared/rulebook-area.ts).
   "Spirit Guardians": {

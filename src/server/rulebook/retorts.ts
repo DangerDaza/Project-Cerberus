@@ -7,6 +7,7 @@ import { attacksOf } from "../../shared/rulebook-attack.ts";
 import { standOf } from "../../shared/rulebook-board.ts";
 import type { ActionView, UseRoll } from "../../shared/rulebook-classes.ts";
 import { droppedFor } from "../../shared/rulebook-heat-metal.ts";
+import { fellFor } from "../../shared/rulebook-drops.ts";
 import { squaresOf, type Stand } from "../../shared/rulebook-map.ts";
 import { retortsOf, type Retort } from "../../shared/rulebook-retorts.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -54,7 +55,7 @@ export function retortNow(world: WorldDb, storyId: number, person: Person, name:
   if (retort.does.is === "splits") return canSplit(world, storyId, person.id, retort.does) ? retort : undefined;
   if (retort.does.is !== "parries") return retort;
   const on = lastingNow(world, storyId);
-  const armed = attacksOf(sheet).some((a) => a.reach !== "ranged" && !droppedFor(on, person.id, a) && wieldable(world, person, sheet, a));
+  const armed = attacksOf(sheet).some((a) => a.reach !== "ranged" && !droppedFor(on, person.id, a) && !fellFor(on, person.id, a) && wieldable(world, person, sheet, a));
   return armed ? retort : undefined;
 }
 

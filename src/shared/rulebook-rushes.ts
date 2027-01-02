@@ -8,7 +8,7 @@ import { bloodied, type BookEvent, type Stood } from "./rulebook-full.ts";
 
 export type Does =
   /** Somewhere else in a blink, no farther than this, where they can see. */
-  | { is: "teleports"; feet: number }
+  | { is: "teleports"; feet: number; /** Out of a tree they stand by and into another within so many feet of it, seen or not (docs/rulebook.md R279). */ trees?: number }
   /** A jump this far, for so many feet of their movement. */
   | { is: "leaps"; feet: number; costs: number }
   /** Straight at an enemy they can see, as far as their Speed or half of it takes them. */
@@ -44,6 +44,11 @@ const READS: readonly { says: RegExp; reads: (m: RegExpExecArray) => { does: Doe
   {
     says: new RegExp(`^The ${IT} teleports (?:itself or (a willing ${IT} within \\d+ feet of itself) )?up to (\\d+) feet to an unoccupied space (?:it|the ${IT}) can see\\.$`),
     reads: (m) => ({ does: { is: "teleports", feet: Number(m[2]) }, ...(m[1] ? { yours: `It can send ${m[1]} instead of itself.` } : {}) }),
+  },
+  // monsters-a-z/dryad. Five feet to the first tree, and five from the second.
+  {
+    says: new RegExp(`^If within 5 feet of a Large or bigger tree, the ${IT} teleports to an unoccupied space within 5 feet of a second Large or bigger tree that is within (\\d+) feet of the previous tree\\.$`),
+    reads: (m) => ({ does: { is: "teleports", feet: Number(m[1]) + 10, trees: Number(m[1]) } }),
   },
   { says: new RegExp(`^The ${IT} jumps up to (\\d+) feet by spending (\\d+) feet of movement\\.$`), reads: (m) => ({ does: { is: "leaps", feet: Number(m[1]), costs: Number(m[2]) } }) },
   // "or Burrow Speed": through the earth there is no map.

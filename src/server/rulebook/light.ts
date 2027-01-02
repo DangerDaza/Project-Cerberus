@@ -274,6 +274,7 @@ export function checkSheet(raw: unknown): Sheet {
   if (size) sheet.size = size;
   const kind = readKind(r.kind);
   if (kind) sheet.kind = kind;
+  if (kind === "Fiend" && r.demon === true) sheet.demon = true;
   const companion = readCompanion(r.companion);
   if (companion) sheet.companion = companion;
   const familiar = readFamiliar(r.familiar);

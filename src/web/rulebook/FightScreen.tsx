@@ -16,7 +16,7 @@ import type { OpponentsRequest } from "../../shared/rulebook-encounter.ts";
 import { QUICK_ATTACK, chainTicks, chainWhy, hasChain, isInvested } from "../../shared/rulebook-familiar.ts";
 import { OUTCOMES, TALK_MOST, ledBy, type FightRequest, type FightState, type Fighter, type Outcome, type Side } from "../../shared/rulebook-fight.ts";
 import { solidSays, traitOf } from "../../shared/rulebook-traits.ts";
-import { canRun, canSlip, castWhy, hurtsSays, lastMoved, leapTo, spellFeet, standOf, strikePlan, waysOf, wayTo, type StrikePlan, type WalkRequest, type Way } from "../../shared/rulebook-board.ts";
+import { canRun, canSlip, castWhy, comesOut, hurtsSays, lastMoved, leapTo, spellFeet, standOf, strikePlan, waysOf, wayTo, type StrikePlan, type WalkRequest, type Way } from "../../shared/rulebook-board.ts";
 import { coverOf, SQUARE_FEET, feetApart, freeNear, keyOf, overlap, sameSquare, squaresApart, wideOf, type AreaAt, type Square, type Stand } from "../../shared/rulebook-map.ts";
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
 import { isPhantasm, phantasmOf, struckAlready } from "../../shared/rulebook-phantasm.ts";
@@ -25,6 +25,7 @@ import { SLIP_FEET, UNBOUND, outOfReach, outside, unboundOf, walksThere } from "
 import { cutDoes, cutPress, webOn } from "../../shared/rulebook-web.ts";
 import { STANCH, stanchDoes, woundOn } from "../../shared/rulebook-wound.ts";
 import { isBead } from "../../shared/rulebook-bead.ts";
+import { lostWhy } from "../../shared/rulebook-drops.ts";
 import { GRABS, grabWhy, handsWhy, heldBy, holding, type Grab, type GrabRequest } from "../../shared/rulebook-grapple.ts";
 import { HELP, HELP_DOES } from "../../shared/rulebook-help.ts";
 import { BERRY_DOES, berryFrom, berryMay } from "../../shared/rulebook-berries.ts";
@@ -552,7 +553,7 @@ export function FightScreen({
   const openings = [...chances, ...answers, ...ripostes, ...replies];
   const cannot = (a: (typeof attacks)[number]): string => {
     const cost = attackCost(left, true, sheet, a);
-    return "problem" in cost ? cost.problem : handsWhy(sheet, lasting, fight.turn, a, howOf(a, thrown ? "ranged" : "melee"));
+    return "problem" in cost ? cost.problem : handsWhy(sheet, lasting, fight.turn, a, howOf(a, thrown ? "ranged" : "melee")) || lostWhy(lasting, fight.turn, a, map && standOf(map, fight.turn));
   };
   /** Grabbing and shoving are Unarmed Strikes, and take of a turn what one of those does. */
   const barehanded = attackCost(left, true, sheet, { name: UNARMED, rider: "" });
@@ -929,7 +930,7 @@ export function FightScreen({
       for (let y = 0; y < map.ground.rows.length; y++)
         for (let x = 0; x < (map.ground.rows[0]?.length ?? 0); x++) {
           const to = { x, y, size: me.size };
-          if (feetApart(me, to) > walk.blink!.feet || sameSquare(me, to) || !freeNear(map.ground, to, me.size, walk.others, (s) => sameSquare(s, to)) || (!walk.blink!.unseen && coverOf(map.ground, me, to) === "total")) continue;
+          if (feetApart(me, to) > walk.blink!.feet || sameSquare(me, to) || !freeNear(map.ground, to, me.size, walk.others, (s) => sameSquare(s, to)) || !comesOut(map.ground, me, to, walk.blink!) || (!walk.blink!.unseen && coverOf(map.ground, me, to) === "total")) continue;
           out.set(keyOf(to), "blink");
         }
       return out;
@@ -2009,7 +2010,7 @@ export function FightScreen({
         : blinks
           ? walking
             ? walk.blink!.leaps ? `${who} leaps ${feetApart(walk.walker, { ...spot, size: walk.walker.size })} feet.` : `${who} stands here now.`
-            : `${walk.blink!.leaps ? "They can come down" : "They can be"} anywhere within ${walk.blink!.feet} feet${walk.blink!.unseen ? "" : " that they can see"}.`
+            : walk.blink!.trees ? `They come out beside another tree, no more than ${walk.blink!.trees} feet from the one they stepped into.` : `${walk.blink!.leaps ? "They can come down" : "They can be"} anywhere within ${walk.blink!.feet} feet${walk.blink!.unseen ? "" : " that they can see"}.`
           : walk.cannot
             ? walk.cannot
             : !goes

@@ -870,6 +870,7 @@ function SheetPage({
   const [challenge, setChallenge] = useState<Challenge | null>(start.challenge ?? null);
   // How big they are, from their stat block: what a Goliath's blow or a push can move.
   const [size, setSize] = useState(start.size);
+  const [demon, setDemon] = useState(start.demon === true);
   // What kind of creature they are, from their stat block or said here: what a spell for one kind only goes by.
   const [kind, setKind] = useState(start.kind);
   // What they attack with. Like the rest of what a fight needs, Light neither shows nor changes it.
@@ -972,6 +973,7 @@ function SheetPage({
     setSize(sheet.size);
     // A stat block brings its kind. A class brings none, and leaves what is said here.
     if (sheet.kind || sheet.challenge) setKind(sheet.kind);
+    setDemon(sheet.demon === true);
     // A stat block brings its attacks. A class brings none, and leaves the ones already here.
     if (sheet.attacks) {
       setAttacks(sheet.attacks);
@@ -1082,6 +1084,7 @@ function SheetPage({
     if (challenge) sheet.challenge = challenge;
     if (size) sheet.size = size;
     if (kind) sheet.kind = kind;
+    if (kind === "Fiend" && demon) sheet.demon = true;
     if (character) sheet.character = character;
     if (numberOf(experience) > 0) sheet.experience = numberOf(experience);
     return sheet;

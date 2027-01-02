@@ -9,7 +9,7 @@ import { mistWhy } from "./rulebook-forms.ts";
 import { confusedWhy, cowedWhy } from "./rulebook-mind.ts";
 import { martialArtsEnded } from "./rulebook-armor.ts";
 import { classStateOf, attacksOf } from "./rulebook-classes.ts";
-import { commandLeft, commandWhy } from "./rulebook-command.ts";
+import { commandLeft, commandWhy, onlyRuns } from "./rulebook-command.ts";
 import { UNARMED, type Attack, type AttackRoll } from "./rulebook-attack.ts";
 import type { CastRoll, Held } from "./rulebook-spells.ts";
 import { isCrossbow, loads, masteryOf, pactWeaponIs, weaponOf } from "./rulebook-mastery.ts";
@@ -286,16 +286,16 @@ export const slowWords = (slow: NonNullable<TurnLeft["slow"]>): string => `${slo
 /**
  * The turn of someone who follows a command: nothing of it is theirs to choose. No action, no Bonus Action and no
  * move of their own; the move a word asks for is made by the app (src/server/rulebook/command.ts), and is counted in
- * `plain`. A Reaction is no part of what a turn holds, and stays.
+ * `plain`. A Reaction is no part of what a turn holds, and stays. So does the Bonus Action of whoever only has to run.
  */
 function heldCommand(plain: TurnLeft, source: string, word: string): TurnLeft {
-  return { ...plain, actions: 0, haste: false, attacks: 0, bonus: false, quick: false, strikes: 0, blow: "", still: true, told: { source, word, plain } };
+  return { ...plain, actions: 0, haste: false, attacks: 0, ...(onlyRuns(source) ? {} : { bonus: false, quick: false }), strikes: 0, blow: "", still: true, told: { source, word, plain } };
 }
 
 /** Whether a line fits the turn of someone who follows a command: nothing that takes a move, an action or a Bonus Action does. Answers with why not, or nothing. */
 export function toldMissing(left: TurnLeft, s: { costs: readonly Cost[]; feet?: number }): string {
   if (!left.told) return "";
-  return thingsOf(s).length > 0 || s.costs.includes("strike") ? commandWhy(left.told.source, left.told.word) : "";
+  return thingsOf(s).some((t) => t !== "bonus" || !onlyRuns(left.told!.source)) || s.costs.includes("strike") ? commandWhy(left.told.source, left.told.word) : "";
 }
 
 // ---- no action and no Bonus Action -------------------------------------------------------------

@@ -20,9 +20,11 @@ export interface Leaves {
   /** The ability of the saving throw made as the next turn of whoever did it begins, which ends it and, failed, sends them away (Prismatic Spray). */
   banishes?: string;
   /** A saving throw like the casting's that the app has them make at a moment of its own (src/shared/rulebook-mind.ts). */
-  tries?: "hurt" | "move" | "start";
+  tries?: "hurt" | "move" | "start" | "unseen";
   /** Damage to them ends it. */
   hurt?: true;
+  /** It ends as a turn of theirs does with whoever did it out of their line of sight (a Nalfeshnee's Horror Nimbus). */
+  hides?: true;
   /** It is a curse's, which Remove Curse lifts (docs/rulebook.md R260). A Lamia: "the target is cursed for 1 hour. Until the curse ends, the target has the Charmed and Poisoned conditions." */
   cursed?: true;
   /** So does somebody within 5 feet who takes an action to wake them (a stat block's own sleep). */
@@ -173,6 +175,7 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     ...(l.banishes ? { banishes: { ability: l.banishes, dc: spell?.dc ?? save?.dc ?? 0 } } : {}),
     ...(l.tries ? { tries: { ability: save?.ability ?? "wis", dc: spell?.dc ?? save?.dc ?? 0, when: l.tries } } : {}),
     ...(l.hurt ? { hurt: true as const } : {}),
+    ...(l.hides ? { hides: true as const } : {}),
     ...(l.cursed ? { curse: {} } : {}),
     ...(l.shakes ? { shakes: true as const } : {}),
     ...(l.allies ? { allies: true as const } : {}),

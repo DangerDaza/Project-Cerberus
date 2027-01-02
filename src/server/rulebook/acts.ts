@@ -7,9 +7,10 @@
 // can be mended, and everything that reads such a line reads this one.
 
 import type { ActLimit } from "../../shared/rulebook-actwords.ts";
-import { ACT_ID, actsNamed, actsOf, type Act } from "../../shared/rulebook-acts.ts";
+import { ACT_ID, actsNamed, actsOf, learnsSays, type Act } from "../../shared/rulebook-acts.ts";
 import { retortsOf } from "../../shared/rulebook-retorts.ts";
 import { rushesOf } from "../../shared/rulebook-rushes.ts";
+import { criesOf } from "../../shared/rulebook-cries.ts";
 import { veilsOf } from "../../shared/rulebook-veils.ts";
 import { ATTACK_EFFECTS, averageOf, conditionsFor, damageTaken, type DamagePart, type DamageRolled } from "../../shared/rulebook-attack.ts";
 import { armorNamed } from "../../shared/rulebook-armor.ts";
@@ -110,10 +111,10 @@ export function actsSpent(world: WorldDb, storyId: number, personId: number): { 
   return { recharge, day, lair };
 }
 
-/** What of a stat block's can be used only so often: its actions, the Bonus Actions that move somebody (rushes.ts), what it puts about itself (veils.ts), and what answers a blow (retorts.ts). */
+/** What of a stat block's can be used only so often: its actions, the Bonus Actions that move somebody (rushes.ts), what it puts about itself (veils.ts), what heartens somebody (cries.ts), and what answers a blow (retorts.ts). */
 function limitedNow(world: WorldDb, storyId: number, personId: number): { name: string; limit?: ActLimit }[] {
   const sheet = sheetIn(world, storyId, personId);
-  return [...actsOf(sheet), ...rushesOf(sheet), ...veilsOf(sheet), ...retortsOf(sheet), ...traitsOf(sheet)].filter((a) => a.limit);
+  return [...actsOf(sheet), ...rushesOf(sheet), ...veilsOf(sheet), ...criesOf(sheet), ...retortsOf(sheet), ...traitsOf(sheet)].filter((a) => a.limit);
 }
 
 /** Why an action cannot be used again yet, or nothing. */
@@ -432,6 +433,13 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
       needsHearing: false,
       fearOutOfSight: false,
     });
+    const theirs = sheetIn(world, storyId, target.id);
+    if (act!.who.is === "area" && act!.who.demons && theirs?.demon) return proven(target, conditions, `${act!.name}: a demon succeeds without a roll.`);
+    const kind = kindOf(theirs);
+    if (!plan.fails && kind && act!.who.is === "one" && act!.who.fails?.includes(kind)) {
+      plan.fails = `${act!.name}: ${aKind(kind)} fails without a roll.`;
+      plan.because.push(plan.fails);
+    }
     if (!plan.fails) {
       const d4 = d4sNow(world, storyId, target.id, (sides) => dieOf(target.id, sides));
       plan.extra += d4.plus;
@@ -443,6 +451,13 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
     const thrown = checkFor(world, storyId, target.id, plan, act!.dc, { kind: "save", ability: act!.ability, skill: "", spares: act!.half ? hurt / 2 : hurt });
     const save: UseSave = { targetId: target.id, target: target.name, ability: act!.ability, dc: act!.dc, dice: thrown.dice, mode: plan.mode, bonus: plan.modifier + plan.proficiency + plan.extra - plan.penalty, success: thrown.success, because: [...plan.because, ...thrown.notes] };
     if (thrown.dice.length > 0 && thrown.total !== saveTotal(save)) save.total = thrown.total;
+    saves.push(save);
+    return { save, conditions };
+  }
+
+  /** Whoever succeeds on it without a roll. */
+  function proven(target: Person, conditions: string[], why: string): { save: UseSave; conditions: string[] } {
+    const save: UseSave = { targetId: target.id, target: target.name, ability: act!.ability, dc: act!.dc, dice: [], mode: "normal", bonus: 0, success: true, because: [why] };
     saves.push(save);
     return { save, conditions };
   }
@@ -608,6 +623,7 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
       const first = act!.leaves.find((l) => l.what === deep?.upon);
       lays([...act!.leaves, ...(deep && first ? [{ what: deep.what, until: first.until, ...(first.minutes !== undefined ? { minutes: first.minutes } : {}), hurt: true as const, shakes: true as const, with: first.what, upon: deep.upon }] : [])]);
     }
+    if (act!.learns) says.push(learnsSays(person!.name, target.name, act!.learns));
     if (rusted) {
       const bit = eats(world, target, rusted, on, person!.id, source);
       gives.push(bit.given);

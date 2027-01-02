@@ -14,6 +14,7 @@ import { limitOf, words, type ActLimit, type ActWords } from "./rulebook-actword
 import { readOver, type Engulfs, type Over, type Sweeps } from "./rulebook-engulf.ts";
 import { readTrample } from "./rulebook-trample.ts";
 import { risesIn, type Rises } from "./rulebook-remains.ts";
+import { readCry } from "./rulebook-cries.ts";
 import { readRaise } from "./rulebook-raises.ts";
 import { readRetort } from "./rulebook-retorts.ts";
 import { isHaul, readRush, rushesOf } from "./rulebook-rushes.ts";
@@ -23,6 +24,7 @@ import { readShift } from "./rulebook-forms.ts";
 import { readSong } from "./rulebook-song.ts";
 import { readTrait } from "./rulebook-traits.ts";
 import { ABILITIES, ABILITY_NAME, type CreatureSize } from "./rulebook-play.ts";
+import { CREATURE_KINDS } from "./rulebook-kind.ts";
 import type { Ability } from "./rulebook.ts";
 import type { Swallows } from "./rulebook-swallow.ts";
 import type { SpellArea } from "./rulebook-zone.ts";
@@ -36,15 +38,16 @@ export const ACT_TEXT_MOST = 1400;
 export type ActWho =
   /**
    * Everyone in an area. `foes`: only enemies. `sees`: only whoever can see it. `kinds`: only these. `not`: nobody of
-   * these kinds. `fresh`: nobody it is on already.
+   * these kinds. `fresh`: nobody it is on already. `demons`: a demon succeeds on the saving throw without a roll.
    */
-  | { is: "area"; area: SpellArea; most: number | null; foes?: true; sees?: true; kinds?: string[]; not?: string[]; fresh?: true }
+  | { is: "area"; area: SpellArea; most: number | null; foes?: true; sees?: true; kinds?: string[]; not?: string[]; fresh?: true; demons?: true }
   /**
    * One creature. `sees`: one it can see. `kinds`: one of these. `size`: no larger than this. `with`: one that has any of these. `mine`: one
    * that has any of these from it. `willing`: or one that lets it. `down`: one that lives and has 0 Hit Points.
    * `space`: one in its own space, where a map says who is, and otherwise whoever it is hand to hand with.
+   * `fails`: these kinds fail the saving throw without a roll.
    */
-  | { is: "one"; feet: number; space?: true; sees?: true; kinds?: string[]; size?: CreatureSize; with?: GivenCondition[]; mine?: GivenCondition[]; willing?: true; down?: true }
+  | { is: "one"; feet: number; space?: true; sees?: true; kinds?: string[]; size?: CreatureSize; with?: GivenCondition[]; mine?: GivenCondition[]; willing?: true; down?: true; fails?: string[] }
   /** Everyone it has hold of. */
   | { is: "held" }
   /** Everyone in a space it goes into (rulebook-engulf.ts). */
@@ -122,6 +125,8 @@ export interface Act {
   immune?: true;
   /** It lasts for as long as whoever does it concentrates on it, and draws them there (rulebook-song.ts). */
   sings?: true;
+  /** What whoever did it knows of them from a failure, for the story to tell. */
+  learns?: string;
   /** What rises, hours later, out of a Humanoid it kills (rulebook-remains.ts). */
   rises?: Rises;
   /** What of it is for the story to tell. */
@@ -166,7 +171,19 @@ const COUNTS: Readonly<Record<string, number>> = { two: 2, three: 3, four: 4, si
 
 /** Whom the words name, or nothing when they name somebody the app cannot tell apart. */
 function whoOf(said: string): ActWho | undefined {
-  const s = said.replace(/ \(demons succeed automatically\)/, "").trim();
+  const s = said.trim();
+  // "each creature in a 20-foot Emanation originating from the vrock (demons succeed automatically)".
+  if (s.endsWith(" (demons succeed automatically)")) {
+    const rest = whoOf(s.replace(/ \(demons succeed automatically\)$/, ""));
+    return rest?.is === "area" ? { ...rest, demons: true } : undefined;
+  }
+  // "one creature within 5 feet the sprite can see (Celestials, Fiends, and Undead automatically fail the save)".
+  const lost = / \(([\w, ]+) automatically fail the save\)$/.exec(s);
+  if (lost) {
+    const rest = whoOf(s.slice(0, lost.index));
+    const fails = CREATURE_KINDS.filter((k) => new RegExp(`\\b${k}s?\\b`).test(lost[1]!));
+    return rest?.is === "one" && fails.length > 0 ? { ...rest, fails } : undefined;
+  }
   // "each creature that isn't an Undead in a 20-foot Emanation originating from the lich".
   const none = /^(each creature) that isn't an? (\w+) (in .+)$/.exec(s);
   if (none) {
@@ -270,6 +287,10 @@ const STEPS: readonly Step[] = [
   step(`Until the end of its next turn, the target rolls 1d(\\d+) whenever it makes an ability check or attack roll and subtracts the number rolled from the D20 Test`, (m, now) => void now.leaves.push({ what: "muddled", until: "their-end", dice: { count: 1, sides: Number(m[1]) }, word: "checks" })),
   step(`the target has the Incapacitated condition and is transported to a harmless demiplane until the start of ${ITS} next turn, at which point it reappears in an unoccupied space of ${ITS} choice within \\d+ feet of the [\\w ]+?`, (_, now) => void now.leaves.push({ what: "gone", until: "start" }, { what: "incapacitated", until: "start" })),
   step(`The target gains 1 Exhaustion level`, (_, now) => void now.leaves.push({ what: "aged", until: "fight", amount: 1, rest: true })),
+  // A Nalfeshnee's Horror Nimbus (docs/rulebook.md R281).
+  step(`${T} has the (${MANY}) conditions? for 1 minute, until it takes damage, or until it ends its turn with (?:the [\\w ]+?) out of line of sight`, (m, now) => void now.leaves.push(...conditionsIn(m[1]!).map((what) => ({ what, until: "minute" as const, hurt: true as const, hides: true as const })))),
+  // A Sprite's Heart Sight.
+  step(`The [\\w ]+? knows the target's ([\\w ]+)`, (m, now) => void (now.learns = m[1]!)),
   step(`${T} has the (${MANY}) conditions? for 1 minute`, (m, now) => void now.leaves.push(...conditionsIn(m[1]!).map((what) => ({ what, until: "minute" as const })))),
   // While they have something: what else goes with it, for exactly as long.
   step(`While (${CONDITION}), ${T} (?:also )?has Disadvantage on ability checks and attack rolls`, (m, now) => rides(now, m[1]!, [{ what: "scorched" }])),
@@ -454,7 +475,6 @@ export function readAct(act: ActWords): Act | undefined {
   if (success !== "" && !half && !immune && success !== "The chain disappears.") return undefined;
   if (half && read.damage.length === 0) return undefined;
   if (mirror) yours.push(`${mirror}.`);
-  if (/demons succeed automatically/.test(head[4]!)) yours.push("Demons succeed automatically.");
   return { ...limitOf(act.name), ...(act.bonus ? { bonus: true as const } : {}), ability, dc: Number(head[3]), who, ...read, ...(risesIn(text) ? { rises: risesIn(text)! } : {}), half, ...(immune ? { immune: true as const } : {}), yours: yours.join(" "), text };
 }
 
@@ -498,7 +518,7 @@ export function actsFromStatBlock(block: { sections: readonly { title: string; i
       // And neither does a change of shape (rulebook-forms.ts).
       if (readShift(act) && acts.length < ACTS_MOST) acts.push(act);
       // And what it puts about itself asks for none either (rulebook-veils.ts).
-      if ((readVeil(act) || readRaise(act)) && acts.length < ACTS_MOST) acts.push(act);
+      if ((readVeil(act) || readRaise(act) || readCry(act)) && acts.length < ACTS_MOST) acts.push(act);
       // And what swallows somebody it has hold of may ask for none (rulebook-swallow.ts).
       if (/Attack Roll:/.test(entry.text) || (!/Saving Throw:/.test(entry.text) && !readAct(act)?.sure)) continue;
       if (readAct(act) && acts.length < ACTS_MOST) acts.push(act);
@@ -507,6 +527,9 @@ export function actsFromStatBlock(block: { sections: readonly { title: string; i
   }
   return { acts, unplayed };
 }
+
+/** What a Sprite's Heart Sight finds out: what it is, is the story's to say. */
+export const learnsSays = (who: string, whom: string, what: string): string => `${who} knows ${whom}'s ${what}, and the story says what they are.`;
 
 /** How such an action is named where a class's features are: the id of the button and of the line it makes. */
 export const ACT_ID = "act/";
@@ -518,7 +541,7 @@ export function readActs(raw: unknown): ActWords[] {
       const r = (a && typeof a === "object" ? a : {}) as Record<string, unknown>;
       return typeof r.name === "string" && typeof r.text === "string" ? [{ name: words(r.name).slice(0, ACT_NAME_MOST), text: words(r.text).slice(0, ACT_TEXT_MOST), ...(r.bonus === true ? { bonus: true as const } : r.reaction === true ? { reaction: true as const } : r.trait === true ? { trait: true as const } : r.legend === true ? { legend: true as const } : {}) }] : [];
     })
-    .filter((a) => a.name !== "" && (a.trait ? readTrait(a) : a.legend ? (legendUsesOf(a.name) ?? readLegend(a, readAct)) : (readAct(a) ?? readRush(a) ?? readShift(a) ?? readVeil(a) ?? readRaise(a) ?? readRetort(a))) !== undefined)
+    .filter((a) => a.name !== "" && (a.trait ? readTrait(a) : a.legend ? (legendUsesOf(a.name) ?? readLegend(a, readAct)) : (readAct(a) ?? readRush(a) ?? readShift(a) ?? readVeil(a) ?? readCry(a) ?? readRaise(a) ?? readRetort(a))) !== undefined)
     .slice(0, ACTS_MOST);
 }
 

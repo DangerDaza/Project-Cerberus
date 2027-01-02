@@ -11,7 +11,7 @@
 // the damage or the healing. Anything else a spell does is handed to the
 // narrator in the book's words, for the reply that follows the casting.
 
-import { COMPULSION, EYEBITE, WITHERS, eyeAgain, lasting, takesWilling, witherOf, witherWhy } from "../../shared/rulebook-mind.ts";
+import { COMPULSION, EYEBITE, FEAR, WITHERS, eyeAgain, lasting, takesWilling, witherOf, witherWhy } from "../../shared/rulebook-mind.ts";
 import { rollLean } from "./lean.ts";
 import type { Ability, SpellEntry } from "../../shared/rulebook.ts";
 import { ATTACK_EFFECTS, COVER_AC, PLAIN_ATTACK, conditionsFor, damageNumbers, damageTaken, lessDamage, planAttack, rollDamage, type Attack, type Cover, type DamagePart, type DamageRolled } from "../../shared/rulebook-attack.ts";
@@ -74,6 +74,7 @@ import { theirAnswer } from "./answer.ts";
 import { giftDamage, giftDone, giftIdle, giftReady } from "./gift.ts";
 import { quickFor, quickTime, quickUsed, quickView, quickWhy } from "./quickcast.ts";
 import { heldNow, holdCheck, spellEvents } from "./hold.ts";
+import { dropsNow } from "./drops.ts";
 import { easeNow } from "./heldon.ts";
 import { allSpells, spellNamed, spellText, srd } from "./library.ts";
 import { selfIn } from "./curses.ts";
@@ -104,6 +105,8 @@ import { hitDropped, hitFor, noHitWhy, notTheOneHit, onHit, onHitDamage, onHitSa
 import { allEaten, blinksWith, feebleDie, GIVEN_CONDITIONS, feebleDamageWhy, lastingFeeble, lastingGuardSave, lastingPlus, GAZE_FEET, gazedBy, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { givenFrom, turnDone, type Leaves } from "../../shared/rulebook-leaves.ts";
 import { droppedThisTurn, heldMost, heldRule, isMark, markStrike, plainName } from "../../shared/rulebook-held.ts";
+import { inCoven } from "../../shared/rulebook-coven.ts";
+import { covenWhy } from "./coven.ts";
 import { GOES_AWAY, bodyOf, leaveFirst } from "../../shared/rulebook-possess.ts";
 import { freeHands, sizesOver } from "../../shared/rulebook-grapple.ts";
 import { dismissSays, endable, fireInHand, goesOn, goneOut, laterWhy, noHandFor } from "../../shared/rulebook-goes-on.ts";
@@ -544,11 +547,13 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
     const parts = partsOf(world, storyId, person, sheet, lasting);
     const subtle = metaView?.options.some((o) => o.id === "subtle-spell") === true;
     /** What they are short of for a spell, or what of theirs goes with it. Subtle Spell may yet do without the most of it. */
-    const lacks = (entry: SpellEntry, bare = false): Pick<SpellView, "barred" | "reacts" | "asks"> => {
-      const why = parts.why(entry, { bare, subtle });
-      const says = why ? "" : (parts.things(entry, { bare })?.says ?? "");
+    const lacks = (entry: SpellEntry, bare = false, given = false): Pick<SpellView, "barred" | "reacts" | "asks"> => {
+      const why = parts.why(entry, { bare, subtle, given });
+      const says = why ? "" : (parts.things(entry, { bare, given })?.says ?? "");
       return why ? { barred: why, reacts: undefined } : says ? { asks: says } : {};
     };
+    /** Why a hag casts none of her Coven Magic now (docs/rulebook.md R277). */
+    const coven = inCoven(casting) ? covenWhy(world, storyId, person) : "";
     for (const s of casting.spells) {
       const entry = spellNamed(s.name);
       if (!entry) continue;
@@ -591,7 +596,8 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         ...(purse && how === "slot" ? pointsView(purse, entry) : {}),
         ...unfitView(metaView, entry, casting.level),
         ...(quick ? { quick: quickView(quick, quickSpent) } : {}),
-        ...(shaped && notInForm(entry, person.name, sheet) ? { barred: notInForm(entry, person.name, sheet) } : quick && quickWhy(quick, quickSpent) ? { barred: quickWhy(quick, quickSpent), reacts: undefined } : how === "will" && mine?.why ? { barred: mine.why } : lacks(entry, quick?.still === true)),
+        ...(s.coven ? { coven: true as const } : {}),
+        ...(shaped && notInForm(entry, person.name, sheet) ? { barred: notInForm(entry, person.name, sheet) } : quick && quickWhy(quick, quickSpent) ? { barred: quickWhy(quick, quickSpent), reacts: undefined } : how === "will" && mine?.why ? { barred: mine.why } : s.coven && coven ? { barred: coven } : lacks(entry, quick?.still === true, s.coven !== undefined)),
       });
     }
     /** A spell that is not one of those on their sheet, as it is cast all the same. */
@@ -937,6 +943,10 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     const spent = quickWhy(quick, quickUsed(world, storyId, caster.id));
     if (spent) throw new UserError(spent, 409);
   }
+  if (known.coven && r.again !== true && !opts.releases) {
+    const alone = covenWhy(world, storyId, caster);
+    if (alone) throw new UserError(alone, 409);
+  }
   const castTime = quick ? quickTime(quick, entry.castingTime) : divine ? "Action" : calls ? familiarTime(classStateOf(sheet), entry.castingTime) : entry.castingTime;
 
   // What a spell of the world's own does, by its file (docs/rulebook.md R200).
@@ -944,7 +954,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   // What the casting takes of their voice, their hands and their belongings (docs/rulebook.md R267 to R269). A spell
   // that is let go of, rolled again or turned to somebody else was cast before, and took it then.
   const held = r.again === true || opts.releases || itself || reaim ? null : partsOf(world, storyId, caster, sheet);
-  const casts: Casts = { targets: aimedAt.length, subtle: Array.isArray(r.meta) && r.meta.includes("subtle-spell"), bare: quick?.still === true, given: divine };
+  const casts: Casts = { targets: aimedAt.length, subtle: Array.isArray(r.meta) && r.meta.includes("subtle-spell"), bare: quick?.still === true, given: divine || known.coven !== undefined };
   const lacks = held?.why(entry, casts) ?? "";
   if (lacks) throw new UserError(lacks, 409);
   const things = held?.things(entry, casts);
@@ -2660,6 +2670,16 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
       if (heated.save && !dropped && state_ === "up") gives.push({ ...on, what: "scorched", until: "start" });
     }
   }
+  // Fear: "must succeed on a Wisdom saving throw or drop whatever it is holding" (docs/rulebook.md R280). Whoever is proof
+  // against the fright drops it all the same.
+  if (fighting && entry.name === FEAR)
+    for (const res of results) {
+      if (res.save?.success !== false || res.stood?.after.state === "dead") continue;
+      const drops = dropsNow(world, storyId, { id: res.targetId, name: res.target }, caster.id);
+      gives.push(...drops.gives);
+      lifts.push(...drops.lifts);
+      if (drops.says) res.more = [res.more, drops.says].filter(Boolean).join(" ");
+    }
   const nearIt = rolls && steering ? [...staying.map((g) => g.personId), ...beside].filter((t) => !targetIds.includes(t)).map((t) => world.getPerson(t)?.name ?? "") : [];
   const steered = rolls && steering ? rollsWords(targets.map((t) => t.name), nearIt, stoodIn.filter((g) => !staying.includes(g) && !targetIds.includes(g.personId)).map((g) => g.who)) : steering ? steersWords(entry.name, targets.map((t) => t.name), staying.map((g) => g.who), stoodIn.filter((g) => !staying.includes(g)).map((g) => g.who)) : "";
   if (stays) {
@@ -2819,7 +2839,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     if (res.book && res.stood) parts.push(eventLine(res.book, res.stood));
     else if (res.attack?.hit) parts.push("It does no damage of its own.");
     if (gift?.targetId === res.targetId) parts.push(gift.says);
-    if (res.more?.startsWith(`${REPELLING}:`) || (res === heated && res.more)) parts.push(res.more!);
+    if (res.more?.startsWith(`${REPELLING}:`) || ((res === heated || entry.name === FEAR) && res.more)) parts.push(res.more!);
     if (res.held) parts.push(heldLine(res.held));
     parts.push(...(said.get(res) ?? []));
     if (res.ended) parts.push(endedSays(entry.name, res.target, res.ended));

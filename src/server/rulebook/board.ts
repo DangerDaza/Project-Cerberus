@@ -9,7 +9,7 @@ import { gapOf, heightOf } from "../../shared/rulebook-aloft.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
 import { ATTACK_EFFECTS, attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { WATER, intoArea, outOfArea, reachFeet, standsIn } from "../../shared/rulebook-area.ts";
-import { aimAt, besideOf, bestSpot, boardOf, canRun, hurtsOf, insideOf, leapTo, riseTo, spellFeet, standOf, walkWords, waysOf, wayTo, worstOn, type Board, type MapView, type OnMap, type WalkView, type Way, type Wings } from "../../shared/rulebook-board.ts";
+import { TREE_FEET, aimAt, besideOf, bestSpot, boardOf, canRun, comesOut, hurtsOf, insideOf, leapTo, riseTo, spellFeet, standOf, walkWords, waysOf, wayTo, worstOn, type Blink, type Board, type MapView, type OnMap, type WalkView, type Way, type Wings } from "../../shared/rulebook-board.ts";
 import { classStateOf } from "../../shared/rulebook-classes.ts";
 import type { Fighter, FightState, Side } from "../../shared/rulebook-fight.ts";
 import { canAct, type Vitals } from "../../shared/rulebook-full.ts";
@@ -18,6 +18,7 @@ import { clingersOf, clingsTo, clingsWalk } from "../../shared/rulebook-clings.t
 import { bodyOf, bodyWalks, possessedWalk, possessorOf } from "../../shared/rulebook-possess.ts";
 import { insideWalk, swallowedIn } from "../../shared/rulebook-swallow.ts";
 import { droppedFor } from "../../shared/rulebook-heat-metal.ts";
+import { fellFor } from "../../shared/rulebook-drops.ts";
 import { GROUNDS, groundOf, type ReadyGround } from "../../shared/rulebook-grounds.ts";
 import { STORY_GROUND, groundFromWords, placeKind, type PlaceWords } from "../../shared/rulebook-ground-make.ts";
 import { lightChanges, lightFrom, lightSaid, lightingOf, pickOf, pickedLight, type Lighting } from "../../shared/rulebook-lit.ts";
@@ -390,7 +391,7 @@ export function strikesFar(world: WorldDb, storyId: number, personId: number): n
   const sheet = sheetIn(world, storyId, personId);
   const on = lastingNow(world, storyId);
   const name = world.getPerson(personId)?.name ?? "";
-  return Math.max(0, ...attacksOf(sheet).filter((a) => a.reach !== "ranged" && !handsWhy(sheet, on, personId, a, "melee") && !droppedFor(on, personId, a) && wieldable(world, { id: personId, name }, sheet, a)).map((a) => reachFeet(a.span)));
+  return Math.max(0, ...attacksOf(sheet).filter((a) => a.reach !== "ranged" && !handsWhy(sheet, on, personId, a, "melee") && !droppedFor(on, personId, a) && !fellFor(on, personId, a) && wieldable(world, { id: personId, name }, sheet, a)).map((a) => reachFeet(a.span)));
 }
 
 /**
@@ -451,8 +452,9 @@ export function mapView(world: WorldDb, storyId: number): MapView | null {
   const lasting = lastingNow(world, storyId);
   const light = lightView(world, storyId, new Map(fight.fighters.map((f) => [f.personId, f.name])), (id) => sightOf(world, storyId, id));
   const lit = light ? { light } : {};
+  const fallen = lasting.flatMap((g) => (g.what === "dropped" && g.lies ? [{ ...g.lies, who: g.who, name: g.word ?? "" }] : []));
   const heights = Object.fromEntries(board.stands.flatMap((s) => (heightOf(lasting, s.personId) > 0 ? [[s.personId, heightOf(lasting, s.personId)]] : [])));
-  return { ground: board.ground, stands: board.stands, ...(board.inside?.length ? { inside: board.inside } : {}), walks: now.flatMap((f) => (f.side === "with" ? (walkOf(world, storyId, f.personId, board) ?? []) : [])), zones: zoneViews(world, storyId, board), ...lit, ...(Object.keys(heights).length > 0 ? { heights } : {}) };
+  return { ground: board.ground, stands: board.stands, ...(fallen.length > 0 ? { fallen } : {}), ...(board.inside?.length ? { inside: board.inside } : {}), walks: now.flatMap((f) => (f.side === "with" ? (walkOf(world, storyId, f.personId, board) ?? []) : [])), zones: zoneViews(world, storyId, board), ...lit, ...(Object.keys(heights).length > 0 ? { heights } : {}) };
 }
 
 // ---- the walk
@@ -734,13 +736,13 @@ export function landAt(world: WorldDb, storyId: number, person: { id: number; na
  * The square that is best to come down on after a jump of so many feet, of those they can see and that are free, or null
  * where none is any good. `worth`: what there is in being there, and null where there is nothing.
  */
-export function jumpSpot(board: Board, v: WalkView, feet: number, worth: (at: Stand) => number | null): { at: Stand; worth: number } | null {
+export function jumpSpot(board: Board, v: WalkView, feet: number, worth: (at: Stand) => number | null, how: Pick<Blink, "trees" | "unseen"> = {}): { at: Stand; worth: number } | null {
   const far = Math.floor(feet / SQUARE_FEET);
   let best: { at: Stand; worth: number } | null = null;
   for (let y = v.walker.y - far; y <= v.walker.y + far; y++) {
     for (let x = v.walker.x - far; x <= v.walker.x + far; x++) {
       const at: Stand = { personId: v.personId, size: v.walker.size, x, y };
-      if (sameSquare(at, v.walker) || !freeNear(board.ground, at, at.size, v.others, (s) => sameSquare(s, at)) || coverOf(board.ground, v.walker, at) === "total") continue;
+      if (sameSquare(at, v.walker) || !freeNear(board.ground, at, at.size, v.others, (s) => sameSquare(s, at)) || (!how.unseen && coverOf(board.ground, v.walker, at) === "total") || !comesOut(board.ground, v.walker, at, how)) continue;
       const is = worth(at);
       if (is !== null && (!best || is > best.worth)) best = { at, worth: is };
     }
@@ -755,6 +757,7 @@ function blinkTo(world: WorldDb, storyId: number, person: { id: number; name: st
   const free = freeNear(board.ground, to, end.size, v.others, (s) => sameSquare(s, to));
   if (!free) throw new UserError("That square is taken.", 409);
   if (feetApart(v.walker, end) > v.blink.feet) throw new UserError(`That is ${feetApart(v.walker, end)} feet away, and it reaches ${v.blink.feet}.`, 409);
+  if (!comesOut(board.ground, v.walker, end, v.blink)) throw new UserError(`${person.name} comes out within ${TREE_FEET} feet of another tree, no more than ${v.blink.trees} feet from the one they stepped into.`, 409);
   if (!v.blink.unseen && coverOf(board.ground, v.walker, end) === "total") throw new UserError(`${person.name} cannot see that square from there.`, 409);
   // spells/spell-descriptions/dimension-door: "it teleports to a space within 5 feet of your destination space."
   const other = v.blink.brings === undefined ? undefined : standOf(board, v.blink.brings);

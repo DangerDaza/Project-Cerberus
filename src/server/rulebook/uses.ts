@@ -68,6 +68,7 @@ import { goodsOf, kitsUsed, packFor } from "./goods.ts";
 import { breakFree } from "./breakfree.ts";
 import { carriesNow } from "./carried.ts";
 import { lampTurned } from "./lamps.ts";
+import { droppedOf } from "../../shared/rulebook-drops.ts";
 import { OIL_SPILL, spillOf } from "../../shared/rulebook-spills.ts";
 import { alight, spills } from "./spills.ts";
 import { opensSays, takesOne } from "../../shared/rulebook-packs.ts";
@@ -84,6 +85,7 @@ import { isRaise, raiseViews, useRaise } from "./raises.ts";
 import { isRush, rushViews, useRush } from "./rushes.ts";
 import { isShift, shiftViews, useShift } from "./forms.ts";
 import { isLeave, leaveViews, useLeave } from "./possess.ts";
+import { cryViews, isCry, useCry } from "./cries.ts";
 import { isVeil, useVeil, veilViews } from "./veils.ts";
 import { bookEvents, hitDiceLeftIn, endureOf, fateOf, pagesNow, requireFull, sceneIds, standingNow } from "./full.ts";
 import { OWN, ownAnswers, ownAttacks, ownAuto, ownRises, ownWants, ownStates, ownSteady, pierced } from "../../shared/rulebook-subplay.ts";
@@ -279,14 +281,15 @@ function companionOf(world: WorldDb, storyId: number, holderId: number, events: 
 /**
  * Somebody of no class who has a use for their hands all the same: with something in their pack that a button uses, or
  * with somebody who lies dying and is none of their enemies (docs/rulebook.md R266), or outside a fight with somebody who
- * is tied up, themself or another (docs/rulebook.md R270).
+ * is tied up, themself or another (docs/rulebook.md R270), or in one with their weapon on the ground (docs/rulebook.md R280).
  */
 function handsFor(world: WorldDb, storyId: number, personId: number, scene: readonly number[], fight: ReturnType<typeof fightIn>, events: readonly BookEvent[]): ReturnType<typeof handsNow> | null {
   const things = withPacks(goodsOf(world, personId).things);
   const side = (id: number): string | undefined => fight?.fighters.find((f) => f.personId === id)?.side;
   const helps = (): boolean => !["beast", "mindless"].includes(natureOf(selfIn(world, storyId, personId))) && scene.some((id) => id !== personId && (side(id) === "against") === (side(personId) === "against") && ["dying", "out"].includes(standingNow(world, storyId, id, events).state));
   const tied = (): boolean => !fight && lastingNow(world, storyId).some((g) => bondOn(g) !== undefined && scene.includes(g.personId)) && !["beast", "mindless"].includes(natureOf(selfIn(world, storyId, personId)));
-  return usable(things) || hasLamp(things) || helps() || tied() || (fight !== null && fight !== undefined && lastingNow(world, storyId).some((g) => g.what === "lays" && spillOf(g.source)?.name === OIL_SPILL)) ? handsNow(world, storyId, personId) : null;
+  const fell = (): boolean => !!fight && droppedOf(lastingNow(world, storyId), personId).length > 0;
+  return usable(things) || hasLamp(things) || helps() || tied() || fell() || (fight !== null && fight !== undefined && lastingNow(world, storyId).some((g) => g.what === "lays" && spillOf(g.source)?.name === OIL_SPILL)) ? handsNow(world, storyId, personId) : null;
 }
 
 /**
@@ -307,7 +310,7 @@ export function usesView(world: WorldDb, storyId: number, only?: number, hands =
     const person = world.getPerson(personId);
     const uses = usesNow(world, storyId, personId, used) ?? (hands ? handsFor(world, storyId, personId, scene, fight, events) : null);
     // What a stat block lets them do, which the Druid who took a beast's form has as well (acts.ts; docs/rulebook.md R225).
-    const acts = person ? [...actViews(world, storyId, person), ...rushViews(world, storyId, person), ...raiseViews(world, storyId, person), ...veilViews(world, storyId, person), ...shiftViews(world, storyId, person), ...leaveViews(world, storyId, person), ...retortViews(world, storyId, person)] : [];
+    const acts = person ? [...actViews(world, storyId, person), ...rushViews(world, storyId, person), ...raiseViews(world, storyId, person), ...veilViews(world, storyId, person), ...cryViews(world, storyId, person), ...shiftViews(world, storyId, person), ...leaveViews(world, storyId, person), ...retortViews(world, storyId, person)] : [];
     if (person && !uses && acts.length > 0) out.push({ personId, name: person.name, own: personId === story.player_id, title: "", counted: [], on: [], actions: acts });
     if (!person || !uses) continue;
     const sheet = selfIn(world, storyId, personId);
@@ -389,7 +392,7 @@ function ordered(world: WorldDb, storyId: number, o: NonNullable<UseOutcome["ord
 export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): DiceRoll {
   // What it writes stands or falls together: a companion who comes with it, and the line that says so.
   const act = typeof (raw as { action?: unknown } | null)?.action === "string" && (raw as { action: string }).action.startsWith(ACT_ID);
-  return world.db.transaction(() => (act ? (isBurst(world, storyId, raw) ? useBurst : isNearby(world, raw, storyId) ? useNearby : isRush(world, storyId, raw) ? useRush : isRaise(world, storyId, raw) ? useRaise : isVeil(world, storyId, raw) ? useVeil : isShift(world, storyId, raw) ? useShift : isLeave(world, storyId, raw) ? useLeave : isRetort(world, storyId, raw) ? useRetort : useAct)(world, storyId, raw, opts) : useOnce(world, storyId, raw, opts)));
+  return world.db.transaction(() => (act ? (isBurst(world, storyId, raw) ? useBurst : isNearby(world, raw, storyId) ? useNearby : isRush(world, storyId, raw) ? useRush : isRaise(world, storyId, raw) ? useRaise : isVeil(world, storyId, raw) ? useVeil : isCry(world, storyId, raw) ? useCry : isShift(world, storyId, raw) ? useShift : isLeave(world, storyId, raw) ? useLeave : isRetort(world, storyId, raw) ? useRetort : useAct)(world, storyId, raw, opts) : useOnce(world, storyId, raw, opts)));
 }
 
 /** What the line of a use begins with: whether it came of somebody's training or out of their pack. */
@@ -710,6 +713,9 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     gives.push(...turned.gives);
     lifts.push(...turned.lifts);
   }
+
+  // What they let go of is in their hand again (drops.ts; docs/rulebook.md R280).
+  if (out.picks) lifts.push({ personId: person.id, what: "dropped", word: out.picks });
 
   let missed = false;
   /** What is left of the blow it answered, and the attack roll as that counts now. */

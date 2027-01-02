@@ -6,7 +6,7 @@
 
 import { ACT_ID } from "../../shared/rulebook-acts.ts";
 import { attacksOf } from "../../shared/rulebook-attack.ts";
-import { standOf, straightWay, type Way } from "../../shared/rulebook-board.ts";
+import { TREE_FEET, standOf, straightWay, treePairs, type Way } from "../../shared/rulebook-board.ts";
 import type { ActionView, UseRoll } from "../../shared/rulebook-classes.ts";
 import { bookCondition, type Sheet } from "../../shared/rulebook-play.ts";
 import { bloodOn, isHaul, rushesOf, type Rush } from "../../shared/rulebook-rushes.ts";
@@ -91,6 +91,12 @@ function rushWhy(world: WorldDb, storyId: number, person: Person, rush: Rush): s
     if (speed <= 0 || turn?.left.still) return "They cannot move from where they are.";
   }
   if (does.is === "leaps" && turn && feetLeft(turn.left, speed) < does.costs) return `It takes ${does.costs} feet of their movement, and they have ${feetLeft(turn.left, speed)} left.`;
+  if (does.is === "teleports" && does.trees !== undefined) {
+    const board = boardNow(world, storyId);
+    const me = board ? standOf(board, person.id) : undefined;
+    const pairs = board && me ? treePairs(board.ground, me, does.trees) : undefined;
+    if (pairs && !pairs.some((p) => p.out.length > 0)) return pairs.length === 0 ? `There is no tree within ${TREE_FEET} feet of them to step into.` : `There is no other tree within ${does.trees} feet of that one to come out of.`;
+  }
   if (does.is === "rampages") {
     if (!attacksOf(sheetIn(world, storyId, person.id)).some((a) => a.name === does.attack)) return `Their sheet has no ${does.attack}.`;
     if (!turn || bloodOn(linesNow(world, storyId), person.id) === undefined) return "It comes right after they damage somebody who was Bloodied already.";
@@ -143,8 +149,8 @@ export function useRush(world: WorldDb, storyId: number, raw: unknown, opts: { w
   let says = "";
   let way: Way | null | undefined;
   if (does.is === "teleports") {
-    use.jump = { feet: does.feet };
-    says = `${person.name} vanishes, and stands somewhere else they could see, no more than ${does.feet} feet away.`;
+    use.jump = { feet: does.feet, ...(does.trees !== undefined ? { trees: does.trees, unseen: true as const } : {}) };
+    says = does.trees !== undefined ? `${person.name} steps into a tree, and out of another no more than ${does.trees} feet from it.` : `${person.name} vanishes, and stands somewhere else they could see, no more than ${does.feet} feet away.`;
   } else if (does.is === "leaps") {
     use.jump = { feet: does.feet, leaps: true };
     spends = { costs: ["bonus"], feet: does.costs };

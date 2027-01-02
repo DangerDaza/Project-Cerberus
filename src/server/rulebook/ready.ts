@@ -12,6 +12,7 @@ import { ATTACK_EFFECTS, attacksOf, howOf, type Attack } from "../../shared/rule
 import { areaFeet, aimAt, castWhy, standOf, type Board } from "../../shared/rulebook-board.ts";
 import { canAct } from "../../shared/rulebook-full.ts";
 import { handsWhy } from "../../shared/rulebook-grapple.ts";
+import { fellFor } from "../../shared/rulebook-drops.ts";
 import { heldRule, isMark } from "../../shared/rulebook-held.ts";
 import type { Square, Stand } from "../../shared/rulebook-map.ts";
 import { letsPass } from "../../shared/rulebook-mind.ts";
@@ -78,7 +79,7 @@ export function readyView(world: WorldDb, storyId: number, personId: number, cas
   const sheet = sheetIn(world, storyId, personId);
   const on = lastingNow(world, storyId);
   const ways = (a: Attack): ("melee" | "ranged")[] => (a.reach === "either" ? ["melee", "ranged"] : [howOf(a, "melee")]);
-  const attacks = attacksOf(sheet).flatMap((a) => (wieldable(world, person, sheet, a) ? ways(a).flatMap((how) => (handsWhy(sheet, on, personId, a, how) ? [] : [{ name: a.name, how }])) : []));
+  const attacks = attacksOf(sheet).flatMap((a) => (wieldable(world, person, sheet, a) && !fellFor(on, personId, a) ? ways(a).flatMap((how) => (handsWhy(sheet, on, personId, a, how) ? [] : [{ name: a.name, how }])) : []));
   const view = castings.find((c) => c.personId === personId);
   const state = castingNow(world, storyId, personId);
   const spells =

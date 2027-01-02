@@ -8,6 +8,8 @@
 import type { AttackRoll, Cover } from "./rulebook-attack.ts";
 import { areaOf, reachFeet } from "./rulebook-area.ts";
 import type { FightEvent, FightState } from "./rulebook-fight.ts";
+import { isDungeonGround } from "./dungeon.ts";
+import type { Jump } from "./rulebook-classes.ts";
 import { blinksWith } from "./rulebook-lasting.ts";
 import type { LightView, Lighting } from "./rulebook-lit.ts";
 import { SQUARE_FEET, costOf, coverOf, drawnTo, drivenFrom, feetApart, freeNear, leavesReach, passes, pathTo, reachOf, sameSquare, squaresApart, straightTo, wideOf, type AreaAt, type Ground, type Other, type Square, type Stand, type Step, type Walker } from "./rulebook-map.ts";
@@ -33,7 +35,7 @@ export interface BoardLine {
   board?: OnMap;
   attack?: Partial<Pick<AttackRoll, "personId" | "targetId" | "mastery">>;
   cast?: { personId: number; spell?: string; fizzled?: unknown };
-  use?: { personId: number; action: string; jump?: { feet: number; leaps?: true } };
+  use?: { personId: number; action: string; jump?: Jump };
   /** A Legendary Action that lets them be somewhere else at once, so many feet away. */
   legend?: { personId: number; lands?: number };
   away?: readonly Apart[];
@@ -68,7 +70,22 @@ export interface Blink {
   unseen?: true;
   brings?: number;
   leaps?: true;
+  /** Out of one tree and into another within so many feet of it (docs/rulebook.md R279). `feet` is as far as that can come to. */
+  trees?: number;
 }
+
+type Space = Omit<Stand, "personId">;
+/** monsters-a-z/dryad: "within 5 feet of a Large or bigger tree". */
+export const TREE_FEET = 5;
+/** The trees of a ground. What fills a square under the earth is a statue or a stair, and no tree. */
+const treesOf = (ground: Ground): Square[] => (isDungeonGround(ground) ? [] : ground.rows.flatMap((row, y) => [...row].flatMap((c, x) => (c === "T" ? [{ x, y }] : []))));
+const byTree = (at: Space, tree: Square): boolean => feetApart(at, { ...tree, size: "medium" }) <= TREE_FEET;
+/** The trees somebody could step into from there, each with those they could come out of. */
+export const treePairs = (ground: Ground, at: Space, feet: number): { into: Square; out: Square[] }[] =>
+  ((all) => all.filter((t) => byTree(at, t)).map((into) => ({ into, out: all.filter((t) => !sameSquare(t, into) && feetApart({ ...t, size: "medium" }, { ...into, size: "medium" }) <= feet) })))(treesOf(ground));
+/** Whether a jump in a blink can end on a square as far as its own way of going is concerned: anywhere, but for one that goes from tree to tree. */
+export const comesOut = (ground: Ground, from: Space, to: Space, blink: Pick<Blink, "trees">): boolean =>
+  blink.trees === undefined || treePairs(ground, from, blink.trees).some((p) => p.out.some((t) => byTree(to, t)));
 
 /** spells/spell-descriptions/dimension-door: "Range: 500 feet". "It can be a place you can see, one you can visualize, or one you can describe by stating distance and direction". */
 export const DOOR = "Dimension Door";
@@ -371,6 +388,8 @@ export interface MapView {
   heights?: Record<number, number>;
   /** How light it is (docs/rulebook.md R244). Left out where the app keeps no light. */
   light?: LightView;
+  /** The weapons somebody let go of, and where each lies (docs/rulebook.md R280). */
+  fallen?: { x: number; y: number; who: string; name: string }[];
 }
 
 export interface Way {

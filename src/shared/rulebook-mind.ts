@@ -119,6 +119,15 @@ export const EYEBITE_KEEPS =
   "While Eyebite is held, its caster can take a Magic action in a later turn to look at somebody else, but at nobody whose saving throw against it succeeded.";
 export const eyeAgain = (who: string): string => `${who} has withstood this casting of ${EYEBITE}, and it cannot be turned on them again.`;
 
+// ---- Fear ----------------------------------------------------------------------------------------
+
+export const FEAR = "Fear";
+export const hidSays = (who: string, from: string, source: string): string => `${who}'s turn ends with ${from} out of their sight: ${source} has them no longer.`;
+
+export const FEAR_KEEPS =
+  "Whoever fails the saving throw drops the weapon they fight with and any light in their hand, and is Frightened. They run from the caster in each of their turns, with the Dash action, while there is anywhere to run to. " +
+  "Each time a turn of theirs ends out of sight of the caster, they make the saving throw again, and a success ends the spell on them.";
+
 /** The spells whose sleep somebody else ends: "if another creature takes an action to shake it awake" (Eyebite), and Sleep's own words for the same. */
 export const SHAKEN: readonly string[] = ["Sleep", EYEBITE];
 /** Whoever sleeps by one of them, or by a stat block's own doing that says the same. */

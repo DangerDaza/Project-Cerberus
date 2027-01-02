@@ -33,6 +33,7 @@ import { ownDrags } from "../../shared/rulebook-subplay.ts";
 import { grab, sizedSheet } from "./grapple.ts";
 import { dragCost, handsWhy, heldBy, holding } from "../../shared/rulebook-grapple.ts";
 import { droppedFor } from "../../shared/rulebook-heat-metal.ts";
+import { fellFor } from "../../shared/rulebook-drops.ts";
 import { onFire } from "../../shared/rulebook-fire.ts";
 import { SPEED_ZERO, lastingSprint } from "../../shared/rulebook-lasting.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
@@ -331,7 +332,7 @@ export function opening(world: WorldDb, storyId: number, by: number, at: number,
   // Not with what their hands cannot use now (R81, R82): a Greatsword with a Shield on, or with somebody held.
   const on = lastingNow(world, storyId);
   const blow = attacksOf(sheet)
-    .filter((a) => a.reach !== "ranged" && !handsWhy(sheet, on, by, a, "melee") && !droppedFor(on, by, a) && wieldable(world, { id: by, name: world.getPerson(by)?.name ?? "" }, sheet, a))
+    .filter((a) => a.reach !== "ranged" && !handsWhy(sheet, on, by, a, "melee") && !droppedFor(on, by, a) && !fellFor(on, by, a) && wieldable(world, { id: by, name: world.getPerson(by)?.name ?? "" }, sheet, a))
     .reduce<Attack | undefined>((best, a) => (best && sum(best) >= sum(a) ? best : a), undefined);
   if (!blow) return false;
   try {

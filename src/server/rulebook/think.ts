@@ -18,6 +18,7 @@ import { bodiesFor, raiseWhy, risenBlow } from "./raises.ts";
 import { chargeAt } from "./rushes.ts";
 import { betterForm, formNow, shiftOf } from "../../shared/rulebook-forms.ts";
 import { LEAVE, bodyOf } from "../../shared/rulebook-possess.ts";
+import { criesOf } from "../../shared/rulebook-cries.ts";
 import { isToggle, veiledBy, veilsOf } from "../../shared/rulebook-veils.ts";
 import { bestOf, holds, readMultiattack } from "../../shared/rulebook-multiattack.ts";
 import { canSlip, rangeOf, standOf, wayTo, waysOf, type Way } from "../../shared/rulebook-board.ts";
@@ -41,7 +42,8 @@ import { freeChance } from "./breakfree.ts";
 import { type Knows, breaksIt, helps, holdsOn, keepsDown, liesThere, mightOf, soakWorth, soaksSay } from "./helps.ts";
 import { castingsOf, keepsWorth, smiteAt } from "./spellhelps.ts";
 import { throwsOf } from "./flasks.ts";
-import { HEALERS_KIT, carriedId, kitIn } from "../../shared/rulebook-carried.ts";
+import { HEALERS_KIT, carriedId, kitIn, pickId } from "../../shared/rulebook-carried.ts";
+import { droppedOf, fellFor, nearDrop } from "../../shared/rulebook-drops.ts";
 import { withPacks } from "../../shared/rulebook-packs.ts";
 import { isHushed, silencedNow, silences } from "./hush.ts";
 import { soaksFor } from "./unsafe.ts";
@@ -69,7 +71,8 @@ import { answersNow } from "./answer.ts";
 import { pressedBy } from "./attack.ts";
 import { traitOf } from "../../shared/rulebook-traits.ts";
 import { searedNow } from "./nearby.ts";
-import { boardNow, jumpSpot, landAt, runsNearer, spotFor, stepUp, strikesFar, walkOf, walkWay, wingsNow, writeMove, type Wants } from "./board.ts";
+import { lostNow } from "./drops.ts";
+import { boardNow, nearerWay, jumpSpot, landAt, runsNearer, spotFor, stepUp, strikesFar, walkOf, walkWay, wingsNow, writeMove, type Wants } from "./board.ts";
 import { areaCatches, castSpell, castingView } from "./cast.ts";
 import { isOver, oversFrom } from "./engulf.ts";
 import { fightDo, spellWants, turnsOn } from "./fight.ts";
@@ -94,6 +97,7 @@ import { searchOut, searchView } from "./search.ts";
 import { sheetIn } from "./shape.ts";
 import { sightOf, unseenNow } from "./sight.ts";
 import { lastingNow, leanNow, linesNow, pay, stanceNow, turnLeftNow } from "./stance.ts";
+import { cryFor, cryWhy } from "./cries.ts";
 import { useFeature, usesView } from "./uses.ts";
 import { vitalsNow } from "./used.ts";
 import { cutters, limbsCut, planCut } from "./web.ts";
@@ -412,7 +416,7 @@ function deedsOf(m: Mind): Deed[] {
   /** What their blows would come to with nobody at arm's length and nobody's hand on them. */
   let freeBlows = 0;
   const costOf = (a: Attack): readonly Cost[] | null => {
-    if (handsWhy(sheet, lasting, id, a, a.reach === "ranged" ? "ranged" : "melee")) return null;
+    if (handsWhy(sheet, lasting, id, a, a.reach === "ranged" ? "ranged" : "melee") || lostNow(world, storyId, lasting, id, a)) return null;
     const cost = attackCost(left, true, sheet, a);
     return "problem" in cost || cost.costs.includes("cleave") || cost.costs.includes("horde") ? null : cost.costs;
   };
@@ -1173,7 +1177,7 @@ function deedsOf(m: Mind): Deed[] {
         const to = placeOf(at.personId);
         if (!to) continue;
         const near = (there: Stand): number => -feetApart(there, to) - feetApart(there, from) / 1000;
-        const jump = does.is === "teleports" || does.is === "leaps" ? jumpSpot(board, feet, does.feet, near)?.at : undefined;
+        const jump = does.is === "teleports" || does.is === "leaps" ? jumpSpot(board, feet, does.feet, near, does.is === "teleports" && does.trees ? { trees: does.trees, unseen: true } : {})?.at : undefined;
         const run = does.is === "charges" ? chargeAt(world, storyId, { id, name: me.name }, does.half, at.personId) : undefined;
         const walks = does.is === "leaps" ? feet.feet - does.costs : feet.feet;
         const worth = jump && walks >= 0 ? worthFrom(at.personId, jump, walks) : run ? worthFrom(at.personId, { ...from, ...run.to }, walks) : does.is === "hastens" ? worthFrom(at.personId, from, feet.dashed) : does.is === "prowls" ? worthFrom(at.personId, from, feet.feet + vitals.get(id)!.speed) : 0;
@@ -1198,7 +1202,7 @@ function deedsOf(m: Mind): Deed[] {
     // Once its blows are struck it is gone again from whoever it struck, near enough to come back.
     if (does.is === "teleports" && spent && left.blow === "") {
       const here = dealt(incomingOf(id));
-      const gain = here > 1 ? jumpSpot(board, feet, Math.min(does.feet, 60), (at) => (enemies.some((f) => ((p) => p && feetApart(p, at) <= 60)(placeOf(f.personId))) ? here - dealt(incomingOf(id, at)) - feetApart(at, from) * 0.02 : null)) : null;
+      const gain = here > 1 ? jumpSpot(board, feet, does.trees ? does.feet : Math.min(does.feet, 60), (at) => (enemies.some((f) => ((p) => p && feetApart(p, at) <= 60)(placeOf(f.personId))) ? here - dealt(incomingOf(id, at)) - feetApart(at, from) * 0.02 : null), does.trees ? { trees: does.trees, unseen: true } : {}) : null;
       if (gain && gain.worth > 0) add({ key: "rush/away", worth: gain.worth * 0.8, takes: "bonus", says: `${me.name} is gone from beside them.`, run: () => {
         press();
         landAt(world, storyId, { id, name: me.name }, gain.at);
@@ -1263,6 +1267,21 @@ function deedsOf(m: Mind): Deed[] {
       says: does.is === "darkens" ? `${me.name} draws the dark about them.` : `${me.name} would rather not be seen.`,
       run: () => void useFeature(world, storyId, { personId: id, action: `${ACT_ID}${veil.name}` }, { writing: false }),
     });
+  }
+
+  // A roar that puts heart into somebody (cries.ts; docs/rulebook.md R278): into whoever has the most to strike with
+  // before its own next turn, which is itself only while its blows are still to come.
+  for (const cry of enemies.length > 0 && free(["bonus"]) ? criesOf(sheet) : []) {
+    if (cryWhy(world, storyId, { id, name: me.name }, cry) !== "") continue;
+    const gains = (cry.gives.count * (cry.gives.sides + 1)) / 2 + cry.gives.plus;
+    const best = mine
+      .filter((f) => (f.personId !== id || !spent) && cryFor(world, storyId, { id, name: me.name }, { id: f.personId, name: f.name }) === "")
+      .map((f) => ({ f, worth: 0.25 * outputOf(f.personId) + 0.4 * Math.max(0, gains - stands.get(f.personId)!.temp) }))
+      .sort((a, b) => b.worth - a.worth)[0];
+    if (best) {
+      const run = (): void => void useFeature(world, storyId, { personId: id, action: `${ACT_ID}${cry.name}`, target: best.f.personId }, { writing: false });
+      add({ key: `cry/${best.f.personId}`, first: true, worth: best.worth, takes: "bonus", says: best.f.personId === id ? `${me.name} works themselves up.` : `${me.name} spurs ${best.f.name} on.`, run });
+    }
   }
 
   // A Fire Elemental goes into whoever's space it has not been in this turn, where the way there gives nobody an opening
@@ -1330,6 +1349,22 @@ function deedsOf(m: Mind): Deed[] {
       if (best && way) add({ key: "hide", worth: gain(best.at) - best.feet * 0.02, takes: "bonus", says, run: () => {
         begins();
         if (walkWay(world, storyId, id, way)) hide();
+      } });
+    }
+  }
+  // What they let go of is worth going back for, as long as what they have left in their hands does less (docs/rulebook.md R280).
+  if (board && feet && !feet.cannot && feet.feet > 0 && grips.length === 0) {
+    const deals = (a: Attack): number => a.damage.reduce((n, d) => n + averageOf(d), 0);
+    const usable = (a: Attack): boolean => !fellFor(lasting, id, a) && wieldable(world, { id, name: me.name }, sheet, a);
+    const bare = Math.max(0, ...attacksOf(sheet).filter(usable).map((a) => deals(a)));
+    for (const g of droppedOf(lasting, id)) {
+      if (!g.lies || nearDrop(g, feet.walker)) continue;
+      const more = Math.max(0, ...attacksOf(sheet).filter((a) => fellFor([g], id, a)).map((a) => deals(a))) - bare;
+      const spot: Stand = { personId: 0, ...g.lies, size: "medium" };
+      const way = more > 0 ? nearerWay(board, feet, spot, feet.feet, false) ?? nearerWay(board, feet, spot, feet.feet, true) : null;
+      // Within reach of it at the end of the way, they have it in hand again at once.
+      if (way) add({ key: `fetch/${g.word}`, first: true, worth: more * 2, takes: "free", says: `${me.name} goes back for their ${g.word}.`, run: () => {
+        if (walkWay(world, storyId, id, way) && nearDrop(g, { ...spot, ...way.to, size: feet.walker.size })) useFeature(world, storyId, { personId: id, action: pickId(g.word!) }, { writing: false });
       } });
     }
   }

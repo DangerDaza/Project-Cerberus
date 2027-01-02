@@ -32,11 +32,13 @@ import { heldOff } from "./proof.ts";
 import { unseenNow } from "./sight.ts";
 import { boardNow, nearerWay, slipsBy, walkOf, walksOn, windWay } from "./board.ts";
 import { answersNow } from "./answer.ts";
+import { dropsNow } from "./drops.ts";
 import { attackWith } from "./attack.ts";
 import { dieOf } from "./dice.ts";
 import { UserError } from "../errors.ts";
-import { feetApart } from "../../shared/rulebook-map.ts";
-import { besideOf, standOf } from "../../shared/rulebook-board.ts";
+import { EYEBITE, FEAR } from "../../shared/rulebook-mind.ts";
+import { feetApart, type Stand } from "../../shared/rulebook-map.ts";
+import { besideOf, standOf, type Board, type WalkView, type Way } from "../../shared/rulebook-board.ts";
 import { sheetIn } from "./shape.ts";
 import { lastingNow, linesNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { opening } from "./tell.ts";
@@ -130,6 +132,16 @@ interface Followed {
   lash?: number;
 }
 
+/** "by the safest route" (Fear), "by the safest and shortest route available" (Eyebite): a Command to flee asks for the fastest. */
+const byTheSafest = (g: Given): boolean => g.source === FEAR || g.source === EYEBITE;
+/** Away by a way that gives nobody an opening, where there is one that gets at least half as far as the best of all. */
+function safestWay(board: Board, v: WalkView, from: Stand, feet: number): Way | null {
+  const any = nearerWay(board, v, from, feet, true, true);
+  const safe = nearerWay(board, v, from, feet, false, true);
+  const gets = (w: Way): number => feetApart({ ...from, ...w.to, size: v.walker.size }, from);
+  return any && safe && gets(safe) * 2 >= gets(any) ? safe : any;
+}
+
 /** Their one melee attack at whoever it falls on: the one of theirs worth most. */
 function lashOut(world: WorldDb, storyId: number, me: Fighter, at: number, source: string): void {
   const worth = (a: Attack): number => a.damage.reduce((n, d) => n + (d.count * (d.sides + 1)) / 2 + d.plus, 0);
@@ -187,6 +199,12 @@ export function follow(world: WorldDb, storyId: number, state: FightState, me: F
     only(says(by.length === 0 ? { gone: true } : {}));
     return { may: [], ...(by.length > 0 ? { lash: by[by.length === 1 ? 0 : dieOf(me.personId, by.length) - 1]! } : {}) };
   }
+  // "The target drops whatever it is holding and then ends its turn."
+  if (word === "Drop") {
+    const drops = dropsNow(world, storyId, { id: me.personId, name: me.name }, given.by);
+    write({ who: "", you: "", says: says(drops.says ? { drops: drops.says } : {}), ...(obeys ? { obeys } : {}) }, { ...(drops.gives.length > 0 ? { gives: drops.gives } : {}), ...(drops.lifts.length > 0 ? { lifts: drops.lifts } : {}) });
+    return { may: [] };
+  }
   if (!COMMAND_MOVES[word].moves) return only(says());
 
   // ---- Approach, Flee and Wander: the move
@@ -215,7 +233,7 @@ export function follow(world: WorldDb, storyId: number, state: FightState, me: F
   const v = board && goal ? walkOf(world, storyId, me.personId, board) : null;
   const legs = v && { ...v, walker: { ...v.walker, drags: false } };
   // Confusion's wind is a way over the map; every other move is by where the caster stands.
-  const way = !board || !legs ? null : word === "Wander" ? windWay(board, legs, given.amount ?? 1, feet) : goal ? nearerWay(board, legs, goal, feet, true, word === "Flee") : null;
+  const way = !board || !legs ? null : word === "Wander" ? windWay(board, legs, given.amount ?? 1, feet) : !goal ? null : byTheSafest(given) ? safestWay(board, legs, goal, feet) : nearerWay(board, legs, goal, feet, true, word === "Flee");
   const from = board && standOf(board, me.personId);
   const stand = way && from ? { ...from, ...way.to } : null;
   // Whoever they hold is let go: dragging them along is neither the fastest way nor the shortest.

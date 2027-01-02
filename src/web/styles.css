@@ -5566,6 +5566,12 @@ button.fighter[aria-pressed="true"] {
   stroke: var(--ground);
   stroke-width: 1.5;
 }
+/* A weapon somebody let go of. */
+.map-fell path {
+  fill: var(--ground);
+  stroke: var(--now);
+  stroke-width: 1.5;
+}
 .map-zone {
   fill: var(--k4);
   opacity: 0.16;

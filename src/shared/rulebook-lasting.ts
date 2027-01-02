@@ -19,7 +19,7 @@ import { breakAsks, breakRule } from "./rulebook-breakfree.ts";
 import { areaOf, hurtsDice, inArea, intoArea } from "./rulebook-area.ts";
 import { spillOf } from "./rulebook-spills.ts";
 import { isObscured } from "./rulebook-sight.ts";
-import { commandWords } from "./rulebook-command.ts";
+import { commandWords, onlyRuns } from "./rulebook-command.ts";
 import { turnTakers } from "./rulebook-fight.ts";
 import { headCount } from "./rulebook-heads.ts";
 import { curseDoes, sickUntil, type Curse } from "./rulebook-curses.ts";
@@ -218,6 +218,8 @@ export const GIVEN_IDS = [
    * once they have let go of it and it lies on the ground (src/shared/rulebook-heat-metal.ts).
    */
   "heated",
+  /** They let go of the weapon named in `word`, and it lies on the ground at `lies` (src/shared/rulebook-drops.ts). It is no condition. */
+  "dropped",
   /** Their attack rolls and ability checks have Disadvantage, for keeping hold of red-hot metal (Heat Metal). */
   "scorched",
   /** Disadvantage on every attack roll they make, and on nothing else. */
@@ -247,7 +249,7 @@ export const GIVEN_IDS = [
   "lured",
   /** They take no Bonus Action, and a d10 says what each of their turns is (Confusion). */
   "confused",
-  /** Each of their turns goes on running from whoever did it (Eyebite). */
+  /** Each of their turns goes on running from whoever did it (Eyebite, Fear). */
   "panicked",
   /** They cannot be Charmed or Frightened, and what is on them already does nothing meanwhile (Calm Emotions). */
   "calmed",
@@ -422,9 +424,12 @@ export interface Given {
   /**
    * A saving throw the app has them make at a moment of its own, which ends everything that casting left on them
    * (src/server/rulebook/mind.ts): whenever they take damage (Dominate Person), after they were made to move
-   * (Compulsion); or, as each of their turns begins, one that ends nothing (Bestow Curse).
+   * (Compulsion), as a turn of theirs ends out of sight of whoever did it (Fear); or, as each of their turns begins, one
+   * that ends nothing (Bestow Curse).
    */
-  tries?: { ability: string; dc: number; when: "hurt" | "move" | "start" };
+  tries?: { ability: string; dc: number; when: "hurt" | "move" | "start" | "unseen" };
+  /** It ends as a turn of theirs does with whoever did it out of their line of sight, and no saving throw is made for it. */
+  hides?: true;
   /** For `tries` when they are hurt: how many times they were since, with that saving throw still to make. Read from the lines, never written. */
   shaken?: number;
   /**
@@ -634,7 +639,7 @@ export interface Given {
   at?: AreaAt;
   /** For "lays": it is around whoever this is wherever they go, and no longer where it was put (rulebook-zone.ts, `liesAt`). */
   carrier?: number;
-  /** For "glows": the square of the map the light was set down on. */
+  /** For "glows" and "dropped": the square of the map the light or the weapon lies on. */
   lies?: Square;
   /**
    * For "within" in an area of a minute: they came into it after it was made, beside this one who stood in it
@@ -740,6 +745,14 @@ const wholeIn = (l: LastingLine): number[] =>
 
 /** Everyone a line took from their feet: down at 0 Hit Points, or dead. */
 const downIn = (l: LastingLine): number[] => blowsOf(l).flatMap((b) => (b.book?.personId !== undefined && b.stood && b.stood.before.state === "up" && b.stood.after.state !== "up" ? [b.book.personId] : []));
+
+/** Whoever is Unconscious once a line has been read and was not before: down at 0 Hit Points and alive, or put to sleep. */
+export const limpIn = (l: LastingLine): number[] => [
+  ...new Set([
+    ...blowsOf(l).flatMap((b) => (b.book?.personId !== undefined && b.stood?.before.state === "up" && b.stood.after.state !== "up" && b.stood.after.state !== "dead" ? [b.book.personId] : [])),
+    ...(l.gives ?? []).flatMap((g) => (g.what === "unconscious" ? [g.personId] : [])),
+  ]),
+];
 
 /** Whether somebody is dead once a line has been read. */
 const diesIn = (l: LastingLine, personId: number): boolean => blowsOf(l).some((b) => b.book?.personId === personId && b.stood?.after.state === "dead");
@@ -1128,6 +1141,8 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
             (g.what !== "berries" || x.since === g.since) &&
             // A torch that stands on the ground is another one than the torch in their hand.
             (g.what !== "glows" || sameLight(x, g)) &&
+            // Each weapon they let fall lies there by itself.
+            (g.what !== "dropped" || x.word === g.word) &&
             // A Hit Point maximum raised higher by an earlier casting stays beside the new one, and counts while it
             // lasts: "the most potent effect ... from those castings applies while their durations overlap".
             (g.what !== "hp-max" || (x.amount ?? 0) <= (g.amount ?? 0)) &&
@@ -1150,6 +1165,8 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
     if (on.some((g) => g.what === "one-thing")) on = on.filter((g) => g.what !== "one-thing" || on.some((h) => h.what === "frightened" && h.personId === g.personId && h.by === g.by && h.source === g.source));
     // "While Charmed", "the Frightened target": and with what a spell that rules a mind has ride on one of the two.
     if (on.some((g) => RIDES[g.what] !== undefined)) on = on.filter((g) => RIDES[g.what] === undefined || on.some((h) => h.what === RIDES[g.what] && h.personId === g.personId && h.by === g.by && h.source === g.source));
+    // And whoever is no longer frightened by it has their turn back.
+    if (on.some((g) => g.what === "commanded" && onlyRuns(g.source))) on = on.filter((g) => g.what !== "commanded" || !onlyRuns(g.source) || on.some((h) => h.what === "panicked" && h.personId === g.personId && h.by === g.by && h.source === g.source));
     if (on.some((g) => g.rides)) on = on.filter((g) => !g.rides || on.some((h) => h.what === "within" && h.personId === g.personId && h.by === g.by && h.source === g.source));
     if (on.some((g) => g.upon)) on = on.filter((g) => !g.upon || on.some((h) => h.what === g.upon && h.personId === g.personId && h.by === g.by && h.source === g.source));
     // "While Poisoned in this way": and so with what rides on a poisoning.
@@ -1516,6 +1533,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   hushed: (g) => `${g.who} casts no spell with a Verbal component`,
   blinks: (g) => `${g.who} may vanish into the Ethereal Plane as each of their turns ends`,
   falls: (g) => `${g.who} falls ${g.amount ?? 0} feet`,
+  dropped: (g) => `${g.who}'s ${g.word ?? "weapon"} lies on the ground where they let go of it`,
   heated: (g) => ((g.amount ?? 0) > 0 ? `${g.who}'s ${g.word ?? "metal"} glows red-hot` : `${g.who}'s ${g.word ?? "weapon"} lies on the ground, red-hot`),
   maimed: (g) => `${g.who} has Disadvantage on attack rolls`,
   scorched: (g) => `${g.who} has Disadvantage on attack rolls and ability checks`,
@@ -1568,9 +1586,10 @@ export function givenWords(g: Given): string {
     g.shows ? "until they attack, do damage or cast a spell" : "",
     g.stirs ? "until they take an action, a Bonus Action or a Reaction" : "",
     g.hurt ? "until they take damage" : "",
+    g.hides ? "until a turn of theirs ends out of sight of whoever did it" : "",
     g.allies ? "until whoever did it or someone on their side damages them" : "",
     g.spell ? `while ${g.spell} is held` : "",
-    g.tries && g.tries.when !== "start" ? `with a ${ABILITY_WORDS[g.tries.ability] ?? ""} saving throw to end it ${g.tries.when === "hurt" ? "whenever they take damage" : "each time it has made them move"}` : "",
+    g.tries && g.tries.when !== "start" ? `with a ${ABILITY_WORDS[g.tries.ability] ?? ""} saving throw to end it ${g.tries.when === "hurt" ? "whenever they take damage" : g.tries.when === "unseen" ? "whenever a turn of theirs ends out of sight of whoever did it" : "each time it has made them move"}` : "",
     g.save
       ? g.save.thrice
         ? "with a saving throw as each of their turns ends, of which three that succeed end it"

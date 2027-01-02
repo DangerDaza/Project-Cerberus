@@ -25,7 +25,7 @@ export interface Casts {
   subtle?: boolean;
   /** "requiring no spell components": an action of a stat block. */
   bare?: boolean;
-  /** "without expending a spell slot or needing Material components": Divine Intervention. */
+  /** "without expending a spell slot or needing Material components": Divine Intervention, and a hag's Coven Magic. */
   given?: boolean;
 }
 

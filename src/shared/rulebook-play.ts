@@ -350,6 +350,8 @@ export interface Sheet {
    * taken as a Humanoid.
    */
   kind?: CreatureKind;
+  /** A Fiend that is a demon, as its heading in the book says: a Vrock's Stunning Screech does nothing to one. */
+  demon?: true;
   /**
    * What the sheet was made from by the rule book's steps: class, level,
    * background, species and each choice, kept so that they can go up a level

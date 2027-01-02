@@ -19,6 +19,7 @@ import { heightOf, tooHigh } from "../../shared/rulebook-aloft.ts";
 import { rollLean } from "./lean.ts";
 import { attackCost, attacksWith, noneWhy, oneWhy } from "../../shared/rulebook-turn.ts";
 import { heldBy, handsWhy } from "../../shared/rulebook-grapple.ts";
+import { lostNow } from "./drops.ts";
 import { goesOn } from "../../shared/rulebook-goes-on.ts";
 import { lastingNow, linesNow, stanceNow, supposing, turnLeftNow } from "./stance.ts";
 import { think, worthOf, type Mind } from "./think.ts";
@@ -802,7 +803,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
       const next = n === 0 || (thinks && foe(target.personId)) ? target : pickTarget(state, id, foe, struckBy, told);
       if (!next) break;
       const fits = attacksOf(sheet).filter((a) => {
-        if (handsWhy(sheet, on, id, a, a.reach === "ranged" ? "ranged" : "melee")) return false;
+        if (handsWhy(sheet, on, id, a, a.reach === "ranged" ? "ranged" : "melee") || lostNow(world, storyId, on, id, a)) return false;
         // What only takes hold of somebody does nothing more to whoever it holds already (a Roper's Tentacle; docs/rulebook.md R273).
         if (a.damage.length === 0 && on.some((g) => g.what === "grappled" && g.by === id && g.personId === next.personId && g.source === a.name)) return false;
         const cost = now ? attackCost(now.left, true, sheet, a) : null;

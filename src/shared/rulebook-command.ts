@@ -90,11 +90,18 @@ export const commandWords = (who: string, word: string | undefined, waits: boole
 /** The same in a few words, for a card. */
 export const commandShort = (word: string | undefined, waits: boolean, source = COMMAND): string => source !== COMMAND ? BRIEF[commandWord(word) ?? "Halt"] : `told to ${(commandWord(word) ?? "obey").toLowerCase()}${waits ? " next turn" : ""}`;
 
+/**
+ * What has somebody run, and names only the Dash action and the move: "takes the Dash action and moves away from you" (Fear),
+ * "must take the Dash action and move away from you" (Eyebite). Their Bonus Action is still theirs (docs/rulebook.md R280).
+ */
+const RUNS: ReadonlySet<string> = new Set(["Fear", "Eyebite"]);
+export const onlyRuns = (source: string): boolean => RUNS.has(source);
+
 /** Why the turn of someone who follows a command does not hold what was asked of it. */
-export const commandWhy = (source: string, word: string | undefined): string => source !== COMMAND ? `${source}: nothing else fits in this turn but a Reaction. ${heldTo(word)}`.trim() : `${source}: they follow the command ${commandWord(word) ?? "given"} this turn, and nothing else fits in it but a Reaction. ${commandHolds(word)}`.trim();
+export const commandWhy = (source: string, word: string | undefined): string => source !== COMMAND ? `${source}: nothing else fits in this turn but ${onlyRuns(source) ? "a Bonus Action and " : ""}a Reaction. ${heldTo(word)}`.trim() : `${source}: they follow the command ${commandWord(word) ?? "given"} this turn, and nothing else fits in it but a Reaction. ${commandHolds(word)}`.trim();
 
 /** The same for the screen, in a few words. */
-export const commandLeft = (source: string, word: string | undefined): string => source !== COMMAND ? `${source}: ${BRIEF[commandWord(word) ?? "Halt"]}, and nothing else this turn` : `${source}: the command ${commandWord(word) ?? "given"}, and nothing else this turn`;
+export const commandLeft = (source: string, word: string | undefined): string => source !== COMMAND ? `${source}: ${BRIEF[commandWord(word) ?? "Halt"]}, and nothing else this turn${onlyRuns(source) ? " but a Bonus Action" : ""}` : `${source}: the command ${commandWord(word) ?? "given"}, and nothing else this turn`;
 
 /** How the app made the move of someone who follows a command. */
 export interface Obeyed {
@@ -110,6 +117,8 @@ export interface Obeyed {
   gone?: boolean;
   /** For Approach: a spell's area lies on the way, and whether they arrive is told by the lines that follow. */
   way?: boolean;
+  /** For Drop: what the app knows they let go of, as a sentence (docs/rulebook.md R280). */
+  drops?: string;
 }
 
 /** The line that says a command was followed, as the story keeps it. */
@@ -122,7 +131,7 @@ export function obeyWords(word: CommandWord, name: string, caster: string, how: 
     case "Grovel":
       return `${head} to grovel: they are Prone, and the turn ends.`;
     case "Drop":
-      return `${head} to drop what they hold: it is on the ground, and the turn ends.`;
+      return `${head} to drop what they hold: it is on the ground, and the turn ends.${how.drops ? ` ${how.drops}` : ""}`;
     case "Flee":
       if (how.held) return `${head} to flee, but ${how.held}. They do nothing else, and the turn ends.`;
       return `${head} to flee: they spend the turn moving away from ${caster} as fast as they can, ${how.feet ?? 0} feet${how.dash === false ? "" : " with the Dash action"}.`;

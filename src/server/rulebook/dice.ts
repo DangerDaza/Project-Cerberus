@@ -13,6 +13,7 @@
 
 import { settleSplits } from "./split.ts";
 import { settleWasted } from "./curses.ts";
+import { limpDrops } from "./drops.ts";
 import { settleSwallows } from "./swallow.ts";
 import { settlePossessions } from "./possess.ts";
 import { settleWards } from "./wards.ts";
@@ -145,6 +146,8 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
   const { away: driven, ...still } = line.data;
   const gone = (driven ?? []).filter((a) => !chains.includes(a));
   const does: DiceRoll = chains.length > 0 ? { ...still, ...(gone.length > 0 ? { away: gone } : {}) } : line.data;
+  // Whoever it leaves Unconscious lets go of what they hold (docs/rulebook.md R280).
+  const limp = limpDrops(world, line.storyId, line.data);
   const moves = !does.board?.stands && (does.away?.length || does.attack?.mastery?.name === "Push");
   const shoved = moves ? shovedBy(boardOf(linesNow(world, line.storyId)), does, (id) => clingersOf(lastingNow(world, line.storyId), id).map((g) => g.by)) : [];
   const healed = healedCards(world, line.storyId, line.data);
@@ -153,12 +156,14 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
     ...does,
     ...(healed.length > 0 ? { cards: [...new Set([...(line.data.cards ?? []), ...healed.map((h) => h.id)])] } : {}),
     ...(shoved.length > 0 ? { board: { ...line.data.board, stands: shoved } } : {}),
+    ...(limp.gives.length > 0 ? { gives: [...(does.gives ?? []), ...limp.gives] } : {}),
+    ...(limp.lifts.length > 0 ? { lifts: [...(does.lifts ?? []), ...limp.lifts] } : {}),
     ...(by ? { inspired: by } : {}),
     ...(mended ? { mended } : {}),
     ...(stood.length > 0 ? { defied: stood.map(({ personId, act }) => ({ personId, act })) } : {}),
     ...(tape && !made?.once && (could || line.data.waits) ? { tape } : {}),
   };
-  const text = [line.text, ...[...new Set(chains.map((a) => a.personId))].map((id) => chainedSays(world.getPerson(id)?.name ?? "")), ...(by ? [againWords(by)] : []), ...stood.map((d) => defiesSays(d.act, world.getPerson(d.personId)?.name ?? "", d.what)), ...(mended ? [mendWords(mended)] : []), ...healed.map((h) => `${h.who} is no longer Hurt.`)].join(" ");
+  const text = [line.text, ...limp.says, ...[...new Set(chains.map((a) => a.personId))].map((id) => chainedSays(world.getPerson(id)?.name ?? "")), ...(by ? [againWords(by)] : []), ...stood.map((d) => defiesSays(d.act, world.getPerson(d.personId)?.name ?? "", d.what)), ...(mended ? [mendWords(mended)] : []), ...healed.map((h) => `${h.who} is no longer Hurt.`)].join(" ");
   const row = world.addMessage({ storyId: line.storyId, sceneId: line.sceneId, turnId: null, role: "event", kind: "dice", text, data });
   // The cards the line says it ended are ended as it is written, and as its doing, so that taking it back finds them.
   endCards(world, row);

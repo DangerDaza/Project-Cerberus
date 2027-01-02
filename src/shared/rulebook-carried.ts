@@ -11,6 +11,7 @@ import { BONDS, SLIP_ID, UNTIE_ID, bondAsks, bondLeaves, tiesCame, tiesSays, und
 import { aKind } from "./rulebook-kind.ts";
 import { BURNS } from "./rulebook-fire.ts";
 import { thingKey, type Thing } from "./rulebook-goods.ts";
+import { FEET_TO_PICK } from "./rulebook-drops.ts";
 import { LAMPS, TINDERBOX, glowWords, lampIn, lampLine, lampNamed, type Held, type LampNow, type LampTurn } from "./rulebook-lamps.ts";
 import type { AreaAt } from "./rulebook-map.ts";
 import { abilityModifier, type CreatureSize } from "./rulebook-play.ts";
@@ -145,6 +146,8 @@ export interface Carrying {
   bound?: readonly string[];
   /** Their torches and lanterns that burn, whether something burns within their reach to light another from, and whether they have a hand for it (docs/rulebook.md R245). */
   lamps?: { lit: readonly LampNow[]; flame: boolean; hand: boolean };
+  /** The weapons they let go of, and whether each lies within their reach (docs/rulebook.md R280). */
+  fallen?: readonly { weapon: string; near: boolean }[];
   /**
    * They take the Utilize action as a Bonus Action, and have that left: a Thief's Fast Hands
    * (classes/rogue/rogue-subclass-thief/level-3-fast-hands).
@@ -167,6 +170,8 @@ export const throwDc = (s: Pick<ClassState, "scores" | "proficiency">): number =
 
 /** What the button for a carried thing is called: "carried-acid". */
 export const carriedId = (name: string): string => idOf(name);
+/** The use that takes a weapon up again where it lies. */
+export const pickId = (weapon: string): string => idOf(`pick up ${weapon}`);
 const idOf = (name: string): string => `${CARRIED_ID}${name.toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-+|-+$/g, "")}`;
 
 /** Which of these a name means, however it is written ("a vial of acid", "healing potion"): the id its button has. */
@@ -413,6 +418,19 @@ export function carriedActions(s: ClassState, now: UseNow): ActionDef[] {
         run: () => ({ line: "" }),
       });
   }
+
+  // docs/rulebook.md R280: what they dropped is in their hand again.
+  for (const f of c.fallen ?? [])
+    out.push({
+      ...common,
+      id: pickId(f.weapon),
+      name: `Pick up the ${f.weapon}`,
+      takes: "free",
+      price: "nothing",
+      says: () => "It lies where they let go of it. Picking it up takes no action, and an attack with it picks it up by itself.",
+      blocked: () => (f.near ? "" : `It lies out of their reach: they have to be within ${FEET_TO_PICK} feet of it.`),
+      run: () => ({ line: `${now.who} picks up their ${f.weapon}.`, picks: f.weapon, notes: [] }),
+    });
 
   // docs/rulebook.md R245: lit, set down, taken up again and put out.
   for (const l of c.lamps ? LAMPS : []) {

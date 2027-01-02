@@ -4,6 +4,7 @@ import { PLAIN_ATTACK, attacksOf, conditionsFor, damageTaken, planAttack, rollDa
 import { hindersOf } from "../../shared/rulebook-armor.ts";
 import { noAttack } from "../../shared/rulebook-familiar.ts";
 import { handsWhy } from "../../shared/rulebook-grapple.ts";
+import { fellFor } from "../../shared/rulebook-drops.ts";
 import { heldBy } from "../../shared/rulebook-grapple.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
 import type { Sheet } from "../../shared/rulebook-play.ts";
@@ -34,7 +35,7 @@ export function limbsCut(world: WorldDb, storyId: number, by: number): number {
 /** The attacks somebody could make at a web now: by hand, with what they can hold, and that harm it. */
 export function cutters(world: WorldDb, storyId: number, person: Person, sheet: Sheet, web: WebOn["web"]): Attack[] {
   const on = lastingNow(world, storyId);
-  return attacksOf(sheet).filter((a) => a.reach !== "ranged" && cutsFor(web, a.damage) > 0 && wieldable(world, person, sheet, a) && !handsWhy(sheet, on, person.id, a, "melee"));
+  return attacksOf(sheet).filter((a) => a.reach !== "ranged" && cutsFor(web, a.damage) > 0 && wieldable(world, person, sheet, a) && !handsWhy(sheet, on, person.id, a, "melee") && !fellFor(on, person.id, a));
 }
 
 /**

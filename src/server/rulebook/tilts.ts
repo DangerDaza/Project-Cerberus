@@ -7,7 +7,7 @@ import { boardOf, standOf } from "../../shared/rulebook-board.ts";
 import { fightIn } from "../../shared/rulebook-legends.ts";
 import { bloodied } from "../../shared/rulebook-full.ts";
 import { incapacitated } from "../../shared/rulebook-play.ts";
-import { blursWhy, fierceWhy, leadsWhy, shunsWhy, traitOf, traitsOf, wiltsWhy } from "../../shared/rulebook-traits.ts";
+import { blursWhy, fierceWhy, leadsWhy, shunsWhy, traitOf, traitsOf, trainedIn, trainedWhy, wiltsWhy } from "../../shared/rulebook-traits.ts";
 import { standsAround } from "../../shared/rulebook-zone.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { sceneIds, standingIn } from "./full.ts";
@@ -89,8 +89,10 @@ export function traitAims(world: WorldDb, storyId: number, by: number, target: {
 }
 
 /** And of a saving throw or an ability check of somebody's. */
-export function traitRolls(world: WorldDb, storyId: number, personId: number, kind: "check" | "save" | "initiative"): Tilt {
-  if (kind !== "save") return { better: [], worse: [...shrinkWhy(world, storyId, personId), ...wilting(world, storyId, personId, "check")] };
+export function traitRolls(world: WorldDb, storyId: number, personId: number, kind: "check" | "save" | "initiative", skill = ""): Tilt {
+  const sheet = sheetIn(world, storyId, personId);
+  const trained = kind === "check" && skill !== "" && sheet && trainedIn(sheet) === skill ? traitOf(sheet, "trained") : undefined;
+  if (kind !== "save") return { better: trained ? [trainedWhy(trained.name)] : [], worse: [...shrinkWhy(world, storyId, personId), ...wilting(world, storyId, personId, "check")] };
   const fierce = traitsOf(sheetIn(world, storyId, personId)).flatMap((t) => (t.does.is === "fierce" && t.does.saves && worn(world, storyId, personId) ? [fierceWhy(t.name, "bloodied", "")] : []));
   return { better: [...fierce, ...led(world, storyId, personId)], worse: wilting(world, storyId, personId, "save") };
 }

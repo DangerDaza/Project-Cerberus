@@ -23,6 +23,7 @@ import type { GoesOn } from "./rulebook-goes-on.ts";
 import { imageSays, type ImageHit } from "./rulebook-image.ts";
 import { DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "./rulebook-full.ts";
 import { CLASS_KEYS, type ClassKey } from "./rulebook-classkeys.ts";
+import { covenFromStatBlock } from "./rulebook-coven.ts";
 import { classLevel, slotLevel, type Classed } from "./rulebook-multi.ts";
 import { ABILITIES, ABILITY_NAME, abilityFrom, abilityModifier, signed, type RollMode, type Sheet } from "./rulebook-play.ts";
 
@@ -187,6 +188,8 @@ export interface SheetSpell {
   born?: true;
   /** The Bonus Action, Reaction or action of theirs that casts it, by name (`Casting.quick`, docs/rulebook.md R228, R231, R248). It is cast no other way. */
   quick?: string;
+  /** One of a hag's Coven Magic, with the ability it is cast with: only with two other hags near (src/shared/rulebook-coven.ts, docs/rulebook.md R277). */
+  coven?: Ability;
 }
 
 /**
@@ -360,7 +363,8 @@ export function readCasting(raw: unknown): { casting: Casting | undefined } | { 
       if (!(free >= 0 && free <= PER_DAY_MOST)) return { problem: `How often ${name} can be cast without a spell slot should be 0 to ${PER_DAY_MOST} times before a Long Rest.` };
       const of = (Array.isArray(s.of) ? s.of : []).flatMap((k) => CLASS_KEYS.find((x) => x === k) ?? []);
       const by = typeof s.quick === "string" ? quick.find((q) => q.name === (s.quick as string).trim())?.name : undefined;
-      spells.push({ name, per: by ? -1 : per, asLevel: per === 0 && !by ? 0 : asLevel, ...(per === 0 && free > 0 && !by ? { free } : {}), ...(of.length > 0 ? { of: [...new Set(of)] } : {}), ...(by ? { quick: by } : {}) });
+      const coven = per > 0 && !by ? ABILITIES.find((a) => a === s.coven) : undefined;
+      spells.push({ name, per: by ? -1 : per, asLevel: per === 0 && !by ? 0 : asLevel, ...(coven ? { coven } : {}), ...(per === 0 && free > 0 && !by ? { free } : {}), ...(of.length > 0 ? { of: [...new Set(of)] } : {}), ...(by ? { quick: by } : {}) });
     }
   }
   const spellbook: string[] = [];
@@ -396,6 +400,16 @@ const ITALIC = /\*([^*]+)\*(?:\s*\(level (\d+) version\))?/g;
  * ("At Will", "2/Day Each", "1/Day"). A stat block has no spell slots.
  */
 export function castingFromStatBlock(block: Pick<RuleStatBlock, "name" | "sections">): { casting?: Casting; notes: string[] } {
+  const made = quickCasting(block);
+  const coven = covenFromStatBlock(block, abilityFrom);
+  if (!coven) return made;
+  const casting: Casting = made.casting ?? { ability: coven.ability, level: 1, slots: nine([]), pact: null, dc: null, attack: null, spells: [] };
+  const more = coven.spells.filter((name) => !casting.spells.some((s) => s.name.toLowerCase() === name.toLowerCase())).slice(0, SPELLS_MOST - casting.spells.length);
+  return { ...made, casting: { ...casting, spells: [...casting.spells, ...more.map((name): SheetSpell => ({ name, per: 1, asLevel: 0, coven: coven.ability }))] } };
+}
+
+/** What is printed under "Spellcasting", with what its other actions cast. */
+function quickCasting(block: Pick<RuleStatBlock, "name" | "sections">): { casting?: Casting; notes: string[] } {
   const made = printedCasting(block);
   const quick = quickFromStatBlock(block);
   if (quick.length === 0) return made;
@@ -1335,6 +1349,8 @@ export interface SpellView {
   /** The level it is cast at, for a spell cast at will or by the day. */
   asLevel: number;
   /** The Bonus Action or Reaction of their stat block that casts it, how often that can be used, and how many are left (null: nothing is counted). */
+  /** One of a hag's Coven Magic (docs/rulebook.md R277). */
+  coven?: true;
   quick?: { name: string; left: number | null; often: string; reaction?: true; action?: true; legend?: true; on?: "self" | "other" };
   /** For a spell cast with a spell slot: castings without one that are left before a Long Rest. Left out when it has none at all. */
   free?: number;

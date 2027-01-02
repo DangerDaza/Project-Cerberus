@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { CreatureEntry } from "../../src/shared/rulebook.ts";
 import { ACT_ID, actsOf, readActs } from "../../src/shared/rulebook-acts.ts";
-import { standOf } from "../../src/shared/rulebook-board.ts";
+import { standOf, treePairs } from "../../src/shared/rulebook-board.ts";
 import { straightTo } from "../../src/shared/rulebook-map.ts";
 import type { Sheet } from "../../src/shared/rulebook-play.ts";
 import { bloodOn, readRush, rushesOf, type Rush } from "../../src/shared/rulebook-rushes.ts";
@@ -30,7 +30,7 @@ describe("what the book says", () => {
   it("is read for every creature that has one of them, and for no other", () => {
     const all = book.ofKind("creature").flatMap((c) => rushesOf(beast(c.name)).map((r) => `${c.name}: ${r.name}`)).sort();
     expect(all).toEqual([
-      "Balor: Teleport", "Blink Dog: Teleport", "Bulette: Leap", "Clay Golem: Hasten", "Ettercap: Reel", "Giant Ape: Leap", "Giant Hyena: Rampage", "Gnoll Warrior: Rampage",
+      "Balor: Teleport", "Blink Dog: Teleport", "Bulette: Leap", "Clay Golem: Hasten", "Dryad: Tree Stride", "Ettercap: Reel", "Giant Ape: Leap", "Giant Hyena: Rampage", "Gnoll Warrior: Rampage",
       "Half-Dragon: Leap", "Hezrou: Leap", "Lamia: Leap", "Marilith: Teleport", "Roper: Reel", "Troll: Charge", "Weretiger: Prowl", "Xorn: Charge",
     ]);
     // None of them is among what asks for a saving throw, and none is left out of the sheet.
@@ -39,6 +39,7 @@ describe("what the book says", () => {
 
   const each: readonly [string, string, string, Partial<Rush>][] = [
     ["Blink Dog", "Teleport", "The dog teleports up to 40 feet to an unoccupied space it can see.", { does: { is: "teleports", feet: 40 }, limit: { is: "recharge", from: 4 }, yours: "" }],
+    ["Dryad", "Tree Stride", "If within 5 feet of a Large or bigger tree, the dryad teleports to an unoccupied space within 5 feet of a second Large or bigger tree that is within 60 feet of the previous tree.", { does: { is: "teleports", feet: 70, trees: 60 }, yours: "" }],
     ["Balor", "Teleport", "The balor teleports itself or a willing demon within 10 feet of itself up to 60 feet to an unoccupied space the balor can see.", { does: { is: "teleports", feet: 60 }, yours: "It can send a willing demon within 10 feet of itself instead of itself." }],
     ["Bulette", "Leap", "The bulette jumps up to 30 feet by spending 10 feet of movement.", { does: { is: "leaps", feet: 30, costs: 10 } }],
     ["Troll", "Charge", "The troll moves up to half its Speed straight toward an enemy it can see.", { does: { is: "charges", half: true } }],
@@ -122,6 +123,37 @@ describe("in a fight", () => {
     expect(f.left(f.sam)).toMatchObject({ bonus: false, actions: 1 });
     expect(feet(f.sam)).toBe(40);
     expect(view("Teleport", f.sam).why).toBe("Teleport is used up. As each of their turns begins a d6 is rolled, and a 4 or higher brings it back.");
+  });
+
+  it("a Dryad steps into one tree and out of another, which she need not see", async () => {
+    await ours("Dryad", "road");
+    f.put(f.walter, 9, 8);
+    f.put(f.sam, 9, 6);
+    expect(view("Tree Stride", f.sam).why).toBe("There is no tree within 5 feet of them to step into.");
+    expect(() => use("Tree Stride", f.sam)).toThrow("There is no tree within 5 feet of them to step into.");
+    // Beside the tree at 4, 4.
+    f.put(f.sam, 3, 5);
+    expect(view("Tree Stride", f.sam).why).toBe("");
+    use("Tree Stride", f.sam);
+    expect(f.last().text).toContain("Sam Calloway steps into a tree, and out of another no more than 60 feet from it.");
+    const to = (x: number, y: number) => () => walkTo(f.t.world, f.storyId, { personId: f.sam, to: { x, y }, blink: true }, quiet);
+    expect(to(9, 6)).toThrow("Sam Calloway comes out within 5 feet of another tree, no more than 60 feet from the one they stepped into.");
+    // By the same tree again is by no second one.
+    expect(to(5, 5)).toThrow("Sam Calloway comes out within 5 feet of another tree");
+    to(13, 6)();
+    expect(at(f.sam)).toEqual([13, 6]);
+    expect(f.left(f.sam)).toMatchObject({ bonus: false, actions: 1 });
+    expect(feet(f.sam)).toBe(30);
+  });
+
+  it("and has nowhere to step with no tree about, or under the earth", async () => {
+    await ours("Dryad", "room");
+    expect(view("Tree Stride", f.sam).why).toBe("There is no tree within 5 feet of them to step into.");
+    const rows = ["....", ".T..", "...T"];
+    const at = { x: 0, y: 0, size: "medium" as const };
+    expect(treePairs({ id: "wood", name: "", rows }, at, 60)).toEqual([{ into: { x: 1, y: 1 }, out: [{ x: 3, y: 2 }] }]);
+    expect(treePairs({ id: "wood", name: "", rows }, at, 5)).toEqual([{ into: { x: 1, y: 1 }, out: [] }]);
+    expect(treePairs({ id: "dungeon:1", name: "", rows }, at, 60)).toEqual([]);
   });
 
   it("a leap takes ten feet of their movement, goes over whoever stands there, and whoever they leave strikes", async () => {
@@ -235,6 +267,19 @@ describe("in a fight", () => {
       const did = mine().map((d) => d.use?.name ?? (d.attack ? "strikes" : "")).filter(Boolean);
       expect(did.at(-1)).toBe("Teleport");
       expect(Math.abs(at(f.walter)[0] - 6)).toBeGreaterThan(3);
+    });
+
+    it("a Dryad comes out of a tree beside somebody her feet would not reach", async () => {
+      const dryad = beast("Dryad");
+      await begun("Dryad", { ground: "road" });
+      expect(dryad.attacks!.length).toBeGreaterThan(0);
+      f.sheet("walter", { ...dryad, attacks: dryad.attacks!.filter((a) => a.reach === "melee"), casting: undefined, vitals: { ...dryad.vitals!, hpMax: 200, initiative: 0 } });
+      f.put(f.walter, 3, 5);
+      f.put(f.sam, 13, 7);
+      f.put(f.sarah, 17, 15);
+      f.play();
+      expect(mine().some((d) => d.use?.name === "Tree Stride")).toBe(true);
+      expect(mine().some((d) => d.attack?.targetId === f.sam)).toBe(true);
     });
 
     it("a Troll charges where its feet alone fall short, and strikes", async () => {

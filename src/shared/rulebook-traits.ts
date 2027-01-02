@@ -9,7 +9,7 @@
 import { limitOf, words, type ActLimit, type ActWords } from "./rulebook-actwords.ts";
 import type { DamagePart } from "./rulebook-attack.ts";
 import { WINDS } from "./rulebook-mind.ts";
-import { ABILITIES, type CreatureSize } from "./rulebook-play.ts";
+import { ABILITIES, SKILLS, type CreatureSize, type Sheet, type SkillId } from "./rulebook-play.ts";
 import { goneAs, type Gone } from "./rulebook-remains.ts";
 import type { Ability } from "./rulebook.ts";
 
@@ -85,6 +85,8 @@ export type Does =
   | { is: "defies" }
   /** Whatever touches them sticks to them: whoever is this large at the most is in a grip that is hard to get out of. */
   | { is: "sticks"; size: CreatureSize; dc: number }
+  /** One skill somebody chose for them: they are proficient in it, and every check made with it has Advantage (`trainedIn`). */
+  | { is: "trained" }
   /** Dead away from home they leave no body (rulebook-remains.ts). */
   | { is: "parts"; gone: Gone; home: string };
 
@@ -232,6 +234,8 @@ const READS: readonly { says: RegExp; reads: (m: RegExpExecArray) => Does }[] = 
     says: new RegExp(`^The ${IT} adheres to anything that touches it\\. A (\\w+) or smaller creature adhered to the ${IT} has the Grappled condition \\(escape DC (\\d+)\\)\\. Ability checks made to escape this grapple have Disadvantage\\.$`),
     reads: (m) => ({ is: "sticks", size: m[1]!.toLowerCase() as CreatureSize, dc: Number(m[2]) }),
   },
+  // A Commoner's Training.
+  { says: new RegExp(`^The ${IT} has proficiency in one skill of the GM's choice and has Advantage whenever it makes an ability check using that skill\\.$`), reads: () => ({ is: "trained" }) },
   // That it lives on with a new body, at home, is the story's to tell.
   {
     says: new RegExp(`^If the ${IT} dies outside (.+?), its body (disappears[^,]*|dissolves into \\w+|turns to \\w+), and it gains a new body (?:instantly|in 1d4 days), reviving with all its Hit Points somewhere (?:in|on) .+\\.$`),
@@ -272,6 +276,14 @@ export function traitsOf(sheet: { acts?: readonly ActWords[] }): Trait[] {
 /** The first of a sheet's traits that does this. */
 export const traitOf = <K extends Does["is"]>(sheet: { acts?: readonly ActWords[] }, is: K): (Trait & { does: Extract<Does, { is: K }> }) | undefined =>
   traitsOf(sheet).find((t): t is Trait & { does: Extract<Does, { is: K }> } => t.does.is === is);
+
+/**
+ * The one skill a Commoner was trained in: the book leaves it to whoever runs the game, and on the sheet it is the one
+ * that is ticked. Of several the first as the book lists them is taken, since the trait is for one.
+ */
+export const trainedIn = (sheet: Pick<Sheet, "acts" | "skills">): SkillId | undefined => (traitOf(sheet, "trained") ? SKILLS.find((s) => sheet.skills.includes(s.id))?.id : undefined);
+export const TRAIN_ASKS = "Training: tick the one skill you choose for them under Skills. They have Advantage on every check with it.";
+export const trainedWhy = (name: string): string => `${name}: the skill they were trained in. Advantage.`;
 
 /** "Acid or Fire". */
 export const either = (kinds: readonly string[]): string => kinds.join(" or ");

@@ -108,6 +108,7 @@ function edgeOf(squares: ReadonlySet<string>): string {
 const fillOf = (squares: Iterable<string>): string => [...squares].map((key) => key.split(",")).map(([x, y]) => `M${x} ${y}h1v1h-1z`).join("");
 
 /** A flame, for a light that lies there and a sphere of fire. */
+const BLADE = "M7 -9L8 -5L-1 4L1 6L-1 8L-4 5L-7 8L-9 6L-6 3L-9 0L-7 -2L-5 0L4 -9Z";
 const FLAME = "M0 -9C5 -3 6 0 6 3A6 6 0 0 1 -6 3C-6 0 -4 -1 -3 -4C-1 -3 0 -5 0 -9Z";
 
 /** The areas of spells that stay on the ground: hatched where they are Difficult Terrain. */
@@ -534,6 +535,12 @@ export function FightMap({
               </g>
             );
           })}
+          {map.fallen?.map((l) => (
+            <g key={`fell/${l.who}/${l.name}`} className="map-fell" transform={`translate(${px(l.x + 0.2)} ${px(l.y + 0.8)}) scale(${clamp(cell / 36, 0.7, 1.4)})`} data-map-fell={l.name} data-at={`${l.x},${l.y}`}>
+              <title>{`${l.who}'s ${l.name}, on the ground`}</title>
+              <path d={BLADE} />
+            </g>
+          ))}
           {map.light?.lies?.map((l, i) => (
             <g key={i} className="map-lamp" transform={`translate(${px(l.x + 0.84)} ${px(l.y + 0.8)}) scale(${clamp(cell / 36, 0.7, 1.4)})`} data-map-lamp={l.name} data-at={`${l.x},${l.y}`}>
               <title>{`${l.name}, lit and lying there`}</title>

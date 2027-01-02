@@ -67,6 +67,8 @@ import { hitDieHeals } from "../../shared/rulebook-rest.ts";
 import { QUICK_ATTACK, chainCost, chainForgone, chainFree, chainKind, chainQuick, chainTurned, chainTurns, castAgain, hasChain, hasInvestment, isChainTick, isInvested, noAttack } from "../../shared/rulebook-familiar.ts";
 import { ABILITY_NAME, abilityModifier, bookCondition, largeOrSmaller, planCheck } from "../../shared/rulebook-play.ts";
 import { droppedFor, droppedWhy, pickedUpWhy } from "../../shared/rulebook-heat-metal.ts";
+import { fellFor, pickedUp, picksWhy } from "../../shared/rulebook-drops.ts";
+import { lostNow } from "./drops.ts";
 import { CORROSIVE, eatable, shotGoneSays, stings } from "../../shared/rulebook-eaten.ts";
 import { DIVINE_FAVOR, honedOn, spelledAttack } from "../../shared/rulebook-spell-weapons.ts";
 import { SWAPS, canSwap, masteryOf, modifierWith, riderOpen, type Mastery, type MasteryDone } from "../../shared/rulebook-mastery.ts";
@@ -359,6 +361,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const grips = heldBy(lastingHere, attacker.id);
   const hands = handsWhy(sheet, lastingHere, attacker.id, onSheet, howOf(onSheet, r.how === "ranged" ? "ranged" : "melee"));
   if (hands) throw new UserError(hands, 409);
+  // And what lies on the ground is in no hand (drops.ts; docs/rulebook.md R280).
+  const grounded = fellFor(lastingHere, attacker.id, onSheet);
   // What clings to somebody is held to them, and a crocodile's Tail is for nobody in its jaws (docs/rulebook.md R222).
   const tied = tiedWhy(lastingHere, attacker, target, onSheet.name);
   if (tied) throw new UserError(tied, 409);
@@ -394,6 +398,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   if (fogged) throw new UserError(`${noOpeningAsked(attacker.name, target.name, fogged)}`, 409);
   // A red-hot weapon they let go of lies on the ground (docs/rulebook.md R167): on their own turn the blow begins with
   // picking it up, and a blow outside their turn has no time for that.
+  const lost = grounded ? lostNow(world, storyId, lastingHere, attacker.id, onSheet, !back && turn?.mine !== false) : "";
+  if (lost) throw new UserError(lost, 409);
   const fallen = droppedFor(lastingHere, attacker.id, onSheet);
   if (fallen && (back || turn?.mine === false)) throw new UserError(droppedWhy(attacker.name, fallen.word ?? onSheet.name), 409);
   // What goes with a companion's attack is its holder's: they have it, pay for it, and have it once a turn.
@@ -668,6 +674,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   plan.bonus += d4.plus;
   plan.because.push(...d4.because);
   if (fallen) plan.because.push(pickedUpWhy(attacker.name, fallen.word ?? onSheet.name));
+  if (grounded) plan.because.push(picksWhy(attacker.name, grounded.word!));
   // classes/barbarian/barbarian-class-features/level-13-improved-brutal-strike, Sundering Blow, left on whoever is
   // attacked: "the next attack roll made by another creature against the target gains a +5 bonus to the roll".
   const sundered = lastingPlus(lastingHere, attacker.id, target.id, target.name);
@@ -1083,6 +1090,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const gives: Given[] = [];
   const lifts: Lift[] = [];
   if (fallen) gives.push({ ...fallen, amount: 1, passed: true });
+  if (grounded) lifts.push(pickedUp(grounded));
   // A duplicate that was destroyed: the ones that are left, or the spell's end with the last.
   if (mirrored && duplicates) {
     const kept = imageKept(duplicates, image!.left);

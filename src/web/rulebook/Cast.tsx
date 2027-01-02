@@ -17,6 +17,7 @@ import { eventNumbers } from "../../shared/rulebook-full.ts";
 import { givenWords } from "../../shared/rulebook-lasting.ts";
 import { shareShots, shotCount, shotsWords } from "../../shared/rulebook-shots.ts";
 import { afterWords, castResultWords, didWords, givenShort } from "../../shared/rulebook-short.ts";
+import { COVEN, COVEN_SHEET } from "../../shared/rulebook-coven.ts";
 import { classStateOf } from "../../shared/rulebook-classes.ts";
 import type { BookEvent, DamageType } from "../../shared/rulebook-full.ts";
 import { NO_META, TRANSMUTE_TYPES, metaAsked, metaShort, type MetaAsk } from "../../shared/rulebook-metamagic.ts";
@@ -68,6 +69,7 @@ function payWords(s: SpellView): string {
   if (s.quick) return `${s.quick.name}, ${quickTakes(s.quick)}: it costs no spell slot${s.quick.often ? `, and can be used ${s.quick.often}${s.quick.left !== null && s.quick.left > 0 && s.quick.often.endsWith("a day") ? ` (${s.quick.left} left)` : ""}` : ""}.`;
   if (s.how === "cantrip") return "A cantrip: it costs no spell slot.";
   if (s.how === "will") return "Cast at will: it costs no spell slot.";
+  if (s.coven) return `${COVEN}: ${s.left > 0 ? "once a day" : "cast already today"}. It costs no spell slot.`;
   if (s.how === "day") return s.left > 0 ? `Cast by the day: ${s.left} left today. It costs no spell slot.` : "Cast by the day, and none are left today.";
   return "";
 }
@@ -925,7 +927,7 @@ export function SheetCasting({
               <b>{s.name}</b>{" "}
               <span className="fine">
                 {levelOf(s.name) === 0 ? "Cantrip" : levelOf(s.name) !== undefined ? `Level ${levelOf(s.name)}` : ""}
-                {s.quick ? `. ${quickSays(casting, s)}${s.asLevel ? `, as a level ${s.asLevel} spell` : ""}` : levelOf(s.name) !== 0 ? `. ${perName(s.per)}${s.asLevel ? `, as a level ${s.asLevel} spell` : ""}${s.free ? `, and ${s.free === 1 ? "once" : `${s.free} times`} before a Long Rest without one` : ""}` : ""}.
+                {s.coven ? `. ${COVEN_SHEET}` : s.quick ? `. ${quickSays(casting, s)}${s.asLevel ? `, as a level ${s.asLevel} spell` : ""}` : levelOf(s.name) !== 0 ? `. ${perName(s.per)}${s.asLevel ? `, as a level ${s.asLevel} spell` : ""}${s.free ? `, and ${s.free === 1 ? "once" : `${s.free} times`} before a Long Rest without one` : ""}` : ""}.
               </span>
             </span>
             <Button
