@@ -9,6 +9,7 @@
 import type { OwnGround } from "./rulebook-own-ground.ts";
 import type { ConditionCard } from "./rules.ts";
 import type { Ability } from "./rulebook.ts";
+import type { ActWords } from "./rulebook-acts.ts";
 import type { OwnSpell } from "./rulebook-own-spell.ts";
 import type { Attack } from "./rulebook-attack.ts";
 import type { FightState, Side } from "./rulebook-fight.ts";
@@ -304,6 +305,8 @@ export interface Sheet {
   attacks?: Attack[];
   /** A stat block's Multiattack, as the book prints it (src/shared/rulebook-multiattack.ts). */
   multiattack?: string;
+  /** What else a stat block's Actions let it do, in the book's words: a breath, a web, a roar (src/shared/rulebook-acts.ts). Only those the app plays. */
+  acts?: ActWords[];
   /**
    * The armour they wear and whether they carry a Shield
    * (src/shared/rulebook-armor.ts). Used only in a world played the Full way,
@@ -1173,7 +1176,8 @@ export interface RulebookPlay {
   answer?: AnswerOffer;
   /**
    * In a world played the Full way: what a spell left on anyone by the minute and still lasts, in a fight or out of
-   * one (src/shared/rulebook-lasting.ts). A fight's own lines do not hold what was cast before it began.
+   * one (src/shared/rulebook-lasting.ts). A fight's own lines do not hold what was cast before it began. With it, what
+   * acid and rust have had of anybody's armor and weapons (docs/rulebook.md R226).
    */
   lasting?: Given[];
   /** And the Armor Class of everyone in the scene as it stands now, by person id: what an attack against them rolls against. */

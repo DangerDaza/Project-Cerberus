@@ -11,7 +11,7 @@ import { AROUND_STEP, areaOf, beginsCame, beginsLabel, caught, comesOverWords, d
 import type { Fighter, FightState } from "../../shared/rulebook-fight.ts";
 import { canAct, damageTypeFrom, type BookEvent, type Stood } from "../../shared/rulebook-full.ts";
 import { holding } from "../../shared/rulebook-grapple.ts";
-import { ENFEEBLED_DIE, GIVEN_CONDITIONS, SPEED_ZERO, dealtBy, feebleDamageWhy, lastingFeeble, lastingSprint, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { feebleDie, GIVEN_CONDITIONS, SPEED_ZERO, dealtBy, feebleDamageWhy, lastingFeeble, lastingSprint, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { outside } from "../../shared/rulebook-wards.ts";
 import { ownDoes } from "../../shared/rulebook-own-now.ts";
 import { SQUARE_FEET } from "../../shared/rulebook-map.ts";
@@ -187,14 +187,14 @@ function areaHarm(world: WorldDb, storyId: number, g: Given, hurts: NonNullable<
 function areaHurt(world: WorldDb, storyId: number, g: Given, hurts: NonNullable<NonNullable<Given["enters"]>["hurts"]>, success: boolean): { book?: BookEvent; stood?: Stood; held?: Held; says: string[]; lifts?: Lift[] } {
   const dice = Array.from({ length: hurts.count }, () => dieOf(g.by, hurts.sides));
   const feeble = lastingFeeble(lastingNow(world, storyId), g.by);
-  const off = feeble ? dieOf(g.by, ENFEEBLED_DIE) : 0;
+  const off = feeble ? dieOf(g.by, feebleDie(feeble)) : 0;
   const rolled = Math.max(0, dice.reduce((a, b) => a + b, 0) + (hurts.plus ?? 0) - off);
   // rules-glossary/rules-definitions/round-down: "Whenever you divide or multiply a number in the game, round down if you end up with a fraction".
   // An aura of the world's own turns the half of a success into nothing.
   const proof = success && hurts.half && inAura(world, storyId, lastingNow(world, storyId)).some((x) => x.what === "proofed" && x.personId === g.personId);
   const amount = success ? (hurts.half && !proof ? Math.floor(rolled / 2) : 0) : rolled;
   const halved = success && hurts.half ? amount : undefined;
-  const why = [hurts.count > 0 ? hurtsWhy(g.source, dice, hurts.sides, hurts.kind, halved) : hurtsPlain(g.source, hurts.plus ?? 0, hurts.kind, halved), ...(feeble ? [feebleDamageWhy(feeble.source, off)] : []), ...(proof ? [`${g.who} takes none of the half.`] : [])];
+  const why = [hurts.count > 0 ? hurtsWhy(g.source, dice, hurts.sides, hurts.kind, halved) : hurtsPlain(g.source, hurts.plus ?? 0, hurts.kind, halved), ...(feeble ? [feebleDamageWhy(feeble, off)] : []), ...(proof ? [`${g.who} takes none of the half.`] : [])];
   // As much again of a second type, with dice of its own.
   const more = hurts.and ? Array.from({ length: hurts.count }, () => dieOf(g.by, hurts.sides)) : [];
   const sum = more.reduce((a, b) => a + b, 0);
@@ -459,9 +459,9 @@ function walkHurt(world: WorldDb, storyId: number, g: Given, feet: number, on?: 
   for (let n = 1; n <= times; n++) {
     const dice = Array.from({ length: walks.count }, () => dieOf(g.by, walks.sides));
     const feeble = lastingFeeble(lastingNow(world, storyId), g.by);
-    const off = feeble ? dieOf(g.by, ENFEEBLED_DIE) : 0;
+    const off = feeble ? dieOf(g.by, feebleDie(feeble)) : 0;
     const amount = Math.max(0, dice.reduce((a, b) => a + b, 0) - off);
-    const why = [walksWhy(g.source, dice, walks, on ? on.from + n - 1 : n, on ? on.of : times), ...(feeble ? [feebleDamageWhy(feeble.source, off)] : [])];
+    const why = [walksWhy(g.source, dice, walks, on ? on.from + n - 1 : n, on ? on.of : times), ...(feeble ? [feebleDamageWhy(feeble, off)] : [])];
     try {
       if (amount > 0) changeHitPoints(world, storyId, { personId: g.personId, action: "damage", amount, kind: walks.kind }, { writing: false, why, from: g.source });
       else {

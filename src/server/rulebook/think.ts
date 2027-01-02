@@ -8,7 +8,8 @@
 //
 // No AI is asked. The first thing done is said why, in one short sentence with no number in it.
 
-import { bestOf, readMultiattack } from "../../shared/rulebook-multiattack.ts";
+import { ACT_ID, actsOf } from "../../shared/rulebook-acts.ts";
+import { bestOf, holds, readMultiattack } from "../../shared/rulebook-multiattack.ts";
 import { rangeOf, standOf, wayTo, waysOf, type Way } from "../../shared/rulebook-board.ts";
 import { coverOf, feetApart, type Stand } from "../../shared/rulebook-map.ts";
 import { reachFeet } from "../../shared/rulebook-area.ts";
@@ -28,11 +29,13 @@ import { bookCondition, chanceOf, planCheck, type Sheet } from "../../shared/rul
 import { shotCount } from "../../shared/rulebook-shots.ts";
 import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
 import { castingOf, effectDice, pickSlot, type CastRequest, type CastingView, type SpellView } from "../../shared/rulebook-spells.ts";
-import { attackCost, attacksWith, limitMissing, missing, spellCost, againCost, type Cost } from "../../shared/rulebook-turn.ts";
+import { actCost, attackCost, attacksWith, limitMissing, missing, spellCost, againCost, type Cost } from "../../shared/rulebook-turn.ts";
 import { outOfReach, unboundOf } from "../../shared/rulebook-wards.ts";
+import { cutsBest, cutsFor, webOn } from "../../shared/rulebook-web.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
+import { actReaches, actWants, actsSpent, spentWhy } from "./acts.ts";
 import { answersNow } from "./answer.ts";
 import { pressedBy } from "./attack.ts";
 import { boardNow, spotFor, stepUp, walkOf, walkWay, writeMove, type Wants } from "./board.ts";
@@ -51,6 +54,7 @@ import { sheetIn } from "./shape.ts";
 import { lastingNow, leanNow, linesNow, pay, stanceNow, turnLeftNow } from "./stance.ts";
 import { useFeature, usesView } from "./uses.ts";
 import { vitalsNow } from "./used.ts";
+import { cutters, planCut } from "./web.ts";
 import { wieldable } from "./wield.ts";
 
 /** What the turn that is being played knows and can do (fight.ts, `playTurn`). */
@@ -89,6 +93,8 @@ const IN_HAND: ReadonlySet<string> = new Set(["Produce Flame"]);
 const MASS_MOST = 6;
 /** What of a feature's use is worth keeping for a worse moment. */
 const USE_WORTH = 1.5;
+/** One off somebody's armor or weapon is a small thing by itself, and counts with the next. */
+const RUST_WORTH = 1;
 /** Having had enough is not weighed against one more blow. */
 const HAD_ENOUGH = 1000;
 
@@ -207,6 +213,7 @@ function deedsOf(m: Mind): Deed[] {
     const all = attacksOf(sheet).filter(can);
     if (all.length === 0) return [];
     const worth = (a: Attack): number => dealt([blowOf(by, at, a)]);
+    // What the stat block uses beside its attacks is weighed by itself (below), and is no attack of theirs.
     const ways = bestOf(readMultiattack(sheet.multiattack, sheet.attacks ?? []), (name) => ((a) => (a ? worth(a) : 0))(all.find((a) => a.name === name))).flatMap((name) => all.find((a) => a.name === name) ?? []);
     const best = all.reduce((b, a) => (worth(a) > worth(b) ? a : b));
     const plain = Array.from({ length: attacksWith(sheet, best) }, () => best);
@@ -604,9 +611,96 @@ function deedsOf(m: Mind): Deed[] {
     }
   }
 
-  // ---- what their class gives
+  // An attack at a web that holds them, or a friend beside them (rulebook-web.ts). A beast sees to itself alone.
+  for (const f of nature === "beast" || nature === "mindless" ? friends.filter((x) => x.personId === id) : friends) {
+    const web = webOn(lasting, f.personId)?.web;
+    const own = f.personId === id;
+    if (!web || !handy(f.personId) || (!own && !m.onMap && vitals.get(id)!.speed <= 0)) continue;
+    const able = cutters(world, storyId, { id, name: me.name }, sheet, web).filter((a) => costOf(a) !== null && (own || m.reaches(a, f.personId)));
+    const attack = cutsBest(web, able);
+    const cost = attack && costOf(attack);
+    if (!attack || !cost) continue;
+    const plan = planCut(world, storyId, { id, name: me.name }, sheet, attack, web);
+    const through = d20Chance(plan.bonus - plan.penalty, plan.ac, plan.mode) * Math.min(1, cutsFor(web, attack.damage) / web.hp);
+    const w = weigh(f.personId);
+    const worth = plan.cannot ? 0 : through * freeWorth({ restrained: true, grip: dealt(w.incoming) * 0.3, danger: dangerOf(w) * 0.3, loss: lossOf(w), better: own ? freeBlows - bestBlows : 0 }) * (own ? 1 : 0.6);
+    add({ key: `cut/${f.personId}`, worth, takes: cost.includes("bonus") ? "bonus" : strikes() ? "free" : "action", says: own ? (nature ? "" : `${me.name} strikes at the web that holds them.`) : `${me.name} goes to cut ${f.name} out of the web.`, run: () => {
+      if (!own && !stepUp(world, storyId, id, f.personId, { attack })) throw new UserError("Not within reach.");
+      grab(world, storyId, { personId: id, targetId: f.personId, does: "cut", attack: attack.name }, { writing: false });
+    } });
+  }
+
+  // ---- what their stat block lets them do besides attack (docs/rulebook.md R225)
 
   const uses = usesView(world, storyId).find((u) => u.personId === id);
+  const theirActs = actsOf(sheet);
+  const multi = theirActs.length > 0 ? readMultiattack(sheet.multiattack, sheet.attacks ?? [], theirActs) : [];
+  const actSpent = actsSpent(world, storyId, id);
+  /** What blows are left of a Multiattack once these are made of it, at whoever it goes for: the best that still fit. */
+  const restOf = (made: readonly string[], at: number): Blow[] => {
+    const now = [...made];
+    const out: Blow[] = [];
+    const list = attacksOf(sheet).filter((a) => m.reaches(a, at) && wieldable(world, { id, name: me.name }, sheet, a)).sort((a, b) => dealt([blowOf(id, at, b)]) - dealt([blowOf(id, at, a)]));
+    for (let a = list.find((x) => holds(multi, [...now, x.name])); a && out.length < 8; a = list.find((x) => holds(multi, [...now, x.name]))) {
+      now.push(a.name);
+      out.push(blowOf(id, at, a));
+    }
+    return out;
+  };
+  for (const act of theirActs) {
+    if (spentWhy(act, actSpent)) continue;
+    const cost = actCost(left, true, sheet, act.name);
+    if ("problem" in cost) continue;
+    const within = cost.costs.includes("attack");
+    const bound = [...act.leaves.map((l) => l.what as string), ...(act.grip?.what ?? []), ...(act.web ? ["restrained"] : []), ...(act.prone ? ["prone"] : [])];
+    const failOfAct = (at: number): number => {
+      const plan = planCheck(sheets.get(at)!, conditions(at), {
+        kind: "save", ability: act.ability, skill: "", tool: "", disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false, advantage: false, against: bound,
+        lean: rollLean(world, storyId, at, { kind: "save", ability: act.ability, skill: "", against: bound, by: id }),
+      });
+      return 1 - chanceOf(plan, act.dc);
+    };
+    /** What it is likely to come to for one of those it reaches. */
+    const worthAt = (at: number): number => {
+      const w = weigh(at);
+      const fails = failOfAct(at);
+      const deals = takenOf(act.damage, at);
+      const falls = act.fells !== undefined && w.hp <= act.fells.hp;
+      const blows: Blow[] = falls ? [{ chance: fails, deals: w.hp }] : deals > 0 ? [{ chance: act.half ? 1 : fails, deals: act.half ? deals * (fails + (1 - fails) / 2) : deals }] : [];
+      const gnaws = [act.grip?.starts, act.grip?.saps].reduce((n, p) => n + (p ? takenOf([p], at) : 0), 0);
+      // A web costs whoever is in it a blow to be rid of, besides what it does to them: it counts for all it is worth.
+      return harmWorth(w, blows) + fails * (bindWorth(fresh(bound, at), w, sideDeals) * (isFoe(at) && !act.web ? 0.6 : 1) + gnaws + (act.rusts ? RUST_WORTH : 0));
+    };
+    const held = enemies.filter((f) => heldBy(lasting, f.personId).some((g) => g.by === id));
+    for (const at of act.who.is === "held" ? held.slice(0, 1) : targets) {
+      const way = act.who.is === "held" ? undefined : spotFor(world, storyId, id, at.personId, actWants(act));
+      if (way === null) continue;
+      // Off a map, a wide area catches whoever else no friend of theirs stands beside, and a friend where one does.
+      const wide = !board && act.who.is === "area" ? act.who.area.feet : 0;
+      const more = wide > 10 ? targets.concat(could).filter((f, n, all) => f !== at && all.indexOf(f) === n && beside(f.personId).length === 0).slice(0, 2) : [];
+      const named = act.who.is === "held" ? [] : [at.personId, ...more.map((f) => f.personId)];
+      const got = actReaches(world, storyId, { id, name: me.name }, act, named, way?.to);
+      if ("problem" in got) continue;
+      const struck = got.ids.filter((x) => isFoe(x) && up(x));
+      const friendly = [...got.ids.filter(isMine), ...(wide > 10 && !(act.who.is === "area" && act.who.foes) ? beside(at.personId) : [])];
+      const own = struck.reduce((sum, x) => sum + worthAt(x), 0) - friendly.reduce((sum, x) => sum + 2 * worthAt(x), 0);
+      if (own <= 0) continue;
+      const after = within ? harmWorth(weigh(at.personId), restOf([...(left.attacks > 0 ? left.multi : []), act.name], at.personId)) : 0;
+      add({
+        key: `act/${act.name}/${at.personId}`,
+        worth: own + after - (act.limit?.is === "day" ? USE_WORTH : 0) + nearer(at.personId),
+        takes: left.attacks > 0 && within ? "free" : "action",
+        says: struck.length > 1 ? `${me.name} sees a chance to catch more than one of them.` : goesFor(at),
+        run: () => {
+          if (named.length > 0 && !stepUp(world, storyId, id, at.personId, actWants(act))) throw new UserError("Not from where they can get to.");
+          useFeature(world, storyId, { personId: id, action: `${ACT_ID}${act.name}`, ...(act.who.is === "one" ? { target: at.personId } : named.length > 0 ? { targets: named } : {}) }, { writing: false });
+        },
+      });
+    }
+  }
+
+  // ---- what their class gives
+
   const can = (action: string): boolean => uses?.actions.some((a) => a.id === action && a.why === "") === true;
   const use = (action: string, more: Record<string, unknown> = {}) => (): void => void useFeature(world, storyId, { personId: id, action, ...more }, { writing: false });
   const cls = classStateOf(sheet);

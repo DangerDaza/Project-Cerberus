@@ -19,6 +19,7 @@ import { coverOf, SQUARE_FEET, feetApart, freeNear, keyOf, sameSquare, squaresAp
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
 import { isPhantasm, phantasmOf, struckAlready } from "../../shared/rulebook-phantasm.ts";
 import { SLIP_FEET, UNBOUND, outside, unboundOf } from "../../shared/rulebook-wards.ts";
+import { CUT, cutDoes, webOn } from "../../shared/rulebook-web.ts";
 import { isBead } from "../../shared/rulebook-bead.ts";
 import { GRABS, grabWhy, handsWhy, heldBy, holding, type Grab, type GrabRequest } from "../../shared/rulebook-grapple.ts";
 import { HELP, HELP_DOES } from "../../shared/rulebook-help.ts";
@@ -288,7 +289,7 @@ export function FightScreen({
   // A condition their own sheet keeps off somebody counts for nothing here either (docs/rulebook.md R115).
   const sheetKeeps = (id: number): readonly string[] | undefined => book.sheets[id]?.vitals?.proof;
   const fought = takingHold(lastingOf(lines.map((m) => m.dice)), sheetKeeps);
-  const lasting = book.lasting ? [...book.lasting, ...fought.filter((g) => g.minutes === undefined)] : fought;
+  const lasting = book.lasting ? [...book.lasting, ...fought.filter((g) => g.minutes === undefined && g.what !== "eaten")] : fought;
   const held = busy || working !== "";
   const begun = lines[0]?.dice?.fight;
   const why = begun?.type === "start" ? (begun.why ?? "") : "";
@@ -616,6 +617,9 @@ export function FightScreen({
   // Who is on fire: the one whose turn it is, and whoever of their side they could go to (docs/rulebook.md R219).
   const ablaze = fight.fighters.filter((f) => (f.personId === fight.turn || f.side === now?.side) && onFire(lasting, f.personId)).sort((a, b) => Number(b.personId === fight.turn) - Number(a.personId === fight.turn));
   const putOut = (targetId: number): void => void byPlayer(() => actions.grab({ personId: fight.turn, targetId, does: "douse" }));
+  // Who is stuck in a web that can be cut: the same people (docs/rulebook.md R225).
+  const webbed = fight.fighters.flatMap((f) => (f.personId === fight.turn || f.side === now?.side ? [{ ...f, web: webOn(lasting, f.personId)?.web }] : [])).filter((f) => f.web).sort((a, b) => Number(b.personId === fight.turn) - Number(a.personId === fight.turn));
+  const cutFree = (targetId: number): void => void byPlayer(() => actions.grab({ personId: fight.turn, targetId, does: "cut" }));
   const tellRuled = (targetId: number, told: string): void => {
     const at = told.startsWith("at/") ? Number(told.slice(3)) : undefined;
     void byPlayer(() => actions.grab({ personId: fight.turn, targetId, does: "order", word: at === undefined ? told : "fight", ...(at === undefined ? {} : { at }) }));
@@ -1324,6 +1328,11 @@ export function FightScreen({
         {ablaze.map((x) => (
           <Button key={`douse/${x.personId}`} disabled={held || left.actions <= 0} title={douseDoes(x.personId === fight.turn)} onClick={() => putOut(x.personId)} data-grab="douse">
             {x.personId === fight.turn ? DOUSE : `Put out the fire on ${x.name}`}
+          </Button>
+        ))}
+        {webbed.map((x) => (
+          <Button key={`cut/${x.personId}`} disabled={held || (left.actions <= 0 && left.attacks <= 0)} title={cutDoes(x.web!, x.personId === fight.turn)} onClick={() => cutFree(x.personId)} data-grab="cut">
+            {x.personId === fight.turn ? CUT : `Cut ${x.name} out of the web`}
           </Button>
         ))}
         {airs.map(({ id, wings }) => {

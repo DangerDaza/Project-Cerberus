@@ -8,7 +8,7 @@
 import { hurtsWhy } from "../../shared/rulebook-area.ts";
 import { standOf } from "../../shared/rulebook-board.ts";
 import { aKind, kindOf } from "../../shared/rulebook-kind.ts";
-import { ENFEEBLED_DIE, feebleDamageWhy, lastingFeeble, type Given, type Settled } from "../../shared/rulebook-lasting.ts";
+import { feebleDie, feebleDamageWhy, lastingFeeble, type Given, type Settled } from "../../shared/rulebook-lasting.ts";
 import { SQUARE_FEET, feetApart } from "../../shared/rulebook-map.ts";
 import { OIL, oilSays } from "../../shared/rulebook-carried.ts";
 import { tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
@@ -23,6 +23,7 @@ import { apart, dieOf } from "./dice.ts";
 import { fightNow } from "./fight.ts";
 import { changeHitPoints, rollCheckNow, standingIn } from "./full.ts";
 import { keptOff, keptOffWhy } from "./proof.ts";
+import { touchSays } from "../../shared/rulebook-eaten.ts";
 import { sheetIn } from "./shape.ts";
 import { lastingNow } from "./stance.ts";
 
@@ -90,6 +91,16 @@ export function flareAgain(world: WorldDb, storyId: number, request: unknown, op
 /** One answer of one ward. */
 function answers(world: WorldDb, storyId: number, g: Given): void {
   const settled: Settled = { what: g.what, personId: g.personId, by: g.by };
+  if (g.what === "stung") {
+    // "A creature that hits the pudding with a melee attack roll takes 4 (1d8) Acid damage." (docs/rulebook.md R226)
+    const kind = g.kinds?.[0] ?? "";
+    const sides = g.dice?.sides ?? 8;
+    const dice = Array.from({ length: g.dice?.count ?? 1 }, () => dieOf(g.by, sides));
+    const amount = dice.reduce((a, b) => a + b, 0);
+    if (alive(world, storyId, g.personId) && hurts(world, storyId, g.personId, amount, kind, { why: [touchSays(g.who, nameOf(world, g.by)), hurtsWhy(g.source, dice, sides, kind)], from: g.source, settled })) return;
+    tells(world, storyId, `${g.source} does ${g.who} no harm.`, { settled });
+    return;
+  }
   const owed = g.owed![0]!;
   if (g.what === "bonded") {
     // "each time it takes damage, you take the same amount of damage": of no type, so no Resistance of theirs takes from it.
@@ -118,9 +129,9 @@ function answers(world: WorldDb, storyId: number, g: Given): void {
     if (near && alive(world, storyId, owed)) {
       const dice = [dieOf(g.by, 8), dieOf(g.by, 8)];
       const feeble = lastingFeeble(lastingNow(world, storyId), g.by);
-      const off = feeble ? dieOf(g.by, ENFEEBLED_DIE) : 0;
+      const off = feeble ? dieOf(g.by, feebleDie(feeble)) : 0;
       const amount = Math.max(0, dice[0]! + dice[1]! - off);
-      const why = [flamesSay(g.who, attacker, kind), hurtsWhy(FLAMES, dice, 8, kind), ...(feeble ? [feebleDamageWhy(feeble.source, off)] : [])];
+      const why = [flamesSay(g.who, attacker, kind), hurtsWhy(FLAMES, dice, 8, kind), ...(feeble ? [feebleDamageWhy(feeble, off)] : [])];
       if (amount > 0 && hurts(world, storyId, owed, amount, kind, { why, from: FLAMES, settled })) return;
     }
     tells(world, storyId, `The flames around ${g.who} do not reach ${attacker}.`, { settled });
@@ -147,7 +158,7 @@ function answers(world: WorldDb, storyId: number, g: Given): void {
 /** Everything the wards still owe an answer to, in a line each; and the bond of two who have come too far apart. */
 export function settleWards(world: WorldDb, storyId: number): void {
   for (let n = 0; n < 40; n++) {
-    const g = lastingNow(world, storyId).find((x) => (x.owed?.length ?? 0) > 0);
+    const g = lastingNow(world, storyId).find((x) => (x.owed?.length ?? 0) > 0 || x.what === "stung");
     if (!g) break;
     apart(() => answers(world, storyId, g));
   }

@@ -101,7 +101,7 @@ describe("what the book says, and what the app reads in it", () => {
         expect(read.map((p) => p.words).join(" "), `${c.name}: ${a.name}`).toBe(a.rider.trim());
       }
     }
-    expect(parts).toBe(97);
+    expect(parts).toBe(99);
   });
 
   it("the form says beforehand what the app sees to, and what is left to whoever plays", () => {

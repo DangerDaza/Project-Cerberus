@@ -1,7 +1,7 @@
 // What a class feature leaves on somebody in a fight, before the server says who did it to whom, and what somebody has
 // done since the turn that is on began. What is left is kept by the line that did it (src/shared/rulebook-lasting.ts).
 
-import type { Given, GivenId, Until } from "./rulebook-lasting.ts";
+import type { Given, GivenCondition, GivenId, Until } from "./rulebook-lasting.ts";
 
 /** One thing a feature leaves on its target, as the feature's own rule has it. */
 export interface Leaves {
@@ -36,6 +36,8 @@ export interface Leaves {
    * taken off with it. Hypnotic Pattern: "While Charmed, the creature has the Incapacitated condition and a Speed of 0."
    */
   with?: GivenId;
+  /** It goes when they no longer have this condition from the same one by the same thing, however that ended (`Given.upon`). */
+  upon?: GivenCondition;
   /** What takes hold of them the moment it ends, while the fight is still on (Haste's wave of lethargy). */
   after?: readonly Leaves[];
   /** It lasts this many minutes of the story, past the fight and outside one (src/shared/rulebook-lasting.ts). */
@@ -194,7 +196,9 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     ...(l.most !== undefined ? { most: l.most } : {}),
     ...(l.walks ? { walks: { ...l.walks } } : {}),
     ...(spell ? { cast: true as const, ...(spell.held && !l.loose ? { spell: source } : {}) } : {}),
-    ...(l.then && save ? { then: givenFrom(l.then, to, by, source, undefined, spell) } : {}),
+    ...(l.upon ? { upon: l.upon } : {}),
+    // What a second failure brings can ask for saves of its own: a Silver Dragon's Paralyzing Breath.
+    ...(l.then && save ? { then: l.then.flatMap((t) => givenFrom([t], to, by, source, t.again ? save : undefined, spell)) } : {}),
     // What follows a spell's end is the spell's still, and is held by nobody: it lasts by its own rule.
     ...(l.after ? { after: givenFrom(l.after, to, by, source, undefined, spell ? { held: false } : undefined) } : {}),
   }));

@@ -603,6 +603,8 @@ export interface DiceRoll {
    * so "Take it back" does not stop at it (src/server/rulebook/breakfree.ts).
    */
   began?: true;
+  /** As somebody's turn began: the actions of theirs a d6 brought back ("Recharge 5–6"; docs/rulebook.md R225). */
+  recharged?: { personId: number; acts: string[] };
   /** On an attack's line: what was asked and the dice it drew, so the same attack can be made again when a Reaction answers it (src/shared/rulebook-answers.ts). */
   again?: Again;
   /** On the line of an attack or a spell: the Reaction that answered it. It stands as it is, and is not answered twice. */

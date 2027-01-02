@@ -5,6 +5,7 @@
 // works on it.
 
 import { letsPass } from "../../shared/rulebook-mind.ts";
+import { webOn } from "../../shared/rulebook-web.ts";
 import { moveFirst, standsIn } from "../../shared/rulebook-area.ts";
 import { attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { classStateOf, fastHands, levelIn } from "../../shared/rulebook-classes.ts";
@@ -83,6 +84,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
       holds: holding(lasting, f.personId).map((g) => g.who),
       hidden: stance.hidden.has(f.personId),
       burning: onFire(lasting, f.personId),
+      webbed: webOn(lasting, f.personId) !== undefined,
       clung: clingersOf(lasting, f.personId).flatMap((g) => state.fighters.find((x) => x.personId === g.by)?.name ?? []),
       clings: clingsTo(lasting, f.personId)?.who ?? "",
       chokes: lasting.some((g) => g.what === "choking" && g.personId === f.personId),
@@ -327,6 +329,11 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
     case "grab": {
       // What clings to them, or to a friend beside them, is pulled off in the same word (docs/rulebook.md R222).
       const clung = deed.does === "escape" ? clingsTo(lastingNow(world, storyId), deed.target) : undefined;
+      // Getting loose from a web is an attack at the web (docs/rulebook.md R225), where nobody has hold of them as well.
+      if (deed.does === "escape" && !clung && webOn(lastingNow(world, storyId), deed.who) && !heldBy(lastingNow(world, storyId), deed.who).some((g) => g.by === deed.target)) {
+        grab(world, storyId, { personId: deed.who, targetId: deed.who, does: "cut" }, opts);
+        return;
+      }
       grab(world, storyId, clung ? { personId: deed.who, targetId: clung.personId, does: "break", by: clung.by, source: clung.source } : { personId: deed.who, targetId: deed.target, does: deed.does }, opts);
       return;
     }
