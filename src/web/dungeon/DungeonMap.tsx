@@ -10,7 +10,7 @@ import { groundNow, hiddenAt, hiddenNear, inReach, nameFor, placeAt, placesBesid
 import { sameSquare, solidAt, type Square } from "../../shared/rulebook-map.ts";
 import { lessMotionNow } from "../comfort.ts";
 import { Button } from "../ui.tsx";
-import { drawFrame, lightOf, loadPictures, paintDark, paintGround, squaresLit, TILE, type Pictures, type Walker } from "./draw.ts";
+import { drawFrame, lightOf, loadPictures, paintDark, paintGround, squaresLit, stoneOf, TILE, type Pictures, type Walker } from "./draw.ts";
 
 /** How long one square takes, in milliseconds. */
 const STEP_MS = 190;
@@ -151,7 +151,7 @@ export function DungeonMap({
   const figures = [...new Set(looks)].sort().join(" ");
   useEffect(() => {
     let gone = false;
-    loadPictures(looks, now.foes.some((f) => f.down) || now.walks.some((w) => w.down)).then(
+    loadPictures(d, looks, now.foes.some((f) => f.down) || now.walks.some((w) => w.down)).then(
       (p) => !gone && setPictures(p),
       () => !gone && setFailed("The pictures of the dungeon could not be loaded."),
     );
@@ -297,7 +297,7 @@ export function DungeonMap({
   foes.current = now.foes;
   useEffect(() => {
     if (!pictures) return;
-    const ground = paintGround(d, pictures.crypt!);
+    const ground = paintGround(d, pictures[stoneOf(d)]!);
     let asked = 0;
     let lit: { key: string; light: Float32Array; dark: HTMLCanvasElement } = { key: "", light: new Float32Array(0), dark: ground };
     let shown = "";
