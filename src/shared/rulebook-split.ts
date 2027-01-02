@@ -58,6 +58,7 @@ export const halfOf = (hp: number): number => Math.floor(hp / 2);
 export const splitSays = (who: string, other: string): string => `It comes apart in two, each of them smaller than it was: ${who} and ${other}.`;
 
 export function readPiece(raw: unknown): PieceOf | undefined {
-  const of = (raw as { of?: unknown } | null | undefined)?.of;
-  return typeof of === "number" && Number.isInteger(of) && of > 0 ? { of } : undefined;
+  const { of, by } = (raw ?? {}) as { of?: unknown; by?: unknown };
+  const isId = (id: unknown): id is number => typeof id === "number" && Number.isInteger(id) && id > 0;
+  return isId(of) ? { of, ...(isId(by) ? { by } : {}) } : undefined;
 }

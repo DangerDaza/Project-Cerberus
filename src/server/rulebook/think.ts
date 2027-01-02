@@ -10,7 +10,9 @@
 
 import { heightOf } from "../../shared/rulebook-aloft.ts";
 import { ACT_ID, actsNamed, actsOf, legendsOf } from "../../shared/rulebook-acts.ts";
+import { raisesOf } from "../../shared/rulebook-raises.ts";
 import { bloodOn, rushesOf } from "../../shared/rulebook-rushes.ts";
+import { bodiesFor, raiseWhy, risenBlow } from "./raises.ts";
 import { chargeAt } from "./rushes.ts";
 import { isToggle, veiledBy, veilsOf } from "../../shared/rulebook-veils.ts";
 import { bestOf, holds, readMultiattack } from "../../shared/rulebook-multiattack.ts";
@@ -125,6 +127,8 @@ const AGED_WORTH = 1.2;
 const NEARER_WORTH = 0.5;
 /** Setting itself ablaze where it is dark is worth a Bonus Action that is good for nothing else. */
 const BLAZE_WORTH = 1;
+/** How many turns of what it raises it reckons on, whose blows land half the time. */
+const RISEN_TURNS = 4;
 /** Having had enough is not weighed against one more blow. */
 const HAD_ENOUGH = 1000;
 
@@ -1051,6 +1055,15 @@ function deedsOf(m: Mind): Deed[] {
         landAt(world, storyId, { id, name: me.name }, gain.at);
       } });
     }
+  }
+
+  // Another to fight beside it, out of somebody who has just died (raises.ts; docs/rulebook.md R258): as much as its blows
+  // come to in the turns it is likely to have.
+  for (const raise of free(["action"]) ? raisesOf(sheet) : []) {
+    const body = bodiesFor(world, storyId, { id, name: me.name }, raise)[0];
+    if (body === undefined || raiseWhy(world, storyId, { id, name: me.name }, raise) !== "") continue;
+    const worth = RISEN_TURNS * Math.max(0, ...could.map((f) => harmWorth(weigh(f.personId), [{ chance: 0.5, deals: takenOf(risenBlow(raise), f.personId) }])));
+    if (worth > 0) add({ key: `raise/${body}`, worth, takes: "action", says: `${me.name} calls a spirit out of the dead.`, run: () => void useFeature(world, storyId, { personId: id, action: `${ACT_ID}${raise.name}`, target: body }, { writing: false }) });
   }
 
   // What it puts about itself and keeps its mind on (veils.ts; docs/rulebook.md R249): blows at it with Disadvantage and

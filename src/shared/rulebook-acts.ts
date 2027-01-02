@@ -13,6 +13,7 @@ import type { GivenCondition, Until } from "./rulebook-lasting.ts";
 import { limitOf, words, type ActLimit, type ActWords } from "./rulebook-actwords.ts";
 import { readOver, type Engulfs, type Over, type Sweeps } from "./rulebook-engulf.ts";
 import { readTrample } from "./rulebook-trample.ts";
+import { readRaise } from "./rulebook-raises.ts";
 import { readRetort } from "./rulebook-retorts.ts";
 import { readRush } from "./rulebook-rushes.ts";
 import { readVeil } from "./rulebook-veils.ts";
@@ -482,7 +483,7 @@ export function actsFromStatBlock(block: { sections: readonly { title: string; i
       // A Bonus Action that moves somebody asks for no saving throw (rulebook-rushes.ts).
       if (readRush(act) && acts.length < ACTS_MOST) acts.push(act);
       // And what it puts about itself asks for none either (rulebook-veils.ts).
-      if (readVeil(act) && acts.length < ACTS_MOST) acts.push(act);
+      if ((readVeil(act) || readRaise(act)) && acts.length < ACTS_MOST) acts.push(act);
       // And what swallows somebody it has hold of may ask for none (rulebook-swallow.ts).
       if (/Attack Roll:/.test(entry.text) || (!/Saving Throw:/.test(entry.text) && !readAct(act)?.sure)) continue;
       if (readAct(act) && acts.length < ACTS_MOST) acts.push(act);
@@ -502,7 +503,7 @@ export function readActs(raw: unknown): ActWords[] {
       const r = (a && typeof a === "object" ? a : {}) as Record<string, unknown>;
       return typeof r.name === "string" && typeof r.text === "string" ? [{ name: words(r.name).slice(0, ACT_NAME_MOST), text: words(r.text).slice(0, ACT_TEXT_MOST), ...(r.bonus === true ? { bonus: true as const } : r.reaction === true ? { reaction: true as const } : r.trait === true ? { trait: true as const } : r.legend === true ? { legend: true as const } : {}) }] : [];
     })
-    .filter((a) => a.name !== "" && (a.trait ? readTrait(a) : a.legend ? (legendUsesOf(a.name) ?? readLegend(a, readAct)) : (readAct(a) ?? readRush(a) ?? readVeil(a) ?? readRetort(a))) !== undefined)
+    .filter((a) => a.name !== "" && (a.trait ? readTrait(a) : a.legend ? (legendUsesOf(a.name) ?? readLegend(a, readAct)) : (readAct(a) ?? readRush(a) ?? readVeil(a) ?? readRaise(a) ?? readRetort(a))) !== undefined)
     .slice(0, ACTS_MOST);
 }
 

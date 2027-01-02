@@ -15682,3 +15682,30 @@ What the book leaves open, and what was picked:
 
 Code: `prowls` in `src/shared/rulebook-rushes.ts` and `src/shared/rulebook-turn.ts`, `slip` in `src/shared/rulebook-board.ts`. No
 new kind of event. Tests: `tests/unit/rulebook-prowl.test.ts`. With the stand-in only.
+
+## R258. A Wraith raises the dead
+
+“The wraith targets a Humanoid corpse within 10 feet of itself that has been dead for no longer than 1 minute. The target’s spirit
+rises as a **Specter** in the space of its corpse or in the nearest unoccupied space.” Create Specter takes the Wraith’s action.
+
+- The Specter is the book’s own, with all of its Hit Points. It joins the fight on the Wraith’s side: “The specter is under the
+  wraith’s control.”
+- Who has been dead for a minute is counted as *Revivify* counts it, in ten rounds. Whoever was no Humanoid gives no Specter, and
+  nobody’s spirit rises twice.
+- “The wraith can have no more than seven specters under its control at a time.” Those that were destroyed do not count.
+- It comes off with one press of *Take it back*, as any other thing done in a turn.
+
+A Wraith the app plays raises one when that is worth more than one more blow: most of all when nobody is in its reach.
+
+What the book leaves open, and what was picked:
+
+- The Specter acts right after the Wraith, from the turn it rises in (pick 1616).
+- It fights on when the Wraith is destroyed (pick 1617).
+- Like a Troll’s limb, it gives no Experience Points of its own (pick 1618).
+- The body stays what it was, and *Revivify* still brings its owner back (pick 1619).
+
+Somebody new who joins in the middle of a turn that the app plays is now next when they are: an ooze’s other half was passed over
+when it came apart in its own turn.
+
+Code: `src/shared/rulebook-raises.ts`, `src/server/rulebook/raises.ts`, `risenJoins` in `src/server/rulebook/fight.ts`. No new kind
+of event. Tests: `tests/unit/rulebook-raises.test.ts`. With the stand-in only.

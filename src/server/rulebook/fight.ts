@@ -235,6 +235,12 @@ export function limbJoins(world: WorldDb, storyId: number, limb: { id: number; n
   write(world, storyId, world.currentScene(storyId)!.id, { type: "join", fighter }, null, [], at ? { stands: [at] } : undefined, true);
 }
 
+/** A spirit somebody raised out of a body is in the fight, on their side, and acts right after them (raises.ts). */
+export function risenJoins(world: WorldDb, storyId: number, risen: { id: number; name: string }, by: Fighter, at?: Stand): void {
+  const fighter: Fighter = { personId: risen.id, name: risen.name, side: by.side, own: false, dice: [], mode: "normal", bonus: 0, penalty: 0, total: by.total, surprised: false, after: by.personId, because: [`It is under ${by.name}'s control, and acts right after them.`] };
+  write(world, storyId, world.currentScene(storyId)!.id, { type: "join", fighter }, null, [], at ? { stands: [at] } : undefined);
+}
+
 /**
  * Put one thing a fight did into the story. When it hands the turn to someone
  * who is dying, their Death Saving Throw is rolled with it, as the book has
@@ -618,7 +624,8 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
   const note = did !== WAITS && up(me.personId) ? companions(did) : did;
   // A hit that someone of the player's side can answer with a Reaction waits for them (answer.ts): the turn is not
   // passed, and asked to play it again the app carries on with what the turn has left.
-  if (note !== WAITS) passTurn(world, storyId, sceneId, really, note, serves ? [{ personId: me.personId, who: me.name }] : []);
+  // Somebody may have joined since the turn began: a spirit it raised acts right after it.
+  if (note !== WAITS) passTurn(world, storyId, sceneId, fightNow(world, storyId) ?? really, note, serves ? [{ personId: me.personId, who: me.name }] : []);
   // Everything somebody did of themselves comes off in one press of "Take it back", and the turn is the player's to make.
   const done = thinks && ours ? world.listMessages(storyId).slice(from) : [];
   if (done[0]) markTell(world, storyId, done[0].id, done.length);

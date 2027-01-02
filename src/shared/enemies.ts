@@ -25,6 +25,9 @@ export const madeByParting = (name: string): string => `${MADE}: half of ${name}
 /** That of a limb cut off somebody in a fight, which goes on by itself. */
 export const madeBySevering = (name: string): string => `${MADE}: a limb of ${name}, cut off in a fight.`;
 
+/** That of a spirit a Wraith raised out of somebody's body in a fight. */
+export const madeByRaising = (name: string): string => `${MADE}: the spirit of ${name}, raised in a fight.`;
+
 /** Whether the app made them out of a stat block, and nobody has said they are to be kept. */
 export const isMadeForFight = (p: Pick<Person, "privateNotes">): boolean => p.privateNotes.startsWith(MADE);
 

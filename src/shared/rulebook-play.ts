@@ -270,9 +270,10 @@ export interface CalledOf {
   spell: string;
 }
 
-/** Whose half somebody is: of an ooze that came apart in a fight (docs/rulebook.md R233). */
+/** Whose half somebody is: of an ooze that came apart in a fight (docs/rulebook.md R233). Or out of whose body they rose, and at whose will (`by`; R258). */
 export interface PieceOf {
   of: number;
+  by?: number;
 }
 
 export interface Sheet {
