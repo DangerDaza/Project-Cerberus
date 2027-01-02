@@ -10,8 +10,9 @@ import { upFrom } from "../../src/server/db/places.ts";
 import { allBonds, listFactions } from "../../src/server/links/bonds.ts";
 import { deathViews } from "../../src/server/links/deaths.ts";
 import { applyPlaces, NO_CONTINENT, NO_REGION, placeOnce, readPlaces } from "../../src/server/links/placing.ts";
-import { linkByHand, placePast, visited, webView } from "../../src/server/links/web.ts";
+import { linkByHand, pagesOf, placePast, visited, webView } from "../../src/server/links/web.ts";
 import { addByHand, findPlace, happeningEntries, momentOf, ringOf } from "../../src/server/rules/happenings.ts";
+import { loreOf } from "../../src/server/lore/loredb.ts";
 import type { Place, PlaceInput, PlaceSize, WorldDetail } from "../../src/shared/types.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
@@ -197,6 +198,14 @@ describe("an AI's answer about where places lie", () => {
     expect(applyPlaces(t.world, more).made).toEqual([]);
     expect(up("The fish market")).toEqual(["The fish market", "The Eastmarch", NO_CONTINENT]);
     expect(at("A loft").inside).toBe(hall);
+  });
+
+  it("is never given what calls itself a spoiler, so no name in it can turn up on the web", () => {
+    const book = loreOf(t.world).createBook({ name: "Secrets" } as never);
+    for (const title of ["Roads", "SPOILERS, narrator only"]) loreOf(t.world).createEntry(book.id, { title, keys: ["road"], content: `About ${title}.` } as never);
+    const lore = pagesOf(t.world).lore.join("\n");
+    expect(lore).toContain("About Roads.");
+    expect(lore).not.toMatch(/spoiler/i);
   });
 
   it("never turns the order of things round", () => {

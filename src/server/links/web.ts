@@ -165,8 +165,8 @@ export function pagesOf(world: WorldDb): { world: string; people: { name: string
   for (const book of loreOf(world).listBooks()) {
     if (!book.enabled) continue;
     for (const e of loreOf(world).listEntries(book.id)) {
-      // What an entry keeps from the people of the world is not for the web of it either.
-      if (!e.enabled || e.known !== "all" || !e.content.trim() || e.content.length > room) continue;
+      // What an entry keeps from the people of the world is not for the web of it either, nor is one that calls itself a spoiler.
+      if (!e.enabled || e.known !== "all" || /\bspoilers?\b/i.test(e.title ?? "") || !e.content.trim() || e.content.length > room) continue;
       room -= e.content.length;
       lore.push(`## ${(e.title ?? "").trim() || e.keys.join(", ")}\n${e.content.trim()}`);
     }
