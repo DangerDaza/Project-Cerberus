@@ -4,6 +4,7 @@
 //
 // Nothing here is sent to an AI: what the narrator reads is the line itself, unchanged.
 
+import { headCount } from "./rulebook-heads.ts";
 import type { AttackRoll } from "./rulebook-attack.ts";
 import { areaOf, inArea } from "./rulebook-area.ts";
 import { commandShort } from "./rulebook-command.ts";
@@ -48,6 +49,7 @@ export function givenShort(g: Given): string {
   if (g.what === "split") return `${(g.amount ?? 1) > 1 ? `${g.amount} sizes` : "one size"} smaller`;
   if (g.what === "aged") return `exhaustion ${g.amount ?? 1}`;
   if (g.what === "limbs") return `${(g.amount ?? 1) > 1 ? `${g.amount} limbs` : "a limb"} short, exhaustion ${g.amount ?? 1}`;
+  if (g.what === "heads") return `${headCount(g.amount ?? 1)} head${g.amount === 1 ? "" : "s"}`;
   if (g.what === "drained") return `${ABILITY_NAME[g.ability as Ability] ?? ""} ${signed(g.amount ?? 0)}`;
   if (g.what === "duplicates") return `${g.amount ?? 0} duplicate${g.amount === 1 ? "" : "s"}`;
   if (g.what === "berries") return `holds ${g.amount ?? 0} ${g.amount === 1 ? "berry" : "berries"}`;

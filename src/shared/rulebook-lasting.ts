@@ -20,6 +20,7 @@ import { spillOf } from "./rulebook-spills.ts";
 import { isObscured } from "./rulebook-sight.ts";
 import { commandWords } from "./rulebook-command.ts";
 import { turnTakers } from "./rulebook-fight.ts";
+import { headCount } from "./rulebook-heads.ts";
 import type { AreaAt, Square } from "./rulebook-map.ts";
 import { UNTIL_DISPELLED, glowsWords, sameLight } from "./rulebook-lamps.ts";
 
@@ -329,6 +330,8 @@ export const GIVEN_IDS = [
   // What a stat block's own Traits leave on it (docs/rulebook.md R250).
   /** A Troll is short of `amount` limbs, and has a level of Exhaustion for each. They grow again the next time it regains Hit Points. It is no condition. */
   "limbs",
+  /** A Hydra has `amount` heads now, more or fewer than it began with (docs/rulebook.md R254). It is no condition. */
+  "heads",
   // What Legendary Actions leave (docs/rulebook.md R252).
   /** Disadvantage on their saving throws to keep Concentration. */
   "unsettled",
@@ -754,7 +757,7 @@ export const shownIn = (l: LastingLine): number[] => [
 /** Whether a line has somebody using the one action that ends what they have about them (`Given.spoils`). */
 export const spoilt = (g: Pick<Given, "personId" | "spoils">, l: LastingLine): boolean => g.spoils !== undefined && l.use?.personId === g.personId && l.use.action === `act/${g.spoils}`;
 
-const STIRS: ReadonlySet<string> = new Set(["action", "magic", "bonus", "reaction", "attack", "strike", "given", "nick", "horde", "cleave", "haste"]);
+const STIRS: ReadonlySet<string> = new Set(["action", "magic", "bonus", "reaction", "parting", "attack", "strike", "given", "nick", "horde", "cleave", "haste"]);
 /** Whoever a line has taking an action, a Bonus Action or a Reaction, or nobody. */
 export const stirredIn = (l: LastingLine): number | undefined => (l.spends?.costs?.some((c) => STIRS.has(c)) ? l.spends.personId : undefined);
 
@@ -1470,6 +1473,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   eaten: (g) => (allEaten(g) ? `nothing is left of ${g.who}'s ${g.word}` : `${g.who}'s ${g.word} gives ${eatenTo(g.word ?? "", g.amount ?? 0).by} less to ${armorNamed(g.word ?? "") ? "their Armor Class" : "its attack rolls"}`),
   split: (g) => `${g.who} came apart, and is ${(g.amount ?? 1) > 1 ? `${g.amount} sizes` : "one size"} smaller`,
   limbs: (g) => `${g.who} is short of ${(g.amount ?? 1) > 1 ? `${g.amount} limbs` : "a limb"}, with a level of Exhaustion for ${(g.amount ?? 1) > 1 ? "each" : "it"}`,
+  heads: (g) => `${g.who} has ${headCount(g.amount ?? 1)} head${g.amount === 1 ? "" : "s"}`,
   berserk: (g) => `${g.who} is berserk, and goes for the nearest creature they can see`,
   stung: (g) => `${g.who} is burned for ${diceOf(g)} ${g.kinds?.[0] ?? ""} damage`,
   drained: (g) => `${g.who}'s ${ABILITY_WORDS[g.ability ?? ""] ?? ""} is ${Math.abs(g.amount ?? 0)} lower`,

@@ -14,7 +14,7 @@ import type { InspireRequest } from "../../shared/rulebook-inspire.ts";
 import type { OpponentsRequest } from "../../shared/rulebook-encounter.ts";
 import { QUICK_ATTACK, chainTicks, chainWhy, hasChain, isInvested } from "../../shared/rulebook-familiar.ts";
 import { OUTCOMES, TALK_MOST, ledBy, type FightRequest, type FightState, type Fighter, type Outcome, type Side } from "../../shared/rulebook-fight.ts";
-import { solidSays } from "../../shared/rulebook-traits.ts";
+import { solidSays, traitOf } from "../../shared/rulebook-traits.ts";
 import { canRun, canSlip, castWhy, hurtsSays, lastMoved, leapTo, spellFeet, standOf, strikePlan, waysOf, wayTo, type StrikePlan, type WalkRequest, type Way } from "../../shared/rulebook-board.ts";
 import { coverOf, SQUARE_FEET, feetApart, freeNear, keyOf, overlap, sameSquare, squaresApart, wideOf, type AreaAt, type Square, type Stand } from "../../shared/rulebook-map.ts";
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
@@ -365,7 +365,7 @@ export function FightScreen({
   useEffect(unpress, [happened, turnKey, unpress]);
 
   // What is left of each turn.
-  const leftOf = turnsLeft(lines.map((m) => m.dice), sheetKeeps);
+  const leftOf = turnsLeft(lines.map((m) => m.dice), sheetKeeps, (id) => traitOf(book.sheets[id] ?? {}, "reactive") !== undefined);
   /** Blows for a Reaction at an enemy who runs, or who moves away because a command told them to, whoever's turn it is. */
   const chances = [...stance.ran].flatMap(([gone, past]) =>
     fight.fighters.flatMap((f) => {

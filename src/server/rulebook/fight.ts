@@ -97,6 +97,7 @@ import { areaFeet, type OnMap } from "../../shared/rulebook-board.ts";
 import { settleAreas } from "./zones.ts";
 import { ravesAlone } from "../../shared/rulebook-traits.ts";
 import { losesLimbs } from "./limbs.ts";
+import { growsHeads } from "./heads.ts";
 import { nearestTo, raves } from "./raves.ts";
 import { settleBursts, wakes } from "./traits.ts";
 import { nearbyEnds } from "./nearby.ts";
@@ -304,6 +305,8 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   let next = nextUp(state.fighters, from, state.round, noTurn, state.again);
   if (!next) throw new UserError("Nobody left in the fight can take a turn. End the fight.", 409);
   if (!legend) turnEnds(world, storyId, sceneId, state);
+  // A Hydra grows two heads for each it lost (heads.ts; docs/rulebook.md R254).
+  if (!legend) growsHeads(world, storyId, state.turn);
   settleBursts(world, storyId);
   settleSwallows(world, storyId);
   // A Troll that was cut badly enough in this turn loses a limb, which may be the next to act (limbs.ts; docs/rulebook.md R250).

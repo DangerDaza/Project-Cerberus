@@ -11,6 +11,7 @@ import { shownBy } from "../../shared/rulebook-lamps.ts";
 import { helpLean } from "../../shared/rulebook-help.ts";
 import { takingHold } from "../../shared/rulebook-proof.ts";
 import { guardWhy, leanOf, stanceOf, type Stance } from "../../shared/rulebook-tell.ts";
+import { snapsOf } from "../../shared/rulebook-heads.ts";
 import { traitOf } from "../../shared/rulebook-traits.ts";
 import { limitMissing, limitWhy, missing, turnsLeft, type Spends, type TurnLeft } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll, SceneEventData } from "../../shared/types.ts";
@@ -221,7 +222,8 @@ export function turnLeftNow(
   // A companion acts in the turn of whoever it belongs to.
   const holder = me.of !== undefined && fight.turn === me.of ? fight.fighters.find((f) => f.personId === me.of) : undefined;
   const numb = lastingOf(lines).some((g) => g.what === "no-reaction" && g.personId === personId);
-  return { left: numb ? { ...left, reaction: false } : left, mine: fight.turn === personId || holder !== undefined, ...(holder ? { holder: { id: holder.personId, name: holder.name } } : {}) };
+  const extra = numb ? 0 : snapsOf(sheetIn(world, storyId, personId), lastingOf(lines), personId) - (left.parted ?? 0);
+  return { left: numb ? { ...left, reaction: false } : extra > 0 ? { ...left, extra } : left, mine: fight.turn === personId || holder !== undefined, ...(holder ? { holder: { id: holder.personId, name: holder.name } } : {}) };
 }
 
 /** What something plain takes of a turn, an action or a Bonus Action, for the line to carry. A UserError when the turn does not hold it. */

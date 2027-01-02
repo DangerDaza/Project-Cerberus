@@ -33,7 +33,7 @@ import type { LegendDone } from "./rulebook-legends.ts";
  * - "haste": the one attack that the action Haste gives is for
  * - "slot": a spell slot was spent, and one is the most a turn may spend
  */
-export type Cost = "action" | "magic" | "bonus" | "reaction" | "attack" | "strike" | "given" | "nick" | "horde" | "cleave" | "haste" | "slot";
+export type Cost = "action" | "magic" | "bonus" | "reaction" | "attack" | "strike" | "given" | "nick" | "horde" | "cleave" | "haste" | "slot" | "parting";
 
 export interface Spends {
   personId: number;
@@ -122,6 +122,9 @@ export interface TurnLeft {
   multi: string[];
   bonus: boolean;
   reaction: boolean;
+  /** Opportunity Attacks made without it, and how many more can be: a Hydra's Reactive Heads (rulebook-heads.ts). */
+  parted?: number;
+  extra?: number;
   /** An action went on magic: whatever Action Surge gives is not for another. */
   magic: boolean;
   slot: boolean;
@@ -353,6 +356,7 @@ function spend(left: TurnLeft, s: Spends): TurnLeft {
     if (cost === "magic") now.magic = true;
     if (cost === "bonus") now.bonus = false;
     if (cost === "reaction") now.reaction = false;
+    if (cost === "parting") now.parted = (now.parted ?? 0) + 1;
     if (cost === "strike") now.strikes -= 1;
     if (cost === "given") {
       // "The dragon moves up to half its Speed, and it makes one Rend attack": the move comes before the blow.
@@ -714,8 +718,9 @@ export function useGives(action: string, level: number, what: string, steady = f
   return {};
 }
 
-/** What an Opportunity Attack costs, or why there is none. */
-const openingCost = (left: TurnLeft): Omit<Spends, "personId"> | { problem: string } => (left.reaction ? { costs: ["reaction"] } : { problem: "Their Reaction is used until their next turn begins." });
+/** What an Opportunity Attack costs, or why there is none. One that only such an attack can be made with goes first. */
+const openingCost = (left: TurnLeft): Omit<Spends, "personId"> | { problem: string } => ((left.extra ?? 0) > 0 ? { costs: ["parting"] } : reactionCost(left));
+const reactionCost = (left: TurnLeft): Omit<Spends, "personId"> | { problem: string } => (left.reaction ? { costs: ["reaction"] } : { problem: "Their Reaction is used until their next turn begins." });
 
 /** Whom someone may strike back at with Retaliation, and what it costs: nothing of a turn that began after the blow. */
 export function strikeBack(left: TurnLeft, targetId: number): Omit<Spends, "personId"> | { problem: string } {
@@ -776,7 +781,7 @@ export const STRIKES: Readonly<Record<"opening" | "back" | "miss" | "blow" | "le
   miss: ({ left, targetId }) => strikeAtMiss(left, targetId),
   blow: ({ left, last, me, targetId, free }) => strikeAtBlow(left, last ?? null, me, targetId, free === true),
   led: ({ left, holder }) => ledCost(left, holder ?? ""),
-  readied: ({ left }) => openingCost(left),
+  readied: ({ left }) => reactionCost(left),
 };
 
 /** classes/fighter/fighter-subclass-champion/level-3-remarkable-athlete: "immediately after you score a Critical Hit". On one's own turn. */

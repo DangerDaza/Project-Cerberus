@@ -18,6 +18,7 @@ import { drainedOf, type Given } from "../../shared/rulebook-lasting.ts";
 import { formFromStatBlock } from "../../shared/rulebook-sheet.ts";
 import { beastNamed, shapedSheet, type BeastForm } from "../../shared/rulebook-shape.ts";
 import type { UseEvent } from "../../shared/rulebook-classes.ts";
+import { headsOf, withHeads } from "../../shared/rulebook-heads.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { srd } from "./library.ts";
@@ -70,7 +71,13 @@ export function sheetIn(world: WorldDb, storyId: number, personId: number, event
   const form = druid(own) ? shapeNow(world, storyId, personId, events) : null;
   // In a Beast's form nothing of what they wear counts, and it is as it was when they have their own again.
   const taken = takes(world, storyId);
-  return weakened(form ? shapedSheet(own, form) : torchIn(eatenAway(own, eatenOf(taken, personId, (thing) => hasAnother(world, storyId, personId, thing))), taken, personId), drainedOf(taken, personId));
+  return weakened(form ? shapedSheet(own, form) : headed(torchIn(eatenAway(own, eatenOf(taken, personId, (thing) => hasAnother(world, storyId, personId, thing))), taken, personId), taken, personId), drainedOf(taken, personId));
+}
+
+/** A Hydra bites as often as it has heads, and how many that is changes as it fights (heads.ts). */
+function headed(sheet: Sheet, on: readonly Given[], personId: number): Sheet {
+  const heads = sheet.multiattack ? headsOf(sheet, on, personId) : undefined;
+  return heads === undefined ? sheet : { ...sheet, multiattack: withHeads(sheet.multiattack!, heads) };
 }
 
 /**
@@ -91,9 +98,9 @@ function torchIn(sheet: Sheet, on: readonly Given[], personId: number): Sheet {
   return { ...sheet, attacks: [...own, { name: TORCH_NAME, reach: "melee", span: "reach 5 ft.", bonus: abilityModifier(sheet.scores.str) + sheet.proficiency, damage: [{ count: 0, sides: 0, plus: 1, kind: "Fire" }], rider: "" }] };
 }
 
-/** What has taken from somebody's scores in this story until a Long Rest, and from what they wear and wield until it is mended, and the torches that burn. Nearly no story has any, so its lines are read only where one does. */
+/** What has taken from somebody's scores in this story until a Long Rest, and from what they wear and wield until it is mended, the torches that burn, and how many heads a Hydra has. Nearly no story has any, so its lines are read only where one does. */
 const takes = (world: WorldDb, storyId: number): Given[] =>
-  world.listMessages(storyId).some((m) => m.kind === "dice" && m.data && /"what":"(?:drained|eaten|glows)"/.test(m.data)) ? lastingNow(world, storyId).filter((g) => g.what === "drained" || g.what === "eaten" || g.what === "glows") : [];
+  world.listMessages(storyId).some((m) => m.kind === "dice" && m.data && /"what":"(?:drained|eaten|glows|heads)"/.test(m.data)) ? lastingNow(world, storyId).filter((g) => g.what === "drained" || g.what === "eaten" || g.what === "glows" || g.what === "heads") : [];
 
 /** Everyone's sheets as a story plays them now. */
 export function sheetsIn(world: WorldDb, storyId: number): Record<number, Sheet> {
@@ -101,7 +108,7 @@ export function sheetsIn(world: WorldDb, storyId: number): Record<number, Sheet>
   const lower = takes(world, storyId);
   for (const [id, own] of Object.entries(sheets)) {
     const form = druid(own) ? shapeNow(world, storyId, Number(id)) : null;
-    if (form || lower.length > 0) sheets[Number(id)] = weakened(form ? shapedSheet(own, form) : torchIn(eatenAway(own, eatenOf(lower, Number(id), (thing) => hasAnother(world, storyId, Number(id), thing))), lower, Number(id)), drainedOf(lower, Number(id)));
+    if (form || lower.length > 0) sheets[Number(id)] = weakened(form ? shapedSheet(own, form) : headed(torchIn(eatenAway(own, eatenOf(lower, Number(id), (thing) => hasAnother(world, storyId, Number(id), thing))), lower, Number(id)), lower, Number(id)), drainedOf(lower, Number(id)));
   }
   return sheets;
 }

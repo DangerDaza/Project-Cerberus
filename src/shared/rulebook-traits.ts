@@ -72,6 +72,10 @@ export type Does =
   | { is: "wilts"; in: "sun" | "bright"; checks?: true; saves?: true; takes?: { amount: number; kind: string } }
   /** A turn, anybody's, that ends with them Bloodied and that dealt them so much damage of this kind takes a limb off them, which fights on as one of these (src/server/rulebook/limbs.ts). */
   | { is: "sheds"; least: number; kind: string; into: string }
+  /** So many heads: `least` damage in one turn and one of them dies, and as its own turn ends it grows `grows` for each that did and regains `amount` Hit Points, unless damage of one of these kinds got to it. */
+  | { is: "heads"; count: number; least: number; grows: number; amount: number; stops: string[] }
+  /** A Reaction more for each head beyond one, for Opportunity Attacks alone. */
+  | { is: "snaps" }
   /** As a turn of theirs begins with them Bloodied they roll a d6, and on a 6 go for whoever is nearest from then on (src/server/rulebook/raves.ts). */
   | { is: "raves" }
   /** A saving throw they fail they can succeed on instead, so many times a day (src/server/rulebook/legends.ts). */
@@ -88,6 +92,7 @@ export interface Trait {
 }
 
 const IT = "[\\w -]+?";
+const HOW_MANY: Readonly<Record<string, number>> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
 const partOf = (count: string, sides: string, kind: string): DamagePart => ({ count: Number(count), sides: Number(sides), plus: 0, kind: kind as DamagePart["kind"] });
 const abilityOf = (name: string): Ability => ABILITIES.find((a) => a === name.slice(0, 3).toLowerCase())!;
 
@@ -191,6 +196,13 @@ const READS: readonly { says: RegExp; reads: (m: RegExpExecArray) => Does }[] = 
     ),
     reads: (m) => ({ is: "sheds", least: Number(m[1]), kind: m[2]!, into: m[3]! }),
   },
+  {
+    says: new RegExp(
+      `^The ${IT} has (\\w+) heads\\. Whenever the ${IT} takes (\\d+) damage or more on a single turn, one of its heads dies\\. The ${IT} dies if all its heads are dead\\. At the end of each of its turns when it has at least one living head, the ${IT} grows (\\w+) heads for each of its heads that died since its last turn, unless it has taken (\\w+) damage since its last turn\\. The ${IT} regains (\\d+) Hit Points when it grows new heads\\.$`,
+    ),
+    reads: (m) => ({ is: "heads", count: HOW_MANY[m[1]!] ?? 1, least: Number(m[2]), grows: HOW_MANY[m[3]!] ?? 1, amount: Number(m[5]), stops: [m[4]!] }),
+  },
+  { says: new RegExp(`^For each head the ${IT} has beyond one, it gets an extra Reaction that can be used only for Opportunity Attacks\\.$`), reads: () => ({ is: "snaps" }) },
   // That its maker can talk a Flesh Golem round is left to the story: the app keeps nothing of who made it.
   {
     says: new RegExp(

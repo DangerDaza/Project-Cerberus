@@ -76,6 +76,10 @@ export function bodily(world: WorldDb, storyId: number, person: Person, before: 
   const shuns = traitOf(sheet, "shuns") ?? traitOf(sheet, "chills");
   if (shuns && e.taken > 0 && of([shuns.does.kind]) > 0) e = { ...e, burnt: true };
 
+  // monsters-a-z/hydra: no heads grow again where "it has taken Fire damage since its last turn" (heads.ts).
+  const heads = traitOf(sheet, "heads");
+  if (heads && e.taken > 0 && of(heads.does.stops) > 0) e = { ...e, burnt: true };
+
   // monsters-a-z/troll: "took 15+ Slashing damage during that turn". What of it was that, after every defence of theirs;
   // whether it was enough is asked as the turn ends (limbs.ts).
   const sheds = traitOf(sheet, "sheds");

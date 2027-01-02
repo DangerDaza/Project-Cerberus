@@ -15580,3 +15580,31 @@ Code: `src/shared/rulebook-retorts.ts` reads them, `src/server/rulebook/guardian
 `src/server/rulebook/vanish.ts` moves a Mummy Lord and a Nalfeshnee, `src/server/rulebook/nearby.ts` has the Chain Devil stare,
 and `turnsLeft` in `src/shared/rulebook-turn.ts` gives a Marilith its Reaction again. No new kind of event. Tests:
 `tests/unit/rulebook-big-reactions.test.ts`. With the stand-in only.
+
+## R254. A Hydra’s heads
+
+“The hydra has five heads. Whenever the hydra takes 25 damage or more on a single turn, one of its heads dies.” The app counts
+what got through to it in a turn, whoever it came from, and the head is gone with the line that made it 25. “The hydra dies if
+all its heads are dead.”
+
+“At the end of each of its turns when it has at least one living head, the hydra grows two heads for each of its heads that died
+since its last turn, unless it has taken Fire damage since its last turn. The hydra regains 20 Hit Points when it grows new
+heads.” So a Hydra that lost two since then has two more than before, and one that was burnt, by however little, grows none for
+them, then or later. A line says either.
+
+- “The hydra makes as many Bite attacks as it has heads.” Seven heads are seven bites, and its card says how many there are
+  once it is no longer five.
+- “For each head the hydra has beyond one, it gets an extra Reaction that can be used only for Opportunity Attacks.” Those are
+  used before its own Reaction, and come back with it as its turn begins.
+
+What the book leaves open, and what was picked:
+
+- One turn takes one head, however much more than 25 it was dealt (pick 1605).
+- The 20 Hit Points come once for all the heads that grow at the end of one turn, not once for each (pick 1606).
+- After the fight it has its five heads again (pick 1607).
+
+None of it is anybody’s choice, so it is so where enemies fight plainly (R210) as well. *Take it back* gives a head back with
+the blow that took it, and takes those that grew with the turn they grew in.
+
+Code: `src/shared/rulebook-heads.ts`, and `settleHeads` and `growsHeads` in `src/server/rulebook/heads.ts`; `sheetIn` has its
+Multiattack say how many. No new kind of event. Tests: `tests/unit/rulebook-heads.test.ts`. With the stand-in only.

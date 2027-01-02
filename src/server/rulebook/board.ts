@@ -380,7 +380,8 @@ function strikersAt(world: WorldDb, storyId: number, fight: FightState, me: Figh
   return fight.fighters.flatMap((f) => {
     const at = standOf(board, f.personId);
     if (f.side === me.side || !at || dragged.includes(f.personId) || !up(f.personId) || familiars.has(f.personId) || stance.numb.has(f.personId)) return [];
-    if (!turnLeftNow(world, storyId, f.personId)?.left.reaction || !actsNow(world, storyId, f.personId)) return [];
+    const its = turnLeftNow(world, storyId, f.personId)?.left;
+    if (!(its?.reaction || (its?.extra ?? 0) > 0) || !actsNow(world, storyId, f.personId)) return [];
     const keys = keyed(countedConditions(world, storyId, f.personId));
     if (keys.includes("blinded") || lasting.some((g) => g.what === "addled" && g.personId === f.personId)) return [];
     // Nor does whoever cannot see them through the fog one of them stands in (docs/rulebook.md R116).
