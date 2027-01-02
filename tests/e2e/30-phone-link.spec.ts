@@ -110,8 +110,8 @@ async function readCode(page: Page, code: Locator): Promise<string | null> {
   }
 }
 
-const nav = (page: Page): Locator => page.getByRole("navigation", { name: "Cerberus" });
-const word = (page: Page): Locator => nav(page).getByRole("link", { name: /^Phone link/ });
+/** The word that leads to it: among the app's own on the front page, and in the list of Settings once there. */
+const word = (page: Page): Locator => page.locator('nav[aria-label="Cerberus"], nav[aria-label="Sections of Settings"]').getByRole("link", { name: /^Phone link/ });
 const stateLine = (page: Page): Locator => page.getByTestId("phone-link-state");
 
 /** The page is no wider than the screen: nothing has to be scrolled sideways to be read. */
@@ -136,7 +136,8 @@ test("at the PC: a password, one switch, and a code that reads as the address", 
   // The word is among the app's own, and says nothing while the link is off.
   await expect(word(page)).toHaveText("Phone link");
   await word(page).click();
-  await expect(page).toHaveURL(/#\/phone$/);
+  // It is one page, a section of Settings.
+  await expect(page).toHaveURL(/#\/settings\/phone$/);
   await expect(page.getByRole("heading", { name: "Phone link", level: 1 })).toBeVisible();
 
   // A new copy has no password yet, and nothing can be switched on without one.
@@ -163,18 +164,19 @@ test("at the PC: a password, one switch, and a code that reads as the address", 
   await expect(word(page)).toHaveText(/Phone link\s*on/);
   expect((await fetch(`${copy.outside}/api/door`)).status).toBe(200);
 
-  // The same code is in Settings, smaller, beside everything else about the door.
-  await page.getByRole("link", { name: "Everything about other devices" }).click();
-  await expect(page).toHaveURL(/#\/settings\/devices$/);
-  const section = page.locator("section", { has: page.getByRole("heading", { name: "Playing from other devices" }) });
+  // The address it had before, and the one it had as a part of Settings, both lead to the same page.
+  await page.goto(`${copy.base}/#/phone`);
+  await expect(page).toHaveURL(/#\/settings\/phone$/);
+  await page.goto(`${copy.base}/#/settings/devices`);
+  const section = page.locator("#settings-devices");
   await expect(section.getByTestId("remote-address")).toHaveText(TUNNEL_ADDRESS);
   expect(await readCode(page, section.getByTestId("qr"))).toBe(TUNNEL_ADDRESS);
+  await expect(page.getByTestId("qr")).toHaveCount(1);
   await expect(word(page)).toHaveText(/Phone link\s*on/);
 
   // On a narrow window the code still fits and still reads.
   await page.setViewportSize({ width: 390, height: 780 });
   await page.goto(`${copy.base}/#/phone`);
-  // Settings has a code too, and stays on the screen until the red wipe has covered it.
   await expect(page.getByRole("heading", { name: "Phone link", exact: true })).toBeVisible();
   await expect(page.locator(".wipe")).toHaveCount(0);
   await expect(page.getByTestId("qr")).toBeVisible();
@@ -279,7 +281,7 @@ test.describe("a PC without Cloudflare's tunnel program", () => {
 
     // Settings says which version Cerberus fetched, and can fetch the newest.
     await page.goto(`${copy.base}/#/settings/devices`);
-    const section = page.locator("section", { has: page.getByRole("heading", { name: "Playing from other devices" }) });
+    const section = page.locator("#settings-devices");
     await expect(section.getByText("version 2026.12.2")).toBeVisible();
     await expect(section.getByRole("button", { name: "Fetch the newest" })).toBeVisible();
   });

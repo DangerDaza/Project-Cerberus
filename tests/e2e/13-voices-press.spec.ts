@@ -245,7 +245,7 @@ test.describe("on a phone", () => {
 
     // The sentence belongs to this line of this story: it does not follow to another page and back.
     await page.goto("/#/settings/voices");
-    await expect(page.getByRole("heading", { name: "Voices", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Voice", level: 1 })).toBeVisible();
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
 

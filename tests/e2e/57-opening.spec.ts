@@ -39,7 +39,7 @@ test("Skip sends it on its way, and a second press ends it", async ({ page }) =>
   await expect(opening(page)).toHaveCount(0, { timeout: 500 });
   await expect(page).toHaveURL(/\/$/);
   await page.getByRole("link", { name: "Settings" }).click();
-  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  await expect(page.locator(".settings-page")).toBeVisible();
 });
 
 test("on a phone it fills the screen, and one press anywhere is enough to be let in", async ({ page }) => {

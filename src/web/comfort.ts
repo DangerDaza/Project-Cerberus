@@ -95,9 +95,7 @@ function heading(): HTMLElement | null {
 
 /**
  * The heading the keyboard is taken to: the page's own, or, where that is out
- * of sight, the first heading that is in sight. (One part of Settings on a
- * narrow screen is a page by itself, and the heading "Settings" stays behind
- * with the list of parts.)
+ * of sight, the first heading that is in sight.
  */
 function inSight(h1: HTMLElement): HTMLElement {
   const seen = (el: HTMLElement): boolean => el.getClientRects().length > 0;

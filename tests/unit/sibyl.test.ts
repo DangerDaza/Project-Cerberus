@@ -452,7 +452,7 @@ describe("settings", () => {
     expect(narrates()).toEqual(narrator);
     expect((await keep(card!)).status).toBe(200);
     expect(narrates()).toEqual({ ...narrator, minWords: 40, maxWords: 90 });
-    expect(last().cards[0]).toMatchObject({ state: "kept", at: { part: "narrator" } });
+    expect(last().cards[0]).toMatchObject({ state: "kept", at: { part: "length" } });
     expect((await undo(lot())).json).toMatchObject({ clashes: [], left: [] });
     expect(narrates()).toEqual(narrator);
     expect(last().cards[0]!.state).toBe("undone");
@@ -519,7 +519,7 @@ describe("settings", () => {
     const asked = await undo(lot());
     expect(asked.json.clashes).toEqual([{ title: "Reply length", now: "250 to 450 words", back: "120 to 220 words" }]);
     expect(getSetting(home(), "reply_length")).toBe("250 to 450");
-    expect((await undo(lot(), "leave")).json.left).toEqual(["Length of a reply was left as it is now."]);
+    expect((await undo(lot(), "leave")).json.left).toEqual(["Reply length was left as it is now."]);
     expect(getSetting(home(), "reply_length")).toBe("250 to 450");
   });
 

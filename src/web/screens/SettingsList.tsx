@@ -19,6 +19,7 @@ export function wayBack(): { to: string; word: string } {
   const before = placeBeforeSettings();
   if (/^#\/world\/[^/]+/.test(before)) return { to: before, word: "Back to the world" };
   if (/^#\/rulebook(\/|$)/.test(before)) return { to: before, word: "Back to the Rule book" };
+  if (before === href.intro()) return { to: before, word: "Back to the front page" };
   return { to: href.worlds(), word: "Back to Worlds" };
 }
 
@@ -48,6 +49,8 @@ export function SettingsList({
   const back = wayBack();
   return (
     <>
+      {/* Where the list is a page by itself it is the page's heading too, for whoever is read to: the window is named after it, and the keyboard taken to it. */}
+      {shown === null && <h1 className="sr-only">Settings</h1>}
       <a className="settings-way-back" href={back.to}>
         {back.word}
       </a>
@@ -66,6 +69,8 @@ export function SettingsList({
               {SETTINGS_SECTIONS.filter((s) => s.of === half).map((s) => (
                 <a key={s.id} href={`${base}/${s.id}`} aria-current={s.id === shown ? "page" : undefined} data-section={s.id}>
                   {s.name}
+                  {/* An open door is never out of sight: the word says so, here as in the app's own list. */}
+                  {s.id === "phone" && app.phoneLink && <small>on</small>}
                 </a>
               ))}
             </div>

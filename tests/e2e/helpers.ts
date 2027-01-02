@@ -172,7 +172,8 @@ export const job = (page: Page, name: string) => ({
 
 /** Back to the story's words, by the hint that says Esc does it (on a narrow screen, by the words "The story"). */
 export async function backToStory(page: Page): Promise<void> {
-  await page.getByRole("link", { name: /back to the story$|^The story$/i }).click();
+  // In Settings the list at the left has the way back too: the first of the two is as good as the other.
+  await page.getByRole("link", { name: /back to the story$|^The story$/i }).first().click();
   await expect(composer(page)).toBeVisible();
 }
 

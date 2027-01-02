@@ -7,7 +7,7 @@ import { atRest, json, openStory, replies } from "./helpers.ts";
 // names it), so nothing is downloaded from anywhere and the real model is
 // never run by these tests.
 
-const section = (page: Page) => page.locator("section", { has: page.getByRole("heading", { name: "Voices", exact: true }) });
+const section = (page: Page) => page.locator("#settings-voices");
 const card = (page: Page) => section(page).locator("[data-own-voice]");
 const state = (page: Page) => section(page).locator("[data-voices-state]");
 const rows = (page: Page) => replies(page).first().locator(".beat");

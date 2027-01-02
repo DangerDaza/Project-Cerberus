@@ -7,7 +7,10 @@ import { ensureConnected, json, openStory, say } from "./helpers.ts";
 // to see the switch, the choice of what does the reading, and what it says
 // about itself after a reply.
 
-const section = (page: Page) => page.locator("section", { has: page.getByRole("heading", { name: "Search by meaning" }) });
+// Its row on Settings' Memory page. What does the reading is chosen under the row's "More".
+const section = (page: Page) => page.locator("#settings-meaning");
+const onOff = (page: Page) => section(page).getByRole("checkbox", { name: "Search by meaning", exact: true });
+const more = (page: Page) => section(page).getByRole("button", { name: "More" }).click();
 const state = (page: Page) => section(page).locator("[data-meaning-state]");
 
 test.afterEach(async ({ request }) => {
@@ -18,9 +21,10 @@ test.afterEach(async ({ request }) => {
 test("search by meaning is off until switched on, and says what a download would be before anything is fetched", async ({ page, request }) => {
   await ensureConnected(request);
   await page.goto("/#/settings/meaning");
-  await expect(section(page).getByRole("checkbox", { name: /Search memory by meaning as well/ })).not.toBeChecked();
+  await expect(onOff(page)).not.toBeChecked();
   await expect(state(page)).toHaveAttribute("data-meaning-state", "off");
   await expect(state(page)).toContainText("Off.");
+  await more(page);
   // The built-in model is named with its size, and nothing has been downloaded.
   await expect(section(page).getByLabel(/^Which model/)).toContainText(/\d+ MB \(not downloaded\)/);
   const status = await json<MeaningStatus>(await request.get("/api/meaning"));
@@ -31,7 +35,7 @@ test("search by meaning is off until switched on, and says what a download would
 test("switched on with nothing downloaded, it says so plainly and the story plays on by words", async ({ page, request }) => {
   await ensureConnected(request);
   await page.goto("/#/settings/meaning");
-  await section(page).getByRole("checkbox", { name: /Search memory by meaning as well/ }).check();
+  await onOff(page).check();
   await expect(state(page)).toHaveAttribute("data-meaning-state", "failed");
   await expect(state(page)).toContainText(/has not been downloaded yet|without the part that runs a built-in model/);
 
@@ -42,9 +46,10 @@ test("switched on with nothing downloaded, it says so plainly and the story play
 test("a connection can do the reading, and Settings says what it did before the last reply", async ({ page, request }) => {
   await ensureConnected(request);
   await page.goto("/#/settings/meaning");
+  await more(page);
   await section(page).getByLabel("What does the reading").selectOption("connection");
   await section(page).getByLabel("Which connection").selectOption({ label: "Stand-in" });
-  await section(page).getByRole("checkbox", { name: /Search memory by meaning as well/ }).check();
+  await onOff(page).check();
   await expect(state(page)).toHaveAttribute("data-meaning-state", /starting|on/);
 
   await openStory(page, request);
@@ -56,7 +61,8 @@ test("a connection can do the reading, and Settings says what it did before the 
   await expect(section(page).getByText(/Before the last reply it took \d+ thousandths of a second/)).toBeVisible();
   // It survives a reload: the choice is saved, not only shown.
   await page.reload();
-  await expect(section(page).getByRole("checkbox", { name: /Search memory by meaning as well/ })).toBeChecked();
+  await expect(onOff(page)).toBeChecked();
+  await more(page);
   await expect(section(page).getByLabel("What does the reading")).toHaveValue("connection");
 });
 

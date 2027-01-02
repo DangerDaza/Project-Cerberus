@@ -7,7 +7,7 @@ import { editLast, composer, ensureConnected, json, openElse, openStory, replies
 // which hums and asks no service anything, so no test ever reaches a real
 // voice service or costs a thing.
 
-const section = (page: Page) => page.locator("section", { has: page.getByRole("heading", { name: "Voices", exact: true }) });
+const section = (page: Page) => page.locator("#settings-voices");
 const state = (page: Page) => section(page).locator("[data-voices-state]");
 const listens = (page: Page) => page.getByRole("button", { name: "Listen from here" });
 const rows = (page: Page) => replies(page).first().locator(".beat");
