@@ -22,6 +22,11 @@ export interface Curse {
   keeps?: true;
   /** The rests that do nothing for them. */
   idle?: readonly ("short" | "long")[];
+  /**
+   * Their skin is slimy: they breathe water as well as air, nothing heals them but under water, and ten minutes out of it
+   * with nobody to wet their skin deal them these dice of Acid damage (an Aboleth's Mucus Cloud; docs/rulebook.md R287).
+   */
+  dries?: { count: number; sides: number };
   /** Every 24 hours, or with each Long Rest they finish: these dice off their Hit Point maximum. With a saving throw first, a success ends all of it. */
   each?: { when: "day" | "rest"; dice: { count: number; sides: number }; save?: { ability: Ability; dc: number } };
 }
@@ -38,6 +43,7 @@ function parts(c: Curse): string[] {
   const die = c.each && `${c.each.dice.count}d${c.each.dice.sides} less`;
   return [
     ...(c.shuts ? ["they can't regain Hit Points"] : []),
+    ...(c.dries ? ["they breathe water as well as air", "they can't regain Hit Points unless they are under water", `ten minutes with a dry skin deal them ${c.dries.count}d${c.dries.sides} Acid damage`] : []),
     ...(idle.length > 1 ? ["no rest does anything for them"] : idle[0] === "short" ? ["a Short Rest does nothing for them"] : idle[0] === "long" ? ["a Long Rest does nothing for them"] : []),
     ...(c.keeps ? ["a Long Rest doesn't give back their Hit Point maximum"] : []),
     ...(c.each ? [`their Hit Point maximum is ${die} ${c.each.when === "day" ? "every 24 hours" : "with each Long Rest"}${c.each.save ? ", unless a saving throw ends it" : ""}`] : []),
@@ -66,6 +72,7 @@ export function curseSays(c: Curse, who: string, until = "until the curse is lif
   const idle = c.idle ?? [];
   const does = [
     ...(c.shuts ? ["nothing heals them"] : []),
+    ...(c.dries ? ["their skin turns slimy and burns where it dries", "they breathe water as well as air", "nothing heals them out of the water"] : []),
     ...(idle.length > 1 ? ["no rest does them any good"] : idle[0] === "short" ? ["an hour's rest does them no good"] : idle[0] === "long" ? ["a night's rest does them no good"] : []),
     ...(c.each ? ["they waste away a little more every day"] : []),
   ];
@@ -88,5 +95,11 @@ export const wastesSays = (who: string, source: string, days: number): string =>
 /** The same for the one a world spares, who is left with the last of it. */
 export const wasteStays = (who: string, source: string): string => `${source}. Hardly anything of ${who}'s life is left, and they hang on to that.`;
 export const wasteEnds = (who: string, source: string): string => `${source}. ${who} has wasted away, and dies of it.`;
+/** What is pressed for somebody whose slimy skin was left dry. Whether anybody wet it is for whoever tells the story. */
+export const DRY = "Ten minutes dry";
+export const dryText = (source: string, dice: { count: number; sides: number }): string =>
+  `${source}: while they are out of the water, every 10 minutes deal them ${dice.count}d${dice.sides} Acid damage unless their skin was wet before those were over. Press it for ten minutes in which nobody did that.`;
+export const DRY_LONG = "A fight is over long before ten minutes are.";
+export const dryWhy = (source: string, dice: readonly number[], sides: number): string => `${source}, ten minutes with a dry skin: ${dice.length}d${sides}, ${dice.join(" + ")}.`;
 /** Why a rest did nothing for somebody. */
 export const idleSays = (who: string, source: string): string => `${who} rests as well and has no good of it: ${source}.`;

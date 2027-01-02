@@ -37,6 +37,7 @@ import { ownHeartens } from "../../shared/rulebook-subplay.ts";
 import { listed } from "../../shared/rulebook-aura.ts";
 import { beginRoll, dieOf, writeRoll } from "./dice.ts";
 import { feyHere, feyLeaves } from "./familiar.ts";
+import { isSunk } from "./water.ts";
 import { familiarFades } from "../../shared/rulebook-familiar.ts";
 
 /** Every rest taken in a story as it stands, oldest first. */
@@ -344,7 +345,7 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
     const now = vitalsNow(world, storyId, personId).hpMax;
     const on = lastingNow(world, storyId);
     const idle = idleIn(on, personId, kind);
-    const barred = unhealedBy(on, personId);
+    const barred = unhealedBy(on, personId, isSunk(world, storyId, personId));
     const keeps = on.some((g) => g.personId === personId && g.curse?.keeps);
     const low = on.reduce((n, g) => n + (g.what === "hp-max" && g.personId === personId && (g.lasts || (g.rest && keeps)) ? (g.amount ?? 0) : 0), 0);
     const max = kind === "long" ? Math.max(1, now - hpRaised(world, storyId, personId) + low) : now;

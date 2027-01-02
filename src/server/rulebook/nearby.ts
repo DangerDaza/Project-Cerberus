@@ -32,6 +32,7 @@ import { sheetIn } from "./shape.ts";
 import { cannotSee } from "./sight.ts";
 import { lastingNow, linesNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { canAct } from "./tilts.ts";
+import { isSunk } from "./water.ts";
 
 type Person = { id: number; name: string };
 type Near = Trait & { does: Extract<Does, { is: "reeks" | "glows" }> };
@@ -62,10 +63,21 @@ const against = (world: WorldDb, storyId: number, a: number, b: number): boolean
   return side(a) !== side(b);
 };
 
+/** Who what comes at the end of their turn gets to, and nobody where it is not about them now. A curse takes hold of nobody twice. */
+function glowsOn(world: WorldDb, storyId: number, by: number, t: Near, act: Act | undefined): number[] {
+  if (t.does.is !== "glows" || (t.does.idle && !canAct(world, storyId, by)) || (t.does.wet && !isSunk(world, storyId, by))) return [];
+  const { feet, foes } = t.does;
+  const curse = act?.leaves.some((l) => l.what === "accursed");
+  const on = curse ? lastingNow(world, storyId) : [];
+  return nearTo(world, storyId, by, feet).filter((id) => (!foes || against(world, storyId, by, id)) && !on.some((g) => g.what === "accursed" && g.personId === id && g.source === t.name));
+}
+
 /** It as an action that is done to them: nobody presses it, and it costs nothing. */
 function actOf(t: Near): Act | undefined {
   if (t.does.is === "reeks") return readAct({ name: t.name, text: t.does.act });
-  const { feet, part, foes, burns } = t.does;
+  const { feet, part, act, foes, burns } = t.does;
+  if (act) return readAct({ name: t.name, text: act });
+  if (!part) return undefined;
   return {
     name: t.name,
     ability: "con",
@@ -136,7 +148,7 @@ export function reeksOn(world: WorldDb, storyId: number, me: Person): { by: numb
       const act = actOf(t);
       const { feet, foes } = t.does;
       if (!act || (foes && !against(world, storyId, f.personId, me.id)) || (t.does.idle && !canAct(world, storyId, f.personId))) return [];
-      if (t.does.is === "glows" && standingNow(world, storyId, f.personId).state !== "up") return [];
+      if (t.does.is === "glows" && (standingNow(world, storyId, f.personId).state !== "up" || (t.does.wet && !isSunk(world, storyId, f.personId)))) return [];
       if (t.does.is === "reeks") {
         const { kinds, answers } = t.does;
         if (answers || (kinds && !kinds.includes(kindOf(sheetIn(world, storyId, me.id)) ?? ""))) return [];
@@ -171,7 +183,7 @@ export function useNearby(world: WorldDb, storyId: number, raw: unknown, opts: {
   if (trait.does.is === "glows") {
     if (!turns.includes(by.id) || cameNow(world, storyId, by.id, action)) return no();
     const foes = trait.does.foes === true;
-    const ids = nearTo(world, storyId, by.id, trait.does.feet).filter((id) => !foes || against(world, storyId, by.id, id));
+    const ids = glowsOn(world, storyId, by.id, trait, act);
     if (ids.length === 0) return no();
     return useAct(world, storyId, { personId: by.id, action, targets: ids }, { writing: opts.writing, answers: { act, paid: true, asked: { personId: by.id, action }, itself: glowSays(by.name, foes) } });
   }
@@ -278,9 +290,8 @@ export function nearbyEnds(world: WorldDb, storyId: number, state: FightState): 
     const wet = wilts?.does.water;
     if (wilts && wet && runsOver(world, storyId, id)) quietly(() => changeHitPoints(world, storyId, { personId: id, action: "damage", amount: wet.amount, kind: wet.kind }, { writing: false, why: [runsWhy(wilts.name)], began: true, from: wilts.name }));
     for (const t of nearsOf(world, storyId, id)) {
-      if (t.does.is !== "glows" || (t.does.idle && !canAct(world, storyId, id)) || cameNow(world, storyId, id, `${ACT_ID}${t.name}`)) continue;
-      const foes = t.does.foes === true;
-      if (nearTo(world, storyId, id, t.does.feet).some((x) => !foes || against(world, storyId, id, x))) quietly(() => useNearby(world, storyId, { personId: id, action: `${ACT_ID}${t.name}` }, { writing: false }));
+      if (cameNow(world, storyId, id, `${ACT_ID}${t.name}`)) continue;
+      if (glowsOn(world, storyId, id, t, actOf(t)).length > 0) quietly(() => useNearby(world, storyId, { personId: id, action: `${ACT_ID}${t.name}` }, { writing: false }));
     }
   }
 }

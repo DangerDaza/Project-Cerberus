@@ -1423,8 +1423,8 @@ export function lastingDice(on: readonly Given[], personId: number): { adds: str
 export const lastingConditions = (on: readonly Given[], personId: number): GivenCondition[] => [
   ...new Set(on.filter((g) => g.personId === personId).flatMap((g) => GIVEN_CONDITIONS.filter((c) => c === g.what))),
 ];
-/** What keeps somebody from regaining Hit Points, by its name, or nothing. */
-export const unhealedBy = (on: readonly Given[], personId: number): string | undefined => on.find((g) => (g.what === "unhealed" || g.curse?.shuts === true) && g.personId === personId)?.source;
+/** What keeps somebody from regaining Hit Points, by its name, or nothing. `sunk`: they are under water, where one curse lets them. */
+export const unhealedBy = (on: readonly Given[], personId: number, sunk = false): string | undefined => on.find((g) => (g.what === "unhealed" || g.curse?.shuts === true || (g.curse?.dries !== undefined && !sunk)) && g.personId === personId)?.source;
 /** How much lower their scores are than their sheet has them, by ability, until a Long Rest. */
 export function drainedOf(on: readonly Given[], personId: number): Readonly<Record<string, number>> {
   const out: Record<string, number> = {};

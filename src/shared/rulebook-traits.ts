@@ -40,8 +40,11 @@ export type Does =
    * `answers`: it is a Reaction of theirs, and takes it.
    */
   | { is: "reeks"; feet: number; act: string; foes?: true; kinds?: string[]; sees?: true; idle?: true; answers?: true }
-  /** As each turn of theirs ends, everybody this near takes the damage. `foes`: only whom they choose, which is their enemies. `burns`: and is on fire. */
-  | { is: "glows"; feet: number; part: DamagePart; foes?: true; idle?: true; burns?: true }
+  /**
+   * As each turn of theirs ends, everybody this near takes the damage, or goes through what `act` says. `foes`: only whom
+   * they choose, which is their enemies. `burns`: and is on fire. `wet`: only while they are under water.
+   */
+  | { is: "glows"; feet: number; part?: DamagePart; act?: string; foes?: true; idle?: true; burns?: true; wet?: true }
   /** As each turn of theirs begins, whoever holds them or is held by them takes the damage. */
   | { is: "pricks"; part: DamagePart }
   /** Whoever starts their turn this near and fails the saving throw throws a d8 for what they do with it, while they themselves can act. */
@@ -161,6 +164,10 @@ const READS: readonly { says: RegExp; reads: (m: RegExpExecArray) => Does }[] = 
       ...(m[6] ? { idle: true as const } : {}),
       ...(m[7] ? { burns: true as const } : {}),
     }),
+  },
+  {
+    says: new RegExp(`^While underwater, the ${IT} is surrounded by mucus\\. (\\w+ Saving Throw: DC \\d+), (each creature in a (\\d+)-foot Emanation originating from the ${IT}) at the end of the ${IT}'s turn\\. (Failure: The target is cursed\\. .+)$`),
+    reads: (m) => ({ is: "glows", feet: Number(m[3]), act: `${m[1]}, ${m[2]}. ${m[4]}`, wet: true }),
   },
   {
     says: new RegExp(`^At the start of each of its turns, the ${IT} deals \\d+ \\((\\d+)d(\\d+)\\) (\\w+) damage to any creature it is grappling or any creature grappling it\\.$`),

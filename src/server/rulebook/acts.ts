@@ -16,6 +16,7 @@ import { ATTACK_EFFECTS, averageOf, conditionsFor, damageTaken, type DamagePart,
 import { armorNamed } from "../../shared/rulebook-armor.ts";
 import { listed } from "../../shared/rulebook-aura.ts";
 import { saveTotal, useSaveLine, type ActionView, type UseRoll, type UseSave } from "../../shared/rulebook-classes.ts";
+import { curseSays } from "../../shared/rulebook-curses.ts";
 import { rustable } from "../../shared/rulebook-eaten.ts";
 import { asideSays, bulk, engulfGives, engulfSays, sweepSays } from "../../shared/rulebook-engulf.ts";
 import { clearSays } from "../../shared/rulebook-trample.ts";
@@ -743,7 +744,7 @@ function leftSays(leaves: readonly Leaves[], who: string, by: string): string[] 
     says.push(minutes !== undefined ? `${stateSays(what, who, by)} for ${minutes === 60 ? "an hour" : `${minutes} minutes`}.` : leavesSays(what, until, who, by));
   }
   for (const l of leaves) {
-    const line = SAID[l.what]?.(who);
+    const line = l.what === "accursed" && l.curse ? curseSays(l.curse, who) : SAID[l.what]?.(who);
     if (line) says.push(line);
   }
   return says;

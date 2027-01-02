@@ -10,6 +10,7 @@ import { SWARM, traitOf } from "../../shared/rulebook-traits.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { sheetIn } from "./shape.ts";
 import { lastingNow } from "./stance.ts";
+import { isSunk } from "./water.ts";
 
 export type Mending = Extract<BookEvent, { type: "heal" }>;
 
@@ -18,6 +19,6 @@ export const isSwarm = (world: WorldDb, storyId: number, personId: number): bool
 
 /** The event of somebody regaining Hit Points: as many as said, or none where something keeps them from it. */
 export function mending(world: WorldDb, storyId: number, person: { id: number; name: string }, amount: number, max: number): Mending {
-  const barred = unhealedBy(lastingNow(world, storyId), person.id) ?? (isSwarm(world, storyId, person.id) ? SWARM : undefined);
+  const barred = unhealedBy(lastingNow(world, storyId), person.id, isSunk(world, storyId, person.id)) ?? (isSwarm(world, storyId, person.id) ? SWARM : undefined);
   return { type: "heal", personId: person.id, who: person.name, amount: barred ? 0 : amount, max, ...(barred ? { barred } : {}) };
 }

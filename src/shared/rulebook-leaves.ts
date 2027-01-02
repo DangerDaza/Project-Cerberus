@@ -1,6 +1,7 @@
 // What a class feature leaves on somebody in a fight, before the server says who did it to whom, and what somebody has
 // done since the turn that is on began. What is left is kept by the line that did it (src/shared/rulebook-lasting.ts).
 
+import type { Curse } from "./rulebook-curses.ts";
 import type { Given, GivenCondition, GivenId, Until } from "./rulebook-lasting.ts";
 
 /** One thing a feature leaves on its target, as the feature's own rule has it. */
@@ -27,6 +28,8 @@ export interface Leaves {
   hides?: true;
   /** It is a curse's, which Remove Curse lifts (docs/rulebook.md R260). A Lamia: "the target is cursed for 1 hour. Until the curse ends, the target has the Charmed and Poisoned conditions." */
   cursed?: true;
+  /** For "accursed": what the curse does (docs/rulebook.md R260). */
+  curse?: Curse;
   /** So does somebody within 5 feet who takes an action to wake them (a stat block's own sleep). */
   shakes?: true;
   /** Damage to them from whoever did it, or from someone on that one's side of a fight, ends it. */
@@ -176,7 +179,7 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     ...(l.tries ? { tries: { ability: save?.ability ?? "wis", dc: spell?.dc ?? save?.dc ?? 0, when: l.tries } } : {}),
     ...(l.hurt ? { hurt: true as const } : {}),
     ...(l.hides ? { hides: true as const } : {}),
-    ...(l.cursed ? { curse: {} } : {}),
+    ...(l.curse ? { curse: l.curse } : l.cursed ? { curse: {} } : {}),
     ...(l.shakes ? { shakes: true as const } : {}),
     ...(l.allies ? { allies: true as const } : {}),
     ...(l.bound ? { bound: true as const } : {}),

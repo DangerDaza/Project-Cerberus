@@ -269,6 +269,9 @@ const STEPS: readonly Step[] = [
   }),
   // A Ghost's Possession, every sentence of it: what ends it is in rulebook-possess.ts.
   step(`The target is possessed by (the [\\w ]+?); \\1 disappears, and the target has the Incapacitated condition and loses control of its body\\. \\1 now controls the body, but the target retains awareness\\. \\1 can't be targeted by any attack, spell, or other effect, except ones that specifically target Undead\\. \\1's game statistics are the same, except it uses the possessed target's Speed, as well as the target's Strength, Dexterity, and Constitution modifiers\\. The possession lasts until the body drops to 0 Hit Points or \\1 leaves as a Bonus Action\\. When the possession ends, \\1 appears in an unoccupied space within 5 feet of the target, and the target is immune to this [\\w ]+?'s Possession for 24 hours`, (_, now) => void (now.seizes = true)),
+  // An Aboleth's Mucus Cloud (rulebook-curses.ts; docs/rulebook.md R287).
+  step(`The target is cursed\\. Until the curse ends, the target's skin becomes slimy, the target can breathe air and water, and it can't regain Hit Points unless it is underwater\\. While the cursed creature is outside a body of water, the creature takes \\d+ \\((\\d+)d(\\d+)\\) Acid damage at the end of every 10 minutes unless moisture is applied to its skin before those minutes have passed`, (m, now) =>
+    void now.leaves.push({ what: "accursed", until: "fight", lasts: true, curse: { dries: { count: Number(m[1]), sides: Number(m[2]) } } })),
   // A Will-o'-Wisp's Consume Life.
   step(`The target dies, and the [\\w'-]+ regains (\\d+) \\((\\d+)d(\\d+)\\) Hit Points`, (m, now) => {
     now.fells = { hp: 0, dies: true };

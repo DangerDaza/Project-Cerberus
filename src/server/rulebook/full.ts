@@ -62,6 +62,7 @@ import { bodily, wakes } from "./traits.ts";
 import { isSwarm, mending } from "./mends.ts";
 import { swarmKeeps } from "../../shared/rulebook-traits.ts";
 import { inAura } from "./wards.ts";
+import { isSunk } from "./water.ts";
 
 export function requireFull(world: WorldDb): void {
   if (getSetting(world).mode !== "full") {
@@ -253,7 +254,7 @@ export function rollDeathSave(world: WorldDb, storyId: number, person: { id: num
     off += found ? (BOOK_EFFECTS[found.key]?.offPerLevel ?? 0) * found.level : 0;
   }
   // "If you roll a 20 on the d20, you regain 1 Hit Point": not where nothing lets them regain any.
-  const barred = rolled === 20 ? unhealedBy(lastingNow(world, storyId, passing), person.id) : undefined;
+  const barred = rolled === 20 ? unhealedBy(lastingNow(world, storyId, passing), person.id, isSunk(world, storyId, person.id)) : undefined;
   const aura = auraPlus(aurasNow(world, storyId), person.id);
   const bond = bondOf(lastingNow(world, storyId), person.id) ? BOND_PLUS : 0;
   return { type: "death-save", personId: person.id, who: person.name, rolled, fate: fateOf(world, storyId, person.id), ...(barred ? { barred } : {}), ...(lucky ? { lucky } : {}), ...(off > 0 ? { off } : {}), ...(!defy && better[0] ? { better: better[0].split(":")[0]! } : {}), ...(bond ? { bond } : {}), ...(aura ? { plus: { amount: aura.amount, by: aura.who } } : {}), ...(defy ? { dice } : {}) };

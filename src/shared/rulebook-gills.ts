@@ -39,4 +39,4 @@ export const swimsAsWalks = (sheet: Sheet, on: readonly Given[], personId: numbe
 
 /** Whether somebody breathes under water by a spell or by what they chose: what their stat block says is beside it. */
 export const breathesBy = (sheet: Sheet, on: readonly Given[], personId: number): boolean =>
-  alteredOf(on, personId)?.word === AQUATIC || on.some((g) => g.what === "breathes" && g.personId === personId) || (sheet.character !== undefined && hasGift(sheet));
+  alteredOf(on, personId)?.word === AQUATIC || on.some((g) => (g.what === "breathes" || g.curse?.dries !== undefined) && g.personId === personId) || (sheet.character !== undefined && hasGift(sheet));

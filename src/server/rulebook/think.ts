@@ -102,7 +102,7 @@ import { lastingNow, leanNow, linesNow, pay, stanceNow, turnLeftNow } from "./st
 import { cryFor, cryWhy } from "./cries.ts";
 import { useFeature, usesView } from "./uses.ts";
 import { vitalsNow } from "./used.ts";
-import { swimmerAt } from "./water.ts";
+import { isSunk, swimmerAt } from "./water.ts";
 import { cutters, limbsCut, planCut } from "./web.ts";
 import { wieldable } from "./wield.ts";
 
@@ -722,7 +722,7 @@ function deedsOf(m: Mind): Deed[] {
 
   function healable(x: number): boolean {
     const state = stands.get(x)!.state;
-    return state !== "dead" && stands.get(x)!.hp < vitals.get(x)!.hpMax && unhealedBy(lasting, x) === undefined && traitOf(sheets.get(x)!, "shares")?.does.swarm !== true;
+    return state !== "dead" && stands.get(x)!.hp < vitals.get(x)!.hpMax && unhealedBy(lasting, x, isSunk(world, storyId, x)) === undefined && traitOf(sheets.get(x)!, "shares")?.does.swarm !== true;
   }
   function healSays(f: Fighter): string {
     const w = weigh(f.personId);
