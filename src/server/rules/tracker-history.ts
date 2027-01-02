@@ -31,7 +31,7 @@ const EMPTY: Omit<TrackHistory, "on"> = { people: [], places: [], scene: [] };
 /** The newest step of a list of lines, as a place in the story, for putting the busiest first. */
 const newest = (lines: PastLine[]): number => Math.max(0, ...lines.flatMap((l) => l.steps.map((s) => s.messageId ?? 0)));
 
-export function trackHistory(world: WorldDb, storyId: number): Omit<TrackHistory, "on"> {
+export function trackHistory(world: WorldDb, storyId: number): TrackHistory {
   const story = world.getStory(storyId);
   if (!story || story.sealed === 1) return EMPTY;
   const places = world.listPlaces();

@@ -20,16 +20,13 @@ import { getBargains, setBargains } from "../rules/bargain.ts";
 import type { AppDb } from "../db/appdb.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { getFresh, setFresh } from "../fresh/freshening.ts";
-import { getLeftOff, setLeftOff } from "../leftoff.ts";
 import { getLinks, getThings, setLinks, setThings } from "../links/web.ts";
 import { Look } from "../look.ts";
 import { getNewPlaces, setNewPlaces } from "../links/newplaces.ts";
 import { getNewcomers, setNewcomers } from "../newcomers/keeping.ts";
 import { getDays, setDays } from "../rules/days.ts";
 import { getWord, setWord } from "../rules/wordof.ts";
-import { getSeeds, setSeeds } from "../seeds/seeding.ts";
 import { getSuggest, setSuggest } from "../suggesting.ts";
-import { getTellings, setTellings } from "../tellings.ts";
 import { getThinking, setThinking } from "../thoughts.ts";
 import { getVoiceJob, listVoiceServices, setVoiceJob } from "../voice/store.ts";
 
@@ -84,7 +81,7 @@ const setVoices = ({ app }: Home, change: Partial<VoiceJob>): void => void setVo
 const silent = (v: string, { app }: Home): string => (v === "on" && listVoiceServices(app).length === 0 ? "No voice is set up on this PC yet, so nothing is heard until you add one in Settings, under Voice." : "");
 
 const head = (which: "evil" | "chaos", about: string): Setting =>
-  onOff(which, HEAD_LABEL[which], "heads", about, ({ app }) => app.getHead(which).enabled, ({ app }, on) => app.setHead(which, { ...app.getHead(which), enabled: on }));
+  onOff(which, HEAD_LABEL[which], "heads", about, ({ app }) => app.headAwake(which), ({ app }, on) => app.wakeHead(which, on));
 const tuning = (key: keyof typeof TUNING_LIMITS, about: string): Setting => {
   const { min, max, head: which, label, unit } = TUNING_LIMITS[key];
   return { id: key, name: `${HEAD_LABEL[which]}: ${label.replace(/,$/, "").toLowerCase()}`, part: "heads", about, takes: { min, max, unit }, get: ({ app }) => String(app.getTuning()[key]), set: ({ app }, v) => void app.setTuning({ [key]: Number(v) }) };
@@ -115,7 +112,6 @@ const LIST: readonly Setting[] = [
       app.setNarrator({ ...app.getNarrator(), ...rangeFrom({ minWords, maxWords }) });
     },
   },
-  onOff("cut_echoes", "Cut a first question that only repeats my words", "echo", "whether an opening like that is taken out of a reply", ({ app }) => app.getNarrator().cutEchoes, ({ app }, on) => app.setNarrator({ ...app.getNarrator(), cutEchoes: on })),
   choice("full_scenes", "Scenes sent word for word", "context", "how much of the story the narrator rereads whole before each reply; older scenes go as short accounts", () => FULL_SCENES, ({ app }) => app.getNarrator().fullScenes ?? "previous", ({ app }, v) => app.setNarrator({ ...app.getNarrator(), fullScenes: v as FullScenes }), {
     note: (v) => (v === "all" ? "Every reply costs more the longer a story gets." : ""),
   }),
@@ -144,13 +140,10 @@ const LIST: readonly Setting[] = [
     note: (v) => (v === "off" ? "Nothing new is remembered without it, and the scene tracker and the two heads rest too." : ""),
   }),
   onOff("tracker", "Scene tracker", "tracker", "moves the time, place, weather and who is there after each reply", ({ app }) => app.getTracker().enabled, ({ app }, on) => app.setTracker({ ...app.getTracker(), enabled: on })),
-  onOff("tracker_history", "Show how it came to be so", "tracker", "every change the scene tracker wrote down, in \"Scene tracker\"", ({ app }) => app.getTracker().history === true, ({ app }, on) => app.setTracker({ ...app.getTracker(), history: on })),
   onOff("links", "Relationships", "links", "who is what to whom, and who belongs where, kept from what stories show", ({ app }) => getLinks(app), ({ app }, on) => setLinks(app, on)),
   onOff("inventory", "Inventory", "inventory", "who has what on them, kept from what stories show; it works with Relationships off", ({ app }) => getThings(app), ({ app }, on) => setThings(app, on)),
   onOff("newcomers", "Keep characters the narrator invents", "newcomers", "whether someone new in a story joins Characters", ({ app }) => getNewcomers(app), ({ app }, on) => setNewcomers(app, on)),
   onOff("newplaces", "Keep places the story invents", "newplaces", "whether somewhere new in a story joins Places. It rests while Relationships and Inventory are both off", ({ app }) => getNewPlaces(app), ({ app }, on) => setNewPlaces(app, on)),
-  onOff("material", "World builder", "seeds", "suggested people, places and plots", ({ app }) => getSeeds(app), ({ app }, on) => setSeeds(app, on)),
-  onOff("heads", "Both awake", "heads", "both Evil and Chaos together: whether they change what happens in stories at all", ({ app }) => app.getTuning().on, ({ app }, on) => void app.setTuning({ on })),
   onOff("bargains", "Evil may offer a bargain", "heads", "two ways out of a loss, each at a price somebody else pays", ({ app }) => getBargains(app), ({ app }, on) => setBargains(app, on)),
   head("evil", "turns something true about a person against them, once enough calm has gone by"),
   head("chaos", "brings in luck, good or bad"),
@@ -165,8 +158,6 @@ const LIST: readonly Setting[] = [
   onOff("ideas", "Suggestions", "ideas", "suggestions for what to do next", ({ app }) => getSuggest(app), ({ app }, on) => setSuggest(app, on)),
   onOff("word_of_you", "Reputation", "word", "whether people have heard what the player's character did", ({ app }) => getWord(app), ({ app }, on) => setWord(app, on)),
   onOff("own_days", "Schedules", "days", "people of the world keep their own hours", ({ app }) => getDays(app), ({ app }, on) => setDays(app, on)),
-  onOff("keep_tellings", "Branches", "tellings", "turns left behind by Undo are kept", ({ app }) => getTellings(app), ({ app }, on) => setTellings(app, on)),
-  onOff("left_off", "Recap", "leftoff", "a short reminder when a story is opened after hours away", ({ app }) => getLeftOff(app), ({ app }, on) => setLeftOff(app, on)),
   onOff("voices", "Read stories aloud", "voices", "a play button beside each reply", ({ app }) => getVoiceJob(app).enabled, (h, on) => setVoices(h, { enabled: on }), { note: silent }),
   onOff("voices_auto", "Read new replies by themselves", "voices", "without a press; only when voices is on", ({ app }) => getVoiceJob(app).auto, (h, on) => setVoices(h, { auto: on }), {
     note: (v, h) => silent(v, h) || (v === "on" ? "A voice service that charges, charges by the letter." : ""),
@@ -199,7 +190,6 @@ export const PARTS: readonly Part[] = [
   ["gestures", "each character's own gestures, against everybody showing a moment the same way"],
   ["worn", "cutting worn phrases from what the narrator rereads"],
   ["thinking", "showing the narrator's thinking beside a reply"],
-  ["echo", "cutting a first question that only repeats the player's words"],
   ["notes", "remembering the story: notes on each reply"],
   ["tracker", "the scene tracker: the time, the place, the weather and who is here"],
   ["links", "relationships: who is what to whom"],
@@ -213,17 +203,13 @@ export const PARTS: readonly Part[] = [
   ["word", "reputation: who has heard what the player's character did"],
   ["days", "schedules: the hours people of the world keep"],
   ["mystery", "a mystery with its answer settled before the first clue"],
-  ["tellings", "branches: turns left behind by Undo are kept"],
-  ["leftoff", "a recap when a story is opened after hours away"],
-  ["seeds", "the world builder: suggested people, places and trouble"],
-  ["pretend", "a second story the app plays by itself"],
   ["rules", "whether this world is played by the rule book, Light or Full, and how fights are run"],
   ["switches", "model settings for each job, such as temperature and the longest reply in tokens"],
   ["prompts", "the wording of every prompt the app uses"],
   ["context", "what the narrator is sent: how many scenes word for word, how many whole cards, how large a request"],
   ["marks", "the marks a model puts round its thinking"],
   ["log", "the prompt log: every request sent to an AI, and what came back", "all"],
-  ["core", "what works behind every story, and one switch for all of it"],
+  ["pretend", "a second story the app plays by itself"],
   ["look", "the theme, and making one of your own", "all"],
   ["story", "how a story is drawn", "all"],
   ["comfort", "accessibility: bigger letters, more room between lines, less movement, help for a keyboard or a screen reader; kept on each device by itself", "all"],

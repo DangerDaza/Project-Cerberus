@@ -53,8 +53,6 @@ export interface NarratorJob extends ContextLimits {
   /** The range of words a reply is asked for (replylength.ts). */
   minWords: number;
   maxWords: number;
-  /** Whether an opening that only hands the player's words back is cut (narrator/echo.ts). */
-  cutEchoes: boolean;
   fullScenes: FullScenes;
 }
 
@@ -76,8 +74,6 @@ export interface TrackerJob {
   /** Empty means the note-taker's model when the connection is shared, otherwise the connection's default. */
   model: string;
   effort: Effort;
-  /** Whether "The world now" also shows how each person and place came to be as they are. Off unless switched on. */
-  history?: boolean;
 }
 
 /**
@@ -166,8 +162,6 @@ export interface AppState {
   word: boolean;
   /** Whether the people of a world can have a day of their own. Off until switched on in Settings. */
   days: boolean;
-  /** Whether a world's page offers material to start from. Off until switched on in Settings. */
-  seeds: boolean;
   /** Fresh material: whether worn phrases are cut from what the narrator rereads, and whether each person's own ways are dealt out. Both off until switched on. */
   fresh: { trim: boolean; stock: boolean };
   /** Whether Evil may offer a bargain when something is lost. */
@@ -184,10 +178,6 @@ export interface AppState {
   ideas: boolean;
   /** Whether a story can have a mystery whose answer is settled first. Off until switched on in Settings. */
   truth: boolean;
-  /** Whether a story keeps the turns you leave when you Undo and play on differently. Off until switched on in Settings. */
-  keepTellings: boolean;
-  /** Whether a story opened after hours away says where it was left. Off until switched on in Settings. */
-  leftOff: boolean;
   /** The numbers the heads run on. */
   heads: HeadsTuning;
   lastPlayed: { worldId: string; storyId: number } | null;

@@ -151,7 +151,7 @@ opens and stops when Cerberus does:
 - **The tunnel**, when you have asked for one.
 - **Search by meaning**, when you have switched it on.
 
-**Settings**, under **Backups and updates**, lists them in **What is running**, with what each
+**Settings**, under **Backups and updates**, lists them in the fold **What is running**, with what each
 is doing right now. That list is all of it.
 
 **Closing the window stops Cerberus,** every part of it. There is one
@@ -259,7 +259,7 @@ world instead".
 
 A story in an empty world settles into the same few beats, and one with
 something in it does not. Every world has a page of that name, and an empty
-one leads to it (Settings can take the page away). Write a
+one leads to it. Write a
 line or two about the world and press Suggest: one request to the
 note-taker's AI comes back with people, places, Knives, chance cards and
 plots. Change any of it and tick what to keep. Nothing is saved before, and
@@ -371,15 +371,15 @@ the window is closed, and it follows you: a line begun on the PC is on the
 phone when you open the story there, and sending it from either takes it off
 both.
 
-**Branches**, switched on in Settings under Extras, is for trying a different turn from an earlier point without losing
-the story you have. Take a few turns back with Undo and play on differently:
+**Branches** are for trying a different turn from an earlier point without losing
+the story you have. They are always there, with no switch. Take a few turns back with Undo and play on differently:
 the turns you left are kept, and the words "Other tellings" under your line
 list them. "Go to it" swaps the story over, and the telling you were in is
 kept in its place, so you can go back and forth. Only the telling you are in
 is the story, for the notes and for the rest of the world. Tellings are kept
 until the scene ends.
 
-**Recap**, switched on in Settings under Extras: a
+**Recap**, always there, with no switch: a
 story opened six hours or more after its last line shows a few quiet lines
 over the line you write on. They say how long ago you were here, what the
 scene before this one came to, your own last line, and what is still open.
@@ -508,7 +508,7 @@ that runs over is never cut. One that passes three times the most (and at
 least 600 words) has run away: it is stopped and ends on its last whole
 sentence.
 
-A tick box there cuts a reply's first question when it only hands your own
+A reply's first question is cut when it only hands your own
 words back to you. It goes before anyone sees it, and the story keeps the
 shorter reply, so the narrator does not learn the habit from its own lines.
 
@@ -544,12 +544,13 @@ notes, a rule book sheet and what a story did to them stay out.
 **Is the time wrong?** Under the scene's time, buttons move it by more or less
 time. Going back does not undo what the world did meanwhile.
 
-### Cerberus Core and the bug report
+### The bug report
 
-**Cerberus Core** in Settings lists the pieces that come with Cerberus and are
-on from the start, each with a switch, and one switch for all of them. Before
-anything is turned off it says what will stop. **Report a bug**, also in
-Settings, makes a text file with the version, the switches, the settings and
+The pieces that come with Cerberus and are on from the start (remembering the
+story, the scene tracker, relationships, inventory, feelings that change, and
+keeping characters the narrator invents) each have a row of their own in
+Settings, under Memory. There is no second page for them any more. **Report a
+bug**, in Settings, makes a text file with the version, the switches, the settings and
 any changed files of Cerberus itself, and never a key or anything you wrote.
 
 ### Extensions
@@ -1265,9 +1266,8 @@ weather that was changed by hand part-way through has no record of when, so
 it is taken as changed now and nothing read from earlier in the scene is laid
 over it.
 
-**How it came to be so.** Switched off to begin with; a switch in Settings, under Memory,
-below "Scene tracker", switches it on. The "Scene tracker" page then ends with one more
-section: for each person and place of the story, every change the scene tracker
+**How it came to be so.** The "Scene tracker" page ends with a fold of that
+name, shut until you open it: for each person and place of the story, every change the scene tracker
 wrote down, newest first, each with its scene, the story's clock at that
 moment and the words of the story that showed it. Pressing a change opens the
 story at that line with those words marked, as Find does. For a person it

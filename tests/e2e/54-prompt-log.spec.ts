@@ -15,7 +15,7 @@ async function picture(page: Page, name: string): Promise<void> {
 
 test.afterEach(async ({ request }) => {
   const app = await stateNow(request);
-  await json(await request.put("/api/narrator", { data: { ...app.narrator, model: "", minWords: 120, maxWords: 220, cutEchoes: true } }));
+  await json(await request.put("/api/narrator", { data: { ...app.narrator, model: "", minWords: 120, maxWords: 220 } }));
 });
 
 test("the length of a reply is two sliders that never cross, and stays as set", async ({ page, request }) => {

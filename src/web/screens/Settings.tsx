@@ -18,7 +18,6 @@ import { AiSwitchesSection } from "./AiSwitches.tsx";
 import { BackupsSection, KeyLockNote } from "./Backups.tsx";
 import { ComfortSection } from "./Comfort.tsx";
 import { ContextFields } from "./ContextFields.tsx";
-import { CoreSection } from "./Core.tsx";
 import { ExtensionsSection } from "./Extensions.tsx";
 import { LengthField } from "./LengthField.tsx";
 import { LookSection } from "./Look.tsx";
@@ -119,6 +118,8 @@ export function Settings() {
       showSetting(setting);
     } else if (row && at.parts[0]![0] !== part) {
       // One row of a section was asked for: it is brought into sight, with a line round it for a moment.
+      // A part that is folded away is opened first.
+      if (row instanceof HTMLDetailsElement) row.open = true;
       row.scrollIntoView({ block: "start" });
       if (row.matches(".set-row")) {
         row.setAttribute("data-found-setting", "");
@@ -523,18 +524,6 @@ function WritingSection() {
       />
       <SwitchRow under name="Open the thinking on the newest reply" line="Without a press." checked={t.open} disabled={!t.show} onSet={(open) => turn(api.setThinking({ open }))} data-thinking="open" />
 
-      <SwitchRow
-        part="echo"
-        line="“The harbor?” at the start of an answer is taken out before you see it."
-        more={
-          <p>
-            You say you want to go to the harbor, and the answer begins “The harbor?”. That opening is taken out before you see it, and the story keeps the reply without it. Every cut is listed in{" "}
-            <a href={`${settings}/log`}>the prompt log</a>, under Advanced.
-          </p>
-        }
-        checked={narrator.now.cutEchoes}
-        onSet={(cutEchoes) => narrator.save({ cutEchoes })}
-      />
     </>
   );
 }
@@ -658,18 +647,6 @@ function MemorySection() {
         onSet={(enabled) => tracker.save({ enabled })}
         data-settings="tracker"
       />
-      <SwitchRow
-        under
-        name="Show how it came to be so"
-        line="Adds every change the scene tracker wrote down to the Scene tracker page, newest first."
-        more={
-          <p>
-            For each person and place of the story: every change, with the words that showed it and a way to that line. It asks no AI anything, and holds only what the story you are playing has shown.
-          </p>
-        }
-        checked={tracker.now.history === true}
-        onSet={(history) => tracker.save({ history })}
-      />
 
       <SwitchRow
         part="links"
@@ -776,7 +753,6 @@ function StepSlider({ step, on, onSet }: { step: number; on: boolean; onSet: (st
 
 function ExtrasSection() {
   const { app } = useApp();
-  const { pretend } = useJobs();
   const turn = useTurn();
   const settings = href.settings();
 
@@ -841,72 +817,6 @@ function ExtrasSection() {
         checked={app.truth}
         onSet={(on) => turn(api.setTruth(on))}
       />
-
-      <SwitchRow
-        part="tellings"
-        line="Undo a few turns and play on differently, and the turns you left are kept to go back to."
-        more={
-          <p>
-            For trying a different turn from an earlier point without losing the story you have. With this on, take a few turns back with Undo and play on differently, and the turns you left are kept: the
-            words Other tellings appear under the line you write on. Press them to see what each holds, and go to one. The telling you were in is kept in its place, so you can go back and forth. Only the
-            telling you are in is the story: the notes, the scene tracker and the rest of the world follow it, and nothing is ever told twice. Tellings are kept until the scene ends, five at most for a story.
-            Going to one asks the narrator for nothing: the turns come back as they were written.
-          </p>
-        }
-        checked={app.keepTellings}
-        onSet={(on) => turn(api.setKeepTellings(on))}
-        data-keep-tellings
-      />
-
-      <SwitchRow
-        part="leftoff"
-        line="A story opened six hours or more after its last line says where you left off. No AI is asked anything."
-        more={
-          <p>
-            For coming back to a story after days away. With this on, such a story shows a few quiet lines over the line you write on: how long ago you were here, what the scene before this one came to,
-            your own last line, and what is still open. Every one of them is something Cerberus already keeps and shows on a page of its own, so nothing is said that you have not been shown. Hide puts them
-            away until the story has moved on and been left again.
-          </p>
-        }
-        checked={app.leftOff}
-        onSet={(on) => turn(api.setLeftOff(on))}
-        data-left-off-switch
-      />
-
-      <SwitchRow
-        part="seeds"
-        line="Suggests people, places and plots for a world. Only what you tick is added. One request each time you ask."
-        more={
-          <p>
-            A story in an empty world tends to go the same way every time, because the narrator, Evil and Chaos have nothing of the world's own to work from. With this on, the Atlas gains the chapter World
-            builder. There you say a line or two about the world and press Suggest, and the AI that does Memory writes a few people who want things, places, Knives, chance cards and, if you give the world's
-            first day, a plot or two. You read them, change what you like, and tick the ones to keep. Nothing is added to a world that you did not tick.
-          </p>
-        }
-        checked={app.seeds}
-        onSet={(on) => turn(api.setSeeds(on))}
-        data-seeds
-      />
-
-      <SwitchRow
-        part="pretend"
-        line="The app plays a second story in this world by itself, to test that one story reaches another."
-        more={
-          <p>
-            The pretend player writes that story's player lines. It is told a person, a goal and some habits, and nothing about what is being tested. You start one from a world's page. Its AI is the one called
-            Suggestions in the table under <a href={`${settings}/jobs`}>AI</a>.
-          </p>
-        }
-        checked={pretend.now.enabled}
-        onSet={(enabled) => pretend.save({ enabled })}
-        data-pretend-job
-      >
-        {pretend.now.enabled && app.pretendIsNarrator && (
-          <Notice kind="info">
-            The pretend player is the same AI and model as the narrator. It works, but an AI playing against itself goes easy on itself. A different model for Suggestions, under AI, makes a harder test.
-          </Notice>
-        )}
-      </SwitchRow>
     </>
   );
 }
@@ -914,9 +824,10 @@ function ExtrasSection() {
 // ---- Advanced ------------------------------------------------------------------------
 
 function AdvancedSection() {
-  const { refreshApp } = useApp();
-  const { narrator } = useJobs();
+  const { app } = useApp();
+  const { narrator, pretend } = useJobs();
   const open = useSectionOpen("advanced");
+  const settings = href.settings();
 
   return (
     <>
@@ -950,7 +861,25 @@ function AdvancedSection() {
 
       <PromptLogSection open={open} every />
 
-      <CoreSection open={open} onChanged={() => void refreshApp()} />
+      <SwitchRow
+        part="pretend"
+        line="The app plays a second story in this world by itself, to test that one story reaches another."
+        more={
+          <p>
+            The pretend player writes that story's player lines. It is told a person, a goal and some habits, and nothing about what is being tested. You start one from a world's page. Its AI is the one called
+            Suggestions in the table under <a href={`${settings}/jobs`}>AI</a>.
+          </p>
+        }
+        checked={pretend.now.enabled}
+        onSet={(enabled) => pretend.save({ enabled })}
+        data-pretend-job
+      >
+        {pretend.now.enabled && app.pretendIsNarrator && (
+          <Notice kind="info">
+            The pretend player is the same AI and model as the narrator. It works, but an AI playing against itself goes easy on itself. A different model for Suggestions, under AI, makes a harder test.
+          </Notice>
+        )}
+      </SwitchRow>
     </>
   );
 }
@@ -984,9 +913,11 @@ function BackupsAndUpdates() {
           </a>
         </div>
       </Block>
-      <Block part="services">
+      {/* Nothing here is set: it is folded away for whoever wants to know what Cerberus has started. */}
+      <details className="set-fold" id="settings-services">
+        <summary>{partWord("services")}</summary>
         <ServicesSection />
-      </Block>
+      </details>
     </>
   );
 }

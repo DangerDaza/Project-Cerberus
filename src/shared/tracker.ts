@@ -243,8 +243,6 @@ export interface PastLine {
  * is something the player has already read on the story's own page.
  */
 export interface TrackHistory {
-  /** False when the page is switched off: nothing else is filled in then. */
-  on: boolean;
   people: { personId: number; name: string; lines: PastLine[] }[];
   places: { name: string; steps: PastStep[] }[];
   /** Fields of your own that are kept for the scene. */

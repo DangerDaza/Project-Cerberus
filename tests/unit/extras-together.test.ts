@@ -1,6 +1,8 @@
 // The extras side by side. Each has tests of its own; what is held here is
-// that a new Cerberus has every one of them off, and that with all of them on
-// they keep out of each other's way: the narrator is told both what people
+// that a new Cerberus has every one of them off that still has a switch (the
+// World builder, Branches, Recap and the tracker's past have none and are
+// always there), and that with all of them on they keep out of each other's
+// way: the narrator is told both what people
 // have heard and where they would be, and going back to a telling that was
 // left takes the notes, the tracker's past and the line you come back to
 // with it.
@@ -35,13 +37,11 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 }
 
 /** The extras with one switch and nothing else to set, by the address of the switch. */
-const EXTRAS = ["word", "days", "seeds", "tellings", "leftoff", "ideas", "newcomers"] as const;
-const on = (s: AppState): boolean[] => [s.word, s.days, s.seeds, s.keepTellings, s.leftOff, s.ideas, s.newcomers, s.tracker.history === true];
+const EXTRAS = ["word", "days", "ideas", "newcomers"] as const;
+const on = (s: AppState): boolean[] => [s.word, s.days, s.ideas, s.newcomers];
 
 async function allOn(): Promise<void> {
   for (const extra of EXTRAS) await call("PUT", `/api/${extra}`, { on: true });
-  const { tracker } = await call<AppState>("GET", "/api/state");
-  await call("PUT", "/api/tracker", { ...tracker, history: true });
 }
 
 const id = (name: string): number => personId(t.world, name);
@@ -61,10 +61,9 @@ const asked = (storyId: number): Record<string, number> => {
 };
 
 describe("the extras, all of them together", () => {
-  it("are every one of them off in a new Cerberus but starting material, which asks nothing until it is pressed, and keeping newcomers, and each switch turns on its own part alone", async () => {
+  it("are every one of them off in a new Cerberus but keeping newcomers, and each switch turns on its own part alone", async () => {
     const start = await call<AppState>("GET", "/api/state");
-    expect(on(start)).toEqual([...EXTRAS.map((extra) => extra === "seeds" || extra === "newcomers"), false]);
-    await call("PUT", "/api/seeds", { on: false });
+    expect(on(start)).toEqual(EXTRAS.map((extra) => extra === "newcomers"));
     await call("PUT", "/api/newcomers", { on: false });
     expect(t.app.getSetting("voices.job", null)).toBeNull();
     for (const [i, extra] of EXTRAS.entries()) {

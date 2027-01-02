@@ -125,7 +125,7 @@ export const PROMPT_LIST: readonly Listed[] = [
   {
     id: "seed",
     name: "The rules for a world's starting material",
-    about: "How people, places, Knives, chance cards and plots are suggested for a new world from a line or two about it. Only used when starting material is switched on in Settings, and only when you press the button.",
+    about: "How people, places, Knives, chance cards and plots are suggested for a new world from a line or two about it. Only used when you press Suggest on a world's World builder page.",
     leansOn: `${JSON_SHAPE} The first letter of each person's name is dealt by the app. Anything that names someone the world already has is thrown away, and nothing is added until you pick it.`,
     theDefault: SEED_RULES,
   },

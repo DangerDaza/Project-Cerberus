@@ -7,10 +7,9 @@
 // A key is neither shown nor hinted at.
 
 import { arch, platform, release } from "node:os";
-import { CORE_PIECES } from "../shared/core.ts";
+import { CORE_PIECES, type CoreView } from "./core.ts";
 import type { AppState } from "../shared/types.ts";
 import type { Extension } from "../shared/extensions.ts";
-import type { CoreView } from "../shared/core.ts";
 
 /** What git knows of this copy against the official one. Null when nothing can be compared. */
 export interface Against {
@@ -52,7 +51,7 @@ function whereTo(address: string): string {
 
 export function bugReport(r: ReportInput): string {
   const s = r.state;
-  const off = CORE_PIECES.filter((p) => !r.core.on[p.id]);
+  const off = CORE_PIECES.filter((p) => !r.core[p.id]);
   const files = r.against?.files ?? [];
   const why = [off.length > 0 && `${off.length} of ${CORE_PIECES.length} pieces off`, files.length > 0 && `${files.length} changed ${files.length === 1 ? "file" : "files"}`].filter(Boolean);
   const which = (id: number | null, same: string): string => (id === null ? same : `connection ${s.connections.findIndex((c) => c.id === id) + 1}`);
@@ -67,7 +66,7 @@ export function bugReport(r: ReportInput): string {
     "",
     part("What went wrong", ["(Write it here: what you did, what you expected, and what happened.)"]),
     part("The computer", [`${platform()} ${release()}, ${arch()}`, `Node ${process.versions.node}`, `Worlds: ${r.worlds}`, `Phone link: ${yes(s.phoneLink)}`]),
-    part("Cerberus Core", CORE_PIECES.map((p) => `${p.name}: ${yes(r.core.on[p.id])}`)),
+    part("What works behind every story", CORE_PIECES.map((p) => `${p.name}: ${yes(r.core[p.id])}`)),
     part("Connections", s.connections.length === 0 ? ["None"] : s.connections.map((c, i) => `${i + 1}. ${c.kind}, to ${whereTo(c.baseUrl)}, ${c.hasKey ? "with a key" : "no key"}, usual model ${c.defaultModel || "not set"}`)),
     part("Who does what", [
       job("Narrator", s.narrator, "no connection"),
@@ -79,7 +78,6 @@ export function bugReport(r: ReportInput): string {
     ]),
     part("Settings", [
       `Reply length: ${s.narrator.minWords} to ${s.narrator.maxWords} words`,
-      `Cut echoes: ${yes(s.narrator.cutEchoes)}`,
       `Older scenes: ${s.narrator.fullScenes}`,
       `Whole cards: ${s.narrator.focusMost}`,
       `Newest messages word for word: ${s.narrator.keepMessages || "all"}`,
@@ -87,7 +85,8 @@ export function bugReport(r: ReportInput): string {
       `Relationships: ${yes(s.links)}`,
       `Inventory: ${yes(s.inventory)}`,
       `A scene moves a number by: ${s.between.step}`,
-      `The two heads: ${yes(s.heads.on)}`,
+      `Evil: ${yes(s.evil.enabled)}`,
+      `Chaos: ${yes(s.chaos.enabled)}`,
       ...Object.entries(s.heads).flatMap(([key, v]) => (typeof v === "number" ? [`  ${key}: ${v}`] : [])),
       `Search by meaning: ${yes(r.meaning.enabled)}${r.meaning.enabled ? `, ${r.meaning.engine}` : ""}`,
       `Worn phrases cut: ${yes(s.fresh.trim)}`,
@@ -96,9 +95,6 @@ export function bugReport(r: ReportInput): string {
       `Mystery: ${yes(s.truth)}`,
       `Reputation: ${yes(s.word)}`,
       `Schedules: ${yes(s.days)}`,
-      `Filling in a world: ${yes(s.seeds)}`,
-      `The telling you left: ${yes(s.keepTellings)}`,
-      `Where you left off: ${yes(s.leftOff)}`,
       `The prompt log: ${yes(r.logging)}`,
       `Theme: ${s.look.own.some((t) => t.id === s.look.chosen) ? "one of their own" : s.look.chosen}`,
       `Story page: ${s.storyLook.chat}`,

@@ -102,7 +102,6 @@ import { haveWorldSpells, ownSection, withOwnEntries, withOwnListed } from "./ru
 import type { SpellListed } from "../shared/rulebook-spell-list.ts";
 import type { Extension, Found, Offered } from "../shared/extensions.ts";
 import type { TruthNow } from "../shared/truth.ts";
-import type { CoreId, CoreView } from "../shared/core.ts";
 import type { PersonExtras } from "../shared/personfile.ts";
 import type { HpRequest } from "../shared/rulebook-full.ts";
 
@@ -303,11 +302,9 @@ export const api = {
   /** Takes it out, or stops the one being thought up. */
   dropMystery: (worldId: string, storyId: number) => call<TruthNow>("DELETE", `${storyPath(worldId, storyId)}/mystery`),
   setIdeas: (on: boolean) => call<AppState>("PUT", "/api/ideas", { on }),
-  setKeepTellings: (on: boolean) => call<AppState>("PUT", "/api/tellings", { on }),
   /** Only what is sent changes. */
   setThinking: (change: Partial<Pick<ThinkingState, "show" | "open" | "start" | "end" | "effort" | "ask" | "sendEffort">>) => call<AppState>("PUT", "/api/thinking", change),
   setStoryLook: (change: Partial<StoryLook>) => call<AppState>("PUT", "/api/storylook", change),
-  setLeftOff: (on: boolean) => call<AppState>("PUT", "/api/leftoff", { on }),
   setPretend: (job: PretendJob) => call<AppState>("PUT", "/api/pretend", job),
   /** Only what is sent changes. */
   setTuning: (change: Partial<HeadsTuning>) => call<AppState>("PUT", "/api/heads", change),
@@ -354,7 +351,6 @@ export const api = {
   writeDays: (worldId: string, people: number[]) => call<DaysIdeas>("POST", `${worldPath(worldId)}/days/write`, { people }),
   hour: (worldId: string, storyId: number) => call<HourView>("GET", `${storyPath(worldId, storyId)}/hour`),
   setSibyl: (job: SibylJob) => call<AppState>("PUT", "/api/sibyl", job),
-  setSeeds: (on: boolean) => call<AppState>("PUT", "/api/seeds", { on }),
   suggestSeeds: (worldId: string, line: string, starts: string) => call<SeedAnswer>("POST", `/api/worlds/${worldId}/seeds`, { line, starts }),
   keepSeeds: (worldId: string, keep: SeedKeep) => call<{ kept: SeedKept; world: WorldDetail }>("POST", `/api/worlds/${worldId}/seeds/keep`, keep),
   // Fresh material: the two switches, and one person's own ways of showing a moment.
@@ -479,9 +475,6 @@ export const api = {
   extensionAsk: (id: string, text: string, system: string) => call<{ text: string }>("POST", `/api/extensions/${id}/ask`, { text, system }).then((r) => r.text),
   extensionSaved: (id: string) => call<{ value: unknown }>("GET", `/api/extensions/${id}/saved`).then((r) => r.value),
   extensionSave: (id: string, value: unknown) => call<{ ok: true }>("PUT", `/api/extensions/${id}/saved`, { value }),
-  core: () => call<CoreView>("GET", "/api/core"),
-  /** One piece of Cerberus Core, or all of them when no piece is named. */
-  setCore: (on: boolean, piece?: CoreId) => call<CoreView>("PUT", "/api/core", { on, ...(piece ? { piece } : {}) }),
   bugReportUrl: () => `/api/bug-report${settingsWorld ? `?of=${encodeURIComponent(settingsWorld)}` : ""}`,
   promptLog: () => call<LogView>("GET", "/api/prompt-log"),
   loggedRequest: (id: string) => call<LoggedRequest>("GET", `/api/prompt-log/${id}`),

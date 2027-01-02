@@ -62,12 +62,12 @@ describe("a reply on its way into the story", () => {
     expect(view.cut).toEqual(reply.cut);
   });
 
-  it("keeps the opening when that is switched off", async () => {
+  it("cuts it in a world that had once switched that off: the cut has no switch any more", async () => {
     t.connect({});
     const storyId = await startStory(t);
-    t.app.setNarrator({ ...t.app.getNarrator(), model: "stand-in-echoes", cutEchoes: false });
+    t.app.setSetting("job.narrator", { ...t.app.getNarrator(), model: "stand-in-echoes", cutEchoes: false });
     await say(storyId, "I want to paint the kitchen yellow.");
-    expect(lastReply(storyId).text).toContain("paint the kitchen yellow?");
+    expect(lastReply(storyId).text).not.toContain("paint the kitchen yellow?");
   });
 
   it("is stopped when it runs far past the length asked for, and ends on a whole sentence", async () => {
@@ -166,8 +166,8 @@ describe("the prompt log", () => {
     expect(view.lines.find((l) => l.job === "reply")).toMatchObject({ storyTitle: "A quiet night", storyId });
     expect((await ask<LoggedRequest>(`/api/prompt-log/${view.lines[0]!.id}`)).words).toBe(true);
     expect((await ask<LogView>("/api/prompt-log", "PUT", { on: false })).on).toBe(false);
-    const state = await ask<AppState>("/api/narrator", "PUT", { ...t.app.getNarrator(), minWords: 500, maxWords: 150, cutEchoes: false });
-    expect(state.narrator).toMatchObject({ minWords: 150, maxWords: 500, cutEchoes: false });
+    const state = await ask<AppState>("/api/narrator", "PUT", { ...t.app.getNarrator(), minWords: 500, maxWords: 150 });
+    expect(state.narrator).toMatchObject({ minWords: 150, maxWords: 500 });
     // A deleted story is not on the list, and comes back with it.
     await ask(`/api/worlds/${t.world.id}/stories/${storyId}`, "DELETE");
     expect((await ask<LogView>("/api/prompt-log")).lines.filter((l) => l.storyId !== null)).toEqual([]);

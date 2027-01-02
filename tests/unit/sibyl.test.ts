@@ -524,9 +524,9 @@ describe("settings", () => {
   });
 
   it("puts settings back when something else in the same lot can't be kept", async () => {
-    const cards = await suggests([set("ideas", "on"), set("left_off", "on")]);
+    const cards = await suggests([set("ideas", "on"), set("word_of_you", "on")]);
     // The second was switched on by hand meanwhile, so the whole lot is refused.
-    putSetting(home(), "left_off", "on");
+    putSetting(home(), "word_of_you", "on");
     expect((await keep(...cards)).status).toBe(409);
     expect(getSetting(home(), "ideas")).toBe("off");
     expect(last().cards.every((c) => c.state === "waiting")).toBe(true);

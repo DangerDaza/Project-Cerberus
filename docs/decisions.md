@@ -8502,6 +8502,64 @@ Schedules page, for the story that is open or the one played last, and no
 longer a page of its own. The Memory page is headed "Memory" and can show
 the notes about no one in particular, under "About no one: the world".
 
+## The eleven flagged settings
+
+**Fl1. What was asked.** 2027-01-02. The plan for a coherent Settings went
+through every setting and said why each is there. Eleven could not be
+justified as they stood and were flagged for the owner, each with a
+suggestion. The owner chose "Build it as planned", which the card spelt out
+as handling the eleven "as the plan suggests". Fl2 to Fl9 are those
+suggestions as built. Nothing that is saved is changed or removed by any of
+them, and no AI is sent anything it was not sent before.
+
+**Fl2. Cerberus Core is gone as a page.** It showed five switches that each
+already have a row of their own under Memory, plus one switch for all five.
+Two places for one switch is what the plan set out to end. The address
+`#/settings/core` leads to Memory. The bug report still says first whether
+any of the five is off, under "What works behind every story". Given up: the
+one switch for all five, and the question before one is turned off. "More"
+on each row says what stops without it.
+
+**Fl3. Each head has one switch, and there is none for both.** "Both awake"
+did what the Evil and Chaos switches already do. The old switch is still
+kept (`heads.tuning.on`), so a world whose heads were put to sleep with it
+stays asleep: a head acts when the old switch and its own are both on, and
+its row shows exactly that. Waking one head while both were asleep under
+the old switch wakes only that one (the other is put to sleep by its own
+switch first, so it does not come awake unasked). This is one function on
+the server, used by Settings and by Sibyl alike.
+
+**Fl4. The pretend player sits under Advanced.** "A second story the app
+plays" is a test of the world more than a way to play, so it left Extras.
+
+**Fl5. Always there, with no switch: the World builder, Branches, Recap and
+the cut of an echoed first question.** Each asks no AI for anything by
+itself (the World builder asks only when Suggest is pressed). Branches and
+Recap were off to begin with and are now on in every world, which is the one
+change somebody who never switched them on will see: "Other tellings" under
+the line after an Undo, and a few lines on opening a story after six hours
+away. The echo cut was on to begin with; a world that had switched it off
+has it again. Their old addresses in Settings lead to the section they
+stood in.
+
+**Fl6. "How it came to be so" is a fold on the Scene tracker page.** It was
+a switch in Settings for a list on another page. Now the page always ends
+with the fold, shut, and the list is only fetched once it is opened, so a
+long story costs nothing for a fold nobody opens.
+
+**Fl7. Search by meaning: the app picks the small model.** The pick of
+"Which model" is gone. Cerberus uses its usual one, and a PC that had
+already been set to another keeps that one, so nothing is fetched or read
+again. The row says which model it is, its size and its licence.
+
+**Fl8. "Another branch" is folded under "For builders".** Somebody who only
+plays never needs it. The fold stands open by itself when Cerberus follows
+no branch, since picking one is then the way on.
+
+**Fl9. "What is running" is a fold under Backups and updates.** Nothing in
+it is set, so it is not a row among the settings. Its address still leads
+to it and opens it.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

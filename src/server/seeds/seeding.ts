@@ -1,7 +1,7 @@
-// Starting material: the switch, the one request, and keeping what was
-// picked. What is asked and how the answer is read is in seeds.ts.
+// Starting material: the one request, and keeping what was picked. What is
+// asked and how the answer is read is in seeds.ts.
 //
-// Off until switched on in Settings. An AI is asked only when the player
+// Always there, with no switch. An AI is asked only when the player
 // presses the button, once per press. Nothing is written to the world by a
 // suggestion: only `keepSeeds` writes, and only what it is handed.
 
@@ -18,15 +18,11 @@ import { addBlade, addCard } from "../rules/heads.ts";
 import { addPlot } from "../rules/plots.ts";
 import { buildSeedPrompt, dealLetters, readSeeds, type Dice } from "./seeds.ts";
 
-export const getSeeds = (app: AppDb): boolean => app.getSetting<boolean>("seeds.on", true) === true;
-export const setSeeds = (app: AppDb, on: boolean): void => app.setSetting("seeds.on", on);
-
 const realDice: Dice = (n) => Math.floor(Math.random() * n);
 const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
 /** One request to the note-taker's AI for material to start from. Writes nothing to the world. */
 export async function suggestSeeds(app: AppDb, world: WorldDb, raw: { line: unknown; starts: unknown }, opts: { signal?: AbortSignal; dice?: Dice } = {}): Promise<SeedAnswer> {
-  if (!getSeeds(app)) throw new UserError("Starting material is switched off. Switch it on in Settings.", 409);
   const line = typeof raw.line === "string" ? raw.line.trim().slice(0, SEED_LIMITS.line) : "";
   if (!line) throw new UserError("Say a line or two about this world first.");
   const starts = typeof raw.starts === "string" ? raw.starts.trim() : "";
@@ -67,8 +63,7 @@ const items = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.f
  * same checks a player's own typing goes through; one that does not pass is
  * left out and said so, and the rest still go in.
  */
-export function keepSeeds(app: AppDb, world: WorldDb, raw: Partial<Record<keyof SeedKeep, unknown>>): SeedKept {
-  if (!getSeeds(app)) throw new UserError("Starting material is switched off. Switch it on in Settings.", 409);
+export function keepSeeds(world: WorldDb, raw: Partial<Record<keyof SeedKeep, unknown>>): SeedKept {
   const kept: SeedKept = { people: 0, places: 0, knives: 0, cards: 0, plots: 0, leftOut: [], missed: [] };
   const same = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
   const leave = (kind: SeedKept["missed"][number]["kind"], at: number, why: string): void => {

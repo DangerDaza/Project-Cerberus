@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { MeaningJob, MeaningStatus } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { useApp } from "../App.tsx";
-import { Button, Field, Notice, Spinner, ToldPick } from "../ui.tsx";
+import { Button, Field, Notice, Spinner } from "../ui.tsx";
 import { Row, Switch } from "./SettingsRows.tsx";
 
 const STATE_WORDS: Record<MeaningStatus["state"], string> = {
@@ -123,13 +123,11 @@ export function MeaningRow() {
                 <option value="connection">An AI connection, such as Ollama or LM Studio</option>
               </select>
             </Field>
+            {/* Which small model reads is not a choice any more: Cerberus uses its usual one, or the one this PC was already set to. */}
             {builtin && (
-              <ToldPick
-                label="Which model"
-                options={status.models.map((m) => ({ id: m.id, name: `${m.label}, ${m.megabytes} MB${m.downloaded ? "" : " (not downloaded)"}`, about: `${m.about} Licence: ${m.licence}.` }))}
-                value={chosen.id}
-                onPick={(builtinModel) => save({ builtinModel })}
-              />
+              <p className="fine" data-meaning-model>
+                It reads with {chosen.label} ({chosen.megabytes} MB{chosen.downloaded ? "" : ", not downloaded yet"}). {chosen.about} Licence: {chosen.licence}.
+              </p>
             )}
             {job.engine === "connection" && (
               <div className="form-two">

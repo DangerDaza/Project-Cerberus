@@ -26,7 +26,9 @@ test("search by meaning is off until switched on, and says what a download would
   await expect(state(page)).toContainText("Off.");
   await more(page);
   // The built-in model is named with its size, and nothing has been downloaded.
-  await expect(section(page).getByLabel(/^Which model/)).toContainText(/\d+ MB \(not downloaded\)/);
+  // Which model it is is not a choice: the row only says so.
+  await expect(section(page).getByLabel(/^Which model/)).toHaveCount(0);
+  await expect(section(page).locator("[data-meaning-model]")).toContainText(/It reads with .+ \(\d+ MB, not downloaded yet\)/);
   const status = await json<MeaningStatus>(await request.get("/api/meaning"));
   expect(status.download).toBeNull();
   expect(status.models.every((m) => !m.downloaded)).toBe(true);

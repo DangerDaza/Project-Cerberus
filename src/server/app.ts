@@ -8,10 +8,9 @@ import type { GitHub } from "./extensions/github.ts";
 import { extensionRoutes } from "./extensions/routes.ts";
 import type { Extensions } from "./extensions/store.ts";
 import { bugReport } from "./bugreport.ts";
-import { coreView, switchAllCore, switchCore } from "./core.ts";
+import { coreView } from "./core.ts";
 import { getLogging, promptLogRoutes } from "./promptlogroutes.ts";
 import { downloadAs, localStamp } from "./storyfile.ts";
-import { isCoreId } from "../shared/core.ts";
 import type { PromptLog } from "./promptlog.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -102,17 +101,15 @@ import { getWord, setWord } from "./rules/wordof.ts";
 import { MysteryMaker } from "./truthmaking.ts";
 import { getTruth, removeMystery, setTruth, tellMystery } from "./rules/truth.ts";
 import { getSetting as bookSetting } from "./rulebook/light.ts";
-import { getSeeds, keepSeeds, setSeeds, suggestSeeds } from "./seeds/seeding.ts";
+import { keepSeeds, suggestSeeds } from "./seeds/seeding.ts";
 import { getSuggest, setSuggest, suggestMoves } from "./suggesting.ts";
 import { daysView, getDays, setDay, setDays } from "./rules/days.ts";
 import { suggestDays } from "./rules/dayplan.ts";
-import { getTellings, setTellings } from "./tellings.ts";
 import { getThinking, setThinking, thoughtOf } from "./thoughts.ts";
 import { useThinking } from "./ai/inforce.ts";
 import { contextFrom } from "../shared/context.ts";
 import { rangeFrom } from "../shared/replylength.ts";
 import { MARK_MAX, type ThinkingState } from "../shared/thinking.ts";
-import { getLeftOff, setLeftOff } from "./leftoff.ts";
 import { Look } from "./look.ts";
 import { cleanHex } from "../shared/colour.ts";
 import { CHAT_LOOKS, cleanStoryLook, SCENES } from "../shared/storylook.ts";
@@ -573,18 +570,16 @@ export function createApp(deps: AppDeps): Hono {
     between: getBetween(appDb),
     word: getWord(appDb),
     days: getDays(appDb),
-    seeds: getSeeds(appDb),
     fresh: getFresh(appDb),
     bargains: getBargains(appDb),
-    evil: appDb.getHead("evil"),
-    chaos: appDb.getHead("chaos"),
+    // "enabled" is whether the head acts, which the old switch for both still has a say in.
+    evil: { ...appDb.getHead("evil"), enabled: appDb.headAwake("evil") },
+    chaos: { ...appDb.getHead("chaos"), enabled: appDb.headAwake("chaos") },
     pretend: appDb.getPretend(),
     sibyl: appDb.getSibyl(),
     pretendIsNarrator: play.second.sameAsNarrator(),
     ideas: getSuggest(appDb),
     truth: getTruth(appDb),
-    keepTellings: getTellings(appDb),
-    leftOff: getLeftOff(appDb),
     thinking: thinkingState(),
     heads: appDb.getTuning(),
     lastPlayed: lastPlayedStillThere(worlds, appDb.getSetting<AppState["lastPlayed"]>("lastPlayed", null)),
@@ -601,18 +596,6 @@ export function createApp(deps: AppDeps): Hono {
   addRulebookRoutes(hono, { app: appDb, worlds, play });
 
   hono.get("/api/state", (c) => c.json(state()));
-
-  // Cerberus Core: the pieces that come with it, each with a switch and one for all
-
-  hono.get("/api/core", (c) => c.json(coreView(appDb)));
-
-  hono.put("/api/core", async (c) => {
-    const b = await body(c);
-    if (typeof b.on !== "boolean") throw new UserError("Say whether it is on.");
-    if (b.piece === undefined) return c.json(switchAllCore(appDb, b.on));
-    if (!isCoreId(b.piece)) throw new UserError("Cerberus Core has no such piece.", 404);
-    return c.json(switchCore(appDb, b.piece, b.on));
-  });
 
   /** A plain text file to send with a bug. It never holds a key, a story or anything somebody typed. */
   hono.get("/api/bug-report", async (c) => {
@@ -924,7 +907,6 @@ export function createApp(deps: AppDeps): Hono {
       model: str(b, "model", 200).trim(),
       effort: oneOf(b, "effort", EFFORTS, "medium"),
       ...rangeFrom({ minWords: b.minWords ?? now.minWords, maxWords: b.maxWords ?? now.maxWords }),
-      cutEchoes: typeof b.cutEchoes === "boolean" ? b.cutEchoes : now.cutEchoes,
       fullScenes: oneOf(b, "fullScenes", FULL_SCENES, now.fullScenes),
       ...contextFrom(b, now),
     };
@@ -1125,12 +1107,6 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(state());
   });
 
-  /** Whether a world's page offers material to start from. On until switched off: nothing asks an AI until Suggest is pressed. */
-  hono.put("/api/seeds", async (c) => {
-    const b = await body(c);
-    setSeeds(appDb, b.on === true);
-    return c.json(state());
-  });
 
   /** Relationships: whether who is what to whom is kept from what stories show. On unless switched off. */
   hono.put("/api/links", async (c) => {
@@ -1200,8 +1176,6 @@ export function createApp(deps: AppDeps): Hono {
       connectionId,
       model: str(b, "model", 200).trim(),
       effort: oneOf(b, "effort", EFFORTS, "low"),
-      // Left out, it stays as it was: an older page that knows nothing of it must not switch it off.
-      history: typeof b.history === "boolean" ? b.history : appDb.getTracker().history === true,
     });
     return c.json(state());
   });
@@ -1253,7 +1227,10 @@ export function createApp(deps: AppDeps): Hono {
     if (connectionId !== null && !appDb.getConnection(connectionId)) {
       throw new UserError("That connection doesn't exist.", 404);
     }
-    appDb.setHead(head, { enabled: b.enabled !== false, connectionId, model: str(b, "model", 200).trim(), effort: oneOf(b, "effort", EFFORTS, "medium") });
+    // Which AI it is goes in as sent. Its switch is only touched when what was sent differs from how the head stands now.
+    appDb.setHead(head, { enabled: appDb.getHead(head).enabled, connectionId, model: str(b, "model", 200).trim(), effort: oneOf(b, "effort", EFFORTS, "medium") });
+    const awake = b.enabled !== false;
+    if (awake !== appDb.headAwake(head)) appDb.wakeHead(head, awake);
     return c.json(state());
   });
 
@@ -1270,12 +1247,6 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(state());
   });
 
-  /** Whether a story keeps the turns you leave when you Undo and play on differently. Off until switched on. */
-  hono.put("/api/tellings", async (c) => {
-    const b = await body(c);
-    setTellings(appDb, b.on === true);
-    return c.json(state());
-  });
 
   /** How a story is drawn. Only what is sent changes. */
   hono.put("/api/storylook", async (c) => {
@@ -1311,12 +1282,6 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(state());
   });
 
-  /** Whether a story opened after hours away says where it was left. Off until switched on. */
-  hono.put("/api/leftoff", async (c) => {
-    const b = await body(c);
-    setLeftOff(appDb, b.on === true);
-    return c.json(state());
-  });
 
   /** Which AI plays the pretend player of a second story. */
   hono.put("/api/pretend", async (c) => {
@@ -1579,7 +1544,7 @@ export function createApp(deps: AppDeps): Hono {
   /** Adds what the player picked of it, and nothing else. */
   hono.post("/api/worlds/:world/seeds/keep", async (c) => {
     const w = world(c);
-    const kept = keepSeeds(appDb, w, await body(c));
+    const kept = keepSeeds(w, await body(c));
     return c.json({ kept, world: fullWorld(w) });
   });
 

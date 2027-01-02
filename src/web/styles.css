@@ -10513,19 +10513,6 @@ dialog.modal > .modal-box:has(> .modal-body > .workshop) {
   margin-top: 0.35rem;
 }
 
-/* The pieces of Cerberus Core, under the switch for all of them. */
-.core-pieces {
-  list-style: none;
-  margin: 0.75rem 0 0;
-  padding: 0 0 0 1.5rem;
-}
-.core-pieces li + li {
-  margin-top: 0.75rem;
-}
-.core-pieces .fine {
-  margin: 0.15rem 0 0 1.75rem;
-}
-
 /* The frames extensions run in. Out of sight, and still running, until the
    page "Extensions" makes room for one; then it is laid over that room. */
 .ext-frame {

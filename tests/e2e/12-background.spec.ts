@@ -10,6 +10,9 @@ test("Settings lists every hidden part and how it is doing", async ({ page, requ
   await ensureConnected(request);
   await page.goto("/#/settings/services");
   const section = page.locator("#settings-services");
+  // It is a fold at the foot of Backups and updates, and its own address opens it.
+  await expect(section).toHaveAttribute("open", "");
+  await expect(section.locator("summary")).toHaveText("What is running");
 
   // Started from a console, it says so, and names the way that is one window.
   await expect(section).toContainText("Cerberus was started the older way");
@@ -28,8 +31,11 @@ test("Settings lists every hidden part and how it is doing", async ({ page, requ
 
 test("the list follows a part that starts by itself", async ({ page, request }) => {
   await ensureConnected(request);
-  await page.goto("/#/settings/services");
+  // Opened from the section this time: the fold is shut until it is pressed.
+  await page.goto("/#/settings/backups");
   const section = page.locator("#settings-services");
+  await expect(section).not.toHaveAttribute("open", "");
+  await section.locator("summary").click();
   await expect(section.locator('[data-service="tunnel"]')).toHaveAttribute("data-state", "off");
 
   // Switched on somewhere else than this part of the page: by the request, not by a click here.

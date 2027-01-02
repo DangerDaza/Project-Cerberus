@@ -27,7 +27,6 @@ export const DEFAULT_NARRATOR: NarratorJob = {
   model: "",
   effort: "medium",
   ...USUAL_RANGE,
-  cutEchoes: true,
   fullScenes: "previous",
   ...USUAL_CONTEXT,
 };
@@ -54,7 +53,6 @@ export const DEFAULT_TRACKER: TrackerJob = {
   connectionId: null,
   model: "",
   effort: "low",
-  history: false,
 };
 
 export const DEFAULT_HEAD: HeadJob = {
@@ -273,6 +271,29 @@ export class AppDb {
 
   setHead(head: HeadName, job: HeadJob): void {
     this.setSetting(`job.${head}`, job);
+  }
+
+  /**
+   * Whether a head acts. Settings has one switch for each and no longer one
+   * for both, but the one for both is still kept (`heads.tuning.on`), so that
+   * a world whose heads were put to sleep with it stays as it was left.
+   */
+  headAwake(head: HeadName): boolean {
+    return this.getTuning().on && this.getHead(head).enabled;
+  }
+
+  /**
+   * Wake one head or put it to sleep. Waking one while both were asleep under
+   * the old switch wakes only that one: the other is put to sleep by its own
+   * switch first, so it does not come awake unasked.
+   */
+  wakeHead(head: HeadName, awake: boolean): void {
+    if (awake && !this.getTuning().on) {
+      const other: HeadName = head === "evil" ? "chaos" : "evil";
+      this.setHead(other, { ...this.getHead(other), enabled: false });
+      this.setTuning({ on: true });
+    }
+    this.setHead(head, { ...this.getHead(head), enabled: awake });
   }
 
   getPretend(): PretendJob {

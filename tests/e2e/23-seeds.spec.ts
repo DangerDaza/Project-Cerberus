@@ -1,27 +1,24 @@
 import { expect, test } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { stateNow, ensureConnected, json, newStreet, settingSwitch } from "./helpers.ts";
+import { ensureConnected, json, newStreet } from "./helpers.ts";
 
-// Material to start a world from: a page of every world unless switched off, one request when
+// Material to start a world from: a page of every world, one request when
 // pressed, and nothing added that was not ticked.
 
-test.afterEach(async ({ request }) => {
-  await request.put("/api/seeds", { data: { on: true } });
-});
-
-test("a world offers starting material, and none once that is switched off", async ({ page, request }) => {
+test("every world has the World builder, and Settings has no switch for it any more", async ({ page, request }) => {
   await ensureConnected(request);
   const world = await newStreet(request);
-  expect((await stateNow(request, world.id)).seeds).toBe(true);
   await page.goto(`/#/world/${world.id}/atlas`);
   await expect(page.locator('[data-chapter="start"]')).toBeVisible();
+  // Its old address in Settings leads to the section it stood in, where nothing of that name is left.
   await page.goto("/#/settings/seeds");
-  await settingSwitch(page, "World builder").click();
-  await expect.poll(async () => (await stateNow(request, world.id)).seeds).toBe(false);
-  await page.goto(`/#/world/${world.id}/atlas`);
-  await expect(page.locator('[data-chapter="people"]')).toBeVisible();
-  await expect(page.locator('[data-chapter="start"]')).toHaveCount(0);
-  expect((await request.post(`/api/worlds/${world.id}/seeds`, { data: { line: "A town." } })).status()).toBe(409);
+  await expect(page.locator('.settings-page[data-section="extras"]')).toBeVisible();
+  await expect(page.locator("#settings-ideas")).toBeVisible();
+  await expect(page.locator("#settings-seeds")).toHaveCount(0);
+  await expect(page.locator(".settings-page").getByText("World builder", { exact: true })).toHaveCount(0);
+  // The old address of the switch is gone, and suggesting works whatever was once saved there.
+  expect((await request.put("/api/seeds", { data: { on: false } })).status()).toBe(404);
+  expect((await request.post(`/api/worlds/${world.id}/seeds`, { data: { line: "A town." } })).status()).toBe(200);
 });
 
 test("say a line, see suggestions, and only what is ticked is added to the world", async ({ page, request }) => {

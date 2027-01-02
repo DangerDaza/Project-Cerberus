@@ -98,7 +98,6 @@ export function JobsTable() {
   /** The narrator's model, for a job that shares the narrator's connection. */
   const narrators = (_: Job, usedId: number | null): string => (usedId === narratorId ? app.narrator.model : "");
   const t = app.thinking;
-  const headsOff = !app.heads.on;
 
   if (app.connections.length === 0) {
     return <p className="muted">Connect an AI above, and it is given every job. You can then give any job another.</p>;
@@ -147,7 +146,7 @@ export function JobsTable() {
               same="The narrator's"
               sameId={narratorId}
               shared={narrators}
-              note={(headsOff || !app.evil.enabled) && <Off where="Evil and Chaos" to={`${settings}/heads`} />}
+              note={!app.evil.enabled && <Off where="Evil and Chaos" to={`${settings}/heads`} />}
             />
             <JobLine
               id="chaos"
@@ -157,7 +156,7 @@ export function JobsTable() {
               same="The narrator's"
               sameId={narratorId}
               shared={narrators}
-              note={(headsOff || !app.chaos.enabled) && <Off where="Evil and Chaos" to={`${settings}/heads`} />}
+              note={!app.chaos.enabled && <Off where="Evil and Chaos" to={`${settings}/heads`} />}
             />
             <JobLine
               id="pretend"

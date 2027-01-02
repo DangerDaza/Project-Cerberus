@@ -61,9 +61,12 @@ test("each page lists its rows in the order Settings names them, and an address 
   ]);
 
   // A row far down its page is brought into sight, and marked for a moment.
-  await page.goto("/#/settings/core");
+  await page.goto("/#/settings/pretend");
   await expect.poll(() => shown(page)).toEqual(["advanced"]);
-  await expect(page.locator("#settings-core")).toBeInViewport();
+  await expect(page.locator("#settings-pretend")).toBeInViewport();
+  // A part that has gone leads to where its switches are now.
+  await page.goto("/#/settings/core");
+  await expect.poll(() => shown(page)).toEqual(["memory"]);
   // An address from before the sections leads to where the thing is now.
   await page.goto("/#/settings/narrator");
   await expect.poll(() => shown(page)).toEqual(["ai"]);
@@ -102,18 +105,18 @@ test("Relationships and Inventory are two switches, and each moves without the o
 test("a row says what it is in one line, and More opens the rest where it stands", async ({ page, request }) => {
   await ensureConnected(request);
   await page.goto("/#/settings/extras");
-  const row = page.locator("#settings-tellings");
-  await expect(row.locator(".set-name")).toHaveText("Branches");
+  const row = page.locator("#settings-mystery");
+  await expect(row.locator(".set-name")).toHaveText("Mystery");
   const more = row.getByRole("button", { name: "More" });
   await expect(more).toHaveAttribute("aria-expanded", "false");
-  await expect(row.getByText("Going to one asks the narrator for nothing")).toBeHidden();
+  await expect(row.getByText("The clues are written from the answer")).toBeHidden();
   await more.click();
-  await expect(row.getByText("Going to one asks the narrator for nothing")).toBeVisible();
+  await expect(row.getByText("The clues are written from the answer")).toBeVisible();
   await expect(row.getByRole("button", { name: "Less" })).toHaveAttribute("aria-expanded", "true");
   // Nothing else on the page opened with it.
   await expect(page.locator('section.set-section[data-section="extras"] .set-more:visible')).toHaveCount(1);
   await row.getByRole("button", { name: "Less" }).click();
-  await expect(row.getByText("Going to one asks the narrator for nothing")).toBeHidden();
+  await expect(row.getByText("The clues are written from the answer")).toBeHidden();
 });
 
 test("a page of Settings is as you left it after a look at another, and Back goes back a page", async ({ page, request }) => {

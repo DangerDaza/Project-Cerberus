@@ -284,7 +284,7 @@ function Stories({ world, onChange }: { world: WorldDetail; onChange: (w: WorldD
 
       <KeptLine kept={world.kept} />
 
-      {app.seeds && world.stories.length === 0 && !world.suggestedStory && world.people.length <= 1 && (
+      {world.stories.length === 0 && !world.suggestedStory && world.people.length <= 1 && (
         <Notice kind="info">
           <span data-empty-world>
             {world.people.length === 0 ? "Nobody lives here yet, and nothing is going on." : "Only one person lives here, and nothing is going on."} A story goes its own way when the world has people who want things,

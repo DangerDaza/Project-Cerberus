@@ -67,7 +67,7 @@ export const ATLAS: ChapterGroup[] = [
       { of: "world", id: "chance", word: "Random events", about: "Things that can simply happen here, by nobody's design. Chaos draws from them.", also: "chance cards knives and chance luck heads" },
       { of: "world", id: "rulebook", word: "Homebrew", about: "This world's own species, subclasses, backgrounds, feats and spells.", also: "rule book D&D classes own custom", when: (_, w) => w.byBook },
       { of: "world", id: "about", word: "About this world", about: "What it is, and how it is written.", also: "premise style preset name delete" },
-      { of: "world", id: "start", word: "World builder", about: "Have people, places and trouble suggested, and keep the ones you like.", also: "fill in this world material to start from suggestions generate", when: (a) => a.seeds },
+      { of: "world", id: "start", word: "World builder", about: "Have people, places and trouble suggested, and keep the ones you like.", also: "fill in this world material to start from suggestions generate" },
     ],
   },
 ];

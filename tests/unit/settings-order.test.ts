@@ -11,7 +11,7 @@ import { ALSO_CALLED, FIRST_SECTION, MOVED_PARTS, partWord, placeIn, sectionOf, 
 const read = (file: string): string => readFileSync(new URL(`../../src/web/screens/${file}`, import.meta.url), "utf8");
 const parts = SETTINGS_SECTIONS.flatMap((s) => s.parts.map(([id]) => id));
 /** Every file a part of Settings is drawn in. */
-const PAGES = ["Settings.tsx", "SettingsHeads.tsx", "SettingsRules.tsx", "Meaning.tsx", "Presets.tsx", "AiSwitches.tsx", "Prompts.tsx", "PromptLog.tsx", "Core.tsx", "Extensions.tsx"];
+const PAGES = ["Settings.tsx", "SettingsHeads.tsx", "SettingsRules.tsx", "Meaning.tsx", "Presets.tsx", "AiSwitches.tsx", "Prompts.tsx", "PromptLog.tsx", "Extensions.tsx"];
 
 describe("the order of Settings", () => {
   it("names every section and every part once, and every section has something in it", () => {

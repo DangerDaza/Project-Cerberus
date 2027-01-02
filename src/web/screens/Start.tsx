@@ -43,16 +43,6 @@ export function Start({ world, onChange }: { world: WorldDetail; onChange: (w: W
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [kept, setKept] = useState<SeedKept | null>(null);
 
-  if (!app.seeds) {
-    return (
-      <section className="section" data-start="off">
-        <p className="muted">
-          This is switched off. Switch it on in <a href={settings}>Settings</a>, under Extras.
-        </p>
-      </section>
-    );
-  }
-
   const suggest = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);

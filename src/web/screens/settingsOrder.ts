@@ -50,7 +50,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
       ["gestures", "Give each character their own gestures"],
       ["worn", "Cut worn phrases"],
       ["thinking", "Show the narrator's thinking"],
-      ["echo", "Cut a first question that only repeats my words"],
     ],
   },
   {
@@ -86,10 +85,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
       ["word", "Reputation"],
       ["days", "Schedules"],
       ["mystery", "Mystery"],
-      ["tellings", "Branches"],
-      ["leftoff", "Recap"],
-      ["seeds", "World builder"],
-      ["pretend", "A second story the app plays"],
     ],
   },
   {
@@ -110,7 +105,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
       ["context", "What the narrator is sent"],
       ["marks", "How a model marks its thinking"],
       ["log", "The prompt log", "all"],
-      ["core", "Cerberus Core"],
+      ["pretend", "A second story the app plays"],
     ],
   },
   {
@@ -180,6 +175,13 @@ export const MOVED_PARTS: Record<string, string> = {
   narrator: "jobs",
   sibyl: "jobs",
   fresh: "gestures",
+  // Cerberus Core was Memory's switches a second time.
+  core: "notes",
+  // Always on now, with nothing left to set: each leads to the section it stood in.
+  echo: "length",
+  tellings: "ideas",
+  leftoff: "ideas",
+  seeds: "ideas",
 };
 
 /**
@@ -198,8 +200,7 @@ export const ALSO_CALLED: Record<string, string> = {
   gestures: "fresh material repetition repeats repeating clichés own ways stock",
   worn: "fresh material repetition repeats repeating clichés",
   thinking: "reasoning think tags chain of thought",
-  echo: "echo echoing parrot parroting repeat repeats",
-  notes: "the note-taker memory notes remember facts summary",
+  notes: "the note-taker memory notes remember facts summary Cerberus Core pieces switch off turn off disable",
   tracker: "the tracker state the world now clothes injuries weather time place",
   links: "links web ties bonds family friends who knows whom",
   inventory: "links who has what items things belongings gear pack",
@@ -207,14 +208,11 @@ export const ALSO_CALLED: Record<string, string> = {
   newcomers: "made-up people NPC NPCs new people",
   newplaces: "made-up places locations taverns towns new places map",
   meaning: "memory semantic embedding embeddings vector recall",
-  heads: "the two heads Cerberus events tension score sliders tune awake asleep bargain smoke deal trouble luck",
+  heads: "the two heads Cerberus events tension score sliders tune awake asleep both wake sleep bargain smoke deal trouble luck",
   ideas: "ideas stuck help what to do next",
   word: "word of you rumours rumors gossip fame",
   days: "days of their own routine routines hours",
   mystery: "a mystery secret clue clues",
-  tellings: "the telling you left undo branch swipe alternate versions other tellings",
-  leftoff: "where you left off summary resume reminder",
-  seeds: "fill in a world material to start from generate suggest suggestions world building",
   pretend: "the pretend player test simulate autopilot",
   rules: "rule book D&D dice rolls sheets fights combat hit points death companions party enemies",
   switches: "the AI's own switches temperature top p top k min p sampler samplers penalty repetition frequency presence seed stop thinking tokens max maximum length effort parameters",
@@ -222,7 +220,6 @@ export const ALSO_CALLED: Record<string, string> = {
   context: "context window budget size scenes cards messages tokens",
   marks: "think tags prefix suffix parse reasoning",
   log: "the prompt log logs inspector viewer debug request requests sent answer response raw tokens history",
-  core: "extension extensions plugin plugins switch off turn off disable modular features pieces",
   look: "the look themes appearance dark light mode colour colours color colors font typeface style background",
   story: "chat Doom Scroll rows cards bubbles cast view dialogue colour colours color portraits faces only the words minimal",
   comfort: "comfort font text size bigger larger letters zoom dyslexia contrast animation screen reader keyboard",

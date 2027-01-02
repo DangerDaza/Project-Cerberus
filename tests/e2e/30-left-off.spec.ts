@@ -1,37 +1,26 @@
 import { expect, test, type Page } from "@playwright/test";
-import { stateNow, composer, finished, json, openStory, say, settingSwitch } from "./helpers.ts";
+import { composer, finished, json, openStory, say } from "./helpers.ts";
 
 // Where you left off: a few quiet lines over the line you write on, when a
-// story is opened hours after its last line. Off until switched on in
-// Settings; nothing in it is written for the occasion.
-
-test.afterEach(async ({ request }) => {
-  await request.put("/api/leftoff", { data: { on: false } });
-});
+// story is opened hours after its last line. Always there, with no switch;
+// nothing in it is written for the occasion.
 
 const strip = (page: Page) => page.locator("[data-left-off]");
 
 /** The browser believes it is this many days later. Timers go on running. */
 const daysLater = (page: Page, days: number) => page.clock.setFixedTime(new Date(Date.now() + days * 24 * 3_600_000 + 60_000));
 
-test("until it is switched on, a story opened days later says nothing of where it was left", async ({ page, request }) => {
-  const story = await openStory(page, request);
-  expect((await stateNow(request)).leftOff).toBe(false);
-  await daysLater(page, 3);
-  await page.reload();
-  await finished(page);
-  await expect(strip(page)).toHaveCount(0);
-  expect(story.storyId).toBeGreaterThan(0);
-});
-
-test("switched on in Settings, a story opened three days later says how long ago, your last line and what is open", async ({ page, request }) => {
+test("with no switch in Settings, a story opened three days later says how long ago, your last line and what is open", async ({ page, request }) => {
   const story = await openStory(page, request);
   await say(page, "Sam hangs up his coat and asks where the dog has got to.");
   await json(await request.post(`/api/worlds/${story.worldId}/stories/${story.storyId}/quests`, { data: { kind: "promise", text: "Walk the dog before the rain stops" } }));
 
+  // Its old address in Settings leads to Extras, where nothing of that name is left, and the old switch's address is gone.
   await page.goto("/#/settings/leftoff");
-  await settingSwitch(page, "Recap").click();
-  await expect.poll(async () => (await stateNow(request)).leftOff).toBe(true);
+  await expect(page.locator('.settings-page[data-section="extras"]')).toBeVisible();
+  await expect(page.locator("#settings-ideas")).toBeVisible();
+  await expect(page.locator(".settings-page").getByText("Recap", { exact: true })).toHaveCount(0);
+  expect((await request.put("/api/leftoff", { data: { on: false } })).status()).toBe(404);
 
   // The same sitting: nothing is said.
   await page.goto(`/#/world/${story.worldId}/story/${story.storyId}`);
@@ -60,7 +49,6 @@ test("switched on in Settings, a story opened three days later says how long ago
 });
 
 test("it goes by itself as soon as the story moves on", async ({ page, request }) => {
-  await request.put("/api/leftoff", { data: { on: true } });
   await openStory(page, request);
   await say(page, "Sam puts the kettle on.");
   await daysLater(page, 10);
@@ -76,7 +64,6 @@ test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 780 } });
 
   test("the lines fit the screen, with the line you write on still in sight", async ({ page, request }) => {
-    await request.put("/api/leftoff", { data: { on: true } });
     const story = await openStory(page, request);
     await say(page, "Sam hangs up his coat and asks where the dog has got to, twice, because nobody answered the first time.");
     await json(await request.post(`/api/worlds/${story.worldId}/stories/${story.storyId}/quests`, { data: { kind: "debt", text: "Forty owed to the neighbour for the fence, to be paid back by the end of the month" } }));

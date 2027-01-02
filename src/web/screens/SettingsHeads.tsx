@@ -30,7 +30,8 @@ export function HeadsRows() {
   // Opened from a story, what the heads did in it is what was come for: it stands open.
   const [lately, setLately] = useState(() => storyBefore() !== null);
   const tune = (change: Partial<HeadsTuning>): void => turn(api.setTuning(change));
-  const { on } = app.heads;
+  // Each head has its own switch and there is none for both: with neither awake the narrator works alone.
+  const on = app.evil.enabled || app.chaos.enabled;
 
   return (
     <div className="set-part" id="settings-heads">
@@ -53,17 +54,15 @@ export function HeadsRows() {
           data-head-job={which}
         />
       ))}
-      <SwitchRow name="Both awake" line="One switch for the two above. Off, both sleep and the narrator works alone." checked={on} onSet={(awake) => tune({ on: awake })} data-heads-awake>
-        {!on && (
-          <div className="asleep">
-            <div className="asleep-heads">
-              <span className="asleep-head">Evil</span>
-              <span className="asleep-head">Chaos</span>
-            </div>
-            <p>Both are asleep. The narrator works alone, so what you read is the plain AI.</p>
+      {!on && (
+        <div className="asleep" data-heads-asleep>
+          <div className="asleep-heads">
+            <span className="asleep-head">Evil</span>
+            <span className="asleep-head">Chaos</span>
           </div>
-        )}
-      </SwitchRow>
+          <p>Both are asleep. The narrator works alone, so what you read is the plain AI.</p>
+        </div>
+      )}
       <SwitchRow
         name="Evil may offer a bargain"
         line="Two ways to win back a loss, each at a price somebody else pays."

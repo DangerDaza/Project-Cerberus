@@ -49,7 +49,7 @@ export function HeadsInStory({ open }: { /** Whether this part of Settings is th
     return () => window.clearTimeout(timer);
   }, [thinking, worldId, storyId, state, act]);
 
-  if (!worldId || none || !app.heads.on) return null;
+  if (!worldId || none || !(app.evil.enabled || app.chaos.enabled)) return null;
   if (error) return <Notice>{error}</Notice>;
   if (!state) return open ? <Loading what="what the heads are doing" /> : null;
   return <HeadsPanel worldId={worldId} storyId={state.story.id} title={state.story.title} heads={state.heads} bargain={state.bargain} act={act} />;

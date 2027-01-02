@@ -6,7 +6,6 @@ import { Hono } from "hono";
 import { createApp } from "../../src/server/app.ts";
 import { listBlades, listCards } from "../../src/server/rules/heads.ts";
 import { buildSeedPrompt, dealLetters, readSeeds } from "../../src/server/seeds/seeds.ts";
-import { getSeeds, setSeeds } from "../../src/server/seeds/seeding.ts";
 import type { SeedAnswer, SeedKept } from "../../src/shared/seeds.ts";
 import { makeTestApp, type TestApp } from "../helpers/app.ts";
 
@@ -130,15 +129,13 @@ describe("asked of the server", () => {
     Promise.resolve(api.request(`http://localhost/api/worlds/${t.world.id}${path}`, { method: "POST", headers: { host: "localhost:42070", "content-type": "application/json" }, body: JSON.stringify(data) }));
   const counts = () => ({ people: t.world.listPeople().length, places: t.world.listPlaces().length, knives: listBlades(t.world.rules.open).length, cards: listCards(t.world.rules.open).length });
 
-  it("is on from the start and asks nothing by itself; switched off, it neither suggests nor keeps", async () => {
-    expect(getSeeds(t.app)).toBe(true);
-    setSeeds(t.app, false);
-    expect((await post("/seeds", { line: "A river town." })).status).toBe(409);
-    expect((await post("/seeds/keep", { people: [{ name: "Dell Vane", summary: "x" }] })).status).toBe(409);
+  it("is always there: it has no switch, and an older setting of off is not looked at", async () => {
+    t.app.setSetting("seeds.on", false);
+    expect((await post("/seeds", { line: "A river town." })).status).toBe(200);
+    expect((await post("/seeds/keep", { people: [{ name: "Dell Vane", summary: "x" }] })).status).toBe(200);
   });
 
   it("suggests with one request and adds nothing; keeping adds exactly what was picked", async () => {
-    setSeeds(t.app, true);
     const before = counts();
     const res = await post("/seeds", { line: "A river town in fog.", starts: "1953-11-02T08:00" });
     expect(res.status).toBe(200);
@@ -174,13 +171,11 @@ describe("asked of the server", () => {
   });
 
   it("without a first day no plot is suggested", async () => {
-    setSeeds(t.app, true);
     const { suggestions } = (await (await post("/seeds", { line: "A river town." })).json()) as SeedAnswer;
     expect(suggestions.plots).toHaveLength(0);
   });
 
   it("leaves out what cannot go in, says why, and still adds the rest", async () => {
-    setSeeds(t.app, true);
     const here = t.world.listPeople()[0]!.name;
     const kept = (
       (await (
@@ -212,7 +207,6 @@ describe("asked of the server", () => {
   });
 
   it("refuses an empty line, a day that is not a date, and says so when the AI's answer cannot be read", async () => {
-    setSeeds(t.app, true);
     expect((await post("/seeds", { line: "  " })).status).toBe(400);
     expect((await post("/seeds", { line: "A town.", starts: "soon" })).status).toBe(400);
     t.app.setNoteTaker({ ...t.app.getNoteTaker(), model: "stand-in-unreadable-notes" });

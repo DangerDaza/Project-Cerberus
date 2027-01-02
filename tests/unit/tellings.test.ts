@@ -4,7 +4,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../../src/server/app.ts";
-import { keptTellings, MOST_TELLINGS, setTellings } from "../../src/server/tellings.ts";
+import { keptTellings, MOST_TELLINGS } from "../../src/server/tellings.ts";
 import { undoneStack } from "../../src/server/putback.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
@@ -12,7 +12,6 @@ let t: TestApp;
 beforeEach(() => {
   t = makeTestApp();
   t.connect({});
-  setTellings(t.app, true);
 });
 afterEach(() => t.cleanup());
 
@@ -38,18 +37,13 @@ async function swap(storyId: number): Promise<void> {
 }
 
 describe("the telling you left", () => {
-  it("is not kept, and nothing is offered, until it is switched on", async () => {
-    setTellings(t.app, false);
+  it("is always kept: it has no switch, and an older setting of off is not looked at", async () => {
+    t.app.setSetting("tellings.on", false);
     const storyId = await startStory(t);
     await say(storyId, "I ask about the dog.");
     t.play.undo(t.world, storyId);
     await say(storyId, "I say nothing after all.");
-    expect(tellings(storyId)).toEqual([]);
-    expect(() => t.play.swapTelling(t.world, storyId, 0)).toThrow(/switched off/);
-    // A second Undo writes over the first, as it always did, and keeps nothing else.
-    t.play.undo(t.world, storyId);
-    expect(keptTellings(t.world, storyId)).toEqual([]);
-    expect(said(storyId)).toEqual([]);
+    expect(tellings(storyId)).toHaveLength(1);
   });
 
   it("offers the turns you left once you play on differently, and says what they hold", async () => {
@@ -358,10 +352,8 @@ describe("the telling you left", () => {
     expect(now.messages.filter((m) => m.role === "player").map((m) => m.text)).toEqual(["First."]);
     expect(now.tellings).toMatchObject([{ begins: "First, differently." }]);
 
-    // The switch has an address too, and the page is told how it stands.
+    // It has no switch any more, so its old address is gone.
     const off = await app.request("/api/tellings", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ on: false }) });
-    expect(((await off.json()) as { keepTellings: boolean }).keepTellings).toBe(false);
-    expect(tellings(storyId)).toEqual([]);
-    expect((await post({ id: 1 })).status).toBe(409);
+    expect(off.status).toBe(404);
   });
 });

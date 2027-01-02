@@ -52,7 +52,7 @@ const out: string[] = [];
 const counts: string[] = [];
 let failed = false;
 for (const range of RANGES) {
-  app.setNarrator({ ...app.getNarrator(), ...range, cutEchoes: true, ...(standIn ? { model: "stand-in-echoes" } : {}) });
+  app.setNarrator({ ...app.getNarrator(), ...range, ...(standIn ? { model: "stand-in-echoes" } : {}) });
   const world = worlds.create({ name: `Reply test: ${range.minWords} to ${range.maxWords}`, premise: "A river town with one working mill and an owner who wants to be rid of it.", style: "Grounded and plain." });
   const blank = { look: "", want: "", refuses: "", notes: "", privateNotes: "", voice: "", sampleLines: "" };
   const buyer = world.createPerson({ ...blank, name: "Ivo", role: "player", summary: "The character you play. A beekeeper with some money put by." }).id;

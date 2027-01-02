@@ -58,7 +58,7 @@ describe("the tags of a world", () => {
 });
 
 describe("the Atlas's pages", () => {
-  const app = (on: Partial<AppState>): AppState => ({ days: false, truth: false, seeds: false, word: false, ...on }) as AppState;
+  const app = (on: Partial<AppState>): AppState => ({ days: false, truth: false, word: false, ...on }) as AppState;
   const words = (on: Partial<AppState>, byBook: boolean): string[][] => atlasFor(app(on), { byBook }).map((g) => g.chapters.map((c) => c.word));
 
   it("is three groups, with what is switched off or not of this world left out", () => {
@@ -66,13 +66,13 @@ describe("the Atlas's pages", () => {
     expect(words({}, false)).toEqual([
       ["Characters", "Places", "Maps", "Relationships", "Tags"],
       ["Scene tracker", "History", "Rumours", "Plots", "Big changes", "Revenge", "Memory"],
-      ["Lorebooks", "Random events", "About this world"],
+      ["Lorebooks", "Random events", "About this world", "World builder"],
     ]);
   });
 
-  it("adds Schedules, Mystery, Homebrew and the World builder where they are wanted", () => {
-    const all = words({ days: true, truth: true, seeds: true }, true).flat();
-    expect(all).toEqual(expect.arrayContaining(["Schedules", "Mystery", "Homebrew", "World builder"]));
+  it("adds Schedules, Mystery and Homebrew where they are wanted", () => {
+    const all = words({ days: true, truth: true }, true).flat();
+    expect(all).toEqual(expect.arrayContaining(["Schedules", "Mystery", "Homebrew"]));
     expect(all).toHaveLength(19);
   });
 

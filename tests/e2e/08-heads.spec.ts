@@ -19,8 +19,14 @@ const PICTURES = process.env.CERBERUS_PICTURES;
 const panel = (page: Page) => page.locator("#settings-heads");
 const row = (page: Page, head: "evil" | "chaos") => panel(page).locator(`.head-row[data-head="${head}"]`);
 const events = (page: Page) => panel(page).locator(".head-event");
-/** The one switch that wakes both, or sends both to sleep. */
-const awake = (page: Page) => settingSwitch(page, "Both awake");
+/**
+ * Both heads awake, or both asleep, in the world Settings shows. The tests start with both asleep under the
+ * old switch for both, which Settings no longer has: its address is still there for this.
+ */
+async function bothAwake(request: APIRequestContext, on: boolean): Promise<void> {
+  const { settingsOf } = await stateNow(request);
+  await json(await request.put(`/api/heads?of=${settingsOf ?? ""}`, { data: { on } }));
+}
 
 async function tune(request: APIRequestContext, change: object): Promise<void> {
   await json(await request.put("/api/heads", { data: change }));
@@ -54,13 +60,22 @@ test.afterEach(async ({ request }) => {
   await tune(request, { on: false, evilFrom: 8, evilWait: 4, evilRest: 12, evilDice: 0, chaosFrom: 3, chaosWait: 3, chaosRest: 6 });
 });
 
-test("the heads sleep until they are woken from their page", async ({ page, request }) => {
+test("the heads sleep until they are woken from their page, each by its own switch", async ({ page, request }) => {
   await open(page, request);
   await openElse(page, "The two heads");
   await expect(panel(page)).toContainText("Both are asleep. The narrator works alone");
-  // The switch moves once the server has taken the change.
-  await awake(page).click();
-  await expect(awake(page)).toBeChecked();
+  // There is no switch for both any more. Each head has its own, and both show off while both sleep.
+  await expect(page.locator(".settings-page").getByText("Both awake")).toHaveCount(0);
+  await expect(settingSwitch(page, "Evil")).not.toBeChecked();
+  await expect(settingSwitch(page, "Chaos")).not.toBeChecked();
+  // Waking one wakes only that one. The switch moves once the server has taken the change.
+  await settingSwitch(page, "Evil").click();
+  await expect(settingSwitch(page, "Evil")).toBeChecked();
+  await expect(settingSwitch(page, "Chaos")).not.toBeChecked();
+  await expect(panel(page)).not.toContainText("Both are asleep");
+  await settingSwitch(page, "Chaos").click();
+  await expect(settingSwitch(page, "Chaos")).toBeChecked();
+  await expect(settingSwitch(page, "Evil")).toBeChecked();
   await expect(panel(page)).toContainText("Tension 2 of 10");
   await expect(panel(page)).toContainText("Going well 5 of 10 for your character");
   await expect(row(page, "evil")).toContainText("Starts counting once things go 8 or better.");
@@ -269,6 +284,7 @@ test("what a person does once their secret is out is written with it, and the ne
 
 test("Settings chooses which AI thinks for each head", async ({ page, request }) => {
   await ensureConnected(request);
+  await bothAwake(request, true);
   // Which AI, in the table of who does what; whether it acts at all, on the heads' own page.
   await page.goto("/#/settings/jobs");
   const evil = job(page, "Evil");
@@ -292,10 +308,12 @@ test("Settings chooses which AI thinks for each head", async ({ page, request })
   await page.goto("/#/settings/heads");
   await settingSwitch(page, "Evil").check();
   await expect.poll(async () => (await stateNow(request)).evil).toMatchObject({ enabled: true, effort: "medium" });
+  await bothAwake(request, false);
 });
 
 test("two quick changes to a head are saved in the order they were made, however slow the first one is", async ({ page, request }) => {
   await ensureConnected(request);
+  await bothAwake(request, true);
   await page.goto("/#/settings/jobs");
   await page.route("**/api/heads/evil", async (route) => {
     if (route.request().postData()?.includes('"enabled":true')) await new Promise((done) => setTimeout(done, 600));
@@ -312,4 +330,5 @@ test("two quick changes to a head are saved in the order they were made, however
   expect(kept.evil).toMatchObject({ enabled: false, effort: "high" });
   // Put it back for the tests that follow.
   await request.put(`/api/heads/evil?of=${kept.settingsOf}`, { data: { ...kept.evil, enabled: true, effort: "medium" } });
+  await bothAwake(request, false);
 });
