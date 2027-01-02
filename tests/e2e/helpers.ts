@@ -44,6 +44,13 @@ export async function setNarratorModel(request: APIRequestContext, model: string
 /** One option of a choice that has what each does written beside it. */
 export const told = (scope: Page | Locator, label: string, option: string) => scope.getByRole("radiogroup", { name: label }).locator(`[data-told="${option}"] input`);
 
+/** A world's Rules in Settings, reached the way a player does: by the link on the world's Rule book page. */
+export async function worldRules(page: Page, worldId: string): Promise<void> {
+  await page.goto(`/#/world/${worldId}/rulebook`);
+  await page.locator("[data-rules-moved]").getByRole("link", { name: "Settings, under Rules" }).click();
+  await expect(page.locator("#settings-rules[data-rules]")).toBeVisible();
+}
+
 export const composer = (page: Page) => page.getByRole("textbox", { name: /does or says/ });
 export const replies = (page: Page) => page.locator('article[aria-label="Narrator"]');
 /** The buttons under the story only appear once the narrator has finished. */

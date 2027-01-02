@@ -2,7 +2,7 @@
 
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { composer, finished, json, openElse, openStory, storyWord, told } from "./helpers.ts";
+import { composer, finished, json, openElse, openStory, storyWord, told, worldRules } from "./helpers.ts";
 
 const VITALS = { hpMax: 24, ac: 15, speed: 30, initiative: 9, resist: [], immune: [], vulnerable: [], deathSaves: false };
 const BOW = { name: "Shortbow", reach: "ranged", span: "range 80/320 ft.", bonus: 4, damage: [{ count: 1, sides: 6, plus: 2, kind: "Piercing" }], rider: "" };
@@ -89,7 +89,7 @@ for (const size of [
 
     test("a world says what Light and Full are before one is picked", async ({ page, request }) => {
       const { worldId } = await openStory(page, request);
-      await page.goto(`/#/world/${worldId}/rulebook`);
+      await worldRules(page, worldId);
       await expect(told(page, "How this world is played", "off")).toBeChecked();
       await expect(page.locator('[data-told="light"]')).toContainText("the book's fifteen conditions");
       await expect(page.locator('[data-told="full"]')).toContainText("Death Saving Throws");

@@ -106,71 +106,73 @@ export function JobsTable() {
 
   return (
     <>
-      <table className="jobs" role="table" data-jobs>
-        {/* The roles are said outright: a narrow screen lays the table out as blocks, and it is still read as a table. */}
-        <thead role="rowgroup">
-          <tr role="row">
-            <th role="columnheader">Job</th>
-            <th role="columnheader">AI</th>
-            <th role="columnheader">Model</th>
-            <th role="columnheader">Effort</th>
-          </tr>
-        </thead>
-        <tbody role="rowgroup">
-          <JobLine id="narrator" name="Narrator" does="Writes the story." saved={jobs.narrator} same={null} sameId={null} shared={() => ""} note={narratorId === null ? "No AI is chosen, so nothing can be written." : undefined} />
-          <JobLine
-            id="notes"
-            name="Memory"
-            does="Takes notes after each reply. A small model is often enough."
-            saved={jobs.noteTaker}
-            same="The narrator's"
-            sameId={narratorId}
-            shared={narrators}
-            note={!app.noteTaker.enabled && <Off where="Memory" to={`${settings}/notes`} />}
-          />
-          <JobLine
-            id="tracker"
-            name="Scene tracker"
-            does="Keeps the time, the place and who is here."
-            saved={jobs.tracker}
-            same="Memory's"
-            sameId={notesId}
-            shared={(now) => (now.connectionId === null ? app.noteTaker.model || (notesId === narratorId ? app.narrator.model : "") : "")}
-            note={!app.tracker.enabled && <Off where="Memory" to={`${settings}/tracker`} />}
-          />
-          <JobLine
-            id="evil"
-            name="Evil"
-            does="Thinks up trouble."
-            saved={jobs.evil}
-            same="The narrator's"
-            sameId={narratorId}
-            shared={narrators}
-            note={(headsOff || !app.evil.enabled) && <Off where="Evil and Chaos" to={`${settings}/heads`} />}
-          />
-          <JobLine
-            id="chaos"
-            name="Chaos"
-            does="Thinks up luck, good and bad."
-            saved={jobs.chaos}
-            same="The narrator's"
-            sameId={narratorId}
-            shared={narrators}
-            note={(headsOff || !app.chaos.enabled) && <Off where="Evil and Chaos" to={`${settings}/heads`} />}
-          />
-          <JobLine
-            id="pretend"
-            name="Suggestions"
-            does="Writes ideas for what to do next, and plays the second story."
-            saved={jobs.pretend}
-            same="The narrator's"
-            sameId={narratorId}
-            shared={narrators}
-            note={!app.ideas && !app.pretend.enabled && <Off where="Extras" to={`${settings}/ideas`} />}
-          />
-          <JobLine id="sibyl" name="Sibyl the helper" does="Makes things in a world when you ask her." saved={jobs.sibyl} same="The narrator's" sameId={narratorId} shared={narrators} every />
-        </tbody>
-      </table>
+      <div className="jobs-room">
+        <table className="jobs" role="table" data-jobs>
+          {/* The roles are said outright: a narrow screen lays the table out as blocks, and it is still read as a table. */}
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader">Job</th>
+              <th role="columnheader">AI</th>
+              <th role="columnheader">Model</th>
+              <th role="columnheader">Effort</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            <JobLine id="narrator" name="Narrator" does="Writes the story." saved={jobs.narrator} same={null} sameId={null} shared={() => ""} note={narratorId === null ? "No AI is chosen, so nothing can be written." : undefined} />
+            <JobLine
+              id="notes"
+              name="Memory"
+              does="Takes notes after each reply. A small model is often enough."
+              saved={jobs.noteTaker}
+              same="The narrator's"
+              sameId={narratorId}
+              shared={narrators}
+              note={!app.noteTaker.enabled && <Off where="Memory" to={`${settings}/notes`} />}
+            />
+            <JobLine
+              id="tracker"
+              name="Scene tracker"
+              does="Keeps the time, the place and who is here."
+              saved={jobs.tracker}
+              same="Memory's"
+              sameId={notesId}
+              shared={(now) => (now.connectionId === null ? app.noteTaker.model || (notesId === narratorId ? app.narrator.model : "") : "")}
+              note={!app.tracker.enabled && <Off where="Memory" to={`${settings}/tracker`} />}
+            />
+            <JobLine
+              id="evil"
+              name="Evil"
+              does="Thinks up trouble."
+              saved={jobs.evil}
+              same="The narrator's"
+              sameId={narratorId}
+              shared={narrators}
+              note={(headsOff || !app.evil.enabled) && <Off where="Evil and Chaos" to={`${settings}/heads`} />}
+            />
+            <JobLine
+              id="chaos"
+              name="Chaos"
+              does="Thinks up luck, good and bad."
+              saved={jobs.chaos}
+              same="The narrator's"
+              sameId={narratorId}
+              shared={narrators}
+              note={(headsOff || !app.chaos.enabled) && <Off where="Evil and Chaos" to={`${settings}/heads`} />}
+            />
+            <JobLine
+              id="pretend"
+              name="Suggestions"
+              does="Writes ideas for what to do next, and plays the second story."
+              saved={jobs.pretend}
+              same="The narrator's"
+              sameId={narratorId}
+              shared={narrators}
+              note={!app.ideas && !app.pretend.enabled && <Off where="Extras" to={`${settings}/ideas`} />}
+            />
+            <JobLine id="sibyl" name="Sibyl the helper" does="Makes things in a world when you ask her." saved={jobs.sibyl} same="The narrator's" sameId={narratorId} shared={narrators} every />
+          </tbody>
+        </table>
+      </div>
       {t.kind === "anthropic" && t.leftAlone === "rests" && t.ask !== "adaptive" && (
         <Notice>
           The narrator is not thinking before it writes: left alone, {t.model} does not think at all. To change that, open <a href={`${settings}/switches`}>Model settings</a> under Advanced and set the

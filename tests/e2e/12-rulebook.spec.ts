@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookInfo } from "../../src/shared/rulebook.ts";
 import type { PlayState, PromptView } from "../../src/shared/types.ts";
-import { atRest, backToStory, byHand, composer, expectOnlyDice, finished, json, openElse, openRoll, openSheet, openStory, openPerson, quickStart, replies, say, throwAway, told } from "./helpers.ts";
+import { atRest, backToStory, byHand, composer, expectOnlyDice, finished, json, openElse, openRoll, openSheet, openStory, openPerson, quickStart, replies, say, throwAway, told, worldRules } from "./helpers.ts";
 
 // The rule book. A world is played without it unless it is turned on for that
 // world. Turned on ("Light"), people have sheets, a check is rolled by the app,
@@ -37,18 +37,22 @@ test("a world is played without the rule book until you turn it on, then a sheet
   await expectOnlyDice(page);
   expect(await lastPrompt(request, worldId, storyId)).not.toContain("[The rule book]");
 
-  // The world's Rule book page turns it on.
+  // The world's Rule book page says how it is played and where that is chosen: Settings, under Rules, turns it on.
   await page.goto(`/#/world/${worldId}/rulebook`);
+  await expect(page.locator("[data-rules-moved]")).toContainText("This world is played without the rule book.");
+  await worldRules(page, worldId);
   await expect(told(page, "How this world is played", "off")).toBeChecked();
   await expect(page.getByLabel("The narrator calls for rolls")).toHaveCount(0);
   await told(page, "How this world is played", "light").click();
   await expect(page.getByLabel("The narrator calls for rolls")).toBeChecked();
+  await page.goto(`/#/world/${worldId}/rulebook`);
   const info = await json<RulebookInfo>(await request.get("/api/rulebook"));
   await expect(page.locator("[data-rule-credit]")).toHaveText(info.attribution);
 
-  // The sheets are not on this page any more: it says where they are.
-  await expect(page.locator("[data-sheets-moved]")).toContainText("A person's class, level and sheet are on their own page.");
-  await page.locator("[data-sheets-moved]").getByRole("link", { name: "Characters" }).click();
+  // The sheets are not on this page: it says how the world is played and where the sheets are.
+  await expect(page.locator("[data-rules-moved]")).toContainText("This world is played by the rule book: Light.");
+  await expect(page.locator("[data-rules-moved]")).toContainText("Everyone's class, level and sheet are on their own page");
+  await page.locator("[data-rules-moved]").getByRole("link", { name: "Characters" }).click();
 
   // A sheet for the character you play, from the People page. Its loose numbers are behind a fold.
   const row = page.locator("[data-person-class]");

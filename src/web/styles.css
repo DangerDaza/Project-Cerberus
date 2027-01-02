@@ -7957,7 +7957,7 @@ button.track-value:hover {
   color: var(--floor);
 }
 
-/* Not enough room for a name and what is set side by side: a list to pick from goes under its name, and a table is one job under another. */
+/* Not enough room for a name and what is set side by side: a list to pick from goes under its name. */
 @media (max-width: 760px) {
   .frame[data-split] > .frame-in > .frame-own {
     gap: 16px;
@@ -8006,6 +8006,22 @@ button.track-value:hover {
     max-width: none;
   }
 
+  .pace-two {
+    grid-template-columns: 1fr;
+  }
+}
+
+/*
+ * The table of who does what is one job under another wherever its page is too
+ * narrow for four columns: a phone, and a PC with the letters made larger
+ * (Accessibility). It goes by the room the table has, in letters, not by the
+ * width of the screen.
+ */
+.jobs-room {
+  container-type: inline-size;
+}
+
+@container (max-width: 38em) {
   .jobs,
   .jobs :is(tbody, tr, th, td) {
     display: block;
@@ -8053,10 +8069,6 @@ button.track-value:hover {
     content: attr(data-label);
     font-size: var(--small);
     color: var(--k3);
-  }
-
-  .pace-two {
-    grid-template-columns: 1fr;
   }
 }
 

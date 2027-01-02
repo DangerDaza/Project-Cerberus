@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { stateNow, composer, elseList, ensureConnected, job, openElse, openStory, part, say, drawnAs } from "./helpers.ts";
+import { stateNow, composer, elseList, ensureConnected, job, openElse, openStory, part, say, settingSwitch, drawnAs } from "./helpers.ts";
 
 // The look-over of the whole app, once every part had its screens: Settings
 // as one list of sections with one page beside it, the words under the line in
@@ -68,6 +68,35 @@ test("each page lists its rows in the order Settings names them, and an address 
   await page.goto("/#/settings/narrator");
   await expect.poll(() => shown(page)).toEqual(["ai"]);
   await expect(page.locator("#settings-jobs")).toBeInViewport();
+});
+
+test("Relationships and Inventory are two switches, and each moves without the other", async ({ page, request }) => {
+  await ensureConnected(request);
+  await page.goto("/#/settings/links");
+  const ties = settingSwitch(page, "Relationships");
+  const things = settingSwitch(page, "Inventory");
+  const now = async (): Promise<boolean[]> => {
+    const app = await stateNow(request);
+    return [app.links, app.inventory];
+  };
+  const [ties0, things0] = (await now()) as [boolean, boolean];
+  await expect(ties).toBeChecked({ checked: ties0 });
+  await expect(things).toBeChecked({ checked: things0 });
+
+  await ties.click();
+  await expect.poll(now).toEqual([!ties0, things0]);
+  await expect(things).toBeChecked({ checked: things0 });
+  await things.click();
+  await expect.poll(now).toEqual([!ties0, !things0]);
+  await ties.click();
+  await expect.poll(now).toEqual([ties0, !things0]);
+  // It is saved, not only shown.
+  await page.reload();
+  await expect(ties).toBeChecked({ checked: ties0 });
+  await expect(things).toBeChecked({ checked: !things0 });
+  // As it was, for the tests that follow.
+  await things.click();
+  await expect.poll(now).toEqual([ties0, things0]);
 });
 
 test("a row says what it is in one line, and More opens the rest where it stands", async ({ page, request }) => {
