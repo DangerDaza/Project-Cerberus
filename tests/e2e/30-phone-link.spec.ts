@@ -18,6 +18,7 @@ import { devices, expect, test, type Locator, type Page } from "@playwright/test
 import jsQR from "jsqr";
 import type { RemoteStatus } from "../../src/shared/remote.ts";
 import type { AppState } from "../../src/shared/types.ts";
+import { freePair } from "../helpers/free-ports.ts";
 import { fakeReleases, standinProgram, type FakeReleases } from "../helpers/fake-releases.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -35,8 +36,8 @@ interface Copy {
 
 /** Start a Cerberus of its own, and the tunnel program wherever `env` says. `data` left out is a folder nobody has used. */
 async function startCopy(env: Record<string, string>, data = mkdtempSync(join(tmpdir(), "cerberus-phone-link-"))): Promise<Copy> {
-  const port = nextPort;
-  nextPort += 2;
+  const port = await freePair(nextPort);
+  nextPort = port + 2;
   const own: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) if (value !== undefined) own[key] = value;
   const child: ChildProcess = spawn(process.execPath, [join(root, "dist/server/main.js")], {

@@ -6,9 +6,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FullWord } from "../full.tsx";
 import { spanWords } from "../../shared/time.ts";
-import type { Person, PlayState, SinceScene } from "../../shared/types.ts";
+import type { Person, PlayState, SinceScene, TakenBack } from "../../shared/types.ts";
 import { sameSquare } from "../../shared/rulebook-map.ts";
 import { api, ApiError } from "../api.ts";
+import { useBargain } from "../bargain/useBargain.tsx";
 import { Frame, go, href, PageError, useApp, worldPageOf, type IndexWord, type StorySection } from "../App.tsx";
 import { ExtensionHost, ExtensionsPage, useExtensions } from "../extensions/Host.tsx";
 import { PersonForm } from "../people/PersonForm.tsx";
@@ -265,6 +266,8 @@ function PlayPages({
   // when it is over it comes back. A story opened with a fight already on stays where it was opened: the way there is on it.
   const fighting = state ? !!state.rulebook?.fight : null;
   const inDungeon = !!state?.dungeon?.now;
+  /** The dungeon the story has brought them to, if they stand before one now. */
+  const place = state?.dungeon?.ready[0];
   const wasFighting = useRef<boolean | null>(null);
   useEffect(() => {
     if (fighting === null) return;
@@ -403,14 +406,14 @@ function PlayPages({
   /** Undo, or Delete when it is given a line. */
   const undoFrom = play.undo;
   const takeBack = useCallback(
-    (from?: number): void => {
-      void undoFrom(from).then((restored) => {
+    (from?: number, since?: number): Promise<TakenBack | null> =>
+      undoFrom(from, since).then((restored) => {
         // Hand back what was written, unless something newer is already on the line.
         if (restored && (restored.text || restored.note) && !draftRef.current.text) {
           setDraft({ text: restored.text, note: restored.note || draftRef.current.note });
         }
-      });
-    },
+        return restored;
+      }),
     [undoFrom, setDraft],
   );
 
@@ -427,7 +430,7 @@ function PlayPages({
           if (ok && note) setDraft({ ...draftRef.current, note: "" });
         });
       },
-      undo: () => takeBack(),
+      undo: () => void takeBack(),
       cut: (messageId) => setCutting(messageId),
       saveEdit: (messageId, text) => act(() => api.editMessage(worldId, storyId, messageId, text)),
       chooseVersion: (messageId, index) => void act(() => api.chooseVersion(worldId, storyId, messageId, index)),
@@ -446,6 +449,8 @@ function PlayPages({
     // `takeBack` and `act` keep their identity, so this object does too.
     [act, takeBack, worldId, storyId, setDraft],
   );
+
+  const bargain = useBargain({ worldId, storyId, offer: state?.bargain.offer ?? null, ready: atStory && !busy && editing === null, act });
 
   const closeTellings = useCallback(() => setTelling(false), []);
   // With nothing left to list, the list is shut, so that it does not open by itself the next time there is.
@@ -576,7 +581,8 @@ function PlayPages({
         onDraft={(text) => setDraft({ ...draft, text })}
         onSend={send}
         onStop={play.stop}
-        onUndo={() => takeBack()}
+        onUndo={(since) => takeBack(undefined, since)}
+        onPutBack={putBack}
         act={(input) => act(() => api.dungeon(worldId, storyId, input))}
         toStory={() => go(href.story(worldId, storyId))}
         notices={toasts}
@@ -596,6 +602,13 @@ function PlayPages({
           <p className="row dungeon-on">
             <a className="btn btn-primary" href={href.story(worldId, storyId, "dungeon")}>
               Back to the map
+            </a>
+          </p>
+        )}
+        {!inDungeon && !book?.fight && !busy && place && (
+          <p className="row dungeon-on">
+            <a className="btn btn-primary" href={href.story(worldId, storyId, "dungeon")}>
+              Go into {place.name}
             </a>
           </p>
         )}
@@ -646,7 +659,6 @@ function PlayPages({
       offer(true, "Edit", () => setEditing(lastNarrator.id));
       offer(true, "Continue", transcriptActions.continueStory);
     }
-    offer(!!state.dungeon && !inDungeon && !book?.fight, "Go into a dungeon", () => go(href.story(worldId, storyId, "dungeon")), { opens: true });
     offer(state.canUndo && state.messages.length > 0, "Undo", transcriptActions.undo);
     offer(state.canRedo, "Put it back", putBack);
     offer(state.messages.some((m) => m.role === "narrator"), "End the scene", () => setEnding(true), {
@@ -786,6 +798,13 @@ function PlayPages({
           )}
           {state.sinceScene && !busy && (
             <SceneSince since={state.sinceScene} waiting={state.changes} people={state.people} memoryTo={href.story(worldId, storyId, "memory")} changesTo={href.changes(worldId, storyId)} />
+          )}
+          {bargain.recall && (
+            <p className="waiting-line">
+              <button type="button" className="btn btn-quiet btn-small" onClick={bargain.recall}>
+                Something is still waiting in the smoke.
+              </button>
+            </p>
           )}
           {state.changes > 0 && (
             <p className="waiting-line">
@@ -997,6 +1016,7 @@ function PlayPages({
             <ExperienceForm worldId={worldId} view={book.experience} onAdd={(input) => act(() => api.addExperience(worldId, storyId, input))} />
           </OverStory>
         )}
+        {bargain.screen}
         {ending && <EndScene state={state} onClose={() => setEnding(false)} onEnd={sceneActions.endScene} />}
       </div>
       </RulebookContext.Provider>

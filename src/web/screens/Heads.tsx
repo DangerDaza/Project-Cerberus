@@ -82,5 +82,5 @@ export function HeadsInStory({ open }: { /** Whether this part of Settings is th
   if (!worldId || none || !app.heads.on) return null;
   if (error) return <Notice>{error}</Notice>;
   if (!state) return open ? <Loading what="what the heads are doing" /> : null;
-  return <HeadsPanel worldId={worldId} storyId={state.story.id} title={state.story.title} heads={state.heads} act={act} />;
+  return <HeadsPanel worldId={worldId} storyId={state.story.id} title={state.story.title} heads={state.heads} bargain={state.bargain} act={act} />;
 }

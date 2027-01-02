@@ -647,6 +647,11 @@ export class WorldDb {
     this.db.setWhere("Message", { turn_id: turnId }, "n.story_id = $storyId AND n.turn_id IS NULL AND n.undone_at IS NULL", { storyId });
   }
 
+  /** The opposite of `adoptPendingEvents`, for these lines: they wait for the next reply again. */
+  releaseEvents(ids: readonly number[]): void {
+    for (const id of ids) this.db.set("Message", id, { turn_id: null });
+  }
+
   setMessageText(id: number, text: string): void {
     this.db.set("Message", id, { text });
   }
