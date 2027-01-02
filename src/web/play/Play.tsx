@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FullWord } from "../full.tsx";
 import { spanWords } from "../../shared/time.ts";
-import type { Person, PlayState, SinceScene } from "../../shared/types.ts";
+import type { Person, PlayState, SinceScene, TakenBack } from "../../shared/types.ts";
 import { sameSquare } from "../../shared/rulebook-map.ts";
 import { api, ApiError } from "../api.ts";
 import { useBargain } from "../bargain/useBargain.tsx";
@@ -404,14 +404,14 @@ function PlayPages({
   /** Undo, or Delete when it is given a line. */
   const undoFrom = play.undo;
   const takeBack = useCallback(
-    (from?: number): void => {
-      void undoFrom(from).then((restored) => {
+    (from?: number, since?: number): Promise<TakenBack | null> =>
+      undoFrom(from, since).then((restored) => {
         // Hand back what was written, unless something newer is already on the line.
         if (restored && (restored.text || restored.note) && !draftRef.current.text) {
           setDraft({ text: restored.text, note: restored.note || draftRef.current.note });
         }
-      });
-    },
+        return restored;
+      }),
     [undoFrom, setDraft],
   );
 
@@ -428,7 +428,7 @@ function PlayPages({
           if (ok && note) setDraft({ ...draftRef.current, note: "" });
         });
       },
-      undo: () => takeBack(),
+      undo: () => void takeBack(),
       cut: (messageId) => setCutting(messageId),
       saveEdit: (messageId, text) => act(() => api.editMessage(worldId, storyId, messageId, text)),
       chooseVersion: (messageId, index) => void act(() => api.chooseVersion(worldId, storyId, messageId, index)),
@@ -579,7 +579,8 @@ function PlayPages({
         onDraft={(text) => setDraft({ ...draft, text })}
         onSend={send}
         onStop={play.stop}
-        onUndo={() => takeBack()}
+        onUndo={(since) => takeBack(undefined, since)}
+        onPutBack={putBack}
         act={(input) => act(() => api.dungeon(worldId, storyId, input))}
         toStory={() => go(href.story(worldId, storyId))}
         notices={toasts}

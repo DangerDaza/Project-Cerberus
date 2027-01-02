@@ -50,6 +50,7 @@ import type {
   UnreadableWorld,
   WorldSummary,
   StarterInfo,
+  TakenBack,
 } from "../shared/types.ts";
 import type { LineInput, LockInput, OwnField, TrackHistory, WorldNow } from "../shared/tracker.ts";
 import type {
@@ -435,11 +436,12 @@ export const api = {
   regenerate: (worldId: string, storyId: number) =>
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/regenerate`, {}),
   stop: (worldId: string, storyId: number) => call<{ ok: boolean }>("POST", `${storyPath(worldId, storyId)}/stop`, {}),
-  undo: (worldId: string, storyId: number) =>
-    call<{ restored: { text: string; note: string }; state: PlayState }>("POST", `${storyPath(worldId, storyId)}/undo`, {}),
+  /** With `since`, nothing that stood in the story before that line is taken off. */
+  undo: (worldId: string, storyId: number, since?: number) =>
+    call<{ restored: TakenBack; state: PlayState }>("POST", `${storyPath(worldId, storyId)}/undo${since === undefined ? "" : `?since=${since}`}`, {}),
   /** Deletes a line and everything below it. */
   cut: (worldId: string, storyId: number, messageId: number) =>
-    call<{ restored: { text: string; note: string }; state: PlayState }>("POST", `${storyPath(worldId, storyId)}/messages/${messageId}/cut`, {}),
+    call<{ restored: TakenBack; state: PlayState }>("POST", `${storyPath(worldId, storyId)}/messages/${messageId}/cut`, {}),
   redo: (worldId: string, storyId: number) =>
     call<{ line: { text: string; note: string }; state: PlayState }>("POST", `${storyPath(worldId, storyId)}/redo`, {}),
   /** Swaps the story over to a telling that was left. Answers with the story as it then stands. */

@@ -7,6 +7,7 @@
 
 import type { DungeonDeed } from "../shared/dungeon.ts";
 import { dungeonLines, dungeonView, saidOnMap, wordsOnMap } from "./dungeon/dungeon.ts";
+import { inDungeon } from "./dungeon/visit.ts";
 import { Sibyl } from "./sibyl/sibyl.ts";
 import { randomInt } from "node:crypto";
 import { speakersIn } from "../shared/blocks.ts";
@@ -108,6 +109,7 @@ import { draftOf, dropDraft, keepDraft } from "./drafts.ts";
 import { getThinking, keepThought } from "./thoughts.ts";
 import { getLeftOff, leftOffOf } from "./leftoff.ts";
 import { canPutBack, keepStack, standing, undoneStack, type CastBefore, type Undone } from "./putback.ts";
+import type { TakenBack } from "../shared/types.ts";
 import { describeTelling, getTellings, keepLeft, keepStaleStack, MOST_TURNS, newestLine, tellingsInReach } from "./tellings.ts";
 
 export { UserError };
@@ -1332,6 +1334,11 @@ export class Play {
       unpass(world.rules.all, data.sceneId);
       // The scene is open again, so the account of it no longer covers it.
       world.memory.clearSceneNote(data.prevSceneId);
+    } else if (m.kind === "dungeon") {
+      // Enemies come into a scene, and go out of it, with the dungeon's own line.
+      const deed = parseJson<DungeonDeed>(m.data);
+      if (deed?.do === "fight") for (const id of deed.brings) world.removeCastMember(m.scene_id, id);
+      if (deed?.do === "leave") for (const id of deed.takes ?? []) world.setCastMember(m.scene_id, id, true, "");
     } else if (m.kind === "dice") {
       // A card the line ended stands again: a card is kept apart from the story's lines (rulebook/cards.ts).
       cardsBack(world, m);
@@ -1529,9 +1536,12 @@ export class Play {
    *
    * What is taken off is remembered, so `redo` can put it back while nothing
    * else has happened to the story.
+   *
+   * With `since`, a line of the story, nothing comes off but what was written
+   * after it: Undo on a dungeon's map gives the line the party went in with.
    */
-  undo(world: WorldDb, storyId: number): { text: string; note: string } {
-    return this.undoWhile(world, storyId, () => false);
+  undo(world: WorldDb, storyId: number, since?: number): TakenBack {
+    return this.undoWhile(world, storyId, () => false, since);
   }
 
   /**
@@ -1539,64 +1549,80 @@ export class Play {
    * line is off the story. An exchange comes off whole, so a reply takes what
    * was written to get it along. Each Undo can be put back like any other.
    */
-  cutFrom(world: WorldDb, storyId: number, messageId: number): { text: string; note: string } {
+  cutFrom(world: WorldDb, storyId: number, messageId: number): TakenBack {
     const message = world.getMessage(messageId);
     if (!message || message.story_id !== storyId || newestLine(world, storyId) < messageId) throw new UserError("That line is not in this story any more.", 404);
     return this.undoWhile(world, storyId, () => newestLine(world, storyId) >= messageId);
   }
 
   /** One Undo, and more for as long as `more` says so. All of them or none. Answers with what the earliest of them hands back. */
-  private undoWhile(world: WorldDb, storyId: number, more: () => boolean): { text: string; note: string } {
+  private undoWhile(world: WorldDb, storyId: number, more: () => boolean, since?: number): TakenBack {
     this.requireStory(world, storyId);
     this.requireIdle(world, storyId);
     return world.db.transaction(() => {
-      let line = this.undoOnce(world, storyId);
+      let line = this.undoOnce(world, storyId, since);
       while (more()) line = this.undoOnce(world, storyId);
       return line;
     });
   }
 
-  private undoOnce(world: WorldDb, storyId: number): { text: string; note: string } {
+  private undoOnce(world: WorldDb, storyId: number, since?: number): TakenBack {
     // Only Undos made one straight after another can be put back, newest first.
     const earlier = undoneStack(world, storyId);
     const fresh = earlier.at(-1)?.mark === standing(world, storyId);
     // The story moved on from what an earlier Undo took off. Where tellings are kept, that is one.
     if (!fresh && getTellings(this.app)) keepStaleStack(world, storyId, earlier);
     const stack = fresh ? earlier : [];
-    const took = this.takeOff(world, storyId);
+    const took = this.takeOff(world, storyId, since);
     keepStack(world, storyId, took.cast === null ? [] : [...stack, { kind: took.kind, id: took.id, cast: took.cast, line: took.line, mark: standing(world, storyId) }]);
-    return took.line;
+    return { ...took.line, took: took.words };
   }
 
   /**
    * Takes the newest thing off a story. Things done since the last reply (a
    * roll, someone joining, a new scene) come off one at a time, newest first;
    * with none of those, the last exchange comes off whole. `cast` is null when
-   * what came off began a new scene, which cannot be put back.
+   * what came off began a new scene, which cannot be put back. Nothing comes
+   * off that is not newer than the line `since`.
    */
-  private takeOff(world: WorldDb, storyId: number): { kind: Undone["kind"]; id: number; cast: CastBefore[] | null; line: { text: string; note: string } } {
+  private takeOff(world: WorldDb, storyId: number, since = 0): { kind: Undone["kind"]; id: number; cast: CastBefore[] | null; line: { text: string; note: string }; words: string } {
+    const only = (m: MessageRow): void => {
+      if (m.id <= since) throw new UserError("There is nothing more to take back in here. What came before you went in is taken back on the story's page.", 409);
+    };
     const latest = world.pendingEvents(storyId).at(-1);
     if (latest) {
+      only(latest);
       const cast = this.castBefore(world, [latest]);
       this.revertEvent(world, latest);
       world.markMessageUndone(latest.id);
-      return { kind: "event", id: latest.id, cast, line: { text: "", note: "" } };
+      return { kind: "event", id: latest.id, cast, line: { text: "", note: "" }, words: latest.text };
     }
     const turn = world.lastTurn(storyId);
     if (!turn || turn.kind === "opening") throw new UserError("There is nothing to undo. The opening of a story stays.");
-    const messages = world.turnMessages(turn.id);
+    const all = world.turnMessages(turn.id);
+    // What was done on a dungeon's map before this was said came one step at a time, and comes off so: it waits again
+    // for the next reply, and the next Undo takes the newest of it.
+    const spoke = all.findIndex((m) => m.role !== "event");
+    const steps = all.slice(0, Math.max(0, spoke));
+    const walked = steps.some((m) => m.kind === "dungeon") || (steps.length > 0 && inDungeon(world, storyId));
+    const messages = walked ? all.slice(spoke) : all;
+    if (messages[0]) only(messages[0]);
+    if (walked) world.releaseEvents(steps.map((m) => m.id));
     const cast = this.castBefore(world, messages);
     for (const m of [...messages].reverse()) {
       if (m.role === "event") this.revertEvent(world, m);
     }
     world.markTurnUndone(turn.id);
-    return { kind: "turn", id: turn.id, cast, line: { text: messages.find((m) => m.role === "player")?.text ?? "", note: turn.note } };
+    const text = messages.find((m) => m.role === "player")?.text ?? "";
+    return { kind: "turn", id: turn.id, cast, line: { text, note: turn.note }, words: text || (messages.findLast((m) => m.role === "narrator")?.text ?? "") };
   }
 
   /** Puts one thing Undo took off back on the story, and sets the people it moved as they stood. False when it is no longer there. */
   private putOn(world: WorldDb, u: Undone): boolean {
     const back = u.kind === "turn" ? world.restoreTurn(u.id) : world.restoreMessage(u.id);
     if (!back) return false;
+    // The steps on a dungeon's map that Undo let go of when it took this off belong to it again.
+    if (u.kind === "turn") world.adoptPendingEvents(world.getTurn(u.id)!.story_id, u.id);
     // A line that ended a card ends it again, oldest first, as it did when it was written (rulebook/cards.ts).
     const lines = u.kind === "turn" ? world.turnMessages(u.id) : [world.getMessage(u.id)];
     for (const m of lines) if (m?.role === "event") endCards(world, m);
@@ -1674,13 +1700,15 @@ export class Play {
         const data = parseJson<SceneEventData>(m.data);
         if (!data || data.prevSceneId !== null) return null;
       }
-      if (m.kind !== "cast") continue;
-      const data = parseJson<CastEventData>(m.data);
-      if (!data) continue;
-      const key = `${m.scene_id}:${data.personId}`;
-      if (out.has(key)) continue;
-      const now = world.rawCastMember(m.scene_id, data.personId);
-      out.set(key, { sceneId: m.scene_id, personId: data.personId, here: now ? { present: now.present, state: now.state } : null });
+      const deed = m.kind === "dungeon" ? parseJson<DungeonDeed>(m.data) : null;
+      const cast = m.kind === "cast" ? parseJson<CastEventData>(m.data)?.personId : undefined;
+      const moved = deed?.do === "fight" ? deed.brings : deed?.do === "leave" ? (deed.takes ?? []) : cast === undefined ? [] : [cast];
+      for (const personId of moved) {
+        const key = `${m.scene_id}:${personId}`;
+        if (out.has(key)) continue;
+        const now = world.rawCastMember(m.scene_id, personId);
+        out.set(key, { sceneId: m.scene_id, personId, here: now ? { present: now.present, state: now.state } : null });
+      }
     }
     return [...out.values()];
   }
