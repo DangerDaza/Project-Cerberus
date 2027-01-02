@@ -26,7 +26,7 @@ export interface DungeonMoment {
 
 /** Every moment of a dungeon that somebody may say something at, in the order the rooms stand in its plan. */
 export function momentsOf(d: Dungeon, been?: Been): DungeonMoment[] {
-  return [...(been ? [{ at: "back", lines: 2, says: `they were down here before, and come back down. It is as they left it. They have been in ${d.rooms.filter((r) => been.rooms.includes(r.id)).map((r) => r.name).join(", ")}.` }] : []), ...allMoments(d).filter((m) => !been || !isPast(m.at, been))];
+  return [...(been ? [{ at: "back", lines: 2, says: `they were in here before, and come back. It is as they left it. They have been in ${d.rooms.filter((r) => been.rooms.includes(r.id)).map((r) => r.name).join(", ")}.` }] : []), ...allMoments(d).filter((m) => !been || !isPast(m.at, been))];
 }
 
 /** What of a dungeon was done in earlier visits, as it has to do with what is still to be told. */
@@ -58,7 +58,7 @@ function allMoments(d: Dungeon): DungeonMoment[] {
       { at: `sprung:${t.id}`, lines: 1, says: `a trap has just gone off, and it may have hurt somebody. ${t.springs}` },
     ]),
     ...d.doors.flatMap((x): DungeonMoment[] => (x.needs ? [{ at: `lock:${x.id}`, lines: 2, says: `${x.name} does not open. ${x.shut ?? "It is locked."}` }] : [])),
-    { at: "fled", lines: 2, says: "they ran from a fight and are back at the foot of the stairs, and what they ran from is still down there" },
+    { at: "fled", lines: 2, says: "they ran from a fight and are back where they came in, and what they ran from is still in there" },
     { at: "down", lines: 2, says: "a fight is over, and one of them cannot get up and has to be carried" },
   ];
 }

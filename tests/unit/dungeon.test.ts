@@ -533,7 +533,7 @@ describe("in a story", () => {
     expect(now()).toMatchObject({ at: CRYPT.begins, open: ["hall-door"], said: [] });
     expect(now().rooms).toEqual(["foot", "saints", "bones"].filter((id) => now().rooms.includes(id)));
     expect(now().foes.map((f) => f.down).sort()).toEqual([false, false, true]);
-    expect(standinHeard[0]!.all).toContain("they were down here before");
+    expect(standinHeard[0]!.all).toContain("they were in here before");
     expect(standinHeard[0]!.all).not.toContain("room:saints (told of");
     does({ do: "move", to: { x: 18, y: 22 } });
     expect(told().at(-1)).toContain("(back)");

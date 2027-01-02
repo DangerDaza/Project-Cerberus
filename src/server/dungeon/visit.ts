@@ -4,8 +4,7 @@
 // It reads and writes nothing else. A fight's map asks it for the ground (rulebook/board.ts), and the dungeon's own
 // moves are in dungeon.ts.
 
-import { dungeonOf } from "../../shared/dungeon-crypt.ts";
-import { fightGround, groundNow, isDungeonGround, partyPlaces, roomAt, runOf, walkableNear, wayTo, type Beast, type Dungeon, type DungeonDeed, type DungeonFoes, type DungeonRun, type FoeSeen } from "../../shared/dungeon.ts";
+import { fightGround, groundNow, isDungeonGround, partyPlaces, roomAt, runOf, squaresOfBeast, walkableNear, wayTo, type Beast, type Dungeon, type DungeonDeed, type DungeonFoes, type DungeonRun, type FoeSeen } from "../../shared/dungeon.ts";
 import { boardReader, standOf, type Board } from "../../shared/rulebook-board.ts";
 import type { Outcome } from "../../shared/rulebook-fight.ts";
 import { canAct } from "../../shared/rulebook-full.ts";
@@ -14,6 +13,7 @@ import { solidAt, type Ground, type Square } from "../../shared/rulebook-map.ts"
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type MessageRow, type WorldDb } from "../db/worlddb.ts";
 import { standingIn } from "../rulebook/full.ts";
+import { planOf } from "./places.ts";
 
 type FightDeed = Extract<DungeonDeed, { do: "fight" }>;
 
@@ -45,7 +45,7 @@ export interface Visit {
 export const deedOf = (m: MessageRow): DungeonDeed | null => (m.kind === "dungeon" ? parseJson<DungeonDeed>(m.data) : null);
 
 /** The visit that is on in these lines of a story. Null when nobody is in a dungeon. */
-export function visitOf(messages: readonly MessageRow[]): Visit | null {
+export function visitOf(world: WorldDb, messages: readonly MessageRow[]): Visit | null {
   const deeds: DungeonDeed[] = [];
   let entered = 0;
   let fights: Fought[] = [];
@@ -86,16 +86,10 @@ export function visitOf(messages: readonly MessageRow[]): Visit | null {
     if (now) now.board = board && isDungeonGround(board.ground) ? { ...board, stands: [...board.stands] } : null;
     if (line.fight?.type === "leave" && line.fight.over) ends();
   }
-  const run = runOf(deeds, dungeonOf);
-  const d = run && dungeonOf(run.dungeon);
+  const run = runOf(deeds, (id) => planOf(world, id));
+  const d = run && planOf(world, run.dungeon);
   return run && d ? { run, d, entered, again, fights, waits } : null;
 }
-
-/** The dungeons somebody went into in these lines. */
-export const beenBefore = (messages: readonly MessageRow[]): ReadonlySet<string> => new Set(messages.flatMap((m) => {
-  const deed = deedOf(m);
-  return deed?.do === "enter" ? [deed.dungeon] : [];
-}));
 
 // ---- where the party stands ----------------------------------------------------------------------------------------
 
@@ -196,7 +190,7 @@ export function deadOf(world: WorldDb, storyId: number, v: Visit): FoeSeen[] {
 
 /** The ground a fight is on that begins now, and where those of it stand whose places are known. Null outside a dungeon. */
 export function groundHere(world: WorldDb, storyId: number): { ground: ReadyGround; stands: ReadonlyMap<number, Square> } | null {
-  const v = visitOf(world.listMessages(storyId));
+  const v = visitOf(world, world.listMessages(storyId));
   if (!v) return null;
   const ground = fightGround(v.d, v.run);
   const own = world.getStory(storyId)!.player_id;
@@ -208,8 +202,8 @@ export function groundHere(world: WorldDb, storyId: number): { ground: ReadyGrou
 }
 
 /** The player's character where they stand, and the others of the party about them. */
-export function partyOn(d: Dungeon, ground: Ground, at: Square, party: readonly number[], foes: readonly Square[]): [number, Square][] {
-  const places = [at, ...partyPlaces(d, ground, at, party.length - 1, foes)];
+export function partyOn(d: Dungeon, ground: Ground, at: Square, party: readonly number[], foes: readonly (Square & { look?: string })[]): [number, Square][] {
+  const places = [at, ...partyPlaces(d, ground, at, party.length - 1, foes.flatMap((f) => squaresOfBeast({ ...f, look: f.look ?? "" })))];
   return party.flatMap((id, i) => (places[i] ? [[id, places[i]] as [number, Square]] : []));
 }
 
@@ -223,4 +217,4 @@ function farIn(d: Dungeon, ground: Ground, at: Square): Square {
 }
 
 /** Whether the story's party is down in a dungeon. */
-export const inDungeon = (world: WorldDb, storyId: number): boolean => visitOf(world.listMessages(storyId)) !== null;
+export const inDungeon = (world: WorldDb, storyId: number): boolean => visitOf(world, world.listMessages(storyId)) !== null;

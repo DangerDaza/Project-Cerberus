@@ -7,6 +7,8 @@
 
 import type { DungeonDeed } from "../shared/dungeon.ts";
 import { dungeonLines, dungeonView, saidOnMap, wordsOnMap } from "./dungeon/dungeon.ts";
+import { dressPlace } from "./dungeon/dress.ts";
+import { bookPartPlaces, takePlace } from "./dungeon/places.ts";
 import { inDungeon } from "./dungeon/visit.ts";
 import { Sibyl } from "./sibyl/sibyl.ts";
 import { randomInt } from "node:crypto";
@@ -833,7 +835,7 @@ export class Play {
       action: opts.action,
       note: opts.note,
       rolls: this.rollsAtOnce ? rollReminder(world, storyId, settledIn(history), spellsSettledIn(world, storyId, history)) : "",
-      length: saidOnMap(history) ? wordsOnMap(job) : job,
+      length: saidOnMap(world, history) ? wordsOnMap(job) : job,
       ...(focus ? { focus } : {}),
       memory,
       now,
@@ -852,7 +854,7 @@ export class Play {
       lore: lore?.prompt,
       standing: this.notes.trackerOn() ? standingLines(world, storyId) : "",
       hour: hour?.text ?? "",
-      rulebook: [bookPartUses(world), bookPartGoods(world)].filter(Boolean).join("\n\n"),
+      rulebook: [bookPartUses(world), bookPartGoods(world), bookPartPlaces(world)].filter(Boolean).join("\n\n"),
       carried: goodsLines(world, storyId),
       sheets: sheetLines(world, storyId),
       hurt: hurtLines(world, storyId),
@@ -974,6 +976,7 @@ export class Play {
       servedModel?: string;
     }): void => {
       const costUsd = estimateCostUsd(f.servedModel ?? model, f.usage ?? null);
+      let place: string | undefined;
       world.db.transaction(() => {
         // In a world played by the rule book, what the narrator says changed hands and a roll it asked for come out of its words here.
         const reply = { turnId: turn.id, messageId: message.id, variantId: variant.id, status: f.status };
@@ -982,6 +985,8 @@ export class Play {
         if (stop?.past) live.text = live.text.slice(0, stop.end);
         live.text = takeGoods(world, storyId, { ...reply, text: live.text });
         live.text = takeFight(world, storyId, { ...reply, text: live.text });
+        const came = takePlace(world, storyId, { ...reply, text: live.text }, inDungeon(world, storyId));
+        [live.text, place] = [came.text, came.made];
         live.text = takeSpells(world, storyId, { ...reply, text: live.text });
         live.text = takeAsk(world, storyId, { ...reply, text: live.text });
         world.finishVariant(variant.id, {
@@ -1014,6 +1019,8 @@ export class Play {
       }
       // It came to blows: the fight is set up at once, so that the screen has it when it hears the reply is over.
       if (f.status === "done" && world.getMessage(message.id)?.active_variant_id === variant.id) this.beginCalled(world, storyId);
+      // They stand before a dungeon nobody has seen: what its rooms are and hold is written while the player reads.
+      if (place) void dressPlace(this.app, world, storyId, place);
       // How everyone hangs together is worked out once, for a world that was here before there were links.
       if (f.status === "done" && world.getStory(storyId)?.sealed !== 1) void workOutOnce(this.app, world);
       if (f.status === "done") this.freshAfter(world, storyId, live.text);
