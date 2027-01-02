@@ -14,7 +14,8 @@ import { armorNamed, eatenTo } from "./rulebook-armor.ts";
 import { BOND_PLUS, bondOf, bondShared, outside, owesFor, shieldBurns, takenIn, unboundOf, wardSpent, whereGone } from "./rulebook-wards.ts";
 import { RIDES } from "./rulebook-mind.ts";
 import { breakAsks, breakRule } from "./rulebook-breakfree.ts";
-import { areaOf, hurtsDice } from "./rulebook-area.ts";
+import { areaOf, hurtsDice, inArea, intoArea } from "./rulebook-area.ts";
+import { spillOf } from "./rulebook-spills.ts";
 import { isObscured } from "./rulebook-sight.ts";
 import { commandWords } from "./rulebook-command.ts";
 import { turnTakers } from "./rulebook-fight.ts";
@@ -544,6 +545,11 @@ export interface Given {
      * starts its turn in the Sphere must succeed on a Constitution saving throw").
      */
     begins?: true;
+    /**
+     * It is asked only of whoever comes in, and never of whoever stays there (Caltrops: "A creature that enters this area
+     * for the first time on a turn"; docs/rulebook.md R238).
+     */
+    comes?: true;
     /** A failed one drives them this many feet from whoever did it (Gust of Wind: "or be pushed 15 feet away from you"). */
     pushes?: number;
     /** A failed one ends their Concentration (Sleet Storm: "or have the Prone condition and lose Concentration"). */
@@ -1332,9 +1338,9 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   enfeebled: (g) => `${g.who} has Disadvantage on attack rolls, checks and saving throws made with Strength, and takes 1d${feebleDie(g)} off every damage roll`,
   either: (g) => `${g.who} takes an action or a Bonus Action on their turn, and not both`,
   unmoved: (g) => `${g.who} has withstood ${g.source}, and it does nothing to them for a day`,
-  within: (g) => `${g.who} stands in ${areaOf(g.source)}`,
+  within: (g) => `${g.who} stands ${inArea(g.source)}`,
   emanates: (g) => `${g.who} has ${areaOf(g.source)} around them`,
-  lays: (g) => `${areaOf(g.source)} of ${g.who}'s casting ${/s$/.test(areaOf(g.source)) ? "lie" : "lies"} on the map`,
+  lays: (g) => `${spillOf(g.source) ? `${g.who}'s ${areaOf(g.source).replace(/^the /, "")}` : `${areaOf(g.source)} of ${g.who}'s casting`} ${/s$/.test(areaOf(g.source)) ? "lie" : "lies"} on the map`,
   resists: (g) => `${g.who} has Resistance to ${listed(g.kinds ?? []) || "one type of"} damage`,
   braced: (g) => `${g.who} has Advantage on saving throws to avoid or end the ${conditionName(g.against ?? "")} condition`,
   seared: (g) => `${g.source}'s fire is on ${g.who}`,
@@ -1464,6 +1470,10 @@ export function givenWords(g: Given): string {
   // A command says its own turn, and what that turn holds.
   if (g.what === "commanded") return what;
   // Where they stand, and what standing there asks of them.
+  // What was spilled on the ground asks nothing of whoever stays on it, and its saving throw of whoever comes (rulebook-spills.ts).
+  const spill = g.what === "within" || g.what === "lays" ? spillOf(g.source) : undefined;
+  if (spill && g.what === "within") return `${what}, and nothing happens to them for staying there.`;
+  if (spill) return `${what[0]!.toUpperCase()}${what.slice(1)}: a Dexterity saving throw against ${spill.dc} for whoever comes ${intoArea(g.source)}, or they ${spill.risks}.`;
   if (g.what === "within" && g.safe) return `${what}, which does them no harm. An enemy who comes at them comes into it.`;
   if (g.what === "within") {
     const asks = [

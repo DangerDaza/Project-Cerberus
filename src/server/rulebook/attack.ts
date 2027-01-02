@@ -105,6 +105,7 @@ import { eats } from "./goods.ts";
 import { isMagic } from "../../shared/rulebook-spell-weapons.ts";
 import { aimAt, ranAt, standOf, type Aim } from "../../shared/rulebook-board.ts";
 import { feetApart } from "../../shared/rulebook-map.ts";
+import { chained } from "../../shared/rulebook-spills.ts";
 import { boardNow } from "./board.ts";
 
 const id = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
@@ -1022,6 +1023,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     if (!at.hit || !at.stands || name === "Nick") return undefined;
     // equipment/weapons/mastery-properties/push: "if it is Large or smaller".
     if (name === "Push" && !largeOrSmaller(sheetIn(world, storyId, target!.id))) return undefined;
+    // And where no hunting trap has them on its chain (docs/rulebook.md R238).
+    if (name === "Push" && chained(lastingNow(world, storyId), target!.id)) return undefined;
     if (name === "Push") return { name, says: `Push: ${target!.name} is driven 10 feet back.` };
     if (name === "Sap") return { name, says: `Sap: ${target!.name} has Disadvantage on their next attack.` };
     if (name === "Topple") {

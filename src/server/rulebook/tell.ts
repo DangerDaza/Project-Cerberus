@@ -47,6 +47,7 @@ import { lastingNow, turnLeftNow } from "./stance.ts";
 import { vitalsNow } from "./used.ts";
 import { buildTellPrompt, readTell, type Deed, type Outcome, type TellPerson } from "./tellwords.ts";
 import { carriedNamed } from "../../shared/rulebook-carried.ts";
+import { packsHold } from "../../shared/rulebook-packs.ts";
 import { healsFor, POTIONS, thrown } from "./potions.ts";
 import { sheetIn } from "./shape.ts";
 import { wieldable } from "./wield.ts";
@@ -108,7 +109,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
       chokes: lasting.some((g) => g.what === "choking" && g.personId === f.personId),
       ready: waits.get(f.personId) ? readyFor(waits.get(f.personId)!) : "",
       // The berries of Goodberry they hold are told with what they carry: the narrator needs no other word for them.
-      carries: [goods && !noGoods(goods) ? goodsWords(goods) : "", mine && berriesHeld(lasting, f.personId) > 0 ? berriesCarried(berriesHeld(lasting, f.personId)) : ""].filter(Boolean).join(", "),
+      carries: [goods && !noGoods(goods) ? goodsWords(goods) : "", ...(goods ? packsHold(goods.things, (name) => carriedNamed(name) !== undefined) : []), mine && berriesHeld(lasting, f.personId) > 0 ? berriesCarried(berriesHeld(lasting, f.personId)) : ""].filter(Boolean).join(", "),
     };
   };
   const now = state.fighters.find((f) => f.personId === state.turn);

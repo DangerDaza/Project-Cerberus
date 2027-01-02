@@ -20,6 +20,7 @@ import { bookCondition } from "../../shared/rulebook-play.ts";
 import { quickOf } from "../../shared/rulebook-quick.ts";
 import { afterWords, didWords } from "../../shared/rulebook-short.ts";
 import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
+import { spillOf } from "../../shared/rulebook-spills.ts";
 import { heldLine, type Held } from "../../shared/rulebook-spells.ts";
 import { tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
 import { feetLeft, stepFeet, type Spends } from "../../shared/rulebook-turn.ts";
@@ -52,7 +53,7 @@ const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger
  */
 export function areaBegins(world: WorldDb, storyId: number, personId: number): void {
   for (const g of standsIn(lastingNow(world, storyId), personId)) {
-    if (g.enters?.when === "end") continue;
+    if (g.enters?.when === "end" || g.enters?.comes) continue;
     try {
       areaSave(world, storyId, g, { writing: false });
     } catch (err) {
@@ -88,7 +89,9 @@ export function areaEnds(world: WorldDb, storyId: number, personId: number, made
  */
 export function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writing: boolean; entering?: true }): DiceRoll | null {
   const enters = g.enters;
-  if (!enters || g.safe || (caught(lastingNow(world, storyId), g) && !(enters.hurts && ownDoes(g.source)))) return null;
+  // What was spilled on the ground is no spell, and nobody's blow: it hurts whoever treads on it, held by it or not.
+  const spill = spillOf(g.source);
+  if (!enters || g.safe || (caught(lastingNow(world, storyId), g) && !(enters.hurts && (spill || ownDoes(g.source))))) return null;
   const entering = opts.entering === true;
   const ends = !entering && enters.when === "end";
   const mark = { by: g.by, source: g.source };
@@ -128,12 +131,12 @@ export function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writ
       // in for, and so the doing of whoever struck it.
       ...(entering ? {} : ends ? { due: mark } : { began: true as const }),
       // The damage of a saving throw made on the way in, or as a turn begins there, is the doing of whoever the area is of, as a turn's end's is.
-      ...(!ends && hurts ? { dealer: g.by } : {}),
-      spell: true,
+      ...(!ends && hurts && !spill ? { dealer: g.by } : {}),
+      ...(spill ? {} : { spell: true as const }),
       gives: (success) => (success ? [] : then),
       ...(spent ? { lifts: () => spent } : {}),
       ...(pushes > 0 ? { away: (success: boolean) => (success ? [] : [{ personId: g.personId, feet: pushes, by: g.by }]) } : {}),
-      comes: (success) => [
+      comes: (success) => spill ? [spill.came(g.who, success)] : [
         // An area that only deals damage holds nobody: its line says the damage, and no more.
         ...(pushes > 0 ? [success ? `${g.who} stands fast against ${areaOf(g.source)}.` : `${g.who} is driven ${pushes} feet back.`] : []),
         ...(then.length > 0 || (!hurts && !pushes && (success || !drops))
@@ -188,7 +191,7 @@ function areaHarm(world: WorldDb, storyId: number, g: Given, hurts: NonNullable<
  */
 function areaHurt(world: WorldDb, storyId: number, g: Given, hurts: NonNullable<NonNullable<Given["enters"]>["hurts"]>, success: boolean): { book?: BookEvent; stood?: Stood; held?: Held; says: string[]; lifts?: Lift[] } {
   const dice = Array.from({ length: hurts.count }, () => dieOf(g.by, hurts.sides));
-  const feeble = lastingFeeble(lastingNow(world, storyId), g.by);
+  const feeble = spillOf(g.source) ? undefined : lastingFeeble(lastingNow(world, storyId), g.by);
   const off = feeble ? dieOf(g.by, feebleDie(feeble)) : 0;
   const rolled = Math.max(0, dice.reduce((a, b) => a + b, 0) + (hurts.plus ?? 0) - off);
   // rules-glossary/rules-definitions/round-down: "Whenever you divide or multiply a number in the game, round down if you end up with a fraction".

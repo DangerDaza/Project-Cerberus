@@ -8,7 +8,7 @@
 import { gapOf, heightOf } from "../../shared/rulebook-aloft.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
 import { ATTACK_EFFECTS, attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
-import { areaOf, reachFeet, standsIn } from "../../shared/rulebook-area.ts";
+import { intoArea, outOfArea, reachFeet, standsIn } from "../../shared/rulebook-area.ts";
 import { aimAt, besideOf, bestSpot, boardOf, canRun, hurtsOf, insideOf, leapTo, riseTo, spellFeet, standOf, walkWords, waysOf, wayTo, worstOn, type Board, type MapView, type OnMap, type WalkView, type Way, type Wings } from "../../shared/rulebook-board.ts";
 import { classStateOf } from "../../shared/rulebook-classes.ts";
 import type { Fighter, FightState, Side } from "../../shared/rulebook-fight.ts";
@@ -466,7 +466,7 @@ function goesWay(world: WorldDb, storyId: number, personId: number, way: Way, ho
     const meets = is.filter((x) => insideOf(after, x) !== personId && gapOf(high, x, personId) <= SQUARE_FEET).map(nameOf);
     // The squares take them into a spell's area, or out of one: the line of the walk has it on them.
     const cross = path.length > 0 ? crossings(world, storyId, after).find((c) => c.personId === personId) : undefined;
-    const ends = [...(cross ? cross.out.map((g) => `out of ${areaOf(g.source)}`) : []), ...(cross ? cross.into.map((z) => `into ${areaOf(z.given.source)}`) : [])];
+    const ends = [...(cross ? cross.out.map((g) => outOfArea(g.source)) : []), ...(cross ? cross.into.map((z) => intoArea(z.given.source)) : [])];
     const says =
       path.length > 0 && how.leaps
         ? `${me.name} leaps ${feetApart(from, end)} feet${ends.length > 0 ? `, ${ends.join(" and ")}` : ""}${meets.length > 0 ? `, and lands beside ${listed(meets)}` : ""}.`

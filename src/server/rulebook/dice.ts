@@ -31,6 +31,7 @@ import { answersNow, theirChoice } from "./answer.ts";
 import { settleAreas } from "./zones.ts";
 import { settleBeads } from "./bead.ts";
 import { settleFalls } from "./height.ts";
+import { chained, chainedSays } from "../../shared/rulebook-spills.ts";
 
 let open: { did: Tape["did"]; request: unknown; dice: Rolled[]; tests: Tested[]; once?: true } | null = null;
 /** How many attack rolls, checks and saving throws the line being made has thrown so far, tape or none. */
@@ -123,19 +124,24 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
       [...new Set(made.tests.filter((t) => !t.ok && t.count > 0).map((t) => t.who))].some((who) => mendersNow(world, line.storyId, who).length > 0) ||
       [...new Set(made.tests.filter((t) => t.ok && !t.flat && t.count > 0).map((t) => t.who))].some((who) => mendersNow(world, line.storyId, who, { spoils: true }).length > 0));
   // In a fight on a map, whoever the line drives off or draws near stands somewhere else after it (docs/rulebook.md R131).
-  const moves = !line.data.board?.stands && (line.data.away?.length || line.data.attack?.mastery?.name === "Push");
-  const shoved = moves ? shovedBy(boardOf(linesNow(world, line.storyId)), line.data, (id) => clingersOf(lastingNow(world, line.storyId), id).map((g) => g.by)) : [];
+  // A hunting trap's chain lets nobody be driven farther than its three feet, which is less than a square (docs/rulebook.md R238).
+  const chains = (line.data.away ?? []).filter((a) => (a.feet !== undefined || a.near !== undefined) && chained(lastingNow(world, line.storyId), a.personId));
+  const { away: driven, ...still } = line.data;
+  const gone = (driven ?? []).filter((a) => !chains.includes(a));
+  const does: DiceRoll = chains.length > 0 ? { ...still, ...(gone.length > 0 ? { away: gone } : {}) } : line.data;
+  const moves = !does.board?.stands && (does.away?.length || does.attack?.mastery?.name === "Push");
+  const shoved = moves ? shovedBy(boardOf(linesNow(world, line.storyId)), does, (id) => clingersOf(lastingNow(world, line.storyId), id).map((g) => g.by)) : [];
   const healed = healedCards(world, line.storyId, line.data);
   const tape: Tape | undefined = made ? { did: made.did, request: made.request, dice: made.dice, ...(made.tests.length > 0 ? { tests: made.tests } : {}) } : undefined;
   const data: DiceRoll = {
-    ...line.data,
+    ...does,
     ...(healed.length > 0 ? { cards: [...new Set([...(line.data.cards ?? []), ...healed.map((h) => h.id)])] } : {}),
     ...(shoved.length > 0 ? { board: { ...line.data.board, stands: shoved } } : {}),
     ...(by ? { inspired: by } : {}),
     ...(mended ? { mended } : {}),
     ...(tape && !made?.once && (could || line.data.waits) ? { tape } : {}),
   };
-  const text = [line.text, ...(by ? [againWords(by)] : []), ...(mended ? [mendWords(mended)] : []), ...healed.map((h) => `${h.who} is no longer Hurt.`)].join(" ");
+  const text = [line.text, ...[...new Set(chains.map((a) => a.personId))].map((id) => chainedSays(world.getPerson(id)?.name ?? "")), ...(by ? [againWords(by)] : []), ...(mended ? [mendWords(mended)] : []), ...healed.map((h) => `${h.who} is no longer Hurt.`)].join(" ");
   const row = world.addMessage({ storyId: line.storyId, sceneId: line.sceneId, turnId: null, role: "event", kind: "dice", text, data });
   // The cards the line says it ended are ended as it is written, and as its doing, so that taking it back finds them.
   endCards(world, row);

@@ -34,6 +34,7 @@ import type { Held } from "./rulebook-spells.ts";
 import type { HitAnswer } from "./rulebook-answers.ts";
 import type { Inspires } from "./rulebook-mend.ts";
 import { clad, hindersOf } from "./rulebook-armor.ts";
+import type { AreaAt, Square } from "./rulebook-map.ts";
 import type { Given, GivenId } from "./rulebook-lasting.ts";
 import { flurryHit, monkHit, timesUsed, type HitDone, type Leaves, type TurnDone } from "./rulebook-leaves.ts";
 import { featFeatures } from "./rulebook-featlist.ts";
@@ -1345,7 +1346,9 @@ export type Ask =
   // A second thing chosen beside the first: the spell that comes in for the one that goes.
   | { kind: "other"; label: string; options: { id: string; name: string }[] }
   | { kind: "slots"; label: string; budget: number; levels: { level: number; spent: number }[] }
-  | { kind: "text"; label: string };
+  | { kind: "text"; label: string }
+  // A place on the map of a fight, pointed at there. `spill`: what is laid on it, and `at` where that goes when nobody says.
+  | { kind: "place"; label: string; spill: string; at: AreaAt };
 
 export interface UseInput {
   target?: number;
@@ -1356,6 +1359,8 @@ export interface UseInput {
   other?: string;
   slots?: number[];
   text?: string;
+  /** The point on the map what is laid goes about. */
+  place?: Square;
 }
 
 /** One thing that can be used, as the play screen shows it. */
@@ -1424,6 +1429,8 @@ export interface UseOutcome {
   plus?: number;
   total?: number;
   what?: string;
+  /** What is laid on the map, and where: nearest to an enemy when nobody says (docs/rulebook.md R238). */
+  lays?: { name: string; place?: Square };
   /** How long what it switches on lasts, where the book counts that in hours. */
   hours?: number;
   /** A prepared spell swapped for another of their spellbook: the server changes the sheet that is kept. */

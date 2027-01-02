@@ -7,14 +7,15 @@
 
 import { mindBegins } from "./mind.ts";
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
-import { BREAK_FREE, BREAK_FREE_ID, breakCame, breakRule, breakTries, endsFor, midst, notTheirSide, pullCame, pullTries, startsCame, startsLabel, startsWhy } from "../../shared/rulebook-breakfree.ts";
+import { BREAK_FREE, BREAK_FREE_ID, breakCame, breakRule, breakTries, endsFor, failsWhy, midst, notTheirSide, pullCame, pullTries, startsCame, startsLabel, startsWhy } from "../../shared/rulebook-breakfree.ts";
 import { useSaveLine, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { outCame, outTries, stingWhy } from "../../shared/rulebook-engulf.ts";
 import { ledBy } from "../../shared/rulebook-fight.ts";
 import { BURNING } from "../../shared/rulebook-fire.ts";
 import { feebleDie, feebleDamageWhy, lastingFeeble, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { ABILITY_NAME, bookCondition } from "../../shared/rulebook-play.ts";
-import { castingOf, type Held } from "../../shared/rulebook-spells.ts";
+import { damageTypeFrom, eventLine } from "../../shared/rulebook-full.ts";
+import { castingOf, heldLine, type Held } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
@@ -24,7 +25,7 @@ import { clingsBegins } from "./clings.ts";
 import { sentAway } from "./away.ts";
 import { apart, beginRoll, dieOf, writeRoll } from "./dice.ts";
 import { fightNow } from "./fight.ts";
-import { bookEvents, changeHitPoints, requireFull, rollCheckNow, sceneIds, standingIn, standingNow } from "./full.ts";
+import { bookEvents, changeHitPoints, hurtNow, requireFull, rollCheckNow, sceneIds, standingIn, standingNow } from "./full.ts";
 import { roll, toldToFree } from "./grapple.ts";
 import { actsBegin } from "./acts.ts";
 import { spellEvents } from "./hold.ts";
@@ -95,7 +96,7 @@ export function breakFree(world: WorldDb, storyId: number, raw: unknown, opts: {
     return data;
   }
   const tries = rule.tries;
-  const check = roll(world, storyId, person, tries?.kind ?? "check", hold.breaks!, tries ? hold.what : puller || into ? "" : "restrained", hold.by, [tries ? { ability: tries.ability, skill: tries.skill ?? "" } : { ability: "str", skill: "athletics" }]);
+  const check = roll(world, storyId, person, tries?.kind ?? "check", hold.breaks!, tries ? hold.what : puller || into || rule.is ? "" : "restrained", hold.by, [tries ? { ability: tries.ability, skill: tries.skill ?? "" } : { ability: "str", skill: "athletics" }]);
   // "On a success, the spell ends": whoever cast it holds it no longer, and the line says so as one let go does.
   const caster = world.getPerson(hold.by);
   const ends = check.success && rule.ends === true && castingOf(spellEvents(world, storyId), hold.by).holding === hold.source;
@@ -104,8 +105,12 @@ export function breakFree(world: WorldDb, storyId: number, raw: unknown, opts: {
   // the webs still (src/shared/rulebook-area.ts).
   const lifts = free(check.success);
   const use: UseRoll = { personId: person.id, who: person.name, action: BREAK_FREE_ID, name: tries?.button ?? BREAK_FREE, spent: [], notes: [], saves: [check] };
+  // "Each failed check deals 1 Piercing damage to the trapped creature": in the check's own line, so a roll that is mended takes it back.
+  const bites = rule.fails && !check.success ? hurtNow(world, storyId, held.id, rule.fails.amount, damageTypeFrom(rule.fails.kind) ?? "", { from: hold.source }) : null;
+  if (bites) use.results = [bites];
+  const bitten = bites ? ` ${failsWhy(hold.source, rule.fails!)} ${eventLine(bites.book, bites.stood)}${bites.held ? ` ${heldLine(bites.held)}` : ""}` : "";
   const data: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...paid, ...(lifts.length > 0 ? { lifts } : {}), ...(stopped ? { held: stopped } : {}) };
-  writeRoll(world, { storyId, sceneId: scene.id, text: `${tries ? tries.says(person.name) : into ? outTries(person.name, held.name, into) : puller ? pullTries(person.name, held.name, puller) : breakTries(person.name, held.name, hold.source)} ${useSaveLine(check, ABILITY_NAME[check.ability])} ${tries ? tries.came(held.name, check.success) : into ? outCame(held.name, into, check.success) : puller ? pullCame(held.name, puller, check.success) : breakCame(held.name, hold.source, check.success, rule.ends === true)}`, data });
+  writeRoll(world, { storyId, sceneId: scene.id, text: `${tries ? tries.says(person.name) : into ? outTries(person.name, held.name, into) : puller ? pullTries(person.name, held.name, puller) : breakTries(person.name, held.name, hold.source)} ${useSaveLine(check, ABILITY_NAME[check.ability])} ${tries ? tries.came(held.name, check.success) : into ? outCame(held.name, into, check.success) : puller ? pullCame(held.name, puller, check.success) : breakCame(held.name, hold.source, check.success, rule.ends === true)}${bitten}`, data });
   if (hold.stings && person.id !== held.id) stungBy(world, storyId, person, hold);
   return data;
 }

@@ -66,7 +66,7 @@ export interface Leaves {
    * with there, against the spell save DC of whoever did it, and what a failed one leaves on them. With
    * `when: "end"` it is the saving throw each of their turns ends with there.
    */
-  enters?: { ability: string; leaves: readonly Leaves[]; when?: "end"; hurts?: AreaHurts & { more?: number }; once?: true; begins?: true; drops?: true; pushes?: number; times?: number; timesMore?: number };
+  enters?: { ability: string; leaves: readonly Leaves[]; when?: "end"; hurts?: AreaHurts & { more?: number }; once?: true; begins?: true; comes?: true; drops?: true; pushes?: number; times?: number; timesMore?: number };
   /** For "within": the feet of movement that take them out of it. */
   out?: number;
   /** For "within": the feet more that it takes for each spell slot level above the spell's own (Fog Cloud). */
@@ -187,6 +187,7 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
             ...(l.enters.times ? { times: l.enters.times + (l.enters.timesMore ?? 0) * (spell?.above ?? 0) } : {}),
             ...(l.enters.once ? { once: true as const } : {}),
             ...(l.enters.begins ? { begins: true as const } : {}),
+            ...(l.enters.comes ? { comes: true as const } : {}),
             ...(l.enters.pushes ? { pushes: l.enters.pushes } : {}),
             ...(l.enters.drops ? { drops: true as const } : {}),
           },

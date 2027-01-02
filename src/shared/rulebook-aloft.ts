@@ -7,6 +7,7 @@
 import { SQUARE_FEET } from "./rulebook-map.ts";
 import type { FlySpeed } from "./rulebook-full.ts";
 import type { Given } from "./rulebook-lasting.ts";
+import { spillOf } from "./rulebook-spills.ts";
 
 export const FLY = "Fly";
 export const LEVITATE = "Levitate";
@@ -32,7 +33,7 @@ export const tooHigh = (on: readonly Given[], by: number, target: { id: number; 
 
 /** Areas that lie on the ground and do nothing to whoever is above it. */
 const ON_GROUND: ReadonlySet<string> = new Set(["Grease", "Entangle", "Spike Growth", "Black Tentacles"]);
-export const passesOver = (on: readonly Given[], source: string, personId: number): boolean => ON_GROUND.has(source) && heightOf(on, personId) >= SQUARE_FEET;
+export const passesOver = (on: readonly Given[], source: string, personId: number): boolean => (ON_GROUND.has(source) || spillOf(source) !== undefined) && heightOf(on, personId) >= SQUARE_FEET;
 
 /** What a spell has somebody fly with, when one does. */
 export const wingsOf = (on: readonly Given[], personId: number): Given | undefined => on.find((g) => g.what === "flies" && g.personId === personId);

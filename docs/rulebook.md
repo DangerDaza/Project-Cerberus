@@ -14130,8 +14130,8 @@ does not write a flask as something somebody was trained in (pick 1450).
 
 Not done: a thing is offered to somebody with a class and to nobody else; the narrator’s words
 still give them a potion. A net that has held somebody is gone, where the book has it lie
-there to be picked up, and it is not cut apart. Caltrops, Ball Bearings, a Hunting Trap,
-Manacles, Chain, Rope and a Torch have no button. Party members who act by themselves drink
+there to be picked up, and it is not cut apart. Manacles, Chain, Rope and a Torch have no
+button. (Caltrops, Ball Bearings and a Hunting Trap have one since R238.) Party members who act by themselves drink
 potions, as they did, and throw nothing yet.
 
 Code: `src/shared/rulebook-carried.ts`, `src/server/rulebook/carried.ts`, `oiled` and `coat` in
@@ -14939,3 +14939,51 @@ Code: `helps` in `src/shared/rulebook-retorts.ts`, `enough` in `src/shared/ruleb
 `src/server/rulebook/menders.ts`, `mendTheirs` in `src/server/rulebook/mend.ts`, called where a request has done
 something in a story (`src/server/rulebook/routes.ts`). Tests: `tests/unit/rulebook-ingenuity.test.ts`. With the
 stand-in only: no real AI has told a fight with one.
+
+## R238. Caltrops, Ball Bearings and a Hunting Trap lie on the map
+
+Three things a new character has in their pack (the Caltrops of a Dungeoneer’s Pack, the Ball Bearings of a Burglar’s)
+had no button (R220). They are laid on the map of a fight now, from *Items*, and the map asks where.
+
+**What each does** is the book’s own.
+
+- Ball Bearings “spread to cover a level, 10-foot-square area within 10 feet of yourself. A creature that enters this
+  area for the first time on a turn must succeed on a DC 10 Dexterity saving throw or have the Prone condition.”
+- Caltrops cover “a 5-foot-square area within 5 feet of yourself”, and whoever fails takes “1 Piercing damage and have
+  its Speed reduced to 0 until the start of its next turn.”
+- A Hunting Trap asks for a DC 13 Dexterity saving throw, deals 1d4 Piercing damage and stops them, and “Thereafter,
+  until the creature breaks free of the trap, its movement is limited by the length of the chain (typically 3 feet).”
+  Less than a square is none on the map, so they stay where they are (pick 1524), and nothing pushes or draws them off
+  that square. Getting out is a button, *Break free of the hunting trap*, or *Free Sarah of the hunting trap* for a
+  friend: “A creature can use its action to make a DC 13 Strength (Athletics) check, freeing itself or another creature
+  within its reach on a success. Each failed check deals 1 Piercing damage to the trapped creature.” It snaps shut once.
+
+**They are an area that stays,** as a spell’s is (R132), with one difference: the saving throw is for coming onto it. Who
+stands there when it is laid, or stays there, makes none (pick 1525). Whoever is pushed onto it makes one, and so does
+whoever comes down on it out of the air; whoever flies over does not. The damage is nobody’s blow and no spell’s (pick
+1526), so Magic Resistance does nothing for it, and nothing that answers a blow does either.
+
+- **The whole of it lies within its feet**, where a spell’s area only begins there. Ball Bearings want level ground: no
+  boulder or table in the middle of it. A trap wants a free square (pick 1527).
+- Nobody says where, as when it is told in words: it goes as near to the nearest enemy as it reaches (pick 1528).
+- Enemies the app plays see it lying there and go round it where there is a way round (pick 1529).
+- Whoever laid it may go down or leave, and it lies there still, until the fight ends.
+- It is the Utilize action. A Thief’s Fast Hands makes it a Bonus Action, and the Healer’s Kit with it: “Take the
+  Utilize action” is one of the things that feature lets them do.
+
+**Packs open.** A class’s gear gives a *Dungeoneer’s Pack* as one thing. What is in it counts as carried now, and the
+first thing used out of it opens the pack: it is gone from the list, and the rest of what was in it is there by itself
+(pick 1530). What is loose is used before a pack is opened. The flasks of Oil in a pack can be thrown for it too.
+
+**After the fight** what was laid is picked up again with the button that gathers arrows (R81). “It takes 10 minutes to
+recover the Caltrops”, and as long for the Ball Bearings; for the trap the book names no time (pick 1531).
+
+Not done: nothing is laid outside a fight or in one with no map; the narrator says where it goes. Friends and enemies who
+act by themselves lay none. Oil poured on the ground and lit, Manacles, a Chain, Rope and a Torch still have no button. A
+step through another plane takes somebody out of a trap’s square and not out of the trap, as with a Net.
+
+Code: `src/shared/rulebook-spills.ts` (the three), `src/shared/rulebook-packs.ts`, `src/server/rulebook/spills.ts`,
+`spillArea`, `spillWhy` and `bestSpill` in `src/shared/rulebook-zone.ts`, `comes` in `src/shared/rulebook-leaves.ts`,
+`src/server/rulebook/area.ts`, `src/shared/rulebook-breakfree.ts`, `chained` in `src/server/rulebook/dice.ts`, and the
+`lay` move in `src/web/rulebook/FightScreen.tsx`. Tests: `tests/unit/rulebook-spills.test.ts` and
+`tests/e2e/13-rulebook-spills.spec.ts`. With the stand-in only: no real AI has told a fight with one.

@@ -11,6 +11,7 @@
 import type { Given } from "./rulebook-lasting.ts";
 import type { SkillId } from "./rulebook-play.ts";
 import type { Ability } from "./rulebook.ts";
+import { spillOf, TRAP } from "./rulebook-spills.ts";
 
 /** The action's name, and the id a line keeps it by. */
 export const BREAK_FREE = "Break free";
@@ -25,6 +26,10 @@ export interface BreakRule {
   ends?: true;
   /** No roll at all: "The target or a creature within 5 feet of it can detach the stirge as an action." (docs/rulebook.md R222) */
   sure?: true;
+  /** What it is called in a sentence, where that is not its name. */
+  is?: string;
+  /** What a check that fails does to whoever is held. */
+  fails?: { amount: number; kind: string };
   /** What is rolled, where it is no Strength (Athletics) check. */
   tries?: { kind: "save" | "check"; ability: Ability; skill?: SkillId; asks: string; button: string; says: (who: string) => string; came: (who: string, success: boolean) => string };
 }
@@ -48,6 +53,10 @@ export const BREAK_RULES: Readonly<Record<string, BreakRule>> = {
   // The Water Elemental's: "As an action, a creature within 5 feet of the elemental can pull a creature out of it by
   // succeeding on a DC 14 Strength (Athletics) check."
   Whelm: { others: true, onlyOthers: true },
+  // equipment/adventuring-gear/hunting-trap-5-gp: "A creature can use its action to make a DC 13 Strength (Athletics)
+  // check, freeing itself or another creature within its reach on a success. Each failed check deals 1 Piercing damage to
+  // the trapped creature." (docs/rulebook.md R238)
+  [TRAP]: { others: true, is: "the hunting trap", fails: { amount: 1, kind: "Piercing" } },
   // The Darkmantle's: "A creature can take an action to try to detach the darkmantle from itself", and nobody else for them.
   Crush: {},
   // "A creature Restrained by the webs can take an action to make a Strength (Athletics) check against your spell save
@@ -100,9 +109,9 @@ export const BREAK_RULES: Readonly<Record<string, BreakRule>> = {
 /** What the try is, in words: "a Strength (Athletics) check". */
 export const breakAsks = (source: string): string => breakRule(source).tries?.asks ?? "a Strength (Athletics) check";
 /** The button that asks for it. `by`: who clings to them, where it is that which is to come off. `into`: what they are inside of, and `held`: who is, where it is somebody else. */
-export const breakButton = (source: string, by = "", into = "", held = ""): string => (into ? (held ? `Pull ${held} out of ${into}` : `Get out of ${into}`) : by ? `Pull ${by} off` : breakRule(source).tries ? `${breakRule(source).tries!.button} (${source})` : `Break free of ${source}`);
+export const breakButton = (source: string, by = "", into = "", held = ""): string => (into ? (held ? `Pull ${held} out of ${into}` : `Get out of ${into}`) : by ? `Pull ${by} off` : breakRule(source).tries ? `${breakRule(source).tries!.button} (${source})` : `Break free of ${breakRule(source).is ?? source}`);
 
-export const breakRule = (source: string): BreakRule => BREAK_RULES[source] ?? {};
+export const breakRule = (source: string): BreakRule => BREAK_RULES[spillOf(source)?.name ?? source] ?? {};
 
 /** Whether it is a thing they are in the middle of that holds them (rulebook-engulf.ts), and whoever frees them pulls them out of it. */
 export const midst = (g: Pick<Given, "what" | "breaks">): boolean => g.breaks !== undefined && (g.what === "swallowed" || g.what === "swept");
@@ -123,15 +132,19 @@ export const freeable = (on: readonly Given[], friends: Iterable<number>): Given
   return on.filter((g) => g.breaks !== undefined && mine.has(g.personId) && breakRule(g.source).others === true);
 };
 
+const capital = (s: string): string => s[0]!.toUpperCase() + s.slice(1);
+/** Under a check that failed, where that hurts whoever is held. */
+export const failsWhy = (source: string, f: NonNullable<BreakRule["fails"]>): string => `${capital(breakRule(source).is ?? source)} bites deeper: ${f.amount} ${f.kind} damage.`;
+
 /** The line's first sentence: who strains at what. */
-export const breakTries = (who: string, held: string, source: string): string => (who === held ? `${who} strains to break free of ${source}.` : `${who} pulls at what ${source} holds ${held} with.`);
+export const breakTries = (who: string, held: string, source: string): string => breakRule(source).is ? `${who} strains to pull ${breakRule(source).is} off${who === held ? " their own leg" : ` ${held}`}.` : (who === held ? `${who} strains to break free of ${source}.` : `${who} pulls at what ${source} holds ${held} with.`);
 
 /** The same of something that clings: who pulls at it, and how that came out (docs/rulebook.md R222). */
 export const pullTries = (who: string, held: string, by: string): string => (who === held ? `${who} takes hold of ${by} to get it off.` : `${who} takes hold of ${by} to get it off ${held}.`);
 export const pullCame = (held: string, by: string, success: boolean): string => (success ? `${by} comes off ${held}.` : `${by} clings on.`);
 
 /** How it came out. */
-export const breakCame = (held: string, source: string, success: boolean, ends: boolean): string => (success ? `${held} is free.${ends ? ` ${source} ends.` : ""}` : `${source} holds.`);
+export const breakCame = (held: string, source: string, success: boolean, ends: boolean): string => (success ? `${held} is free.${ends ? ` ${source} ends.` : ""}` : `${capital(breakRule(source).is ?? source)} holds.`);
 
 /** Why somebody cannot make the check for another. */
 export const notTheirSide = (who: string, held: string): string => `${who} fights against ${held}, and frees them of nothing.`;
