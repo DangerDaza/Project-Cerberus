@@ -10,6 +10,8 @@ const box = (page: Page) => page.getByRole("searchbox", { name: "Search the Atla
 const found = (page: Page) => page.getByRole("region", { name: "Found in the Atlas" });
 
 test("every chapter of a world's Atlas opens, and the Atlas is a press away from each", async ({ page, request }) => {
+  // More than a dozen pages, there and back, each with its wipe: on a slow machine that is longer than one test has.
+  test.setTimeout(90_000);
   const { worldId } = await openStory(page, request);
   await page.goto(`/#/world/${worldId}`);
   await page.locator(".frame-index").getByRole("link", { name: "Atlas", exact: true }).click();

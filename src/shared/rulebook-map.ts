@@ -74,7 +74,7 @@ export const fits = (g: Ground, at: Square, size: CreatureSize): boolean => squa
 
 type Space = Square & { size: CreatureSize };
 
-const overlap = (a: Space, b: Space): boolean => a.x < b.x + wideOf(b.size) && b.x < a.x + wideOf(a.size) && a.y < b.y + wideOf(b.size) && b.y < a.y + wideOf(a.size);
+export const overlap = (a: Space, b: Space): boolean => a.x < b.x + wideOf(b.size) && b.x < a.x + wideOf(a.size) && a.y < b.y + wideOf(b.size) && b.y < a.y + wideOf(a.size);
 
 // ---- distance ---------------------------------------------------------------------------------
 
@@ -188,6 +188,13 @@ export function pathTo(reach: ReadonlyMap<string, Step>, to: Square): Square[] |
     at = reach.get(at.from);
   }
   return path;
+}
+
+/** The squares in a straight line from one to another, without the one it begins on: as many as are between them, corners cut. */
+export function straightTo(from: Square, to: Square): Square[] {
+  const [dx, dy] = [to.x - from.x, to.y - from.y];
+  const n = Math.max(Math.abs(dx), Math.abs(dy));
+  return Array.from({ length: n }, (_, i) => ({ x: from.x + Math.round((dx * (i + 1)) / n), y: from.y + Math.round((dy * (i + 1)) / n) }));
 }
 
 /** What a way costs, step by step, or null when a step of it cannot be made or it ends on somebody. */

@@ -1050,6 +1050,8 @@ export interface UseRoll {
   name: string;
   /** What it took from what they count, and what it gave back (a number below 0). */
   spent: { id: string; by: number }[];
+  /** It takes them somewhere else, this many feet away at the most: in a blink, or in one jump (rulebook-rushes.ts). */
+  jump?: { feet: number; leaps?: true };
   /** Spell slots it spent (above 0) or gave back (below 0), by level. */
   slots?: { level: number; by: number; pact?: true }[];
   /** What it switched on or off: a key of STATES. */
@@ -1079,7 +1081,7 @@ export interface UseRoll {
   /** Who is said to stand in their Aura of Protection from now on, all of them: the newest saying of a scene is how things stand (rulebook-aura.ts). */
   aura?: number[];
   /** What it did to the hit it answered, which the attack made again carries out. */
-  answer?: Pick<HitAnswer, "halve" | "less" | "off" | "resist">;
+  answer?: Pick<HitAnswer, "halve" | "less" | "off" | "resist" | "guard">;
   /** It answered the last blow they took: one Reaction for one blow. */
   answered?: true;
   /** Whose blow it answered, when it was somebody else's. */

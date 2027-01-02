@@ -284,13 +284,13 @@ describe("in a story", () => {
   const plain = { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
   const vitals = (hpMax: number, more: Record<string, unknown> = {}) => ({ hpMax, ac: 12, speed: 30, initiative: 0, resist: [], immune: [], vulnerable: [], deathSaves: false, ...more });
   const fists = { name: "Fists", reach: "melee" as const, span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides: 4, plus: 2, kind: "Bludgeoning" as const }], rider: "" };
-  const casting = () => ({ ability: "int", level: 9, slots: [4, 4, 4, 4, 4], pact: null, dc: null, attack: null, spells: ["Command", "Fire Bolt", "Shield"].map((name) => ({ name, per: 0, asLevel: 0 })) });
+  const casting = (...more: string[]) => ({ ability: "int", level: 9, slots: [4, 4, 4, 4, 4], pact: null, dc: null, attack: null, spells: ["Command", "Fire Bolt", ...more].map((name) => ({ name, per: 0, asLevel: 0 })) });
   /**
    * Everyone has an Armor Class of 12 and hits with +5: a 10 on the d20 is 15, a hit. The spell save DC is 11
    * (8 + 3 + 0), and a Wisdom saving throw adds nothing: a 10 fails it, an 11 succeeds.
    */
   const ready = async (his: Record<string, unknown> = {}, mine: Record<string, unknown> = {}): Promise<number> => {
-    setSheet(t.world, sam(), { scores: plain, proficiency: 3, vitals: vitals(60), attacks: [fists], casting: casting(), ...mine } as never);
+    setSheet(t.world, sam(), { scores: plain, proficiency: 3, vitals: vitals(60), attacks: [fists], casting: casting("Shield"), ...mine } as never);
     setSheet(t.world, sarah(), { scores: plain, proficiency: 3, vitals: vitals(60), attacks: [fists] } as never);
     setSheet(t.world, walter(), { scores: plain, proficiency: 3, vitals: vitals(200), attacks: [fists], casting: casting(), ...his } as never);
     return startStory(t, ["Sarah", "Walter Brask"]);
