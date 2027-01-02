@@ -12,7 +12,7 @@ import { ledBy, type FightState } from "../../shared/rulebook-fight.ts";
 import { BURNS } from "../../shared/rulebook-fire.ts";
 import { heldBy, holding } from "../../shared/rulebook-grapple.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
-import { babble, babbleKept, babbleSays, glowSays, nearSays, searsWhy, stuckWhy, traitOf, traitsOf, type Does, type Trait } from "../../shared/rulebook-traits.ts";
+import { babble, babbleKept, babbleSays, glowSays, nearSays, searsWhy, stuckWhy, sunWhy, traitOf, traitsOf, type Does, type Trait } from "../../shared/rulebook-traits.ts";
 import { squaresIn, standsAround, type AreaView } from "../../shared/rulebook-zone.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -23,6 +23,7 @@ import { apart, dieOf } from "./dice.ts";
 import { fightNow } from "./fight.ts";
 import { changeHitPoints, rollCheckNow, sceneIds, standingNow } from "./full.ts";
 import { kindOf } from "../../shared/rulebook-kind.ts";
+import { inSun } from "./lit.ts";
 import { keptOff } from "./proof.ts";
 import { sheetIn } from "./shape.ts";
 import { cannotSee } from "./sight.ts";
@@ -162,6 +163,12 @@ export function nearbyBegins(world: WorldDb, storyId: number, personId: number):
       const g: Given = { what: "grappled", personId: id, who, by: personId, source: pricks.name, until: "fight" };
       deals(world, storyId, g, { ...pricks.does.part }, "begins");
     }
+  }
+  // monsters-a-z/vampire-spawn: "The vampire takes 20 Radiant damage if it starts its turn in sunlight."
+  const wilts = traitOf(sheetIn(world, storyId, personId), "wilts");
+  const takes = wilts?.does.takes;
+  if (wilts && takes && standingNow(world, storyId, personId).state !== "dead" && inSun(world, storyId, personId)) {
+    quietly(() => changeHitPoints(world, storyId, { personId, action: "damage", amount: takes.amount, kind: takes.kind }, { writing: false, why: [sunWhy(wilts.name)], began: true, from: wilts.name }));
   }
   for (const f of fight.fighters) {
     if (f.personId === personId || !here.includes(f.personId)) continue;

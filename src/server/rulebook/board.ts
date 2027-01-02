@@ -18,7 +18,9 @@ import { clingersOf, clingsTo, clingsWalk } from "../../shared/rulebook-clings.t
 import { insideWalk, swallowedIn } from "../../shared/rulebook-swallow.ts";
 import { droppedFor } from "../../shared/rulebook-heat-metal.ts";
 import { GROUNDS, groundOf, type ReadyGround } from "../../shared/rulebook-grounds.ts";
-import { STORY_GROUND, groundFromWords, type PlaceWords } from "../../shared/rulebook-ground-make.ts";
+import { STORY_GROUND, groundFromWords, placeKind, type PlaceWords } from "../../shared/rulebook-ground-make.ts";
+import { lightChanges, lightFrom, lightSaid, lightingOf, pickOf, pickedLight, type Lighting } from "../../shared/rulebook-lit.ts";
+import { minuteOfDay } from "../../shared/time.ts";
 import { asReady } from "../../shared/rulebook-own-ground.ts";
 import { ownGrounds } from "./grounds.ts";
 import { isDungeonGround } from "../../shared/dungeon.ts";
@@ -44,7 +46,8 @@ import { ownDrags } from "../../shared/rulebook-subplay.ts";
 import { sizedSheet } from "./grapple.ts";
 import { countedConditions, familiarLinks, sheetOf } from "./light.ts";
 import { sheetIn } from "./shape.ts";
-import { unseenNow } from "./sight.ts";
+import { lightView } from "./lit.ts";
+import { sightOf, unseenNow } from "./sight.ts";
 import { charge, lastingNow, linesNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { meets, metOn, readiedNow, settleReady } from "./ready.ts";
 import { opening } from "./tell.ts";
@@ -64,7 +67,24 @@ const keyed = (names: readonly { name: string }[]): string[] => names.map((c) =>
 // ---- putting a fight on a ground
 
 /** What of a ready-made ground a line keeps. */
-const drawn = (g: ReadyGround): Ground => ({ id: g.id, name: g.name, rows: [...g.rows], ...(groundOf(g.id) ? {} : { begins: g.begins }) });
+const drawn = (g: ReadyGround, light: Lighting): Ground => ({ id: g.id, name: g.name, rows: [...g.rows], ...(groundOf(g.id) ? {} : { begins: g.begins }), light });
+
+/**
+ * How light it is on a ground (src/shared/rulebook-lit.ts, docs/rulebook.md R244): as the narrator or the player said,
+ * and otherwise by what the story says of the place, its weather and its hour.
+ */
+export function lightThere(world: WorldDb, storyId: number, ground: ReadyGround, why = "", said?: unknown): Lighting {
+  const fires = ground.fires?.length ? { fires: ground.fires.map(({ x, y }) => ({ x, y })) } : {};
+  const pick = pickedLight(said) ?? (typeof said === "string" ? lightSaid(said) : undefined);
+  if (pick) return { ...lightingOf(pick), ...fires };
+  const scene = world.currentScene(storyId);
+  const told = placeWords(world, storyId, why);
+  // A map picked by hand is the kind of place it is, whatever the story's words are.
+  const kind = isDungeonGround(ground) ? "cave" : ground.id === STORY_GROUND ? placeKind(told) : groundOf(ground.id) ? ground.id : placeKind({ place: ground.name });
+  // A dungeon's torches are on its map, each where it is, and its words say of them that they are lit.
+  if (isDungeonGround(ground)) return { level: "dark", ...fires };
+  return { ...lightFrom({ kind, ...told, weather: scene?.weather ?? "", minute: minuteOfDay(scene?.storyTime ?? "") }), ...fires };
+}
 
 const sizeOf = (world: WorldDb, storyId: number, personId: number): Stand["size"] => sizedSheet(world, storyId, personId).size ?? "medium";
 
@@ -81,7 +101,7 @@ function placeFor(ground: Ground, side: Side, me: Pick<Stand, "personId" | "size
  * Everyone of a fight on a ground: each side about where it begins there, and whoever stood beside somebody they
  * fight beside them still. `near`: who is beside whom, as the fight's lines had it without a map.
  */
-export function layOut(world: WorldDb, storyId: number, ground: ReadyGround, fighters: readonly Fighter[], near: ReadonlyMap<number, ReadonlySet<number>> = new Map()): OnMap {
+export function layOut(world: WorldDb, storyId: number, ground: ReadyGround, fighters: readonly Fighter[], near: ReadonlyMap<number, ReadonlySet<number>> = new Map(), light: Lighting = lightThere(world, storyId, ground)): OnMap {
   const stands: Stand[] = [];
   // In a dungeon everyone is somewhere already: they walked there, and whoever waited there is where they waited.
   const known = isDungeonGround(ground) ? groundHere(world, storyId)?.stands : undefined;
@@ -98,7 +118,7 @@ export function layOut(world: WorldDb, storyId: number, ground: ReadyGround, fig
     const place = at ? { personId: f.personId, x: at.x, y: at.y, size } : placeFor(ground, f.side, { personId: f.personId, size }, stands, foes);
     if (place) stands.push(place);
   }
-  return { ground: drawn(ground), stands };
+  return { ground: drawn(ground, light), stands };
 }
 
 /** Where somebody who joins a fight on a map comes to stand. Nothing for a fight on none. */
@@ -125,10 +145,11 @@ export function storyGround(world: WorldDb, storyId: number, why = "", roomy = f
  * Everyone who begins a fight on its ground. A place drawn from the story that is too small for them all is drawn
  * larger, and where even that has no room for somebody the fight begins on no map: nobody is left standing nowhere.
  */
-export function beginsOn(world: WorldDb, storyId: number, ground: ReadyGround, fighters: readonly Fighter[], why = ""): OnMap | undefined {
-  const on = layOut(world, storyId, ground, fighters);
+export function beginsOn(world: WorldDb, storyId: number, ground: ReadyGround, fighters: readonly Fighter[], why = "", said?: unknown): OnMap | undefined {
+  const on = layOut(world, storyId, ground, fighters, new Map(), lightThere(world, storyId, ground, why, said));
   if (ground.id !== STORY_GROUND || on.stands?.length === fighters.length) return on;
-  const larger = layOut(world, storyId, storyGround(world, storyId, why, true), fighters);
+  const roomy = storyGround(world, storyId, why, true);
+  const larger = layOut(world, storyId, roomy, fighters, new Map(), lightThere(world, storyId, roomy, why, said));
   return larger.stands?.length === fighters.length ? larger : undefined;
 }
 
@@ -170,11 +191,24 @@ export function setGround(world: WorldDb, storyId: number, state: FightState, ra
   const now = boardNow(world, storyId);
   if (!ground && !now) throw new UserError("The fight is on no map.", 409);
   if (ground && ground.id !== STORY_GROUND && now?.ground.id === ground.id) throw new UserError(`The fight is on "${ground.name}" already.`, 409);
-  const on = ground ? layOut(world, storyId, ground, state.fighters, stanceNow(world, storyId).near) : undefined;
+  // What somebody said of the light holds on another map as well. What was worked out is worked out again for it.
+  const was = now?.ground.light;
+  const on = ground ? layOut(world, storyId, ground, state.fighters, stanceNow(world, storyId).near, lightThere(world, storyId, ground, "", was?.said ? pickOf(was) : undefined)) : undefined;
   const areas = laidAgain(world, storyId, { ground: on?.ground ?? { name: "", rows: [] }, stands: on?.stands ?? [], blinks: new Map() });
   writeMove(world, storyId, { who: "", you: "", says: ground ? `The fight is on a map now: ${ground.name}.` : "The fight goes on without a map." }, { board: on ?? { ground: null }, ...areas });
   // Nobody has gone anywhere, so nobody makes a saving throw for where the squares have them.
   settleAreas(world, storyId, { quiet: true });
+}
+
+/** How light it is where they fight, by the player's own word: `{ light }`, one of LIGHTS. */
+export function setLight(world: WorldDb, storyId: number, raw: unknown): void {
+  const now = boardNow(world, storyId);
+  const pick = pickedLight(raw);
+  if (!pick) throw new UserError("Say how light it is: sunlight, bright light, dim light or darkness.");
+  if (!now) throw new UserError("The fight is on no map, and the app keeps no light there.", 409);
+  const was = now.ground.light;
+  if (was && pickOf(was) === pick) return;
+  writeMove(world, storyId, { who: "", you: "", says: lightChanges(pick) }, { board: { light: { ...lightingOf(pick), ...(was?.fires ? { fires: was.fires } : {}) } } });
 }
 
 /** One line of it, as every move told in a fight is written. Answers its number. */
@@ -366,8 +400,10 @@ export function mapView(world: WorldDb, storyId: number): MapView | null {
   if (!board || !fight) return null;
   const now = fight.fighters.filter((f) => f.personId === fight.turn || f.of === fight.turn);
   const lasting = lastingNow(world, storyId);
+  const light = lightView(world, storyId, new Map(fight.fighters.map((f) => [f.personId, f.name])), (id) => sightOf(world, storyId, id));
+  const lit = light ? { light } : {};
   const heights = Object.fromEntries(board.stands.flatMap((s) => (heightOf(lasting, s.personId) > 0 ? [[s.personId, heightOf(lasting, s.personId)]] : [])));
-  return { ground: board.ground, stands: board.stands, ...(board.inside?.length ? { inside: board.inside } : {}), walks: now.flatMap((f) => (f.side === "with" ? (walkOf(world, storyId, f.personId, board) ?? []) : [])), zones: zoneViews(world, storyId, board), ...(Object.keys(heights).length > 0 ? { heights } : {}) };
+  return { ground: board.ground, stands: board.stands, ...(board.inside?.length ? { inside: board.inside } : {}), walks: now.flatMap((f) => (f.side === "with" ? (walkOf(world, storyId, f.personId, board) ?? []) : [])), zones: zoneViews(world, storyId, board), ...lit, ...(Object.keys(heights).length > 0 ? { heights } : {}) };
 }
 
 // ---- the walk

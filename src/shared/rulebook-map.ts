@@ -11,6 +11,7 @@
 // from the story's lines (rulebook-board.ts), and nothing of it is kept here.
 
 import type { Cover } from "./rulebook-attack.ts";
+import type { Lighting } from "./rulebook-lit.ts";
 import { CREATURE_SIZES, type CreatureSize } from "./rulebook-play.ts";
 
 export const SQUARE_FEET = 5;
@@ -37,6 +38,8 @@ export interface Ground {
   rows: string[];
   /** About where each side begins, on a ground that is none of the ready-made ones: whoever joins later comes there. */
   begins?: Record<"with" | "against", Square>;
+  /** How light it is there (rulebook-lit.ts, docs/rulebook.md R244). Left out of a fight begun before the app asked. */
+  light?: Lighting;
 }
 
 /** Somebody's place: the top left square of the space they take up. */

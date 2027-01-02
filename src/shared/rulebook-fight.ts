@@ -15,6 +15,7 @@
 
 import { ATTACK_EFFECTS } from "./rulebook-attack.ts";
 import { featureOf, hasFeature, withLuck } from "./rulebook-features.ts";
+import type { LightPick } from "./rulebook-lit.ts";
 import { BOOK_EFFECTS, bookCondition, type RollMode } from "./rulebook-play.ts";
 
 /** Which side someone fights on, seen from the player's own character. */
@@ -475,10 +476,12 @@ export interface FighterInput {
 }
 
 export type FightRequest =
-  /** `ground`: the ready-made map it is fought on (rulebook-grounds.ts). Left out or "none": on no map. */
-  | { do: "start"; fighters: FighterInput[]; ground?: string }
+  /** `ground`: the ready-made map it is fought on (rulebook-grounds.ts). Left out or "none": on no map. `light`: how light it is there (rulebook-lit.ts), when it is not as the story has it. */
+  | { do: "start"; fighters: FighterInput[]; ground?: string; light?: LightPick }
   /** The fight that is on goes onto a map, onto another, or on without one ("none"). */
   | { do: "map"; ground: string }
+  /** How light it is where they fight. */
+  | { do: "light"; light: LightPick }
   /** The turn passes to the next in the order. `personId`, here and in "play", is whose turn the screen takes it to be: refused when it has moved on since. */
   | { do: "next"; personId?: number }
   /** The app plays the turn of whoever has it (never the player's own character), then passes it on. */

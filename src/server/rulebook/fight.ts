@@ -90,7 +90,7 @@ import { usesNow, vitalsNow } from "./used.ts";
 import { searchOut, searchView } from "./search.ts";
 import { sheetIn } from "./shape.ts";
 import { wieldable } from "./wield.ts";
-import { NO_GROUND, beginsOn, boardNow, groundAsked, groundBefore, joinsAt, mapView, risesFor, runsNearer, setGround, spotFor, stepUp, walkOf, walkWay } from "./board.ts";
+import { NO_GROUND, beginsOn, boardNow, groundAsked, groundBefore, joinsAt, mapView, risesFor, runsNearer, setGround, setLight, spotFor, stepUp, walkOf, walkWay } from "./board.ts";
 import { areaFeet, type OnMap } from "../../shared/rulebook-board.ts";
 import { settleAreas } from "./zones.ts";
 import { settleBursts, wakes } from "./traits.ts";
@@ -791,7 +791,7 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
     if (rolled.length < 2) throw new UserError("A fight needs at least two people in it.");
     const first = nextUp(fighters, -1, 1, noTurnIn(world, storyId, fighters));
     if (!first) throw new UserError("Nobody named for the fight can take a turn.", 409);
-    write(world, storyId, scene.id, { type: "start", fighters, turn: first.turn, skipped: first.skipped, ...(called ? { called: called.id, why } : why ? { why } : {}) }, first.turn, owns, ground ? beginsOn(world, storyId, ground, fighters, why) : r.ground === NO_GROUND ? { ground: null } : undefined);
+    write(world, storyId, scene.id, { type: "start", fighters, turn: first.turn, skipped: first.skipped, ...(called ? { called: called.id, why } : why ? { why } : {}) }, first.turn, owns, ground ? beginsOn(world, storyId, ground, fighters, why, r.light) : r.ground === NO_GROUND ? { ground: null } : undefined);
     return;
   }
 
@@ -882,6 +882,9 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
     }
     case "map":
       setGround(world, storyId, state, r.ground);
+      return;
+    case "light":
+      setLight(world, storyId, r.light);
       return;
     case "end":
       write(world, storyId, scene.id, { type: "end" }, null);
@@ -989,6 +992,7 @@ You decide when it comes to blows. When someone in the scene attacks, or is abou
 - After a name, in round brackets, you may give the creature of the D&D rule book whose numbers fit: Bandit, Guard, Tough, Spy, Scout, Cultist, Wolf, Goblin Warrior. Choose what this group could meet and live through, unless the story has made it plain that they are facing worse.
 - beside: who fights on the player's side. surprised: who is caught unawares. Leave out either when it is nobody.
 - Between the marks: what it is, in under eight words.
+- light: how light it is where they fight, when the hour and the place do not say it already: sunlight, bright, dim or dark. A street at night with its lamps lit is light="dim", and a cellar with no lamp is light="dark". Leave it out when it is as the hour has it.
 Write up to the moment before the first blow lands and stop there. Never write the blow, or what comes of it: the player goes to the fight, and the app rolls every turn of it.
 Only a real fight gets the line. A threat, a shove or a drawn knife that somebody could still talk down does not. Neither does a fight the player's character only watches. Never write the line while a fight is on, and never beside a request for a roll.
 

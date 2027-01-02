@@ -9,6 +9,7 @@ import type { AttackRoll, Cover } from "./rulebook-attack.ts";
 import { areaOf, reachFeet } from "./rulebook-area.ts";
 import type { FightEvent, FightState } from "./rulebook-fight.ts";
 import { blinksWith } from "./rulebook-lasting.ts";
+import type { LightView, Lighting } from "./rulebook-lit.ts";
 import { SQUARE_FEET, costOf, coverOf, drawnTo, drivenFrom, feetApart, freeNear, leavesReach, passes, pathTo, reachOf, sameSquare, squaresApart, straightTo, wideOf, type AreaAt, type Ground, type Other, type Square, type Stand, type Step, type Walker } from "./rulebook-map.ts";
 import type { Apart } from "./rulebook-tell.ts";
 import type { Cost } from "./rulebook-turn.ts";
@@ -22,6 +23,8 @@ export interface OnMap {
   stands?: Stand[];
   /** A casting's area, where it was put (docs/rulebook.md R132). */
   area?: AreaAt;
+  /** How light it is there from here on, on the ground the fight is on (docs/rulebook.md R244). */
+  light?: Lighting;
 }
 
 /** What of a line the board is read from. */
@@ -115,6 +118,7 @@ export function boardReader(): { take: (line: BoardLine) => void; now: () => Boa
     if (line.board?.ground === null) board = null;
     if (line.board?.ground) board = { ground: line.board.ground, stands: [], blinks: new Map() };
     if (!board) return;
+    if (line.board?.light) board.ground = { ...board.ground, light: line.board.light };
     if (f?.type === "turn" || f?.type === "leave") {
       // Whoever was gone from inside somebody in a blink and never said where to.
       for (const id of [...board.blinks.keys()]) if (inside.has(id)) out(id);
@@ -356,6 +360,8 @@ export interface MapView {
   zones: AreaView[];
   /** How many feet up in the air somebody is, for whoever is. */
   heights?: Record<number, number>;
+  /** How light it is (docs/rulebook.md R244). Left out where the app keeps no light. */
+  light?: LightView;
 }
 
 export interface Way {

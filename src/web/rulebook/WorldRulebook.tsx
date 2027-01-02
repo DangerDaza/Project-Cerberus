@@ -4,6 +4,7 @@
 // under People. A sheet begins with their class and level; the loose numbers
 // are behind it, for changes by hand.
 
+import { DARKVISION_HIGH } from "../../shared/rulebook-lit.ts";
 import { asOther, isMulti, keyOfClass, levelWords as classesWords, partOf, partsOf, totalLevel, withPart } from "../../shared/rulebook-multi.ts";
 import type { ClassKey } from "../../shared/rulebook-classkeys.ts";
 import { pooledDice } from "../../shared/rulebook-full.ts";
@@ -831,6 +832,8 @@ function SheetPage({
   // The feet of their wings, when they have any: left empty by nearly everybody (docs/rulebook.md R236).
   const [fly, setFly] = useState(startVitals.fly ? String(startVitals.fly.feet) : "");
   const [hovers, setHovers] = useState(startVitals.fly?.hover === true);
+  const [night, setNight] = useState(startVitals.darkvision ? String(startVitals.darkvision.feet) : "");
+  const [nightMagic, setNightMagic] = useState(startVitals.darkvision?.magic === true);
   const [initiative, setInitiative] = useState(String(startVitals.initiative));
   const [resist, setResist] = useState<DamageType[]>(startVitals.resist);
   const [immune, setImmune] = useState<DamageType[]>(startVitals.immune);
@@ -933,6 +936,8 @@ function SheetPage({
     setSpeed(String(v.speed));
     setFly(v.fly ? String(v.fly.feet) : "");
     setHovers(v.fly?.hover === true);
+    setNight(v.darkvision ? String(v.darkvision.feet) : "");
+    setNightMagic(v.darkvision?.magic === true);
     setInitiative(String(v.initiative));
     setResist(v.resist);
     setImmune(v.immune);
@@ -1040,6 +1045,7 @@ function SheetPage({
     if (full) {
       sheet.vitals = { hpMax: numberOf(hpMax), ac: numberOf(ac), speed: numberOf(speed), initiative: signedOf(initiative), resist, immune, vulnerable, deathSaves };
       if (fly.trim() !== "" && numberOf(fly) !== 0) sheet.vitals.fly = { feet: numberOf(fly), ...(hovers ? { hover: true } : {}) };
+      if (night.trim() !== "" && numberOf(night) !== 0) sheet.vitals.darkvision = { feet: numberOf(night), ...(nightMagic ? { magic: true } : {}) };
       if (proof.length > 0) sheet.vitals.proof = CONDITION_KEYS.filter((k) => proof.includes(k));
       const pool = hitKinds && pooledDice(hitKinds);
       if (pool) sheet.vitals.hitDice = pool;
@@ -1066,7 +1072,7 @@ function SheetPage({
     if (!typedSheet()) return null;
     const sheet = sheetNow();
     const v = sheet.vitals;
-    if (full && v && [v.hpMax, v.ac, v.speed, v.fly?.feet ?? 0, v.initiative, v.hitDice?.count ?? 0].some((x) => Number.isNaN(x))) return null;
+    if (full && v && [v.hpMax, v.ac, v.speed, v.fly?.feet ?? 0, v.darkvision?.feet ?? 0, v.initiative, v.hitDice?.count ?? 0].some((x) => Number.isNaN(x))) return null;
     return sheet;
   }
 
@@ -1608,6 +1614,9 @@ function SheetPage({
               <Field label="Fly Speed, in feet">
                 <input type="number" value={fly} onChange={(e) => setFly(e.target.value)} min={0} max={SPEED_HIGH} step={5} placeholder="none" data-sheet-fly />
               </Field>
+              <Field label="Darkvision, in feet">
+                <input type="number" value={night} onChange={(e) => setNight(e.target.value)} min={0} max={DARKVISION_HIGH} step={10} placeholder="their species'" data-sheet-darkvision />
+              </Field>
               <Field label="Initiative bonus">
                 <input type="number" value={initiative} onChange={(e) => setInitiative(e.target.value)} min={INITIATIVE_LOW} max={INITIATIVE_HIGH} step={1} required />
               </Field>
@@ -1616,6 +1625,12 @@ function SheetPage({
               <label className="check">
                 <input type="checkbox" checked={hovers} onChange={(e) => setHovers(e.target.checked)} data-sheet-hover />
                 <span>They can hover: in the air they stay up when they are knocked Prone or cannot act.</span>
+              </label>
+            )}
+            {numberOf(night) > 0 && (
+              <label className="check">
+                <input type="checkbox" checked={nightMagic} onChange={(e) => setNightMagic(e.target.checked)} data-sheet-darkvision-magic />
+                <span>It goes through magical Darkness as well, as a devil's does.</span>
               </label>
             )}
             <div className="sheet-scores sheet-hit-dice" data-sheet-hit-dice>

@@ -8,6 +8,7 @@
 import type { ArmorEntry, ClassEntry, CreatureEntry, SpeciesEntry } from "./rulebook.ts";
 import { BOOK_CONDITIONS, abilityModifier, signed, type Sheet } from "./rulebook-play.ts";
 import { hindersOf } from "./rulebook-armor.ts";
+import { DARKVISION_HIGH, darkvisionWords, readDarkvision, type Darkvision } from "./rulebook-lit.ts";
 
 // ---- damage types -----------------------------------------------------------------
 
@@ -88,6 +89,8 @@ export interface Vitals {
    * whether they can hover. A stat block prints it behind the walking Speed: "5 ft., Fly 40 ft. (hover)".
    */
   fly?: FlySpeed;
+  /** How far they see in the dark (rulebook-lit.ts, docs/rulebook.md R244): a stat block's, or one written by hand. What a species gives is beside it. */
+  darkvision?: Darkvision;
   /** As it is now: what they have on their feet, where they go by another speed. Never kept on a sheet. */
   afoot?: number;
   /** What they add to an Initiative roll: the Dexterity modifier unless a stat block prints another. */
@@ -235,6 +238,8 @@ export function readVitals(raw: unknown): { vitals: Vitals } | { problem: string
     return { problem: `The Initiative bonus should be a whole number from ${INITIATIVE_LOW} to ${INITIATIVE_HIGH}.` };
   }
   const wings = (r.fly && typeof r.fly === "object" ? r.fly : null) as Record<string, unknown> | null;
+  const night = (r.darkvision && typeof r.darkvision === "object" ? r.darkvision : null) as Record<string, unknown> | null;
+  if (night && !whole(night.feet, 0, DARKVISION_HIGH)) return { problem: `Darkvision should be a whole number of feet from 0 to ${DARKVISION_HIGH}.` };
   if (wings && !whole(wings.feet, 0, SPEED_HIGH)) return { problem: `Fly Speed should be a whole number of feet from 0 to ${SPEED_HIGH}.` };
   const dice = readHitDice(r.hitDice);
   if ("problem" in dice) return dice;
@@ -250,6 +255,7 @@ export function readVitals(raw: unknown): { vitals: Vitals } | { problem: string
       ac: r.ac,
       speed: r.speed,
       ...(wings && (wings.feet as number) > 0 ? { fly: { feet: wings.feet as number, ...(wings.hover === true ? { hover: true as const } : {}) } } : {}),
+      ...(night && (night.feet as number) > 0 ? { darkvision: { feet: night.feet as number, ...(night.magic === true ? { magic: true as const } : {}) } } : {}),
       initiative: r.initiative,
       resist: types(r.resist),
       immune: types(r.immune),
@@ -269,6 +275,7 @@ export function vitalsWords(v: Vitals): string {
     v.immune.length > 0 ? `Immune to ${v.immune.join(", ")}.` : "",
     v.vulnerable.length > 0 ? `Vulnerable to ${v.vulnerable.join(", ")}.` : "",
     v.proof && v.proof.length > 0 ? `${proofWords(v.proof)}.` : "",
+    v.darkvision ? `${darkvisionWords(v.darkvision)}.` : "",
     v.deathSaves ? "Makes Death Saving Throws." : "",
     v.hitDice ? `Hit Point Dice: ${diceWords(v.hitDice)}.` : "",
   ]
@@ -336,6 +343,7 @@ export function vitalsFromStatBlock(block: StatBlockVitals): { vitals: Vitals; n
   if (flies.partly) {
     notes.push(`The rule book gives ${block.name} a Fly Speed that depends on something else (“${flies.partly}”). This sheet leaves it out: write it under “Fly Speed” when it holds.`);
   }
+  const night = readDarkvision(block.fields.Senses ?? "");
   const hitDice = hitDiceFromStatBlock(block);
   // "Immunities Poison; Exhaustion, Poisoned": the damage types, and the conditions that never take hold of it.
   const conditions = readConditions(block.fields.Immunities ?? "");
@@ -349,6 +357,7 @@ export function vitalsFromStatBlock(block: StatBlockVitals): { vitals: Vitals; n
       ac,
       speed,
       ...(flies.fly ? { fly: flies.fly } : {}),
+      ...(night ? { darkvision: night } : {}),
       initiative,
       resist: readDamageTypes(block.fields.Resistances ?? ""),
       immune: readDamageTypes(block.fields.Immunities ?? ""),

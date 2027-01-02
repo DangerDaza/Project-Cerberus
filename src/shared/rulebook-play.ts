@@ -1193,7 +1193,7 @@ export interface RulebookPlay {
    * In a fight: whose turn it is, when they stand where the Hide action can be taken and are not hidden already
    * (src/shared/rulebook-hide.ts). Left out otherwise.
    */
-  hide?: { personId: number };
+  hide?: { personId: number; /** It takes only their Bonus Action: a goblin, and a Shadow out of the light. */ quick?: true };
   /**
    * In a fight: whose turn it is, when somebody against them is hidden and they could take the Search action, with whom
    * they could find (src/shared/rulebook-search.ts). Left out otherwise.

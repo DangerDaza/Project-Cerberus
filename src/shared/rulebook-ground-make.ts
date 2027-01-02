@@ -41,6 +41,9 @@ function kindIn(words: string, last = false): (typeof KINDS)[number] | null {
   return one?.k ?? null;
 }
 
+/** The kind of place some words name, for the light there (rulebook-lit.ts). Nothing when they name none. */
+export const placeKind = (said: PlaceWords): string | undefined => (kindIn(said.place) ?? kindIn(said.why ?? "") ?? kindIn(said.told ?? "", true))?.kind;
+
 /** Something that can stand on a ground: its letter there, its size in squares, and how many of it. */
 interface Thing {
   is: string;
@@ -175,6 +178,7 @@ export function groundFromWords(said: PlaceWords, seed: number | string, roomy =
   const usual: Partial<Record<Kind, string[]>> = { room: ["tables"], yard: ["barrels and crates"], open: ["boulders"], cave: ["rubble"], street: ["barrels and crates"], ford: ["boulders"] };
   const chosen = [...named, ...more].slice(0, 5);
   const unsaid = chosen.length < 2 ? THINGS.filter((t) => usual[kind.kind]?.includes(t.is) && !chosen.includes(t)) : [];
+  const fires: Square[] = [];
   for (const t of [...chosen, ...unsaid]) {
     const found = t.words.exec(all)?.[0] ?? "";
     const many = /s$/i.test(found) && !/ss$/i.test(found) ? t.many : t.one;
@@ -190,6 +194,7 @@ export function groundFromWords(said: PlaceWords, seed: number | string, roomy =
         // A patch has a ragged edge.
         if (t.letter !== "~" || t.w * t.h < 4 || i % (tw * th - 1) !== 0 || rand() < 0.4) rows[s.y]![s.x] = t.letter;
       });
+      if (t.is === "a fire") fires.push({ x, y });
       left--;
     }
   }
@@ -203,6 +208,7 @@ export function groundFromWords(said: PlaceWords, seed: number | string, roomy =
     begins,
     words: /(?!)/,
     rows: rows.map((r) => r.join("")),
+    ...(fires.length > 0 ? { fires } : {}),
   };
 }
 

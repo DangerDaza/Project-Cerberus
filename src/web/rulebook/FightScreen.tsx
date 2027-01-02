@@ -79,7 +79,7 @@ import { CARRIED } from "../../shared/rulebook-carried.ts";
 import { FeaturesForm } from "./Features.tsx";
 import { FightForm } from "./Fight.tsx";
 import { isDungeonGround } from "../../shared/dungeon.ts";
-import { FightMap, GroundForm, shortNames, type Lit, type Token } from "./FightMap.tsx";
+import { FightMap, GroundForm, LightForm, shortNames, type Lit, type Token } from "./FightMap.tsx";
 import { useSpellWords } from "./spellWords.ts";
 import { MASTERY_WORDS } from "../../shared/rulebook-picks.ts";
 
@@ -117,10 +117,10 @@ export interface FightActions {
   finish: (outcome: Outcome, words: string) => Promise<boolean>;
 }
 
-type Move = "attack" | "cast" | "lay" | "ready" | "features" | "carried" | "more" | "end" | "attack-form" | "cast-form" | "ground" | null;
+type Move = "attack" | "cast" | "lay" | "ready" | "features" | "carried" | "more" | "end" | "attack-form" | "cast-form" | "ground" | "light" | null;
 
 /** The moves whose form stands where the log is. */
-const FORMS: readonly Move[] = ["attack-form", "cast-form", "features", "carried", "more", "ground"];
+const FORMS: readonly Move[] = ["attack-form", "cast-form", "features", "carried", "more", "ground", "light"];
 
 const SIDE_HEAD: Record<Side, string> = { with: "With you", against: "Against you" };
 
@@ -554,7 +554,7 @@ export function FightScreen({
   /** The Help action against an enemy is no blow: it takes their action, and no hand (docs/rulebook.md R142). */
   const noHelp = missing(left, true, ["action"]);
   /** The Hide action, for whoever stands where they can hide: their action, a goblin's Bonus Action, or the one Haste gives when theirs is gone (docs/rulebook.md R143, R227). */
-  const hides = hideCost(left, hasFeature(sheet.features, "quick-hide"));
+  const hides = hideCost(left, book.hide?.personId === fight.turn && book.hide.quick === true);
   const noHide = missing(left, true, [hides]);
   /** The Search action, while somebody against them is hidden: their own action, and not the one Haste gives (docs/rulebook.md R202). */
   const noSearch = missing(left, true, ["action"]);
@@ -1808,6 +1808,7 @@ export function FightScreen({
     if (move === "features") return <FeaturesForm key="own" book={book} only="own" onUse={actions.use} onClose={close} />;
     if (move === "carried") return <FeaturesForm key="carried" book={book} only="carried" onUse={actions.use} {...(map ? { onLay: layFrom } : {})} onClose={close} />;
     if (move === "ground") return <GroundForm worldId={worldId} ground={map?.ground} own={book.grounds ?? []} onDo={(ground) => actions.fight({ do: "map", ground })} onClose={close} />;
+    if (move === "light") return <LightForm now={map?.light?.pick} seers={map?.light?.seers ?? []} onDo={(light) => actions.fight({ do: "light", light })} onClose={close} />;
     if (move === "more") return <FightForm book={book} onDo={actions.fight} onOpponents={actions.opponents} onClose={close} />;
     return null;
   })();
@@ -2252,6 +2253,11 @@ export function FightScreen({
           {!over && !isDungeonGround(map?.ground) && (
             <Button look="quiet" small disabled={held} aria-pressed={move === "ground"} onClick={pressed("ground")}>
               {map ? "Change the map" : "Put it on a map"}
+            </Button>
+          )}
+          {!over && map && (
+            <Button look="quiet" small disabled={held} aria-pressed={move === "light"} onClick={pressed("light")}>
+              Change the light
             </Button>
           )}
           {!over && own && (

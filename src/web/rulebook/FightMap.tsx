@@ -15,6 +15,7 @@ import { standOf, type MapView, type Way } from "../../shared/rulebook-board.ts"
 import type { Side } from "../../shared/rulebook-fight.ts";
 import { STORY_GROUND } from "../../shared/rulebook-ground-make.ts";
 import { GROUNDS, groundOf } from "../../shared/rulebook-grounds.ts";
+import { LIGHTS, LIGHT_NAME, LIGHT_SAYS, lightHere, lightLine, type LightPick, type LightView } from "../../shared/rulebook-lit.ts";
 import { heightOf, sameSquare, squaresOf, terrainAt, widthOf, wideOf, type Ground, type Square, type Stand } from "../../shared/rulebook-map.ts";
 import type { AreaView } from "../../shared/rulebook-zone.ts";
 import { asReady, type OwnGround } from "../../shared/rulebook-own-ground.ts";
@@ -121,6 +122,27 @@ const Zones = memo(function Zones({ zones }: { zones: readonly AreaView[] }) {
           <path className="map-zone-edge" d={edgeOf(new Set(z.squares))} />
         </g>
       ))}
+    </g>
+  );
+});
+
+/** How light it is: ruled lines over the squares that are dim, and closer ones over those that are dark. Where it is bright there are none. */
+const Shade = memo(function Shade({ ground, light }: { ground: Ground; light: LightView }) {
+  if (light.pick === "sun" || light.pick === "bright") return null;
+  const lit = new Set([...light.bright, ...(light.pick === "dark" ? light.dim : [])]);
+  const rest = Array.from({ length: widthOf(ground) * heightOf(ground) }, (_, i) => `${i % widthOf(ground)},${Math.floor(i / widthOf(ground))}`).filter((key) => !lit.has(key));
+  return (
+    <g data-map-shade={light.pick}>
+      <defs>
+        <pattern id="map-dusk" width="0.5" height="0.5" patternUnits="userSpaceOnUse">
+          <path className="map-rule" d="M0 0.25H0.5" />
+        </pattern>
+        <pattern id="map-night" width="0.2" height="0.2" patternUnits="userSpaceOnUse">
+          <path className="map-rule" d="M0 0.1H0.2" />
+        </pattern>
+      </defs>
+      <path className="map-dusk" fill="url(#map-dusk)" d={fillOf(light.pick === "dim" ? rest : light.dim)} />
+      {light.pick === "dark" && <path className="map-night" fill="url(#map-night)" d={fillOf(rest)} />}
     </g>
   );
 });
@@ -465,6 +487,7 @@ export function FightMap({
           <path className="map-far" d={lits.dash} />
           {!inside && <Drawn ground={ground} />}
           <Zones zones={map.zones} />
+          {map.light && <Shade ground={ground} light={map.light} />}
           <path className="map-dim" d={dimmed} />
           {!aiming && struck && <path className="map-struck" d={edgeOf(struck)} data-map-struck />}
           {aiming && (
@@ -514,7 +537,10 @@ export function FightMap({
           </svg>
         </button>
       )}
-      <p className="map-scale">1 square is 5 feet</p>
+      <p className="map-scale">
+        {map.light && <span data-map-light={map.light.pick}>{lightHere(map.light, tokens.find((t) => t.personId === focus)?.short === "You" ? "you" : (tokens.find((t) => t.personId === focus)?.name ?? "they"), tokens.find((t) => t.personId === focus)?.name ?? "")}</span>}
+        1 square is 5 feet
+      </p>
       <div className="map-look" role="group" aria-label="The view of the map">
         <button type="button" aria-label="Closer" onClick={() => zoom(1.3)}>
           +
@@ -572,7 +598,7 @@ function Piece({ t, x, y, r, square, foot = false }: { t: Token; x: number; y: n
   );
 }
 
-const NO_MAP = "none";
+export const NO_MAP = "none";
 
 /** What a ground is called where one is picked. */
 export const groundName = (id: string, own: readonly OwnGround[]): string => (id === STORY_GROUND ? "as the story tells it" : (groundOf(id) ?? own.find((g) => g.id === id))?.name ?? "no map");
@@ -593,6 +619,54 @@ export function GroundPick({ value, own, onPick, disabled }: { value: string; ow
       disabled={disabled ?? false}
       data-ground-pick=""
     />
+  );
+}
+
+/** How light it is where a fight is: each with what it does, to read before one is picked. `story`: it can be left to the story, which is null. */
+export function LightPicks({ value, onPick, story = false, disabled }: { value: LightPick | null; onPick: (light: LightPick | null) => void; story?: boolean; disabled?: boolean }) {
+  return (
+    <ToldPick
+      label="How light it is"
+      options={[
+        ...(story ? [{ id: "story" as const, name: "As the story has it", about: "By the hour, the weather and the kind of place. A cave is dark, and so is the open at night." }] : []),
+        ...LIGHTS.map((l) => ({ id: l, name: LIGHT_NAME[l], about: LIGHT_SAYS[l] })),
+      ]}
+      value={value ?? (story ? ("story" as const) : null)}
+      onPick={(id) => onPick(id === "story" ? null : id)}
+      disabled={disabled ?? false}
+      data-light-pick=""
+    />
+  );
+}
+
+/** While a fight is on: somebody lit the lamps, or the sun went down. */
+export function LightForm({ now, seers, onDo, onClose }: { now: LightPick | undefined; seers: readonly string[]; onDo: (light: LightPick) => Promise<boolean>; onClose: () => void }) {
+  const [picked, setPicked] = useState<LightPick | null>(now ?? null);
+  const [working, setWorking] = useState(false);
+  const same = picked === null || picked === now;
+  return (
+    <form
+      className="form popover"
+      aria-label="The light"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (same) return;
+        setWorking(true);
+        void onDo(picked).then((ok) => {
+          setWorking(false);
+          if (ok) onClose();
+        });
+      }}
+    >
+      <p className="muted">{now ? lightLine(now, seers) : "This fight began before the app asked how light it is, so everybody sees everywhere."}</p>
+      <LightPicks value={picked} onPick={setPicked} disabled={working} />
+      <div className="row">
+        <Button look="primary" type="submit" disabled={working || same}>
+          {same ? "It is like this now" : "Make it so"}
+        </Button>
+        <Button onClick={onClose}>Close</Button>
+      </div>
+    </form>
   );
 }
 

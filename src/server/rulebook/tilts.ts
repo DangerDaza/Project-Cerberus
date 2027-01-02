@@ -7,11 +7,12 @@ import { boardOf, standOf } from "../../shared/rulebook-board.ts";
 import { fightOf } from "../../shared/rulebook-fight.ts";
 import { bloodied } from "../../shared/rulebook-full.ts";
 import { incapacitated } from "../../shared/rulebook-play.ts";
-import { blursWhy, fierceWhy, leadsWhy, shunsWhy, traitOf, traitsOf } from "../../shared/rulebook-traits.ts";
+import { blursWhy, fierceWhy, leadsWhy, shunsWhy, traitOf, traitsOf, wiltsWhy } from "../../shared/rulebook-traits.ts";
 import { standsAround } from "../../shared/rulebook-zone.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { sceneIds, standingIn } from "./full.ts";
 import { allConditions } from "./light.ts";
+import { inSun, lightWhere } from "./lit.ts";
 import { sheetIn } from "./shape.ts";
 import { lastingNow, linesNow } from "./stance.ts";
 import { eventsOf } from "./traits.ts";
@@ -68,6 +69,13 @@ const shrinkWhy = (world: WorldDb, storyId: number, personId: number): string[] 
   return trait && shrinks(world, storyId, personId) ? [shunsWhy(trait.name, trait.does.kind)] : [];
 };
 
+/** Why the light they stand in is too much for somebody, for this kind of roll (docs/rulebook.md R244). */
+function wilting(world: WorldDb, storyId: number, personId: number, roll: "attack" | "check" | "save"): string[] {
+  const trait = traitOf(sheetIn(world, storyId, personId), "wilts");
+  if (!trait || (roll === "check" && !trait.does.checks) || (roll === "save" && !trait.does.saves)) return [];
+  return (trait.does.in === "sun" ? inSun(world, storyId, personId) : lightWhere(world, storyId, personId) === "bright") ? [wiltsWhy(trait.name, trait.does.in)] : [];
+}
+
 /** What their Traits make of an attack roll of one person's against another. */
 export function traitAims(world: WorldDb, storyId: number, by: number, target: { id: number; name: string }, how: "melee" | "ranged"): Tilt {
   const better: string[] = led(world, storyId, by);
@@ -77,12 +85,12 @@ export function traitAims(world: WorldDb, storyId: number, by: number, target: {
     if (t.does.when === "bloodied" ? worn(world, storyId, by) : theirs.standing.hp < theirs.max) better.push(fierceWhy(t.name, t.does.when, target.name));
   }
   const blurs = traitOf(sheetIn(world, storyId, target.id), "blurs");
-  return { better, worse: [...shrinkWhy(world, storyId, by), ...(blurs && canAct(world, storyId, target.id) ? [blursWhy(blurs.name, target.name)] : [])] };
+  return { better, worse: [...shrinkWhy(world, storyId, by), ...wilting(world, storyId, by, "attack"), ...(blurs && canAct(world, storyId, target.id) ? [blursWhy(blurs.name, target.name)] : [])] };
 }
 
 /** And of a saving throw or an ability check of somebody's. */
 export function traitRolls(world: WorldDb, storyId: number, personId: number, kind: "check" | "save" | "initiative"): Tilt {
-  if (kind !== "save") return { better: [], worse: shrinkWhy(world, storyId, personId) };
+  if (kind !== "save") return { better: [], worse: [...shrinkWhy(world, storyId, personId), ...wilting(world, storyId, personId, "check")] };
   const fierce = traitsOf(sheetIn(world, storyId, personId)).flatMap((t) => (t.does.is === "fierce" && t.does.saves && worn(world, storyId, personId) ? [fierceWhy(t.name, "bloodied", "")] : []));
-  return { better: [...fierce, ...led(world, storyId, personId)], worse: [] };
+  return { better: [...fierce, ...led(world, storyId, personId)], worse: wilting(world, storyId, personId, "save") };
 }

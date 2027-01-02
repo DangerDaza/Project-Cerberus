@@ -57,7 +57,14 @@ export type Does =
    */
   | { is: "shares"; foes?: true; swarm?: true; sears?: DamagePart }
   /** Whoever they hold comes along at no cost. */
-  | { is: "hauls" };
+  | { is: "hauls" }
+  /** They give light: Bright Light so many feet round them, and Dim Light for so many more (rulebook-lit.ts). */
+  | { is: "shines"; bright: number; dim: number }
+  /**
+   * In the sun, or in any Bright Light, they have Disadvantage on attack rolls, and on ability checks and saving throws
+   * where it says so. `takes`: so much damage as a turn of theirs begins in it.
+   */
+  | { is: "wilts"; in: "sun" | "bright"; checks?: true; saves?: true; takes?: { amount: number; kind: string } };
 
 export interface Trait {
   /** Its name, without how often it can be used. */
@@ -161,6 +168,15 @@ const READS: readonly { says: RegExp; reads: (m: RegExpExecArray) => Does }[] = 
     reads: (m) => ({ is: "shares", sears: partOf(m[1]!, m[2]!, m[3]!) }),
   },
   { says: new RegExp(`^The ${IT} needn't spend extra movement to move a creature it is grappling\\.$`), reads: () => ({ is: "hauls" }) },
+  { says: new RegExp(`^The ${IT} sheds Bright Light in a (\\d+)-foot radius and Dim Light for an additional (\\d+) feet\\.$`), reads: (m) => ({ is: "shines", bright: Number(m[1]), dim: Number(m[2]) }) },
+  { says: new RegExp(`^While in sunlight, the ${IT} has Disadvantage on ability checks and attack rolls\\.$`), reads: () => ({ is: "wilts", in: "sun", checks: true }) },
+  { says: new RegExp(`^While in sunlight, the ${IT} has Disadvantage on D20 Tests\\.$`), reads: () => ({ is: "wilts", in: "sun", checks: true, saves: true }) },
+  { says: new RegExp(`^While in Bright Light, the ${IT} has Disadvantage on attack rolls\\.$`), reads: () => ({ is: "wilts", in: "bright" }) },
+  // One of several weaknesses under one name. Of running water, a stake and a threshold the app keeps nothing.
+  {
+    says: new RegExp(`Sunlight\\. The ${IT} takes (\\d+) (\\w+) damage if it starts its turn in sunlight\\. While in sunlight, it has Disadvantage on attack rolls and ability checks\\.`),
+    reads: (m) => ({ is: "wilts", in: "sun", checks: true, takes: { amount: Number(m[1]), kind: m[2]! } }),
+  },
 ];
 
 /** Reads one of them, or nothing when the app does not play it. */
@@ -213,6 +229,10 @@ export function babbleSays(who: string, d: number, wind: number): string {
   return `${head} They strike at somebody within their reach, whoever it is.`;
 }
 export const babbleKept = (who: string): string => `${who} keeps their head.`;
+
+/** Under a roll somebody makes in light they cannot bear. */
+export const wiltsWhy = (name: string, light: "sun" | "bright"): string => `${name}: they are in ${light === "sun" ? "the sun" : "bright light"}. Disadvantage.`;
+export const sunWhy = (name: string): string => `${name}: their turn begins in the sun.`;
 
 /** What keeps a swarm from being healed, as the line that says so has it. */
 export const SWARM = "being a swarm";

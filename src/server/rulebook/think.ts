@@ -61,6 +61,7 @@ import { hideSpot } from "./hide.ts";
 import { spellEvents } from "./hold.ts";
 import { spellNamed, spellText } from "./library.ts";
 import { countedConditions, getSetting, sheetOf } from "./light.ts";
+import { inGloom } from "./lit.ts";
 import { rollLean } from "./lean.ts";
 import { POTIONS, healsFor } from "./potions.ts";
 import { searchOut, searchView } from "./search.ts";
@@ -844,7 +845,7 @@ function deedsOf(m: Mind): Deed[] {
   const badly = (w: Weighed): boolean => w.hp * 2 <= w.max && dangerOf(w) >= 0.15;
   const spent = left.actions <= 0 && left.attacks <= 0 && left.strikes <= 0 && left.blow === "";
   const feet = board ? walkOf(world, storyId, id, board) : null;
-  const quick = quickOf(sheet);
+  const quick = quickOf(sheet, inGloom(world, storyId, id));
 
   // Whoever runs for a Bonus Action gets at somebody their own feet would not reach, and has their action still
   // (docs/rulebook.md R227).

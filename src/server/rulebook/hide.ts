@@ -6,11 +6,12 @@
 // back as those are.
 
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
-import { useSaveLine, type UseRoll } from "../../shared/rulebook-classes.ts";
+import { classStateOf, levelIn, useSaveLine, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
 import { canAct } from "../../shared/rulebook-full.ts";
 import { HIDE, HIDE_DC, HIDE_ID, hideAlready, hideCame, hideCost, hideNowhere, hideTries } from "../../shared/rulebook-hide.ts";
 import { ABILITY_NAME, bookCondition } from "../../shared/rulebook-play.ts";
+import { quickOf } from "../../shared/rulebook-quick.ts";
 import { obscuring } from "../../shared/rulebook-sight.ts";
 import { missing } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -22,6 +23,7 @@ import { fightNow } from "./fight.ts";
 import { bookEvents, requireFull, sceneIds, standingView, standingNow } from "./full.ts";
 import { roll } from "./grapple.ts";
 import { countedConditions } from "./light.ts";
+import { inGloom, standsInDark } from "./lit.ts";
 import { sheetIn } from "./shape.ts";
 import { unseenNow } from "./sight.ts";
 import { charge, lastingNow, stanceNow, turnLeftNow } from "./stance.ts";
@@ -32,14 +34,15 @@ const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger
  * Whether somebody stands where they can hide: "while you're Heavily Obscured or behind Three-Quarters Cover or Total
  * Cover, and you must be out of any enemy's line of sight" (rules-glossary/rules-definitions/hide-action).
  * - Cover: on a map the ground says it, from every enemy who can act (board.ts); off one, where the narrator put them.
- * - Heavily Obscured: they stand in a spell's area that is (src/shared/rulebook-sight.ts), and no enemy who can act
- *   sees them there, by a sense of its own or by standing in it beside them.
+ * - Heavily Obscured: they stand in a spell's area that is (src/shared/rulebook-sight.ts) or in the dark
+ *   (src/shared/rulebook-lit.ts), and no enemy who can act sees them there, by a sense of its own or by standing in it
+ *   beside them.
  */
 export function hideSpot(world: WorldDb, storyId: number, personId: number): boolean {
   if (coveredNow(world, storyId, personId) ?? stanceNow(world, storyId).places.get(personId)?.cover === "three-quarters") return true;
   const fight = fightNow(world, storyId);
   const on = lastingNow(world, storyId);
-  if (!fight || obscuring(on, personId).length === 0) return false;
+  if (!fight || (obscuring(on, personId).length === 0 && !standsInDark(world, storyId, personId))) return false;
   const side = fight.fighters.find((f) => f.personId === personId)?.side;
   const standing = standingView(world, storyId);
   const foes = fight.fighters.filter((f) => f.side !== side && standing.some((s) => s.personId === f.personId && canAct(s.standing)));
@@ -52,11 +55,17 @@ export function cannotHide(world: WorldDb, storyId: number, person: { id: number
   return hideSpot(world, storyId, person.id) ? "" : hideNowhere(person.name);
 }
 
-/** Whose turn it is, when they could take the Hide action from where they are and are not hidden already. For the fight's screen. */
-export function hideView(world: WorldDb, storyId: number): { personId: number } | undefined {
+/** Whether hiding takes only the Bonus Action of whoever does it with the button. A Rogue's Cunning Action is a feature of its own. */
+function hidesQuick(world: WorldDb, storyId: number, personId: number): boolean {
+  const sheet = sheetIn(world, storyId, personId);
+  return hasFeature(sheet.features, "quick-hide") || (levelIn(classStateOf(sheet), "rogue") < 2 && quickOf(sheet, inGloom(world, storyId, personId)).hides);
+}
+
+/** Whose turn it is, when they could take the Hide action from where they are and are not hidden already, and whether it is their Bonus Action. For the fight's screen. */
+export function hideView(world: WorldDb, storyId: number): { personId: number; quick?: true } | undefined {
   const fight = fightNow(world, storyId);
   if (!fight || stanceNow(world, storyId).hidden.has(fight.turn) || !hideSpot(world, storyId, fight.turn)) return undefined;
-  return { personId: fight.turn };
+  return { personId: fight.turn, ...(hidesQuick(world, storyId, fight.turn) ? { quick: true as const } : {}) };
 }
 
 /**
@@ -86,7 +95,7 @@ export function hideOut(world: WorldDb, storyId: number, raw: unknown, opts: { w
   if (why) throw new UserError(why, 409);
 
   beginRoll("grab", raw);
-  const quick = hasFeature(sheetIn(world, storyId, person.id).features, "quick-hide");
+  const quick = hidesQuick(world, storyId, person.id);
   const paid = charge(world, storyId, person, ({ left, mine }) => {
     const cost = hideCost(left, quick);
     const problem = missing(left, mine, [cost]);

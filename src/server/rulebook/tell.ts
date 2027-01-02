@@ -43,6 +43,7 @@ import { alone, ask, fightOn, inPlainWords, newestLine } from "./fightask.ts";
 import { changeHitPoints, rollCheckNow, standingView } from "./full.ts";
 import { changeGoods, goodsOf } from "./goods.ts";
 import { bookDice, countedConditions, ownProof, sheetOf } from "./light.ts";
+import { inGloom } from "./lit.ts";
 import { lastingNow, turnLeftNow } from "./stance.ts";
 import { vitalsNow } from "./used.ts";
 import { buildTellPrompt, readTell, type Deed, type Outcome, type TellPerson } from "./tellwords.ts";
@@ -121,7 +122,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
   // Running for a Bonus Action is a Rogue's Cunning Action, a Monk's Step of the Wind and a spy's own
   // (src/shared/rulebook-quick.ts). For everyone else it is the action.
   const theirs = now ? classStateOf(sheetOf(world, now.personId)) : null;
-  const able = now ? quickOf(sheetIn(world, storyId, now.personId)) : { dash: false, slips: false, hides: false };
+  const able = now ? quickOf(sheetIn(world, storyId, now.personId), inGloom(world, storyId, now.personId)) : { dash: false, slips: false, hides: false };
   const quick = able.dash && able.slips;
   const leftWords = (name: string): string =>
     `${name} has ${left.actions > 0 ? "their action" : left.attacks > 0 ? `${left.attacks} more of their attacks, and no other action` : "no action left"}, ${left.bonus ? "their Bonus Action" : "no Bonus Action left"}, and ${feetLeft(left, speed)} feet of moving.${able.dash || able.slips || able.hides ? ` ${quickWords({ ...able, dash: able.dash || (left.bonus && lastingSprint(lasting, state.turn)) })}` : left.bonus && lastingSprint(lasting, state.turn) ? " Running takes only their Bonus Action: slipping away still takes their action." : ""}${fastHands(theirs) ? " So does a Sleight of Hand check, or using an object." : ""}${left.one && left.one.had.length === 0 ? " This turn they can do only one of those three: move, take their action, or take their Bonus Action." : ""}${left.slow && left.actions > 0 && left.bonus ? " This turn they can take their action or their Bonus Action, not both." : ""}${left.actions <= 0 && left.haste ? " One more action is theirs this turn, for running, slipping away or hiding only." : ""}`;
