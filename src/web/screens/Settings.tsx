@@ -344,6 +344,30 @@ export function Settings() {
             </section>
           </Part>
 
+          <Part id="newplaces">
+            <section className="section" id="settings-newplaces" data-newplaces>
+              <h3>Places the story makes up</h3>
+              <p className="muted">
+                A tavern a story makes up joins the world's Places when a scene happens there, or once the story has named it twice. It is written down with what the story showed of it and what it
+                lies inside, so that people can live and work there. Undo the reply and the place goes too, unless you have changed it. One you delete stays deleted. This asks no extra request: it
+                goes along with Links, and rests while those are off.
+              </p>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={app.newPlaces}
+                  onChange={(e) => {
+                    api
+                      .setNewPlaces(e.target.checked)
+                      .then(() => refreshApp())
+                      .catch((err: unknown) => setError(messageOf(err)));
+                  }}
+                />
+                <span>Keep the places a story makes up</span>
+              </label>
+            </section>
+          </Part>
+
           <Part id="heads">
             <section className="section" id="settings-heads">
               <h3>The two heads</h3>

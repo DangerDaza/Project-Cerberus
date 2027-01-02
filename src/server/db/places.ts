@@ -4,7 +4,7 @@
 
 import { PLACE_SIZES, type Place, type PlaceSize } from "../../shared/types.ts";
 
-export type PlaceRow = Omit<Place, "size" | "inside" | "part" | "formerly"> & { size: string; formerly: string };
+export type PlaceRow = Omit<Place, "size" | "inside" | "part" | "formerly"> & { size: string; formerly: string; run_id: number | null };
 
 const MOST_NAMES = 20;
 
@@ -22,6 +22,8 @@ export const renamed = (kept: string, was: string, now: string): string =>
   JSON.stringify([...namesIn(kept).filter((n) => n !== was), was].filter((n) => n.toLowerCase() !== now.toLowerCase()).slice(-MOST_NAMES));
 
 export const sizeOf = (v: unknown): PlaceSize => PLACE_SIZES.find((s) => s === v) ?? "";
+/** What can be inside what: nothing is inside something smaller than itself. */
+export const SIZE_RANK: Record<PlaceSize, number> = { "": 0, site: 1, city: 2, region: 3, continent: 4 };
 const WIDE: ReadonlySet<PlaceSize> = new Set<PlaceSize>(["region", "continent"]);
 
 /** The place itself, then what it is in, then what that is in. Ends by itself should a file ever hold a ring. */

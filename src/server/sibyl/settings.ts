@@ -23,6 +23,7 @@ import { getFresh, setFresh } from "../fresh/freshening.ts";
 import { getLeftOff, setLeftOff } from "../leftoff.ts";
 import { getLinks, setLinks } from "../links/web.ts";
 import { Look } from "../look.ts";
+import { getNewPlaces, setNewPlaces } from "../links/newplaces.ts";
 import { getNewcomers, setNewcomers } from "../newcomers/keeping.ts";
 import { getDays, setDays } from "../rules/days.ts";
 import { getWord, setWord } from "../rules/wordof.ts";
@@ -146,6 +147,7 @@ const LIST: readonly Setting[] = [
   onOff("tracker_history", "Show how it came to be so", "tracker", "every change the tracker wrote down, in \"The world now\"", ({ app }) => app.getTracker().history === true, ({ app }, on) => app.setTracker({ ...app.getTracker(), history: on })),
   onOff("links", "Keep the links of a world", "links", "who is tied to whom and what, kept from what stories show", ({ app }) => getLinks(app), ({ app }, on) => setLinks(app, on)),
   onOff("newcomers", "Keep the people the narrator makes up", "newcomers", "whether someone new in a story joins People", ({ app }) => getNewcomers(app), ({ app }, on) => setNewcomers(app, on)),
+  onOff("newplaces", "Keep the places a story makes up", "newplaces", "whether somewhere new in a story joins Places. It needs Links to be on", ({ app }) => getNewPlaces(app), ({ app }, on) => setNewPlaces(app, on)),
   onOff("material", "Offer to fill in a world", "seeds", "suggested people, places and plots", ({ app }) => getSeeds(app), ({ app }, on) => setSeeds(app, on)),
   onOff("heads", "The two heads", "heads", "both Evil and Chaos together: whether they change what happens in stories at all", ({ app }) => app.getTuning().on, ({ app }, on) => void app.setTuning({ on })),
   onOff("bargains", "Evil may offer a bargain", "heads", "two ways out of a loss, each at a price somebody else pays", ({ app }) => getBargains(app), ({ app }, on) => setBargains(app, on)),
@@ -190,6 +192,7 @@ const OF_A_WORLD: readonly Part[] = [
   ["links", "links"],
   ["between", "how people get on: how well they know, trust and like one another"],
   ["newcomers", "people the narrator makes up"],
+  ["newplaces", "places a story makes up"],
   ["heads", "the two heads: whether they are awake, how often they act, each head and its AI"],
   ["ideas", "ideas for what to do next"],
   ["word", "word of you"],

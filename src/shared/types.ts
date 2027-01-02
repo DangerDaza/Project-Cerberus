@@ -154,6 +154,8 @@ export interface AppState {
   tracker: TrackerJob;
   /** Whether people the narrator makes up are kept as people of the world. On unless switched off in Settings. */
   newcomers: boolean;
+  /** Whether places a story makes up are kept as places of the world. On unless switched off in Settings. */
+  newPlaces: boolean;
   /** Whether links between people, places, factions and things are kept from what stories show. On unless switched off in Settings. */
   links: boolean;
   /** Whether how people get on is kept after each scene, and how far a number moves for one. */
