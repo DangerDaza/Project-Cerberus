@@ -80,6 +80,8 @@ function settingsOn(page: HTMLElement): OnPage[] {
         if (putAway(el2, el)) continue;
         // A row's name is the label of its switch: one setting, not two.
         if (el2.matches(".set-name label")) continue;
+        // A name only a screen reader is told repeats one that is in sight ("Narrator: model" in the table's line for the narrator).
+        if (el2.matches(".sr-only")) continue;
         // The same few buttons stand beside every line of a list ("Change", "Delete"), and "More" beside every row.
         if (el2.matches("button") && el2.closest(".card-list")) continue;
         const name = said(el2, ".field-hint");

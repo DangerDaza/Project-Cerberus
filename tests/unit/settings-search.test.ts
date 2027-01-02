@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { lookedFor, searchSettings, type Setting } from "../../src/web/screens/settingsSearch.ts";
-import { ALSO_CALLED, SETTINGS_GROUPS } from "../../src/web/screens/settingsOrder.ts";
+import { ALSO_CALLED, SETTINGS_SECTIONS } from "../../src/web/screens/settingsOrder.ts";
 
 // The search in Settings: what a few typed words find, and in what order.
 
-const parts = SETTINGS_GROUPS.flatMap((g) => g.parts);
+const parts = SETTINGS_SECTIONS.flatMap((s) => s.parts);
 const whole = (part: string, about = ""): Setting => ({ part, name: parts.find(([id]) => id === part)![1], where: "", about, also: ALSO_CALLED[part] ?? "", whole: true });
 const one = (part: string, name: string, about = ""): Setting => ({ part, name, where: part, about, also: "", whole: false });
 

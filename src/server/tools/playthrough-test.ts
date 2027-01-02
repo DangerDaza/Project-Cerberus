@@ -59,7 +59,7 @@ if (!standIn) {
     bench.close(1);
   }
   if (!play.second.job()) {
-    console.error("\n  No AI is set up for the pretend player, or it is switched off.\n  Open Settings in Cerberus, look under Extras, at "A second story the app plays", then run this again.\n");
+    console.error("\n  No AI is set up for the pretend player, or it is switched off.\n  Open Settings in Cerberus, look under Extras, at A second story the app plays, then run this again.\n");
     bench.close(1);
   }
   // A plain reply is one request and the pretend player's message another. A Cerberus reply also has its notes and a reading for what is hidden, and now and then a head.

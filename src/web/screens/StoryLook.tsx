@@ -25,7 +25,7 @@ const BEHIND: readonly ToldOption<SceneName>[] = [
   {
     id: "dungeon",
     name: SCENE_NAMES.dungeon,
-    about: "A stone hall with burning torches, in pixel art. The words stand on a dark panel that it shows through. With less motion (Comfort) the fire stands still.",
+    about: "A stone hall with burning torches, in pixel art. The words stand on a dark panel that it shows through. With less motion (Accessibility) the fire stands still.",
   },
 ];
 

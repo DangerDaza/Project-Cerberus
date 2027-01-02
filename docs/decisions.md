@@ -8308,6 +8308,72 @@ not pages, and a saved story knows its parts by them. No prompt the narrator
 reads was changed. Sibyl's rules name one page by its new name, so that she
 sends a player to a page that exists.
 
+## Settings as one list and one page
+
+**Sg1. One list of thirteen sections, one page beside it.** 2027-01-02. The
+owner, of Settings as it was: "Just throw the current format out like the
+whole left panel into another left panel, thing. Just make it look good.",
+and then "if keeping the current menu is the best way, then do it. But I want
+whatever is best". The layout is a pick. Settings had three columns: the
+app's words, groups that opened into parts, and the part. It is now two: a
+list of sections where the app's words stand, and the section's page. Seven
+sections are a world's own (AI, Writing, Memory, Evil and Chaos, Extras,
+Rules, Advanced) and six hold for every world (Appearance, Voice, Pictures,
+Phone link, Extensions, Backups and updates). The list also has the way back
+to where Settings was opened from, the search, and the world whose settings
+are shown. On a narrow screen the list is a page of its own.
+
+**Sg2. A section is rows.** A row is a name, one plain line and what is set,
+at the right. "More" opens the long text, so nothing that was said is lost
+and nothing has to be read to find a switch. A part that is more than a
+switch (the connections, the presets, a theme) is a block under its name on
+the same page. Every row and block is a part with an address of its own
+(`#/settings/tracker`), which opens its section at that row. A section has
+one too (`#/settings/memory`). The order is one file,
+`src/web/screens/settingsOrder.ts`.
+
+**Sg3. One table says which AI does which job.** Seven parts each had a form
+for the same three things. They are one table under AI, "Who does what":
+Narrator, Memory, Scene tracker, Evil, Chaos, Suggestions and Sibyl the
+helper, each with its AI, model and effort. The switch that turns a job on
+stays with what the job is for: Memory's under Memory, a head's under Evil
+and Chaos. A job that is switched off says so in the table, with the way to
+its switch.
+
+**Sg4. Relationships and Inventory are two switches.** 2027-01-02. The owner,
+of one switch for both: "why are relationships and inventory the same the
+should be seperate". Each now works with the other off. They are still read
+in one request after a reply, so both together cost what one does, and no AI
+is sent a word it was not sent before: a switch that is off leaves its half
+of the answer unused and its part of what the narrator is told unsaid. A
+death and a new place are kept either way. Cerberus Core's piece for them
+turns both.
+
+**Sg5. What merged, and what was only said twice.** Picks. How hard the
+narrator thinks was set in two places, and is now the narrator's Effort in
+the table. "Whether it thinks" and "Send this to another AI" were copies of
+two of Model settings' own, and are there only. How long a reply may be, in
+tokens, stays in Model settings as the hard stop, and says that the length in
+words is under Writing. The two switches against habits in the writing are
+two rows of Writing. Fine-tuning Evil and Chaos is behind three plain choices
+for each, Rarely, Sometimes and Often, where Sometimes is what Cerberus
+starts with; the numbers are still there, under Fine-tune.
+
+**Sg6. Three things moved into Settings.** Picks. How a world is played by
+the rule book, and the switches that go with it, were on the world's Rule
+book page and are the section Rules. A world's preset was picked on About
+this world and is a row of Writing, above the list of presets. The Phone
+link page and the part of Settings about other devices said half each: they
+are one page, the section Phone link, and the word in the app's list leads
+to it. Old addresses lead on: `#/phone`, and the parts that are now lines of
+the table or rows (`narrator`, `sibyl`, `fresh`).
+
+**Sg7. What waits for a later step.** Eleven settings the plan could not
+justify are still here, as they were, until the owner has said what goes:
+Cerberus Core, Both awake, the second story the app plays, World builder,
+Branches, Recap, Show how it came to be so, the cut of a first question,
+Search by meaning's choice of model, Another branch, and What is running.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

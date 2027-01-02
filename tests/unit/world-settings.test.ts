@@ -6,7 +6,7 @@ import { inWorld } from "../../src/server/atworld.ts";
 import type { WorldDb } from "../../src/server/db/worlddb.ts";
 import type { AppState } from "../../src/shared/types.ts";
 import { WORLD_HEADER } from "../../src/shared/worldheader.ts";
-import { SETTINGS_GROUPS } from "../../src/web/screens/settingsOrder.ts";
+import { SETTINGS_SECTIONS } from "../../src/web/screens/settingsOrder.ts";
 import { makeTestApp, type TestApp } from "../helpers/app.ts";
 
 let t: TestApp;
@@ -94,10 +94,10 @@ describe("a world's own settings", () => {
   const firstPrompt = async (): Promise<string> => ((await (await server.request("/api/prompts")).json()) as { prompts: { id: string }[] }).prompts[0]!.id;
 });
 
-describe("the column of Settings", () => {
-  it("names every part once, and no group after one of its parts", () => {
-    const parts = SETTINGS_GROUPS.flatMap((g) => g.parts);
+describe("the list of Settings", () => {
+  it("names every part once, and no section by a longer name that holds another's", () => {
+    const parts = SETTINGS_SECTIONS.flatMap((s) => s.parts);
     expect(new Set(parts.map(([id]) => id)).size).toBe(parts.length);
-    for (const g of SETTINGS_GROUPS) for (const [, word] of parts) expect(g.name).not.toContain(word);
+    for (const a of SETTINGS_SECTIONS) for (const b of SETTINGS_SECTIONS) if (a !== b) expect(a.name).not.toContain(b.name);
   });
 });

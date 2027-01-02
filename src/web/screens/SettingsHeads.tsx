@@ -6,6 +6,7 @@ import { PACE_NAMES, PACE_NUMBERS, paceOf, PACES } from "../../shared/pace.ts";
 import { HEAD_LABEL, type HeadName, type HeadsTuning } from "../../shared/rules.ts";
 import { api } from "../api.ts";
 import { href, useApp } from "../App.tsx";
+import { storyBefore } from "../guide/from.ts";
 import { Tune } from "../play/HeadsPanel.tsx";
 import { HeadsInStory } from "./Heads.tsx";
 import { Footnote, Row, SwitchRow, useJobs, useSectionOpen, useTurn } from "./SettingsRows.tsx";
@@ -26,7 +27,8 @@ export function HeadsRows() {
   const open = useSectionOpen("heads");
   const head = useJobs();
   const turn = useTurn();
-  const [lately, setLately] = useState(false);
+  // Opened from a story, what the heads did in it is what was come for: it stands open.
+  const [lately, setLately] = useState(() => storyBefore() !== null);
   const tune = (change: Partial<HeadsTuning>): void => turn(api.setTuning(change));
   const { on } = app.heads;
 
@@ -82,7 +84,7 @@ export function HeadsRows() {
         </div>
         {on && <Tune key={JSON.stringify(app.heads)} tuning={app.heads} onChange={tune} />}
       </Row>
-      <details className="set-fold" data-heads-lately onToggle={(e) => setLately(e.currentTarget.open)}>
+      <details className="set-fold" data-heads-lately open={lately} onToggle={(e) => setLately(e.currentTarget.open)}>
         <summary>What they are doing lately</summary>
         <HeadsInStory open={open && lately} />
         {!on && <p className="muted">Both are asleep, so there is nothing to show.</p>}

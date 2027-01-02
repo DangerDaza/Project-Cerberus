@@ -106,7 +106,7 @@ while the window is open.
 
 ### The Update button
 
-Settings has a part called **Update**. It shows the branch and
+**Backups and updates**, in Settings, has **Updates**. It shows the branch and
 version in use. **Look for updates** asks git whether the branch has anything
 newer and lists it, and changes nothing. **Update** moves the branch forward.
 The version that is played is the branch `Graph-Database`, shown as the main
@@ -151,7 +151,7 @@ opens and stops when Cerberus does:
 - **The tunnel**, when you have asked for one.
 - **Search by meaning**, when you have switched it on.
 
-**Settings**, under **Running in the background**, lists them, with what each
+**Settings**, under **Backups and updates**, lists them in **What is running**, with what each
 is doing right now. That list is all of it.
 
 **Closing the window stops Cerberus,** every part of it. There is one
@@ -327,7 +327,7 @@ the dark, two fires catch, and Cerberus growls, barks and roars the gate open
 before the picture runs off the page. It takes seven and a half seconds. A
 press, or Escape, Enter or Space, sends it on its way, and a second one ends it
 at once. It is shown once in each window, has no sound, and is never shown
-where less motion is asked for (Settings, Comfort, or the device itself). The
+where less motion is asked for (Settings, Appearance, or the device itself). The
 page loads behind it, and if its pictures take more than two seconds to come
 it is left out.
 
@@ -345,15 +345,15 @@ Facts and Delete; an older line has the three dots alone. Delete takes that
 line and everything below it, and asks first. The box you write in stays at
 the bottom of the window. **Cast View** shows who is in the scene: a column
 beside the story, or a row of faces over the box on a phone. Press someone to
-see how they are, or to have them leave; + brings someone in. Settings, The
-story page, has all of it: rows or cards, Cast View on or off, or **Only the
+see how they are, or to have them leave; + brings someone in. Settings, under
+Appearance, has all of it: rows or cards, Cast View on or off, or **Only the
 words**, the page as it was before, with no colour but the two heads', older
 text dimmer, and no box to write in.
 
 The same page has **Behind the story**: a moving scene, in pixel art, behind
 every story's words. There is one so far, a dungeon hall with burning torches,
 and it is off until you pick it. The words stand on a dark panel that the scene
-shows through. With less motion (Settings, Comfort, or your device's own
+shows through. With less motion (Settings, Appearance, or your device's own
 setting) the fire stands still.
 
 A story that has gone on for a long
@@ -371,8 +371,7 @@ the window is closed, and it follows you: a line begun on the PC is on the
 phone when you open the story there, and sending it from either takes it off
 both.
 
-**The telling you left**, switched on in Settings ("Keep the telling I
-leave"), is for trying a different turn from an earlier point without losing
+**Branches**, switched on in Settings under Extras, is for trying a different turn from an earlier point without losing
 the story you have. Take a few turns back with Undo and play on differently:
 the turns you left are kept, and the words "Other tellings" under your line
 list them. "Go to it" swaps the story over, and the telling you were in is
@@ -380,7 +379,7 @@ kept in its place, so you can go back and forth. Only the telling you are in
 is the story, for the notes and for the rest of the world. Tellings are kept
 until the scene ends.
 
-**Where you left off**, switched on in Settings ("Say where I left off"): a
+**Recap**, switched on in Settings under Extras: a
 story opened six hours or more after its last line shows a few quiet lines
 over the line you write on. They say how long ago you were here, what the
 scene before this one came to, your own last line, and what is still open.
@@ -429,21 +428,24 @@ sealed is ever in it. A new page about a world is a line in
 `src/web/atlas/chapters.ts`, which the front, the words down the left and the
 search all read.
 
-**Settings** is one page at one address, from wherever you open it. It has two
-halves. **This world** is what each world has of its own: how the story is
-written, what is remembered, the two heads, the extras, and the advanced
-things. **Every world** is the rest: AI connections, how it looks, what is
-shared, and this PC. The world is picked at the top, a world can be set as
-another one is ("Copy settings from another world"), and a new world asks
-which one to start like. A world that has set nothing goes by what Cerberus
-was set to before worlds had settings of their own. A group opens its parts
-when it is pressed. On a phone or in a narrow window the column is a page,
-each part is a page, and "All settings" leads back. Every part has an address
-of its own (`#/settings/voices`, `#/settings/presets`).
+**Settings** is one list of sections down the left and one section's page
+beside it. Seven sections are what each world has of its own: **AI**,
+**Writing**, **Memory**, **Evil and Chaos**, **Extras**, **Rules** and
+**Advanced**. Six hold for every world: **Appearance**, **Voice**,
+**Pictures**, **Phone link**, **Extensions** and **Backups and updates**. A
+page is rows: a name, one plain line, and the switch or list at its right.
+**More** on a row opens all of what it does. Under AI, one table, **Who does
+what**, gives every job its AI, model and effort. The world is picked at the
+top of the list, a world can be set as another one is ("Copy settings from
+another world"), and a new world asks which one to start like. A world that
+has set nothing goes by what Cerberus was set to before worlds had settings
+of their own. On a phone or in a narrow window the list is a page, each
+section is a page, and "All settings" leads back. Every section and every row
+has an address of its own (`#/settings/memory`, `#/settings/voices`).
 
-**Search settings**, over that list, finds a setting as you type: by its name,
+**Search settings**, at the top of that list, finds a setting as you type: by its name,
 by what is written about it, or by another word for it ("font", "API key").
-Press one and its part opens with that setting in sight and a line round it.
+Press one and its section opens with that setting in sight and a line round it.
 **Enter** takes the first, **Esc** empties the box.
 
 In Settings, what can be pressed looks it: a button has a line all round it, a
@@ -658,9 +660,8 @@ They are kept by the device, in the browser's own storage, not by the PC: a
 phone and a PC want different sizes, and someone else who plays from the same
 PC is not handed yours. "Switch all of this off" puts everything back.
 
-Settings itself gives way to larger letters: its list of parts stays beside
-the open part while there is room for both, and where there is not, the list
-is a page and each part is one, as on a phone.
+Settings itself gives way to larger letters: its list and its page both grow
+wider with them.
 
 Two things are left out on purpose. No typeface "for dyslexia" is offered,
 because the studies of them found no gain over an ordinary clear face; room
@@ -1035,8 +1036,8 @@ is a record. **Stale** puts that piece away for every story in the world.
 numbers the heads run on, put both to sleep, or hide what they are doing
 to play without knowing what is coming. In the story itself the words a head
 caused are in its colour, and for now they are coloured even while the rest
-is hidden. Settings has a part for each head: which AI thinks for it, and how
-hard.
+is hidden. Settings has a line for each head in the table under AI: which AI thinks for
+it, and how hard.
 
 **The bargain.** When your character loses something that matters (knocked out,
 robbed, left, beaten), smoke fills the screen and Evil holds out two ways to
@@ -1260,8 +1261,8 @@ weather that was changed by hand part-way through has no record of when, so
 it is taken as changed now and nothing read from earlier in the scene is laid
 over it.
 
-**How it came to be so.** Switched off to begin with; a tick under "Scene
-tracker" in Settings switches it on. The "Scene tracker" page then ends with one more
+**How it came to be so.** Switched off to begin with; a switch in Settings, under Memory,
+below "Scene tracker", switches it on. The "Scene tracker" page then ends with one more
 section: for each person and place of the story, every change the scene tracker
 wrote down, newest first, each with its scene, the story's clock at that
 moment and the words of the story that showed it. Pressing a change opens the
@@ -1479,10 +1480,10 @@ stand-in, never with a real AI.
 
 Cerberus runs on one PC and stays there, with your keys and your worlds. It
 can also be opened from a phone or another computer, through a free tunnel
-from Cloudflare. The quick way is the **Phone link** page, among the words
-down the side: one switch, and a code for the phone's camera. Everything else
-about it is in **Settings**, under **Playing from other devices**. The first
-time it is set up at the PC. After that a signed-in device has both as well.
+from Cloudflare. It is all on the **Phone link** page, among the words down the side and a
+section of Settings: one switch, a code for the phone's camera, who is signed
+in and what happened at the door. The first time it is set up at the PC.
+After that a signed-in device has the page as well.
 
 1. At the PC, open **Phone link**.
 2. Set a password of at least 15 characters, or press **Make one for me**.
@@ -2740,9 +2741,11 @@ So that a new screen sits with the rest:
   the same name.
 - A list of pages comes in groups, with a gap between one group and the next
   (`words` of `Frame` in `src/web/App.tsx` is a list of groups).
-- A new part of Settings is a line in `src/web/screens/settingsOrder.ts`,
-  inside the group it belongs to, and in `Settings.tsx`, at the same place in
-  the order, a `<Part id="<id>">` round a `<section id="settings-<id>">`. A unit test fails if the list and the page differ.
+- A new setting is a line in `src/web/screens/settingsOrder.ts`, inside the
+  section it belongs to, and in `Settings.tsx`, at the same place inside that
+  section's `<SectionPage>`: a `<SwitchRow part="<id>">` for a switch, a
+  `<Row part="<id>">` for anything else that fits a row, a `<Block part="<id>">`
+  for a list or a form. A unit test fails if the list and the page differ.
   A link that sends someone to Settings names the part:
   `href.settings("voices")`, or the story's own Settings address with
   `/voices` after it.
