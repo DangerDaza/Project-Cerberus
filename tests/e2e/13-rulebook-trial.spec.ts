@@ -255,6 +255,6 @@ test("under Features a name to press is underlined and what only counts is not, 
   // The Check panel sends you to the People page for a sheet, where sheets are now.
   await openRoll(page);
   const check = page.getByRole("form", { name: "Roll a check" });
-  await expect(check).toContainText("A sheet opens from the person's own page, on the world's People page.");
-  await expect(check.getByRole("link", { name: "the world's People page" })).toHaveAttribute("href", `#/world/${worldId}/story/${storyId}/people`);
+  await expect(check).toContainText("A sheet opens from the person's own page, on the world's Characters page.");
+  await expect(check.getByRole("link", { name: "the world's Characters page" })).toHaveAttribute("href", `#/world/${worldId}/story/${storyId}/people`);
 });

@@ -9,12 +9,12 @@
 // words of their private notes, and has since the first of them, so a world
 // played before this reads the same way. They count as an enemy and no more
 // until somebody makes something of them: writes about them, gives them a
-// picture, makes them playable, or presses "Keep in People".
+// picture, makes them playable, or presses "Keep in Characters".
 
 import type { Person } from "./types.ts";
 
 const MADE = "Brought in from the rule book";
-const KEPT = "Kept in People. ";
+const KEPT = "Kept in Characters. ";
 
 /** The private note of someone made from a stat block. The narrator is never told it. */
 export const madeForFight = (block: string, page: number): string => `${MADE}: the stat block "${block}", page ${page}.`;

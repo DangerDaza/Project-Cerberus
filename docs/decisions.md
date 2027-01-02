@@ -8260,6 +8260,54 @@ and not a place where a thing is kept. The last reply, everything sent and time
 and cost are three leaves of one prompt inspector. "Material to start from" is called "Fill in this world"
 and is the last chapter of the Atlas.
 
+## Names a player would guess
+
+**Nm1. One name for a page, and a name people know.** 2027-01-02. The owner: "I
+also need each category, each part of the settings menu to have a name that
+makes sense. That other people will recognize, as, oh, that's the place where
+all the maps are." Several pages had a name nobody would look for, and a few
+had two: a switch in Settings under one name and its page in the Atlas under
+another. Each now has one name, and the Atlas, the list at the left, the
+page's own heading, Settings, the guide, Sibyl and the app's own messages all
+use it.
+
+| It was | It is |
+| --- | --- |
+| People | Characters |
+| The web | Relationships |
+| Who has what | Inventory |
+| Their days, and in Settings "Days of their own" | Schedules |
+| The world now, and in Settings "The tracker" | Scene tracker |
+| Owed and promised | Quests |
+| What has happened | History |
+| Word of you | Reputation |
+| A mystery | Mystery |
+| What people are saying | Rumours |
+| Fill in this world, and in Settings "Fill in a world" | World builder |
+
+The Atlas's first group is "Characters and places". Rumours is the owner's
+own word, spelt the British way as the app spells everything, and History is
+one the owner said yes to. The other names are picks. This is the first
+of five steps of one plan for Settings and the Atlas; the pages that a later
+step moves or takes away keep the name they have until then.
+
+**Nm2. Nothing moved, and the old names still find it.** Only words changed.
+Every page keeps its address and every part of Settings its id, so a
+bookmark, a link, a card of Sibyl's and every saved setting lead where they
+led before. The old names are kept as words the search knows (`also` in
+`src/web/atlas/chapters.ts`, `ALSO_CALLED` in `src/web/screens/settingsOrder.ts`),
+so typing "the web" finds Relationships. The heading of a renamed page is read
+from the Atlas's own list (`chapterWord`), so such a page cannot be called one
+thing in the list and another at its top.
+
+**Nm3. What kept its name.** Picks. "A person" and "people" stay in running
+text: Characters is the name of the page, and "your character" still means
+the one you play. The parts of what the narrator is sent keep their labels
+("Word of you", "At this hour"): they say what the narrator is told, they are
+not pages, and a saved story knows its parts by them. No prompt the narrator
+reads was changed. Sibyl's rules name one page by its new name, so that she
+sends a player to a page that exists.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

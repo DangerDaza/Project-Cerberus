@@ -1,4 +1,4 @@
-// How it came to be so: a section of "The world now" that lists every change
+// How it came to be so: a section of "Scene tracker" that lists every change
 // the tracker wrote down for each person and place of the story, with the
 // words that showed it, and leads to the line they are in.
 //
@@ -28,8 +28,8 @@ test("the past of each person and place shows on the world's page once it is tic
     await say(page, "An hour passes. Walter now wears a dry jersey.");
 
     // Off to begin with: the page is as it was.
-    await openElse(page, "The world now");
-    await expect(page.locator("[data-world-now]").getByRole("heading", { name: "The world now" })).toBeVisible();
+    await openElse(page, "Scene tracker");
+    await expect(page.locator("[data-world-now]").getByRole("heading", { name: "Scene tracker" })).toBeVisible();
     await expect(page.locator('[data-now="here"]')).toContainText("The kitchen at home");
     await expect(past(page)).toHaveCount(0);
 
@@ -43,7 +43,7 @@ test("the past of each person and place shows on the world's page once it is tic
 
     await page.goto(storyUrl);
     await finished(page);
-    await openElse(page, "The world now");
+    await openElse(page, "Scene tracker");
     await expect(past(page).getByRole("heading", { name: "How it came to be so" })).toBeVisible();
     // Each person and place is folded until it is opened.
     const walter = past(page).locator('[data-past-person="Walter Brask"]');
@@ -76,7 +76,7 @@ test("the past of each person and place shows on the world's page once it is tic
     await cleared;
     await page.goto(storyUrl);
     await finished(page);
-    await openElse(page, "The world now");
+    await openElse(page, "Scene tracker");
     await expect(page.locator('[data-now="here"]')).toContainText("The kitchen at home");
     await expect(past(page)).toHaveCount(0);
     await backToStory(page);

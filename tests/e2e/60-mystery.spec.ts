@@ -16,8 +16,8 @@ test("a mystery is thought up, keeps its answer, tells it when asked, and is tak
   await expect(box).toBeChecked();
   if (PICTURES) await page.screenshot({ path: `${PICTURES}/mystery-settings.png` });
 
-  await openElse(page, "A mystery");
-  await expect(page.getByRole("heading", { name: "A mystery", level: 1 })).toBeVisible();
+  await openElse(page, "Mystery");
+  await expect(page.getByRole("heading", { name: "Mystery", level: 1 })).toBeVisible();
   if (PICTURES) await page.screenshot({ path: `${PICTURES}/mystery-before.png` });
   await page.getByRole("button", { name: "Think one up" }).click();
   await expect(page.getByRole("heading", { name: "Who emptied the blue tin?" })).toBeVisible({ timeout: 20_000 });

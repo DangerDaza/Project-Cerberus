@@ -94,7 +94,7 @@ test("a plot moves by the story's clock, and its big step asks when the scene en
   await say(page, "Sam goes out for milk.");
   await expect(replies(page).last()).toContainText(`Word reaches you: ${MENDED}`);
   await page.goto(`/#/world/${worldId}`);
-  await chapter(page, "What has happened");
+  await chapter(page, "History");
   const line = page.locator("[data-happening]");
   await expect(line).toContainText(MENDED);
   await expect(line).toContainText("A plot moved");
@@ -127,7 +127,7 @@ test("what is written by hand reaches a story only when it would have, and far-o
     await form.getByRole("button", { name: "Save" }).click();
     await expect(page.locator("[data-happening]").filter({ hasText: what })).toContainText("Written by hand");
   }
-  await chapter(page, "What has happened");
+  await chapter(page, "History");
   await add(FAR, "Tobias Wren", "Kyoto");
   await add(NEAR, "The baker", "Hollin's corner shop");
 
@@ -147,7 +147,7 @@ test("what is written by hand reaches a story only when it would have, and far-o
 
   // Taken off the record, it is gone.
   await page.goto(`/#/world/${worldId}`);
-  await chapter(page, "What has happened");
+  await chapter(page, "History");
   await page.locator("[data-happening]").filter({ hasText: FAR }).getByRole("button", { name: "Change" }).click();
   await page.getByRole("dialog", { name: "Change what happened" }).getByRole("button", { name: "Take it off the record" }).click();
   await yesTakeAway(page);

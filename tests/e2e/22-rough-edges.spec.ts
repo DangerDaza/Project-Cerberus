@@ -31,14 +31,14 @@ test("a new story in a world with nobody in it leads to the page where people ar
   await expect(dialog(page)).toContainText("nobody is in this world yet");
   // It used to name a "People tab". There are no tabs: People is a page of the world.
   await expect(dialog(page)).not.toContainText("tab");
-  await expect(dialog(page)).toContainText("People page");
+  await expect(dialog(page)).toContainText("Characters page");
   // One way out, and one word that goes where the sentence points.
   await expect(dialog(page).getByRole("button", { name: "Close" })).toHaveCount(1);
-  await dialog(page).getByRole("button", { name: "Go to People" }).click();
+  await dialog(page).getByRole("button", { name: "Go to Characters" }).click();
 
   await expect(dialog(page)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Everyone in this world" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add a person" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add a character" })).toBeVisible();
 });
 
 test("a word with no spaces in it never pushes a page off a phone's screen", async ({ page, request }) => {
@@ -82,7 +82,7 @@ test("a box that holds too much is refused by the name it has on the screen, wit
   await ensureConnected(request);
   const story = await newStory(request);
   await page.goto(`/#/world/${story.worldId}/people`);
-  await page.getByRole("button", { name: "Add a person" }).click();
+  await page.getByRole("button", { name: "Add a character" }).click();
   await dialog(page).getByLabel("Name").fill("Wren Ashby");
   // A character sheet pasted whole into one box: 100 characters more than it takes.
   await dialog(page).getByRole("tab", { name: "Appearance" }).click();
@@ -132,9 +132,9 @@ test("in Settings a connection's name, its kind and \"Narrator\" stand apart", a
   expect(room).toBeGreaterThanOrEqual(8);
 });
 
-test("an Owed and promised page with nothing on it says so once", async ({ page, request }) => {
+test("a Quests page with nothing on it says so once", async ({ page, request }) => {
   await openStory(page, request);
-  await openElse(page, "Owed and promised");
+  await openElse(page, "Quests");
   const main = page.getByRole("main");
   await expect(main).toContainText("Nothing is owed, promised or aimed for yet.");
   // Each of the three headings used to say it again underneath.

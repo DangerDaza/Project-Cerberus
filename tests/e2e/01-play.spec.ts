@@ -290,14 +290,14 @@ test("Tab opens everything else where you last were, Esc comes back, and typing 
   await page.keyboard.press("Tab");
   // The first time, on the Atlas.
   await expect(page.locator(".atlas")).toBeVisible();
-  await elseWord(page, "Owed and promised").click();
-  await expect(page.getByRole("heading", { name: "Owed and promised", level: 1 })).toBeVisible();
+  await elseWord(page, "Quests").click();
+  await expect(page.getByRole("heading", { name: "Quests", level: 1 })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(composer(page)).toBeFocused();
 
   // It opens on the page you left.
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("heading", { name: "Owed and promised", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Quests", level: 1 })).toBeVisible();
   // Esc is left alone while it has another job: here, closing a dialog.
   await elseWord(page, "Who is here").click();
   await who(page).getByRole("button", { name: "End the scene" }).click();

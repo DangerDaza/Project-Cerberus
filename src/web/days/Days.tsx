@@ -66,7 +66,7 @@ export function Days({ world }: { world: WorldDetail }) {
     void load();
   }, [load]);
 
-  if (!view) return error ? <Notice>{error}</Notice> : <Loading what="their days" />;
+  if (!view) return error ? <Notice>{error}</Notice> : <Loading what="schedules" />;
 
   const none = view.people.filter((p) => p.lines.length === 0 && !p.gone && !drafts.some((d) => d.personId === p.id));
   // Everyone who has none is ticked to begin with, as far as one request goes. Whoever you can play is left for you to tick.
@@ -117,7 +117,7 @@ export function Days({ world }: { world: WorldDetail }) {
       </p>
       {!view.on && (
         <Notice kind="info">
-          The narrator is not told any of this now. You can switch it on in <a href={href.settings("days")}>Settings</a>, under Days of their own.
+          The narrator is not told any of this now. You can switch it on in <a href={href.settings("days")}>Settings</a>, under Schedules.
         </Notice>
       )}
       {error && <Notice onDismiss={() => setError(null)}>{error}</Notice>}
@@ -163,7 +163,7 @@ export function Days({ world }: { world: WorldDetail }) {
       {view.people.length === 0 ? (
         <div className="empty">
           <p>
-            Nobody lives here yet. Add people on the world's <a href={href.world(world.id, "people")}>People page</a> first.
+            Nobody lives here yet. Add characters on the world's <a href={href.world(world.id, "people")}>Characters page</a> first.
           </p>
         </div>
       ) : (

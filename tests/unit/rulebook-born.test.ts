@@ -209,7 +209,7 @@ describe("a choice in a story", () => {
 
   it("says where a choice is made while it is not, and gives nothing of it", async () => {
     const id = await ready("species:goliath");
-    expect(action(id, "born-choice")).toMatchObject({ why: "Giant Ancestry is not chosen yet. It is on their sheet, which opens from their own page under People." });
+    expect(action(id, "born-choice")).toMatchObject({ why: "Giant Ancestry is not chosen yet. It is on their sheet, which opens from their own page under Characters." });
     expect(left(id)).toBeUndefined();
     expect(strike(id).gift).toBeUndefined();
     // A character made before the app knew of it gets it with the choice, and nothing else changes.

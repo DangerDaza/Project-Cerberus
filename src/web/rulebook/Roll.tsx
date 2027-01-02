@@ -402,7 +402,7 @@ function CheckForm({
         </Field>
         <p className="fine">
           The app rolls, by the rule book, from the sheet. The result goes into the story and the narrator has to work with it. A sheet opens from
-          the person's own page, on <a href={href.world(state.world.id, "people")}>the world's People page</a>.
+          the person's own page, on <a href={href.world(state.world.id, "people")}>the world's Characters page</a>.
         </p>
       </details>
 

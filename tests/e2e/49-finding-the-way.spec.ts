@@ -13,26 +13,26 @@ test("on a phone, Stories, the Atlas, People, Places and the rest stand above ev
   const { worldId } = await openStory(page, request);
   for (const [at, heading] of [
     ["", "Tallow Row"],
-    ["/people", "People"],
+    ["/people", "Characters"],
     ["/places", "Places"],
     ["/plots", "Plots"],
     ["/about", "About this world"],
     ["/memory", "What this world remembers"],
     ["/lore", "Lorebooks"],
-    ["/web", "The web"],
-    ["/things", "Who has what"],
+    ["/web", "Relationships"],
+    ["/things", "Inventory"],
     ["/revenge", "Revenge"],
   ] as const) {
     await page.goto(`/#/world/${worldId}${at}`);
     await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
     const near = page.getByRole("navigation", { name: "Go to" });
-    await expect(near.getByRole("link")).toHaveText(["Stories", "Atlas", "People", "Places", "More"]);
+    await expect(near.getByRole("link")).toHaveText(["Stories", "Atlas", "Characters", "Places", "More"]);
     for (const link of await near.getByRole("link").all()) await expect(link).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   }
-  await page.getByRole("link", { name: "People", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "People", level: 1 })).toBeVisible();
-  await expect(page.getByRole("link", { name: "People", exact: true })).toHaveAttribute("aria-current", "page");
+  await page.getByRole("link", { name: "Characters", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Characters", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Characters", exact: true })).toHaveAttribute("aria-current", "page");
   await page.getByRole("link", { name: "More", exact: true }).click();
   // The list is the page now, so the row over it would only say it twice.
   await expect(page.getByRole("navigation", { name: "Go to" })).toHaveCount(0);
@@ -48,7 +48,7 @@ for (const [name, size] of [["a phone", PHONE], ["a computer", { width: 1440, he
     const atlas = elseList(page).getByRole("link", { name: /^Atlas/ });
     if ((await atlas.getAttribute("aria-current")) !== "page") await atlas.click();
     await page.locator('.atlas [data-chapter="people"]').click();
-    await expect(page.getByRole("heading", { name: "People", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Characters", level: 1 })).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`#/world/${worldId}/story/${storyId}/people$`));
     await page.getByRole("link", { name: /^The story$|back to the story$/ }).filter({ visible: true }).first().click();
     await expect(composer(page)).toBeVisible();
@@ -81,10 +81,10 @@ test("the form opened by New character is put away by Back, and a reload does no
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`#/world/${worldId}/people$`));
   await page.reload();
-  await expect(page.getByRole("heading", { name: "People", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Characters", level: 1 })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   // Someone added the ordinary way is the narrator's to play, as before.
-  await page.getByRole("button", { name: "Add a person" }).click();
+  await page.getByRole("button", { name: "Add a character" }).click();
   await expect(page.getByLabel("Who are they in the world")).not.toHaveValue("player");
 });
 

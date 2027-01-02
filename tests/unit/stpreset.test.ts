@@ -139,7 +139,7 @@ describe("a file that is no preset", () => {
     expect(why({ version: 2, qrList: [] })).toMatch(/Quick Replies/);
     expect(why({ scriptName: "x", findRegex: "a" })).toMatch(/regex script/);
     expect(why({ entries: {} })).toMatch(/Lorebooks page/);
-    expect(why({ spec: "chara_card_v2", data: { name: "Mira Holt" } })).toMatch(/People page/);
+    expect(why({ spec: "chara_card_v2", data: { name: "Mira Holt" } })).toMatch(/Characters page/);
     expect(why(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]))).toMatch(/picture/);
   });
 

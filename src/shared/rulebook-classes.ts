@@ -3371,7 +3371,7 @@ const ACTIONS: readonly ActionDef[] = [
     has: (s) => bornMissing(s.species, s.born) !== "",
     takes: "free",
     says: (s) => `${bornMissing(s.species, s.born)}: it is not chosen yet, so none of what it gives is theirs.`,
-    blocked: (s) => `${bornMissing(s.species, s.born)} is not chosen yet. It is on their sheet, which opens from their own page under People.`,
+    blocked: (s) => `${bornMissing(s.species, s.born)} is not chosen yet. It is on their sheet, which opens from their own page under Characters.`,
     run: () => ({ problem: "It is chosen on their sheet." }),
   },
   {

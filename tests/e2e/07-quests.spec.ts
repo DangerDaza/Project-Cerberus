@@ -21,7 +21,7 @@ const popup = (page: Page) => page.getByRole("region", { name: "A quest may be f
 async function expectOpen(page: Page, note: string): Promise<void> {
   await composer(page).focus();
   await page.keyboard.press("Tab");
-  await expect(elseWord(page, "Owed and promised")).toHaveAccessibleName(note === "" ? "Owed and promised" : new RegExp(`^Owed and promised\\s*${note}$`));
+  await expect(elseWord(page, "Quests")).toHaveAccessibleName(note === "" ? "Quests" : new RegExp(`^Quests\\s*${note}$`));
   await backToStory(page);
 }
 const column = (page: Page, kind: "debt" | "promise" | "goal" | "closed") => page.locator(`[data-quests="${kind}"]`);
@@ -130,14 +130,14 @@ test("a moved van asks nothing, and a promise that falls through says so", async
   await expectOpen(page, "");
 });
 
-test("the page Owed and promised lists what is owed, promised and aimed for, and lets you fix it by hand", async ({ page, request }) => {
+test("the page Quests lists what is owed, promised and aimed for, and lets you fix it by hand", async ({ page, request }) => {
   const { base } = await open(page, request);
   await say(page, `${DEBT} ${PROMISE} ${GOAL}`);
   await say(page, `Callum counted forty pounds into Walter's hand. ${PAID}`);
   await expect(popup(page)).toBeVisible();
 
-  await openElse(page, "Owed and promised");
-  await expect(page.getByRole("heading", { name: "Owed and promised", exact: true })).toBeVisible();
+  await openElse(page, "Quests");
+  await expect(page.getByRole("heading", { name: "Quests", exact: true })).toBeVisible();
   await expect(column(page, "debt").locator(".quest")).toHaveCount(1);
   await expect(column(page, "debt")).toContainText(DEBT);
   await expect(column(page, "debt")).toContainText("From scene 1");
