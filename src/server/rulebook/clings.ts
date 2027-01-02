@@ -4,7 +4,7 @@
 // Each is a line of its own, and the app's doing: `began` says so, and "Take it back" passes over it.
 
 import { startsWhy } from "../../shared/rulebook-breakfree.ts";
-import { DETACH_FEET, EXHAUSTION_DIES, chokedLevels, chokesSays, tieOf } from "../../shared/rulebook-clings.ts";
+import { DETACH_FEET, EXHAUSTION_DIES, agedLevels, chokedLevels, chokesSays, limbsMissing, tieOf } from "../../shared/rulebook-clings.ts";
 import { ledBy, type FightState } from "../../shared/rulebook-fight.ts";
 import { feebleDie, feebleDamageWhy, lastingFeeble, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
@@ -23,7 +23,7 @@ import { vitalsNow } from "./used.ts";
 
 const nameOf = (world: WorldDb, id: number): string => world.getPerson(id)?.name ?? "";
 
-function tells(world: WorldDb, storyId: number, says: string, more: Pick<DiceRoll, "gives" | "lifts" | "spends"> = {}): void {
+export function tells(world: WorldDb, storyId: number, says: string, more: Pick<DiceRoll, "gives" | "lifts" | "spends"> = {}): void {
   const scene = world.currentScene(storyId);
   if (!scene) return;
   const tell: FightTell = { who: "", you: "", says };
@@ -31,7 +31,7 @@ function tells(world: WorldDb, storyId: number, says: string, more: Pick<DiceRol
 }
 
 /** Everything that goes with what somebody holds on to somebody else with. */
-const offOf = (on: readonly Given[], g: Given): Lift[] => on.filter((x) => x.personId === g.personId && x.by === g.by && x.source === g.source).map((x) => ({ personId: x.personId, what: x.what, by: x.by, source: x.source }));
+export const offOf = (on: readonly Given[], g: Given): Lift[] => on.filter((x) => x.personId === g.personId && x.by === g.by && x.source === g.source).map((x) => ({ personId: x.personId, what: x.what, by: x.by, source: x.source }));
 
 /**
  * What something that clings pays to let go, and what goes with it: "The stirge can detach itself by spending 5 feet of
@@ -47,23 +47,25 @@ export function detaches(world: WorldDb, storyId: number, person: { id: number; 
   return { lifts: offOf(lastingNow(world, storyId), g), ...paid };
 }
 
+/** What somebody does to whoever they hold on to, or have inside them (swallow.ts), as their own turn begins or ends. */
+export function deals(world: WorldDb, storyId: number, g: Given, part: NonNullable<Given["saps"]>, when: "begins" | "ends"): void {
+  const dice = Array.from({ length: part.count }, () => dieOf(g.by, part.sides));
+  const feeble = lastingFeeble(lastingNow(world, storyId), g.by);
+  const off = feeble ? dieOf(g.by, feebleDie(feeble)) : 0;
+  const amount = Math.max(0, dice.reduce((a, b) => a + b, part.plus ?? 0) - off);
+  const why = [startsWhy(g.source, dice, part.sides, part.plus, `${nameOf(world, g.by)}'s turn`, when), ...(feeble ? [feebleDamageWhy(feeble, off)] : [])];
+  try {
+    if (amount > 0) changeHitPoints(world, storyId, { personId: g.personId, action: "damage", amount, kind: part.kind }, { writing: false, why, began: true, from: g.source });
+    else tells(world, storyId, `${why.join(" ")} It does ${g.who} no harm.`);
+  } catch (err) {
+    // Whoever is dead already, or no longer in the scene, takes nothing, and the turn goes on.
+    if (!(err instanceof UserError)) throw err;
+  }
+}
+
 /** The turn of something that clings begins: what that does to whoever it clings to, and whether it stays there. */
 export function clingsBegins(world: WorldDb, storyId: number, personId: number): void {
-  for (const g of lastingNow(world, storyId).filter((x) => x.by === personId && x.saps && !x.loose)) {
-    const saps = g.saps!;
-    const dice = Array.from({ length: saps.count }, () => dieOf(personId, saps.sides));
-    const feeble = lastingFeeble(lastingNow(world, storyId), personId);
-    const off = feeble ? dieOf(personId, feebleDie(feeble)) : 0;
-    const amount = Math.max(0, dice.reduce((a, b) => a + b, saps.plus ?? 0) - off);
-    const why = [startsWhy(g.source, dice, saps.sides, saps.plus, `${nameOf(world, personId)}'s turn`), ...(feeble ? [feebleDamageWhy(feeble, off)] : [])];
-    try {
-      if (amount > 0) changeHitPoints(world, storyId, { personId: g.personId, action: "damage", amount, kind: saps.kind }, { writing: false, why, began: true, from: g.source });
-      else tells(world, storyId, `${why.join(" ")} It does ${g.who} no harm.`);
-    } catch (err) {
-      // Whoever is dead already, or no longer in the scene, takes nothing, and the turn goes on.
-      if (!(err instanceof UserError)) throw err;
-    }
-  }
+  for (const g of lastingNow(world, storyId).filter((x) => x.by === personId && x.saps && !x.loose)) deals(world, storyId, g, g.saps!, "begins");
   // An enemy that the app plays leaves whoever is down, as it strikes nobody who is, and looks for somebody else.
   const fight = fightNow(world, storyId);
   const me = fight?.fighters.find((f) => f.personId === personId);
@@ -96,7 +98,7 @@ export function chokesAtTurnEnd(world: WorldDb, storyId: number, state: FightSta
     const g = lastingNow(world, storyId).find((x) => x.what === "choking" && x.personId === personId);
     if (!g || askedAlready(world, storyId, g)) continue;
     const others = countedConditions(world, storyId, personId).reduce((n, c) => n + (c.id !== undefined && bookCondition(c.name)?.key === "exhaustion" ? bookCondition(c.name)!.level : 0), 0);
-    const level = others + chokedLevels(lastingNow(world, storyId), personId) + 1;
+    const level = others + chokedLevels(lastingNow(world, storyId), personId) + limbsMissing(lastingNow(world, storyId), personId) + agedLevels(lastingNow(world, storyId), personId) + 1;
     // Whoever the world spares lies there with the last of them, and it goes no further.
     if (level > EXHAUSTION_DIES) continue;
     const dies = level >= EXHAUSTION_DIES;

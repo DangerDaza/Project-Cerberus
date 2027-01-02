@@ -24,6 +24,8 @@ export interface RawFightCall {
   surprised: string[];
   /** What it is, in the narrator's few words. */
   why: string;
+  /** How light it is there, in a word of the narrator's (rulebook-lit.ts). Left out when it said nothing of it. */
+  light?: string;
 }
 
 /** A fight the narrator has called that has not begun, as the play screen is told of it. */
@@ -88,11 +90,13 @@ export function readFightTag(text: string): RawFightCall | undefined {
   const against = readList(given.get("against") ?? "");
   if (against.length === 0) return undefined;
   const why = (found[2] ?? "").replace(/\s+/g, " ").trim();
+  const light = (given.get("light") ?? "").trim().slice(0, 40);
   return {
     against,
     beside: readList(given.get("beside") ?? ""),
     surprised: readList(given.get("surprised") ?? "").map((f) => f.name),
     why: why.length > WHY_MOST ? `${why.slice(0, WHY_MOST - 1).trimEnd()}…` : why,
+    ...(light ? { light } : {}),
   };
 }
 

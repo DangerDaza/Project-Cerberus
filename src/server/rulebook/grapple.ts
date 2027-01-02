@@ -7,6 +7,9 @@ import { SLIP_FEET, slipSays, unboundOf } from "../../shared/rulebook-wards.ts";
 import { mustReach } from "./wards.ts";
 import { clingsTo } from "../../shared/rulebook-clings.ts";
 import { detaches } from "./clings.ts";
+import { outSays, swallowedIn } from "../../shared/rulebook-swallow.ts";
+import { climbsOut } from "./swallow.ts";
+import { settleAreas } from "./zones.ts";
 import { douse } from "./fire.ts";
 import { cutWeb } from "./web.ts";
 import { giveOrder, shakeAwake } from "./mind.ts";
@@ -65,7 +68,7 @@ export interface RollWay {
 }
 
 /** The better of two rolls of someone's, and how likely it is to succeed. Nothing is thrown. */
-export function bestWay(world: WorldDb, storyId: number, who: { id: number; name: string }, kind: "save" | "check", dc: number, against: string, by: number, only?: readonly RollWay[]): RollWay & ReturnType<typeof planCheckBest> & { chance: number } {
+export function bestWay(world: WorldDb, storyId: number, who: { id: number; name: string }, kind: "save" | "check", dc: number, against: string, by: number, only?: readonly RollWay[], worse: readonly string[] = []): RollWay & ReturnType<typeof planCheckBest> & { chance: number } {
   const sheet = sheetIn(world, storyId, who.id);
   const names = conditionsFor(countedConditions(world, storyId, who.id).map((c) => c.name), standingNow(world, storyId, who.id));
   // A Mimic's grip: "Ability checks made to escape this grapple have Disadvantage."
@@ -74,6 +77,7 @@ export function bestWay(world: WorldDb, storyId: number, who: { id: number; name
     const at = { kind, ...w, against: [against] };
     const lean = rollLean(world, storyId, who.id, { ...at, by });
     if (tight) lean.worse.push(`${tight.source}: the grip is hard to get out of. Disadvantage.`);
+    lean.worse.push(...worse);
     const best = planCheckBest(
       sheet,
       names,
@@ -86,9 +90,9 @@ export function bestWay(world: WorldDb, storyId: number, who: { id: number; name
   return ways[1] && ways[1].chance > ways[0]!.chance ? ways[1] : ways[0]!;
 }
 
-/** The better of two rolls of someone's, thrown now. `ways`: the rolls to choose among, where they are not a grip's own two. */
-export function roll(world: WorldDb, storyId: number, who: { id: number; name: string }, kind: "save" | "check", dc: number, against: string, by: number, only?: readonly RollWay[]): UseSave {
-  const { plan, ability, skill } = bestWay(world, storyId, who, kind, dc, against, by, only);
+/** The better of two rolls of someone's, thrown now. `only`: the rolls to choose among, where they are not a grip's own two. `worse`: what else makes it harder. */
+export function roll(world: WorldDb, storyId: number, who: { id: number; name: string }, kind: "save" | "check", dc: number, against: string, by: number, only?: readonly RollWay[], worse: readonly string[] = []): UseSave {
+  const { plan, ability, skill } = bestWay(world, storyId, who, kind, dc, against, by, only, worse);
   if (!plan.fails) {
     const d4 = d4sNow(world, storyId, who.id, (sides) => dieOf(who.id, sides), { kind });
     plan.extra += d4.plus;
@@ -153,6 +157,14 @@ export function grab(world: WorldDb, storyId: number, raw: unknown, opts: { writ
     if (clung && clung.personId === target.id) {
       noTape();
       return write(`${person.name} lets go of ${target.name}.`, {}, detaches(world, storyId, person, clung));
+    }
+    // And whoever was swallowed climbs out of what did it, once that is dead (swallow.ts; docs/rulebook.md R234).
+    const into = swallowedIn(on, person.id);
+    if (into?.by === target.id) {
+      noTape();
+      const line = write(outSays(person.name, target.name, "climbs"), {}, climbsOut(world, storyId, person, into));
+      settleAreas(world, storyId);
+      return line;
     }
     const grips = holding(on, person.id).filter((g) => g.personId === target.id);
     if (grips.length === 0) throw new UserError(`${person.name} is not holding ${target.name}.`, 409);

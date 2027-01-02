@@ -18,7 +18,7 @@ export const OWN_GROUNDS_MOST = 40;
 /** How many squares a side of one has, at the least and at the most. 30 squares are 150 feet. */
 export const GROUND_LEAST = 6;
 export const GROUND_MOST = 30;
-const LETTERS = /^[.#To~]+$/;
+const LETTERS = /^[.#To~w]+$/;
 
 /** One as it was sent or kept, or why it cannot be one. */
 export function readOwnGround(raw: unknown): { ground: OwnGround; error?: undefined } | { ground?: undefined; error: string } {

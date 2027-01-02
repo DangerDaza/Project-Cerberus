@@ -20,6 +20,8 @@ export interface Reach {
   sees?: true;
   /** An Emanation around them, which something solid stops. */
   around?: true;
+  /** Only somebody in the same space as they are, where there is a map to tell (docs/rulebook.md R243). */
+  space?: true;
   /** Somebody else it is measured from: who a Ranger's mark leaps from. */
   from?: number;
 }
@@ -43,7 +45,7 @@ const aims = (a: Ask): a is People => a.kind === "target" || a.kind === "targets
 
 /** "within 30 feet of them", "near enough to touch". */
 const where = (r: Reach, who: string): string =>
-  r.touch ? "near enough to touch" : `within ${r.feet} feet of ${r.from === undefined ? who : "the one they hit"}${r.sees ? " where they can see them" : ""}`;
+  r.space ? "in the same space" : r.touch ? "near enough to touch" : `within ${r.feet} feet of ${r.from === undefined ? who : "the one they hit"}${r.sees ? " where they can see them" : ""}`;
 
 /**
  * The questions of a use with nobody in them who is out of its reach. `beyond`: who was left out, for the screen to
