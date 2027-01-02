@@ -283,6 +283,8 @@ export const GUIDE: GuideGroup[] = [
               "Each of them rests for a while after it has done something, and only one acts at a time.",
             ],
           },
+          { h: "Evil's bargain" },
+          { p: "When your character loses something that matters, smoke may fill the screen. Evil holds out two ways to have it back, and each has a price that you are told only after you have chosen. Somebody your character knows pays it, within a few replies. You can walk away, and then the loss stays. It is rare. *Settings* has a switch for it, under the two heads." },
           { h: "When a secret comes out" },
           { p: "With each thing a person hides you can write what they do once it is out, and a second line in case the first has become impossible. When the truth comes out, the next reply shows it done. It was decided beforehand, so nobody talks the villain out of it." },
           { h: "Seeing what they did" },

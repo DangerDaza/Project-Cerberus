@@ -85,6 +85,7 @@ import { endCondition, giveCondition, listConditions, removeCondition } from "./
 import { newStoryClock, worldStands } from "./rules/worldclock.ts";
 import { listArcs, toArc } from "./rules/phases.ts";
 import { listCovers, toCover } from "./rules/covers.ts";
+import { getBargains, setBargains } from "./rules/bargain.ts";
 import { listRumours, toRumour } from "./rules/rumours.ts";
 import type { DoorInfo, DoorKind, LoginResult } from "../shared/remote.ts";
 import { PICTURE_MAX_BYTES, pictureKind } from "./picture.ts";
@@ -562,6 +563,7 @@ export function createApp(deps: AppDeps): Hono {
     days: getDays(appDb),
     seeds: getSeeds(appDb),
     fresh: getFresh(appDb),
+    bargains: getBargains(appDb),
     evil: appDb.getHead("evil"),
     chaos: appDb.getHead("chaos"),
     pretend: appDb.getPretend(),
@@ -1306,6 +1308,7 @@ export function createApp(deps: AppDeps): Hono {
     const b = await body(c);
     const change: Partial<HeadsTuning> = {};
     if (typeof b.on === "boolean") change.on = b.on;
+    if (typeof b.bargains === "boolean") setBargains(appDb, b.bargains);
     for (const key of Object.keys(TUNING_LIMITS) as (keyof typeof TUNING_LIMITS)[]) {
       if (typeof b[key] === "number" && Number.isFinite(b[key])) change[key] = b[key];
     }
@@ -2488,6 +2491,15 @@ export function createApp(deps: AppDeps): Hono {
     const w = world(c);
     play.answerEarned(w, id(c, "story"), id(c, "id"), (await body(c)).yes === true);
     return c.json(play.getState(w, id(c, "story")));
+  });
+
+  /** Evil's bargain: take the first or the second offer, or neither. Only an offer that was taken says what it costs. */
+  hono.post(`${base}/bargain/:id`, async (c) => {
+    const w = world(c);
+    const { take } = await body(c);
+    if (take !== 0 && take !== 1 && take !== null) throw new UserError("Say which of the two it is, or neither.");
+    const struck = play.answerBargain(w, id(c, "story"), id(c, "id"), take);
+    return c.json({ price: struck?.price ?? "", state: play.getState(w, id(c, "story")) });
   });
 
   // The world beyond the scene: what has happened, plots, and big changes.
