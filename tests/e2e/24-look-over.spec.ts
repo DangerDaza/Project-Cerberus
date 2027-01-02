@@ -37,6 +37,7 @@ test("Settings is one list in two halves, shows only its groups at first, and ev
     "Links",
     "How people get on",
     "Made-up people",
+    "Made-up places",
     "The two heads",
     "Ideas",
     "Word of you",

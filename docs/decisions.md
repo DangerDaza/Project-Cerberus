@@ -7092,6 +7092,22 @@ How each works is a pick made while building.
 - **We16. A place keeps its past when it is renamed.** Stories keep the name
   they used, so the place remembers the names it had and answers to them,
   unless another place has that name by now.
+- **We17. A place the story makes up becomes a place of the world.**
+  2027-01-02. Asked for by the owner. It needs a name of its own, and a scene
+  set there or two exchanges that name it: "The Crooked Lantern" counts and
+  "an alley" does not. It gets a line or two of what the story showed, and
+  what it is inside. On unless switched off in Settings. It is asked for in
+  the request that keeps the links, so it costs no request of its own, and
+  rests while links are off.
+- **We18. The AI reports a new place and code decides.** Its name and a quote
+  must stand in the passage. "The Lantern" is "The Crooked Lantern", but "Old
+  Dunholt" is not "Dunholt". Someone can be linked to it in the same reply.
+- **We19. It goes with the reply that made it.** Undo and another version
+  take it back, and redo brings it again. Found again, it is the same place,
+  with whoever was linked to it. Once somebody changes it by hand it
+  is theirs and stays. A deleted one is never made again.
+- **We20. Where stories have been already is a list to tick.** Nothing of it
+  is added by itself, because old stories hold many names nobody wants kept.
 - **Not yet done.** Never played with a real AI. A feeling that grows slowly
   is only caught when a reply shows it plainly.
 

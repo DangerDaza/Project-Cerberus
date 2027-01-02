@@ -2651,6 +2651,7 @@ npm run pick-test    the same close calls in a fight given to different companio
 npm run dungeon-test a walk through the crypt: how the party sounds, and whether the narrator keeps to the map (decision Du1)
 npm run place-test   a short story that comes to a crypt and a cave: whether the narrator brings the party to a dungeon when it should and not when it should not, and what the AI makes of the rooms (decisions Du15 to Du17)
 npm run inside-test  a small made-up world whose places have a known answer: whether the AI finds the hall, the city and the region each one is in. With `-- --world <backup file>`, a world of your own too, in a copy (decisions We12 to We15)
+npm run newplaces-test  five written replies whose new places have a known answer, and four turns the narrator writes: which places are kept, what they are inside and who belongs there (decisions We17 to We20)
 npm run full-test    the rule book's fight test: whether the narrator tells the fight the app kept, and adds no blow of its own (see The rule book)
 npm run talk-test    one scene three ways, counting how long the sentences are that people speak (decisions Ta1 and Ta2)
 npm run faces-test   one scene among strangers two ways, counting who speaks inside the narration instead of in a row of their own (decision Sp1)

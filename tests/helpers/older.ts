@@ -51,6 +51,7 @@ export function writeOldFile(world: WorldDb, file: string): void {
     if (table === "places") {
       delete row.size;
       delete row.formerly;
+      delete row.found_in;
     }
     if (table === "meta" && row.key === "layout") continue;
     insert(table, row);

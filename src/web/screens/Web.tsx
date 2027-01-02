@@ -46,7 +46,10 @@ function useWeb(worldId: string): { web: WebView | null; setWeb: (w: WebView) =>
 const SORT_WORD: Record<PastLine["sort"], string> = { scene: "A scene", note: "", news: "Heard of", death: "A death", state: "" };
 
 /** Where stories have been that is not on the world's list of places. Each remembers what happened there all the same. */
-export function Visited({ worldId, stamp }: { worldId: string; stamp: string }) {
+export function Visited({ worldId, stamp, onAdded }: { worldId: string; stamp: string; onAdded: (w: WorldDetail) => void }) {
+  const [ticked, setTicked] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [places, setPlaces] = useState<string[]>([]);
   const [past, setPast] = useState<string | null>(null);
   useEffect(() => {
@@ -56,13 +59,37 @@ export function Visited({ worldId, stamp }: { worldId: string; stamp: string }) 
       .catch(() => {});
   }, [worldId, stamp]);
   if (places.length === 0) return null;
+  const picked = ticked.filter((n) => places.includes(n));
+  async function add(): Promise<void> {
+    setBusy(true);
+    setError(null);
+    try {
+      const w = await api.keepVisited(worldId, picked);
+      setTicked([]);
+      onAdded(w);
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <div data-visited>
-      <h3>Other places your stories have been</h3>
+      <div className="section-head">
+        <h3>Other places your stories have been</h3>
+        <Button onClick={() => void add()} disabled={busy || picked.length === 0}>
+          Add the ticked ones
+        </Button>
+      </div>
+      <p className="muted">Tick the ones you want among this world's places. What happened there comes along.</p>
+      {error && <Notice onDismiss={() => setError(null)}>{error}</Notice>}
       <div className="card-list">
         {places.map((name) => (
           <div key={name} className="place-row">
-            <span>{name}</span>
+            <label className="check">
+              <input type="checkbox" checked={picked.includes(name)} onChange={(e) => setTicked(e.target.checked ? [...picked, name] : picked.filter((n) => n !== name))} />
+              <span>{name}</span>
+            </label>
             <Button small onClick={() => setPast(name)} aria-label={`What happened at ${name}`}>
               What happened here
             </Button>
