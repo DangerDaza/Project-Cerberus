@@ -24,7 +24,9 @@ export type Does =
   /** Their whole Speed to move with no opening for anyone, and the Hide action at the end of it. */
   | { is: "prowls" }
   /** Everybody they have hold of is drawn toward them: an action, and one of those a Multiattack holds (a Roper's Reel; docs/rulebook.md R273). */
-  | { is: "hauls"; feet: number };
+  | { is: "hauls"; feet: number }
+  /** Up in the air by as much as half their Fly Speed with whoever they have hold of, whom they drop from there (a Roc's Swoop; docs/rulebook.md R286). */
+  | { is: "swoops" };
 
 /** Whether it draws in everybody they hold, which a Multiattack has in it. */
 export const isHaul = (rush: Pick<Rush, "does">): boolean => rush.does.is === "hauls";
@@ -70,6 +72,8 @@ const READS: readonly { says: RegExp; reads: (m: RegExpExecArray) => { does: Doe
     says: new RegExp(`^The ${IT} pulls one creature within (\\d+) feet of itself that is Restrained by its (${IT}) up to (\\d+) feet straight toward itself\\.$`),
     reads: (m) => ({ does: { is: "reels", within: Number(m[1]), by: m[2]!, feet: Number(m[3]) } }),
   },
+  // monsters-a-z/roc
+  { says: new RegExp(`^If the ${IT} has a creature Grappled, the ${IT} flies up to half its Fly Speed without provoking Opportunity Attacks and drops that creature\\.$`), reads: () => ({ does: { is: "swoops" } }) },
   { says: new RegExp(`^The ${IT} takes the Dash and Disengage actions\\.$`), reads: () => ({ does: { is: "hastens" } }) },
   {
     says: new RegExp(`^The ${IT} moves up to its Speed without provoking Opportunity Attacks\\. At the end of this movement, the ${IT} can take the Hide action\\.$`),

@@ -2,13 +2,16 @@
 // wings of their own or a spell's, and the fall of whoever nothing keeps up any more.
 
 import { mustReach } from "./wards.ts";
-import { fallDice, fallSays, FLY, HEIGHT_ID, heightOf, HIGHEST, fallsNow, LEVITATE, LIFT_FEET, liftedAlready, liftedBy, liftSays, passesOver, WINGS, wingsOf } from "../../shared/rulebook-aloft.ts";
+import { DIVE_DC, fallDice, fallSays, FLY, HEIGHT_ID, heightOf, HIGHEST, fallsNow, LEVITATE, LIFT_FEET, liftedAlready, liftedBy, liftSays, passesOver, splashSays, WINGS, wingsOf } from "../../shared/rulebook-aloft.ts";
 import { standsIn } from "../../shared/rulebook-area.ts";
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
 import { clingsTo } from "../../shared/rulebook-clings.ts";
 import { swallowedIn } from "../../shared/rulebook-swallow.ts";
 import type { Given, Lift } from "../../shared/rulebook-lasting.ts";
-import { bookCondition } from "../../shared/rulebook-play.ts";
+import { standOf } from "../../shared/rulebook-board.ts";
+import { useSaveLine, type UseSave } from "../../shared/rulebook-classes.ts";
+import { ABILITY_NAME, bookCondition } from "../../shared/rulebook-play.ts";
+import { depthOf } from "../../shared/rulebook-water.ts";
 import { slowedBy, tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
 import { feetLeft, missing } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -18,10 +21,11 @@ import { boardNow, slipsBy, strikesFar } from "./board.ts";
 import { apart, beginRoll, dieOf, writeRoll } from "./dice.ts";
 import { fightNow, markTell } from "./fight.ts";
 import { changeHitPoints, requireFull, sceneIds, standingIn } from "./full.ts";
+import { roll } from "./grapple.ts";
 import { countedConditions } from "./light.ts";
 import { keptOff } from "./proof.ts";
 import { sheetIn } from "./shape.ts";
-import { charge, lastingNow, linesNow, stanceNow } from "./stance.ts";
+import { charge, lastingNow, linesNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { opening } from "./tell.ts";
 import { vitalsNow } from "./used.ts";
 import { metHigher, readiedNow, settleReady } from "./ready.ts";
@@ -131,7 +135,7 @@ export function toHeight(world: WorldDb, storyId: number, raw: unknown, opts: { 
     ...(wings ? {} : { passed: true as const, ...(by.minutes !== undefined ? { minutes: by.minutes } : {}), ...(by.since !== undefined ? { since: by.since } : {}) }),
   };
   // What lies on the ground has them no longer.
-  const lifts: Lift[] = feet > 0 ? standsIn(on, target.id).filter((g) => passesOver([aloft], g.source, target.id)).map((g) => ({ personId: target.id, by: g.by, source: g.source })) : [];
+  const lifts: Lift[] = feet > 0 ? overGround(on, aloft) : [];
   // With no map, whoever stood beside them stands beside them no more.
   const parted = !boardNow(world, storyId) && far > 5;
   const data: DiceRoll = {
@@ -153,8 +157,14 @@ export function toHeight(world: WorldDb, storyId: number, raw: unknown, opts: { 
   return data;
 }
 
+/** Somebody as high as that on wings of their own. */
+export const upOnWings = (who: { id: number; name: string }, feet: number): Given => ({ what: "aloft", personId: who.id, who: who.name, by: who.id, source: WINGS, until: "fight", amount: feet, cast: true });
+
+/** What lies on the ground has whoever is as high as that no longer. */
+export const overGround = (on: readonly Given[], aloft: Given): Lift[] => standsIn(on, aloft.personId).filter((g) => passesOver([aloft], g.source, aloft.personId)).map((g) => ({ personId: aloft.personId, by: g.by, source: g.source }));
+
 /** Whether somebody could go up on wings as they are: not struck down, nor with a Speed of 0. */
-function flies(world: WorldDb, storyId: number, personId: number): boolean {
+export function flies(world: WorldDb, storyId: number, personId: number): boolean {
   return (vitalsNow(world, storyId, personId).fly?.feet ?? 0) > 0 && !liesProne(world, storyId, personId);
 }
 
@@ -181,6 +191,22 @@ function fallersNow(world: WorldDb, storyId: number): Given[] {
   });
 }
 
+/**
+ * Whoever falls into deep water. rules-glossary/rules-definitions/falling-hazard: "A creature that falls into water or
+ * another liquid can use its Reaction to make a DC 15 Strength (Athletics) or Dexterity (Acrobatics) check to hit the
+ * surface head or feet first. On a successful check, any damage resulting from the fall is halved." There is nothing to
+ * lose by it but the Reaction, so whoever has one left and can act does it (docs/rulebook.md R286).
+ */
+function dives(world: WorldDb, storyId: number, who: { id: number; name: string }): { check?: UseSave; paid?: Pick<DiceRoll, "spends"> } | null {
+  const board = boardNow(world, storyId);
+  const at = board && standOf(board, who.id);
+  if (!board || !at || !depthOf(board.ground, at)) return null;
+  const turn = turnLeftNow(world, storyId, who.id);
+  const stuck = countedConditions(world, storyId, who.id).some((c) => ATTACK_EFFECTS[bookCondition(c.name)?.key ?? ""]?.noAction);
+  if (!turn || stuck || standingIn(world, storyId, who.id).standing.state !== "up" || missing(turn.left, turn.mine, ["reaction"]) !== "") return {};
+  return { paid: charge(world, storyId, who, () => ({ costs: ["reaction"] })), check: roll(world, storyId, who, "check", DIVE_DC, "falling", who.id) };
+}
+
 /** What a fall deals. rules-glossary/rules-definitions/falling. */
 export function settleFalls(world: WorldDb, storyId: number): void {
   const scene = world.currentScene(storyId);
@@ -197,14 +223,16 @@ export function settleFalls(world: WorldDb, storyId: number): void {
     if (dead) continue;
     apart(() => {
       const dice = Array.from({ length: fallDice(feet) }, () => dieOf(g.personId, 6));
-      const amount = dice.reduce((a, b) => a + b, 0);
+      const dive = dives(world, storyId, { id: g.personId, name: g.who });
+      const all = dice.reduce((a, b) => a + b, 0);
+      const amount = dive?.check?.success ? Math.floor(all / 2) : all;
       // "When the creature lands, it has the Prone condition unless it avoids taking any damage from the fall."
       const hurt = !vitalsNow(world, storyId, g.personId).immune.includes("Bludgeoning") && !keptOff(world, storyId, g.personId, "prone");
       const prone: Given = { what: "prone", personId: g.personId, who: g.who, by: g.personId, source: "Falling", until: "fight" };
-      const tell: FightTell = { who: "", you: "", says: fallSays(g.who, feet) };
-      world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: tellLine(tell), data: { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, tell, began: true, lifts: [{ personId: g.personId, what: g.what, ...(g.what === "aloft" ? { source: WINGS } : {}) }], ...(hurt ? { gives: [prone] } : {}) } satisfies DiceRoll });
+      const tell: FightTell = { who: "", you: "", says: dive ? splashSays(g.who, feet, dive.check && { roll: useSaveLine(dive.check, ABILITY_NAME[dive.check.ability]), success: dive.check.success }) : fallSays(g.who, feet) };
+      world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: tellLine(tell), data: { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, tell, began: true, ...dive?.paid, lifts: [{ personId: g.personId, what: g.what, ...(g.what === "aloft" ? { source: WINGS } : {}) }], ...(hurt ? { gives: [prone] } : {}) } satisfies DiceRoll });
       try {
-        changeHitPoints(world, storyId, { personId: g.personId, action: "damage", amount, kind: "Bludgeoning" }, { writing: false, began: true, why: [`The fall: ${dice.length}d6, ${dice.join(" + ")}.`], from: "the fall" });
+        changeHitPoints(world, storyId, { personId: g.personId, action: "damage", amount, kind: "Bludgeoning" }, { writing: false, began: true, why: [`The fall: ${dice.length}d6, ${dice.join(" + ")}${amount === all ? "" : ", halved by the dive"}.`], from: "the fall" });
       } catch (err) {
         if (!(err instanceof UserError)) throw err;
       }

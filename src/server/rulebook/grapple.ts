@@ -275,4 +275,4 @@ export function toldToFree(world: WorldDb, storyId: number, holder: { id: number
 }
 
 /** What ends with a grip: the hold itself, and whatever else was theirs "until the grapple ends". */
-const gripOff = (on: readonly Given[], personId: number, by: number, source: string): Lift[] => on.filter((g) => g.escape !== undefined && g.personId === personId && g.by === by && g.source === source).map((g) => ({ personId, what: g.what, by, source }));
+export const gripOff = (on: readonly Given[], personId: number, by: number, source: string): Lift[] => on.filter((g) => g.escape !== undefined && g.personId === personId && g.by === by && g.source === source).map((g) => ({ personId, what: g.what, by, source }));

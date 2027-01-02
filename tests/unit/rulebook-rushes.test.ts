@@ -31,7 +31,7 @@ describe("what the book says", () => {
     const all = book.ofKind("creature").flatMap((c) => rushesOf(beast(c.name)).map((r) => `${c.name}: ${r.name}`)).sort();
     expect(all).toEqual([
       "Balor: Teleport", "Blink Dog: Teleport", "Bulette: Leap", "Clay Golem: Hasten", "Dryad: Tree Stride", "Ettercap: Reel", "Giant Ape: Leap", "Giant Hyena: Rampage", "Giant Seahorse: Bubble Dash", "Gnoll Warrior: Rampage",
-      "Half-Dragon: Leap", "Hezrou: Leap", "Lamia: Leap", "Marilith: Teleport", "Roper: Reel", "Sahuagin Warrior: Aquatic Charge", "Seahorse: Bubble Dash", "Troll: Charge", "Weretiger: Prowl", "Xorn: Charge",
+      "Half-Dragon: Leap", "Hezrou: Leap", "Lamia: Leap", "Marilith: Teleport", "Roc: Swoop", "Roper: Reel", "Sahuagin Warrior: Aquatic Charge", "Seahorse: Bubble Dash", "Troll: Charge", "Weretiger: Prowl", "Xorn: Charge",
     ]);
     // None of them is among what asks for a saving throw, and none is left out of the sheet.
     for (const c of ["Blink Dog", "Troll", "Ettercap"]) expect(actsOf(beast(c)).some((a) => rushesOf(beast(c)).some((r) => r.name === a.name))).toBe(false);
@@ -50,6 +50,7 @@ describe("what the book says", () => {
     ["Giant Seahorse", "Bubble Dash", "While underwater, the seahorse moves up to half its Swim Speed without provoking Opportunity Attacks.", { does: { is: "darts", half: true } }],
     ["Seahorse", "Bubble Dash", "While underwater, the seahorse moves up to its Swim Speed without provoking Opportunity Attacks.", { does: { is: "darts", half: false }, action: true }],
     ["Sahuagin Warrior", "Aquatic Charge", "The sahuagin swims up to its Swim Speed straight toward an enemy it can see.", { does: { is: "charges", half: false, swims: true } }],
+    ["Roc", "Swoop", "If the roc has a creature Grappled, the roc flies up to half its Fly Speed without provoking Opportunity Attacks and drops that creature.", { does: { is: "swoops" }, limit: { is: "recharge", from: 5 } }],
     ["Clay Golem", "Hasten", "The golem takes the Dash and Disengage actions.", { does: { is: "hastens" }, limit: { is: "recharge", from: 5 } }],
   ];
   it.each(each)("%s: %s", (creature, name, sentence, is) => {

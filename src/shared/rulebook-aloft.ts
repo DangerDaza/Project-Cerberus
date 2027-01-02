@@ -95,6 +95,10 @@ export const liftSays = (caster: string, who: string, was: number, now: number):
 /** rules-glossary/rules-definitions/falling: "1d6 Bludgeoning damage at the end of the fall for every 10 feet it fell, to a maximum of 20d6". */
 export const fallDice = (feet: number): number => Math.min(20, Math.floor(feet / 10));
 export const fallSays = (who: string, feet: number): string => `${who} falls ${feet} feet.`;
+/** What the check of whoever falls into deep water is against. */
+export const DIVE_DC = 15;
+export const splashSays = (who: string, feet: number, dive?: { roll: string; success: boolean }): string =>
+  `${who} falls ${feet} feet into the water.${dive ? ` ${dive.roll} ${dive.success ? "They go in clean, for half the damage." : "They hit it flat."}` : ""}`;
 /** rules-glossary/rules-definitions/flying: why whoever is up on wings of their own falls now. Nothing while they stay up. */
 export const fallsNow = (flight: FlySpeed | undefined, now: { dead: boolean; prone: boolean; helpless: boolean }): boolean =>
   now.dead || !flight || (!flight.hover && (now.prone || now.helpless || flight.feet <= 0));

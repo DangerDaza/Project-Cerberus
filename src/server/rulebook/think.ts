@@ -10,12 +10,12 @@
 
 import { stormDice } from "../../shared/rulebook-storm.ts";
 import { tetheredIn } from "../../shared/rulebook-swallow.ts";
-import { heightOf } from "../../shared/rulebook-aloft.ts";
+import { fallDice, heightOf } from "../../shared/rulebook-aloft.ts";
 import { ACT_ID, actsNamed, actsOf, legendsOf, usesOf } from "../../shared/rulebook-acts.ts";
 import { raisesOf } from "../../shared/rulebook-raises.ts";
 import { bloodOn, isHaul, rushesOf } from "../../shared/rulebook-rushes.ts";
 import { bodiesFor, raiseWhy, risenBlow } from "./raises.ts";
-import { chargeAt } from "./rushes.ts";
+import { chargeAt, swoopFeet } from "./rushes.ts";
 import { betterForm, formNow, shiftOf } from "../../shared/rulebook-forms.ts";
 import { LEAVE, bodyOf } from "../../shared/rulebook-possess.ts";
 import { criesOf } from "../../shared/rulebook-cries.ts";
@@ -36,7 +36,7 @@ import type { FightState, Fighter } from "../../shared/rulebook-fight.ts";
 import { pickTarget } from "../../shared/rulebook-fight.ts";
 import { bloodied, canAct } from "../../shared/rulebook-full.ts";
 import { listed, thingKey } from "../../shared/rulebook-goods.ts";
-import { freeHands, handsWhy, heldBy, riderDone, type RiderDone } from "../../shared/rulebook-grapple.ts";
+import { freeHands, handsWhy, heldBy, holding, riderDone, type RiderDone } from "../../shared/rulebook-grapple.ts";
 import { goesOn } from "../../shared/rulebook-goes-on.ts";
 import { isMark } from "../../shared/rulebook-held.ts";
 import { freeChance } from "./breakfree.ts";
@@ -1170,6 +1170,15 @@ function deedsOf(m: Mind): Deed[] {
       for (const at of targets) {
         if (board && !spotFor(world, storyId, id, at.personId, { attack }, on)) continue;
         add({ key: `rampage/${at.personId}`, first: true, worth: harmWorth(weigh(at.personId), [blowOf(id, at.personId, attack)]), takes: "bonus", says: `The sight of blood drives ${me.name} on.`, run: () => press() });
+      }
+      continue;
+    }
+    // Once its blows are struck, whom it has hold of is carried up and dropped, from as high as it gets them.
+    if (does.is === "swoops") {
+      const up = heightOf(lasting, id) + swoopFeet(world, storyId, id);
+      for (const at of held || !spent ? [] : could.filter((f) => holding(lasting, id).some((g) => g.personId === f.personId))) {
+        const worth = harmWorth(weigh(at.personId), [{ chance: 1, deals: takenOf([{ count: fallDice(up), sides: 6, plus: 0, kind: "Bludgeoning" }], at.personId) }]);
+        if (worth > 0) add({ key: `swoop/${at.personId}`, worth, takes: "bonus", says: `${me.name} carries ${at.name} up into the air.`, run: () => press({ target: at.personId }) });
       }
       continue;
     }
