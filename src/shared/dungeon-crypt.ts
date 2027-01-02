@@ -45,18 +45,38 @@ export const CRYPT: Dungeon = {
   things: [
     { id: "stairs", name: "the stairs up", look: "stairs", x: 15, y: 19 },
     { id: "blood", name: "the stain", look: "blood", x: 6, y: 22, flat: true, act: { word: "Look", mood: "blood", tells: "The stain is days old. Beside it lies a torn strap from a pack, and the boot marks here go in and not out." } },
-    { id: "pots-1", name: "the broken jars", look: "pots", x: 29, y: 20, act: { word: "Search", mood: "quiet", tells: "Ash and grave salt, and a stub of candle that is still soft. Whoever broke these was looking for something." } },
+    { id: "pots-1", name: "the broken jars", look: "pots", x: 29, y: 20, act: { word: "Search", mood: "quiet", tells: "Ash and grave salt, and a stub of candle that is still soft. Whoever broke these was looking for something, and missed a purse that had fallen in with the ash.", finds: "14 SP, 2 Candles" } },
     { id: "saint-1", name: "the first saint", look: "statue", x: 14, y: 12, act: { word: "Look", mood: "holy", tells: "The saint's hands are folded round nothing. Something used to be held there." } },
     { id: "saint-2", name: "the second saint", look: "statue", x: 20, y: 12, act: { word: "Look", mood: "holy", tells: "Under the hood the face has been worn smooth by hands. Words are cut in the base: SHE KEEPS THE LIGHT, SO WE MAY SLEEP." } },
     { id: "saint-3", name: "the third saint", look: "statue", x: 14, y: 15 },
     { id: "saint-4", name: "the fourth saint", look: "statue", x: 20, y: 15 },
-    { id: "mound", name: "the heap of bones", look: "mound", x: 7, y: 12, w: 2, act: { word: "Search", mood: "bones", tells: "Deep in the heap, tied to a wrist with blue thread, hangs an iron key with a lantern on its bow: the saint's key.", gives: "the saint's key" } },
+    { id: "mound", name: "the heap of bones", look: "mound", x: 7, y: 12, w: 2, act: { word: "Search", mood: "bones", tells: "Deep in the heap, tied to a wrist with blue thread, hangs an iron key with a lantern on its bow: the saint's key.", gives: "the saint's key", finds: "Saint's Key" } },
     { id: "skull", name: "the scattered bones", look: "bones", x: 4, y: 15, w: 2, flat: true },
     { id: "book", name: "the open book", look: "lectern", x: 28, y: 13, act: { word: "Read", mood: "holy", tells: "The last page is in a fresh hand: \"Third night. The knocking comes from inside the coffin. I have hidden the key among the dead, who do not mind. If the lantern is taken, do not stay to see the braziers go out.\"" } },
     { id: "brazier-1", name: "a brazier", look: "brazier", x: 14, y: 4 },
     { id: "brazier-2", name: "a brazier", look: "brazier", x: 20, y: 4 },
-    { id: "coffin", name: "the stone coffin", look: "tomb", x: 16, y: 3, w: 2, act: { word: "Look inside", mood: "tomb", tells: "The coffin is empty. The stone inside is scratched from end to end, and the scratches are at the height of a hand." } },
-    { id: "chest", name: "the chest", look: "chest", x: 28, y: 3, act: { word: "Open", mood: "treasure", tells: "On a bed of old coins lies a small silver lantern. It is lit, and it gives no heat.", gives: "the silver lantern" } },
+    { id: "coffin", name: "the stone coffin", look: "tomb", x: 16, y: 3, w: 2, act: { word: "Look inside", mood: "tomb", tells: "The coffin is empty. The stone inside is scratched from end to end, and the scratches are at the height of a hand. One thing was left behind: a ring of red gold.", finds: "Red Gold Ring (25 GP)" } },
+    { id: "chest", name: "the chest", look: "chest", x: 28, y: 3, act: { word: "Open", mood: "treasure", tells: "On a bed of old coins lies a small silver lantern. It is lit, and it gives no heat. Beside it somebody has laid two small red flasks.", gives: "the silver lantern", finds: "Silver Lantern, 2 Potion of Healing, 40 GP" } },
+  ],
+  traps: [
+    {
+      id: "wire", name: "the trip wire", trap: "roof", x: 22, y: 22, under: { x: 21, y: 22, w: 3, h: 1 },
+      seen: "A wire is stretched across the passage, a hand above the floor. It runs to two props, and the roof rests on them.",
+      springs: "Something thin snaps at the ankle. Two props fall over, and the roof of the passage comes down after them.",
+      word: "Cut", safe: "The wire is held still at both ends and cut. The props stay where they are, and so does the roof.",
+    },
+    {
+      id: "plate", name: "the loose slab", trap: "darts", x: 23, y: 5,
+      seen: "One slab of the floor stands a finger higher than the others. In the walls on both sides of it there are rows of small holes.",
+      springs: "The slab sinks with a click. Darts shoot out of the walls on both sides.",
+      word: "Wedge", safe: "A chip of stone is driven in under the slab. It no longer gives when it is stepped on.",
+    },
+    {
+      id: "needle", name: "the needle in the lock", trap: "needle", on: "chest", x: 28, y: 3,
+      seen: "Something glints inside the lock of the chest. It is the point of a needle, and it is wet.",
+      springs: "The lock turns, and a needle jumps out of it into the hand.",
+      word: "Disarm", safe: "The needle comes out of the lock in one piece, with a drop still on its point.",
+    },
   ],
   foes: [
     {

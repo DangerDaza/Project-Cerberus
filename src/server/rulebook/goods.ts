@@ -37,6 +37,7 @@ import {
   type GoodsView,
   type RawGoods,
 } from "../../shared/rulebook-goods.ts";
+import type { DungeonDeed } from "../../shared/dungeon.ts";
 import { backgroundEntry } from "../../shared/rulebook-background.ts";
 import { makerPlan } from "../../shared/rulebook-maker.ts";
 import type { RulebookPlay } from "../../shared/rulebook-play.ts";
@@ -99,6 +100,11 @@ function changes(world: WorldDb): GoodsChange[] {
     for (const r of roll?.rest?.results ?? []) if (r.gone) out.push({ personId: r.personId, who: r.name, things: r.gone.map((name) => ({ name, count: -1 })), copper: 0 });
     // A shot took one piece of ammunition: the attack's line is the change.
     if (roll?.attack?.shot) out.push({ personId: roll.attack.personId, who: roll.attack.who, things: [{ name: roll.attack.shot, count: -1 }], copper: 0 });
+  }
+  // What was taken from something in a dungeon: the dungeon's own line is the change (docs/decisions.md Du8).
+  for (const m of world.db.things<{ data: string | null }>("Message", "n.kind = 'dungeon' AND n.undone_at IS NULL AND n.data CONTAINS '\"goods\"'")) {
+    const deed = parseJson<DungeonDeed>(m.data);
+    if (deed?.do === "use" && deed.goods) out.push(deed.goods);
   }
   const offers = new Map(world.rules.open.list<OfferBody>(OFFER).map((e) => [e.id, e.body]));
   for (const a of world.rules.open.list<AnswerBody>(ANSWER)) {

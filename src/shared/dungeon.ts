@@ -8,7 +8,10 @@
 //
 // Squares, and how they are walked, are the battle map's (rulebook-map.ts).
 
-import { heightOf, keyOf, pathTo, reachOf, sameSquare, solidAt, widthOf, type Ground, type Square } from "./rulebook-map.ts";
+import type { Ability } from "./rulebook.ts";
+import type { DamageType } from "./rulebook-full.ts";
+import type { GoodsChange } from "./rulebook-goods.ts";
+import { heightOf, keyOf, pathTo, reachOf, sameSquare, solidAt, widthOf, type Ground, type Square, type Terrain } from "./rulebook-map.ts";
 
 export interface Box extends Square {
   w: number;
@@ -36,7 +39,15 @@ export interface DungeonThing extends Square {
   /** It can be walked over. */
   flat?: true;
   /** The word for what is done with it, and what that shows. Left out: it is only there to be seen. */
-  act?: { word: string; tells: string; mood: Moment; gives?: string };
+  act?: {
+    word: string;
+    tells: string;
+    mood: Moment;
+    /** What it opens the way to, by the name a door needs. */
+    gives?: string;
+    /** What is taken from it, one thing after another as it is written in Belongings: "2 Potions of Healing, 45 GP". */
+    finds?: string;
+  };
 }
 
 export interface DungeonDoor extends Square {
@@ -72,6 +83,58 @@ export interface DungeonFoes {
   groups: FoePlan[][];
 }
 
+/** The traps there can be, which are the rule book's own (gameplay-toolbox/traps/example-traps). */
+export type TrapKind = "roof" | "darts" | "needle";
+
+export interface TrapRule {
+  /** What it is that hurts, for the line of a saving throw. */
+  by: string;
+  /** How hard it is to notice: a Wisdom (Perception) check, or Passive Perception. */
+  notice: number;
+  save: Ability;
+  kind: DamageType;
+  /** By level: 1 to 4, 5 to 10, 11 to 16, 17 to 20. */
+  harm: readonly { count: number; sides: number; dc: number }[];
+  /** A saving throw that succeeds halves it. Left out: it is then not hurt at all. */
+  halves?: true;
+  /** One to this many of them hit, each with that harm. */
+  times?: number;
+  /** A saving throw that fails leaves them Poisoned for this many minutes. */
+  poisons?: number;
+  /** What the check is to make it safe, once it is known. Left out: that takes no roll. */
+  disarm?: number;
+  /** How often it goes off before it is spent. */
+  lasts: number;
+}
+
+const d10s = (...by: [number, number][]): TrapRule["harm"] => by.map(([count, dc]) => ({ count, sides: 10, dc }));
+export const TRAP_RULES: Record<TrapKind, TrapRule> = {
+  // example-traps/collapsing-roof
+  roof: { by: "the falling roof", notice: 11, save: "dex", kind: "Bludgeoning", halves: true, lasts: 1, harm: d10s([2, 13], [4, 15], [10, 17], [18, 19]) },
+  // example-traps/poisoned-darts: "struck by 1d3 darts, taking 3 (1d6) Poison damage per dart", and "if it has activated fewer than three times"
+  darts: { by: "the poisoned darts", notice: 15, save: "dex", kind: "Poison", times: 3, lasts: 3, harm: [1, 2, 4, 7].map((count) => ({ count, sides: 6, dc: 13 })) },
+  // example-traps/poisoned-needle
+  needle: { by: "the poisoned needle", notice: 15, save: "con", kind: "Poison", halves: true, poisons: 60, disarm: 15, lasts: 1, harm: d10s([1, 11], [2, 13], [4, 15], [10, 17]) },
+};
+
+/** A trap, on the square that sets it off. */
+export interface DungeonTrap extends Square {
+  id: string;
+  name: string;
+  trap: TrapKind;
+  /** It is in this thing, and goes off when that is opened. Left out: it lies on the floor, and goes off under whoever steps there. */
+  on?: string;
+  /** What comes down with it, where that is more than its own square. */
+  under?: Box;
+  /** What is seen as it is noticed. */
+  seen: string;
+  /** What happens as it goes off. */
+  springs: string;
+  /** The word for making it safe, and what is seen then. */
+  word: string;
+  safe: string;
+}
+
 export interface Dungeon {
   id: string;
   name: string;
@@ -85,6 +148,7 @@ export interface Dungeon {
   doors: DungeonDoor[];
   things: DungeonThing[];
   torches: Square[];
+  traps: DungeonTrap[];
   foes: DungeonFoes[];
   /** Where the party begins, and the thing that leads out again. */
   begins: Square;
@@ -100,7 +164,14 @@ export type DungeonDeed =
   | { do: "enter"; dungeon: string; party: number[]; /** What the player's character and the party are walked as, in that order. */ figures: Figure[] }
   | { do: "room"; id: string }
   | { do: "open"; id: string }
-  | { do: "use"; id: string }
+  /** `goods`: what was taken from it, which Belongings reads here. */
+  | { do: "use"; id: string; goods?: GoodsChange }
+  /** A trap is seen for what it is, goes off, or is made safe. */
+  | { do: "notice"; id: string }
+  | { do: "spring"; id: string }
+  | { do: "disarm"; id: string }
+  /** The party looked for traps in a place (`placeAt`). */
+  | { do: "search"; place: string }
   | { do: "say"; line: number; personId: number }
   /** Enemies met in a room: who they are, and where they and the party stand as the fight begins. `brings`: whom it put into the scene. */
   | { do: "fight"; room: string; foes: { personId: number; look: Beast }[]; stands: (Square & { personId: number })[]; brings: number[] }
@@ -121,15 +192,32 @@ export interface DungeonRun {
   said: number[];
   /** The rooms a fight has begun in. */
   met: string[];
+  /** The traps the party knows of, those that went off, once for each time, and those made safe. */
+  noticed: string[];
+  sprung: string[];
+  safe: string[];
+  /** The places that were looked over for traps. */
+  searched: string[];
 }
+
+/** What of a dungeon changes where somebody can walk. */
+type Opened = Pick<DungeonRun, "open"> & Partial<Pick<DungeonRun, "noticed" | "sprung" | "safe">>;
 
 /** Reads the deeds from the oldest to the newest. Null when nobody is in a dungeon. */
 export function runOf(deeds: readonly DungeonDeed[], dungeonOf: (id: string) => Dungeon | undefined): DungeonRun | null {
   let run: DungeonRun | null = null;
+  // A dungeon stays as it was left, for whoever goes down again.
+  const left = new Map<string, DungeonRun>();
   for (const d of deeds) {
-    if (d.do === "enter") run = { dungeon: d.dungeon, party: d.party, figures: d.figures, rooms: [], open: [], used: [], has: [], said: [], met: [] };
-    else if (d.do === "leave") run = null;
-    else if (!run) continue;
+    if (d.do === "enter") run = { ...(left.get(d.dungeon) ?? { rooms: [], open: [], used: [], has: [], met: [], noticed: [], sprung: [], safe: [], searched: [] }), dungeon: d.dungeon, party: d.party, figures: d.figures, said: [] };
+    else if (d.do === "leave") {
+      if (run) left.set(run.dungeon, run);
+      run = null;
+    } else if (!run) continue;
+    else if (d.do === "notice") run.noticed.push(d.id);
+    else if (d.do === "spring") run.sprung.push(d.id);
+    else if (d.do === "disarm") run.safe.push(d.id);
+    else if (d.do === "search") run.searched.push(d.place);
     else if (d.do === "room") run.rooms.push(d.id);
     else if (d.do === "open") run.open.push(d.id);
     else if (d.do === "say") run.said.push(d.line);
@@ -143,9 +231,34 @@ export function runOf(deeds: readonly DungeonDeed[], dungeonOf: (id: string) => 
   return run;
 }
 
+const squaresOf = (b: Box): Square[] => Array.from({ length: b.w * b.h }, (_, i) => ({ x: b.x + (i % b.w), y: b.y + Math.floor(i / b.w) }));
 const within = (b: Box, s: Square): boolean => s.x >= b.x && s.x < b.x + b.w && s.y >= b.y && s.y < b.y + b.h;
 
 export const roomAt = (d: Dungeon, s: Square): DungeonRoom | undefined => d.rooms.find((r) => within(r, s));
+
+/** The name a place goes by, a room's or a passage's, and everything of it. */
+export function placeAt(d: Dungeon, s: Square): string {
+  const way = d.ways.find((w) => within(w, s));
+  return roomAt(d, s)?.id ?? (way ? way.joins.join("/") : "");
+}
+
+// ---- traps -------------------------------------------------------------------------------------------------------
+
+/** Whether a trap can still go off. */
+export const isLive = (run: Opened, t: DungeonTrap): boolean => !run.safe?.includes(t.id) && (run.sprung ?? []).filter((id) => id === t.id).length < TRAP_RULES[t.trap].lasts;
+/** Whether the party knows of it. */
+export const isKnown = (run: Opened, t: DungeonTrap): boolean => run.noticed?.includes(t.id) || run.sprung?.includes(t.id) || false;
+
+/** A trap nobody knows of yet that lies on this square. */
+export const hiddenAt = (d: Dungeon, run: Opened, s: Square): DungeonTrap | undefined => d.traps.find((t) => !t.on && sameSquare(t, s) && isLive(run, t) && !isKnown(run, t));
+/** How close somebody comes to a trap on the floor before they may notice it, in squares. */
+const SEES = 2;
+/** The traps nobody knows of yet that somebody on this square is near enough to notice. */
+export const hiddenNear = (d: Dungeon, run: Opened, s: Square): DungeonTrap[] => d.traps.filter((t) => !t.on && isLive(run, t) && !isKnown(run, t) && Math.max(Math.abs(t.x - s.x), Math.abs(t.y - s.y)) <= SEES);
+/** The trap that is in the way of opening something, where the party knows of it. */
+export const trapOn = (d: Dungeon, run: Opened, thing: string): DungeonTrap | undefined => d.traps.find((t) => t.on === thing && isLive(run, t) && isKnown(run, t));
+/** Traps on the floor that are known and not safe: nobody walks there. */
+const shunned = (d: Dungeon, run: Opened): DungeonTrap[] => d.traps.filter((t) => !t.on && isLive(run, t) && isKnown(run, t));
 
 /** The floor and the walls, as the battle map has them: what is solid in a room is not in it. */
 export function wallsOf(d: Dungeon): Ground {
@@ -156,9 +269,9 @@ export function wallsOf(d: Dungeon): Ground {
 /** The squares something stands on. */
 export const squaresOfThing = (t: DungeonThing): Square[] => Array.from({ length: t.w ?? 1 }, (_, i) => ({ x: t.x + i, y: t.y }));
 
-/** What can be walked just now: shut doors and whatever stands on the floor are in the way. */
-export function groundNow(d: Dungeon, run: Pick<DungeonRun, "open">): Ground {
-  const solid = new Set([...d.doors.filter((x) => !run.open.includes(x.id)), ...d.things.filter((t) => !t.flat).flatMap(squaresOfThing)].map(keyOf));
+/** What can be walked just now: shut doors, whatever stands on the floor, and a trap the party knows of are in the way. */
+export function groundNow(d: Dungeon, run: Opened): Ground {
+  const solid = new Set([...d.doors.filter((x) => !run.open.includes(x.id)), ...d.things.filter((t) => !t.flat).flatMap(squaresOfThing), ...shunned(d, run)].map(keyOf));
   const walls = wallsOf(d);
   return { ...walls, rows: walls.rows.map((row, y) => [...row].map((c, x) => (solid.has(`${x},${y}`) ? "#" : c)).join("")) };
 }
@@ -172,12 +285,18 @@ const TALL: readonly ThingLook[] = ["statue", "stairs"];
 
 /**
  * The same floor as a fight has it (docs/rulebook.md R131): what is low is in the way and gives cover, a statue fills
- * its square, and what nobody has seen yet is as good as a wall.
+ * its square, and what nobody has seen yet is as good as a wall. Nobody sets foot on a trap that can still go off, and
+ * a roof that came down is hard to walk on ("turns the trapped area into Difficult Terrain").
  */
-export function fightGround(d: Dungeon, run: Pick<DungeonRun, "open" | "rooms">): Ground {
+export function fightGround(d: Dungeon, run: Opened & Pick<DungeonRun, "rooms">): Ground {
   const seen = (id: string): boolean => run.rooms.includes(id);
   const floors: Box[] = [...d.rooms.filter((r) => seen(r.id)), ...d.ways.filter((w) => w.joins.some(seen) && (!w.door || run.open.includes(w.door)))];
-  const on = new Map(d.things.filter((t) => !t.flat).flatMap((t) => squaresOfThing(t).map((s) => [keyOf(s), TALL.includes(t.look) ? "T" : "o"] as const)));
+  const on = new Map<string, Terrain>(d.things.filter((t) => !t.flat).flatMap((t) => squaresOfThing(t).map((s) => [keyOf(s), TALL.includes(t.look) ? "T" : "o"] as const)));
+  for (const t of d.traps) {
+    if (t.on) continue;
+    if (isLive(run, t)) on.set(keyOf(t), "#");
+    else if (t.under && run.sprung?.includes(t.id)) for (const s of squaresOf(t.under)) on.set(keyOf(s), "~");
+  }
   const rows = Array.from({ length: d.high }, (_, y) => Array.from({ length: d.wide }, (_, x) => (floors.some((f) => within(f, { x, y })) ? (on.get(`${x},${y}`) ?? ".") : "#")).join(""));
   return { id: FIGHT_GROUND + d.id, name: d.name, rows };
 }
@@ -191,26 +310,35 @@ export const wayTo = (g: Ground, from: Square, to: Square): Square[] | null => (
 /** Side by side, corners left out: as close as somebody comes to open or read something. */
 const beside = (a: Square, b: Square): boolean => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) === 1;
 
-/** Something that can be pressed: a door that is shut, or a thing there is something to do with. */
-export type Pressed = { kind: "door"; door: DungeonDoor } | { kind: "thing"; thing: DungeonThing };
+/** Something that can be pressed: a door that is shut, a thing there is something to do with, or a trap the party knows of. */
+export type Pressed = { kind: "door"; door: DungeonDoor } | { kind: "thing"; thing: DungeonThing } | { kind: "trap"; trap: DungeonTrap };
 
-const squaresOfPressed = (p: Pressed): Square[] => (p.kind === "door" ? [p.door] : squaresOfThing(p.thing));
+const squaresOfPressed = (p: Pressed): Square[] => (p.kind === "door" ? [p.door] : p.kind === "trap" ? [p.trap] : squaresOfThing(p.thing));
+
+/** Something that is opened, or first the trap on it. The trap is where the thing is reached. */
+const orItsTrap = (d: Dungeon, run: Opened, thing: DungeonThing): Pressed => {
+  const trap = trapOn(d, run, thing.id);
+  return trap ? { kind: "trap", trap: { ...trap, x: thing.x, y: thing.y } } : { kind: "thing", thing };
+};
 
 /** What a press on a square is for. Tall things are pressed on the square above as well, where most of them is drawn. */
-export function pressedAt(d: Dungeon, run: Pick<DungeonRun, "open">, s: Square): Pressed | null {
+export function pressedAt(d: Dungeon, run: Opened, s: Square): Pressed | null {
+  const trap = shunned(d, run).find((t) => sameSquare(t, s));
+  if (trap) return { kind: "trap", trap };
   const door = d.doors.find((x) => !run.open.includes(x.id) && x.x === s.x && (x.y === s.y || x.y === s.y + 1));
   if (door) return { kind: "door", door };
   const on = (t: DungeonThing, up: number): boolean => squaresOfThing(t).some((q) => q.x === s.x && q.y === s.y + up);
   const things = d.things.filter((t) => t.act || t.id === d.out);
   const thing = things.find((t) => on(t, 0)) ?? things.find((t) => (t.look === "statue" || t.look === "stairs") && on(t, 1));
-  return thing ? { kind: "thing", thing } : null;
+  return thing ? orItsTrap(d, run, thing) : null;
 }
 
 /** What somebody on this square can reach, the nearest thing first. */
-export function inReach(d: Dungeon, run: Pick<DungeonRun, "open">, at: Square): Pressed | null {
+export function inReach(d: Dungeon, run: Opened, at: Square): Pressed | null {
   const all: Pressed[] = [
+    ...shunned(d, run).map((trap) => ({ kind: "trap" as const, trap })),
     ...d.doors.filter((x) => !run.open.includes(x.id)).map((door) => ({ kind: "door" as const, door })),
-    ...d.things.filter((t) => t.act || t.id === d.out).map((thing) => ({ kind: "thing" as const, thing })),
+    ...d.things.filter((t) => t.act || t.id === d.out).map((thing) => orItsTrap(d, run, thing)),
   ];
   return all.find((p) => reaches(p, at)) ?? null;
 }
@@ -226,8 +354,8 @@ export function wayToReach(g: Ground, from: Square, p: Pressed): Square[] | null
 }
 
 /** The word on the button for it. */
-export const wordFor = (d: Dungeon, p: Pressed): string => (p.kind === "door" ? "Open" : p.thing.id === d.out ? "Leave" : p.thing.act!.word);
-export const nameFor = (p: Pressed): string => (p.kind === "door" ? p.door.name : p.thing.name);
+export const wordFor = (d: Dungeon, p: Pressed): string => (p.kind === "door" ? "Open" : p.kind === "trap" ? p.trap.word : p.thing.id === d.out ? "Leave" : p.thing.act!.word);
+export const nameFor = (p: Pressed): string => (p.kind === "door" ? p.door.name : p.kind === "trap" ? p.trap.name : p.thing.name);
 
 /** Where the rest of the party stands when somebody is put down on a square: the free squares nearest to it. */
 export function placesBeside(g: Ground, at: Square, count: number): Square[] {
@@ -253,7 +381,7 @@ export function partyPlaces(d: Dungeon, g: Ground, at: Square, count: number, fo
 }
 
 /** The nearest square that can be walked on, for somebody a fight left on a heap of bones. */
-export function walkableNear(d: Dungeon, run: Pick<DungeonRun, "open">, at: Square): Square {
+export function walkableNear(d: Dungeon, run: Opened, at: Square): Square {
   const g = groundNow(d, run);
   const all = [...reachOf(g, walker(d.begins), [], ANY).values()].sort((a, b) => apart(a, at) - apart(b, at) || a.feet - b.feet);
   return all[0] ? { x: all[0].x, y: all[0].y } : d.begins;
@@ -274,8 +402,13 @@ export function faultsOf(d: Dungeon): string[] {
       for (const x of group) if (solidAt(groundNow(d, { open: [] }), x) || roomAt(d, x)?.id !== f.room) out.push(`an enemy of ${f.room} stands where nobody can`);
     }
   }
-  const ids = [...d.rooms, ...d.doors, ...d.things].map((x) => x.id);
+  const ids = [...d.rooms, ...d.doors, ...d.things, ...d.traps].map((x) => x.id);
   if (new Set(ids).size !== ids.length) out.push("two parts share an id");
+  for (const t of d.traps) {
+    if (t.on ? !d.things.some((x) => x.id === t.on && x.act) : solidAt(open, t)) out.push(`${t.name} is where nobody sets it off`);
+    if (!t.on && sameSquare(t, d.begins)) out.push(`${t.name} is where the party begins`);
+    if (t.under && !squaresOf(t.under).every((s) => !solidAt(g, s))) out.push(`${t.name} brings something down on a wall`);
+  }
   for (const t of d.things) if (t.look !== "stairs" && !squaresOfThing(t).every((s) => roomAt(d, s))) out.push(`${t.name} is not in a room`);
   for (const x of d.doors) if (!d.ways.some((w) => within(w, x) && w.door === x.id)) out.push(`${x.name} is in no way between rooms`);
   // Walked as a party would: whatever can be reached is done, until nothing new comes of it.
@@ -327,7 +460,7 @@ export interface FoeSeen extends Square {
 
 export interface DungeonView {
   /** Every dungeon there is to go into, where nobody is in one. */
-  ready: { id: string; name: string; about: string }[];
+  ready: { id: string; name: string; about: string; /** They were down there before in this story, and it is as they left it. */ again?: true }[];
   /** Who could come along: everyone in the scene but the player's own character. */
   could: Walks[];
   now: (DungeonRun & { at: Square; walks: Walks[]; foes: FoeSeen[]; /** What everyone of the party and every enemy met so far looks like, for the map of a fight: whoever leads the party first. */ looks: { personId: number; look: Figure | Beast }[] }) | null;
@@ -337,4 +470,4 @@ export interface DungeonView {
 export const PARTY_MOST = 3;
 
 /** What the screen asks for on a dungeon's map. */
-export type DungeonRequest = { do: "enter"; dungeon: string; party: number[] } | { do: "move"; to: Square } | { do: "use"; id: string } | { do: "leave" };
+export type DungeonRequest = { do: "enter"; dungeon: string; party: number[] } | { do: "move"; to: Square } | { do: "use"; id: string } | { do: "search" } | { do: "leave" };
