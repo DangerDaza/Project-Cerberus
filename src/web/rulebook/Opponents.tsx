@@ -243,26 +243,27 @@ export function Opponents({
                       {p.why ? `From the story: ${p.why}.` : "From the story."}
                     </span>
                   )}
-                  {gmChoice(p.id) && (
-                    <select
-                      aria-label={`${gmChoice(p.id)!.label}, for ${p.name}`}
-                      value={p.choice ?? ""}
-                      onChange={(e) => setPicked((list) => list.map((x) => (x.id === p.id ? { ...x, choice: e.target.value } : x)))}
-                      data-opponent-choice
-                    >
-                      <option value="">{gmChoice(p.id)!.label}: the app picks</option>
-                      {gmChoice(p.id)!.options.map((o) => (
-                        <option key={o.id} value={o.id}>
-                          {o.name}
-                        </option>
-                      ))}
-                    </select>
-                  )}
                 </span>
                 <NumberInput aria-label={`How many of ${p.name}`} value={p.count} min={1} max={Math.max(1, OPPONENTS_MOST - (total - p.count))} onChange={(n) => setCount(p.id, n)} />
                 <Button look="quiet" small aria-label={`Leave ${p.name} out`} onClick={() => setPicked((list) => list.filter((x) => x.id !== p.id))}>
                   Leave out
                 </Button>
+                {gmChoice(p.id) && (
+                  <select
+                    className="opponents-choice"
+                    aria-label={`${gmChoice(p.id)!.label}, for ${p.name}`}
+                    value={p.choice ?? ""}
+                    onChange={(e) => setPicked((list) => list.map((x) => (x.id === p.id ? { ...x, choice: e.target.value } : x)))}
+                    data-opponent-choice
+                  >
+                    <option value="">{gmChoice(p.id)!.label}: the app picks</option>
+                    {gmChoice(p.id)!.options.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
             ))}
           </div>

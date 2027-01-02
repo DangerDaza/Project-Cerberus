@@ -5060,6 +5060,9 @@ dialog.modal:has(.create) .modal-box {
   align-items: center;
   gap: 4px 20px;
 }
+.opponents-choice {
+  grid-column: 1 / -1;
+}
 @media (max-width: 560px) {
   .fight-setup-row {
     grid-template-columns: minmax(0, 1fr) auto;
