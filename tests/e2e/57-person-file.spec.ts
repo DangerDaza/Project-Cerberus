@@ -60,3 +60,34 @@ test("a wrong clock is set right by more or less time, never by a date", async (
   await expect.poll(at).not.toBe(before);
   if (process.env.CERBERUS_PICTURES) await page.screenshot({ path: `${process.env.CERBERUS_PICTURES}/clock-desktop.png` });
 });
+
+test("a change to the clock that a later look at the story overtook is still what the next press counts from", async ({ page, request }) => {
+  const { worldId, storyId, url } = await newStory(request);
+  const at = async (): Promise<string> => (await json<PlayState>(await request.get(`/api/worlds/${worldId}/stories/${storyId}`))).scene.storyTime;
+  const before = await at();
+  await page.goto(url);
+  await expect(page.locator(".wipe")).toHaveCount(0);
+  await openElse(page, "Who is here");
+  const shift = page.locator("[data-clock-shift]");
+  await shift.locator("summary").click();
+  // The change is slow to leave the page. Meanwhile the page reads the story again, as it does when a
+  // phone finds its signal: that answer was asked for later, comes first, and is the older of the two.
+  let letGo!: () => void;
+  const held = new Promise<void>((done) => (letGo = done));
+  let caught!: () => void;
+  const reached = new Promise<void>((done) => (caught = done));
+  await page.route("**/scene", async (route) => {
+    caught();
+    await held;
+    await route.continue();
+  });
+  await shift.getByRole("button", { name: "1 day more" }).click();
+  await reached;
+  const read = page.waitForResponse((r) => r.request().method() === "GET" && r.url().endsWith(`/stories/${storyId}`));
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await (await read).finished();
+  letGo();
+  await expect.poll(at).not.toBe(before);
+  await shift.getByRole("button", { name: "1 day less" }).click();
+  await expect.poll(at).toBe(before);
+});
