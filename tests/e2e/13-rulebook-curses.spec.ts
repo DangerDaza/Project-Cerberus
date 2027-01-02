@@ -68,6 +68,8 @@ async function turns(page: Page, request: APIRequestContext, name: string): Prom
 async function rests(page: Page, request: APIRequestContext, name: string): Promise<void> {
   const x = await street(page, request);
   await x.book("attack", { personId: x.walter, targetId: x.sarah, attack: "Rotting Fist" });
+  // The form is filled in from what the page knows, so the blow has to be on it first.
+  await expect(page.getByText(/Rotting Fist/).first()).toBeVisible();
   await page.getByRole("button", { name: "Rest", exact: true }).click();
   const form = page.getByRole("form", { name: "Rest" });
   await form.getByRole("button", { name: "Take a Short Rest" }).click();
