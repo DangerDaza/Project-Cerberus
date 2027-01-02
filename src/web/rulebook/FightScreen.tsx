@@ -694,7 +694,9 @@ export function FightScreen({
   const how = howOf(attack, thrown ? "ranged" : "melee");
   const spent = left.actions <= 0 && left.attacks <= 0 && left.blow === "";
   const loose = unboundOf(lasting, fight.turn) !== undefined;
-  const pinned = (outside(lasting, fight.turn) && !climb && !walksThere(lasting, fight.turn) && !bodyOf(lasting, fight.turn)) || (book.counted[fight.turn] ?? []).some((c) => SPEED_ZERO.has(bookCondition(c)?.key ?? ""));
+  // A ghost in somebody's body goes as far as that body can (docs/rulebook.md R276).
+  const body1 = bodyOf(lasting, fight.turn);
+  const pinned = (outside(lasting, fight.turn) && !climb && !walksThere(lasting, fight.turn) && !body1) || (book.counted[body1?.personId ?? fight.turn] ?? []).some((c) => SPEED_ZERO.has(bookCondition(c)?.key ?? ""));
   // What Exhaustion takes off their Speed: 5 feet for each level (docs/rulebook.md R126).
   const tired = tiredFeet(book.counted[fight.turn] ?? []);
   const turnedOn = (book.uses ?? []).find((u) => u.personId === fight.turn)?.on.map((o) => o.id) ?? [];
@@ -1880,7 +1882,8 @@ export function FightScreen({
 
   // ---- the map, and what a press on it offers ---------------------------------------------
   const short = map ? shortNames(fight.fighters) : null;
-  const tokens: Token[] = fight.fighters.map((f) => ({
+  // Whoever has somebody's body is nowhere to be seen (docs/rulebook.md R276).
+  const tokens: Token[] = fight.fighters.filter((f) => !bodyOf(lasting, f.personId)).map((f) => ({
     personId: f.personId,
     name: f.name,
     short: short?.get(f.personId) ?? "",

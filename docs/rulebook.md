@@ -16228,4 +16228,5 @@ Picks:
 Not done: Dispel Evil and Good and Hallow, which put a possession to an end or keep it off; and a Ghost’s way through walls and people.
 
 Code: `src/shared/rulebook-possess.ts`, `src/server/rulebook/possess.ts`, `Act.seizes` in `src/shared/rulebook-acts.ts`, `Inside.has` in
-`src/shared/rulebook-board.ts`. Tests: `tests/unit/rulebook-possess.test.ts` (20). With the stand-in only.
+`src/shared/rulebook-board.ts`. Tests: `tests/unit/rulebook-possess.test.ts` (20), `tests/e2e/13-rulebook-forms.spec.ts` (desk and phone,
+with a Werewolf’s change of shape). With the stand-in only.

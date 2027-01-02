@@ -151,6 +151,7 @@ describe("while it is in there", () => {
     expect([view.cannot, view.feet, view.strikers]).toEqual(["", 30, []]);
     const v = walkOf(f.t.world, f.storyId, f.walter)!;
     walkWay(f.t.world, f.storyId, f.walter, wayTo(waysOf(board().ground, v, v.feet), v, { x: 1, y: 8 })!);
+    expect(f.last().text).toBe("Sarah's body, with Walter Brask in it, walks 20 feet.");
     expect(at(f.sarah)).toEqual({ x: 1, y: 8 });
     expect(at(f.walter)).toEqual({ x: 1, y: 8 });
     expect(turnLeftNow(f.t.world, f.storyId, f.walter)!.left.feet).toBe(20);

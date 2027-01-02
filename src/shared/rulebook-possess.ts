@@ -7,6 +7,7 @@
 //
 // Pure. src/server/rulebook/possess.ts does what ends it.
 
+import { vitalsOf } from "./rulebook-full.ts";
 import type { Given } from "./rulebook-lasting.ts";
 import type { Sheet } from "./rulebook-play.ts";
 
@@ -24,9 +25,15 @@ export const seizeGives = (base: Pick<Given, "personId" | "who" | "by" | "source
 /**
  * The sheet of whoever is in a body. monsters-a-z/ghost: "The ghost's game statistics are the same, except it uses the
  * possessed target's Speed, as well as the target's Strength, Dexterity, and Constitution modifiers." Its Speed is asked
- * where everybody's is (`vitalsNow`, src/server/rulebook/used.ts).
+ * where everybody's is as it stands now (`vitalsNow`, src/server/rulebook/used.ts); here it is as that sheet has it.
  */
-export const inBody = (sheet: Sheet, body: Pick<Sheet, "scores">): Sheet => ({ ...sheet, scores: { ...sheet.scores, str: body.scores.str, dex: body.scores.dex, con: body.scores.con } });
+export function inBody(sheet: Sheet, body: Sheet): Sheet {
+  const scores = { ...sheet.scores, str: body.scores.str, dex: body.scores.dex, con: body.scores.con };
+  if (!sheet.vitals) return { ...sheet, scores };
+  const { fly: _fly, afoot: _afoot, ...rest } = sheet.vitals;
+  const { speed, fly, afoot } = vitalsOf(body);
+  return { ...sheet, scores, vitals: { ...rest, speed, ...(fly ? { fly } : {}), ...(afoot !== undefined ? { afoot } : {}) } };
+}
 
 /** What a body does nothing with, whoever is in it, by the book's name for it. */
 export const LIMP: readonly string[] = ["paralyzed", "petrified", "stunned", "unconscious"];
@@ -54,6 +61,8 @@ export const inBodyWhy = (who: string, body: string): string => `${who} is insid
 /** What takes whoever casts it out of this world or to another place, which a body around them does not go along on. */
 export const GOES_AWAY = ["Etherealness", "Blink", "Plane Shift", "Gate"];
 export const leaveFirst = (who: string, body: string): string => `${who} is inside ${body}, and leaves that body first.`;
+/** Who it is that walks when somebody else does the walking. */
+export const bodyWalks = (body: string, who: string): string => `${body}'s body, with ${who} in it,`;
 /** Why whoever's body it is does not walk. */
 export const possessedWalk = (who: string, by: string): string => `${by} has ${who}'s body, and it goes where ${by} wants.`;
 /** Why whoever is in a body that cannot move does nothing with it. */

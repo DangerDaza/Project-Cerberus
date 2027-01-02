@@ -15,7 +15,7 @@ import type { Fighter, FightState, Side } from "../../shared/rulebook-fight.ts";
 import { canAct, type Vitals } from "../../shared/rulebook-full.ts";
 import { dragCost, handsWhy, holding } from "../../shared/rulebook-grapple.ts";
 import { clingersOf, clingsTo, clingsWalk } from "../../shared/rulebook-clings.ts";
-import { bodyOf, possessedWalk, possessorOf } from "../../shared/rulebook-possess.ts";
+import { bodyOf, bodyWalks, possessedWalk, possessorOf } from "../../shared/rulebook-possess.ts";
 import { insideWalk, swallowedIn } from "../../shared/rulebook-swallow.ts";
 import { droppedFor } from "../../shared/rulebook-heat-metal.ts";
 import { GROUNDS, groundOf, type ReadyGround } from "../../shared/rulebook-grounds.ts";
@@ -574,7 +574,7 @@ function goesWay(world: WorldDb, storyId: number, personId: number, way: Way, ho
     // Whoever it has inside goes with it, and is nobody it comes to stand beside.
     // Somebody the height of a square above or below them is nobody they stand beside either.
     const high = lastingNow(world, storyId);
-    const meets = is.filter((x) => insideOf(after, x) !== personId && gapOf(high, x, personId) <= SQUARE_FEET).map(nameOf);
+    const meets = is.filter((x) => x !== feetOf && insideOf(after, x) !== personId && gapOf(high, x, personId) <= SQUARE_FEET).map(nameOf);
     // The squares take them into a spell's area, or out of one: the line of the walk has it on them.
     const cross = path.length > 0 ? crossings(world, storyId, after).find((c) => c.personId === feetOf) : undefined;
     const ends = [...(cross ? cross.out.map((g) => outOfArea(g.source)) : []), ...(cross ? cross.into.map((z) => intoArea(z.given.source)) : [])];
@@ -584,7 +584,7 @@ function goesWay(world: WorldDb, storyId: number, personId: number, way: Way, ho
         : path.length > 0 && how.over
         ? `${me.name} ${how.runs ? `charges ${path.length * SQUARE_FEET} feet` : `comes ${feetApart(from, end)} feet closer`}${ends.length > 0 ? `, ${ends.join(" and ")}` : ""}, and over whoever is in the way.`
         : path.length > 0
-        ? walkWords(me.name, path.length * 5, last ? meets : [], { dash: runs, crawls: v.walker.crawls === true, flies: v.wings !== undefined && v.walker.flies === true, drags: grips.map(nameOf), feet, ends })
+        ? walkWords(feetOf === personId ? me.name : bodyWalks(nameOf(feetOf), me.name), path.length * 5, last ? meets : [], { dash: runs, crawls: v.walker.crawls === true, flies: v.wings !== undefined && v.walker.flies === true, drags: grips.map(nameOf), feet, ends })
         : `${me.name} makes to leave ${past.map((p) => nameOf(p.personId)).join(" and ")}.`;
     // A Champion's step after a Critical Hit is walked first, and is none of the turn's own feet.
     const speed = Math.max(0, vitalsNow(world, storyId, personId).speed - slowedBy(stanceNow(world, storyId), personId));
