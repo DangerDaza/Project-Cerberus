@@ -134,15 +134,35 @@ export function samePlace(a: string, b: string): boolean {
   return x === y || x.includes(y) || y.includes(x);
 }
 
+/** Whether a text names this place, by the name it has or one it had. */
+export const isPlace = (place: { name: string; formerly?: readonly string[] }, text: string): boolean => [place.name, ...(place.formerly ?? [])].some((n) => samePlace(n, text));
+
+/** A place's name as it is now, for a text that gives the one it had. */
+function nameNow(places: readonly Place[], text: string): string {
+  const t = flatten(text);
+  return places.find((p) => p.formerly.some((n) => flatten(n) === t))?.name ?? text;
+}
+
+/** Whether two texts name the same place, one of them perhaps from before it was given another name. */
+export const sameSpot = (places: readonly Place[], a: string, b: string): boolean => samePlace(nameNow(places, a), nameNow(places, b));
+
 /** The listed place a text names, if any. The longest name that fits wins. */
 export function findPlace(places: readonly Place[], text: string): Place | undefined {
   const t = flatten(text);
   if (!t) return undefined;
-  const exact = places.find((p) => flatten(p.name) === t);
+  const exact = places.find((p) => flatten(p.name) === t) ?? places.find((p) => p.formerly.some((n) => flatten(n) === t));
   if (exact) return exact;
   return [...places]
-    .filter((p) => samePlace(p.name, text))
+    .filter((p) => isPlace(p, text))
     .sort((a, b) => b.name.length - a.name.length)[0];
+}
+
+/** The neighbourhood of somewhere a text names, flattened. `area` is the part of the world that was written down with it, for somewhere on no list. */
+export function partAt(places: readonly Place[], text: string, area = ""): string {
+  const place = findPlace(places, text);
+  if (place) return flatten(place.part);
+  // That part may since have been put inside a city, and then it is the city that counts.
+  return flatten(places.find((p) => flatten(p.area) === flatten(area))?.part ?? area);
 }
 
 /**
@@ -157,10 +177,10 @@ export function storyArea(world: WorldDb, storyId: number, places: readonly Plac
     const row = world.rawScene(scene.id);
     for (const name of [scene.place, ...(row ? world.track.placesOf(storyId, scene.id, row) : [])]) {
       const place = findPlace(places, name);
-      if (place) return flatten(place.area);
+      if (place) return flatten(place.part);
     }
   }
-  return "";
+  return partAt(places, "");
 }
 
 // ---- the list ----------------------------------------------------------------------
@@ -233,7 +253,7 @@ export function addHappening(world: WorldDb, h: NewHappening): number {
     who: clean(h.who, 200),
     whoIds: [...new Set(h.whoIds ?? peopleNamed(world, `${h.who} ${h.what}`))],
     where: clean(h.where, 200),
-    area: place ? flatten(place.area) : h.storyId != null ? storyArea(world, h.storyId, places) : "",
+    area: place ? flatten(place.part) : h.storyId != null ? storyArea(world, h.storyId, places) : "",
     when: clean(h.when, 40),
     size: h.size,
     seen: h.seen,
@@ -291,7 +311,7 @@ export function changeByHand(world: WorldDb, id: number, raw: Record<string, unk
     ...input,
     what: sentence(input.what),
     whoIds: peopleNamed(world, `${input.who} ${input.what}`),
-    area: place ? flatten(place.area) : entry.body.area,
+    area: place ? flatten(place.part) : entry.body.area,
   } satisfies HappeningBody);
 }
 
@@ -400,10 +420,8 @@ function wayTo(h: Entry<HappeningBody>, m: Moment, places: readonly Place[]): Ri
   if (h.storyId === m.storyId) return "own";
   if (isLater(b.when, m.clock)) return "early";
   if (b.seen === "witnessed") return b.witnessIds.some((id) => m.castIds.has(id)) ? "witness" : "unseen";
-  if (samePlace(b.where, m.place)) return "here";
-  const place = findPlace(places, b.where);
-  const area = place ? flatten(place.area) : b.area;
-  if (area === m.area) return "near";
+  if (sameSpot(places, b.where, m.place)) return "here";
+  if (partAt(places, b.where, b.area) === m.area) return "near";
   if (b.whoIds.some((id) => m.ties.has(id))) return "tie";
   if (b.wide) return "wide";
   return "far";

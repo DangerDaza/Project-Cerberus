@@ -5,6 +5,7 @@
 // only names them. A new job's prompt gets a line here and an `edited(...)`
 // where it is read.
 
+import { PLACE_RULES } from "./links/placing.ts";
 import { createHash } from "node:crypto";
 import type { PromptEdit } from "../shared/types.ts";
 import { ACCOUNT_RULES, NOTE_RULES } from "./memory/notetaker.ts";
@@ -104,6 +105,13 @@ export const PROMPT_LIST: readonly Listed[] = [
     about: "How a world's relationships are worked out before play, from what is written about its people and places and in its lorebooks.",
     leansOn: `${JSON_SHAPE} The kinds of link are fixed names. Every item has to quote what is written about the world, and the quotes are checked word for word.`,
     theDefault: LINK_START_RULES,
+  },
+  {
+    id: "places",
+    name: "The rules for what is inside what",
+    about: "How a world's places are put inside one another, up to the world, from what is written about it. Once for each world, and whenever you press the button on its Places page.",
+    leansOn: `${JSON_SHAPE} The sizes are fixed names. A place that is made to hold others must be named in what is written about the world.`,
+    theDefault: PLACE_RULES,
   },
   {
     id: "seed",

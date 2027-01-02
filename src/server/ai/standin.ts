@@ -51,6 +51,7 @@
 // object after the word THEN. "Make a guild book." gives a fixed small book.
 // Anything else she only repeats.
 
+import { PLACE_RULES_LABEL } from "../links/placing.ts";
 import { LINK_RULES_LABEL, LINK_START_RULES_LABEL } from "../links/reader.ts";
 import { PICTURE_RULES_LABEL, PORTRAIT_RULES_LABEL } from "../pictures/describe.ts";
 import { ACCOUNT_RULES_LABEL, NOTE_RULES_LABEL } from "../memory/notetaker.ts";
@@ -437,6 +438,23 @@ export function standinLinks(req: AiRequest): string {
     if (kills) out.deaths.push({ who: kills[2], by: kills[1], how: "", quote });
     else if (dies) out.deaths.push({ who: dies[1], by: "", how: "", quote });
   }
+  return JSON.stringify(out);
+}
+
+/** The scripted reader of places: "X is inside the city of Y.", with site, region or continent for city. Anything else is left where it is. */
+export function standinPlaces(req: AiRequest): string {
+  const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
+  const listed = new Set([...text.matchAll(/^## (.+)$/gm)].map((m) => m[1]!));
+  const out = { new: [] as unknown[], places: [] as unknown[], seats: [] as unknown[], lands: false };
+  const size = new Map<string, string>();
+  const inside = new Map<string, string>();
+  for (const m of text.matchAll(/([A-Z][^.\n]*?) is inside the (site|city|region|continent) of ([^.\n]+)\./g)) {
+    inside.set(m[1]!, m[3]!);
+    size.set(m[3]!, m[2]!);
+  }
+  for (const name of new Set([...inside.keys(), ...size.keys()])) (listed.has(name) ? out.places : out.new).push({ name, size: size.get(name) ?? "", inside: inside.get(name) ?? "" });
+  for (const m of text.matchAll(/([A-Z][^.\n]*?) has its seat at ([^.\n]+)\./g)) out.seats.push({ faction: m[1], place: m[2] });
+  out.lands = /There are lands beyond\./.test(text);
   return JSON.stringify(out);
 }
 
@@ -1046,6 +1064,10 @@ export class StandinConnector implements Connector {
       }
       if (job === LINK_RULES_LABEL || job === LINK_START_RULES_LABEL) {
         const answer = req.model === "stand-in-unreadable-notes" ? "Nothing in the form you asked for." : standinLinks(req);
+        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
+      }
+      if (job === PLACE_RULES_LABEL) {
+        const answer = req.model === "stand-in-unreadable-notes" ? "Nothing in the form you asked for." : standinPlaces(req);
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
       if (job === BARGAIN_RULES_LABEL) {

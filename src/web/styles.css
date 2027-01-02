@@ -8194,6 +8194,7 @@ button.track-value:hover {
 }
 
 .web-place .web-label,
+.web-world .web-label,
 .web-item .web-label,
 .web-story .web-label {
   fill: var(--k2);

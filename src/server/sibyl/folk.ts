@@ -51,7 +51,7 @@ const pile = (kind: FolkKind): "people" | "places" => (kind === "person" ? "peop
 export const sameName = (a: string, b: string): boolean => a.replace(/\s+/g, " ").trim().toLowerCase() === b.replace(/\s+/g, " ").trim().toLowerCase();
 
 /** Everyone or everywhere the world's pages list. An enemy out of a fight is not somebody yet. */
-export const listFolk = (world: WorldDb, kind: FolkKind): (Person | Place)[] => (kind === "person" ? withoutEnemies(world.listPeople()) : world.listPlaces());
+export const listFolk = (world: WorldDb, kind: FolkKind): (Person | Place)[] => (kind === "person" ? withoutEnemies(world.listPeople()) : world.allPlaces());
 export const findFolk = (world: WorldDb, kind: FolkKind, id: number): Person | Place | undefined => listFolk(world, kind).find((x) => x.id === id);
 export const byName = (world: WorldDb, kind: FolkKind, name: string): Person | Place | undefined => listFolk(world, kind).find((x) => sameName(x.name, name));
 
@@ -111,7 +111,7 @@ export function writeFolk(world: WorldDb, kind: FolkKind, id: number | null, par
     world.updatePerson(id, { ...now, ...text });
   } else {
     if (id === null) return world.createPlace({ description: "", ...text }).id;
-    world.updatePlace(id, { ...(world.listPlaces().find((p) => p.id === id)!), ...text });
+    world.updatePlace(id, { ...(world.allPlaces().find((p) => p.id === id)!), ...text });
   }
   return id;
 }

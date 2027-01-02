@@ -44,7 +44,8 @@ export const NODES = {
   },
   /** Known by the number of the person. Kept apart so that reading people never reads pictures. */
   PersonPicture: { id: n(), mime: text(), bytes: text() },
-  Place: { id: n(), name: text(), description: text(), area: text(), created_at: text() },
+  /** `size` is empty, or one of site, city, region and continent. `formerly` is a list of the names it had. */
+  Place: { id: n(), name: text(), description: text(), area: text(), created_at: text(), size: text(), formerly: text() },
 
   Story: { id: n(), title: text(), player_id: n(), opening: text(), created_at: text(), last_played_at: maybe(), sealed: n() },
   Scene: { id: n(), story_id: n(), seq: n(), place: text(), story_time: text(), weather: text(), status: text("open"), started_at: text(), ended_at: maybe() },
@@ -248,6 +249,8 @@ export const LINKS = {
   HOLDS: { between: ["Person", "Item"], columns: bond() },
   /** How two factions stand to each other. */
   SIDE: { between: ["Faction", "Faction"], columns: bond() },
+  /** The place a place is in: a room in a hall, a hall in a city. Each has one at most, and never goes round in a ring. */
+  INSIDE: { between: ["Place", "Place"], columns: {} },
   /** Where a faction has its seat, or what it rules. */
   SEAT: { between: ["Faction", "Place"], columns: bond() },
   /** Who died, and by whose hand when a story showed it. */

@@ -15,6 +15,7 @@ import { href } from "../App.tsx";
 import { initialOf, usePicture } from "../pictures.tsx";
 import { Button, Field, Fold, Loading, Modal, Notice } from "../ui.tsx";
 import { NODE_KINDS, SORTS, START, around, from, linesOf, nodeKey, nodesOf, sift, wayTo, type Filter, type Line, type Node, type NodeKind } from "../webfilter.ts";
+import { PlaceForm } from "./PlaceForm.tsx";
 import { layOut, roomFor } from "../webmap.ts";
 
 const keyOf = (e: Pick<End, "kind" | "id">): string => `${e.kind}-${e.id}`;
@@ -285,6 +286,7 @@ function Shape({ kind, r }: { kind: NodeKind; r: number }) {
   if (kind === "person") return <circle r={r} />;
   if (kind === "faction") return <path d={`M0 ${-r * 1.2}L${r * 1.2} 0L0 ${r * 1.2}L${-r * 1.2} 0Z`} />;
   if (kind === "place") return <rect x={-r * 0.9} y={-r * 0.9} width={r * 1.8} height={r * 1.8} />;
+  if (kind === "world") return <path d={`M${-r} 0A${r} ${r} 0 1 0 ${r} 0A${r} ${r} 0 1 0 ${-r} 0ZM${-r} 0H${r}M0 ${-r}V${r}`} />;
   if (kind === "item") return <path d={`M0 ${-r}L${r} ${r * 0.8}L${-r} ${r * 0.8}Z`} />;
   return <path d={`M${-r * 0.8} ${-r}H${r * 0.8}V${r}H${-r * 0.8}ZM${-r * 0.4} ${-r * 0.4}H${r * 0.4}M${-r * 0.4} ${r * 0.1}H${r * 0.4}`} />;
 }
@@ -578,7 +580,7 @@ const STEPS = [
   { steps: 2, word: "One step further" },
 ] as const;
 
-export function Web({ world }: { world: WorldDetail }) {
+export function Web({ world, onWorld }: { world: WorldDetail; onWorld: (w: WorldDetail) => void }) {
   const { web, setWeb, error, setError } = useWeb(world.id);
   const [chosen, setChosen] = useState<string | null>(null);
   const [other, setOther] = useState("");
@@ -587,6 +589,7 @@ export function Web({ world }: { world: WorldDetail }) {
   const [find, setFind] = useState("");
   const [adding, setAdding] = useState(false);
   const [mending, setMending] = useState<Bond | null>(null);
+  const [placing, setPlacing] = useState<number | null>(null);
   const [past, setPast] = useState<{ kind: "person" | "place"; id: number; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
@@ -619,6 +622,7 @@ export function Web({ world }: { world: WorldDetail }) {
     ...web.people.filter((p) => tied.has(`person-${p.id}`) || own.some((o) => o.id === p.id)).map((p) => ({ kind: "person" as const, id: p.id, name: p.name })),
     ...web.factions.map((f) => ({ kind: "faction" as const, id: f.id, name: f.name })),
     ...web.places.map((p) => ({ kind: "place" as const, id: p.id, name: p.name })),
+    { kind: "world" as const, id: 0, name: web.name },
     ...web.items.filter((i) => tied.has(`item-${i.id}`)).map((i) => ({ kind: "item" as const, id: i.id, name: i.name })),
     ...web.stories.map((s) => ({ kind: "story" as const, id: s.id, name: s.title })),
   ];
@@ -626,10 +630,11 @@ export function Web({ world }: { world: WorldDetail }) {
   const theirs = one ? lines.filter((l) => nodeKey(l.from) === chosen || nodeKey(l.to) === chosen) : [];
   const about = one?.kind === "person" ? web.people.find((p) => p.id === one.id)?.summary : one?.kind === "faction" ? web.factions.find((f) => f.id === one.id)?.about : "";
   const dead = one?.kind === "person" && web.people.find((p) => p.id === one.id)?.dead;
-  const bound = new Set(nodesOf(lines.filter((l) => !l.ended && l.sort !== "has" && l.sort !== "told")).map(nodeKey));
+  const bound = new Set(nodesOf(lines.filter((l) => !l.ended && l.sort !== "has" && l.sort !== "told" && l.sort !== "inside")).map(nodeKey));
   const alone = own.filter((p) => !bound.has(`person-${p.id}`));
   const others = nodesOf(fits).filter((n) => nodeKey(n) !== chosen).sort((a, b) => a.name.localeCompare(b.name));
   const any = lines.length > 0;
+  const place = world.places.find((p) => p.id === placing);
 
   async function work(): Promise<void> {
     setBusy(true);
@@ -718,6 +723,7 @@ export function Web({ world }: { world: WorldDetail }) {
                     {(one.kind === "person" || one.kind === "place") && (
                       <Button onClick={() => setPast({ kind: one.kind as "person" | "place", id: one.id, name: one.name })}>{one.kind === "place" ? "What happened here" : "What they have been through"}</Button>
                     )}
+                    {one.kind === "place" && <Button onClick={() => setPlacing(one.id)}>Rename or move it</Button>}
                     {one.kind === "story" && <a href={href.story(world.id, one.id)}>Go to the story</a>}
                   </div>
                   {(about || dead) && <p className="muted">{[dead ? "Dead." : "", about].filter(Boolean).join(" ")}</p>}
@@ -797,7 +803,7 @@ export function Web({ world }: { world: WorldDetail }) {
         <LinkForm
           world={world}
           web={web}
-          from={one && one.kind !== "story" ? { kind: one.kind, id: one.id, name: one.name } : null}
+          from={one && one.kind !== "story" && one.kind !== "world" ? { kind: one.kind, id: one.id, name: one.name } : null}
           onClose={() => setAdding(false)}
           onSaved={(w) => {
             setAdding(false);
@@ -813,6 +819,22 @@ export function Web({ world }: { world: WorldDetail }) {
           onSaved={(w) => {
             setMending(null);
             setWeb(w);
+          }}
+        />
+      )}
+      {place && (
+        <PlaceForm
+          worldId={world.id}
+          places={world.places}
+          existing={place}
+          onClose={() => setPlacing(null)}
+          onSaved={(w) => {
+            setPlacing(null);
+            onWorld(w);
+            api
+              .web(world.id)
+              .then(setWeb)
+              .catch((err: unknown) => setError(messageOf(err)));
           }}
         />
       )}

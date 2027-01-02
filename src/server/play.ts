@@ -247,6 +247,8 @@ const asPrompt = (view: PromptView): Prompt => {
 };
 
 export class Play {
+  /** What the app does for a world once its links were worked out, after a reply. Set by the running app. */
+  afterFirst?: (world: WorldDb) => void;
   private readonly app: AppDb;
   private readonly live = new Map<string, Live>();
   /** The note-taker, which works in the background after each reply. */
@@ -1024,7 +1026,7 @@ export class Play {
       // It came to blows: the fight is set up at once, so that the screen has it when it hears the reply is over.
       if (f.status === "done" && world.getMessage(message.id)?.active_variant_id === variant.id) this.beginCalled(world, storyId);
       // How everyone hangs together is worked out once, for a world that was here before there were links.
-      if (f.status === "done" && world.getStory(storyId)?.sealed !== 1) void workOutOnce(this.app, world);
+      if (f.status === "done" && world.getStory(storyId)?.sealed !== 1) void workOutOnce(this.app, world).then(() => this.afterFirst?.(world));
       if (f.status === "done") this.freshAfter(world, storyId, live.text);
       // A picture of it, when pictures are set to be drawn by themselves and enough replies have gone by.
       if (f.status === "done" && world.getMessage(message.id)?.active_variant_id === variant.id) this.studio.afterReply(world, storyId, message.id);
