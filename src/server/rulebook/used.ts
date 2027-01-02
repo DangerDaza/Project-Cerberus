@@ -7,7 +7,7 @@
 // feature itself, because a rest, an attack and a casting each need to know
 // how things stand.
 
-import { withWings } from "../../shared/rulebook-aloft.ts";
+import { flightOf, goesBy } from "../../shared/rulebook-aloft.ts";
 import { ENDURE, GIANT, GIVEN_INSPIRATION, INSPIRATION, RESIST, backWords, classStateOf, leftOf, resourcesOf, usesOf, type ClassState, type Resource, type UseEvent, type UseState } from "../../shared/rulebook-classes.ts";
 import { PAGE } from "../../shared/rulebook-page.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -15,7 +15,9 @@ import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { DAMAGE_TYPES, enduredBy, vitalsOf, type BookEvent, type DamageType, type Stood, type Vitals } from "../../shared/rulebook-full.ts";
 import { inAura } from "./wards.ts";
 import { SPEED_ZERO, lastingAmount, lastingBase, lastingLeast, lastingResists, rolledIn, type Given } from "../../shared/rulebook-lasting.ts";
-import { outside } from "../../shared/rulebook-wards.ts";
+import { swallowedIn } from "../../shared/rulebook-swallow.ts";
+import { bodyOf } from "../../shared/rulebook-possess.ts";
+import { outside, walksThere } from "../../shared/rulebook-wards.ts";
 import { clingsTo } from "../../shared/rulebook-clings.ts";
 import { SHIELD_BONUS, armorNamed, trainingOf } from "../../shared/rulebook-armor.ts";
 import { SPARED } from "../../shared/rulebook-hits.ts";
@@ -23,9 +25,15 @@ import { hitsOf } from "./hits.ts";
 import { OWN, ownGiven, ownStates, type Purse } from "../../shared/rulebook-subplay.ts";
 import { INCAPACITATING, abilityModifier, bookCondition, tiredFeet } from "../../shared/rulebook-play.ts";
 import { hoursBetween } from "../../shared/time.ts";
-import { countedConditions, sheetOf } from "./light.ts";
+import { traitOf } from "../../shared/rulebook-traits.ts";
+import { selfIn } from "./curses.ts";
+import { countedConditions } from "./light.ts";
 import { sheetIn } from "./shape.ts";
+import { silencedNow } from "./hush.ts";
+import { depthsNow } from "./water.ts";
+import { swimsAsWalks } from "../../shared/rulebook-gills.ts";
 import { lastingNow, openingNow } from "./stance.ts";
+import { shrinks } from "./tilts.ts";
 
 /** Everything that changed what anyone has left of their class's features in a story, in the order it happened. */
 export function useEvents(world: WorldDb, storyId: number): UseEvent[] {
@@ -123,13 +131,22 @@ export function keptDice(world: WorldDb, storyId: number, personId: number): Rec
 
 /** What one person has spent and switched on, now. Nothing for someone whose sheet names no class. */
 export function usesNow(world: WorldDb, storyId: number, personId: number, events = useEvents(world, storyId)): { state: UseState; resources: Resource[]; cls: ClassState } | null {
-  const cls = classStateOf(sheetOf(world, personId));
+  const cls = classStateOf(selfIn(world, storyId, personId));
   if (!cls) return null;
   const own = resourcesOf(cls);
   // Whoever is no Human counts Heroic Inspiration once somebody has given it to them.
   const given = !own.some((r) => r.id === INSPIRATION) && events.some((e) => e.type === "use" && e.personId === personId && e.spent.some((x) => x.id === INSPIRATION && x.by < 0));
   const resources = given ? [...own, GIVEN_INSPIRATION] : own;
   return { state: usesOf(events, personId, resources, ownStates(cls)), resources, cls };
+}
+
+/**
+ * What somebody whose sheet names no class has to go by for what they carry: their scores and their Proficiency Bonus,
+ * and nothing to spend. A healing potion, a flask and first aid ask for no class (docs/rulebook.md R266).
+ */
+export function handsNow(world: WorldDb, storyId: number, personId: number): { state: UseState; resources: Resource[]; cls: ClassState } {
+  const sheet = selfIn(world, storyId, personId);
+  return { state: usesOf([], personId, []), resources: [], cls: { cls: "", level: 1, sub: false, scores: sheet.scores, proficiency: sheet.proficiency } };
 }
 
 /** What someone has to pay with now for something of a subclass of the world's own. */
@@ -150,7 +167,7 @@ export function isOn(world: WorldDb, storyId: number, personId: number, id: stri
  * `hpMax` already. Whoever works out a standing hands it to `standingOf` as well, since they began the story without
  * it (`standingIn` in full.ts does).
  */
-export const hpRaised = (world: WorldDb, storyId: number, personId: number): number => moved(vitalsOf(sheetOf(world, personId)).hpMax, lastingNow(world, storyId), personId);
+export const hpRaised = (world: WorldDb, storyId: number, personId: number): number => moved(vitalsOf(selfIn(world, storyId, personId)).hpMax, lastingNow(world, storyId), personId);
 /** It never goes under 1: whoever lost that much is at 0 Hit Points by the same blow. */
 const moved = (own: number, on: readonly Given[], personId: number): number => Math.max(1 - own, lastingAmount(on, personId, "hp-max"));
 
@@ -164,6 +181,16 @@ const moved = (own: number, on: readonly Given[], personId: number): number => M
  * chose (classes/warlock/warlock-subclass-fiend-patron/level-10-fiendish-resilience).
  */
 export function vitalsNow(world: WorldDb, storyId: number, personId: number, events?: UseEvent[], /** Their Speed as it is with nobody holding them: what slips a grip goes by it. */ ungripped = false): Vitals {
+  const mine = ownVitals(world, storyId, personId, events, ungripped);
+  // "it uses the possessed target's Speed" (monsters-a-z/ghost): on its feet or its wings, as that body can move now.
+  const body = bodyOf(lastingNow(world, storyId), personId);
+  if (!body) return mine;
+  const { fly: _fly, swim: _swim, afoot: _afoot, ...rest } = mine;
+  const { speed, fly, swim, afoot } = vitalsNow(world, storyId, body.personId, events, ungripped);
+  return { ...rest, speed, ...(fly ? { fly } : {}), ...(swim ? { swim } : {}), ...(afoot !== undefined ? { afoot } : {}) };
+}
+
+function ownVitals(world: WorldDb, storyId: number, personId: number, events: UseEvent[] | undefined, ungripped: boolean): Vitals {
   // In a Beast's form the Armor Class, the Speed and what is resisted are the Beast's (shape.ts).
   const sheet = sheetIn(world, storyId, personId, events);
   const vitals = vitalsOf(sheet);
@@ -193,26 +220,48 @@ export function vitalsNow(world: WorldDb, storyId: number, personId: number, eve
   }
   // rules-glossary/rules-definitions/petrified-condition: "You have Resistance to all damage."
   if (countedConditions(world, storyId, personId).some((c) => bookCondition(c.name)?.key === "petrified")) for (const kind of DAMAGE_TYPES) more.add(kind);
-  const added = [...more].filter((kind) => !vitals.resist.includes(kind));
   // character-origins/character-species/species-descriptions/goliath, Large Form: "your Speed increases by 10 feet".
   // "Your Speed is 0 and can't increase": Grappled, Restrained, and whoever cannot move at all.
   const counted = countedConditions(world, storyId, personId);
   // "Its Speed becomes 0, it can't benefit from any bonus to its Speed, and it moves with the target." (a Darkmantle; docs/rulebook.md R222)
-  const held = outside(given, personId) || clingsTo(given, personId)?.ties === "only" || counted.some((c) => SPEED_ZERO.has(bookCondition(c.name)?.key ?? "") && !(ungripped && bookCondition(c.name)?.key === "grappled"));
+  // Whoever has been swallowed is Restrained while whoever did it lives, and crawls out by their own feet after (R234).
+  const held = (outside(given, personId) && !swallowedIn(given, personId) && !walksThere(given, personId)) || clingsTo(given, personId)?.ties === "only" || counted.some((c) => SPEED_ZERO.has(bookCondition(c.name)?.key ?? "") && !(ungripped && bookCondition(c.name)?.key === "grappled"));
   // rules-glossary/rules-definitions/exhaustion-condition: "Your Speed is reduced by a number of feet equal to 5
   // times your Exhaustion level." Never below 0 (the line that answers).
   const tired = tiredFeet(counted.map((c) => c.name));
-  const walks = vitals.speed + (on.includes("large-form") ? 10 : 0) + own.speed + lastingAmount(given, personId, "speed") - tired;
-  // spells/spell-descriptions/fly: "a Fly Speed of 60 feet". They go by whichever takes them farther, on the ground or off it.
-  const speed = held ? 0 : withWings(given, personId, walks, lastingAmount(given, personId, "speed") - tired);
+  // A Water Elemental that took Cold damage is slower for a turn (tilts.ts; docs/rulebook.md R241).
+  const chills = traitOf(sheetIn(world, storyId, personId), "chills");
+  const stiff = chills && shrinks(world, storyId, personId) ? chills.does.feet : 0;
+  const walks = vitals.speed + (on.includes("large-form") ? 10 : 0) + own.speed + lastingAmount(given, personId, "speed") - tired - stiff;
+  // rules-glossary/rules-definitions/fly-speed. They go by whichever takes them farther, on the ground or off it
+  // (docs/rulebook.md R236). Held, they have wings still, and no feet to go on them.
+  // Nobody flies on a ground that is under water whole, and over deep water whoever goes on wings is not in it (R284).
+  const depth = depthsNow(world, storyId).get(personId);
+  const flight = depth === "under" ? undefined : flightOf(given, personId, vitals.fly, on, vitals.speed, walks - vitals.speed);
+  const by = goesBy(walks, flight);
+  const sunk = depth !== undefined && !by.wings;
+  const swims = Math.max(0, (vitals.swim ?? 0) > 0 ? vitals.swim! + walks - vitals.speed : 0, swimsAsWalks(sheet, given, personId) ? walks : 0);
+  const swim = held ? 0 : swims;
+  const speed = held ? 0 : sunk && swims > 0 ? swims : by.speed;
+  // playing-the-game/combat/underwater-combat/fire-resistance: "Anything underwater has Resistance to Fire damage".
+  const doused = sunk && !more.has("Fire") && !vitals.resist.includes("Fire");
+  if (sunk) more.add("Fire");
+  const added = [...more].filter((kind) => !vitals.resist.includes(kind));
+  const fly = flight && { ...flight, feet: held ? 0 : flight.feet };
+  const afoot = held ? 0 : by.afoot;
+  // "Any creature or object entirely inside the Sphere has Immunity to Thunder damage" (Silence; docs/rulebook.md R268).
+  const quiet = !vitals.immune.includes("Thunder") && silencedNow(world, storyId).has(personId);
   const weak = own.vulnerable.filter((kind) => !vitals.vulnerable.includes(kind));
   // spells/spell-descriptions/aid: "Each target's Hit Point maximum and current Hit Points increase by 5 for the duration."
   // And a Specter's Life Drain takes from it.
   const hpMax = vitals.hpMax + moved(vitals.hpMax, given, personId);
-  return added.length > 0 || weak.length > 0 || speed !== vitals.speed || ac !== vitals.ac || hpMax !== vitals.hpMax
-    ? { ...vitals, hpMax, ac, speed: Math.max(0, speed), resist: [...vitals.resist, ...added], vulnerable: [...vitals.vulnerable, ...weak] }
+  return added.length > 0 || quiet || weak.length > 0 || speed !== vitals.speed || ac !== vitals.ac || hpMax !== vitals.hpMax || fly || vitals.fly || sunk || swim !== (vitals.swim ?? 0)
+    ? { ...grounded(vitals), hpMax, ac, speed, ...(fly ? { fly } : {}), ...(swim > 0 ? { swim } : {}), ...(sunk ? { sunk: true as const } : {}), ...(doused ? { doused: true as const } : {}), ...(afoot !== speed ? { afoot } : {}), resist: [...vitals.resist, ...added], ...(quiet ? { immune: [...vitals.immune, "Thunder" as const] } : {}), vulnerable: [...vitals.vulnerable, ...weak] }
     : vitals;
 }
+
+/** Somebody's vitals without the special Speeds, which are worked out as they are now. */
+const grounded = ({ fly: _fly, swim: _swim, ...rest }: Vitals): Vitals => rest;
 
 /** What a rest brings back of someone's class features, in words for the player's screen. */
 export function restBrings(world: WorldDb, storyId: number, personId: number, kind: "short" | "long", events?: UseEvent[]): string[] {

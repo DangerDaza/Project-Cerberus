@@ -94,6 +94,8 @@ import { playViewMend } from "./rulebook/mend.ts";
 import { bookPartUses } from "./rulebook/uses.ts";
 import { fightLines } from "./rulebook/fight.ts";
 import { linesToTakeBack } from "./rulebook/fight.ts";
+import { settleDays } from "./rulebook/curses.ts";
+import { settleRisen } from "./rulebook/remains.ts";
 import { cardsBack, endCards } from "./rulebook/cards.ts";
 import { openFightCall, startCalledFight, takeFight } from "./rulebook/callfight.ts";
 import { srd } from "./rulebook/library.ts";
@@ -1184,6 +1186,10 @@ export class Play {
   private rollFirst(world: WorldDb, storyId: number): void {
     this.inARow.delete(this.key(world, storyId));
     if (this.rollsAtOnce && spellsWait(world, storyId)) castCalled(world, storyId);
+    // What the days that went by took from whoever is cursed by the day (docs/rulebook.md R260).
+    settleDays(world, storyId);
+    // And what has risen out of a body since (docs/rulebook.md R273).
+    settleRisen(world, storyId);
     const ask = this.rollsAtOnce ? mustRoll(world, storyId) : null;
     if (ask) rollAsked(world, storyId, ask);
     if (this.rollsAtOnce) dyingRoll(world, storyId);

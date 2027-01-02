@@ -15,4 +15,4 @@ export const isCurse = (spell: string): boolean => CURSES.includes(spell);
 
 export const DISPEL_KEEPS =
   "The app ends every spell on whoever it is cast on: at once where the spell's level is no higher than the spell slot, and otherwise on an ability check with the caster's spellcasting ability against 10 plus that spell's level. A spell on several people goes on for the others. A spell's area on the ground, or a thing with magic on it, is ended in the story.";
-export const UNCURSE_KEEPS = "The app ends every curse on whoever it is cast on: Bestow Curse, Hex, and any card with the word curse in it. A cursed item they are attuned to is let go of in the story.";
+export const UNCURSE_KEEPS = "The app ends every curse on whoever it is cast on: Bestow Curse, Hex, what the touch of a werewolf or a mummy left in them, and any card with the word curse in it. A cursed item they are attuned to is let go of in the story.";

@@ -216,6 +216,38 @@ export const FEATURES = [
     full: true,
   },
   {
+    id: "breathes-water",
+    name: "Breathes water",
+    from: "A stat block's trait",
+    section: "",
+    does: "Water keeps no air from them: a Water Elemental that has them does not suffocate them, and in a fight under water their breath never runs out.",
+    full: true,
+  },
+  {
+    id: "water-only",
+    name: "Breathes only water",
+    from: "A stat block's trait",
+    section: "",
+    does: "In a fight on a map it holds its breath out of the water, and suffocates when that has run out.",
+    full: true,
+  },
+  {
+    id: "long-breath",
+    name: "Holds its breath",
+    from: "A stat block's trait",
+    section: "",
+    does: "It holds its breath for so long that no fight outlasts it.",
+    full: true,
+  },
+  {
+    id: "flyby",
+    name: "Flyby",
+    from: "A stat block's trait",
+    section: "",
+    does: "It gives nobody an Opportunity Attack when it flies out of their reach.",
+    full: true,
+  },
+  {
     id: "corrosive",
     name: "Corrosive Form",
     from: "A stat block's trait",
@@ -253,6 +285,14 @@ export const FEATURES = [
     from: "A stat block's Bonus Action",
     section: "",
     does: "In a fight, they can take the Hide action for their Bonus Action.",
+    full: true,
+  },
+  {
+    id: "gloom-hide",
+    name: "Hide as a Bonus Action, out of bright light",
+    from: "A Shadow's Shadow Stealth",
+    section: "",
+    does: "In a fight, they can take the Hide action for their Bonus Action while they are in dim light or darkness.",
     full: true,
   },
   {
@@ -334,16 +374,26 @@ export function featuresFromStatBlock(block: { sections: readonly { title?: stri
   if (names.has("Evasion")) out.push("evasion");
   if (names.has("Magic Resistance")) out.push("magic-resistance");
   if (names.has("Pack Tactics")) out.push("pack-tactics");
+  // "The dragon can breathe air and water." "The shark can breathe only underwater."
+  if (["Amphibious", "Limited Amphibiousness", "Water Breathing"].some((n) => names.has(n))) out.push("breathes-water");
+  // "It can hold its breath for 1 hour outside water": an octopus' is part of what it breathes, and a hippopotamus' is a trait of its own.
+  const breath = entries.filter((e) => e.name === "Water Breathing" || e.name === "Hold Breath").map((e) => e.text ?? "");
+  if (breath.some((t) => /\bcan breathe only underwater\./.test(t))) out.push("water-only");
+  if (breath.some((t) => /\bcan hold its breath for (?:\d+ minutes|\d+ hours?)\b/.test(t))) out.push("long-breath");
+  // "The owl doesn't provoke an Opportunity Attack when it flies out of an enemy's reach."
+  if (names.has("Flyby")) out.push("flyby");
   // monsters-a-z/black-pudding and gray-ooze. Only the pudding's says what touching it does: "A creature that hits the
   // pudding with a melee attack roll takes 4 (1d8) Acid damage."
   if (names.has("Corrosive Form")) out.push("corrosive");
   if (entries.some((e) => e.name === "Corrosive Form" && /takes \d+ \(1d8\) Acid damage/.test(e.text ?? ""))) out.push("stinging");
   // "The goblin takes the Disengage or Hide action." A Clay Golem's Hasten is both at once and has to come back, and a
-  // Shadow hides only out of the light: neither is this.
+  // Shadow hides only out of the light, which is the next: neither is this.
   const quick = (block?.sections ?? []).filter((s) => s.title === "Bonus Actions").flatMap((s) => s.entries).flatMap((e) => /^The [\w ]+? takes the ((?:Dash|Disengage|Hide|, | or |or )+) action\.$/.exec((e.text ?? "").trim())?.[1] ?? []).join(" ");
   if (quick.includes("Dash")) out.push("quick-dash");
   if (quick.includes("Disengage")) out.push("quick-slip");
   if (quick.includes("Hide")) out.push("quick-hide");
+  // monsters-a-z/shadow: "While in Dim Light or Darkness, the shadow takes the Hide action."
+  if (entries.some((e) => /^While in Dim Light or Darkness, the [\w ]+? takes the Hide action\.$/.test((e.text ?? "").trim()))) out.push("gloom-hide");
   if (/\b(?:Blindsight|Truesight)\b/.test(senses)) out.push("true-senses");
   // rules-glossary/rules-definitions/blindsight: "you can see within a specific range". The book's stat blocks have it
   // to 10, 30, 60 or 120 feet: the shortest is for whoever is within their reach (src/shared/rulebook-sight.ts).

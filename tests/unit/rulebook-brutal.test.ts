@@ -497,7 +497,8 @@ describe("in a story", () => {
     expect(standingIn(t.world, storyId, id("Sarah")).standing.state).not.toBe("up");
     expect(felled.attack!.hit).toBe(true);
     expect(felled.away).toBeUndefined();
-    expect(felled.gives).toBeUndefined();
+    // Nothing of the two effects: what is left is the sword she let go of as she fell (docs/rulebook.md R280).
+    expect(felled.gives!.map((g) => g.what)).toEqual(["dropped"]);
   });
 
   it("is told and not kept outside a fight", async () => {

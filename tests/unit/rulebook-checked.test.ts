@@ -93,6 +93,9 @@ describe("what a spell's own words ask for", () => {
       "Delayed Blast Fireball": "end",
       // Nobody makes it as the guardian appears: it is for whoever comes to it, or starts a turn there.
       "Guardian of Faith": "later",
+      // No saving throw: the attack is an action of its own, once the flame or the blade is in hand (R246).
+      "Produce Flame": "later",
+      "Flame Blade": "later",
     };
     const found: Record<string, string> = {};
     for (const e of book.ofKind("spell") as SpellEntry[]) {

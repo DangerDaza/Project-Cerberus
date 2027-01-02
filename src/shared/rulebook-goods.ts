@@ -84,6 +84,9 @@ export function readThing(text: string): Thing | { copper: number } | undefined 
     const plain = /^\d/.test(lead[1]!) || /\s(?:pieces?|coins?)$/i.test(lead[2]!) || NUMBER_WORDS[lead[1]!.toLowerCase()]! > 1;
     const found = plain ? COINS.find((c) => c.words.test(coin)) : undefined;
     if (found) return { copper: led * found.copper };
+    // "300 GP diamond": one of them, and what it is worth.
+    const priced = /^(pp|gp|ep|sp|cp)\s+(?!pieces?\b|coins?\b)(\S.*)$/i.exec(lead[2]!);
+    if (priced && /^\d/.test(lead[1]!)) return { name: `${priced[2]!} worth ${led.toLocaleString("en-US")} ${priced[1]!.toUpperCase()}`.slice(0, THING_MOST), count: 1 };
     return led > 0 ? { name: lead[2]!.slice(0, THING_MOST), count: Math.min(led, COUNT_MOST) } : undefined;
   }
   const short = /^(\d{1,7})(pp|gp|ep|sp|cp)$/i.exec(said);

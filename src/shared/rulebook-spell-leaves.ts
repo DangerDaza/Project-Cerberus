@@ -12,14 +12,17 @@
 
 import { ownDoes, ownLeaves } from "./rulebook-own-now.ts";
 import { COMMAND_KEEPS, COMMANDS, commandLeaves } from "./rulebook-command.ts";
-import { GUARDIAN_KEEPS, areaKeeps, aroundKeeps, beginsKeeps, fallsKeeps, standsKeeps, standsOnly, steersKeeps, walksKeeps } from "./rulebook-area.ts";
+import { GUARDIAN_KEEPS, ROLLING, ROLLING_KEEPS, areaKeeps, aroundKeeps, beginsKeeps, fallsKeeps, standsKeeps, standsOnly, steersKeeps, walksKeeps } from "./rulebook-area.ts";
 import { hiddenKeeps, hidesKeeps, isObscured } from "./rulebook-sight.ts";
+import { UNTIL_DISPELLED } from "./rulebook-lamps.ts";
 import { GIVEN_CONDITIONS, givenWords, type GivenId } from "./rulebook-lasting.ts";
 import { givenFrom, type Leaves } from "./rulebook-leaves.ts";
+import { ALTERS, ALTER_KEEPS, ALTER_SELF, AQUATIC } from "./rulebook-alter.ts";
+import { DISPEL_EVIL, DISPEL_KEEPS, DISPEL_KINDS } from "./rulebook-dismiss.ts";
 import { GUARDED_KINDS } from "./rulebook-kind.ts";
 import { FLY, FLY_FEET, FLY_KEEPS, LEVITATE, LEVITATE_KEEPS, LIFT_FEET } from "./rulebook-aloft.ts";
 import {
-  CALM, CALMS, CALM_KEEPS, COMPULSION, COMPULSION_KEEPS, CONFUSION, CURSE, CURSES, CURSE_KEEPS, DOMINATE_KEEPS, EYEBITE, EYEBITE_KEEPS, EYES, MASS_SUGGESTION, RESIZE, SIZE_KEEPS, SIZINGS, SUGGESTION, SUGGESTION_KEEPS, SUGGESTS,
+  CALM, CALMS, CALM_KEEPS, COMPULSION, COMPULSION_KEEPS, CONFUSION, CURSE, CURSES, CURSE_KEEPS, DOMINATE_KEEPS, EYEBITE, EYEBITE_KEEPS, EYES, FEAR, FEAR_KEEPS, MASS_SUGGESTION, RESIZE, SIZE_KEEPS, SIZINGS, SUGGESTION, SUGGESTION_KEEPS, SUGGESTS,
   beastLasts, calmLeaves, compelLeaves, confusedLeaves, curseLasts, curseLeaves, eyeLeaves, massLasts, monsterLasts, monsterLeaves, personLasts, ruleLeaves, sizeLeaves, swayLeaves, type Lasts,
 } from "./rulebook-mind.ts";
 import { AURA, AURA_KEEPS, BANISH, BANISH_KEEPS, BLINK, BLINK_KEEPS, BOND, BOND_KEEPS, DEATH_WARD, FLAMES, FLAMES_KEEPS, HOPE, HOPE_KEEPS, MAZE, MAZE_KEEPS, SHIELDS, SPHERE, SPHERE_KEEPS, UNBOUND, UNBOUND_KEEPS, WARD_KEEPS, shieldKeeps } from "./rulebook-wards.ts";
@@ -118,6 +121,9 @@ const enhanceLeaves = (name = ""): readonly Leaves[] => [long("enhanced", 60, { 
 export const ENHANCE_KEEPS =
   "The target has Advantage on ability checks with the ability chosen with the casting, for an hour at most, while Enhance Ability is held: the app rolls those checks with Advantage by itself, Initiative among them where the ability is Dexterity. Saving throws and attack rolls are no ability checks, and gain nothing.";
 
+/** Alter Self with the option chosen: "Concentration, up to 1 hour". */
+const alterLeaves = (word: string = AQUATIC): readonly Leaves[] => [long("altered", 60, { word })];
+
 /** Fire Shield: "a warm shield or a chill shield, as you choose." */
 const shieldLeaves = (word = ""): readonly Leaves[] => [long("flames", 10, { word }), long("resists", 10, { kinds: word ? [shieldKeeps(word)] : [] })];
 
@@ -153,6 +159,18 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // as the spell is held: ten minutes at most, so it outlasts the fight.
   "Expeditious Retreat": { on: "self", leaves: [long("sprints", 10)], dashes: true },
   "Faerie Fire": { on: "fail", leaves: [minute("lit")] },
+  // The spells that give light (docs/rulebook.md R245): what each sheds is in rulebook-lamps.ts. "You touch one Large or
+  // smaller object that isn't being worn or carried by someone else": it is on something of their own, and goes with them.
+  Light: { on: "self", leaves: [long("glows", 60)] },
+  "Continual Flame": { on: "self", leaves: [long("glows", UNTIL_DISPELLED)] },
+  // "A flickering flame appears in your hand and remains there for the duration." Ten minutes.
+  "Produce Flame": { on: "self", leaves: [long("glows", 10)] },
+  // "You evoke a fiery blade in your free hand." "it lasts for the duration": as long as it is held, ten minutes at most.
+  "Flame Blade": { on: "self", leaves: [long("glows", 10)] },
+  // "until the end of your next turn, it emits Dim Light in a 10-foot radius and can't benefit from the Invisible condition"
+  "Starry Wisp": { on: "hit", leaves: [{ what: "glows", until: "end" }] },
+  // "For the duration, a willing creature you touch has Darkvision with a range of 150 feet." 8 hours.
+  Darkvision: { on: "target", leaves: [long("darksight", 8 * 60, { amount: 150 })], most: 1 },
   // "Ten berries appear in your hand and are infused with magic for the duration." They are their caster's to hold
   // for the spell's 24 hours, and what is left of the ten is the count (src/shared/rulebook-berries.ts).
   Goodberry: { on: "self", leaves: [long("berries", 24 * 60, { amount: 10 })] },
@@ -211,6 +229,8 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // "You touch a creature and choose Strength, Dexterity, Intelligence, Wisdom, or Charisma. For the duration, the
   // target has Advantage on ability checks using the chosen ability." The ability is chosen with the casting, and
   // "You can target one additional creature for each spell slot level above 2." Cast on nobody, it is its caster's.
+  // "You alter your physical form. Choose one of the following options."
+  [ALTER_SELF]: { on: "self", leaves: alterLeaves(), choice: { what: "form", options: ALTERS, leaves: alterLeaves }, says: ALTER_KEEPS },
   "Enhance Ability": { on: "target", leaves: enhanceLeaves(), most: 1, more: true, choice: { what: "ability", options: ENHANCES, leaves: enhanceLeaves }, says: ENHANCE_KEEPS },
   "Mirror Image": { on: "self", leaves: [minute("duplicates", { amount: 3 })] },
   // "A silvery beam of pale light shines down in a 5-foot-radius, 40-foot-high Cylinder centered on a point within
@@ -226,6 +246,16 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
     leaves: [],
     stands: [{ what: "within", until: "minute", out: 5, flat: true, enters: { ability: "str", when: "end", leaves: [], begins: true, pushes: 15 } }],
     steers: true,
+  },
+  // "Any creature that ends its turn within 5 feet of the sphere makes a Dexterity saving throw, taking 2d6 Fire damage on
+  // a failed save or half as much damage on a successful one." Nobody makes it as the sphere is made, nor on the way past.
+  // "As a Bonus Action, you can move the sphere up to 30 feet": rulebook-zone.ts has how it rolls.
+  [ROLLING]: {
+    on: "fail",
+    leaves: [],
+    stands: [{ what: "within", until: "minute", out: 5, flat: true, enters: { ability: "dex", when: "end", leaves: [], begins: true, hurts: { count: 2, sides: 6, kind: "Fire", half: true, more: 1 } } }],
+    steers: true,
+    says: ROLLING_KEEPS,
   },
   Moonbeam: {
     on: "fail",
@@ -275,7 +305,10 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // all damage. Also, each time it takes damage, you take the same amount of damage."
   [BOND]: { on: "target", leaves: [long("bonded", 60)], most: 1, named: true, says: BOND_KEEPS },
   // ---- level 3
-  Fear: { on: "fail", leaves: [minute("frightened")] },
+  // "A Frightened creature takes the Dash action and moves away from you by the safest route on each of its turns unless
+  // there is nowhere to move. If the creature ends its turn in a space where it doesn't have line of sight to you, the
+  // creature makes a Wisdom saving throw. On a successful save, the spell ends on that creature."
+  [FEAR]: { on: "fail", leaves: [minute("frightened", { tries: "unseen" }), minute("panicked", { with: "frightened" })], says: FEAR_KEEPS },
   // "whenever the Emanation enters a creature's space and whenever a creature enters the Emanation or ends its turn
   // there, the creature must make a Wisdom saving throw": none as it is cast (src/shared/rulebook-area.ts).
   "Spirit Guardians": {
@@ -318,6 +351,8 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // "For the duration, the willing creature you touch has Resistance to one damage type of your choice: Acid, Cold,
   // Fire, Lightning, or Thunder." The type is chosen with the casting. Cast on nobody, it is its caster's.
   "Protection from Energy": { on: "target", leaves: energyLeaves(), most: 1, choice: { what: "damage type", options: ENERGIES, leaves: energyLeaves }, says: ENERGY_KEEPS },
+  // "This spell grants up to ten willing creatures of your choice within range the ability to breathe underwater until the spell ends."
+  "Water Breathing": { on: "target", leaves: [long("breathes", 1440)], most: 10 },
   Slow: { on: "fail", leaves: [minute("speed", { amount: "half", again: true }), minute("ac", { amount: -2, again: true }), minute("no-reaction", { again: true }), minute("slowed", { again: true })], most: 6 },
   // "For the duration, each target has Advantage on Wisdom saving throws and Death Saving Throws and regains the
   // maximum number of Hit Points possible from any healing."
@@ -333,6 +368,7 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   [FLAMES]: { on: "self", leaves: shieldLeaves(), choice: { what: "shield", options: SHIELDS, leaves: shieldLeaves }, says: FLAMES_KEEPS },
   // "the target’s movement is unaffected by Difficult Terrain, and spells and other magical effects can neither reduce
   // the target’s Speed nor cause the target to have the Paralyzed or Restrained conditions."
+  // "The target also has a Swim Speed equal to its Speed."
   [UNBOUND]: { on: "target", leaves: [long("unbound", 60)], most: 1, more: true, says: UNBOUND_KEEPS },
   // "An unwilling creature must succeed on a Dexterity saving throw or be enclosed for the duration."
   [SPHERE]: { on: "fail", leaves: [minute("enclosed")], most: 1, endsSaved: true, says: SPHERE_KEEPS },
@@ -355,6 +391,9 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // "Until the spell ends, one willing creature you touch has Resistance to Bludgeoning, Piercing, and Slashing damage."
   Stoneskin: { on: "target", leaves: [long("resists", 60, { kinds: ["Bludgeoning", "Piercing", "Slashing"] })], most: 1 },
   // ---- level 5
+  // "For the duration, Celestials, Elementals, Fey, Fiends, and Undead have Disadvantage on attack rolls against you."
+  // Its two functions are buttons of their own (src/server/rulebook/dismiss.ts).
+  [DISPEL_EVIL]: { on: "self", leaves: [minute("shunned", { kinds: DISPEL_KINDS })], says: DISPEL_KEEPS },
   "Dominate Person": { on: "fail", leaves: ruleLeaves, most: 1, fought: true, lasts: personLasts, endsSaved: true, says: DOMINATE_KEEPS },
   "Hold Monster": { on: "fail", leaves: [minute("paralyzed", { again: true })], most: 1, more: true },
   // ---- level 6

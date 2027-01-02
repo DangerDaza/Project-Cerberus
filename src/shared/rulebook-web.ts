@@ -7,6 +7,9 @@
 //
 // So it is an attack roll against the web, in place of an attack at somebody. What the web has left is kept on what
 // holds them (`web` in rulebook-lasting.ts), and with its last Hit Point they are free.
+//
+// A Roper's tentacle is struck at in the same way (docs/rulebook.md R273): "The tentacle can be damaged, freeing a creature
+// it has Grappled when destroyed (AC 20, HP 10, Immunity to Poison and Psychic damage)."
 
 import { averageOf, type Attack, type DamagePart } from "./rulebook-attack.ts";
 import type { Given } from "./rulebook-lasting.ts";
@@ -16,6 +19,11 @@ export const CUT = "Cut the web";
 export const CUT_ID = "cut";
 
 export type WebOn = Given & { web: NonNullable<Given["web"]> };
+
+/** What is struck at, in a sentence: "the web", or the limb that holds them. */
+export const webWord = (web: WebOn["web"]): string => `the ${web.limb ?? "web"}`;
+/** The button for whoever is in it, and for a friend beside them. */
+export const cutPress = (web: WebOn["web"], friend = ""): string => (web.limb ? (friend ? `Strike ${webWord(web)} that holds ${friend}` : `Strike ${webWord(web)}`) : friend ? `Cut ${friend} out of the web` : CUT);
 
 /** The web that holds somebody, where one does. */
 export const webOn = (on: readonly Given[], personId: number): WebOn | undefined => on.find((g): g is WebOn => g.web !== undefined && g.personId === personId);
@@ -33,7 +41,7 @@ export function cutsBest<A extends Pick<Attack, "damage" | "bonus">>(web: WebOn[
 
 /** What the button says it does. */
 export const cutDoes = (web: WebOn["web"], own: boolean): string =>
-  `An attack at the web, in place of one at somebody${own ? "" : ", from beside them"}: Armor Class ${web.ac}, ${web.hp} Hit Point${web.hp === 1 ? "" : "s"}${web.vulnerable.length > 0 ? `, and ${web.vulnerable.join(" and ").toLowerCase()} does it twice the damage` : ""}`;
+  `An attack at ${webWord(web)}, in place of one at somebody${own ? "" : ", from beside them"}: Armor Class ${web.ac}, ${web.hp} Hit Point${web.hp === 1 ? "" : "s"}${web.vulnerable.length > 0 ? `, and ${web.vulnerable.join(" and ").toLowerCase()} does it twice the damage` : ""}`;
 export const noWeb = (who: string): string => `${who} is in no web that can be cut.`;
-export const cutsNothing = (who: string): string => `${who} has nothing in hand that would harm the web.`;
-export const notThis = (attack: string): string => `${attack} does a web no harm.`;
+export const cutsNothing = (who: string, web: WebOn["web"]): string => `${who} has nothing in hand that would harm ${webWord(web)}.`;
+export const notThis = (attack: string, web: WebOn["web"]): string => `${attack} does ${web.limb ? webWord(web) : "a web"} no harm.`;

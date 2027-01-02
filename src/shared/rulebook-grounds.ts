@@ -13,7 +13,12 @@ export interface ReadyGround extends Ground {
   begins: Record<Side, Square>;
   /** Words of the narrator's that call for it. */
   words: RegExp;
+  /** The squares where something burns and gives light (rulebook-lit.ts). */
+  fires?: readonly Square[];
 }
+
+/** Words for a place that is under water, whole. */
+export const UNDER_WATER = /\b(underwater|(under|beneath|below) (the )?(water|waves|sea|surface|lake)|(bottom|floor|bed) of (the|a) (sea|ocean|lake|lagoon)|(sea|ocean|lake) ?(floor|bed|bottom)|seabed|kelp forest|coral reef|sunken (city|temple|ship|wreck|ruins?)|shipwreck)\b/i;
 
 export const GROUNDS: readonly ReadyGround[] = [
   {
@@ -21,7 +26,7 @@ export const GROUNDS: readonly ReadyGround[] = [
     name: "Open ground",
     says: "A field with a few boulders. Little to hide behind.",
     begins: { with: { x: 9, y: 11 }, against: { x: 9, y: 4 } },
-    words: /\b(field|meadow|plain|moor|heath|beach|desert|clearing|hill)\w*/i,
+    words: /\b(field|meadow|plain|moor|heath|desert|clearing|hill)\w*/i,
     rows: [
       "..................",
       "....~~............",
@@ -117,7 +122,7 @@ export const GROUNDS: readonly ReadyGround[] = [
     name: "A ford",
     says: "A shallow river across the middle, with one dry way over it.",
     begins: { with: { x: 8, y: 12 }, against: { x: 9, y: 3 } },
-    words: /\b(ford|river|stream|bridge|brook|swamp|marsh|bog|lake|shore|water)\w*/i,
+    words: /\b(ford|river|stream|bridge|brook|swamp|marsh|bog|water)\w*/i,
     rows: [
       "...T..........T...",
       "..................",
@@ -125,10 +130,10 @@ export const GROUNDS: readonly ReadyGround[] = [
       "..................",
       "............o.....",
       "..................",
-      "~~~.....~~~~~~~~~~",
-      "~~~~~~..~~~~~~~~~~",
-      "~~~~~~..~~~~~~~~~~",
-      "~~~~~~..~~~~~...~~",
+      "www.....wwwwwwwwww",
+      "wwwwww..wwwwwwwwww",
+      "wwwwww..wwwwwwwwww",
+      "wwwwww..wwwww...ww",
       "..................",
       "....o.........o...",
       "..................",
@@ -162,16 +167,68 @@ export const GROUNDS: readonly ReadyGround[] = [
       "######....########",
     ],
   },
+  {
+    id: "shore",
+    name: "A shore",
+    says: "Deep water on one side, where everybody has to swim, a strip of shallows, and dry land.",
+    begins: { with: { x: 13, y: 13 }, against: { x: 13, y: 3 } },
+    words: /\b(lake|lakeside|lakeshore|shore|shoreline|beach|beaches|coast|coastline|lagoon|sea|seaside|seashore|ocean|pond|pier|jetty)s?\b/i,
+    rows: [
+      "DDDDDDDww.........",
+      "DDDDDDDDww........",
+      "DDDDDDDDDww....o..",
+      "DDDDDDDDww........",
+      "DDDDDDDww.........",
+      "DDDDDDww......~~..",
+      "DDDDDDww......~~..",
+      "DDDDDDDww.........",
+      "DDDDDDDDww...o....",
+      "DDDDDDDDDww.......",
+      "DDDDDDDDDww....oo.",
+      "DDDDDDDDww........",
+      "DDDDDDDww..~......",
+      "DDDDDDww...~~.....",
+      "DDDDDDDww.........",
+      "DDDDDDDDww........",
+    ],
+  },
+  {
+    id: "under",
+    name: "Under water",
+    says: "The bottom of a lake or the sea, with rocks and weed. Everybody is under water the whole time.",
+    begins: { with: { x: 9, y: 12 }, against: { x: 9, y: 3 } },
+    words: UNDER_WATER,
+    deep: true,
+    rows: [
+      "..................",
+      "...#......~~......",
+      "..##......~~~..o..",
+      "..................",
+      "......o...........",
+      "..~~.......##.....",
+      "..~~~......##.....",
+      "...~..............",
+      "........#.........",
+      "..............~~..",
+      "....oo........~~~.",
+      "..................",
+      ".#........~~......",
+      ".##........~......",
+      "..............o...",
+      "..................",
+    ],
+  },
 ];
 
 export const groundOf = (id: unknown): ReadyGround | undefined => GROUNDS.find((g) => g.id === id);
 
-/** The ground that what the narrator called the fight sounds like: "an ambush at the ford" is a ford. The one whose word comes last wins, and open ground stands for the rest. */
+/** The ground that what the narrator called the fight sounds like: "an ambush at the ford" is a ford. The one whose word comes last wins, of two that end together the longer, and open ground stands for the rest. */
 export function groundFor(why: string): ReadyGround {
-  let best: { g: ReadyGround; at: number } | undefined;
+  let best: { g: ReadyGround; end: number; at: number } | undefined;
   for (const g of GROUNDS) {
     const found = [...why.matchAll(new RegExp(g.words.source, "gi"))].at(-1);
-    if (found && (!best || found.index > best.at)) best = { g, at: found.index };
+    const end = found ? found.index + found[0].length : 0;
+    if (found && (!best || end > best.end || (end === best.end && found.index < best.at))) best = { g, end, at: found.index };
   }
   return best?.g ?? GROUNDS[0]!;
 }

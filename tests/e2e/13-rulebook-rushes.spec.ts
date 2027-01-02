@@ -55,7 +55,8 @@ test.describe("on a phone", () => {
     await expect(row.locator(".use-name")).toContainText("a Bonus Action");
     await row.locator(".use-name").click();
     await row.locator("[data-use-go]").click();
-    await uses.getByRole("button", { name: "Close", exact: true }).click();
+    // The list is out of the way by itself: what is left to do is on the map.
+    await expect(uses).toHaveCount(0);
     // The panel of what has happened stays beyond the edge as the list closes, and is not drawn across the map.
     expect((await page.locator("[data-fight-chat]").boundingBox())!.x).toBeGreaterThanOrEqual(390);
     await expect(button(page, "Stay where they were")).toBeVisible();

@@ -2007,7 +2007,7 @@ that already has everyone in the scene on a side.
 
 A fight begins on a map drawn from the story's own words, whether you begin it
 or the narrator does. Pick another under "Where it is fought" as you begin it, or
-with "Change the map" at any time: one of six ready ones, or one you drew
+with "Change the map" at any time: one of eight ready ones, or one you drew
 yourself under "Maps of this world" on the world's Rule book page. Pick "No map"
 there to go without, and that world's next fights do too. Press a lit square to
 see the way there, what it costs and who could strike at you for leaving, then
