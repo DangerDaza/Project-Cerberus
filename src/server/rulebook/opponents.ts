@@ -15,7 +15,6 @@
 // renamed, given a look and a voice, or deleted (src/shared/enemies.ts).
 
 import { madeForFight } from "../../shared/enemies.ts";
-import type { CreatureEntry } from "../../shared/rulebook.ts";
 import { OPPONENTS_MOST, opponentNames, opponentSummary } from "../../shared/rulebook-encounter.ts";
 import { FIGHTERS_MOST } from "../../shared/rulebook-fight.ts";
 import { sheetFromStatBlock } from "../../shared/rulebook-sheet.ts";
@@ -34,6 +33,30 @@ export interface OpponentsDeps {
   setCast: (input: CastMember) => void;
 }
 
+/** Makes that many people of the world out of one stat block. They are in no scene yet. */
+export function makeOpponents(world: WorldDb, view: NonNullable<ReturnType<Rulebook["entry"]>>, count: number): { id: number; name: string }[] {
+  const { entry } = view;
+  if (entry.kind !== "creature") return [];
+  const from = sheetFromStatBlock(entry, view.statBlock);
+  return opponentNames(entry.name, count, world.listPeople().map((p) => p.name)).map((name) => {
+    const person = world.createPerson({
+      name,
+      role: "cast",
+      summary: opponentSummary(entry.name, entry.sizes, entry.type),
+      look: "",
+      voice: "",
+      sampleLines: "",
+      want: "",
+      refuses: "",
+      notes: "",
+      // Where they came from is the player's to know. The narrator is told the line of plain words above and no word of the game.
+      privateNotes: madeForFight(entry.name, entry.page),
+    });
+    setSheet(world, person.id, from.sheet);
+    return { id: person.id, name: person.name };
+  });
+}
+
 /** Makes the opponents asked for, and answers who they are. */
 export function bringOpponents(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }, deps: OpponentsDeps): { id: number; name: string }[] {
   const story = world.getStory(storyId);
@@ -44,14 +67,14 @@ export function bringOpponents(world: WorldDb, storyId: number, raw: unknown, op
 
   // Everything is read and checked before anybody is made.
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const wanted: { entry: CreatureEntry; view: NonNullable<ReturnType<Rulebook["entry"]>>; count: number }[] = [];
+  const wanted: { view: NonNullable<ReturnType<Rulebook["entry"]>>; count: number }[] = [];
   for (const one of Array.isArray(r.list) ? r.list : []) {
     const o = (one && typeof one === "object" ? one : {}) as Record<string, unknown>;
     const count = typeof o.count === "number" ? o.count : Number.NaN;
     if (!Number.isInteger(count) || count < 1) throw new UserError("Say how many of each to bring in: a whole number, 1 or more.");
     const view = typeof o.id === "string" ? deps.book.entry(o.id) : null;
     if (!view || view.entry.kind !== "creature") throw new UserError("The rule book has no stat block by that name.", 404);
-    wanted.push({ entry: view.entry, view, count });
+    wanted.push({ view, count });
   }
   const total = wanted.reduce((n, w) => n + w.count, 0);
   if (total === 0) throw new UserError("Say which of the rule book's stat blocks to bring in, and how many.");
@@ -60,27 +83,10 @@ export function bringOpponents(world: WorldDb, storyId: number, raw: unknown, op
   if (fight && fight.fighters.length + total > FIGHTERS_MOST) throw new UserError(`A fight holds ${FIGHTERS_MOST} people at most.`);
 
   const made: { id: number; name: string }[] = [];
-  const taken = world.listPeople().map((p) => p.name);
   for (const w of wanted) {
-    const from = sheetFromStatBlock(w.entry, w.view.statBlock);
-    for (const name of opponentNames(w.entry.name, w.count, taken)) {
-      taken.push(name);
-      const person = world.createPerson({
-        name,
-        role: "cast",
-        summary: opponentSummary(w.entry.name, w.entry.sizes, w.entry.type),
-        look: "",
-        voice: "",
-        sampleLines: "",
-        want: "",
-        refuses: "",
-        notes: "",
-        // Where they came from is the player's to know. The narrator is told the line of plain words above and no word of the game.
-        privateNotes: madeForFight(w.entry.name, w.entry.page),
-      });
-      setSheet(world, person.id, from.sheet);
-      deps.setCast({ personId: person.id, present: true, state: "" });
-      made.push({ id: person.id, name: person.name });
+    for (const one of makeOpponents(world, w.view, w.count)) {
+      deps.setCast({ personId: one.id, present: true, state: "" });
+      made.push(one);
     }
   }
   // With a fight on, they are in it, against you. Each rolls Initiative as anyone who joins does.

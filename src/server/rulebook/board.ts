@@ -19,6 +19,8 @@ import { GROUNDS, groundOf, type ReadyGround } from "../../shared/rulebook-groun
 import { STORY_GROUND, groundFromWords, type PlaceWords } from "../../shared/rulebook-ground-make.ts";
 import { asReady } from "../../shared/rulebook-own-ground.ts";
 import { ownGrounds } from "./grounds.ts";
+import { isDungeonGround } from "../../shared/dungeon.ts";
+import { groundHere } from "../dungeon/visit.ts";
 import { SPEED_ZERO, lastingSprint, type Given } from "../../shared/rulebook-lasting.ts";
 import { listed } from "../../shared/rulebook-aura.ts";
 import { unboundOf } from "../../shared/rulebook-wards.ts";
@@ -75,9 +77,16 @@ function placeFor(ground: Ground, side: Side, me: Pick<Stand, "personId" | "size
  */
 export function layOut(world: WorldDb, storyId: number, ground: ReadyGround, fighters: readonly Fighter[], near: ReadonlyMap<number, ReadonlySet<number>> = new Map()): OnMap {
   const stands: Stand[] = [];
+  // In a dungeon everyone is somewhere already: they walked there, and whoever waited there is where they waited.
+  const known = isDungeonGround(ground) ? groundHere(world, storyId)?.stands : undefined;
   for (const f of [...fighters].sort((a, b) => (a.side === b.side ? 0 : a.side === "with" ? -1 : 1))) {
     const size = sizeOf(world, storyId, f.personId);
     const foes = fighters.filter((o) => o.side !== f.side).map((o) => o.personId);
+    const walked = known?.get(f.personId);
+    if (walked) {
+      stands.push({ personId: f.personId, x: walked.x, y: walked.y, size });
+      continue;
+    }
     const beside = stands.find((s) => near.get(f.personId)?.has(s.personId));
     const at = beside && freeNear(ground, beside, size, stands, (s) => squaresApart({ ...s, size }, beside) === 1);
     const place = at ? { personId: f.personId, x: at.x, y: at.y, size } : placeFor(ground, f.side, { personId: f.personId, size }, stands, foes);
@@ -122,6 +131,9 @@ export function beginsOn(world: WorldDb, storyId: number, ground: ReadyGround, f
  * for none, and a UserError for one that is not there.
  */
 export function groundAsked(world: WorldDb, storyId: number, raw: unknown, why = ""): ReadyGround | undefined {
+  // In a dungeon a fight is where the party stands, whichever map was picked for the world's last one.
+  const here = groundHere(world, storyId);
+  if (here) return here.ground;
   if (raw === undefined || raw === null || raw === "" || raw === NO_GROUND) return undefined;
   const own = ownGrounds(world);
   const ground = raw === STORY_GROUND ? storyGround(world, storyId, why) : (groundOf(raw) ?? own.filter((g) => g.id === raw).map(asReady)[0]);
@@ -147,6 +159,7 @@ export function groundBefore(world: WorldDb): string {
 
 /** The fight that is on is put on a map, on another, or on none: `{ ground }`. */
 export function setGround(world: WorldDb, storyId: number, state: FightState, raw: unknown): void {
+  if (isDungeonGround(boardNow(world, storyId)?.ground)) throw new UserError("The fight is in a dungeon, and stays on its map.", 409);
   const ground = groundAsked(world, storyId, raw);
   const now = boardNow(world, storyId);
   if (!ground && !now) throw new UserError("The fight is on no map.", 409);

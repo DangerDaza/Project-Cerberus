@@ -1,11 +1,11 @@
 // Draws a dungeon: floor, walls, what stands there, the party, and the dark over what nobody has seen.
 //
-// The ground is put together once from a sheet of tiles (public/dungeon/crypt.png) and kept as a picture, so a frame is
+// The ground is put together once from a sheet of tiles (public/dungeon/crypt.png or cave.png) and kept as a picture, so a frame is
 // one large picture, a few small ones and the light. Tiles are 16 pixels, a quarter of a square. Which one goes where
 // is worked out from the plan: wall with floor under it shows its bricks, wall beside floor shows its top, and wall with
 // no floor near it is dark.
 
-import { roomAt, squaresOfThing, wallsOf, type Dungeon, type DungeonRun, type Figure, type ThingLook } from "../../shared/dungeon.ts";
+import { BEASTS, beastWide, isKnown, isLive, roomAt, squaresOfThing, wallsOf, type Dungeon, type DungeonRun, type DungeonStone, type DungeonTrap, type Beast, type Figure, type ThingLook } from "../../shared/dungeon.ts";
 import { solidAt, type Square } from "../../shared/rulebook-map.ts";
 
 /** Pixels of a square in the pictures. */
@@ -16,7 +16,7 @@ const FACE = 4;
 const DARK = "#07080c";
 
 /** Where each thing is on public/dungeon/things.png: left, top, width, height. */
-const THINGS: Record<Exclude<ThingLook, "stairs"> | "chest-open" | "tomb-open", [number, number, number, number]> = {
+const THINGS: Record<Exclude<ThingLook, "stairs"> | "chest-open" | "tomb-open" | "wire" | "plate" | "rubble", [number, number, number, number]> = {
   chest: [0, 0, 28, 24],
   "chest-open": [29, 0, 28, 32],
   tomb: [58, 0, 49, 35],
@@ -28,9 +28,21 @@ const THINGS: Record<Exclude<ThingLook, "stairs"> | "chest-open" | "tomb-open", 
   lectern: [82, 45, 24, 35],
   brazier: [107, 45, 24, 35],
   blood: [132, 45, 38, 28],
+  wire: [0, 104, 2, 21],
+  plate: [3, 104, 28, 27],
+  rubble: [32, 104, 58, 35],
+  crates: [0, 140, 57, 63],
+  sacks: [58, 140, 39, 63],
+  mushrooms: [98, 140, 31, 60],
+  campfire: [130, 140, 40, 31],
 };
 
-export type Pictures = Record<"crypt" | "things" | Figure, HTMLImageElement>;
+/** Whoever can be drawn: somebody of the party, or an enemy. */
+export type Look = Figure | Beast;
+const isBeast = (look: Look): look is Beast => (BEASTS as readonly string[]).includes(look);
+
+/** The sheets by their names: the ground, the things, and everyone who is down there. */
+export type Pictures = Readonly<Record<string, HTMLImageElement>>;
 
 const load = (name: string): Promise<HTMLImageElement> =>
   new Promise((resolve, reject) => {
@@ -40,9 +52,13 @@ const load = (name: string): Promise<HTMLImageElement> =>
     img.src = `/dungeon/${name}.png`;
   });
 
-export async function loadPictures(figures: readonly Figure[]): Promise<Pictures> {
-  const names = ["crypt", "things", ...new Set(figures)] as const;
-  return Object.fromEntries(await Promise.all(names.map(async (n) => [n, await load(n)]))) as Pictures;
+/** The sheet a dungeon's floor, walls and doors are on. */
+export const stoneOf = (d: Dungeon): DungeonStone => d.stone ?? "crypt";
+
+/** Everything that is needed to draw these people. `fights`: as they strike and fall, too. */
+export async function loadPictures(d: Dungeon, looks: readonly Look[], fights = false): Promise<Pictures> {
+  const names = [stoneOf(d), "things", ...new Set(looks.flatMap((l) => (fights && !isBeast(l) ? [l, `${l}-fight`] : [l])))];
+  return Object.fromEntries(await Promise.all(names.map(async (n) => [n, await load(n)] as const)));
 }
 
 function sheet(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -134,17 +150,37 @@ export function paintDark(d: Dungeon, light: Float32Array): HTMLCanvasElement {
 /** Somebody on the map, as they are just now. `x` and `y` are in squares and need not be whole while they walk. */
 export interface Walker {
   personId: number;
-  figure: Figure;
+  look: Look;
   x: number;
   y: number;
   /** 0 to us, 1 to the right, 2 away, 3 to the left: the rows of a figure's sheet. */
   facing: 0 | 1 | 2 | 3;
   walking: boolean;
+  /** What they are in the middle of in a fight, and how far into it, from 0 to 1. Whoever fell stays at 1. */
+  does?: { what: "strike" | "fall"; part: number };
+}
+
+/** How many pictures a walk, a blow and a fall have. */
+const STEPS = 6;
+/** The largest of them, and whatever goes on four legs, need more room on their sheet. */
+const BROAD: readonly Look[] = ["ogre", "wolf", "spider"];
+/** Which picture of which sheet somebody is just now: its name, its column and row, how large its cells are, and how far down in one the feet are. */
+function pictureOf(w: Walker, ms: number): { sheet: string; col: number; row: number; cell: number; foot: number } {
+  const beast = isBeast(w.look);
+  const room = BROAD.includes(w.look) ? { cell: 96, foot: 87 } : { cell: 80, foot: 71 };
+  if (w.does) {
+    const col = Math.min(STEPS - 1, Math.floor(w.does.part * STEPS));
+    // An enemy has it all on one sheet, under its walk.
+    const row = (beast ? 4 : 0) + (w.does.what === "fall" ? 4 : w.facing);
+    return { sheet: beast ? w.look : `${w.look}-fight`, col, row, ...room };
+  }
+  const col = w.walking ? Math.floor(ms / 105) % STEPS : 0;
+  return beast ? { sheet: w.look, col, row: w.facing, ...room } : { sheet: w.look, col, row: w.facing, cell: 64, foot: 59 };
 }
 
 export interface Frame {
   d: Dungeon;
-  run: Pick<DungeonRun, "open" | "used">;
+  run: Pick<DungeonRun, "open" | "used" | "noticed" | "sprung" | "safe">;
   pictures: Pictures;
   ground: HTMLCanvasElement;
   dark: HTMLCanvasElement;
@@ -162,12 +198,13 @@ export interface Frame {
 /** One frame, in the pixels of the pictures, moved and made larger by whoever calls. */
 export function drawFrame(g: CanvasRenderingContext2D, f: Frame): void {
   const { d, pictures, run } = f;
-  const tiles = pictures.crypt;
+  const tiles = pictures[stoneOf(d)]!;
   g.imageSmoothingEnabled = false;
   g.drawImage(f.ground, 0, 0);
   const door = (at: Square, which: number): void => g.drawImage(tiles, which * 40, 136, 34, 51, at.x * TILE - 1, (at.y + 1) * TILE - 51, 34, 51);
   for (const x of d.doors) door(x, run.open.includes(x.id) ? 1 : x.needs ? 2 : 0);
 
+  for (const t of d.traps) if (!t.on && isKnown(run, t)) drawTrap(g, pictures.things!, t, run);
   const flat = d.things.filter((t) => t.flat);
   const standing: { foot: number; draw: () => void }[] = [];
   for (const t of [...flat, ...d.things.filter((x) => !x.flat)]) {
@@ -181,7 +218,7 @@ export function drawFrame(g: CanvasRenderingContext2D, f: Frame): void {
     const foot = (t.y + 1) * TILE - 2;
     const draw = (): void => {
       if (!t.flat) shadow(g, mid, foot - 2, w * 0.5, 4);
-      g.drawImage(pictures.things, sx, sy, w, h, Math.round(mid - w / 2), Math.round(t.flat ? t.y * TILE + (TILE - h) / 2 : foot - h), w, h);
+      g.drawImage(pictures.things!, sx, sy, w, h, Math.round(mid - w / 2), Math.round(t.flat ? t.y * TILE + (TILE - h) / 2 : foot - h), w, h);
     };
     if (t.flat) draw();
     else standing.push({ foot, draw });
@@ -191,13 +228,18 @@ export function drawFrame(g: CanvasRenderingContext2D, f: Frame): void {
   if (f.goal) ring(g, f.goal, "rgba(190,225,255,0.8)");
 
   f.walkers.forEach((w) => {
-    const [mid, foot] = [(w.x + 0.5) * TILE, (w.y + 1) * TILE - 5];
-    const step = w.walking ? Math.floor(f.ms / 105) % 6 : 0;
+    const wide = beastWide(w.look);
+    const [mid, foot] = [(w.x + wide / 2) * TILE, (w.y + wide) * TILE - 5 * wide];
+    const img = pictureOf(w, f.ms);
+    const lies = w.does?.what === "fall" && w.does.part >= 1;
     standing.push({
-      foot,
+      // Whoever lies there is stepped over.
+      foot: lies ? foot - TILE / 2 : foot,
       draw: () => {
-        shadow(g, mid, foot, 10, 4);
-        g.drawImage(pictures[w.figure], step * 64, w.facing * 64, 64, 64, Math.round(mid - 32), Math.round(foot - 59), 64, 64);
+        const sheet = pictures[img.sheet];
+        if (!sheet) return;
+        if (!lies) shadow(g, mid, foot, wide > 1 ? 20 : 10, wide > 1 ? 7 : 4);
+        g.drawImage(sheet, img.col * img.cell, img.row * img.cell, img.cell, img.cell, Math.round(mid - img.cell / 2), Math.round(foot - img.foot), img.cell, img.cell);
       },
     });
   });
@@ -224,11 +266,30 @@ export function drawFrame(g: CanvasRenderingContext2D, f: Frame): void {
     g.fillRect(x - r, y - r, r * 2, r * 2);
   };
   d.torches.forEach((t, i) => glow((t.x + 0.5) * TILE, (t.y + 1) * TILE - 46, 84, 0.62, i));
-  d.things.filter((t) => t.look === "brazier").forEach((t, i) => glow((t.x + 0.5) * TILE, t.y * TILE + 4, 104, 0.62, i + 40));
+  d.things.filter((t) => t.look === "brazier" || t.look === "campfire").forEach((t, i) => glow((t.x + 0.5) * TILE, t.y * TILE + (t.look === "brazier" ? 4 : 14), 104, 0.62, i + 40));
   g.restore();
   g.imageSmoothingEnabled = true;
   g.drawImage(f.dark, 0, 0, d.wide * TILE, d.high * TILE);
   g.imageSmoothingEnabled = false;
+}
+
+/** A trap the party knows of, on the floor: a wire across the passage or what it brought down, or a loose slab. */
+function drawTrap(g: CanvasRenderingContext2D, things: HTMLImageElement, t: DungeonTrap, run: Frame["run"]): void {
+  const put = (look: "wire" | "plate" | "rubble", mid: number, over: number, high?: number): void => {
+    const [sx, sy, w, h] = THINGS[look];
+    // A wire goes from wall to wall, and is drawn twice as thick as it is so that it can be seen.
+    const [broad, tall] = high ? [w * 2, high] : [w, h];
+    g.drawImage(things, sx, sy, w, h, Math.round(mid - broad / 2), Math.round(over + (TILE - tall) / 2), broad, tall);
+  };
+  const [mid, top] = [(t.x + 0.5) * TILE, t.y * TILE];
+  if (t.trap === "darts") put("plate", mid, top);
+  else if (t.trap === "roof" && isLive(run, t)) put("wire", mid, top, TILE);
+  else if (t.trap === "roof" && run.sprung.includes(t.id)) {
+    const b = t.under ?? { ...t, w: 1, h: 1 };
+    // One heap for about a square and a half of what came down.
+    const heaps = Math.max(1, Math.round(b.w / 1.5));
+    for (let i = 0; i < heaps; i++) put("rubble", (b.x + ((i + 0.5) * b.w) / heaps) * TILE, top);
+  }
 }
 
 function shadow(g: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number): void {
@@ -250,6 +311,8 @@ function ring(g: CanvasRenderingContext2D, s: Square, colour: string): void {
 
 export const squaresLit = (d: Dungeon, id: string): Square[] => {
   const t = d.things.find((x) => x.id === id);
+  const trap = d.traps.find((x) => x.id === id);
+  if (trap) return trap.on ? squaresLit(d, trap.on) : [{ x: trap.x, y: trap.y }];
   return t ? squaresOfThing(t) : d.doors.filter((x) => x.id === id).map(({ x, y }) => ({ x, y }));
 };
 export const roomIdAt = (d: Dungeon, s: Square): string | undefined => roomAt(d, s)?.id;

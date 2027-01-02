@@ -18,7 +18,9 @@ import { GROUNDS, groundOf } from "../../shared/rulebook-grounds.ts";
 import { heightOf, sameSquare, squaresOf, terrainAt, widthOf, wideOf, type Ground, type Square, type Stand } from "../../shared/rulebook-map.ts";
 import type { AreaView } from "../../shared/rulebook-zone.ts";
 import { asReady, type OwnGround } from "../../shared/rulebook-own-ground.ts";
+import { isDungeonGround, type DungeonView } from "../../shared/dungeon.ts";
 import { api, messageOf } from "../api.ts";
+import { FightGround, looksIn, type Blow } from "../dungeon/FightGround.tsx";
 import { Button, Notice, ToldPick } from "../ui.tsx";
 
 /** Somebody on the map, as the screen draws them. */
@@ -159,6 +161,8 @@ export function FightMap({
   aiming = null,
   struck,
   came,
+  blows,
+  dungeon,
   onSquare,
   onPerson,
   onEnter,
@@ -183,6 +187,10 @@ export function FightMap({
   struck: ReadonlySet<string> | null;
   /** The ways the last to move took. */
   came: readonly (readonly Square[])[];
+  /** Every blow of the fight so far. */
+  blows: readonly Blow[];
+  /** The dungeon they are in, when they are in one. */
+  dungeon: DungeonView["now"];
   onSquare: (s: Square) => void;
   onPerson: (personId: number) => void;
   /** The Enter key: does what the button under the map does. */
@@ -196,7 +204,11 @@ export function FightMap({
   const svg = useRef<SVGSVGElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [view, setView] = useState<View | null>(null);
+  const pictured = isDungeonGround(ground) && dungeon !== null;
   const at = view ?? { cell: FINGER, x: 0, y: 0 };
+  /** In a dungeon the ground is a picture, and whoever has one in it stands there as themselves. */
+  const inside = pictured ? dungeon : null;
+  const looks = inside ? looksIn(inside) : null;
 
   const placeOf = useCallback((id: number): { x: number; y: number; r: number } | null => {
     const s = stands.find((x) => x.personId === id);
@@ -232,8 +244,15 @@ export function FightMap({
   useLayoutEffect(() => {
     if (size.w === 0 || opened.current === ground.name) return;
     opened.current = ground.name;
-    setView(around(focus, clamp(whole, window.matchMedia("(pointer: coarse)").matches ? FINGER : MOUSE, LARGEST)));
-  }, [size, ground.name, around, focus, whole]);
+    const cell = clamp(whole, pictured || window.matchMedia("(pointer: coarse)").matches ? FINGER : MOUSE, LARGEST);
+    const v = around(focus, cell);
+    // In a dungeon the fight is in one corner of a large map: as many of them as the window can hold are in it.
+    const [w, h] = [size.w / cell, size.h / cell];
+    const all = pictured ? stands : [];
+    const mid = (at: number[], own: number, long: number): number => clamp((Math.min(...at) + Math.max(...at) + 1) / 2, own - long / 2 + 1.5, own + long / 2 - 1.5) - long / 2;
+    const own = placeOf(focus);
+    setView(all.length > 0 && own ? { cell, x: mid(all.map((s) => s.x), own.x, w), y: mid(all.map((s) => s.y), own.y, h) - UNDER_BUTTONS / cell / 2 } : v);
+  }, [size, ground.name, around, focus, whole, pictured, stands, placeOf]);
 
   const zoom = useCallback((times: number, px?: number, py?: number): void => {
     setView((v) => {
@@ -313,7 +332,11 @@ export function FightMap({
     if (!fingers.current.delete(e.pointerId) || slipped.current || fingers.current.size > 0) return;
     const p = spotOf(e);
     const [x, y] = [at.x + p.x / at.cell, at.y + p.y / at.cell];
-    const square = { x: Math.floor(x), y: Math.floor(y) };
+    const pressed = { x: Math.floor(x), y: Math.floor(y) };
+    // Somebody drawn as themselves reaches into the square above their own.
+    const below = { x: pressed.x, y: pressed.y + 1 };
+    const tall = looks !== null && !lit.has(`${pressed.x},${pressed.y}`) && !stands.some((s) => sameSquare(s, pressed)) && tokens.some((t) => !t.down && looks.has(t.personId) && stands.some((s) => s.personId === t.personId && sameSquare(s, below))) && y - pressed.y > 0.4;
+    const square = tall ? below : pressed;
     const on = stands.filter((s) => tokens.some((t) => t.personId === s.personId) && squaresOf(s, s.size).some((q) => sameSquare(q, square)));
     // Whoever still stands comes before whoever lies on the same square.
     const who = on.find((s) => !tokens.find((t) => t.personId === s.personId)!.down) ?? on[0];
@@ -392,7 +415,8 @@ export function FightMap({
   })();
 
   return (
-    <div className="fight-map" ref={box} data-fight-map={ground.id ?? ""} data-cell={cell} data-left={at.x} data-top={at.y}>
+    <div className="fight-map" ref={box} data-fight-map={ground.id ?? ""} data-pictured={inside ? "" : undefined} data-cell={cell} data-left={at.x} data-top={at.y}>
+      {inside && view && <FightGround now={inside} stands={stands} people={tokens} came={came} blows={blows} view={view} size={size} />}
       <svg
         ref={svg}
         width={size.w}
@@ -409,7 +433,7 @@ export function FightMap({
         <g transform={`translate(${-px(at.x)} ${-px(at.y)}) scale(${cell})`}>
           <path className="map-lit" d={lits.walk} />
           <path className="map-far" d={lits.dash} />
-          <Drawn ground={ground} />
+          {!inside && <Drawn ground={ground} />}
           <Zones zones={map.zones} />
           <path className="map-dim" d={dimmed} />
           {!aiming && struck && <path className="map-struck" d={edgeOf(struck)} data-map-struck />}
@@ -440,7 +464,7 @@ export function FightMap({
             .sort((a, b) => Number(b.down) - Number(a.down))
             .map((t) => {
               const p = placeOf(t.personId);
-              return p && <Piece key={t.personId} t={t} x={px(p.x)} y={px(p.y)} r={px(p.r) * 0.78} square={stands.find((s) => s.personId === t.personId)!} />;
+              return p && <Piece key={t.personId} t={t} x={px(p.x)} y={px(p.y)} r={px(p.r) * 0.78} square={stands.find((s) => s.personId === t.personId)!} foot={looks?.has(t.personId) === true} />;
             })}
         </g>
       </svg>
@@ -482,8 +506,21 @@ export function FightMap({
 }
 
 /** Somebody: a round piece for the player's side and a pointed one for the other, so that no colour is needed. */
-function Piece({ t, x, y, r, square }: { t: Token; x: number; y: number; r: number; square?: Square }): ReactNode {
+function Piece({ t, x, y, r, square, foot = false }: { t: Token; x: number; y: number; r: number; square?: Square; /** They are drawn as themselves: this is the mark they stand on. */ foot?: boolean }): ReactNode {
   const point = r * 1.18;
+  if (foot) {
+    const [down, wide, high] = [r * 0.82, r * 1.02, r * 0.5];
+    return (
+      <g className="map-piece map-foot" transform={`translate(${x} ${y})`} data-side={t.side} data-down={t.down ? "" : undefined} data-marked={t.marked ? "" : undefined} data-token={t.name} data-at={square ? `${square.x},${square.y}` : undefined}>
+        <title>{t.name}</title>
+        {!t.down && (t.side === "with" ? <ellipse cy={down} rx={wide} ry={high} /> : <path d={`M${-wide * 1.1} ${down}L0 ${down - high * 1.15}L${wide * 1.1} ${down}L0 ${down + high * 1.15}z`} />)}
+        {t.turn && <ellipse className="map-turn" cy={down} rx={wide * 1.28} ry={high * 1.36} />}
+        <text fontSize={Math.max(10, r * 0.62)} y={down + high + Math.max(10, r * 0.62) * 0.75}>
+          {t.short}
+        </text>
+      </g>
+    );
+  }
   return (
     <g
       className="map-piece"

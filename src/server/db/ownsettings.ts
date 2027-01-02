@@ -23,6 +23,7 @@ export const OF_A_WORLD: ReadonlySet<string> = new Set([
   "job.chaos",
   "job.pretend",
   "heads.tuning",
+  "heads.bargains",
   "prompts.edits",
   "ai.options",
   "thinking",

@@ -7,6 +7,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSPr
 import { speakersIn } from "../../shared/blocks.ts";
 import { OLDEST_AGE } from "../../shared/keep.ts";
 import { withoutGoodsTags } from "../../shared/rulebook-goods.ts";
+import { withoutPlaceTag } from "../../shared/dungeon-make.ts";
 import { withoutFightTag } from "../../shared/rulebook-call.ts";
 import { foldFights } from "../../shared/rulebook-fight.ts";
 import { withoutCheckTag } from "../../shared/rulebook-play.ts";
@@ -239,6 +240,7 @@ export const Transcript = memo(function Transcript({
       )}
       {drawn.map((m) => {
         const age = ages.get(m.id) ?? OLDEST_AGE;
+        if (isTold(m)) return <DungeonTold key={m.id} message={m} age={age} worldId={worldId} people={state.people} knownNames={knownNames} colours={colours} />;
         if (m.role === "event") return <EventMessage key={m.id} message={m} seq={sceneSeq.get(m.sceneId) ?? 1} age={age} blows={fold.blows.get(m)} />;
         if (m.role === "player") {
           return (
@@ -307,6 +309,19 @@ function sceneWords(scene: SceneInput | null, seq: number): string {
   const words = [first, place].filter(Boolean).map(sentence).join(" ");
   return words || `Scene ${seq}.`;
 }
+
+/** Something that happened in a dungeon, told as the rest of the story is: a row of the narrator's, or of whoever says it, with their face and their colour. */
+export function DungeonTold({ message: m, age, worldId, people, knownNames, colours }: { message: StoryMessage; age: number; worldId: string; people: readonly Person[]; knownNames: readonly string[]; colours: ColourGround | null }) {
+  const said = m.deed?.do === "say" ? m.deed.personId : 0;
+  const who = people.find((p) => p.id === said)?.name;
+  return (
+    <article className="msg msg-narrator" data-age={age} data-deed={m.deed?.do}>
+      <StoryText text={who ? `[${who}] ${m.text.slice(m.text.indexOf('"'))}` : m.text} worldId={worldId} people={people} knownNames={knownNames} colours={colours} />
+    </article>
+  );
+}
+/** Whether a line of a dungeon is told. That the party goes in, and comes out again, is only noted. */
+export const isTold = (m: StoryMessage): boolean => m.deed !== undefined && m.deed.do !== "enter" && m.deed.do !== "leave";
 
 export const EventMessage = memo(function EventMessage({ message: m, seq, age, blows }: { message: StoryMessage; seq: number; age: number; /** The lines a fight's short telling stands for. */ blows?: StoryMessage[] }) {
   if (m.kind === "scene") {
@@ -690,7 +705,7 @@ const NarratorMessage = memo(function NarratorMessage({
   const asks = book?.narratorAsks === true;
   // The same goes for the line that calls a fight, in a world played the Full way.
   const fights = book?.standing !== undefined;
-  const written = liveText !== null && fights ? withoutSpellTags(withoutFightTag(liveText)) : liveText;
+  const written = liveText !== null && fights ? withoutSpellTags(withoutFightTag(withoutPlaceTag(liveText))) : liveText;
   const text = written === null ? m.text : asks ? withoutCheckTag(withoutGoodsTags(written)) : written;
   const failure = v?.failure ?? null;
   const failed = v?.status === "failed";
