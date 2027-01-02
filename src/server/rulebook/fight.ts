@@ -816,7 +816,7 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
     if (rolled.length < 2) throw new UserError("A fight needs at least two people in it.");
     const first = nextUp(fighters, -1, 1, noTurnIn(world, storyId, fighters));
     if (!first) throw new UserError("Nobody named for the fight can take a turn.", 409);
-    write(world, storyId, scene.id, { type: "start", fighters, turn: first.turn, skipped: first.skipped, ...(called ? { called: called.id, why } : why ? { why } : {}) }, first.turn, owns, ground ? beginsOn(world, storyId, ground, fighters, why, r.light) : r.ground === NO_GROUND ? { ground: null } : undefined);
+    write(world, storyId, scene.id, { type: "start", fighters, turn: first.turn, skipped: first.skipped, ...(r.lair === true || /\b(?:lair|den|hoard)\b/i.test(why) ? { lair: true as const } : {}), ...(called ? { called: called.id, why } : why ? { why } : {}) }, first.turn, owns, ground ? beginsOn(world, storyId, ground, fighters, why, r.light) : r.ground === NO_GROUND ? { ground: null } : undefined);
     return;
   }
 

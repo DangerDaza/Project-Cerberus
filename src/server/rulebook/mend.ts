@@ -67,7 +67,8 @@ export function mendTheirs(world: WorldDb, storyId: number): void {
   const ways = offers.flatMap((o) => {
     const m = wayOf(world, storyId, o, lastRoll(world, storyId)!);
     const t = m && tests[testFor(tests, o.personId, m)];
-    if (!m || !t) return [];
+    // Whether to succeed instead was settled as the roll failed (legends.ts).
+    if (!m || !t || m.makes) return [];
     const most = (m.die ?? 0) * (m.dice ?? 1) + (m.plus ?? 0);
     const least = (m.die ? (m.dice ?? 1) : 0) + (m.plus ?? 0);
     // Taken off a roll that succeeded, it has to come to more than the roll had to spare.
@@ -127,6 +128,7 @@ export function mendRoll(world: WorldDb, storyId: number, raw: unknown, opts: { 
       ...(m.reaction ? { reaction: true as const } : {}),
       ...(m.act ? { act: m.act } : {}),
       ...(m.better ? { better: true as const } : {}),
+      ...(m.makes ? { makes: true as const } : {}),
     };
     withMend(mended, { dice: changed, ...(last.roll.inspired ? { inspired: last.roll.inspired } : {}), ifMade: m.ifMade === true }, () => REMAKE[did](world, storyId, request, opts, last.roll));
     // Should the line come out without that roll in it, nothing is changed at all: the transaction is taken back.

@@ -604,6 +604,8 @@ export interface DiceRoll {
   inspired?: { personId: number; who: string; was: number; sides: number; now: number };
   /** One of its rolls failed and was mended, and the line was made again with it: a Bardic Inspiration die added, a saving throw rolled anew (rulebook-mend.ts). */
   mended?: Mended;
+  /** Who failed a saving throw of it and succeeded instead, by which Trait of theirs (src/server/rulebook/legends.ts). */
+  defied?: { personId: number; act: string }[];
   /** What it took off anyone of what earlier lines left on them. */
   lifts?: Lift[];
   /** The app's own answer of a ward (Warding Bond, Fire Shield, Holy Aura): which one, so that it is not given again. */

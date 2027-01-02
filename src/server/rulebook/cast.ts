@@ -2081,6 +2081,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
       });
       // spells/spell-descriptions/sleep: "Creatures that don't sleep, such as elves ... automatically succeed on saves against this spell."
       const awake = entry.name === "Sleep" && sleepless(targetSheet);
+      let lets = false;
       if (awake) plan.because.push("They do not sleep: no magic can make them.");
       // Careful Spell: "A chosen creature automatically succeeds on its saving throw against the spell, and it takes
       // no damage if it would normally take half damage on a successful save."
@@ -2100,12 +2101,14 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
       if (entry.name === LEVITATE && how !== "again" && !plan.fails && sideWith(world, storyId, caster.id, target.id)) {
         plan.fails = `${target.name} is willing, and makes no saving throw.`;
         plan.because.push(plan.fails);
+        lets = true;
       }
       // Enlarge/Reduce: "If the target is an unwilling creature, it can make a Constitution saving throw." And
       // whoever wants to be calmed lets it happen.
       if (kept && how !== "again" && !plan.fails && takesWilling(entry.name, choice) && (target.id === caster.id || sideWith(world, storyId, caster.id, target.id))) {
         plan.fails = `${target.name} is willing, and makes no saving throw.`;
         plan.because.push(plan.fails);
+        lets = true;
       }
       // playing-the-game/combat/cover: "+2 bonus to AC and Dexterity saving throws", or +5. On a map, for what goes
       // out from its caster, and for an area from the point it goes out from.
@@ -2122,7 +2125,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
         plan.extra += d4.plus;
         plan.because.push(...d4.because);
       }
-      const thrown = awake || spared || proven ? { dice: [], used: 0, total: 0, success: true, notes: [] } : (evenOut(world, storyId, target.id, plan), checkFor(world, storyId, target.id, plan, dc, { kind: "save", ability: effect.save }));
+      const thrown = awake || spared || proven ? { dice: [], used: 0, total: 0, success: true, notes: [] } : (evenOut(world, storyId, target.id, plan), checkFor(world, storyId, target.id, plan, dc, { kind: "save", spares: lets ? "none" : whole.length === 0 ? "much" : damageTaken(whole, vitals).taken - (effect.half ? damageTaken(half, vitals).taken : 0), ability: effect.save }));
       const because = [...plan.because, ...thrown.notes];
       // Evasion: "subjected to an effect that allows you to make a Dexterity saving throw to take only half damage,
       // you instead take no damage if you succeed on the saving throw and only half damage if you fail", and not while Incapacitated.

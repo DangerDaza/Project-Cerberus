@@ -16,6 +16,7 @@ import { ownMenders } from "../../shared/rulebook-subplay.ts";
 import { bookEvents, sceneIds, standingNow } from "./full.ts";
 import { countedConditions } from "./light.ts";
 import { feetNow } from "./react.ts";
+import { defianceNow } from "./legends.ts";
 import { retortNow } from "./retorts.ts";
 import { sheetIn } from "./shape.ts";
 import { linesNow, turnLeftNow } from "./stance.ts";
@@ -57,6 +58,8 @@ export function mendersNow(world: WorldDb, storyId: number, personId: number, at
     const ways = theirs ? ownMenders(theirs.cls, { left: leftOf(theirs.resources, theirs.state), on: theirs.state.on }, by === personId).filter((w) => (w.spoils === true) === (at.spoils === true)) : [];
     const counter = theirs && !at.spoils ? counterCharm({ key: "bard", level: levelIn(theirs.cls, "bard") }) : null;
     const helps = at.spoils ? [] : helpOf(world, storyId, by);
+    const stands = by === personId && !at.spoils ? defiance(world, storyId, by) : [];
+    if (stands.length > 0) out.push(...stands);
     if (ways.length === 0 && helps.length === 0 && !counter) continue;
     const stuck = countedConditions(world, storyId, by).some((c) => ATTACK_EFFECTS[bookCondition(c.name)?.key ?? ""]?.noAction);
     const able = standingNow(world, storyId, by).state === "up" && !stuck && (turnLeftNow(world, storyId, by, at.passed ? 1 : 0)?.left.reaction ?? true);
@@ -66,6 +69,12 @@ export function mendersNow(world: WorldDb, storyId: number, personId: number, at
     for (const w of [...ways, ...helps, ...(counter ? [counter] : [])]) if ((!w.reaction || able) && (feet === undefined || w.feet === undefined || feet <= w.feet)) out.push(by === personId ? w : { ...w, by, from });
   }
   return out;
+}
+
+/** A dragon's Legendary Resistance and the like, while they have one left today (docs/rulebook.md R251). */
+function defiance(world: WorldDb, storyId: number, personId: number): Mender[] {
+  const name = defianceNow(world, storyId, personId);
+  return name ? [{ id: "legendary-resistance", name, kinds: ["save"], makes: true, act: name }] : [];
 }
 
 /** What of a stat block's helps a check or a saving throw along: a Sphinx of Wonder's Burst of Ingenuity, while it has one left. */

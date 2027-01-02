@@ -26,6 +26,8 @@
 //   throw against an effect that applies the Charmed or Frightened condition,
 //   you can take a Reaction to cause the save to be rerolled, and the new roll
 //   has Advantage." (docs/rulebook.md R97)
+//   Legendary Resistance of a dragon and the like: "If the dragon fails a saving
+//   throw, it can choose to succeed instead." (docs/rulebook.md R251)
 //   A Sphinx of Wonder's Burst of Ingenuity, set off where "The sphinx or
 //   another creature within 30 feet makes an ability check or a saving throw":
 //   "The sphinx adds 2 to the roll." (docs/rulebook.md R237)
@@ -56,14 +58,14 @@ export interface Tested {
   /** A saving throw: the conditions it was made to avoid or to end, by key. Left out of a roll against none. */
   against?: readonly string[];
   /**
-   * Nothing added would change it: "If you roll a 1 on the d20 (a "natural 1")
+   * Nothing would change it. Somebody lets it happen, or chose to succeed (docs/rulebook.md R251), or nothing added would: "If you roll a 1 on the d20 (a "natural 1")
    * for an attack roll, the attack misses regardless of any modifiers or the
    * target's AC" (playing-the-game/d20-tests/attack-rolls/rolling-20-or-1).
    */
   flat?: true;
 }
 
-export const MEND_IDS = ["bardic-inspiration", "tactical-mind", "peerless-skill", "indomitable", "disciplined-survivor", "seeking-spell", "countercharm", "burst-of-ingenuity"] as const;
+export const MEND_IDS = ["bardic-inspiration", "tactical-mind", "peerless-skill", "indomitable", "disciplined-survivor", "seeking-spell", "countercharm", "burst-of-ingenuity", "legendary-resistance"] as const;
 /** One of the book's, or one of a subclass of the world's own, by "own-" and its id (rulebook-subplay.ts). */
 export type MendId = (typeof MEND_IDS)[number] | `own-${string}`;
 
@@ -83,6 +85,8 @@ export interface Mender {
   from?: string;
   /** The d20 is thrown anew, and the new roll stands. */
   anew?: true;
+  /** The roll is a success instead, whatever was thrown. */
+  makes?: true;
   /** Added besides. */
   plus?: number;
   /** What it takes of what they count. */
@@ -133,6 +137,8 @@ export interface Mended {
   act?: string;
   /** The new roll had Advantage. */
   better?: true;
+  /** It is a success by their choice. */
+  makes?: true;
   /** Whether the roll succeeded after all. */
   made: boolean;
 }
@@ -160,11 +166,11 @@ export interface MendRequest {
 }
 
 /** What is added without a die is known before it is: where it falls short of what is missing, it is for nothing. */
-const enough = (t: Tested, m: Mender): boolean => m.anew === true || m.spoils === true || m.die !== undefined || t.short <= (m.plus ?? 0);
+const enough = (t: Tested, m: Mender): boolean => m.anew === true || m.makes === true || m.spoils === true || m.die !== undefined || t.short <= (m.plus ?? 0);
 
 /** Whether a roll is one this way can still change. */
 const fits = (t: Tested, who: number, m: Mender): boolean =>
-  t.who === who && t.ok === (m.spoils === true) && enough(t, m) && t.count > 0 && m.kinds.includes(t.kind) && (m.anew === true || (m.spoils ? !t.flat && t.short <= 0 : !t.flat && t.short > 0)) && (!m.against || (t.against ?? []).some((a) => m.against!.includes(a)));
+  t.who === who && t.ok === (m.spoils === true) && enough(t, m) && (t.count > 0 || m.makes === true) && m.kinds.includes(t.kind) && (m.anew === true || (m.makes === true && !t.flat) || (m.spoils ? !t.flat && t.short <= 0 : !t.flat && t.short > 0)) && (!m.against || (t.against ?? []).some((a) => m.against!.includes(a)));
 
 /**
  * The roll of someone's on a line that a way of mending is for, by its place
@@ -192,14 +198,19 @@ export const failedWords = (name: string, t: Pick<Tested, "kind" | "what" | "sho
 export function mendLabel(m: Mender): string {
   if (m.id === "bardic-inspiration") return `Add the Bardic Inspiration die (1d${m.die})`;
   if (m.die) return `${m.name}: ${m.spoils ? "take off" : "add"} ${m.dice ?? 1}d${m.die}${m.plus ? ` + ${m.plus}` : ""}${m.by !== undefined && m.from ? `, from ${m.from}` : ""}`;
+  if (m.makes) return `${m.name}: succeed instead`;
   if (!m.anew) return `${m.name}: add ${m.plus ?? 0}${m.reaction ? (m.from ? `, ${m.from}'s Reaction` : ", their Reaction") : ""}`;
   // Whose Reaction it takes is said where the new roll has Advantage: a Bard's Countercharm, for themselves or for somebody else.
   const takes = m.better && m.reaction ? (m.by !== undefined && m.from ? `, ${m.from}'s Reaction` : ", their Reaction") : "";
   return `${m.name}: roll it again${m.better ? " with Advantage" : ""}${m.plus ? ` with ${m.plus} more` : ""}${m.spell && m.spent ? `, for ${m.spent.by} Sorcery Point` : ""}${takes}`;
 }
 
+/** "Legendary Resistance: Walter fails the Wisdom saving throw, and succeeds instead." */
+export const defiesSays = (name: string, who: string, what: string): string => `${name}: ${who} fails ${what}, and succeeds instead.`;
+
 /** What a line says once one of its rolls was mended. */
 export function mendWords(m: Mended): string {
+  if (m.makes) return defiesSays(m.name, m.who, m.what);
   if (m.anew && m.kind === "attack") return `${m.name}: ${m.who} makes ${m.what} again, and ${m.made ? "it hits after all" : "it misses again"}.`;
   if (m.anew && m.better) return `${m.name}${m.reaction ? (m.from ? ` (${m.from}'s Reaction)` : " (their Reaction)") : ""}: ${m.who} makes ${m.what} again with Advantage, and ${m.made ? "holds after all" : "fails it again"}.`;
   if (m.anew) return `${m.name}: ${m.who} makes ${m.what} again${m.plus ? ` with ${m.plus} more` : ""}, and ${m.made ? "holds after all" : "fails it again"}.`;

@@ -15,8 +15,11 @@ export interface ActWords {
   trait?: true;
 }
 
-/** How often it can be used: "Recharge 5-6" comes back on a 5 or a 6, "1/Day" after a Long Rest. */
-export type ActLimit = { is: "recharge"; from: number } | { is: "day"; times: number };
+/** Whether a sheet has something its owner can do more often in their own lair (docs/rulebook.md R251). */
+export const hasLair = (sheet: { acts?: readonly ActWords[] } | undefined): boolean => (sheet?.acts ?? []).some((a) => / in Lair\)$/.test(words(a.name)));
+
+/** How often it can be used: "Recharge 5-6" comes back on a 5 or a 6, "1/Day" after a Long Rest. `lair`: as often in the lair of whoever has it. */
+export type ActLimit = { is: "recharge"; from: number } | { is: "day"; times: number; lair?: number };
 
 /** The book's words without its emphasis, its curly marks and its long dashes. */
 export const words = (text: string): string =>
@@ -34,6 +37,6 @@ export function limitOf(name: string): { name: string; limit?: ActLimit } {
   const m = /^(.*?)\s*\(([^)]*)\)\s*$/.exec(words(name));
   if (!m) return { name: words(name) };
   const again = /^Recharge ?(\d)(?:-6)?/.exec(m[2]!);
-  const day = /^(\d)\/Day/.exec(m[2]!);
-  return { name: m[1]!, ...(again ? { limit: { is: "recharge" as const, from: Number(again[1]) } } : day ? { limit: { is: "day" as const, times: Number(day[1]) } } : {}) };
+  const day = /^(\d)\/Day(?:, or (\d)\/Day in Lair)?/.exec(m[2]!);
+  return { name: m[1]!, ...(again ? { limit: { is: "recharge" as const, from: Number(again[1]) } } : day ? { limit: { is: "day" as const, times: Number(day[1]), ...(day[2] ? { lair: Number(day[2]) } : {}) } } : {}) };
 }

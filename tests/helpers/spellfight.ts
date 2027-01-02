@@ -48,8 +48,8 @@ export interface SpellFight {
   /** The sheets, before `begin`. */
   sheet(who: "sam" | "sarah" | "walter", more: Record<string, unknown>): void;
   story(): Promise<number>;
-  /** A fight with Sam and Sarah against Walter Brask, on Sam's turn. They act in that order. `light`: how light it is there, when not as the hour has it. */
-  begin(ground?: string, light?: LightPick): Promise<number>;
+  /** A fight with Sam and Sarah against Walter Brask, on Sam's turn. They act in that order. `light`: how light it is there, when not as the hour has it. `more`: what else its start says. */
+  begin(ground?: string, light?: LightPick, more?: Record<string, unknown>): Promise<number>;
   /** On a map: where somebody stands from here on. */
   put(who: number, x: number, y: number, size?: CreatureSize): void;
   /** "Take it back", as the fight screen does it. */
@@ -95,9 +95,9 @@ export function spellFight(spells: readonly string[], own: readonly OwnSpell[] =
     storyId: 0,
     sheet: (who, more) => void setSheet(t.world, ids[who], { scores: plain, proficiency: 3, vitals: vitals(who === "walter" ? 200 : 60), attacks: [fists], ...(who === "sam" ? { casting } : {}), ...more } as never),
     story: async () => (f.storyId = await startStory(t, ["Sarah", "Walter Brask"])),
-    begin: async (ground, light) => {
+    begin: async (ground, light, more = {}) => {
       await f.story();
-      fightDo(t.world, f.storyId, { do: "start", ...(ground ? { ground } : {}), ...(light ? { light } : {}), fighters: [{ personId: ids.sam, side: "with", surprised: false }, { personId: ids.sarah, side: "with", surprised: false }, { personId: ids.walter, side: "against", surprised: false }] }, quiet);
+      fightDo(t.world, f.storyId, { do: "start", ...more, ...(ground ? { ground } : {}), ...(light ? { light } : {}), fighters: [{ personId: ids.sam, side: "with", surprised: false }, { personId: ids.sarah, side: "with", surprised: false }, { personId: ids.walter, side: "against", surprised: false }] }, quiet);
       f.until(ids.sam);
       return f.storyId;
     },

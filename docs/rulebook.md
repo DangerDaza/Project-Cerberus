@@ -2798,8 +2798,8 @@ the story's clock, which the narrator is told to move. (A Hit Point maximum
 or an ability score that a rest returns to normal was on this list until R219.)
 
 Not played by the app among features: what R43 lists as the player's at
-levels 6 to 20; a stat block's Legendary Resistance (32 stat blocks), which
-turns on a choice. (Its Pack Tactics was on this list until R217, the
+levels 6 to 20. (A stat block's Pack Tactics was on this list until R217,
+its Legendary Resistance until R251, the
 Halfling's Brave and the Elf's Fey Ancestry until R55, the
 half of Remarkable Athlete that moves someone after a Critical Hit until R58,
 a Dragonborn's and a Tiefling's Resistance until R59.)
@@ -15462,3 +15462,26 @@ it; and a limb that turns into a Troll within 24 hours, which is for the story.
 Code: `sheds` and `raves` in `src/shared/rulebook-traits.ts`, `src/server/rulebook/limbs.ts` and
 `src/server/rulebook/raves.ts`. Tests: `tests/unit/rulebook-limbs.test.ts` and `tests/e2e/13-rulebook-limbs.spec.ts`. With the
 stand-in only.
+
+## R251. Legendary Resistance
+
+“If the dragon fails a saving throw, it can choose to succeed instead.” Thirty-two stat blocks have it, three or four times a
+day. The line says both, the throw as it came up and that it was turned: *Legendary Resistance: Adult Red Dragon fails the
+Wisdom saving throw, and succeeds instead.*
+
+- An enemy uses it by itself, where it is worth one: against whatever leaves a condition on it or does something else that
+  lasts, and against damage once what a success would spare it is a quarter of the Hit Points it has left (pick 1589).
+  Nothing is spent on being knocked down, or on keeping Concentration (pick 1590).
+- It spends none on a throw it lets somebody make against it, and none on a throw that failed by its own choice.
+- In a world where enemies fight plainly (R210) it lets every throw stand (pick 1591).
+- One that fights on your side, or that you play, is asked: the throw that failed has a button, *Legendary Resistance: succeed
+  instead*, beside whatever else could mend it.
+- A day’s uses come back with a Long Rest, as every use a day of a stat block does.
+
+**In its lair** it has one more: “3/Day, or 4/Day in Lair”. A fight is in the lair where the form that starts it is ticked so,
+*It is fought in the lair of …*, which is there only when somebody in it has more to do in one. A fight the narrator calls is
+in the lair when its reason says lair, den or hoard (pick 1592).
+
+Code: `defies` in `src/shared/rulebook-traits.ts`, `src/server/rulebook/legends.ts`, `checkFor` in
+`src/server/rulebook/throw.ts` and `defiance` in `src/server/rulebook/menders.ts`. Tests: `tests/unit/rulebook-legends.test.ts`
+and `tests/e2e/13-rulebook-legends.spec.ts`. With the stand-in only.

@@ -11,7 +11,7 @@ import { ACT_ID, actsOf, type Act } from "../../shared/rulebook-acts.ts";
 import { retortsOf } from "../../shared/rulebook-retorts.ts";
 import { rushesOf } from "../../shared/rulebook-rushes.ts";
 import { veilsOf } from "../../shared/rulebook-veils.ts";
-import { ATTACK_EFFECTS, conditionsFor, damageTaken, type DamagePart, type DamageRolled } from "../../shared/rulebook-attack.ts";
+import { ATTACK_EFFECTS, averageOf, conditionsFor, damageTaken, type DamagePart, type DamageRolled } from "../../shared/rulebook-attack.ts";
 import { armorNamed } from "../../shared/rulebook-armor.ts";
 import { listed } from "../../shared/rulebook-aura.ts";
 import { saveTotal, useSaveLine, type ActionView, type UseRoll, type UseSave } from "../../shared/rulebook-classes.ts";
@@ -71,11 +71,12 @@ export const actsNow = (world: WorldDb, storyId: number, personId: number): Act[
  * of each of the monster's turns, roll 1d6", and a rest brings it back too. Outside a fight nobody's turns are counted,
  * so it is there again with the fight's end. "X/Day" is there again after a Long Rest.
  */
-export function actsSpent(world: WorldDb, storyId: number, personId: number): { recharge: Set<string>; day: Map<string, number> } {
+export function actsSpent(world: WorldDb, storyId: number, personId: number): { recharge: Set<string>; day: Map<string, number>; /** The fight that is on is in their lair. */ lair: boolean } {
   const recharge = new Set<string>();
   const day = new Map<string, number>();
   const acts = limitedNow(world, storyId, personId);
-  if (acts.length === 0) return { recharge, day };
+  let lair = false;
+  if (acts.length === 0) return { recharge, day, lair };
   let fighting = false;
   for (const m of world.listMessages(storyId)) {
     if (m.kind === "scene") recharge.clear();
@@ -83,6 +84,7 @@ export function actsSpent(world: WorldDb, storyId: number, personId: number): { 
     const d = JSON.parse(m.data) as DiceRoll;
     if (d.fight?.type === "start" || d.fight?.type === "end" || (d.fight?.type === "leave" && d.fight.over)) {
       fighting = d.fight.type === "start";
+      lair = d.fight.type === "start" && d.fight.lair === true;
       recharge.clear();
     }
     if (d.rest?.people.includes(personId)) {
@@ -90,6 +92,8 @@ export function actsSpent(world: WorldDb, storyId: number, personId: number): { 
       if (d.rest.kind === "long") day.clear();
     }
     if (d.recharged?.personId === personId) for (const name of d.recharged.acts) recharge.delete(name);
+    // A saving throw they failed and succeeded on instead is counted with the line it was rolled on (legends.ts).
+    for (const x of d.defied ?? []) if (x.personId === personId) day.set(x.act, (day.get(x.act) ?? 0) + 1);
     // One that mended a roll goes with the line of that roll (mend.ts).
     const name = d.mended?.act && (d.mended.by ?? d.mended.personId) === personId ? d.mended.act : d.use?.personId === personId && d.use.action.startsWith(ACT_ID) ? d.use.action.slice(ACT_ID.length) : "";
     if (name === "") continue;
@@ -97,7 +101,7 @@ export function actsSpent(world: WorldDb, storyId: number, personId: number): { 
     if (act?.limit?.is === "recharge" && fighting) recharge.add(act.name);
     if (act?.limit?.is === "day") day.set(act.name, (day.get(act.name) ?? 0) + 1);
   }
-  return { recharge, day };
+  return { recharge, day, lair };
 }
 
 /** What of a stat block's can be used only so often: its actions, the Bonus Actions that move somebody (rushes.ts), what it puts about itself (veils.ts), and what answers a blow (retorts.ts). */
@@ -109,7 +113,7 @@ function limitedNow(world: WorldDb, storyId: number, personId: number): { name: 
 /** Why an action cannot be used again yet, or nothing. */
 export function spentWhy(act: Pick<Act, "name" | "limit">, spent: ReturnType<typeof actsSpent>): string {
   if (spent.recharge.has(act.name) && act.limit?.is === "recharge") return `${act.name} is used up. As each of their turns begins a d6 is rolled, and a ${act.limit.from === 6 ? "6" : `${act.limit.from} or higher`} brings it back.`;
-  if (act.limit?.is === "day" && (spent.day.get(act.name) ?? 0) >= act.limit.times) return `${act.name} is used up until they finish a Long Rest.`;
+  if (act.limit?.is === "day" && (spent.day.get(act.name) ?? 0) >= ((spent.lair ? act.limit.lair : undefined) ?? act.limit.times)) return `${act.name} is used up until they finish a Long Rest.`;
   return "";
 }
 
@@ -414,7 +418,9 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
       plan.because.push(...d4.because);
     }
     evenOut(world, storyId, target.id, plan);
-    const thrown = checkFor(world, storyId, target.id, plan, act!.dc, { kind: "save", ability: act!.ability, skill: "" });
+    const { immune } = vitalsNow(world, storyId, target.id);
+    const hurt = act!.damage.reduce((sum, d) => sum + (immune.includes(d.kind as never) ? 0 : averageOf(d)), 0);
+    const thrown = checkFor(world, storyId, target.id, plan, act!.dc, { kind: "save", ability: act!.ability, skill: "", spares: act!.half ? hurt / 2 : hurt });
     const save: UseSave = { targetId: target.id, target: target.name, ability: act!.ability, dc: act!.dc, dice: thrown.dice, mode: plan.mode, bonus: plan.modifier + plan.proficiency + plan.extra - plan.penalty, success: thrown.success, because: [...plan.because, ...thrown.notes] };
     if (thrown.dice.length > 0 && thrown.total !== saveTotal(save)) save.total = thrown.total;
     saves.push(save);

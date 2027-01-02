@@ -18,7 +18,7 @@ import { settleMinds } from "./mind.ts";
 import { INSPIRATION } from "../../shared/rulebook-classes.ts";
 import { boardOf, shovedBy } from "../../shared/rulebook-board.ts";
 import { againWords, type Rolled, type Tape } from "../../shared/rulebook-inspire.ts";
-import { mendWords, type Mended, type Tested } from "../../shared/rulebook-mend.ts";
+import { defiesSays, mendWords, type Mended, type Tested } from "../../shared/rulebook-mend.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { MessageRow, WorldDb } from "../db/worlddb.ts";
 import { endCards, healedCards } from "./cards.ts";
@@ -52,11 +52,19 @@ let ifMade = false;
  * since it may take more of them than it did, or fewer, and none of the line's other dice may slip into their place.
  */
 let anew: number | null = null;
+/** Who failed a saving throw of the line being made and succeeded instead, and with what (legends.ts). */
+let defied: { personId: number; act: string; what: string }[] = [];
+
+/** Somebody fails a saving throw of the line being made, and succeeds instead. */
+export const defying = (personId: number, act: string, what: string): void => void defied.push({ personId, act, what });
+/** How often they have done so on that line already. */
+export const defiedSoFar = (personId: number): number => defied.filter((d) => d.personId === personId).length;
 
 /** A line of dice begins: what was asked for, as it was asked. `once`: nothing of it is thrown again or mended, though an enemy can answer it. */
 export function beginRoll(did: Tape["did"], request: unknown, how: { once?: boolean } = {}): void {
   open = { did, request, dice: [], tests: [], ...(how.once ? { once: true as const } : {}) };
   rolls = 0;
+  defied = [];
 }
 
 /** The dice of the newest line, kept for as long as an enemy can still answer it (answer.ts; docs/rulebook.md R231), whether or not the line keeps them. */
@@ -87,10 +95,11 @@ export const dieOf = (who: number, sides: number): number => thrown(who, sides, 
  * An attack roll, a check or a saving throw of someone's begins. Answers what
  * is added to it because the line is made again to mend it, or nothing.
  */
-export function rollBegins(who: number): { plus: number; why: string; /** The new roll has Advantage. */ better?: true } | null {
+export function rollBegins(who: number): { plus: number; why: string; /** The new roll has Advantage. */ better?: true; /** It is a success, whatever is thrown. */ makes?: true } | null {
   const at = rolls++;
   if (!mending || mending.test !== at || mending.personId !== who) return null;
   const m = mending;
+  if (m.makes) return { plus: 0, why: `${m.name}: they succeed instead.`, makes: true };
   if (m.better) {
     anew = who;
     return { plus: m.plus, why: `${m.name}: the roll is made again, and the new roll has Advantage.`, better: true };
@@ -109,6 +118,8 @@ export function rollEnds(t: Omit<Tested, "at" | "count">, from: number): void {
 export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: number; text: string; data: DiceRoll }): MessageRow {
   const made = open;
   open = null;
+  const stood = defied;
+  defied = [];
   const by = again?.by ?? carried;
   // The line a mending is for is the first one made again. A roll that was mended stands as it is now: the moment
   // right after its dice fell has passed, so nothing of the line is thrown again or mended twice.
@@ -124,7 +135,7 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
     !!made &&
     !made.once &&
     ([...new Set(made.dice.map((d) => d.who))].some((who) => who !== by?.personId && inspired(world, line.storyId, who)) ||
-      [...new Set(made.tests.filter((t) => !t.ok && t.count > 0).map((t) => t.who))].some((who) => mendersNow(world, line.storyId, who).length > 0) ||
+      [...new Set(made.tests.filter((t) => !t.ok).map((t) => t.who))].some((who) => mendersNow(world, line.storyId, who).some((m) => m.makes || made.tests.some((t) => !t.ok && t.who === who && t.count > 0))) ||
       [...new Set(made.tests.filter((t) => t.ok && !t.flat && t.count > 0).map((t) => t.who))].some((who) => mendersNow(world, line.storyId, who, { spoils: true }).length > 0));
   // In a fight on a map, whoever the line drives off or draws near stands somewhere else after it (docs/rulebook.md R131).
   // A hunting trap's chain lets nobody be driven farther than its three feet, which is less than a square (docs/rulebook.md R238).
@@ -142,9 +153,10 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
     ...(shoved.length > 0 ? { board: { ...line.data.board, stands: shoved } } : {}),
     ...(by ? { inspired: by } : {}),
     ...(mended ? { mended } : {}),
+    ...(stood.length > 0 ? { defied: stood.map(({ personId, act }) => ({ personId, act })) } : {}),
     ...(tape && !made?.once && (could || line.data.waits) ? { tape } : {}),
   };
-  const text = [line.text, ...[...new Set(chains.map((a) => a.personId))].map((id) => chainedSays(world.getPerson(id)?.name ?? "")), ...(by ? [againWords(by)] : []), ...(mended ? [mendWords(mended)] : []), ...healed.map((h) => `${h.who} is no longer Hurt.`)].join(" ");
+  const text = [line.text, ...[...new Set(chains.map((a) => a.personId))].map((id) => chainedSays(world.getPerson(id)?.name ?? "")), ...(by ? [againWords(by)] : []), ...stood.map((d) => defiesSays(d.act, world.getPerson(d.personId)?.name ?? "", d.what)), ...(mended ? [mendWords(mended)] : []), ...healed.map((h) => `${h.who} is no longer Hurt.`)].join(" ");
   const row = world.addMessage({ storyId: line.storyId, sceneId: line.sceneId, turnId: null, role: "event", kind: "dice", text, data });
   // The cards the line says it ended are ended as it is written, and as its doing, so that taking it back finds them.
   endCards(world, row);
@@ -180,12 +192,12 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
 
 /** Rolls that are none of the line being made, or made again, at the moment. */
 export function apart<T>(roll: () => T): T {
-  const kept = { open, rolls, mending, again, carried, ifMade, anew };
-  [open, mending, again, carried, ifMade, anew] = [null, null, null, undefined, false, null];
+  const kept = { open, rolls, mending, again, carried, ifMade, anew, defied };
+  [open, mending, again, carried, ifMade, anew, defied] = [null, null, null, undefined, false, null, []];
   try {
     return roll();
   } finally {
-    ({ open, rolls, mending, again, carried, ifMade, anew } = kept);
+    ({ open, rolls, mending, again, carried, ifMade, anew, defied } = kept);
   }
 }
 

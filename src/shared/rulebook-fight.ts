@@ -199,6 +199,8 @@ export type FightEvent =
       called?: number;
       /** What the narrator said it is: "an ambush at the ford". */
       why?: string;
+      /** It is fought in the lair of whoever in it has one (docs/rulebook.md R251). */
+      lair?: true;
     }
   /** The turn passes to `turn`, for the second time this round when `again`. `fresh` when that began a new round. `note` says why the one before did nothing, when the app played them. */
   | { type: "turn"; turn: number; who: string; round: number; fresh: boolean; skipped: Skipped[]; note: string; again?: true; /** The companions of whoever had the turn before that were told nothing in it: they do no more than guard themselves. */ guards?: { personId: number; who: string }[]; /** What getting up from the ground takes, in feet, for whoever goes by wings: half of what they have on their feet, and not of what they fly (docs/rulebook.md R236). */ rises?: { personId: number; feet: number }[] }
@@ -249,20 +251,24 @@ export interface FightState {
   again?: true;
   /** Everyone in it, in the order they act. */
   fighters: Fighter[];
+  /** It is fought in the lair of whoever in it has one. */
+  lair?: true;
 }
+
+const lairOf = (s: FightState): { lair?: true } => (s.lair ? { lair: true } : {});
 
 /** What one event does to a fight. Pure, so a story's lines can be replayed in order. */
 export function applyFight(state: FightState | null, e: FightEvent): FightState | null {
   switch (e.type) {
     case "start":
-      return { round: 1, turn: e.turn, fighters: e.fighters };
+      return { round: 1, turn: e.turn, fighters: e.fighters, ...(e.lair ? { lair: true as const } : {}) };
     case "turn":
-      return state ? { round: e.round, turn: e.turn, ...(e.again ? { again: true as const } : {}), fighters: state.fighters } : null;
+      return state ? { round: e.round, turn: e.turn, ...(e.again ? { again: true as const } : {}), ...lairOf(state), fighters: state.fighters } : null;
     case "join":
       return state ? { ...state, fighters: orderFighters([...state.fighters.filter((f) => f.personId !== e.fighter.personId), e.fighter]) } : null;
     case "leave":
       if (!state || e.over) return null;
-      return { round: e.round, turn: e.turn, ...(e.again ? { again: true as const } : {}), fighters: state.fighters.filter((f) => f.personId !== e.personId && f.of !== e.personId) };
+      return { round: e.round, turn: e.turn, ...(e.again ? { again: true as const } : {}), ...lairOf(state), fighters: state.fighters.filter((f) => f.personId !== e.personId && f.of !== e.personId) };
     case "side":
       return state ? { ...state, fighters: state.fighters.map((f) => (f.personId === e.personId || f.of === e.personId ? { ...f, side: e.side } : f)) } : null;
     case "end":
@@ -477,7 +483,7 @@ export interface FighterInput {
 
 export type FightRequest =
   /** `ground`: the ready-made map it is fought on (rulebook-grounds.ts). Left out or "none": on no map. `light`: how light it is there (rulebook-lit.ts), when it is not as the story has it. */
-  | { do: "start"; fighters: FighterInput[]; ground?: string; light?: LightPick }
+  | { do: "start"; fighters: FighterInput[]; ground?: string; light?: LightPick; lair?: true }
   /** The fight that is on goes onto a map, onto another, or on without one ("none"). */
   | { do: "map"; ground: string }
   /** How light it is where they fight. */

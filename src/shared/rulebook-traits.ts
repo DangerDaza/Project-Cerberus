@@ -68,7 +68,9 @@ export type Does =
   /** A turn, anybody's, that ends with them Bloodied and that dealt them so much damage of this kind takes a limb off them, which fights on as one of these (src/server/rulebook/limbs.ts). */
   | { is: "sheds"; least: number; kind: string; into: string }
   /** As a turn of theirs begins with them Bloodied they roll a d6, and on a 6 go for whoever is nearest from then on (src/server/rulebook/raves.ts). */
-  | { is: "raves" };
+  | { is: "raves" }
+  /** A saving throw they fail they can succeed on instead, so many times a day (src/server/rulebook/legends.ts). */
+  | { is: "defies" };
 
 export interface Trait {
   /** Its name, without how often it can be used. */
@@ -191,6 +193,7 @@ const READS: readonly { says: RegExp; reads: (m: RegExpExecArray) => Does }[] = 
     ),
     reads: () => ({ is: "raves" }),
   },
+  { says: new RegExp(`^If the ${IT} fails a saving throw, it can choose to succeed instead\\.$`), reads: () => ({ is: "defies" }) },
   // One of several weaknesses under one name. Of running water, a stake and a threshold the app keeps nothing.
   {
     says: new RegExp(`Sunlight\\. The ${IT} takes (\\d+) (\\w+) damage if it starts its turn in sunlight\\. While in sunlight, it has Disadvantage on attack rolls and ability checks\\.`),

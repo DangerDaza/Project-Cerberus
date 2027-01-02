@@ -214,7 +214,7 @@ export function holdCheck(
     plan.because.push(...d4.because);
   }
   evenOut(world, storyId, person.id, plan);
-  const thrown = checkFor(world, storyId, person.id, plan, dc, { kind: "save", ability: "con" });
+  const thrown = checkFor(world, storyId, person.id, plan, dc, { kind: "save", ability: "con", spares: 0 });
   return {
     ...base,
     why: "damage",
