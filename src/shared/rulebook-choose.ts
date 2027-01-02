@@ -131,6 +131,13 @@ export const bindWorth = (whats: readonly string[], target: Pick<Weighed, "outpu
  */
 export const findWorth = (chance: number, own: number, others: number, theirs: number): number => chance * (ROUNDS_AHEAD * 0.5 * own + 0.4 * others + 0.25 * theirs);
 
+/**
+ * What a light is worth in the dark (docs/rulebook.md R245), for everyone on their side who cannot see those who see
+ * them: what they do lands as it should, and what comes at them lands less. `share`: how many of those against them the
+ * light would show.
+ */
+export const lightWorth = (blind: readonly { share: number; own: number; comes: number }[]): number => blind.reduce((sum, b) => sum + b.share * ROUNDS_AHEAD * (0.5 * b.own + 0.25 * b.comes), 0);
+
 /** One thing somebody could do now. */
 export interface Choice {
   /** What it is, so that one that turned out impossible is not tried again. */

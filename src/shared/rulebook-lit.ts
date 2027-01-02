@@ -242,8 +242,10 @@ export const lightLine = (pick: LightPick, seers: readonly string[] = []): strin
 const listed = (names: readonly string[]): string => (names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 
 /** The same in a few words, for a corner of the map, and what it is to one of those in it: "you", or a name. */
-export function lightHere(light: LightView, who: string, name: string): string {
+export function lightHere(light: LightView, who: string, name: string, at?: Square): string {
   if (light.pick !== "dark") return LIGHT_NAME[light.pick];
+  const key = at ? `${at.x},${at.y}` : "";
+  if (light.bright.includes(key) || light.dim.includes(key)) return `${LIGHT_NAME.dark}: ${who} ${who === "you" ? "have" : "has"} light where ${who === "you" ? "you stand" : "they stand"}`;
   const sees = light.seers.includes(name);
   return `${LIGHT_NAME.dark}: ${who} ${sees ? (who === "you" ? "see" : "sees") : "cannot see"} in it`;
 }

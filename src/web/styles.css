@@ -5551,6 +5551,12 @@ button.fighter[aria-pressed="true"] {
 .map-night {
   opacity: 0.6;
 }
+/* A torch or a lantern somebody set down. */
+.map-lamp path {
+  fill: var(--now);
+  stroke: var(--ground);
+  stroke-width: 1.5;
+}
 .map-zone {
   fill: var(--k4);
   opacity: 0.16;

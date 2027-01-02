@@ -181,8 +181,3 @@ export function lampLine(who: string, l: Lamp, t: LampTurn): string {
 /** As magical Darkness takes a spell's light, and as Daylight takes the Darkness. */
 export const darkTakes = (spell: string, dark: string): string => `The magical ${dark.toLowerCase()} swallows the light of ${spell}, and that spell ends.`;
 export const dayTakes = (spell: string, day: string): string => `${day} falls on the ${spell.toLowerCase()}, and that spell ends.`;
-
-/** Where a light that was set down stands, for the map. */
-export interface LampLies extends Square {
-  name: string;
-}

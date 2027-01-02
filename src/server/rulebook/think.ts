@@ -18,7 +18,7 @@ import { coverOf, drawnTo, feetApart, SQUARE_FEET, type Stand } from "../../shar
 import { reachFeet } from "../../shared/rulebook-area.ts";
 import { ATTACK_EFFECTS, PLAIN_ATTACK, attacksOf, averageOf, conditionsFor, planAttack, type Attack, type DamagePart } from "../../shared/rulebook-attack.ts";
 import { breakable, breakRule, freeable, midst } from "../../shared/rulebook-breakfree.ts";
-import { LEAST_WORTH, bindWorth, choose, closeTo, d20Chance, dangerOf, dealt, fellChance, findWorth, freeWorth, guardWorth, harmWorth, healWorth, lossOf, slotWorth, steadyWorth, type Blow, type Choice, type Weighed } from "../../shared/rulebook-choose.ts";
+import { LEAST_WORTH, bindWorth, choose, closeTo, d20Chance, dangerOf, dealt, fellChance, findWorth, freeWorth, guardWorth, harmWorth, healWorth, lightWorth, lossOf, slotWorth, steadyWorth, type Blow, type Choice, type Weighed } from "../../shared/rulebook-choose.ts";
 import { classStateOf, rageDamage, levelIn } from "../../shared/rulebook-classes.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
 import type { FightState, Fighter } from "../../shared/rulebook-fight.ts";
@@ -29,11 +29,13 @@ import { freeHands, handsWhy, heldBy } from "../../shared/rulebook-grapple.ts";
 import { goesOn } from "../../shared/rulebook-goes-on.ts";
 import { isMark } from "../../shared/rulebook-held.ts";
 import { HIDE_DC } from "../../shared/rulebook-hide.ts";
+import { LAMPS, TINDERBOX, lampIn, lampLine, lampsOf } from "../../shared/rulebook-lamps.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
 import { GRUDGE, hasEnough, mayRun, natureOf, seenHp, thinksOf, turnsBack } from "../../shared/rulebook-nature.ts";
 import { bookCondition, chanceOf, planCheck, type Sheet } from "../../shared/rulebook-play.ts";
 import { quickOf } from "../../shared/rulebook-quick.ts";
 import { shotCount } from "../../shared/rulebook-shots.ts";
+import { DARK } from "../../shared/rulebook-sight.ts";
 import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
 import { castingOf, effectDice, pickSlot, type CastRequest, type CastingView, type SpellView } from "../../shared/rulebook-spells.ts";
 import { sizesOver } from "../../shared/rulebook-grapple.ts";
@@ -62,11 +64,13 @@ import { hideSpot } from "./hide.ts";
 import { spellEvents } from "./hold.ts";
 import { spellNamed, spellText } from "./library.ts";
 import { countedConditions, getSetting, sheetOf } from "./light.ts";
+import { lampTurned, lampsNow } from "./lamps.ts";
 import { inGloom } from "./lit.ts";
 import { rollLean } from "./lean.ts";
 import { POTIONS, healsFor } from "./potions.ts";
 import { searchOut, searchView } from "./search.ts";
 import { sheetIn } from "./shape.ts";
+import { unseenNow } from "./sight.ts";
 import { lastingNow, leanNow, linesNow, pay, stanceNow, turnLeftNow } from "./stance.ts";
 import { useFeature, usesView } from "./uses.ts";
 import { vitalsNow } from "./used.ts";
@@ -839,6 +843,43 @@ function deedsOf(m: Mind): Deed[] {
   if (free(["action"]) && could.every((f) => stance.hidden.has(f.personId))) {
     const whom = searchView(world, storyId, id)?.whom[0];
     if (whom) add({ key: "search", worth: findWorth(whom.chance, bestBlows, sideDeals - outputOf(id), outputOf(whom.personId)), takes: "action", says: `${me.name} has lost sight of ${whom.name}, and looks for them.`, run: () => void searchOut(world, storyId, { personId: id }, { writing: false }) });
+  }
+
+  // ---- a light, where the dark hides whoever can see them
+
+  // Nobody lights one beside a friend who is hiding in that dark (docs/rulebook.md R245).
+  const from = placeOf(id);
+  if (from && board!.ground.light && !mine.some((f) => stance.hidden.has(f.personId))) {
+    /** What a light that reaches so far would show each of their own, who cannot see it now and is seen. */
+    const shows = (feet: number): number =>
+      lightWorth(mine.map((f) => {
+        const shown = enemies.filter((x) => ((at) => at && feetApart(from, at) <= feet)(placeOf(x.personId)) && unseenNow(world, storyId, f.personId, x.personId)?.source === DARK && !unseenNow(world, storyId, x.personId, f.personId));
+        return { share: shown.length / enemies.length, own: outputOf(f.personId), comes: dealt(weigh(f.personId).incoming) };
+      }));
+    const says = nature ? "" : `${me.name} cannot fight what nobody can see, and makes a light.`;
+    if (free(["bonus"])) {
+      const things = goodsOf(world, id).things;
+      for (const l of LAMPS) {
+        const t = l.cone || lampsOf(lasting, id).length > 0 ? undefined : lampIn(things, l);
+        const fuel = l.oil ? things.find((x) => x.count > 0 && thingKey(x.name) === thingKey("Oil")) : t;
+        const worth = t && fuel ? shows(l.glow.bright + l.glow.dim) : 0;
+        if (worth < LEAST_WORTH) continue;
+        const can = lampsNow(world, storyId, { id, name: me.name }, here, true)!;
+        if (!can.hand || !(can.flame || things.some((x) => x.count > 0 && thingKey(x.name) === thingKey(TINDERBOX)))) continue;
+        add({ key: `light/${l.name}`, first: true, worth, takes: "bonus", says, run: () => {
+          writeMove(world, storyId, { who: "", you: "", says: lampLine(me.name, l, { name: l.name, to: "up" }) }, { ...pay(world, storyId, { id, name: me.name }, "bonus"), ...lampTurned(world, storyId, { id, name: me.name }, { name: l.name, to: "up" }) });
+          changeGoods(world, storyId, { personId: id, loses: fuel!.name }, { writing: false });
+          // It goes to the ground at once where the hand is needed for what they fight with.
+          const next = enemies[0] ? turnOf(id, enemies[0].personId, () => true)[0] : undefined;
+          const now = lastingNow(world, storyId);
+          if (!next || !handsWhy(sheet, now, id, next, next.reach === "ranged" ? "ranged" : "melee")) return;
+          const down = { name: l.name, from: "up", to: "down" } as const;
+          writeMove(world, storyId, { who: "", you: "", says: lampLine(me.name, l, down) }, lampTurned(world, storyId, { id, name: me.name }, down));
+        } });
+      }
+    }
+    const spark = free(["action"]) ? casting?.spells.find((s) => s.name === "Light" && !s.barred) : undefined;
+    if (spark) add({ key: "light/Light", worth: shows(40), takes: "action", says, run: () => casts(spark, []) });
   }
 
   // ---- where they stand

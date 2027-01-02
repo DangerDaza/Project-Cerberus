@@ -31,6 +31,7 @@ import { SEARCH, searchDoes } from "../../shared/rulebook-search.ts";
 import { READY, READY_DOES, readyNote } from "../../shared/rulebook-ready.ts";
 import { ReadyChoices, type ReadyAsk } from "./ReadyChoices.tsx";
 import { areaOf, hurtsDice, standsIn, walkCosts, walkShort } from "../../shared/rulebook-area.ts";
+import { lampNamed, lampsOf } from "../../shared/rulebook-lamps.ts";
 import { areaAt, areaWhy, areaWords, bestArea, isAimed, isCaught, spellArea, spillArea, spillWhy, squaresIn } from "../../shared/rulebook-zone.ts";
 import { spillOf } from "../../shared/rulebook-spills.ts";
 import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
@@ -874,6 +875,8 @@ export function FightScreen({
 
   // ---- the map ----------------------------------------------------------------------------
   const map = book.map ?? null;
+  /** What they could light, in a dark their own eyes are no use in. */
+  const torch = map?.light?.pick === "dark" && !map.light.seers.includes(nameOf(fight.turn)) && lampsOf(lasting, fight.turn).length === 0 ? usesOfTurn?.actions.find((a) => !a.why && lampNamed(a.name) && a.takes === "bonus") : undefined;
   const walk = map?.walks.find((w) => w.personId === (walkerId || fight.turn)) ?? null;
   const placed = (id: number): Stand | undefined => (map ? standOf(map, id) : undefined);
   const blinks = !!walk && walk.blink !== undefined && stays !== turnKey;
@@ -1213,7 +1216,7 @@ export function FightScreen({
     if (area) return "";
     if (castStops) return castStops;
     if (move === "cast" && spell && moving) return "The creature it is on is down. Press the one it moves to, then move it.";
-    if (move === "cast" && spell && going) return `${atOnce ? "Press whom it strikes." : map ? "Point to where it comes." : "Press everyone it comes down on."} ${goesWords(going)}`;
+    if (move === "cast" && spell && going) return `${atOnce ? "Press whom it strikes." : "Press everyone it comes down on."} ${goesWords(going)}`;
     if (move === "cast" && spell && repeating && isBead(spell.name)) return `Letting go of the bead explodes it, and costs nothing of the turn.${map ? "" : " Press everyone who is near it now, or nobody for whoever it was cast at."}`;
     if (move === "cast" && spell && repeating && isPhantasm(spell.name)) return phantasm ? `${phantasm.who} believes in what they see. If it could hurt them, it can now: 2d8 Psychic damage, for nothing of the turn.` : "Nobody believes in it.";
     if (move === "cast" && spell && looking) return "Press whom they look at next, and what it does to them. It takes the action, and whoever withstood this casting cannot be looked at again.";
@@ -1412,6 +1415,11 @@ export function FightScreen({
             {x.personId === fight.turn ? CUT : `Cut ${x.name} out of the web`}
           </Button>
         ))}
+        {torch && (
+          <Button key="torch" disabled={held} title={`${torch.says}`} onClick={() => void act("move", () => actions.use({ personId: fight.turn, action: torch.id }))} data-grab="light">
+            Light a {torch.name}
+          </Button>
+        )}
         {airs.map(({ id, wings }) => {
           const to = airTo(id, wings);
           const at = heightOf(lasting, id);
@@ -1927,6 +1935,7 @@ export function FightScreen({
             {left.length > 0 && ` It leaves ${listOf(left.map((f) => f.name))} out.`}
             {caughtIn.length > 0 && !laid?.why && areaStops && ` ${areaStops}`}
           </p>
+          {going && <p className="fine">{goesWords(going)}</p>}
           {isAimed(area) && (
             <p className="fine">
               {area.self ? "Press where it goes toward, or drag it round." : "Press where it goes, or drag it."}

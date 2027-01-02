@@ -16,7 +16,7 @@ import { sheetIn } from "../../src/server/rulebook/shape.ts";
 import { sightOf, unseenNow } from "../../src/server/rulebook/sight.ts";
 import { stanceNow } from "../../src/server/rulebook/stance.ts";
 import { useFeature, usesView } from "../../src/server/rulebook/uses.ts";
-import { blow, spellFight, spellSays, type SpellFight } from "../helpers/spellfight.ts";
+import { blow, spellFight, spellSays, vitals, type SpellFight } from "../helpers/spellfight.ts";
 
 const book = srd();
 const gear = (id: string): string =>
@@ -317,5 +317,71 @@ describe("spells that give light", () => {
     expect(unseenNow(f.t.world, f.storyId, f.sarah, f.walter)).toBeUndefined();
     expect(unseenNow(f.t.world, f.storyId, f.sam, f.walter)).toBeDefined();
     expect(boardNow(f.t.world, f.storyId)).not.toBeNull();
+  });
+});
+
+describe("somebody the app plays, in the dark", () => {
+  let f: SpellFight;
+  beforeEach(() => {
+    f = spellFight([]);
+  });
+  afterEach(() => f.done());
+  /** Walter Brask sees in the dark and is 20 feet from Sarah, whose turn it is. Nobody on her side sees anything. */
+  const begun = async (pack: string, sarah: Record<string, unknown> = {}, walter: Record<string, unknown> = { darkvision: { feet: 60 } }): Promise<string[]> => {
+    f.sheet("sarah", { attacks: [blow("Mace", 6, "Bludgeoning")], ...sarah });
+    f.sheet("walter", { attacks: [blow("Club", 4, "Bludgeoning")], vitals: vitals(200, walter) });
+    setGoods(f.t.world, f.sarah, pack);
+    await f.begin("open", "dark");
+    f.put(f.sam, 2, 13);
+    f.put(f.sarah, 4, 13);
+    f.put(f.walter, 4, 9);
+    f.until(f.sarah);
+    const before = f.lines().length;
+    f.play();
+    return f.lines().slice(before).map((l) => l.text);
+  };
+  const lit = (lines: string[]): string[] => lines.filter((x) => /lights a torch|sets the torch/.test(x));
+
+  it("lights the torch they carry before they strike, and everybody sees by it", async () => {
+    const lines = await begun("Torches x2, Tinderbox");
+    expect(lit(lines)).toHaveLength(1);
+    expect(lines.findIndex((x) => x.includes("lights a torch"))).toBeLessThan(lines.findIndex((x) => x.includes("Mace")));
+    expect(f.held(f.sarah)).toMatchObject([{ what: "glows", source: "Torch", word: "up" }]);
+    expect(unseenNow(f.t.world, f.storyId, f.sam, f.walter)).toBeUndefined();
+    expect(JSON.stringify(goodsOf(f.t.world, f.sarah))).toContain('"count":1');
+  });
+  it("sets it down at once where both hands are needed", async () => {
+    const lines = await begun("Torch, Tinderbox", { attacks: [blow("Maul", 6, "Bludgeoning")] });
+    expect(lit(lines)).toHaveLength(2);
+    expect(f.held(f.sarah)).toMatchObject([{ what: "glows", source: "Torch", word: "down", lies: { x: 4, y: 13 } }]);
+    expect(lines.some((x) => x.includes("Maul"))).toBe(true);
+  });
+  it("lights none without a Tinderbox", async () => {
+    expect(lit(await begun("Torch"))).toEqual([]);
+  });
+  it("lights none where whoever they fight sees no better than they do", async () => {
+    expect(lit(await begun("Torch, Tinderbox", {}, {}))).toEqual([]);
+  });
+  it("lights none beside a friend who is hiding in the dark", async () => {
+    f.sheet("sarah", { attacks: [blow("Mace", 6, "Bludgeoning")] });
+    f.sheet("walter", { attacks: [blow("Club", 4, "Bludgeoning")], vitals: vitals(200, { darkvision: { feet: 30 } }) });
+    setGoods(f.t.world, f.sarah, "Torch, Tinderbox");
+    await f.begin("open", "dark");
+    f.put(f.sam, 2, 2);
+    f.put(f.sarah, 4, 13);
+    f.put(f.walter, 4, 9);
+    f.d20s(20);
+    grab(f.t.world, f.storyId, { personId: f.sam, targetId: f.sam, does: "hide" }, quiet);
+    f.d20s(10);
+    const hid = stanceNow(f.t.world, f.storyId).hidden.has(f.sam);
+    f.until(f.sarah);
+    const before = f.lines().length;
+    f.play();
+    expect([hid, lit(f.lines().slice(before).map((l) => l.text))]).toEqual([true, []]);
+  });
+  it("casts Light where that is what they have", async () => {
+    const lines = await begun("", { attacks: [{ ...blow("Mace", 4, "Bludgeoning"), bonus: 0 }], casting: { ability: "wis", level: 3, slots: [0, 0, 0, 0, 0, 0, 0, 0, 0], pact: null, dc: null, attack: null, spells: [{ name: "Light", per: 0, asLevel: 0 }] } });
+    expect(f.held(f.sarah)).toMatchObject([{ what: "glows", source: "Light" }]);
+    expect(lines.some((x) => x.includes("Light"))).toBe(true);
   });
 });

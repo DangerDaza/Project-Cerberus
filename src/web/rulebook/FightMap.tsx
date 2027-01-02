@@ -519,6 +519,12 @@ export function FightMap({
               const p = placeOf(t.personId);
               return p && <Piece key={t.personId} t={t} x={px(p.x)} y={px(p.y)} r={px(p.r) * 0.78} square={standOf(map, t.personId)!} foot={looks?.has(t.personId) === true && !isInside(t)} />;
             })}
+          {map.light?.lies?.map((l, i) => (
+            <g key={i} className="map-lamp" transform={`translate(${px(l.x + 0.84)} ${px(l.y + 0.8)}) scale(${clamp(cell / 36, 0.7, 1.4)})`} data-map-lamp={l.name} data-at={`${l.x},${l.y}`}>
+              <title>{`${l.name}, lit and lying there`}</title>
+              <path d="M0 -9C5 -3 6 0 6 3A6 6 0 0 1 -6 3C-6 0 -4 -1 -3 -4C-1 -3 0 -5 0 -9Z" />
+            </g>
+          ))}
         </g>
       </svg>
       {away.map(({ t, x, y, turn }) => (
@@ -538,7 +544,7 @@ export function FightMap({
         </button>
       )}
       <p className="map-scale">
-        {map.light && <span data-map-light={map.light.pick}>{lightHere(map.light, tokens.find((t) => t.personId === focus)?.short === "You" ? "you" : (tokens.find((t) => t.personId === focus)?.name ?? "they"), tokens.find((t) => t.personId === focus)?.name ?? "")}</span>}
+        {map.light && <span data-map-light={map.light.pick}>{lightHere(map.light, tokens.find((t) => t.personId === focus)?.short === "You" ? "you" : (tokens.find((t) => t.personId === focus)?.name ?? "they"), tokens.find((t) => t.personId === focus)?.name ?? "", standOf(map, focus))}</span>}
         1 square is 5 feet
       </p>
       <div className="map-look" role="group" aria-label="The view of the map">
