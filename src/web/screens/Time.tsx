@@ -3,7 +3,7 @@
 // this page only adds them up (shared/usage.ts) and draws them.
 //
 // It counts what keeps a count: the narrator's replies, the notes taken after
-// a reply, a scene's account, and the helpers around a story (the tracker, the
+// a reply, a scene's account, and the helpers around a story (the scene tracker, the
 // two heads, the pretend player, ideas, newcomers' cards). A helper has a line
 // once it has asked for something. The page says what it counts and what it
 // leaves out.
@@ -17,7 +17,7 @@ import { Loading } from "../ui.tsx";
 
 /** What each helper is called on the page. */
 const HELPERS: Record<HelperJob, string> = {
-  tracker: "The tracker",
+  tracker: "The scene tracker",
   links: "Keeping the links",
   heads: "The two heads",
   pretend: "The pretend player",
@@ -78,8 +78,8 @@ export function Time({ worldId, storyId, stamp }: { worldId: string; storyId: nu
     { what: "A whole reply", spread: usage.reply.total },
     { what: "The notes after a reply", spread: usage.notes.total },
     { what: "A scene's account", spread: usage.scene.total },
-    // The tracker reads every reply, so its time is worth a row once it has read one.
-    ...(usage.tracker.total ? [{ what: "The tracker's reading of a reply", spread: usage.tracker.total }] : []),
+    // The scene tracker reads every reply, so its time is worth a row once it has read one.
+    ...(usage.tracker.total ? [{ what: "The scene tracker's reading of a reply", spread: usage.tracker.total }] : []),
   ];
   // A helper is listed once it has asked for something.
   const helpers = HELPER_JOBS.filter((job) => usage[job].requests > 0);
@@ -143,7 +143,7 @@ export function Time({ worldId, storyId, stamp }: { worldId: string; storyId: nu
             </div>
             <p className="fine">
               Only what came back whole is timed: a reply you stopped was cut short, and one that failed never wrote. Notes are taken once the reply is on the page, and never
-              hold the story up; neither does the tracker, which reads the reply at the same time.
+              hold the story up; neither does the scene tracker, which reads the reply at the same time.
             </p>
           </section>
 
@@ -218,7 +218,7 @@ export function Time({ worldId, storyId, stamp }: { worldId: string; storyId: nu
 
           <p className="fine" data-left-out>
             Counted here: the narrator's replies; the notes, with everything else that is read from a reply once it is written; scene accounts, with everything else that is done
-            when a scene ends; and the tracker, the keeping of links, the two heads, the pretend player, ideas for what to do next, thinking up a mystery, talk and summaries in a fight, newcomers' cards, describing scenes to draw, opponents filled in from the story and which roll the story calls for, each on a line of its own once it has asked for
+            when a scene ends; and the scene tracker, the keeping of links, the two heads, the pretend player, ideas for what to do next, thinking up a mystery, talk and summaries in a fight, newcomers' cards, describing scenes to draw, opponents filled in from the story and which roll the story calls for, each on a line of its own once it has asked for
             something. Only replies, notes and scene accounts kept what they used from the start: a story begun before the rest learned to shows less for them than they used. Not
             counted: what belongs to no one story, such as fresh material written for a person, and reading aloud.
           </p>

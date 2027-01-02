@@ -996,7 +996,7 @@ describe("the tracker among the app's settings", () => {
   it("has its rules on the list of prompts a person can change", async () => {
     expect(PROMPT_LIST.find((p) => p.id === "tracker")?.theDefault).toBe(TRACKER_RULES);
     const got = await call<{ prompts: PromptEdit[] }>("GET", "/api/prompts");
-    expect(got.prompts.find((p) => p.id === "tracker")).toMatchObject({ name: "The tracker's rules", text: null });
+    expect(got.prompts.find((p) => p.id === "tracker")).toMatchObject({ name: "The scene tracker's rules", text: null });
   });
 
   it("reads by the person's own version of its rules once they have one, and by the default again when it is restored", async () => {
@@ -1018,7 +1018,7 @@ describe("the tracker among the app's settings", () => {
   it("is listed with the other jobs for the AI's own switches, on the note-taker's AI unless it has its own", async () => {
     const first = await call<{ jobs: AiSwitches[] }>("GET", "/api/ai-switches");
     const notes = first.jobs.find((j) => j.id === "noteTaker")!;
-    expect(first.jobs.find((j) => j.id === "tracker")).toMatchObject({ name: "The tracker", connection: notes.connection, model: notes.model, effort: "low", changed: false });
+    expect(first.jobs.find((j) => j.id === "tracker")).toMatchObject({ name: "The scene tracker", connection: notes.connection, model: notes.model, effort: "low", changed: false });
 
     t.app.setTracker({ ...t.app.getTracker(), model: "stand-in-small", effort: "medium" });
     const next = await call<{ jobs: AiSwitches[] }>("GET", "/api/ai-switches");

@@ -28,7 +28,7 @@ export const AI_JOBS = [
   },
   {
     id: "tracker",
-    name: "The tracker",
+    name: "The scene tracker",
     about: "Keeps the scene up to date: the time, the place, the weather, who is here.",
   },
   {

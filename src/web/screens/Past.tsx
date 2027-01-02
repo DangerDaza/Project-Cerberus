@@ -1,8 +1,8 @@
-// How it came to be so: the past of what the tracker keeps.
+// How it came to be so: the past of what the scene tracker keeps.
 //
 // A section of "The world now", shown only when it is switched on in
 // Settings. For each person and place of this story it lists every change
-// the tracker wrote down, newest first, with the words of the story that
+// the scene tracker wrote down, newest first, with the words of the story that
 // showed it. Pressing one goes to that line of the story.
 //
 // Everything on it comes from this story's own replies, or was set by hand
@@ -115,7 +115,7 @@ export function Past({
         <h3>How it came to be so</h3>
       </div>
       <p className="fine">
-        Every change the tracker wrote down in this story, newest first, with the words that showed it. Press one to go to its line. Only what this story's own replies showed is here, so it holds
+        Every change the scene tracker wrote down in this story, newest first, with the words that showed it. Press one to go to its line. Only what this story's own replies showed is here, so it holds
         nothing you have not read.
       </p>
       {nothing && <p className="fine">Nothing has been written down yet.</p>}

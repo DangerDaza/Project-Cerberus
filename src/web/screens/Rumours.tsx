@@ -47,7 +47,7 @@ export function Rumours({ world }: { world: WorldDetail }) {
   const storyOf = (id: number): string => world.stories.find((s) => s.id === id)?.title ?? "a story";
 
   if (error) return <Notice>{error}</Notice>;
-  if (!rumours) return <Loading what="what people are saying" />;
+  if (!rumours) return <Loading what="rumours" />;
 
   return (
     <section className="section">

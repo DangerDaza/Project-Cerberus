@@ -179,7 +179,7 @@ function BringIn({ world, file, look: firstLook, onClose, onBrought }: { world: 
           )}
           {done.newPeople.length > 0 && (
             <p>
-              New in this world, with a name and nothing else yet: {done.newPeople.join(", ")}. Give them a look and a voice on the <a href={href.world(world.id, "people")}>People</a> page.
+              New in this world, with a name and nothing else yet: {done.newPeople.join(", ")}. Give them a look and a voice on the <a href={href.world(world.id, "people")}>Characters</a> page.
             </p>
           )}
           {done.unanswered && <p>Your last line, which the chat never answered, is waiting in the story's message box, ready to send.</p>}

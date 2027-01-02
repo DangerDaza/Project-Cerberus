@@ -37,7 +37,7 @@ const drafts = new Map<string, string>();
 const ASKS = [
   "Make a lorebook for a thieves' guild: its ranks, its rules, and who it answers to.",
   "Read through my lorebooks and tell me where two entries disagree.",
-  "Add the innkeeper from my last story to People, as the story shows them.",
+  "Add the innkeeper from my last story to Characters, as the story shows them.",
   "Write an entry on the winter festival, and let only the older people know how it began.",
   "The narrator goes on too long. Make the replies shorter.",
 ];
@@ -49,7 +49,7 @@ const WHAT: Record<SibylCard["kind"], string> = {
   make_entry: "New entry",
   change_entry: "Change to an entry",
   delete_entry: "Delete an entry",
-  make_person: "New person",
+  make_person: "New character",
   change_person: "Change to a person",
   delete_person: "Delete a person",
   make_place: "New place",
@@ -520,7 +520,7 @@ function Card({
   );
 }
 
-const PAGE = { people: "See People", places: "See Places", about: "See it in About" } as const;
+const PAGE = { people: "See Characters", places: "See Places", about: "See it in About" } as const;
 
 /** The way to what a card made or changed. */
 function WayTo({ at, worldId }: { at: NonNullable<SibylCard["at"]>; worldId: string }) {

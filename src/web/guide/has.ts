@@ -22,13 +22,13 @@ const pages = (list: readonly string[], page: string): boolean => list.includes(
  */
 export function partsHere(): Record<Part, boolean> {
   return {
-    /** The tracker brings a page to every story: "The world now". */
+    /** The scene tracker brings a page to every story: "Scene tracker". */
     tracker: pages(STORY_SECTIONS, "now"),
     /** Lorebooks bring a page to every world. */
     lorebooks: pages(WORLD_SECTIONS, "lore"),
     /** Reading aloud: "Voices" in Settings, a play button on every row of a reply. */
     voices: true,
-    /** SillyTavern character cards: "Bring in a character" on a world's People page. */
+    /** SillyTavern character cards: "Bring in a character" on a world's Characters page. */
     cards: true,
   };
 }

@@ -44,7 +44,7 @@ test("a book is asked for beside the Lorebooks page, kept, and taken back", asyn
 
   // No page reaches in under her, the wall of people included.
   await page.goto(`/#/world/${id}/people`);
-  await expect(page.getByRole("heading", { name: "People" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Characters" })).toBeVisible();
   const edge = (await beside.boundingBox())!.x;
   const main = (await page.locator(".frame-main").boundingBox())!;
   expect(main.x + main.width).toBeLessThanOrEqual(edge);
@@ -114,7 +114,7 @@ test("a delete stands apart, and a hand change since is asked about", async ({ p
   await expect.poll(async () => (await lore(request, id)).books[0]?.name).toBe("My tides");
 });
 
-test("a person is made beside the People page, changed in the card first, and shows there at once", async ({ page, request }) => {
+test("a person is made beside the Characters page, changed in the card first, and shows there at once", async ({ page, request }) => {
   const id = await world(request, "Sibyl's people");
   await page.goto(`/#/world/${id}/people`);
   await page.getByRole("navigation", { name: "Sibyl's people" }).getByRole("link", { name: "Sibyl", exact: true }).click();

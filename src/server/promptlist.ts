@@ -88,7 +88,7 @@ export const PROMPT_LIST: readonly Listed[] = [
   },
   {
     id: "tracker",
-    name: "The tracker's rules",
+    name: "The scene tracker's rules",
     about:
       "How a reply is read for what it changed in the scene: the time, the place, the weather, who came and went, and what can be seen of each person.",
     leansOn: `${JSON_SHAPE} Every change has to quote the story, and the quotes are checked word for word. Time is asked for as minutes gone by or a jump of days to a time of day, never as a date: the app does the sums, and it never turns the clock back.`,
@@ -313,7 +313,7 @@ export const PROMPT_LIST: readonly Listed[] = [
   {
     id: "dayplan",
     name: "The rules for writing someone's day",
-    about: "How the app writes days for the people you tick, when you ask for that on a world's page Their days. Only there when days are switched on in Settings.",
+    about: "How the app writes days for the people you tick, when you ask for that on a world's page Schedules. Only there when days are switched on in Settings.",
     leansOn: `${JSON_SHAPE} A line with no day, no hour or no place is left out.`,
     theDefault: DAY_PLAN_RULES,
   },

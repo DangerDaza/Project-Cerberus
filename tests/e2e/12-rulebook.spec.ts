@@ -48,7 +48,7 @@ test("a world is played without the rule book until you turn it on, then a sheet
 
   // The sheets are not on this page any more: it says where they are.
   await expect(page.locator("[data-sheets-moved]")).toContainText("A person's class, level and sheet are on their own page.");
-  await page.locator("[data-sheets-moved]").getByRole("link", { name: "People" }).click();
+  await page.locator("[data-sheets-moved]").getByRole("link", { name: "Characters" }).click();
 
   // A sheet for the character you play, from the People page. Its loose numbers are behind a fold.
   const row = page.locator("[data-person-class]");

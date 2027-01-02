@@ -636,7 +636,7 @@ export function Web({ world, onWorld }: { world: WorldDetail; onWorld: (w: World
     return one ? [...on, one] : on;
   }, [shown, chosen, lines]);
   const wayKeys = useMemo(() => (way ? new Set(way.map((w) => [nodeKey(w.line.from), nodeKey(w.line.to)].sort().join(" "))) : null), [way]);
-  if (!web) return error ? <Notice>{error}</Notice> : <Loading what="the web" />;
+  if (!web) return error ? <Notice>{error}</Notice> : <Loading what="relationships" />;
 
   const choose = (key: string | null): void => {
     setChosen(key);
@@ -757,7 +757,7 @@ export function Web({ world, onWorld }: { world: WorldDetail; onWorld: (w: World
                     {one.kind === "story" && <a href={href.story(world.id, one.id)}>Go to the story</a>}
                   </div>
                   {(about || dead) && <p className="muted">{[dead ? "Dead." : "", about].filter(Boolean).join(" ")}</p>}
-                  <div className="row" role="group" aria-label="How much of the web is shown">
+                  <div className="row" role="group" aria-label="How much of the picture is shown">
                     {STEPS.map((s) => (
                       <button key={s.steps} type="button" className="btn btn-small web-pick" aria-pressed={steps === s.steps} onClick={() => setSteps(s.steps)}>
                         {s.word}
@@ -906,7 +906,7 @@ export function Belongings({ world }: { world: WorldDetail }) {
     };
   }, [asked, world.id, web, setError]);
 
-  if (!web) return error ? <Notice>{error}</Notice> : <Loading what="who has what" />;
+  if (!web) return error ? <Notice>{error}</Notice> : <Loading what="the inventory" />;
   const all = web.bonds.filter((b) => b.type === "HOLDS" && !b.ended);
   const shown = found ?? all;
   const holders = [...new Map(shown.map((b) => [b.from.id, b.from])).values()].sort((a, b) => a.name.localeCompare(b.name));
@@ -1017,7 +1017,7 @@ export function Revenge({ world }: { world: WorldDetail }) {
   return (
     <section className="section" data-page="revenge">
       <p className="muted">
-        Whoever a story has shown die, and who would want an answer for it. Word has to reach them first: from someone who was there, from open talk, or from one person to the next along the web. The
+        Whoever a story has shown die, and who would want an answer for it. Word has to reach them first: from someone who was there, from open talk, or from one person to the next along their links. The
         narrator is told of those who have heard.
       </p>
       {error && <Notice onDismiss={() => setError(null)}>{error}</Notice>}
@@ -1038,7 +1038,7 @@ export function Revenge({ world }: { world: WorldDetail }) {
               <p className="muted">{[d.by ? `Killed by ${d.by.name}` : "", d.how, d.place, when(d.when), d.storyTitle].filter(Boolean).join(", ")}</p>
               {d.quote && <blockquote className="fact-quote">{d.quote}</blockquote>}
               {d.avengers.length === 0 ? (
-                <p className="fine">Nobody close to them is known. Links on the web say who is.</p>
+                <p className="fine">Nobody close to them is known. Links under Relationships say who is.</p>
               ) : (
                 <ul className="web-links">
                   {d.avengers.map((a) => (

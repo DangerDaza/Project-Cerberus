@@ -174,7 +174,7 @@ test.describe("the first launch", () => {
     await expect(page.getByText("No AI is connected yet", { exact: false })).toBeVisible();
     await chapter(page, "Plots");
     for (const title of ["The wardenship", "The last caravan", "The folded fleeces", "The Duke's levy"]) await expect(page.getByText(title, { exact: true })).toBeVisible();
-    await chapter(page, "What people are saying");
+    await chapter(page, "Rumours");
     await expect(page.getByText("Nothing is going round yet.")).toHaveCount(0);
     expect((await state(copy)).firstLaunch).toBe(false);
   });
@@ -265,7 +265,7 @@ test.describe("the guide", () => {
     await page.goto("/#/");
     await page.getByRole("navigation", { name: "Cerberus" }).getByRole("link", { name: "Guide" }).click();
     await expect(page.getByRole("heading", { name: "The guide" })).toBeVisible();
-    for (const group of ["Begin here", "What the app keeps for you", "People", "The other two heads", "A world that moves", "Making it yours", "Keeping it"]) {
+    for (const group of ["Begin here", "What the app keeps for you", "Characters", "The other two heads", "A world that moves", "Making it yours", "Keeping it"]) {
       await expect(page.getByRole("heading", { name: group, exact: true })).toBeVisible();
     }
 

@@ -33,8 +33,8 @@ test("a story's time and cost are added up, and count again after the next reply
   await expect(main.locator("[data-bars] li")).toHaveCount(usage.recent.length);
   // The tracker reads every reply, so it has a line of its own and a time.
   expect(usage.tracker.requests).toBeGreaterThanOrEqual(2);
-  await expect(tokens.getByRole("row", { name: /^The tracker/ }).getByRole("cell").nth(0)).toHaveText(String(usage.tracker.requests));
-  await expect(times.getByRole("row", { name: /^The tracker's reading of a reply/ })).toContainText(String(usage.tracker.total!.count));
+  await expect(tokens.getByRole("row", { name: /^The scene tracker/ }).getByRole("cell").nth(0)).toHaveText(String(usage.tracker.requests));
+  await expect(times.getByRole("row", { name: /^The scene tracker's reading of a reply/ })).toContainText(String(usage.tracker.total!.count));
   // A helper that has asked for nothing has no line.
   await expect(tokens.getByRole("row", { name: /^The pretend player/ })).toHaveCount(0);
   await expect(tokens.getByRole("row", { name: /^Ideas for what to do next/ })).toHaveCount(0);

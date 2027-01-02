@@ -184,8 +184,8 @@ export function People({ world, onChange, onWorld }: { world: WorldDetail; onCha
         </span>
       </button>
       {enemy && (
-        <Button small onClick={() => void keep(p)} disabled={keeping !== null} aria-label={`Keep ${p.name} in People`} data-keep={p.name}>
-          Keep in People
+        <Button small onClick={() => void keep(p)} disabled={keeping !== null} aria-label={`Keep ${p.name} in Characters`} data-keep={p.name}>
+          Keep in Characters
         </Button>
       )}
     </li>
@@ -249,7 +249,7 @@ export function People({ world, onChange, onWorld }: { world: WorldDetail; onCha
             <span className="person-plus" aria-hidden="true">
               +
             </span>
-            Add a person
+            Add a character
           </button>
         </li>
         {shown.map((p) => tile(p))}

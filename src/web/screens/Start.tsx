@@ -13,7 +13,7 @@ import { Button, Field, Notice } from "../ui.tsx";
 type Kind = keyof SeedSuggestions;
 const KINDS: Kind[] = ["people", "places", "knives", "cards", "plots"];
 const HEAD: Record<Kind, string> = {
-  people: "People",
+  people: "Characters",
   places: "Places",
   knives: "Knives: one true thing about someone, that could be turned against them",
   cards: "Chance cards: things that could simply happen",
@@ -47,7 +47,7 @@ export function Start({ world, onChange }: { world: WorldDetail; onChange: (w: W
     return (
       <section className="section" data-start="off">
         <p className="muted">
-          This is switched off. Switch it on in <a href={settings}>Settings</a>, under Fill in a world.
+          This is switched off. Switch it on in <a href={settings}>Settings</a>, under World builder.
         </p>
       </section>
     );

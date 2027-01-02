@@ -27,7 +27,7 @@ export interface SceneActions {
   conditions: ConditionActions;
   phases: PhaseActions;
   covers: CoverActions;
-  /** What the tracker keeps, changed or fixed by hand. */
+  /** What the scene tracker keeps, changed or fixed by hand. */
   track: TrackActions;
 }
 
@@ -78,8 +78,8 @@ export function ScenePanel({ state, busy, actions, said }: { state: PlayState; b
           <>
             <TrackFacts now={now} busy={busy} actions={actions.track} onClock={setClock} />
             <p className="fine">
-              The tracker keeps these from what the story shows, after every reply. Fix one and it leaves it alone.{" "}
-              <a href={href.now(state.world.id, state.story.id)}>The world now</a> has everyone else.
+              The scene tracker keeps these from what the story shows, after every reply. Fix one and it leaves it alone.{" "}
+              <a href={href.now(state.world.id, state.story.id)}>Scene tracker</a> has everyone else.
             </p>
           </>
         ) : (
@@ -173,7 +173,7 @@ export function ScenePanel({ state, busy, actions, said }: { state: PlayState; b
               >
                 <span>
                   Someone new
-                  <small>Add a person to this world</small>
+                  <small>Add a character to this world</small>
                 </span>
               </button>
             </div>
@@ -182,7 +182,7 @@ export function ScenePanel({ state, busy, actions, said }: { state: PlayState; b
             End the scene
           </Button>
           {now && (
-            <Button look="quiet" onClick={() => setFieldsOpen(true)} disabled={busy} title="Have the tracker keep more: the moon, a wound, what is left in the purse.">
+            <Button look="quiet" onClick={() => setFieldsOpen(true)} disabled={busy} title="Have the scene tracker keep more: the moon, a wound, what is left in the purse.">
               Fields of your own
             </Button>
           )}
@@ -236,7 +236,7 @@ function CastRow({
   phaseActions: PhaseActions;
   covers: Cover[];
   coverActions: CoverActions;
-  /** What the tracker keeps about them. Null when the tracker is switched off: then one line is typed by hand. */
+  /** What the scene tracker keeps about them. Null when the scene tracker is switched off: then one line is typed by hand. */
   tracked: { person: PersonNow | undefined; now: SceneNow; actions: TrackActions } | null;
   onState: (text: string) => void;
   onLeave: () => void;
