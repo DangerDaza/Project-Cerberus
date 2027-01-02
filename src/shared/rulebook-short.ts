@@ -147,6 +147,7 @@ export function givenShort(g: Given): string {
     choking: g.amount ? `cannot breathe, exhaustion ${g.amount}` : "cannot breathe",
     unhealed: "cannot be healed",
     guarded: "protected from evil and good",
+    shunned: "harder to hit for fey, fiends and the like",
     blurred: "blurred, harder to hit",
     bold: "better at attacks",
     steeled: "better at saves",

@@ -85,6 +85,7 @@ import { isRaise, raiseViews, useRaise } from "./raises.ts";
 import { isRush, rushViews, useRush } from "./rushes.ts";
 import { isShift, shiftViews, useShift } from "./forms.ts";
 import { isLeave, leaveViews, useLeave } from "./possess.ts";
+import { dismissViews, isDismiss, useDismiss } from "./dismiss.ts";
 import { cryViews, isCry, useCry } from "./cries.ts";
 import { isVeil, useVeil, veilViews } from "./veils.ts";
 import { bookEvents, hitDiceLeftIn, endureOf, fateOf, pagesNow, requireFull, sceneIds, standingNow } from "./full.ts";
@@ -310,7 +311,7 @@ export function usesView(world: WorldDb, storyId: number, only?: number, hands =
     const person = world.getPerson(personId);
     const uses = usesNow(world, storyId, personId, used) ?? (hands ? handsFor(world, storyId, personId, scene, fight, events) : null);
     // What a stat block lets them do, which the Druid who took a beast's form has as well (acts.ts; docs/rulebook.md R225).
-    const acts = person ? [...actViews(world, storyId, person), ...rushViews(world, storyId, person), ...raiseViews(world, storyId, person), ...veilViews(world, storyId, person), ...cryViews(world, storyId, person), ...shiftViews(world, storyId, person), ...leaveViews(world, storyId, person), ...retortViews(world, storyId, person)] : [];
+    const acts = person ? [...actViews(world, storyId, person), ...rushViews(world, storyId, person), ...raiseViews(world, storyId, person), ...veilViews(world, storyId, person), ...cryViews(world, storyId, person), ...shiftViews(world, storyId, person), ...leaveViews(world, storyId, person), ...dismissViews(world, storyId, person), ...retortViews(world, storyId, person)] : [];
     if (person && !uses && acts.length > 0) out.push({ personId, name: person.name, own: personId === story.player_id, title: "", counted: [], on: [], actions: acts });
     if (!person || !uses) continue;
     const sheet = selfIn(world, storyId, personId);
@@ -392,7 +393,7 @@ function ordered(world: WorldDb, storyId: number, o: NonNullable<UseOutcome["ord
 export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): DiceRoll {
   // What it writes stands or falls together: a companion who comes with it, and the line that says so.
   const act = typeof (raw as { action?: unknown } | null)?.action === "string" && (raw as { action: string }).action.startsWith(ACT_ID);
-  return world.db.transaction(() => (act ? (isBurst(world, storyId, raw) ? useBurst : isNearby(world, raw, storyId) ? useNearby : isRush(world, storyId, raw) ? useRush : isRaise(world, storyId, raw) ? useRaise : isVeil(world, storyId, raw) ? useVeil : isCry(world, storyId, raw) ? useCry : isShift(world, storyId, raw) ? useShift : isLeave(world, storyId, raw) ? useLeave : isRetort(world, storyId, raw) ? useRetort : useAct)(world, storyId, raw, opts) : useOnce(world, storyId, raw, opts)));
+  return world.db.transaction(() => (act ? (isBurst(world, storyId, raw) ? useBurst : isNearby(world, raw, storyId) ? useNearby : isRush(world, storyId, raw) ? useRush : isRaise(world, storyId, raw) ? useRaise : isVeil(world, storyId, raw) ? useVeil : isCry(world, storyId, raw) ? useCry : isShift(world, storyId, raw) ? useShift : isLeave(world, storyId, raw) ? useLeave : isDismiss(world, storyId, raw) ? useDismiss : isRetort(world, storyId, raw) ? useRetort : useAct)(world, storyId, raw, opts) : useOnce(world, storyId, raw, opts)));
 }
 
 /** What the line of a use begins with: whether it came of somebody's training or out of their pack. */

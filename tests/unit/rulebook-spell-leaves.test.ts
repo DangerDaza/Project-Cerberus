@@ -247,6 +247,7 @@ describe("what the book says of each spell on the list", () => {
     "Flame Blade": ["You evoke a fiery blade in your free hand.", "it lasts for the duration", "The flaming blade sheds Bright Light in a 10-foot radius and Dim Light for an additional 10 feet."],
     "Starry Wisp": ["until the end of your next turn, it emits Dim Light in a 10-foot radius and can't benefit from the Invisible condition."],
     Darkvision: ["For the duration, a willing creature you touch has Darkvision with a range of 150 feet."],
+    "Dispel Evil and Good": ["For the duration, Celestials, Elementals, Fey, Fiends, and Undead have Disadvantage on attack rolls against you."],
     "Hold Monster": [
       "Choose a creature that you can see within range. The target must succeed on a Wisdom saving throw or have the Paralyzed condition for the duration.",
       "At the end of each of its turns, the target repeats the save, ending the spell on itself on a success.",

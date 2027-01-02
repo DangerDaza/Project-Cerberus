@@ -2593,7 +2593,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     // Foresight: "The spell ends early if you cast it again."
     if (entry.name === "Foresight") for (const [i, g] of gives.entries()) gives[i] = { ...g, alone: true };
     // A ward is met with a saving throw against its caster's spell save DC (src/server/rulebook/ward.ts).
-    for (const [i, g] of gives.entries()) if (g.what === "warded" || g.what === "hallowed") gives[i] = { ...g, amount: dc };
+    for (const [i, g] of gives.entries()) if (g.what === "warded" || g.what === "hallowed" || g.what === "shunned") gives[i] = { ...g, amount: dc };
     // Maze: "it makes a DC 20 Intelligence (Investigation) check", whatever its caster's spell save DC is.
     if (ownWeapon) for (const [i, g] of gives.entries()) if (g.what === "honed" || g.what === "charged") gives[i] = { ...g, word: ownWeapon, alone: true };
     if (entry.name === MAZE) for (const [i, g] of gives.entries()) if (g.breaks !== undefined) gives[i] = { ...g, breaks: 20 };

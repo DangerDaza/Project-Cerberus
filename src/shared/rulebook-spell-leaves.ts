@@ -17,6 +17,7 @@ import { hiddenKeeps, hidesKeeps, isObscured } from "./rulebook-sight.ts";
 import { UNTIL_DISPELLED } from "./rulebook-lamps.ts";
 import { GIVEN_CONDITIONS, givenWords, type GivenId } from "./rulebook-lasting.ts";
 import { givenFrom, type Leaves } from "./rulebook-leaves.ts";
+import { DISPEL_EVIL, DISPEL_KEEPS, DISPEL_KINDS } from "./rulebook-dismiss.ts";
 import { GUARDED_KINDS } from "./rulebook-kind.ts";
 import { FLY, FLY_FEET, FLY_KEEPS, LEVITATE, LEVITATE_KEEPS, LIFT_FEET } from "./rulebook-aloft.ts";
 import {
@@ -381,6 +382,9 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // "Until the spell ends, one willing creature you touch has Resistance to Bludgeoning, Piercing, and Slashing damage."
   Stoneskin: { on: "target", leaves: [long("resists", 60, { kinds: ["Bludgeoning", "Piercing", "Slashing"] })], most: 1 },
   // ---- level 5
+  // "For the duration, Celestials, Elementals, Fey, Fiends, and Undead have Disadvantage on attack rolls against you."
+  // Its two functions are buttons of their own (src/server/rulebook/dismiss.ts).
+  [DISPEL_EVIL]: { on: "self", leaves: [minute("shunned", { kinds: DISPEL_KINDS })], says: DISPEL_KEEPS },
   "Dominate Person": { on: "fail", leaves: ruleLeaves, most: 1, fought: true, lasts: personLasts, endsSaved: true, says: DOMINATE_KEEPS },
   "Hold Monster": { on: "fail", leaves: [minute("paralyzed", { again: true })], most: 1, more: true },
   // ---- level 6

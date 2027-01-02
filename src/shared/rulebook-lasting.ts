@@ -183,6 +183,8 @@ export const GIVEN_IDS = [
    * them or would leave one of the two on them (src/server/rulebook/stance.ts, proof.ts, lean.ts).
    */
   "guarded",
+  /** Creatures of the kinds in `kinds` have Disadvantage on attack rolls against them, and no more than that; `amount` is the spell save DC (Dispel Evil and Good, src/shared/rulebook-dismiss.ts). */
+  "shunned",
   /**
    * The weapon named in `word` is a magic weapon while they wield it, with `amount` added to its attack rolls and
    * damage rolls (Magic Weapon: "Until the spell ends, that weapon becomes a magic weapon with a +1 bonus to attack
@@ -462,7 +464,7 @@ export interface Given {
   stirs?: true;
   /** For "jinxed": the ability whose saving throws it is about. For "enhanced": the ability whose checks it is about. */
   ability?: string;
-  /** For "resists": the damage types they have Resistance to, by the book's names. For "guarded": the kinds of creature they are protected against. */
+  /** For "resists": the damage types they have Resistance to, by the book's names. For "guarded" and "shunned": the kinds of creature they are protected against. */
   kinds?: readonly string[];
   /** For "braced": the condition their saving throws to avoid or end have Advantage on, by key. */
   against?: string;
@@ -1326,6 +1328,9 @@ export const lastingScorched = (on: readonly Given[], personId: number): string[
 /** What protects somebody against a creature of one kind now (Protection from Evil and Good), or nothing: of a kind the app does not know, nothing. */
 export const lastingGuard = (on: readonly Given[], personId: number, kind: string | undefined): Given | undefined =>
   kind === undefined ? undefined : on.find((g) => g.what === "guarded" && g.personId === personId && (g.kinds ?? []).includes(kind));
+/** And what has the attack rolls of such a creature against them at Disadvantage: that, or Dispel Evil and Good, which keeps off nothing else. */
+export const lastingShuns = (on: readonly Given[], personId: number, kind: string | undefined): Given | undefined =>
+  lastingGuard(on, personId, kind) ?? (kind === undefined ? undefined : on.find((g) => g.what === "shunned" && g.personId === personId && (g.kinds ?? []).includes(kind)));
 
 /** spells/spell-descriptions/protection-from-evil-and-good: "The target also can't be possessed by or gain the Charmed or Frightened conditions from them." */
 export const GUARD_OFF: readonly string[] = ["charmed", "frightened"];
@@ -1558,6 +1563,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   berries: (g) => `${g.who} holds ${g.amount ?? 0} ${g.amount === 1 ? "berry" : "berries"} (eating one takes a Bonus Action and restores 1 Hit Point)`,
   honed: (g) => `${g.who}'s ${g.word ?? "weapon"} is a magic weapon, with +${g.amount ?? 1} to its attack rolls and damage rolls`,
   guarded: (g) => `${g.who} is protected against ${kindsListed(g.kinds ?? [])}: their attack rolls against ${g.who} have Disadvantage, and they cannot leave ${g.who} Charmed or Frightened`,
+  shunned: (g) => `attack rolls of ${kindsListed(g.kinds ?? [])} against ${g.who} have Disadvantage`,
   warded: (g) => `${g.who} is warded (an attack roll or a damaging spell aimed at them first takes a Wisdom saving throw against ${g.amount ? g.amount : "the caster's spell save DC"}, or it goes to somebody else or is lost)`,
 };
 /** Acid or rust has had all of it: no spell mends what is not there. */

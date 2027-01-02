@@ -4,9 +4,11 @@
 //
 // think.ts weighs all a turn could hold. These are a part of it, and go through what their buttons use.
 
+import { ACT_ID } from "../../shared/rulebook-acts.ts";
 import { attacksOf, averageOf, type Attack, type DamagePart } from "../../shared/rulebook-attack.ts";
-import { bindWorth, dangerOf, dealt, freeWorth, lossOf, ROUNDS_AHEAD, stopWorth, type Blow, type Choice, type Weighed } from "../../shared/rulebook-choose.ts";
+import { bindWorth, dangerOf, dealt, freeWorth, harmWorth, lossOf, ROUNDS_AHEAD, stopWorth, type Blow, type Choice, type Weighed } from "../../shared/rulebook-choose.ts";
 import { areaOf } from "../../shared/rulebook-area.ts";
+import { BREAK, DISMISS, dispelOf } from "../../shared/rulebook-dismiss.ts";
 import type { Fighter } from "../../shared/rulebook-fight.ts";
 import { onFire } from "../../shared/rulebook-fire.ts";
 import type { Standing } from "../../shared/rulebook-full.ts";
@@ -20,6 +22,7 @@ import { traitOf } from "../../shared/rulebook-traits.ts";
 import { attacksWith, type Cost } from "../../shared/rulebook-turn.ts";
 import { woundOn } from "../../shared/rulebook-wound.ts";
 import type { WorldDb } from "../db/worlddb.ts";
+import { dismissChance, dismissFor, useDismiss } from "./dismiss.ts";
 import { bestWay, grab } from "./grapple.ts";
 import { castingNow } from "./hold.ts";
 import { rollLean } from "./lean.ts";
@@ -109,6 +112,32 @@ export function helps(k: Knows): void {
         grab(world, storyId, { personId: id, targetId: f.personId, does: "wake" }, { writing: false });
       } });
     }
+  }
+  if (dispelOf(lasting, id) && k.free(["magic"])) dismisses(k);
+}
+
+/**
+ * Whoever holds Dispel Evil and Good can spend it on a friend whom such a creature has a hold of, or on the creature
+ * itself (dismiss.ts; docs/rulebook.md R283): sent home it is out of the fight, as if it were struck down.
+ */
+function dismisses(k: Knows): void {
+  const { world, storyId, me } = k;
+  const who = { id: me.personId, name: me.name };
+  const go = (action: string, at: Fighter): (() => void) => () => {
+    k.goTo(at.personId);
+    useDismiss(world, storyId, { personId: me.personId, action: `${ACT_ID}${action}`, target: at.personId }, { writing: false });
+  };
+  for (const f of k.friends) {
+    if (!k.handy(f.personId) || dismissFor(world, storyId, who, BREAK, { id: f.personId, name: f.name }, false) !== "") continue;
+    const has = k.lasting.filter((g) => g.personId === f.personId).map((g) => g.what);
+    const share = has.includes("possessed") ? 2.5 : has.includes("charmed") ? 1 : 0.6;
+    k.add({ key: `frees/${f.personId}`, worth: share * mightOf(k, f.personId), takes: "action", says: f.personId === me.personId ? `${me.name} shakes off what has a hold on them.` : `${me.name} goes to free ${f.name} of what has a hold on them.`, run: go(BREAK, f) });
+  }
+  for (const f of k.enemies) {
+    if (!k.handy(f.personId) || dismissFor(world, storyId, who, DISMISS, { id: f.personId, name: f.name }, false) !== "") continue;
+    const w = k.weigh(f.personId);
+    const chance = dismissChance(world, storyId, who, { id: f.personId, name: f.name });
+    k.add({ key: `dismiss/${f.personId}`, worth: harmWorth(w, [{ chance, deals: w.hp }]), takes: "action", says: `${me.name} goes to send ${f.name} back where it came from.`, run: go(DISMISS, f) });
   }
 }
 

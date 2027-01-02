@@ -5,7 +5,7 @@
 
 import { fightIn } from "../../shared/rulebook-legends.ts";
 import { aKind, kindOf } from "../../shared/rulebook-kind.ts";
-import { guardLean, lastingDice, lastingGuard, lastingHelp, lastingLean, lastingLess, lastingOf, type DiceFor, type Given, type SceneMark } from "../../shared/rulebook-lasting.ts";
+import { guardLean, lastingDice, lastingShuns, lastingHelp, lastingLean, lastingLess, lastingOf, type DiceFor, type Given, type SceneMark } from "../../shared/rulebook-lasting.ts";
 import { inAura } from "./wards.ts";
 import { shownBy } from "../../shared/rulebook-lamps.ts";
 import { helpLean } from "../../shared/rulebook-help.ts";
@@ -142,8 +142,8 @@ export function leanNow(world: WorldDb, storyId: number, by: number, target: num
   const given = lastingLean(inAura(world, storyId, lasting), by, target, targetName);
   // spells/spell-descriptions/protection-from-evil-and-good: "Creatures of those types have Disadvantage on attack
   // rolls against the target." What kind somebody is, their sheet says; in a Beast's form, the Beast's.
-  const kind = lasting.some((g) => g.what === "guarded" && g.personId === target) ? kindOf(sheetIn(world, storyId, by)) : undefined;
-  const guard = lastingGuard(lasting, target, kind);
+  const kind = lasting.some((g) => (g.what === "guarded" || g.what === "shunned") && g.personId === target) ? kindOf(sheetIn(world, storyId, by)) : undefined;
+  const guard = lastingShuns(lasting, target, kind);
   if (guard && kind) given.worse.push(guardLean(guard.source, targetName, aKind(kind)));
   const beside = besideLean(world, storyId, by, target, targetName, stance);
   const fight = fightIn(linesNow(world, storyId));

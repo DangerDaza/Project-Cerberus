@@ -72,6 +72,8 @@ export interface RollWay {
   tool?: ToolId;
   /** The number it is against, where each way has its own (rulebook-bonds.ts). */
   dc?: number;
+  /** It is made against a spell, which a Trait such as Magic Resistance asks about. */
+  spell?: true;
 }
 
 /** The better of two rolls of someone's, and how likely it is to succeed. Nothing is thrown. */
@@ -89,7 +91,7 @@ export function bestWay(world: WorldDb, storyId: number, who: { id: number; name
     const best = planCheckBest(
       sheet,
       names,
-      { ...at, raging: isOn(world, storyId, who.id, "rage"), large: isOn(world, storyId, who.id, "large-form"), lean, advantage: false, disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false },
+      { ...at, ...(w.spell ? { againstSpell: true } : {}), raging: isOn(world, storyId, who.id, "rage"), large: isOn(world, storyId, who.id, "large-form"), lean, advantage: false, disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false },
       goal,
     );
     evenOut(world, storyId, who.id, best.plan);

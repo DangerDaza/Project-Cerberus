@@ -88,8 +88,8 @@ export function keepsWorth(k: Knows, whats: readonly string[], x: number, leaves
   if (whats.includes("ac-least")) return armor(amount("ac-least") - k.ac(x));
   // The action it gives is for one blow, or for running, hiding and the like: never for a spell.
   if (whats.includes("hasted")) return (Math.max(0, ...attacksOf(sheet).map((a) => a.damage.reduce((n, d) => n + averageOf(d), 0))) * 0.6 + AC_SHARE * amount("ac") * danger) * lasts;
-  if (whats.includes("guarded")) {
-    const kinds = leaves.find((l) => l.what === "guarded")?.kinds ?? [];
+  if (whats.includes("guarded") || whats.includes("shunned")) {
+    const kinds = leaves.find((l) => l.what === "guarded" || l.what === "shunned")?.kinds ?? [];
     const of = k.enemies.filter((f) => kinds.includes(kindOf(k.sheet(f.personId)) ?? "")).length / Math.max(1, k.enemies.length);
     return 0.35 * danger * of * lasts;
   }
