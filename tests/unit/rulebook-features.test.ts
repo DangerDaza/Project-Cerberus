@@ -90,6 +90,7 @@ const SENTENCES: Record<FeatureId, string> = {
   "dwarven-resilience": "You also have Advantage on saving throws you make to avoid or end the Poisoned condition.",
   "powerful-build": "***Powerful Build.*** You have Advantage on any ability check you make to end the Grappled condition.",
   "magic-resistance": "",
+  "greater-magic-resistance": "",
   "pack-tactics": "",
   "breathes-water": "",
   "water-only": "",
@@ -108,12 +109,12 @@ const SENTENCES: Record<FeatureId, string> = {
 
 describe("what the book says of each feature", () => {
   it("has the sentence the code follows, in the section the feature names", () => {
-    expect(all).toHaveLength(36);
-    expect(FEATURES_MOST).toBe(36);
-    expect(new Set(all.map((f) => f.id)).size).toBe(36);
+    expect(all).toHaveLength(37);
+    expect(FEATURES_MOST).toBe(37);
+    expect(new Set(all.map((f) => f.id)).size).toBe(37);
     for (const f of all) {
       // Printed in each stat block that has it, which the next test but one reads.
-      if (["magic-resistance", "pack-tactics", "breathes-water", "water-only", "long-breath", "flyby", "corrosive", "stinging", "quick-dash", "quick-slip", "quick-hide", "gloom-hide"].includes(f.id)) continue;
+      if (["magic-resistance", "greater-magic-resistance", "pack-tactics", "breathes-water", "water-only", "long-breath", "flyby", "corrosive", "stinging", "quick-dash", "quick-slip", "quick-hide", "gloom-hide"].includes(f.id)) continue;
       expect(words(f.section), f.name).toContain(SENTENCES[f.id as FeatureId]);
       expect(f.does.length, f.name).toBeGreaterThan(10);
     }

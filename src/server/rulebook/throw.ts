@@ -52,7 +52,7 @@ export function checkFor(world: WorldDb, storyId: number, personId: number, plan
   }
   // "the new roll has Advantage": with Disadvantage on the roll as well, the two cancel, however many of each there
   // are (playing-the-game/d20-tests/advantage-disadvantage/they-dont-stack).
-  if (mend?.better && !plan.fails) {
+  if (mend?.better && !plan.fails && !plan.succeeds) {
     if (plan.worse && plan.mode === "disadvantage") plan.because.push("Advantage and Disadvantage cancel: one die.");
     plan.mode = plan.worse ? "normal" : "advantage";
     // Whoever's next roll is to have neither has neither. The reason is said once.

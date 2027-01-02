@@ -35,6 +35,7 @@ import {
   SLOW_FAILS,
   castCost,
   castHead,
+  glancedSays,
   castHolds,
   castRollLine,
   castingOf,
@@ -87,7 +88,7 @@ import { againCost, isLong, legendWhy, missing, cantripCost, reaimed, spellCost,
 import { charge, d4sNow, lastingNow, leanNow, linesNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { bodily } from "./traits.ts";
 import { isSwarm, mending } from "./mends.ts";
-import { swarmKeeps, traitOf, walksWebs } from "../../shared/rulebook-traits.ts";
+import { REFLECTS_AT, SHAPING, SPELL_PROOF_MISS, fixedWhy, reflectsWhy, shellWhy, swarmKeeps, traitOf, walksWebs } from "../../shared/rulebook-traits.ts";
 import { fillsArea, passedWhy, turnedWhy, wardOn, wardSave } from "./ward.ts";
 import { imageKept, imageOn, imageThrow, unfooled } from "./image.ts";
 import { unfooledWhy } from "../../shared/rulebook-image.ts";
@@ -1960,8 +1961,25 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     }
     return ofColor.get(ray.color)!;
   };
+  // monsters-a-z/tarrasque: "If the tarrasque is targeted by a *Magic Missile* spell or a spell that requires a ranged attack
+  // roll, roll 1d6." One die for the whole of a casting, whatever it sends at them (docs/rulebook.md R288).
+  const shells = new Map<number, { name: string; who: string; rolled: number }>();
+  if (effect && (effect.attack === "ranged" || (effect.sure && entry.name === "Magic Missile"))) {
+    for (const t of new Set(each)) {
+      const shell = traitOf(sheetIn(world, storyId, t.id), "reflects");
+      if (!shell || t.id === caster.id) continue;
+      const rolled = dieOf(t.id, 6);
+      shells.set(t.id, { name: shell.name, who: t.name, rolled });
+      ownWhy.push(reflectsWhy(shell.name, rolled, t.name, caster.name));
+      if (rolled < REFLECTS_AT) continue;
+      // "turning the caster into the target"
+      struck.set(caster.id, (struck.get(caster.id) ?? 0) + (struck.get(t.id) ?? 1));
+      each = each.map((x) => (x.id === t.id ? caster : x));
+    }
+  }
   for (const target of each) {
     const targetSheet = sheetIn(world, storyId, target.id);
+    const shell = shells.get(target.id);
     // A raging Barbarian takes half of Bludgeoning, Piercing and Slashing damage.
     const plainVitals = vitalsNow(world, storyId, target.id);
     // Somebody whom spells hurt half as much has Resistance to all a spell does.
@@ -2063,6 +2081,13 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
         thrown.hit = false;
         thrown.crit = false;
       }
+      // monsters-a-z/rakshasa: "the attack rolls of spells automatically miss it".
+      const proofed = hasFeature(targetSheet.features, "greater-magic-resistance");
+      if (shell || proofed) {
+        thrown.hit = false;
+        thrown.crit = false;
+        plan.because.push(shell ? shellWhy(shell.name) : SPELL_PROOF_MISS);
+      }
       crit = thrown.crit;
       result.attack = {
         how: plan.how,
@@ -2080,7 +2105,9 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
         ],
         ...(image?.image ? { image: image.image } : {}),
       };
-      if (mirrored) {
+      if (shell) {
+        // "the tarrasque is unaffected": nothing that a miss would do does it either.
+      } else if (mirrored) {
         // Nothing of the spell reaches them: "The duplicates otherwise ignore all other damage and effects."
       } else if (thrown.hit) {
         const spellParts = damageNow();
@@ -2112,8 +2139,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
       const count = struck.get(target.id) ?? 1;
       // spells/spell-descriptions/shield: "you take no damage from Magic Missile", until their next turn begins.
       const shield = entry.name === "Magic Missile" && lastingNow(world, storyId).some((g) => g.personId === target.id && g.what === "ac" && g.source === "Shield");
-      result.sure = { one: shots.one, count, ...(shield ? { stopped: "their Shield" } : {}) };
-      if (!shield) result.damage = empowerNow(Array.from({ length: count }, () => feebleNow(rollDamage(damageNow(), false, damageDie))).flat());
+      result.sure = { one: shots.one, count, ...(shield ? { stopped: "their Shield" } : shell ? { stopped: `their ${shell.name}` } : {}) };
+      if (!shield && !shell) result.damage = empowerNow(Array.from({ length: count }, () => feebleNow(rollDamage(damageNow(), false, damageDie))).flat());
     } else if (heats && damageTaken(rolled, vitals).taken <= 0) {
       // "If a creature is holding or wearing the object and takes the damage from it": unhurt, there is nothing to save against.
       result.damage = rolled;
@@ -2184,16 +2211,20 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
       // spells/spell-descriptions/blight: "A Plant creature automatically fails the save."
       // spells/spell-descriptions/flesh-to-stone: "Constructs automatically succeed on the save."
       const fought = its?.safe?.foes === true && foes.has(target.id);
-      const proven = ofTheirKind?.how === "succeeds" || fought;
+      // monsters-a-z/stone-golem: "The golem can't shape-shift."
+      const fixed = SHAPING.has(entry.name) ? traitOf(targetSheet, "fixed") : undefined;
+      if (fixed) plan.because.push(fixedWhy(fixed.name));
+      const proven = ofTheirKind?.how === "succeeds" || fought || fixed !== undefined;
       if (fought) plan.because.push(`${entry.name}: they succeed without a roll, since ${caster.name}'s side is fighting them.`);
       else if (ofTheirKind?.how === "succeeds") plan.because.push(ofTheirKind.why);
-      if (ofTheirKind?.how === "fails" && !spared && !plan.fails) {
+      if (ofTheirKind?.how === "fails" && !spared && !plan.fails && !plan.succeeds) {
         plan.fails = ofTheirKind.why;
         plan.because.push(ofTheirKind.why);
       }
       // spells/spell-descriptions/levitate: "An unwilling creature that succeeds on a Constitution saving throw is unaffected."
       if (entry.name === LEVITATE && how !== "again" && !plan.fails && sideWith(world, storyId, caster.id, target.id)) {
         plan.fails = `${target.name} is willing, and makes no saving throw.`;
+        delete plan.succeeds;
         plan.because.push(plan.fails);
         lets = true;
       }
@@ -2201,6 +2232,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
       // whoever wants to be calmed lets it happen.
       if (kept && how !== "again" && !plan.fails && takesWilling(entry.name, choice) && (target.id === caster.id || sideWith(world, storyId, caster.id, target.id))) {
         plan.fails = `${target.name} is willing, and makes no saving throw.`;
+        delete plan.succeeds;
         plan.because.push(plan.fails);
         lets = true;
       }
@@ -2214,7 +2246,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
         plan.extra += COVER_AC[covered];
         plan.because.push(`${covered === "half" ? "Half" : "Three-Quarters"} Cover: ${COVER_AC[covered]} more on the saving throw.`);
       }
-      if (!plan.fails && !awake && !spared && !proven) {
+      if (!plan.fails && !plan.succeeds && !awake && !spared && !proven) {
         const d4 = d4sNow(world, storyId, target.id, (sides) => dieOf(target.id, sides));
         plan.extra += d4.plus;
         plan.because.push(...d4.because);
@@ -2815,6 +2847,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     slot,
     concentration,
     ...(recalled ? { recalled: true as const } : {}),
+    ...(shells.size > 0 ? { glanced: [...shells.values()].map((s) => ({ target: s.who, ...(s.rolled >= REFLECTS_AT ? { back: true as const } : {}) })) } : {}),
     ...(over || (bead && beadHeld) ? { over: true as const } : {}),
     // A readied spell that is let go of is the one they were holding, and nothing they held is given up for it.
     dropped: concentration && !opts.releases && state.holding && state.holding !== entry.name ? state.holding : "",
@@ -2832,7 +2865,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     ...(metaDone.length > 0 ? { meta: metaDone } : {}),
     ...(spot.id !== caster.id ? { from: spot.name } : {}),
   };
-  const parts: string[] = [bead ? beadBursts(caster.name, targets.map((t) => t.name)) : castHead(made), tookSays, metaTold(metaDone)];
+  const parts: string[] = [bead ? beadBursts(caster.name, targets.map((t) => t.name)) : castHead(made), glancedSays(made), tookSays, metaTold(metaDone)];
   for (const res of results) {
     if (res.strike) parts.push(onHitSays(made.who, res.strike));
     parts.push(castRollLine(made, res));

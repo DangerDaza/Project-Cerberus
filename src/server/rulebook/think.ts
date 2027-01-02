@@ -70,7 +70,7 @@ import { UserError } from "../errors.ts";
 import { actReaches, actWants, actsSpent, spentWhy } from "./acts.ts";
 import { answersNow } from "./answer.ts";
 import { pressedBy } from "./attack.ts";
-import { traitOf } from "../../shared/rulebook-traits.ts";
+import { SHAPING, traitOf } from "../../shared/rulebook-traits.ts";
 import { searedNow } from "./nearby.ts";
 import { lostNow } from "./drops.ts";
 import { boardNow, nearerWay, jumpSpot, landAt, runsNearer, spotFor, stepUp, strikesFar, walkOf, walkWay, wingsNow, writeMove, type Wants } from "./board.ts";
@@ -540,6 +540,7 @@ function deedsOf(m: Mind): Deed[] {
   /** How likely somebody fails their saving throw against a spell of theirs. */
   const failOf = (s: SpellView, c: CastingView, at: number): number => {
     if (s.name === "Web" && traitOf(sheets.get(at)!, "webs")) return 0;
+    if (SHAPING.has(s.name) && traitOf(sheets.get(at)!, "fixed")) return 0;
     const ability = s.effect?.save;
     if (!ability) return 1;
     const plan = planCheck(sheets.get(at)!, conditions(at), {
@@ -551,6 +552,7 @@ function deedsOf(m: Mind): Deed[] {
   };
   /** How likely a spell attack of theirs hits. */
   const hitOf = (s: SpellView, c: CastingView, at: number): number => {
+    if (hasFeature(sheets.get(at)!.features, "greater-magic-resistance") || (s.effect?.attack === "ranged" && traitOf(sheets.get(at)!, "reflects"))) return 0;
     const lean = leanAt(id, at);
     const worse = lean.worse.length > 0 || keys(id).some((k) => ATTACK_EFFECTS[k]?.own === "disadvantage" || (ATTACK_EFFECTS[k]?.own === "disadvantage-on-others" && !grips.every((g) => g.by === at))) || (s.effect?.attack === "ranged" && pressed(id));
     const better = lean.better.length > 0 || keys(at).some((k) => ["restrained", "paralyzed", "stunned", "unconscious", "blinded", "petrified"].includes(k));
@@ -563,7 +565,7 @@ function deedsOf(m: Mind): Deed[] {
     const deals = takenOf(dice.damage, at);
     const count = s.shots ? shotCount(s.shots, { level: s.level, slot: level, casterLevel: c.level }) : 1;
     const fails = failOf(s, c, at);
-    const one: Blow = e.attack ? { chance: hitOf(s, c, at), deals } : e.save ? { chance: e.half ? 1 : fails, deals: e.half ? deals * (fails + (1 - fails) / 2) : deals } : { chance: 1, deals };
+    const one: Blow = e.attack || (s.name === "Magic Missile" && traitOf(sheets.get(at)!, "reflects")) ? { chance: e.attack ? hitOf(s, c, at) : 0, deals } : e.save ? { chance: e.half ? 1 : fails, deals: e.half ? deals * (fails + (1 - fails) / 2) : deals } : { chance: 1, deals };
     return Array.from({ length: count }, () => one);
   };
   /** Whether one of theirs stands at arm's length of an enemy, where an area would catch them both. */

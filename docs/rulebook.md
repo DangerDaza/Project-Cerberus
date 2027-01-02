@@ -14522,9 +14522,8 @@ says so (pick 1481).
 Mended on the way: on a phone the panel of what has happened (R191) slid across the map each time a
 list closed over it. It waits beyond the edge now.
 
-Not done: a Frost
-Giant’s War Cry; a Roc’s Swoop; a Nalfeshnee’s Horror Nimbus; a
-Weretiger’s Prowl; changes of shape; and a Dryad’s way through the trees. A sheet saved before this
+Done since: a Frost Giant’s War Cry and a Dryad’s way through the trees (R277 to R282), changes of shape (R274), and a Roc’s
+Swoop (R286). A sheet saved before this
 keeps what it had; filled in from the rule book again it has these too.
 
 Code: `src/shared/rulebook-rushes.ts` reads them, `src/server/rulebook/rushes.ts` plays them,
@@ -14898,8 +14897,8 @@ air who will come down to strike, and so do the app’s own enemies, but for bea
 *Take it back* takes off a rise and a walk like any other.
 
 Not done: a way across *Grease* or *Spike Growth* on wings is still on the ground unless they go up 5 feet first;
-carrying off whoever is held, as a Roc does; the wings of an Imp, a Quasit or a Vampire in another shape;
-Swim, Climb and Burrow Speeds; the 40 feet a familiar can have from *Investment of the Chain Master*, which can be
+the wings of an Imp, a Quasit or a Vampire in another shape;
+Climb and Burrow Speeds; the 40 feet a familiar can have from *Investment of the Chain Master*, which can be
 written on its sheet; how high a room is; going only part of the way up to somebody out of reach.
 
 Code: `flightOf`, `goesBy` and `fallsNow` in `src/shared/rulebook-aloft.ts`, `readFly` in
@@ -15514,7 +15513,7 @@ What the app plays of them is all that the thirty stat blocks have, but for one:
 - **A Tarrasque’s World-Shaking Movement**, which knocks people down and breaks their Concentration, and **a Unicorn’s
   Shimmering Shield**, for itself or for somebody on its side.
 
-Left to the story: a Kraken’s Toxic Ink, which works only “while it is underwater”.
+A Kraken’s Toxic Ink, which works only “while it is underwater”, is R287.
 
 What the book leaves open, and what was picked:
 
@@ -15573,8 +15572,8 @@ What the book leaves open, and what was picked:
 - In a world where enemies fight plainly (R210) enemies do none of these, but for the half of the damage a guardian takes and
   a Shrieker’s noise, which are no choice of theirs (pick 1604).
 
-Three Reactions are still words alone: an Octopus’s and a Giant Octopus’s Ink Cloud, which need it to be underwater, and the
-Protective Magic of a Lich, a Mage and an Archmage, which is Counterspell and Shield and is done as those are.
+The Ink Cloud of an Octopus and a Giant Octopus is R287. The Protective Magic of a Lich, a Mage and an Archmage is still words
+alone: it is Counterspell and Shield, and is done as those are.
 
 *Take it back* takes each of them back with the blow, the walk or the turn it answered.
 
@@ -16463,3 +16462,84 @@ Picks:
 
 Code: `src/shared/rulebook-alter.ts`, `src/shared/rulebook-gills.ts`, `src/server/rulebook/alter.ts`. Tests: `tests/unit/rulebook-alter.test.ts`.
 With the stand-in only, all of R283 to R285.
+
+## R286. A Roc’s Swoop, and a fall into deep water
+
+“If the roc has a creature Grappled, the roc flies up to half its Fly Speed without provoking Opportunity Attacks and drops that creature.”
+*Swoop* is a button among the roc’s features, a Bonus Action with its Recharge. It asks whom they drop and from how high, and says what each
+height would do. The roc stays up there. Whoever it lets go of falls by R236’s rule.
+
+A roc the app plays strikes first, and then lets go of somebody from as high as it gets.
+
+**A fall that ends in deep water.** “A creature that falls into water or another liquid can use its Reaction to make a DC 15 Strength
+(Athletics) or Dexterity (Acrobatics) check to hit the surface head or feet first.” If it succeeds, “any damage resulting from the fall is
+halved.” That goes for every fall on a map, not for a roc’s alone.
+
+Picks:
+
+- 1740: the roc goes straight up with them, in steps of 10 feet, and lets go over the square they were on.
+- 1741: whoever has wings stays up in the air when let go of, and whoever a spell has floating floats.
+- 1742: the check for a dive is made without being asked for, by whoever has a Reaction left and can act. They could lose nothing by it but
+  the Reaction. Shallow water breaks no fall.
+
+Code: `src/shared/rulebook-rushes.ts`, `src/server/rulebook/rushes.ts`, `settleFalls` in `src/server/rulebook/height.ts`. Tests:
+`tests/unit/rulebook-swoop.test.ts`.
+
+## R287. Ink, and an Aboleth’s slime
+
+**Ink Cloud.** A Giant Octopus’s is for when it “takes damage while underwater”, and a small Octopus’s for when “A creature ends its turn
+within 5 feet of the octopus while underwater.” It “releases ink that fills a 10-foot Cube centered on itself, and the octopus moves up to its
+Swim Speed.” The cloud is an area on the map, Heavily Obscured for a minute, and it hides only who is under water.
+
+An octopus the app plays lets it out at the first harm and is off. The player’s own is asked when a blow or a spell has done its harm, as with
+every Reaction of that kind, and says whether it goes or stays. The small one is pressed among its features, right after the turn it answers.
+
+**Toxic Ink.** A Kraken’s Legendary Action, for “each creature in a 15-foot Emanation originating from the kraken while it is underwater”:
+Blinded and Poisoned until the end of its next turn. It is off as soon as somebody failed.
+
+**Mucus Cloud.** An Aboleth’s slime reaches whoever is within 5 feet of it under water as its turn ends. “The target is cursed. Until the
+curse ends, the target’s skin becomes slimy, the target can breathe air and water, and it can’t regain Hit Points unless it is underwater.”
+No healing and no rest gives Hit Points back to whoever has it, unless they are in deep water, and the app says why. Remove Curse ends it.
+*Ten minutes dry* is a button among their features for the rest of it: “the creature takes 6 (1d12) Acid damage at the end of every 10 minutes
+unless moisture is applied to its skin before those minutes have passed.”
+
+Picks:
+
+- 1743: an octopus or a Kraken the app plays swims as far from everybody it fights as its Swim Speed goes, through deep water only, and takes
+  along whom it holds. The player says only whether their own octopus goes.
+- 1744: the ink is as big as the book says and lies where the octopus was. A strong current that scatters it stays with the story.
+- 1745: the Reaction is offered for a blow or a spell, and not for harm that an area does by itself.
+- 1746: the Kraken’s move is printed under what becomes of whoever fails, so with nobody failing it stays where it is.
+- 1747: the slime is on everybody within 5 feet, the Aboleth’s own side too, and on nobody twice.
+- 1748: whether anybody kept their skin wet is the story’s to say, so the ten minutes are pressed, and never in a fight.
+- 1749: outside a fight the app counts nobody as under water, so no rest heals them until the curse is lifted.
+
+Code: `src/shared/rulebook-ink.ts`, `src/server/rulebook/ink.ts`, `src/server/rulebook/slime.ts`, `src/shared/rulebook-curses.ts`. Tests:
+`tests/unit/rulebook-ink.test.ts`, `tests/unit/rulebook-slime.test.ts`, `tests/unit/rulebook-legendary-acts.test.ts`.
+
+## R288. What no spell gets past
+
+- **A Rakshasa’s Greater Magic Resistance**: “The rakshasa automatically succeeds on saving throws against spells and other magical effects,
+  and the attack rolls of spells automatically miss it.” Its saving throws against spells succeed with no die thrown, and a spell’s attack
+  roll misses it, a 20 too. It stands among the features of a sheet, so a world’s own creature can have it.
+- **A Tarrasque’s Reflective Carapace**: “If the tarrasque is targeted by a *Magic Missile* spell or a spell that requires a ranged attack
+  roll, roll 1d6.” On 1 to 5 nothing of the spell touches it, not even what a miss would do. On a 6 it “reflects the spell, turning the caster
+  into the target.”
+- **A golem’s Immutable Form**: “The golem can’t shape-shift.” It succeeds against *Polymorph* and *True Polymorph* without a roll.
+
+Casters the app plays know all three, and cast something else.
+
+Picks:
+
+- 1750: one d6 for a whole casting. Every dart or ray at the Tarrasque goes the way that die says.
+- 1751: the attack roll at a Rakshasa is thrown and shown, as a miss.
+- 1752: a trait goes before what a condition does to a saving throw: a Paralyzed Rakshasa still succeeds against a spell.
+- 1753: a Rakshasa that wants a spell on it, from its own side, lets it happen.
+- 1754: “other magical effects” are counted here as they are for Magic Resistance: spells.
+
+Not done: what *Polymorph* makes of somebody is still the story’s, and only its saving throw is played; the burst of an *Ice Knife* beside a
+Tarrasque it was thrown at; and that no spell finds out a Rakshasa’s thoughts or its kind, which stays with the story.
+
+Code: `greater-magic-resistance` in `src/shared/rulebook-features.ts`, `succeeds` in `src/shared/rulebook-play.ts`, `reflects` and `fixed` in
+`src/shared/rulebook-traits.ts`, `src/server/rulebook/cast.ts`. Tests: `tests/unit/rulebook-spellproof.test.ts`. With the stand-in only, all
+of R286 to R288.

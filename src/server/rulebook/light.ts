@@ -856,7 +856,7 @@ export function rollCheck(
   if (opts.settles) noTape();
   else beginRoll("check", raw);
   // Bless and Bane: a d4 on a saving throw, or off it. Full worlds only, where a fight's lines can leave them.
-  if (!plan.fails && getSetting(world).mode === "full") {
+  if (!plan.fails && !plan.succeeds && getSetting(world).mode === "full") {
     const d4 = d4sNow(world, storyId, person.id, (sides) => dieOf(person.id, sides), { kind: input.kind });
     plan.extra += d4.plus;
     plan.because.push(...d4.because);

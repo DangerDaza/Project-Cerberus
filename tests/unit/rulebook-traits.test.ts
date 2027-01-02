@@ -96,7 +96,7 @@ describe("what the book says", () => {
 
   it("who is bad company: as a turn begins beside them, or as their own ends", () => {
     expect(have("reeks")).toEqual(["Ghast", "Hezrou", "Pit Fiend", "Sea Hag"]);
-    expect(have("glows")).toEqual(["Azer Sentinel", "Balor", "Fire Elemental", "Remorhaz", "Salamander"]);
+    expect(have("glows")).toEqual(["Aboleth", "Azer Sentinel", "Balor", "Fire Elemental", "Remorhaz", "Salamander"]);
     expect(have("pricks")).toEqual(["Barbed Devil"]);
     expect(have("babbles")).toEqual(["Gibbering Mouther"]);
     expect(have("mires")).toEqual(["Gibbering Mouther"]);

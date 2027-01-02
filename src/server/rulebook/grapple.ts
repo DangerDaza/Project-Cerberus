@@ -105,7 +105,7 @@ export function roll(world: WorldDb, storyId: number, who: { id: number; name: s
   const best = bestWay(world, storyId, who, kind, dc, against, by, only, worse);
   const { plan, ability, skill } = best;
   const goal = best.dc ?? dc;
-  if (!plan.fails) {
+  if (!plan.fails && !plan.succeeds) {
     const d4 = d4sNow(world, storyId, who.id, (sides) => dieOf(who.id, sides), { kind });
     plan.extra += d4.plus;
     plan.because.push(...d4.because);

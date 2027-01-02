@@ -720,6 +720,9 @@ export function againstWords(against: readonly string[] | undefined): string {
 }
 
 /** What a check works out to before any die is thrown. */
+/** What a Rakshasa's Greater Magic Resistance makes of a saving throw against a spell. */
+const SPELL_PROOF_SAVE = "Greater Magic Resistance: it succeeds against any spell.";
+
 export interface CheckPlan {
   modifier: number;
   /** The Proficiency Bonus as it counts for this roll: 0, once, or twice with Expertise. */
@@ -732,6 +735,8 @@ export interface CheckPlan {
   mode: RollMode;
   /** Set when the roll fails whatever the die would say: the reason, in words. */
   fails: string;
+  /** Set when it succeeds without a die, whatever would have it fail: the reason, in words. */
+  succeeds?: string;
   because: string[];
   /** Jack of All Trades: the Proficiency Bonus counts by half here. */
   jack: boolean;
@@ -756,6 +761,7 @@ export interface CheckPlan {
  * Halfling's Luck is left out: it helps every way of making the roll alike.
  */
 export function chanceOf(plan: CheckPlan, dc: number): number {
+  if (plan.succeeds) return 1;
   if (plan.fails) return 0;
   const single = { ...plan, mode: "normal" as const, lucky: false };
   const one = Array.from({ length: 20 }, (_, i) => i + 1).filter((n) => throwCheck(single, dc, () => n).success).length / 20;
@@ -974,8 +980,13 @@ export function planCheck(
   if (input.disadvantage) because.unshift("Disadvantage, as asked.");
   const mode: RollMode = better && worse ? "normal" : better ? "advantage" : worse ? "disadvantage" : "normal";
   if (better && worse) because.push("Advantage and Disadvantage cancel: one die.");
-  if (fails) because.push(fails);
+  // monsters-a-z/rakshasa: "The rakshasa automatically succeeds on saving throws against spells". A trait goes before the
+  // rule of a condition (playing-the-game/rhythm-of-play, the box on exceptions).
+  const succeeds = has("greater-magic-resistance") && input.againstSpell ? SPELL_PROOF_SAVE : "";
+  if (succeeds) fails = "";
+  if (succeeds || fails) because.push(succeeds || fails);
   return {
+    ...(succeeds ? { succeeds } : {}),
     modifier,
     proficiency,
     expert,
@@ -1003,7 +1014,7 @@ export function planCheck(
  * attack rolls only.
  */
 export function throwCheck(plan: CheckPlan, dc: number, d20: () => number): { dice: number[]; used: number; total: number; success: boolean; notes: string[] } {
-  if (plan.fails) return { dice: [], used: 0, total: 0, success: false, notes: [] };
+  if (plan.succeeds || plan.fails) return { dice: [], used: 0, total: 0, success: !!plan.succeeds, notes: [] };
   // What a feature did once the dice were down, each in a line for the screen.
   const notes: string[] = [];
   const die = withLuck(d20, plan.lucky, notes);

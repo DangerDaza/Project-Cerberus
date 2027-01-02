@@ -616,11 +616,11 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
       fearOutOfSight: false,
     });
     // What the feature itself adds to the roll: a Fighter's level on the saving throw Indomitable makes again.
-    if (ask.plus && !plan.fails) {
+    if (ask.plus && !plan.fails && !plan.succeeds) {
       plan.extra += ask.plus.amount;
       plan.because.push(ask.plus.why);
     }
-    if (!plan.fails) {
+    if (!plan.fails && !plan.succeeds) {
       const d4 = d4sNow(world, storyId, target.id, (sides) => dieOf(target.id, sides));
       plan.extra += d4.plus;
       plan.because.push(...d4.because);

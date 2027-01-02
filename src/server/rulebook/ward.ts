@@ -55,7 +55,7 @@ export function wardSave(world: WorldDb, storyId: number, person: { id: number; 
     { kind: "save", againstSpell: true, ability: "wis", skill: "", lean: rollLean(world, storyId, person.id, { kind: "save", ability: "wis", spell: true, by: ward.by, label: ward.source }), advantage: false, disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false },
   );
   // It is a saving throw: Bless adds its d4, and Bane takes one off.
-  if (!plan.fails) {
+  if (!plan.fails && !plan.succeeds) {
     const d4 = d4sNow(world, storyId, person.id, (sides) => dieOf(person.id, sides));
     plan.extra += d4.plus;
     plan.because.push(...d4.because);

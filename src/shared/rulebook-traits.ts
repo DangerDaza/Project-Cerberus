@@ -32,6 +32,10 @@ export type Does =
   | { is: "reactive" }
   /** Attack rolls against them have Disadvantage, while they can act. */
   | { is: "blurs" }
+  /** A spell with a ranged attack roll, or Magic Missile, never gets to them: on a 6 on 1d6 it goes for its caster (docs/rulebook.md R288). */
+  | { is: "reflects" }
+  /** Nothing gives them another shape. */
+  | { is: "fixed" }
   /** Damage of this kind gives them Disadvantage on attack rolls and ability checks until the end of their next turn. */
   | { is: "shuns"; kind: string }
   /**
@@ -137,6 +141,8 @@ const READS: readonly { says: RegExp; reads: (m: RegExpExecArray) => Does }[] = 
     says: new RegExp(`^While in a (\\d+)-foot Emanation originating from the ${IT}, the ${IT} and its allies have Advantage on attack rolls and saving throws, provided the ${IT} doesn't have the Incapacitated condition\\.$`),
     reads: (m) => ({ is: "leads", feet: Number(m[1]) }),
   },
+  { says: new RegExp(`^If the ${IT} is targeted by a Magic Missile spell or a spell that requires a ranged attack roll, roll 1d6\\. On a 1[\u2013-]5, the ${IT} is unaffected\\. On a 6, the ${IT} is unaffected and reflects the spell, turning the caster into the target\\.$`), reads: () => ({ is: "reflects" }) },
+  { says: new RegExp(`^The ${IT} can't shape-shift\\.$`), reads: () => ({ is: "fixed" }) },
   { says: new RegExp(`^Attack rolls against the ${IT} are made with Disadvantage unless the ${IT} has the Incapacitated condition\\.$`), reads: () => ({ is: "blurs" }) },
   { says: new RegExp(`^If the ${IT} takes (\\w+) damage, it has Disadvantage on attack rolls and ability checks until the end of its next turn\\.$`), reads: (m) => ({ is: "shuns", kind: m[1]! }) },
   {
@@ -307,6 +313,16 @@ export const shunsWhy = (name: string, kind: string): string => `${name}: the ${
 
 export const nearSays = (who: string, whom: string): string => `${who} starts their turn near ${whom}.`;
 export const staresSays = (who: string, whom: string): string => `${whom} looks ${who} in the eye as their turn begins.`;
+/** On this on the d6, what a shell turns away goes back to whoever cast it. */
+export const REFLECTS_AT = 6;
+export const reflectsWhy = (name: string, rolled: number, who: string, caster: string): string =>
+  `${name}: a ${rolled} on 1d6, and ${rolled >= REFLECTS_AT ? `the spell flies back from ${who} at ${caster}` : `the spell glances off ${who}`}.`;
+/** Why a roll at it is no hit, whatever the die says. */
+export const shellWhy = (name: string): string => `${name}: no such spell touches it.`;
+export const SPELL_PROOF_MISS = "Greater Magic Resistance: the attack roll of a spell misses it.";
+/** The spells that give somebody another shape against a saving throw. */
+export const SHAPING: ReadonlySet<string> = new Set(["Polymorph", "True Polymorph"]);
+export const fixedWhy = (name: string): string => `${name}: nothing gives it another shape, and it succeeds without a roll.`;
 export const glowSays = (who: string, foes: boolean): string => `${who}'s turn ends, and it reaches ${foes ? "every enemy" : "everybody"} near them.`;
 /** What a d8 comes to for whoever listened to the babbling, in the words a Command is told in (rulebook-command.ts). */
 export const babble = (d: number): "Halt" | "Wander" | "Lash" => (d <= 4 ? "Halt" : d <= 6 ? "Wander" : "Lash");

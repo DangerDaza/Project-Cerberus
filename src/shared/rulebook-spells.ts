@@ -954,6 +954,8 @@ export interface CastRoll {
   concentration: boolean;
   /** A boon of theirs left the slot unspent. */
   recalled?: true;
+  /** Whom it was cast at and glanced off, or flew `back` from at its caster (a Tarrasque's shell; docs/rulebook.md R288). */
+  glanced?: { target: string; back?: true }[];
   /** It was cast outdoors in a storm, and does more damage for as long as it lasts (Call Lightning). */
   storm?: true;
   /** The Bonus Action of a stat block it was cast by: "Divine Aid". Or the Reaction: "Protective Magic". */
@@ -1083,13 +1085,15 @@ const netWords = (net: number): string => (net === 0 ? "" : net > 0 ? `, plus ${
 const list = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
 /** The first sentence of a casting's line: "Spell. Mara casts Fireball at Sam Calloway and Sarah." */
-export function castHead(c: Pick<CastRoll, "from" | "who" | "spell" | "results" | "how" | "choice" | "moves" | "steered" | "fizzled" | "turned" | "countered" | "readied" | "released">): string {
+export function castHead(c: Pick<CastRoll, "from" | "who" | "spell" | "results" | "how" | "choice" | "moves" | "steered" | "fizzled" | "turned" | "countered" | "readied" | "released" | "glanced">): string {
   if (c.countered) return `Spell. ${c.who} begins to cast ${c.spell}, and ${c.countered.by}'s Counterspell unmakes it. Nothing comes of it.`;
   if (c.fizzled) return `Spell. ${c.who} makes the gestures of ${c.spell} too slowly, and fails to cast it.`;
   if (c.readied) return `Spell. ${c.who} casts ${c.spell}, ${c.readied}.`;
   if (c.turned) return `Spell. ${c.who} ${c.how === "again" ? `turns ${c.spell}, cast before, on` : `casts ${c.spell} at`} ${c.turned.target}, and ${c.turned.source} keeps it from them: nothing is done to ${c.turned.target}.`;
   // Someone several rays were thrown at is named once.
-  const at = c.results.length > 0 ? ` at ${list([...new Set(c.results.map((r) => r.target))])}` : "";
+  // What flew back at its caster was cast at somebody else.
+  const back = (c.glanced ?? []).filter((g) => g.back);
+  const at = c.results.length > 0 ? ` at ${list([...new Set([...c.results.map((r) => r.target).filter((t) => back.length === 0 || t !== c.who), ...back.map((g) => g.target)])])}` : "";
   if (c.released) return `Spell. ${c.who} was ready for it, as ${c.released}, and lets go of ${c.spell}${at}.`;
   if (c.moves) return `Spell. ${c.who}'s ${c.spell}, cast before, is now on ${list([...new Set(c.results.map((r) => r.target))])}.`;
   // spells/spell-descriptions/moonbeam: "you can take a Magic action on later turns to move the Cylinder up to 60 feet."
@@ -1101,6 +1105,10 @@ export function castHead(c: Pick<CastRoll, "from" | "who" | "spell" | "results" 
   const chose = !c.choice ? "" : c.spell === "Command" && commandWord(c.choice) ? `, with the word ${c.choice}` : c.spell === "Magic Weapon" ? `, on their ${c.choice}` : choseWords(c.spell, c.choice) || `, for ${c.choice}`;
   return `Spell. ${c.who} casts ${c.spell}${c.from ? ` from ${c.from}'s space` : ""}${at}${chose}${c.how === "ritual" ? ", as a ritual" : ""}.`;
 }
+
+/** What became of a spell at whom it glanced off or flew back from, for the story. */
+export const glancedSays = (c: Pick<CastRoll, "who" | "spell" | "glanced">): string =>
+  (c.glanced ?? []).map((g) => (g.back ? `${c.spell} flies back from ${g.target}, at ${c.who}.` : `${c.spell} glances off ${g.target} and does nothing.`)).join(" ");
 
 /** The roll one target met: the spell attack against their Armor Class, or their saving throw. Empty when neither was rolled. */
 export function castRollLine(c: Pick<CastRoll, "who" | "spell">, r: CastResult): string {
