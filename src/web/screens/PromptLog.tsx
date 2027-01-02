@@ -20,7 +20,7 @@ function sizes(l: LogLine): string {
   return l.sent > 0 ? `${count(l.sent)} characters sent, ${count(l.came)} back` : "";
 }
 
-export function PromptLogSection({ open }: { open: boolean }) {
+export function PromptLogSection({ open, every = false }: { open: boolean; /** Said beside its name on a page of one world's settings: the log is one for every world. */ every?: boolean }) {
   const [view, setView] = useState<LogView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [only, setOnly] = useState("");
@@ -41,7 +41,9 @@ export function PromptLogSection({ open }: { open: boolean }) {
 
   return (
     <section className="section" id="settings-log">
-      <h3>The prompt log</h3>
+      <h3>
+        The prompt log{every && <span className="badge"> Every world</span>}
+      </h3>
       <div className="card form">
         <p className="muted">
           What Cerberus sent to an AI and what came back, word for word, for the newest {view?.keeps ?? 300} requests. It stays on the PC Cerberus runs on and in no backup. What is sealed is left out of it, here as on every page, and

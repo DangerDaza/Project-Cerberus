@@ -30,7 +30,7 @@ test("Settings looks for a newer version, fetches it, and switches to another br
       await away.getByRole("button", { name: "Sign in" }).click();
       await away.getByRole("heading", { name: "Worlds" }).first().waitFor();
       await away.goto("/#/settings/update");
-      await work(away, away.locator("section", { has: away.getByRole("heading", { name: "Update", exact: true }) }));
+      await work(away, away.locator("#settings-update"));
       expect(await away.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
       await phone.close();
     } finally {
@@ -47,7 +47,7 @@ test("Settings looks for a newer version, fetches it, and switches to another br
   });
 
   await page.goto("/#/settings/update");
-  const section = page.locator("section", { has: page.getByRole("heading", { name: "Update", exact: true }) });
+  const section = page.locator("#settings-update");
   await expect(section.locator('[data-update="in-use"]')).toContainText("Cerberus is on main");
   await expect(section.locator('[data-update="in-use"]')).toContainText("The first version");
   await section.getByRole("button", { name: "Look for updates" }).click();
@@ -63,6 +63,9 @@ test("Settings looks for a newer version, fetches it, and switches to another br
   await expect(section.locator('[data-update="waiting"]')).toContainText("Close Cerberus and start it again");
   await expect(section.locator('[data-update="news"]')).toHaveCount(0);
 
+  // Another branch is for builders, and folded away until it is asked for.
+  await expect(section.getByRole("combobox")).toBeHidden();
+  await section.locator('[data-update="builders"] > summary').click();
   // Switching asks first, and "No" leaves everything where it was.
   await expect(section.getByRole("combobox")).toHaveValue("another-branch");
   await section.getByRole("button", { name: "Switch", exact: true }).click();
@@ -80,6 +83,7 @@ test("Settings looks for a newer version, fetches it, and switches to another br
   // The phone switches branch too. It is warned off a branch it could not leave again, and not off one it could.
   await onAPhone(async (away, there) => {
     await expect(there.locator('[data-update="in-use"]')).toContainText("Cerberus is on another-branch");
+    await there.locator('[data-update="builders"] > summary').click();
     await there.getByRole("combobox").selectOption("phone-branch");
     await there.getByRole("button", { name: "Switch", exact: true }).click();
     await expect(there.locator('[data-update="asking"]')).toContainText("Switch Cerberus to phone-branch?");
@@ -104,6 +108,6 @@ test("the Update part fits a phone-sized window without running off the side", a
   await ensureConnected(request);
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto("/#/settings/update");
-  await expect(page.getByRole("heading", { name: "Update", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Updates", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });

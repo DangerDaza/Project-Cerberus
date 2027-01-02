@@ -88,7 +88,7 @@ const MAX_SECONDS = 240;
 /** One voice's file is a few thousand numbers. Anything far from that is not one. */
 const VOICE_BYTES_MAX = 4 * 1024 * 1024;
 
-const NOT_HERE = "Cerberus's own voice is not on this PC yet. Download it in Settings, under Voices.";
+const NOT_HERE = "Cerberus's own voice is not on this PC yet. Download it in Settings, under Voice.";
 const NOT_INSTALLED =
   'The part of Cerberus that runs its own voice is not installed. Run "npm install" in the Cerberus folder, or use another voice service.';
 
@@ -472,7 +472,7 @@ export class BuiltinVoice {
     } catch {
       throw new UserError(NOT_HERE, 409);
     }
-    if (bytes.length === 0 || bytes.length % 4 !== 0) throw new UserError("One of the voice's files on this PC is damaged. Remove the voice in Settings, under Voices, and download it again.", 424);
+    if (bytes.length === 0 || bytes.length % 4 !== 0) throw new UserError("One of the voice's files on this PC is damaged. Remove the voice in Settings, under Voice, and download it again.", 424);
     // Copied out, so the numbers start where numbers must start in memory.
     const data = new Float32Array(bytes.length / 4);
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
@@ -507,7 +507,7 @@ export class BuiltinVoice {
   /** Has one piece of text said in one of its voices. Answers with a sound file, or throws a sentence a person can read. */
   speak(voice: string, text: string, signal?: AbortSignal): Promise<Spoken> {
     if (!this.model.voices.includes(voice)) {
-      return Promise.reject(new UserError("Cerberus's own voice has no voice of that name. Pick the voice again in Settings, under Voices.", 424));
+      return Promise.reject(new UserError("Cerberus's own voice has no voice of that name. Pick the voice again in Settings, under Voice.", 424));
     }
     if (!this.isInstalled()) return Promise.reject(new UserError(NOT_INSTALLED, 409));
     if (this.fetchJob) return Promise.reject(new UserError("Cerberus's own voice is still being downloaded. It can read once that is over.", 409));

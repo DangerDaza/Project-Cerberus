@@ -22,12 +22,11 @@ import { themeOf } from "../../shared/theme-list.ts";
 import { Changes } from "../screens/Changes.tsx";
 import { Mystery } from "../screens/Mystery.tsx";
 import { Find } from "../screens/Find.tsx";
-import { Heard } from "../screens/Heard.tsx";
 import { Memory } from "../screens/Memory.tsx";
-import { askWords, Quests } from "../screens/Quests.tsx";
+import { askWords } from "../screens/Quests.tsx";
 import { PromptLogSection } from "../screens/PromptLog.tsx";
 import { WorldInStory } from "../screens/World.tsx";
-import { atlasWords } from "../atlas/Atlas.tsx";
+import { atlasList, atlasWord } from "../atlas/Atlas.tsx";
 import { chapterWord } from "../atlas/chapters.ts";
 import { Button, Loading, Modal, Notice } from "../ui.tsx";
 import { SceneBehind } from "../scenes/SceneBehind.tsx";
@@ -59,8 +58,6 @@ import { TellingsList } from "./Tellings.tsx";
 import { NowLine } from "./Tracker.tsx";
 import { Now } from "../screens/Now.tsx";
 import { Time } from "../screens/Time.tsx";
-import { WordOfYou } from "../screens/WordOfYou.tsx";
-import { Hour } from "../days/Hour.tsx";
 import { noteStory } from "./left.ts";
 import { Transcript, type TranscriptActions } from "./Transcript.tsx";
 import { useDraft } from "./useDraft.ts";
@@ -481,6 +478,7 @@ function PlayPages({
       reload: play.reload,
       conditions: {
         give: (personId, input) => act(() => api.giveCondition(worldId, personId, { ...input, storyId }).then(() => api.story(worldId, storyId))),
+        cards: () => api.tags(worldId).then((t) => t.cards),
         end: (conditionId, reason) => act(() => api.endCondition(worldId, conditionId, reason, storyId).then(() => api.story(worldId, storyId))),
         remove: (conditionId) => act(() => api.removeCondition(worldId, conditionId).then(() => api.story(worldId, storyId))),
       },
@@ -820,7 +818,7 @@ function PlayPages({
               worldId={worldId}
               storyId={storyId}
               memoryTo={href.story(worldId, storyId, "memory")}
-              questsTo={href.quests(worldId, storyId)}
+              questsTo={href.you(worldId, storyId, "quests")}
             />
           )}
           {state.now && <NowLine now={state.now} to={href.story(worldId, storyId, "who")} />}
@@ -1030,14 +1028,19 @@ function PlayPages({
   const questNote =
     quests.open === 0 && quests.asking.length === 0
       ? undefined
-      : `${quests.open} open${quests.asking.length > 0 ? ", one is waiting for your answer" : ""}`;
+      : `${plural(quests.open, "quest", "quests")} open${quests.asking.length > 0 ? ", one is waiting for your answer" : ""}`;
   const changeNote = state.changes > 0 ? `${plural(state.changes, "big change is", "big changes are")} waiting for your answer` : undefined;
   const word = (s: StorySection, text: string, note?: string): IndexWord => ({ to: at(s), word: text, current: section === s, note });
-  const notes = { quests: questNote, changes: changeNote };
-  const words: IndexWord[][] = [
-    ...atlasWords(app, worldId, storyId, storyId, section ?? "", notes, [...(quests.asking.length > 0 ? ["quests"] : []), "changes"]),
-    [{ to: at("sibyl"), word: "Sibyl", current: section === "sibyl" }],
+  const notes = { changes: changeNote };
+  const sibylWord: IndexWord = { to: at("sibyl"), word: "Sibyl", current: section === "sibyl" };
+  // Inside one of the Atlas's pages the list is the Atlas's own: the way back on top, then its pages.
+  const ofAtlas = atlasList(app, { byBook: book !== null }, worldId, storyId, storyId, section ?? "", notes);
+  const words: IndexWord[][] = ofAtlas ? [...ofAtlas, [sibylWord]] : [
+    [atlasWord(worldId, section ?? "", notes, ["changes"])],
+    [sibylWord],
     [
+      // Whoever is played: their own page, where their quests, what they carry and what they were told are.
+      { to: href.you(worldId, storyId), word: "Your character", ...(questNote ? { note: questNote } : {}) },
       word("who", "Who is here"),
       word("find", "Find in the story"),
       { to: at("reply"), word: "Prompt inspector", current: isLeaf(section) },
@@ -1105,12 +1108,8 @@ function PlayPages({
           first={<NotesSection notes={state.notes} writing={busy} onRetry={() => void act(() => api.retryNotes(worldId, storyId))} />}
         />
       )}
-      {section === "quests" && <Quests worldId={worldId} storyId={storyId} onChanged={() => void play.reload()} />}
-      {section === "heard" && <Heard worldId={worldId} storyId={storyId} />}
       {section === "now" && <Now worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state} ${state.scene.id} ${state.scene.storyTime} ${state.scene.place}`} onShow={showFound} />}
-      {section === "hour" && <Hour worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state} ${state.scene.id} ${state.scene.storyTime} ${state.scene.place} ${state.cast.length}`} />}
       {section === "changes" && <Changes worldId={worldId} storyId={storyId} onChanged={() => void play.reload()} />}
-      {section === "word" && <WordOfYou worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state} ${state.scene.id} ${state.scene.storyTime} ${state.scene.place} ${state.cast.length}`} />}
       {section === "mystery" && <Mystery worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state}`} />}
       {section === "find" && <Find worldId={worldId} storyId={storyId} state={state} onShow={showFound} />}
       {section === "extensions" && <ExtensionsPage />}

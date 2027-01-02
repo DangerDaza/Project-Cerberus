@@ -170,7 +170,7 @@ export function setSetting(world: WorldDb, input: { mode?: unknown; narratorAsks
 
 function requireOn(world: WorldDb): RulebookSetting {
   const setting = getSetting(world);
-  if (setting.mode === "off") throw new UserError("This world is not played by the rule book. It can be switched on on the world's Rule book page.", 409);
+  if (setting.mode === "off") throw new UserError("This world is not played by the rule book. It can be switched on in Settings, under Rules.", 409);
   return setting;
 }
 

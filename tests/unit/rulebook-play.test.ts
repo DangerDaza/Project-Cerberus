@@ -616,7 +616,7 @@ describe("a world played by the rule book", () => {
     expect(off.json).toEqual({ setting: { mode: "off", narratorAsks: true, ownMayDie: false, partyActs: true }, sheets: {}, species: [], subclasses: [], backgrounds: [], feats: [], spells: [], grounds: [] });
     const refused = await call<{ error: string }>("POST", `${base}/stories/${storyId}/check`, check());
     expect(refused.status).toBe(409);
-    expect(refused.json.error).toMatch(/Rule book page/);
+    expect(refused.json.error).toMatch(/Settings, under Rules/);
 
     expect((await call<RulebookWorldView>("PUT", `${base}/rulebook`, { mode: "light" })).json.setting.mode).toBe("light");
     expect((await call("PUT", `${base}/rulebook`, { mode: "fuller" })).status).toBe(400);

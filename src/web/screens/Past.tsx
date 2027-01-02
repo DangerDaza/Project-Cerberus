@@ -1,9 +1,10 @@
 // How it came to be so: the past of what the scene tracker keeps.
 //
-// A section of "The world now", shown only when it is switched on in
-// Settings. For each person and place of this story it lists every change
+// A fold at the foot of the Scene tracker page, always there and shut until
+// it is opened. For each person and place of this story it lists every change
 // the scene tracker wrote down, newest first, with the words of the story that
-// showed it. Pressing one goes to that line of the story.
+// showed it. Pressing one goes to that line of the story. It is only asked
+// for once it is open, so a page nobody unfolds carries none of it.
 //
 // Everything on it comes from this story's own replies, or was set by hand
 // in it: lines whoever plays has already read. Nothing of another story is
@@ -92,6 +93,7 @@ export function Past({
   onShow: (messageId: number, query: string) => void;
 }) {
   const [view, setView] = useState<TrackHistory | null>(null);
+  const [open, setOpen] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -103,37 +105,34 @@ export function Past({
   }, [worldId, storyId]);
 
   useEffect(() => {
-    void load();
-  }, [load, stamp]);
+    if (open) void load();
+  }, [open, load, stamp]);
 
-  if (!view?.on) return null;
-  const nothing = view.people.length === 0 && view.places.length === 0 && view.scene.length === 0;
+  const nothing = view !== null && view.people.length === 0 && view.places.length === 0 && view.scene.length === 0;
 
   return (
-    <section className="section" data-now="past">
-      <div className="section-head">
-        <h3>How it came to be so</h3>
-      </div>
+    <details className="set-fold" data-now="past" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>How it came to be so</summary>
       <p className="fine">
         Every change the scene tracker wrote down in this story, newest first, with the words that showed it. Press one to go to its line. Only what this story's own replies showed is here, so it holds
         nothing you have not read.
       </p>
       {nothing && <p className="fine">Nothing has been written down yet.</p>}
-      {view.people.map((p) => (
+      {view?.people.map((p) => (
         <Fold key={p.personId} name={p.name} steps={p.lines.reduce((n, l) => n + l.steps.length, 0)} mark={{ "data-past-person": p.name }}>
           <Lines lines={p.lines} onShow={onShow} />
         </Fold>
       ))}
-      {view.places.map((p) => (
+      {view?.places.map((p) => (
         <Fold key={p.name} name={p.name} steps={p.steps.length} mark={{ "data-past-place": p.name }}>
           <Lines lines={[{ key: "stands", label: PLACE_STATE_LABEL, steps: p.steps }]} onShow={onShow} />
         </Fold>
       ))}
-      {view.scene.length > 0 && (
+      {view && view.scene.length > 0 && (
         <Fold name="The scene" steps={view.scene.reduce((n, l) => n + l.steps.length, 0)} mark={{ "data-past-scene": "" }}>
           <Lines lines={view.scene} onShow={onShow} />
         </Fold>
       )}
-    </section>
+    </details>
   );
 }

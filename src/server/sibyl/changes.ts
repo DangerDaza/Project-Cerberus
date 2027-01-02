@@ -417,7 +417,7 @@ function viewSetting(home: Home, card: StoredCard, change: { id: string; to: str
   const out: SibylCard = { id: card.id, kind: card.kind, state: card.state, book: "", needs: null, edit: null, at: null, ...drawn };
   if (!open(card) && card.kept) {
     Object.assign(out, card.kept, { note: "", stuck: "", stamp: "" });
-    if (card.state === "kept" && part) out.at = part === "world" ? { page: "about" } : { part };
+    if (card.state === "kept" && part) out.at = { part };
     return out;
   }
   if (edit) out.edit = { setting: edit };

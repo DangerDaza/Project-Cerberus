@@ -20,16 +20,13 @@ import { getBargains, setBargains } from "../rules/bargain.ts";
 import type { AppDb } from "../db/appdb.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { getFresh, setFresh } from "../fresh/freshening.ts";
-import { getLeftOff, setLeftOff } from "../leftoff.ts";
-import { getLinks, setLinks } from "../links/web.ts";
+import { getLinks, getThings, setLinks, setThings } from "../links/web.ts";
 import { Look } from "../look.ts";
 import { getNewPlaces, setNewPlaces } from "../links/newplaces.ts";
 import { getNewcomers, setNewcomers } from "../newcomers/keeping.ts";
 import { getDays, setDays } from "../rules/days.ts";
 import { getWord, setWord } from "../rules/wordof.ts";
-import { getSeeds, setSeeds } from "../seeds/seeding.ts";
 import { getSuggest, setSuggest } from "../suggesting.ts";
-import { getTellings, setTellings } from "../tellings.ts";
 import { getThinking, setThinking } from "../thoughts.ts";
 import { getVoiceJob, listVoiceServices, setVoiceJob } from "../voice/store.ts";
 
@@ -46,7 +43,7 @@ interface Setting {
   id: string;
   /** What the page calls it. */
   name: string;
-  /** The part of Settings it stands in, or "world" for the world's own page. */
+  /** The part of Settings it stands in. */
   part: string;
   /** What it does, for her. */
   about: string;
@@ -81,10 +78,10 @@ const setThoughts = ({ app }: Home, change: { show?: boolean; open?: boolean }):
   useThinking(getThinking(app));
 };
 const setVoices = ({ app }: Home, change: Partial<VoiceJob>): void => void setVoiceJob(app, { ...getVoiceJob(app), ...change });
-const silent = (v: string, { app }: Home): string => (v === "on" && listVoiceServices(app).length === 0 ? "No voice is set up on this PC yet, so nothing is heard until you add one in Settings, under Voices." : "");
+const silent = (v: string, { app }: Home): string => (v === "on" && listVoiceServices(app).length === 0 ? "No voice is set up on this PC yet, so nothing is heard until you add one in Settings, under Voice." : "");
 
 const head = (which: "evil" | "chaos", about: string): Setting =>
-  onOff(which, `Let ${HEAD_LABEL[which]} act`, "heads", about, ({ app }) => app.getHead(which).enabled, ({ app }, on) => app.setHead(which, { ...app.getHead(which), enabled: on }));
+  onOff(which, HEAD_LABEL[which], "heads", about, ({ app }) => app.headAwake(which), ({ app }, on) => app.wakeHead(which, on));
 const tuning = (key: keyof typeof TUNING_LIMITS, about: string): Setting => {
   const { min, max, head: which, label, unit } = TUNING_LIMITS[key];
   return { id: key, name: `${HEAD_LABEL[which]}: ${label.replace(/,$/, "").toLowerCase()}`, part: "heads", about, takes: { min, max, unit }, get: ({ app }) => String(app.getTuning()[key]), set: ({ app }, v) => void app.setTuning({ [key]: Number(v) }) };
@@ -105,8 +102,8 @@ const LIST: readonly Setting[] = [
   choice("story_scene", "Behind the story", "story", "a moving pixel art scene behind every story's words, such as a dungeon with torches, or nothing", () => SCENES.map((n) => [n, SCENE_NAMES[n]] as const), (h) => storyLook(h).scene, (h, v) => setLook(h, { scene: v as SceneName })),
   {
     id: "reply_length",
-    name: "Length of a reply",
-    part: "narrator",
+    name: "Reply length",
+    part: "length",
     about: "how long the narrator's replies are, as the least and the most words. 120 to 220 is the usual; 40 to 90 is short, 250 to 450 long",
     takes: { min: WORDS_LOWEST, max: WORDS_HIGHEST, unit: "words", range: true },
     get: ({ app }) => rangeWords(app.getNarrator().minWords, app.getNarrator().maxWords),
@@ -115,21 +112,20 @@ const LIST: readonly Setting[] = [
       app.setNarrator({ ...app.getNarrator(), ...rangeFrom({ minWords, maxWords }) });
     },
   },
-  onOff("cut_echoes", "Cut a first question that only repeats my words", "narrator", "whether an opening like that is taken out of a reply", ({ app }) => app.getNarrator().cutEchoes, ({ app }, on) => app.setNarrator({ ...app.getNarrator(), cutEchoes: on })),
-  choice("full_scenes", "Scenes sent word for word", "narrator", "how much of the story the narrator rereads whole before each reply; older scenes go as short accounts", () => FULL_SCENES, ({ app }) => app.getNarrator().fullScenes ?? "previous", ({ app }, v) => app.setNarrator({ ...app.getNarrator(), fullScenes: v as FullScenes }), {
+  choice("full_scenes", "Scenes sent word for word", "context", "how much of the story the narrator rereads whole before each reply; older scenes go as short accounts", () => FULL_SCENES, ({ app }) => app.getNarrator().fullScenes ?? "previous", ({ app }, v) => app.setNarrator({ ...app.getNarrator(), fullScenes: v as FullScenes }), {
     note: (v) => (v === "all" ? "Every reply costs more the longer a story gets." : ""),
   }),
-  choice("thinking_effort", "How hard it thinks", "thinking", "how hard the narrator thinks before it writes: more means fewer slips, a longer wait and a higher cost", () => EFFORTS, ({ app }) => app.getNarrator().effort, ({ app }, v) => app.setNarrator({ ...app.getNarrator(), effort: v as Effort }), {
+  choice("thinking_effort", "The narrator's effort", "jobs", "how hard the narrator thinks before it writes: more means fewer slips, a longer wait and a higher cost", () => EFFORTS, ({ app }) => app.getNarrator().effort, ({ app }, v) => app.setNarrator({ ...app.getNarrator(), effort: v as Effort }), {
     note: (v) => (v === "high" || v === "xhigh" || v === "max" ? "Every reply takes longer and costs more." : ""),
   }),
-  onOff("show_thinking", "Show me the thinking", "thinking", "what the narrator thought, beside each new reply", ({ app }) => getThinking(app).show, (h, on) => setThoughts(h, { show: on }), {
+  onOff("show_thinking", "Show the narrator's thinking", "thinking", "what the narrator thought, beside each new reply", ({ app }) => getThinking(app).show, (h, on) => setThoughts(h, { show: on }), {
     note: (v) => (v === "on" ? "It can spoil the story: the narrator knows things your character has not found out." : ""),
   }),
-  onOff("open_thinking", "Open it by itself on the newest reply", "thinking", "whether shown thinking stands open; only when show_thinking is on", ({ app }) => getThinking(app).open, (h, on) => setThoughts(h, { open: on })),
+  onOff("open_thinking", "Open the thinking on the newest reply", "thinking", "whether shown thinking stands open; only when show_thinking is on", ({ app }) => getThinking(app).open, (h, on) => setThoughts(h, { open: on })),
   choice(
     "preset",
-    "This world's preset",
-    "world",
+    "Preset for this world",
+    "preset",
     "the way of writing this one world is told in: point of view, tense, tone. Only this world",
     ({ app }) => [["", "None"] as const, ...app.listPresets().map((p) => [p.id, p.name] as const)],
     ({ app, world }) => {
@@ -138,18 +134,16 @@ const LIST: readonly Setting[] = [
     },
     ({ world }, v) => world.setMeta("preset", v),
   ),
-  onOff("own_ways", "Give each person their own ways of showing a moment", "fresh", "so that not everybody shows fear or joy with the same gestures", ({ app }) => getFresh(app).stock, ({ app }, on) => void setFresh(app, { stock: on })),
-  onOff("cut_worn", "Cut worn phrases from what the narrator rereads", "fresh", "against phrases that come back again and again", ({ app }) => getFresh(app).trim, ({ app }, on) => void setFresh(app, { trim: on })),
-  onOff("note_taker", "The note-taker", "notes", "writes down what happens, so that it is remembered", ({ app }) => app.getNoteTaker().enabled, ({ app }, on) => app.setNoteTaker({ ...app.getNoteTaker(), enabled: on }), {
+  onOff("own_ways", "Give each character their own gestures", "gestures", "so that not everybody shows fear or joy with the same gestures", ({ app }) => getFresh(app).stock, ({ app }, on) => void setFresh(app, { stock: on })),
+  onOff("cut_worn", "Cut worn phrases", "worn", "against phrases that come back again and again", ({ app }) => getFresh(app).trim, ({ app }, on) => void setFresh(app, { trim: on })),
+  onOff("note_taker", "Remember the story", "notes", "writes down what happens, so that it is remembered", ({ app }) => app.getNoteTaker().enabled, ({ app }, on) => app.setNoteTaker({ ...app.getNoteTaker(), enabled: on }), {
     note: (v) => (v === "off" ? "Nothing new is remembered without it, and the scene tracker and the two heads rest too." : ""),
   }),
-  onOff("tracker", "Keep the scene up to date", "tracker", "moves the time, place, weather and who is there after each reply", ({ app }) => app.getTracker().enabled, ({ app }, on) => app.setTracker({ ...app.getTracker(), enabled: on })),
-  onOff("tracker_history", "Show how it came to be so", "tracker", "every change the scene tracker wrote down, in \"Scene tracker\"", ({ app }) => app.getTracker().history === true, ({ app }, on) => app.setTracker({ ...app.getTracker(), history: on })),
-  onOff("links", "Keep the links of a world", "links", "who is tied to whom and what, kept from what stories show", ({ app }) => getLinks(app), ({ app }, on) => setLinks(app, on)),
-  onOff("newcomers", "Keep the people the narrator makes up", "newcomers", "whether someone new in a story joins Characters", ({ app }) => getNewcomers(app), ({ app }, on) => setNewcomers(app, on)),
-  onOff("newplaces", "Keep the places a story makes up", "newplaces", "whether somewhere new in a story joins Places. It needs Links to be on", ({ app }) => getNewPlaces(app), ({ app }, on) => setNewPlaces(app, on)),
-  onOff("material", "Offer to fill in a world", "seeds", "suggested people, places and plots", ({ app }) => getSeeds(app), ({ app }, on) => setSeeds(app, on)),
-  onOff("heads", "The two heads", "heads", "both Evil and Chaos together: whether they change what happens in stories at all", ({ app }) => app.getTuning().on, ({ app }, on) => void app.setTuning({ on })),
+  onOff("tracker", "Scene tracker", "tracker", "moves the time, place, weather and who is there after each reply", ({ app }) => app.getTracker().enabled, ({ app }, on) => app.setTracker({ ...app.getTracker(), enabled: on })),
+  onOff("links", "Relationships", "links", "who is what to whom, and who belongs where, kept from what stories show", ({ app }) => getLinks(app), ({ app }, on) => setLinks(app, on)),
+  onOff("inventory", "Inventory", "inventory", "who has what on them, kept from what stories show; it works with Relationships off", ({ app }) => getThings(app), ({ app }, on) => setThings(app, on)),
+  onOff("newcomers", "Keep characters the narrator invents", "newcomers", "whether someone new in a story joins Characters", ({ app }) => getNewcomers(app), ({ app }, on) => setNewcomers(app, on)),
+  onOff("newplaces", "Keep places the story invents", "newplaces", "whether somewhere new in a story joins Places. It rests while Relationships and Inventory are both off", ({ app }) => getNewPlaces(app), ({ app }, on) => setNewPlaces(app, on)),
   onOff("bargains", "Evil may offer a bargain", "heads", "two ways out of a loss, each at a price somebody else pays", ({ app }) => getBargains(app), ({ app }, on) => setBargains(app, on)),
   head("evil", "turns something true about a person against them, once enough calm has gone by"),
   head("chaos", "brings in luck, good or bad"),
@@ -160,12 +154,10 @@ const LIST: readonly Setting[] = [
   tuning("chaosFrom", "how calm the story must be before Chaos starts counting: higher and Chaos acts more often"),
   tuning("chaosWait", "how many replies it must stay that calm before Chaos acts"),
   tuning("chaosRest", "how long Chaos waits after something it did"),
-  onOff("second_story", "Let the app play a second story", "pretend", "the pretend player", ({ app }) => app.getPretend().enabled, ({ app }, on) => app.setPretend({ ...app.getPretend(), enabled: on }), { note: (v) => (v === "on" ? "It asks the AI as often as a story you play yourself." : "") }),
-  onOff("ideas", "Offer ideas on the play screen", "ideas", "suggestions for what to do next", ({ app }) => getSuggest(app), ({ app }, on) => setSuggest(app, on)),
-  onOff("word_of_you", "Let word of my character get about", "word", "whether people have heard what the player's character did", ({ app }) => getWord(app), ({ app }, on) => setWord(app, on)),
-  onOff("own_days", "Let people have a day of their own", "days", "people of the world keep their own hours", ({ app }) => getDays(app), ({ app }, on) => setDays(app, on)),
-  onOff("keep_tellings", "Keep the telling I leave", "tellings", "turns left behind by Undo are kept", ({ app }) => getTellings(app), ({ app }, on) => setTellings(app, on)),
-  onOff("left_off", "Say where I left off", "leftoff", "a short reminder when a story is opened after hours away", ({ app }) => getLeftOff(app), ({ app }, on) => setLeftOff(app, on)),
+  onOff("second_story", "A second story the app plays", "pretend", "the pretend player", ({ app }) => app.getPretend().enabled, ({ app }, on) => app.setPretend({ ...app.getPretend(), enabled: on }), { note: (v) => (v === "on" ? "It asks the AI as often as a story you play yourself." : "") }),
+  onOff("ideas", "Suggestions", "ideas", "suggestions for what to do next", ({ app }) => getSuggest(app), ({ app }, on) => setSuggest(app, on)),
+  onOff("word_of_you", "Reputation", "word", "whether people have heard what the player's character did", ({ app }) => getWord(app), ({ app }, on) => setWord(app, on)),
+  onOff("own_days", "Schedules", "days", "people of the world keep their own hours", ({ app }) => getDays(app), ({ app }, on) => setDays(app, on)),
   onOff("voices", "Read stories aloud", "voices", "a play button beside each reply", ({ app }) => getVoiceJob(app).enabled, (h, on) => setVoices(h, { enabled: on }), { note: silent }),
   onOff("voices_auto", "Read new replies by themselves", "voices", "without a press; only when voices is on", ({ app }) => getVoiceJob(app).auto, (h, on) => setVoices(h, { auto: on }), {
     note: (v, h) => silent(v, h) || (v === "on" ? "A voice service that charges, charges by the letter." : ""),
@@ -181,59 +173,58 @@ const SETTINGS: readonly Setting[] = LIST.map((s) => ({
   set: (home, value) => inWorld(home.world, () => s.set(home, value)),
 }));
 
-type Part = readonly [id: string, holds: string];
-/** The parts of Settings where each world is set by itself. */
-const OF_A_WORLD: readonly Part[] = [
-  ["narrator", "which AI and model narrates, length of replies"],
-  ["thinking", "how the narrator thinks"],
-  ["fresh", "against repeated phrases"],
-  ["notes", "the note-taker and its AI"],
-  ["tracker", "the scene tracker and its AI"],
-  ["links", "links"],
-  ["between", "how people get on: how well they know, trust and like one another"],
-  ["newcomers", "people the narrator makes up"],
-  ["newplaces", "places a story makes up"],
-  ["heads", "the two heads: whether they are awake, how often they act, each head and its AI"],
-  ["ideas", "ideas for what to do next"],
+type Part = readonly [id: string, holds: string, every?: "all"];
+/**
+ * The parts of Settings in the order its pages have them, for when she can
+ * only say where something is. "all" marks a part where one choice holds in
+ * every world; in the rest each world is set by itself. A test holds this
+ * list against the page's own.
+ */
+export const PARTS: readonly Part[] = [
+  ["connections", "AI connections and their keys", "all"],
+  ["jobs", "which AI, model and effort does each job: the narrator, memory, the scene tracker, Evil, Chaos, suggestions and you yourself"],
+  ["spent", "what the AI has cost so far", "all"],
+  ["length", "how long a reply is"],
+  ["preset", "the preset this world is written with"],
+  ["presets", "making and changing presets, bringing one in from SillyTavern", "all"],
+  ["gestures", "each character's own gestures, against everybody showing a moment the same way"],
+  ["worn", "cutting worn phrases from what the narrator rereads"],
+  ["thinking", "showing the narrator's thinking beside a reply"],
+  ["notes", "remembering the story: notes on each reply"],
+  ["tracker", "the scene tracker: the time, the place, the weather and who is here"],
+  ["links", "relationships: who is what to whom"],
+  ["inventory", "inventory: who has what"],
+  ["between", "feelings that change over time: how well people know, trust and like one another, and how fast that moves"],
+  ["newcomers", "keeping characters the narrator invents"],
+  ["newplaces", "keeping places a story invents"],
+  ["meaning", "finding memories by what they mean, rather than by their words", "all"],
+  ["heads", "Evil and Chaos: whether each acts, how often, and Evil's bargains"],
+  ["ideas", "suggestions for what to do next"],
   ["word", "reputation: who has heard what the player's character did"],
   ["days", "schedules: the hours people of the world keep"],
-  ["mystery", "a mystery with its answer settled before the first clue, and its AI"],
-  ["tellings", "the telling you left"],
-  ["leftoff", "where you left off"],
-  ["seeds", "the world builder: suggested people, places and trouble"],
-  ["pretend", "the pretend player and its AI"],
-  ["switches", "an AI service's own switches, such as temperature and the longest reply in tokens"],
+  ["mystery", "a mystery with its answer settled before the first clue"],
+  ["rules", "whether this world is played by the rule book, Light or Full, and how fights are run"],
+  ["switches", "model settings for each job, such as temperature and the longest reply in tokens"],
   ["prompts", "the wording of every prompt the app uses"],
-  ["core", "what works behind every story, and one switch for all of it"],
+  ["context", "what the narrator is sent: how many scenes word for word, how many whole cards, how large a request"],
+  ["marks", "the marks a model puts round its thinking"],
+  ["log", "the prompt log: every request sent to an AI, and what came back", "all"],
+  ["pretend", "a second story the app plays by itself"],
+  ["look", "the theme, and making one of your own", "all"],
+  ["story", "how a story is drawn", "all"],
+  ["comfort", "accessibility: bigger letters, more room between lines, less movement, help for a keyboard or a screen reader; kept on each device by itself", "all"],
+  ["voices", "voice services, the Narrator's voice, reading aloud", "all"],
+  ["pictures", "making pictures of scenes and people", "all"],
+  ["devices", "the phone link and its password", "all"],
+  ["extensions", "what others have made for the app, and what each may use", "all"],
+  ["backups", "backups of worlds, and a second place for them", "all"],
+  ["update", "updating Cerberus", "all"],
+  ["report", "a bug report to copy, with nothing private in it", "all"],
+  ["services", "what is running in the background", "all"],
 ];
-/** The parts where one choice holds in every world. */
-const OF_EVERY_WORLD: readonly Part[] = [
-  ["connections", "AI connections and their keys"],
-  ["look", "the theme, and making one of your own"],
-  ["story", "how a story is drawn"],
-  ["comfort", "bigger letters, more room between lines, less movement, help for a keyboard or a screen reader; kept on each device by itself"],
-  ["presets", "making and changing presets, bringing one in from SillyTavern"],
-  ["voices", "voice services, the Narrator's voice, reading aloud"],
-  ["pictures", "making pictures of scenes and people"],
-  ["meaning", "finding memories by what they mean, rather than by their words"],
-  ["sibyl", "which AI you yourself are"],
-  ["extensions", "what others have made for the app, and what each may use"],
-  ["log", "the prompt log: every request sent to an AI, and what came back"],
-  ["backups", "backups of worlds, and a second place for them"],
-  ["devices", "the phone link and its password"],
-  ["services", "running in the background"],
-  ["update", "updating Cerberus"],
-  ["report", "a bug report to copy, with nothing private in it"],
-  ["spent", "what the AI has cost so far"],
-];
-/**
- * All of them, for when she can only say where something is. A test holds
- * these lists against the page's own.
- */
-export const PARTS: readonly Part[] = [...OF_A_WORLD, ...OF_EVERY_WORLD];
 
 /** Whether a setting in this part is set for the world she is asked in, and no other. */
-export const ofThisWorld = (part: string): boolean => part === "world" || OF_A_WORLD.some(([id]) => id === part);
+export const ofThisWorld = (part: string): boolean => PARTS.some(([id, , every]) => id === part && !every);
 
 const find = (id: unknown): Setting | undefined => SETTINGS.find((s) => s.id === id);
 

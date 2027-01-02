@@ -71,6 +71,16 @@ export interface ConditionInput extends ConditionCard {
   storyId?: number | null;
 }
 
+/** The most cards a world's list of tags can hold. */
+export const MAX_TAG_CARDS = 60;
+
+/** The tags of a world as its Tags page is told them. */
+export interface TagCardsView {
+  cards: ConditionCard[];
+  /** The world has changed the set it started with. */
+  changed: boolean;
+}
+
 export const RANK_ORDER: readonly ConditionRank[] = ["body", "danger", "drive", "feeling", "always"];
 
 export const RANK_LABEL: Record<ConditionRank, string> = {

@@ -1,15 +1,11 @@
 // The telling you left. Take a few turns back with Undo, play on differently,
 // and the turns you left can still be gone back to: one word under the line
-// lists them, and going to one keeps the telling you were in. Off until it is
-// switched on in Settings.
+// lists them, and going to one keeps the telling you were in. Always there:
+// it has no switch.
 
 import { expect, test, type Page } from "@playwright/test";
 import type { PlayState } from "../../src/shared/types.ts";
-import { stateNow, composer, finished, json, openStory, replies, storyWord } from "./helpers.ts";
-
-test.afterEach(async ({ request }) => {
-  await request.put("/api/tellings", { data: { on: false } });
-});
+import { composer, finished, json, openStory, replies, storyWord } from "./helpers.ts";
 
 const undo = (page: Page) => page.getByRole("button", { name: "Undo", exact: true });
 const word = (page: Page) => page.getByRole("button", { name: "Other tellings", exact: true });
@@ -35,24 +31,14 @@ async function takeBack(page: Page): Promise<void> {
 
 const has = (page: Page, words: string) => page.locator(".story .msg-player").getByText(words, { exact: true });
 
-test("until it is switched on, playing on after Undo offers nothing and keeps nothing", async ({ page, request }) => {
+test("with no switch in Settings, the turns you left are listed, and the story goes to them and back", async ({ page, request }) => {
   const story = await openStory(page, request);
-  expect((await stateNow(request)).keepTellings).toBe(false);
-  await say(page, "Sam hangs up his coat.");
-  await takeBack(page);
-  await say(page, "Sam keeps his coat on.");
-  await expect(word(page)).toHaveCount(0);
-  const state = await json<PlayState>(await request.get(`/api/worlds/${story.worldId}/stories/${story.storyId}`));
-  expect(state.tellings).toEqual([]);
-  const refused = await request.post(`/api/worlds/${story.worldId}/stories/${story.storyId}/telling`, { data: { id: 0 } });
-  expect(refused.status()).toBe(409);
-});
-
-test("switched on in Settings, the turns you left are listed, and the story goes to them and back", async ({ page, request }) => {
-  const story = await openStory(page, request);
+  // Its old address in Settings leads to Extras, where nothing of that name is left, and the old switch's address is gone.
   await page.goto("/#/settings/tellings");
-  await page.locator("[data-keep-tellings]").getByLabel("Keep the telling I leave").click();
-  await expect.poll(async () => (await stateNow(request)).keepTellings).toBe(true);
+  await expect(page.locator('.settings-page[data-section="extras"]')).toBeVisible();
+  await expect(page.locator("#settings-ideas")).toBeVisible();
+  await expect(page.locator(".settings-page").getByText("Branches", { exact: true })).toHaveCount(0);
+  expect((await request.put("/api/tellings", { data: { on: false } })).status()).toBe(404);
   await page.goto(`/#/world/${story.worldId}/story/${story.storyId}`);
   await finished(page);
 
@@ -100,7 +86,6 @@ test("switched on in Settings, the turns you left are listed, and the story goes
 });
 
 test("the list opens over the story, shuts on Escape and on Close, and goes when a new scene begins", async ({ page, request }) => {
-  await request.put("/api/tellings", { data: { on: true } });
   const story = await openStory(page, request);
   await say(page, "Sam hangs up his coat.");
   await takeBack(page);
@@ -131,8 +116,7 @@ test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 780 } });
 
   test("the word and its list fit, and the story goes to the telling that was left", async ({ page, request }) => {
-    await request.put("/api/tellings", { data: { on: true } });
-    await openStory(page, request);
+      await openStory(page, request);
     await say(page, "Sam opens the back door and calls the dog in from the rain, twice, and then once more.");
     await takeBack(page);
     await say(page, "Sam leaves the door shut.");

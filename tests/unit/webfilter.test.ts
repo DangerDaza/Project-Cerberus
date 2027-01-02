@@ -25,6 +25,7 @@ const web: WebView = {
   deaths: [{ id: 1, who: DOT, by: CAL, how: "", when: "", place: "", quote: "", storyId: 7, storyTitle: "", avengers: [] }],
   stories: [{ id: 7, title: "The flood", people: [1, 99], places: [1] }],
   on: true,
+  has: true,
   workedOut: "",
   working: false,
 };

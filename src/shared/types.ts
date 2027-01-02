@@ -53,8 +53,6 @@ export interface NarratorJob extends ContextLimits {
   /** The range of words a reply is asked for (replylength.ts). */
   minWords: number;
   maxWords: number;
-  /** Whether an opening that only hands the player's words back is cut (narrator/echo.ts). */
-  cutEchoes: boolean;
   fullScenes: FullScenes;
 }
 
@@ -76,8 +74,6 @@ export interface TrackerJob {
   /** Empty means the note-taker's model when the connection is shared, otherwise the connection's default. */
   model: string;
   effort: Effort;
-  /** Whether "The world now" also shows how each person and place came to be as they are. Off unless switched on. */
-  history?: boolean;
 }
 
 /**
@@ -156,16 +152,16 @@ export interface AppState {
   newcomers: boolean;
   /** Whether places a story makes up are kept as places of the world. On unless switched off in Settings. */
   newPlaces: boolean;
-  /** Whether links between people, places, factions and things are kept from what stories show. On unless switched off in Settings. */
+  /** Relationships: whether who is what to whom is kept from what stories show. On unless switched off in Settings. */
   links: boolean;
+  /** Inventory: whether what people have on them is kept from what stories show. A switch of its own. On unless switched off in Settings. */
+  inventory: boolean;
   /** Whether how people get on is kept after each scene, and how far a number moves for one. */
   between: BetweenTuning;
   /** Whether the narrator is told what the people in a scene could have heard of the player's character. Off until switched on in Settings. */
   word: boolean;
   /** Whether the people of a world can have a day of their own. Off until switched on in Settings. */
   days: boolean;
-  /** Whether a world's page offers material to start from. Off until switched on in Settings. */
-  seeds: boolean;
   /** Fresh material: whether worn phrases are cut from what the narrator rereads, and whether each person's own ways are dealt out. Both off until switched on. */
   fresh: { trim: boolean; stock: boolean };
   /** Whether Evil may offer a bargain when something is lost. */
@@ -182,10 +178,6 @@ export interface AppState {
   ideas: boolean;
   /** Whether a story can have a mystery whose answer is settled first. Off until switched on in Settings. */
   truth: boolean;
-  /** Whether a story keeps the turns you leave when you Undo and play on differently. Off until switched on in Settings. */
-  keepTellings: boolean;
-  /** Whether a story opened after hours away says where it was left. Off until switched on in Settings. */
-  leftOff: boolean;
   /** The numbers the heads run on. */
   heads: HeadsTuning;
   lastPlayed: { worldId: string; storyId: number } | null;
@@ -388,6 +380,8 @@ export interface WorldDetail extends World {
   now: string;
   /** For a world made from a starter with its secrets kept: how many things it keeps out of sight. */
   kept: KeptCount | null;
+  /** Whether this world is played by the rule book, in either way. */
+  byBook: boolean;
 }
 
 /** How many things a world keeps from whoever plays it. Only the counts: never what they are. */

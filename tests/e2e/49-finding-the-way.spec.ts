@@ -17,10 +17,10 @@ test("on a phone, Stories, the Atlas, People, Places and the rest stand above ev
     ["/places", "Places"],
     ["/plots", "Plots"],
     ["/about", "About this world"],
-    ["/memory", "What this world remembers"],
+    ["/memory", "Memory"],
     ["/lore", "Lorebooks"],
     ["/web", "Relationships"],
-    ["/things", "Inventory"],
+    ["/tags", "Tags"],
     ["/revenge", "Revenge"],
   ] as const) {
     await page.goto(`/#/world/${worldId}${at}`);
@@ -37,7 +37,7 @@ test("on a phone, Stories, the Atlas, People, Places and the rest stand above ev
   // The list is the page now, so the row over it would only say it twice.
   await expect(page.getByRole("navigation", { name: "Go to" })).toHaveCount(0);
   await page.getByRole("link", { name: "Atlas", exact: true }).click();
-  await expect(page.getByRole("link", { name: /^Knives and chance/ }).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Random events/ }).filter({ visible: true }).first()).toBeVisible();
 });
 
 for (const [name, size] of [["a phone", PHONE], ["a computer", { width: 1440, height: 900 }]] as const) {

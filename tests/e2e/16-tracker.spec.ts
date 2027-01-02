@@ -194,12 +194,12 @@ test("replies written while the tracker was off are read when asked, from the sc
   }
 });
 
-test("the tracker has a card of its own in Settings", async ({ page, request }) => {
+test("the tracker has a row of its own in Settings", async ({ page, request }) => {
   await openStory(page, request);
   await page.goto("/#/settings/tracker");
   const card = page.locator('[data-settings="tracker"]');
   await expect(card.getByRole("heading", { name: "Scene tracker" })).toBeVisible();
-  const box = card.getByRole("checkbox", { name: /Keep the scene up to date/ });
+  const box = card.getByRole("checkbox", { name: "Scene tracker", exact: true });
   await expect(box).toBeChecked();
   await box.uncheck();
   await expect.poll(async () => (await stateNow(request)).tracker.enabled).toBe(false);

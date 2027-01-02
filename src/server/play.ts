@@ -80,7 +80,7 @@ import type { WordView } from "../shared/wordof.ts";
 import { getDays, hourFor, hourView, recordHourGiven, type HourFor } from "./rules/days.ts";
 import type { HourView } from "../shared/days.ts";
 import { betweenLines, getBetween, STEP } from "./rules/between.ts";
-import { bringLines, getLinks, linkBlock, linkLines, workOutOnce } from "./links/web.ts";
+import { bringLines, getLinks, getThings, linkBlock, linkLines, workOutOnce } from "./links/web.ts";
 import { getNewcomers, keepNewcomers } from "./newcomers/keeping.ts";
 import { dealFor, fillStocks, getFresh, settle, trimmedHistory } from "./fresh/freshening.ts";
 import { carryOver, changeScene, ownFields, sceneNow, setLine, setLock, setOwnFields, standingLines, worldNow } from "./rules/tracker.ts";
@@ -109,10 +109,10 @@ import { firstCall, harmTagsOf, restTagsOf, spellTagsOf } from "../shared/rulebo
 import { takesHold } from "./rulebook/proof.ts";
 import { draftOf, dropDraft, keepDraft } from "./drafts.ts";
 import { getThinking, keepThought } from "./thoughts.ts";
-import { getLeftOff, leftOffOf } from "./leftoff.ts";
+import { leftOffOf } from "./leftoff.ts";
 import { canPutBack, keepStack, standing, undoneStack, type CastBefore, type Undone } from "./putback.ts";
 import type { TakenBack } from "../shared/types.ts";
-import { describeTelling, getTellings, keepLeft, keepStaleStack, MOST_TURNS, newestLine, tellingsInReach } from "./tellings.ts";
+import { describeTelling, keepLeft, keepStaleStack, MOST_TURNS, newestLine, tellingsInReach } from "./tellings.ts";
 
 export { UserError };
 
@@ -486,9 +486,9 @@ export class Play {
       live: live ? { messageId: live.messageId, variantId: live.variantId, text: live.text, ...(live.thinking ? { thinking: live.thinking } : {}), ...(live.follows ? { follows: live.follows } : {}) } : null,
       canUndo: pending || (lastTurn !== undefined && lastTurn.kind !== "opening"),
       canRedo: !live && canPutBack(world, storyId),
-      tellings: !live && getTellings(this.app) ? tellingsInReach(world, storyId).map((t) => describeTelling(world, t)) : [],
+      tellings: !live ? tellingsInReach(world, storyId).map((t) => describeTelling(world, t)) : [],
       draft: draftOf(world, storyId),
-      leftOff: getLeftOff(this.app) ? leftOffOf(world, storyId, scenes) : null,
+      leftOff: leftOffOf(world, storyId, scenes),
       lastNarratorId: lastNarrator?.id ?? null,
       canRewrite: lastNarrator !== undefined && lastNarrator.scene_id === scene.id,
       notes: this.notes.status(world, storyId, lastNarrator),
@@ -775,7 +775,9 @@ export class Play {
     // What the people here could have heard of the player's character, when that is switched on.
     const word = getWord(this.app) ? wordFor(world, storyId, replyTurnId, { facts: allFacts, recentText }) : null;
     // How those who are here hang together, and what they lived through in other stories.
-    const links = getLinks(this.app) ? linkBlock(linkLines(world, storyId, presentIds, getBetween(this.app).on ? { trustIn: STEP } : {})) : "";
+    // Two switches, each by itself: how people are tied (Relationships), and what they have on them (Inventory).
+    const [ties, things] = [getLinks(this.app), getThings(this.app)];
+    const links = ties || things ? linkBlock(linkLines(world, storyId, presentIds, { ...(getBetween(this.app).on ? { trustIn: STEP } : {}), ties, things })) : "";
     const brings = bringLines(world, storyId, presentIds, allFacts, new Set(recalled.map((r) => r.fact.id)));
     // Where the people of this world would usually be at this hour, when that is switched on.
     const hour = getDays(this.app) ? hourFor(world, storyId, replyTurnId, { facts: allFacts, recentText }) : null;
@@ -1065,7 +1067,7 @@ export class Play {
       let tooLong = false;
       // An opening that only hands the player's own words back is cut before anyone sees it (narrator/echo.ts).
       // Until that can be told, what comes is held back.
-      const said = job.cutEchoes && action === "send" ? this.playerTextOf(world, turn.id) : "";
+      const said = action === "send" ? this.playerTextOf(world, turn.id) : "";
       let raw = "";
       let held = said !== "";
       const letGo = (): void => {
@@ -1580,7 +1582,7 @@ export class Play {
     const earlier = undoneStack(world, storyId);
     const fresh = earlier.at(-1)?.mark === standing(world, storyId);
     // The story moved on from what an earlier Undo took off. Where tellings are kept, that is one.
-    if (!fresh && getTellings(this.app)) keepStaleStack(world, storyId, earlier);
+    if (!fresh) keepStaleStack(world, storyId, earlier);
     const stack = fresh ? earlier : [];
     const took = this.takeOff(world, storyId, since);
     keepStack(world, storyId, took.cast === null ? [] : [...stack, { kind: took.kind, id: took.id, cast: took.cast, line: took.line, mark: standing(world, storyId) }]);
@@ -1651,7 +1653,6 @@ export class Play {
   swapTelling(world: WorldDb, storyId: number, tellingId: number): void {
     this.requireStory(world, storyId);
     this.requireIdle(world, storyId);
-    if (!getTellings(this.app)) throw new UserError("Keeping the telling you leave is switched off. Switch it on in Settings.", 409);
     const gone = "That telling can no longer be gone back to. Something else has happened in the story since.";
     const back = world.db.transaction(() => {
       const other = tellingsInReach(world, storyId).find((t) => t.id === tellingId);
@@ -1793,12 +1794,11 @@ export class Play {
 
   /**
    * How each person and place of this story came to be as they are: only what
-   * this story's own replies showed. Empty while it is switched off.
+   * this story's own replies showed.
    */
   trackHistory(world: WorldDb, storyId: number): TrackHistory {
     this.requireStory(world, storyId);
-    const on = this.app.getTracker().history === true;
-    return { on, ...(on ? trackHistory(world, storyId) : { people: [], places: [], scene: [] }) };
+    return trackHistory(world, storyId);
   }
 
   trackerFields(world: WorldDb): OwnField[] {

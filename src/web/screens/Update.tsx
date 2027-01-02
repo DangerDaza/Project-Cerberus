@@ -34,6 +34,8 @@ export function UpdateSection({ away = false }: { away?: boolean }) {
   const [checking, setChecking] = useState(false);
   /** Ticked: the list holds every branch there is, not only the ones in use. */
   const [everything, setEverything] = useState(false);
+  /** Whether "For builders", which holds the other branches, is unfolded. */
+  const [builders, setBuilders] = useState(false);
   const [said, setSaid] = useState("");
   /** Away from the PC, Update asks first: it ends in a new start, which cuts this device off for a moment. */
   const [sure, setSure] = useState(false);
@@ -231,78 +233,85 @@ export function UpdateSection({ away = false }: { away?: boolean }) {
         </ul>
       )}
 
-      {others.length > 0 && (
-        <div className="update-row">
-          <label className="update-pick">
-            <span>Another branch</span>
-            <select
-              value={choice}
-              disabled={doing !== ""}
-              onChange={(e) => {
-                setPicked(e.target.value);
-                setAsking("");
-              }}
-            >
-              {others.map((b) => (
-                <option key={b} value={b}>
-                  {branchLabel(b)}
-                </option>
-              ))}
-            </select>
-          </label>
-          {asking === choice ? (
-            <span data-update="asking">
-              Switch Cerberus to <b>{branchLabel(choice)}</b>? {afterwards}{" "}
-              {noWayBack && (
-                <b data-update="no-way-back">
-                  The version on that branch cannot switch branches from another device: once there, the way back to {view.branch ? branchLabel(view.branch) : "this version"} is at the PC only.{" "}
-                </b>
+      {/* Folded away: nobody who only plays needs it. It stands open when Cerberus follows no branch, since picking one is then the way on. */}
+      {(others.length > 0 || hidden > 0) && (
+        <details className="set-fold" data-update="builders" open={builders || !view.branch} onToggle={(e) => setBuilders(e.currentTarget.open)}>
+          <summary>For builders</summary>
+          <p className="fine">A branch is another line of work on Cerberus, often unfinished. Switching is for trying one out, and the same list leads back.</p>
+          {others.length > 0 && (
+            <div className="update-row">
+              <label className="update-pick">
+                <span>Another branch</span>
+                <select
+                  value={choice}
+                  disabled={doing !== ""}
+                  onChange={(e) => {
+                    setPicked(e.target.value);
+                    setAsking("");
+                  }}
+                >
+                  {others.map((b) => (
+                    <option key={b} value={b}>
+                      {branchLabel(b)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {asking === choice ? (
+                <span data-update="asking">
+                  Switch Cerberus to <b>{branchLabel(choice)}</b>? {afterwards}{" "}
+                  {noWayBack && (
+                    <b data-update="no-way-back">
+                      The version on that branch cannot switch branches from another device: once there, the way back to {view.branch ? branchLabel(view.branch) : "this version"} is at the PC only.{" "}
+                    </b>
+                  )}
+                  <Button
+                    look="primary"
+                    disabled={doing !== ""}
+                    onClick={() => {
+                      setAsking("");
+                      run("switch", () => api.updateSwitch(choice, noWayBack), (next) => `Switched to ${branchLabel(next.branch)}.`);
+                    }}
+                  >
+                    {noWayBack ? "Switch anyway" : "Yes, switch"}
+                  </Button>{" "}
+                  <Button look="quiet" onClick={() => setAsking("")}>
+                    No
+                  </Button>
+                </span>
+              ) : (
+                <Button
+                  disabled={doing !== "" || !choice || checking}
+                  onClick={() => {
+                    if (!away) {
+                      setNoWayBack(false);
+                      setAsking(choice);
+                      return;
+                    }
+                    setChecking(true);
+                    setError(null);
+                    api
+                      .updateBranch(choice)
+                      .then((check) => {
+                        setNoWayBack(!check.back);
+                        setAsking(choice);
+                      })
+                      .catch((err: unknown) => setError(messageOf(err)))
+                      .finally(() => setChecking(false));
+                  }}
+                >
+                  {doing === "switch" ? "Switching" : "Switch"}
+                </Button>
               )}
-              <Button
-                look="primary"
-                disabled={doing !== ""}
-                onClick={() => {
-                  setAsking("");
-                  run("switch", () => api.updateSwitch(choice, noWayBack), (next) => `Switched to ${branchLabel(next.branch)}.`);
-                }}
-              >
-                {noWayBack ? "Switch anyway" : "Yes, switch"}
-              </Button>{" "}
-              <Button look="quiet" onClick={() => setAsking("")}>
-                No
-              </Button>
-            </span>
-          ) : (
-            <Button
-              disabled={doing !== "" || !choice || checking}
-              onClick={() => {
-                if (!away) {
-                  setNoWayBack(false);
-                  setAsking(choice);
-                  return;
-                }
-                setChecking(true);
-                setError(null);
-                api
-                  .updateBranch(choice)
-                  .then((check) => {
-                    setNoWayBack(!check.back);
-                    setAsking(choice);
-                  })
-                  .catch((err: unknown) => setError(messageOf(err)))
-                  .finally(() => setChecking(false));
-              }}
-            >
-              {doing === "switch" ? "Switching" : "Switch"}
-            </Button>
+            </div>
           )}
-        </div>
-      )}
 
-      {hidden > 0 && (
-        <label className="fine update-all" data-update="all">
-          <input type="checkbox" checked={everything} onChange={(e) => setEverything(e.target.checked)} /> Show the {hidden} other {hidden === 1 ? "branch" : "branches"} too
-        </label>
+          {hidden > 0 && (
+            <label className="fine update-all" data-update="all">
+              <input type="checkbox" checked={everything} onChange={(e) => setEverything(e.target.checked)} /> Show the {hidden} other {hidden === 1 ? "branch" : "branches"} too
+            </label>
+          )}
+        </details>
       )}
 
       <p className="fine">

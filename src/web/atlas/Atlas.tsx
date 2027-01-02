@@ -7,7 +7,7 @@ import { api } from "../api.ts";
 import { go, href, useApp, type IndexWord } from "../App.tsx";
 import { storyLeft } from "../play/left.ts";
 import { Loading } from "../ui.tsx";
-import { atlasFor, type Chapter } from "./chapters.ts";
+import { atlasFor, type AtlasWorld, type Chapter } from "./chapters.ts";
 import { chaptersNamed, findIn, readAtlas, type AtlasFind } from "./search.ts";
 import "./atlas.css";
 
@@ -25,25 +25,28 @@ export function chapterAt(worldId: string, c: Chapter, storyId: number | null): 
   return storyId === null ? null : href.story(worldId, storyId, c.id);
 }
 
-/**
- * The Atlas in the list of words down the left: the word itself, and under it
- * its chapters while one of them is open. `open` is the story that is open, if one is;
- * `storyId` the one that chapters about a story lead to. `asks` are the chapters where
- * something waits for an answer: what they say is beside "Atlas" too, while it is shut.
- */
-export function atlasWords(app: AppState, worldId: string, open: number | null, storyId: number | null, section: string, notes: Partial<Record<string, string>> = {}, asks: readonly string[] = []): IndexWord[][] {
-  const groups = atlasFor(app, section);
-  const inIt = section === "atlas" || groups.some((g) => g.chapters.some((c) => c.id === section));
+/** The word "Atlas" in a list of words. `asks` are its pages where something waits for an answer: what they say is beside the word. */
+export function atlasWord(worldId: string, section: string, notes: Partial<Record<string, string>> = {}, asks: readonly string[] = []): IndexWord {
   const waiting = asks.flatMap((id) => notes[id] ?? []).join(", ");
-  const top: IndexWord = { to: href.world(worldId, "atlas"), word: "Atlas", current: section === "atlas", ...(inIt || !waiting ? {} : { note: waiting }) };
-  if (!inIt) return [[top]];
+  return { to: href.world(worldId, "atlas"), word: "Atlas", current: section === "atlas", ...(waiting ? { note: waiting } : {}) };
+}
+
+/**
+ * The list of words down the left while one of the Atlas's pages is open: the way back to the Atlas
+ * on top, then its pages in their groups, each group under its name. Null anywhere else, the Atlas's
+ * own front page too: that page says them itself, once. `open` is the story that is open, if one is;
+ * `storyId` the one that pages about a story lead to.
+ */
+export function atlasList(app: AppState, world: AtlasWorld, worldId: string, open: number | null, storyId: number | null, section: string, notes: Partial<Record<string, string>> = {}): IndexWord[][] | null {
+  const groups = atlasFor(app, world, section);
+  if (!groups.some((g) => g.chapters.some((c) => c.id === section))) return null;
   const words = groups.map((g) =>
-    g.chapters.flatMap((c) => {
+    g.chapters.flatMap((c, i): IndexWord[] => {
       const to = chapterAt(worldId, c, c.of === "world" ? open : storyId);
-      return to === null ? [] : [{ to, word: c.word, current: c.id === section, under: true, ...(notes[c.id] ? { note: notes[c.id] } : {}) }];
+      return to === null ? [] : [{ to, word: c.word, current: c.id === section, ...(i === 0 ? { over: g.name } : {}), ...(notes[c.id] ? { note: notes[c.id] } : {}) }];
     }),
   );
-  return [[top, ...words[0]!], ...words.slice(1)];
+  return [[{ to: href.world(worldId, "atlas"), word: "Atlas", back: true }], ...words.filter((w) => w.length > 0)];
 }
 
 /** Turns to another world: its Atlas here, and its settings in Settings. */
@@ -88,7 +91,7 @@ export function Atlas({ world, storyId, notes = {} }: { world: WorldDetail; /** 
     };
   }, [wanted, world, of]);
 
-  const groups = atlasFor(app).map((g) => ({
+  const groups = atlasFor(app, world).map((g) => ({
     ...g,
     chapters: g.chapters.flatMap((c) => {
       const to = chapterAt(world.id, c, c.of === "world" ? storyId : of);
@@ -158,7 +161,7 @@ export function Atlas({ world, storyId, notes = {} }: { world: WorldDetail; /** 
             g.chapters.length > 0 && (
               <section key={g.id} className="section atlas-group" aria-label={g.name}>
                 <h2>{g.name}</h2>
-                {g.id === "sofar" && storyId === null && story && <p className="fine">In {story.title}, the story played last.</p>}
+                {g.id === "happening" && storyId === null && story && <p className="fine">In {story.title}, the story played last.</p>}
                 <ul className="atlas-chapters">
                   {g.chapters.map((c) => (
                     <li key={c.id}>

@@ -66,6 +66,9 @@ function asLeft(folder = old): Record<string, string> {
 /** How the heads count changed in Hv1 to Hv6: these numbers went with the old way of counting. */
 const GONE = /\.heads\.(tuning\.(evilAt|chaosChance|chaosCooldown|rest)|average|resting|evil\.(points|gained)|chaos\.(lastRoll|coolScenes)): was .*, is undefined$/;
 
+/** Recap has no switch any more (Fl5): a story that had it off is now told where it was left. */
+const ALWAYS_NOW = /\.leftOff: was null, is \{/;
+
 /** What was shown before and is not shown the same now. Anything new beside it is fine. */
 function differences(before: unknown, now: unknown, path: string): string[] {
   if (before === null || typeof before !== "object") return JSON.stringify(before) === JSON.stringify(now) ? [] : [`${path}: was ${JSON.stringify(before)}, is ${JSON.stringify(now)}`];
@@ -92,7 +95,7 @@ describe("a world from before the graph", () => {
     for (const [path, before] of Object.entries(shown)) {
       const res = await api.request(path);
       expect(res.status, path).toBe(200);
-      expect(differences(before, await res.json(), path).filter((d) => !GONE.test(d))).toEqual([]);
+      expect(differences(before, await res.json(), path).filter((d) => !GONE.test(d) && !ALWAYS_NOW.test(d))).toEqual([]);
     }
     const world = worlds.get(worldId)!;
     const lines = t.play.getState(world, storyId).messages.length;

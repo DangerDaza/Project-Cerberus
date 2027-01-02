@@ -169,21 +169,14 @@ describe("how it came to be so", () => {
     expect(past().places.map((p) => p.name)).toEqual(["Hollin's corner shop"]);
   });
 
-  it("is switched off to begin with, and the address gives nothing until it is switched on", async () => {
+  it("is always there at its address: it has no switch", async () => {
     const api = createApp({ app: t.app, worlds: t.worlds, play: t.play, version: "test" });
     const ask = async (): Promise<TrackHistory> => (await api.request(`/api/worlds/${t.world.id}/stories/${a}/track/history`)).json() as Promise<TrackHistory>;
     await say("Walter now wears a wet oilskin.");
-    expect(t.app.getTracker().history).toBe(false);
-    expect(await ask()).toEqual({ on: false, people: [], places: [], scene: [] });
-    const put = (body: unknown) => api.request("/api/tracker", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-    await put({ ...t.app.getTracker(), history: true });
-    const on = await ask();
-    expect(on.on).toBe(true);
-    expect(on.people.map((p) => p.name)).toEqual(["Walter Brask"]);
-    // A page that knows nothing of the switch leaves it as it is.
-    const { history: _left, ...older } = t.app.getTracker();
-    await put(older);
-    expect(t.app.getTracker().history).toBe(true);
+    expect((await ask()).people.map((p) => p.name)).toEqual(["Walter Brask"]);
+    // A world that had it switched off before the switch went shows it all the same.
+    t.app.setSetting("job.tracker", { ...t.app.getTracker(), history: false });
+    expect((await ask()).people.map((p) => p.name)).toEqual(["Walter Brask"]);
     expect((await api.request(`/api/worlds/${t.world.id}/stories/999/track/history`)).status).toBe(404);
   });
 

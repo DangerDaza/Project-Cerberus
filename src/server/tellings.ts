@@ -2,7 +2,7 @@
 //
 // Undo takes turns off a story and "Put it back" returns them, but only until
 // something else happens: play on differently and what Undo took off could
-// never be reached again. With this switched on it can. The turns that were
+// never be reached again. Here it can (always: it has no switch). The turns that were
 // left are a telling of their own, and the story can be swapped over to it:
 // everything played since the place the two part comes off (and becomes a
 // telling that was left in its turn), and the turns that were waiting go back
@@ -22,13 +22,9 @@
 // list per story. The telling left most recently needs no line of its own: it
 // is the Put-it-back stack, which stays where it is once it has gone stale.
 
-import type { AppDb } from "./db/appdb.ts";
 import type { WorldDb } from "./db/worlddb.ts";
 import { standing, undoneStack, type Undone } from "./putback.ts";
 import type { OtherTelling } from "../shared/types.ts";
-
-export const getTellings = (app: AppDb): boolean => app.getSetting<boolean>("tellings.on", false) === true;
-export const setTellings = (app: AppDb, on: boolean): void => app.setSetting("tellings.on", on);
 
 /** A run of turns that Undo took off a story and that play then moved on from. */
 export interface LeftTelling {

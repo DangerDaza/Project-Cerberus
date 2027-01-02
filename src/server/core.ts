@@ -1,41 +1,25 @@
-// The switches of Cerberus Core (shared/core.ts). Every piece keeps its switch
-// where it always was, so a piece's own part of Settings and this page can
-// never say two things.
+// What works behind every story: the five pieces that come with Cerberus and
+// are on from the start. Each is switched in its own row of Settings, under
+// Memory. This only reads them, for the bug report, which says first of all
+// whether any of them is off.
 
-import { CORE_PIECES, type CoreId, type CoreView } from "../shared/core.ts";
 import type { AppDb } from "./db/appdb.ts";
-import { getLinks, setLinks } from "./links/web.ts";
-import { getNewcomers, setNewcomers } from "./newcomers/keeping.ts";
-import { getBetween, setBetween } from "./rules/between.ts";
+import { linksRead } from "./links/web.ts";
+import { getNewcomers } from "./newcomers/keeping.ts";
+import { getBetween } from "./rules/between.ts";
 
-const SWITCH: Record<CoreId, { get: (app: AppDb) => boolean; set: (app: AppDb, on: boolean) => void }> = {
-  notes: { get: (app) => app.getNoteTaker().enabled, set: (app, on) => app.setNoteTaker({ ...app.getNoteTaker(), enabled: on }) },
-  tracker: { get: (app) => app.getTracker().enabled, set: (app, on) => app.setTracker({ ...app.getTracker(), enabled: on }) },
-  links: { get: getLinks, set: setLinks },
-  between: { get: (app) => getBetween(app).on, set: (app, on) => void setBetween(app, { on }) },
-  newcomers: { get: getNewcomers, set: setNewcomers },
-};
+export const CORE_PIECES = [
+  { id: "notes", name: "Remember the story", on: (app: AppDb) => app.getNoteTaker().enabled },
+  { id: "tracker", name: "Scene tracker", on: (app: AppDb) => app.getTracker().enabled },
+  // One line here, two switches in Settings: on while either is.
+  { id: "links", name: "Relationships and Inventory", on: linksRead },
+  { id: "between", name: "Feelings change over time", on: (app: AppDb) => getBetween(app).on },
+  { id: "newcomers", name: "Keep characters the narrator invents", on: getNewcomers },
+] as const;
 
-/** The pieces that were on when all of them were switched off at once. */
-const WERE_ON = "core.wereOn";
+export type CoreId = (typeof CORE_PIECES)[number]["id"];
 
-export function coreView(app: AppDb): CoreView {
-  const on = Object.fromEntries(CORE_PIECES.map((p) => [p.id, SWITCH[p.id].get(app)])) as CoreView["on"];
-  return { on, any: Object.values(on).some(Boolean) };
-}
+/** Which of the five are on. */
+export type CoreView = Record<CoreId, boolean>;
 
-export function switchCore(app: AppDb, piece: CoreId, on: boolean): CoreView {
-  SWITCH[piece].set(app, on);
-  return coreView(app);
-}
-
-/** All of them off, or back to how they were before that. */
-export function switchAllCore(app: AppDb, on: boolean): CoreView {
-  const now = coreView(app);
-  if (now.any === on) return now;
-  if (!on) app.setSetting(WERE_ON, CORE_PIECES.map((p) => p.id).filter((id) => now.on[id]));
-  const were = app.getSetting<unknown>(WERE_ON, null);
-  const back = Array.isArray(were) && were.length > 0 ? were : CORE_PIECES.map((p) => p.id);
-  for (const { id } of CORE_PIECES) SWITCH[id].set(app, on && back.includes(id));
-  return coreView(app);
-}
+export const coreView = (app: AppDb): CoreView => Object.fromEntries(CORE_PIECES.map((p) => [p.id, p.on(app)])) as CoreView;

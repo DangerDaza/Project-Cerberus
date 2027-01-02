@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { AppState } from "../../src/shared/types.ts";
-import { finished, part, chapter, stateNow, backToStory, json, lastNotes, openElse, openStory, say } from "./helpers.ts";
+import { finished, part, chapter, stateNow, backToStory, json, lastNotes, openElse, openStory, say, settingSwitch } from "./helpers.ts";
 
 // The stand-in note-taker writes one note for every sentence the player sends,
 // quoting it word for word, so each test knows exactly what should be on record.
@@ -17,9 +17,9 @@ async function setNoteTaker(request: APIRequestContext, change: Partial<AppState
 async function openMemory(page: Page, worldId: string): Promise<void> {
   await page.goto(`/#/world/${worldId}/memory`);
   // A story's own Memory page has the same heading. Coming from there, it stands until the red has covered it,
-  // and anything opened on it goes with it: the world's list of pages says that the world's page has arrived.
-  await expect(page.locator(".frame-index").getByRole("link", { name: "Stories", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "What this world remembers" })).toBeVisible();
+  // and anything opened on it goes with it: the way back to the world's Atlas says that the world's page has arrived.
+  await expect(page.locator(`.frame-index a[data-way-back][href="#/world/${worldId}/atlas"]`)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Memory", level: 1 })).toBeVisible();
 }
 
 test.afterEach(async ({ request }) => {
@@ -38,7 +38,7 @@ test("after a reply, what was written down is shown on the Memory page, with the
   await expect(lastNotes(page).locator(".note-list li")).toContainText("Walter Brask keeps a spare key under the blue flowerpot.");
 
   // Under it, on the same page, everything the world remembers. The new note is there without asking again.
-  await expect(page.getByRole("heading", { name: "What this world remembers" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Memory", level: 1 })).toBeVisible();
   const note = card(page, "Walter Brask keeps a spare key");
   await expect(note).toHaveCount(1);
   // Dated by the story's clock, with who knows it, the exact words, and where they were said.
@@ -214,19 +214,21 @@ test("a finished scene gets an account, which can be rewritten by hand", async (
 test("settings: the note-taker can be switched off, and the number of scenes sent in full chosen", async ({ page, request }) => {
   const story = await openStory(page, request);
   await page.goto("/#/settings/notes");
-  const takeNotes = page.getByRole("checkbox", { name: /Take notes/ });
+  const takeNotes = settingSwitch(page, "Remember the story");
   await expect(takeNotes).toBeChecked();
   await takeNotes.uncheck();
-  await (await part(page, "The narrator")).click();
+  await (await part(page, "Advanced")).click();
   await page.getByLabel("Scenes sent word for word").selectOption("current");
   await expect.poll(async () => (await stateNow(request)).noteTaker.enabled).toBe(false);
   await expect.poll(async () => (await stateNow(request)).narrator.fullScenes).toBe("current");
 
   await page.reload();
   await expect(page.getByLabel("Scenes sent word for word")).toHaveValue("current");
-  await (await part(page, "The note-taker")).click();
-  await expect(page.getByRole("checkbox", { name: /Take notes/ })).not.toBeChecked();
-  await expect(page.getByLabel("Which AI takes the notes")).toBeDisabled();
+  await (await part(page, "Memory")).click();
+  await expect(settingSwitch(page, "Remember the story")).not.toBeChecked();
+  // The table of who does what says the job is off, and where that is switched.
+  await (await part(page, "AI")).click();
+  await expect(page.locator('[data-job="notes"]')).toContainText("Switched off under Memory");
 
   // With it off, a reply is not read for notes, and the Memory page says why.
   await page.goto(`/#/world/${story.worldId}/story/${story.storyId}`);

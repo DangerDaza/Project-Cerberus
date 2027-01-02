@@ -10,7 +10,7 @@ import { inWorld } from "../../src/server/atworld.ts";
 import { lookUp, readSibyl, SIBYL_RULES_LABEL } from "../../src/server/sibyl/asking.ts";
 import { THEMES } from "../../src/shared/theme-list.ts";
 import { getSetting, PARTS, putSetting, SETTING_IDS, drawSetting } from "../../src/server/sibyl/settings.ts";
-import { SETTINGS_GROUPS } from "../../src/web/screens/settingsOrder.ts";
+import { SETTINGS_SECTIONS } from "../../src/web/screens/settingsOrder.ts";
 import type { LoreFields } from "../../src/shared/lore.ts";
 import type { SibylCard, SibylUndone, SibylView } from "../../src/shared/sibyl.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
@@ -448,11 +448,11 @@ describe("settings", () => {
     t.app.setNarrator({ ...t.app.getNarrator(), minWords: 250, maxWords: 450 });
     const narrator = narrates();
     const [card] = await suggests([set("reply_length", "40-90 words")]);
-    expect(card).toMatchObject({ kind: "change_setting", title: "Length of a reply", rows: [{ label: "In this world", was: "250 to 450 words", now: "40 to 90 words" }] });
+    expect(card).toMatchObject({ kind: "change_setting", title: "Reply length", rows: [{ label: "In this world", was: "250 to 450 words", now: "40 to 90 words" }] });
     expect(narrates()).toEqual(narrator);
     expect((await keep(card!)).status).toBe(200);
     expect(narrates()).toEqual({ ...narrator, minWords: 40, maxWords: 90 });
-    expect(last().cards[0]).toMatchObject({ state: "kept", at: { part: "narrator" } });
+    expect(last().cards[0]).toMatchObject({ state: "kept", at: { part: "length" } });
     expect((await undo(lot())).json).toMatchObject({ clashes: [], left: [] });
     expect(narrates()).toEqual(narrator);
     expect(last().cards[0]!.state).toBe("undone");
@@ -517,16 +517,16 @@ describe("settings", () => {
     await keep(length!);
     putSetting(home(), "reply_length", "250 to 450");
     const asked = await undo(lot());
-    expect(asked.json.clashes).toEqual([{ title: "Length of a reply", now: "250 to 450 words", back: "120 to 220 words" }]);
+    expect(asked.json.clashes).toEqual([{ title: "Reply length", now: "250 to 450 words", back: "120 to 220 words" }]);
     expect(getSetting(home(), "reply_length")).toBe("250 to 450");
-    expect((await undo(lot(), "leave")).json.left).toEqual(["Length of a reply was left as it is now."]);
+    expect((await undo(lot(), "leave")).json.left).toEqual(["Reply length was left as it is now."]);
     expect(getSetting(home(), "reply_length")).toBe("250 to 450");
   });
 
   it("puts settings back when something else in the same lot can't be kept", async () => {
-    const cards = await suggests([set("ideas", "on"), set("left_off", "on")]);
+    const cards = await suggests([set("ideas", "on"), set("word_of_you", "on")]);
     // The second was switched on by hand meanwhile, so the whole lot is refused.
-    putSetting(home(), "left_off", "on");
+    putSetting(home(), "word_of_you", "on");
     expect((await keep(...cards)).status).toBe(409);
     expect(getSetting(home(), "ideas")).toBe("off");
     expect(last().cards.every((c) => c.state === "waiting")).toBe(true);
@@ -554,7 +554,7 @@ describe("settings", () => {
   });
 
   it("shows the way to what she can't change, and knows every part of Settings", async () => {
-    expect(PARTS.map(([id]) => id)).toEqual(SETTINGS_GROUPS.flatMap((g) => g.parts.map(([id]) => id)));
+    expect(PARTS.map(([id]) => id)).toEqual(SETTINGS_SECTIONS.flatMap((s) => s.parts.map(([id]) => id)));
     await call("/ask", { text: JSON.stringify({ say: "That is under Comfort.", changes: [], show: ["comfort", "nowhere"] }) });
     await t.play.sibyl.settled(t.world);
     expect(last()).toMatchObject({ text: "That is under Comfort.", parts: ["comfort"], cards: [] });

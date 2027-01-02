@@ -7,7 +7,8 @@ let beforeSettings = "";
 export function notePlace(hash: string): void {
   if (/^#\/guide(\/|$)/.test(hash)) return;
   before = hash;
-  if (!/^#\/settings(\/|$)/.test(hash)) beforeSettings = hash;
+  // The front page has no address of its own when the app opens on it: it is remembered by the one that leads to it.
+  if (!/^#\/settings(\/|$)/.test(hash)) beforeSettings = hash === "" || hash === "#" ? "#/front" : hash;
 }
 
 /** The page that was up before the guide: an address, or nothing when the guide was the first page opened. */
@@ -19,4 +20,9 @@ export function placeBefore(): string {
 export function storyBefore(): { worldId: string; storyId: number } | null {
   const found = /^#\/world\/([^/]+)\/story\/(\d+)(\/|$)/.exec(beforeSettings);
   return found ? { worldId: decodeURIComponent(found[1]!), storyId: Number(found[2]) } : null;
+}
+
+/** The page Settings was opened from: an address, or nothing when Settings was the first page opened. */
+export function placeBeforeSettings(): string {
+  return beforeSettings;
 }

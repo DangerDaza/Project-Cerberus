@@ -23,7 +23,7 @@ test.beforeAll(async ({ request }) => {
 
 test.afterAll(async ({ request }) => {
   await request.post("/api/remote/off", { data: {} });
-  for (const extra of ["word", "days", "tellings", "leftoff"]) await request.put(`/api/${extra}`, { data: { on: false } });
+  for (const extra of ["word", "days"]) await request.put(`/api/${extra}`, { data: { on: false } });
 });
 
 /** What the page has asked for and not been given yet, and what it was refused. The stream of a reply never ends, so it is left out. */
@@ -60,7 +60,10 @@ function hardToPress(page: Page): Promise<string[]> {
   return page.evaluate((finger) => {
     const found: string[] = [];
     const name = (el: Element): string => `${el.tagName.toLowerCase()} "${(el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 40)}"`;
+    // What stands behind a page opened over everything (a character's page) takes no finger until that is closed.
+    const over = document.querySelector("dialog:modal");
     for (const el of document.querySelectorAll("a[href], button, summary, select, textarea, input, [role=button]")) {
+      if (over && !over.contains(el)) continue;
       if (!el.checkVisibility({ visibilityProperty: true }) || el.classList.contains("sr-only")) continue;
       // The way past the list of pages is for the keyboard, and has no size until Tab reaches it.
       if (el.classList.contains("skip")) continue;
@@ -89,7 +92,7 @@ test("a signed-in phone can open every page, is refused nothing, and can press e
   // A world with something on its pages: played by the rule book in full, and a story with a turn in it.
   await json(await request.put(`${api}/rulebook`, { data: { mode: "full" } }));
   // Every extra is on, so the pages that are only listed once they are switched on are opened too.
-  for (const extra of ["word", "days", "seeds", "tellings", "leftoff"]) await json(await request.put(`/api/${extra}`, { data: { on: true } }));
+  for (const extra of ["word", "days"]) await json(await request.put(`/api/${extra}`, { data: { on: true } }));
   await json(await request.post(`${api}/stories/${storyId}/send`, { data: { text: "I ask what the letter said.", note: "" } }));
   await settled();
 
@@ -136,10 +139,10 @@ test("a signed-in phone can open every page, is refused nothing, and can press e
   expect(guide.length, "chapters of the guide").toBeGreaterThan(15);
   expect(ofWorld.length, "pages of a world").toBeGreaterThan(8);
   expect(ofStory.length, "pages of a story").toBeGreaterThan(8);
-  expect(ofStory).toContain(`${story}/word`);
+  expect(ofStory).toContain(`${story}/people/you`);
   expect(ofWorld).toContain(`${world}/days`);
   expect(ofWorld).toContain(`${world}/start`);
-  expect(ofStory).toContain(`${story}/hour`);
+  expect(ofStory).toContain(`${story}/days`);
 
   const every = [...new Set([...root, ...guide, ...chapter, `${world}/pages`, ...ofWorld, story, `${story}/else`, ...ofStory])];
   for (const address of every) {

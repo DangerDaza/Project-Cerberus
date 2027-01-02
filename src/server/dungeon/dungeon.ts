@@ -218,7 +218,7 @@ export function dungeonDo(app: AppDb, world: WorldDb, storyId: number, raw: Reco
   const story = world.getStory(storyId);
   const scene = world.currentScene(storyId);
   if (!story || !scene) throw new UserError("That story doesn't exist in this world.", 404);
-  if (getSetting(world).mode !== "full") throw new UserError("A dungeon needs a world played by the full rules. That is set on the world's Rule book page.", 409);
+  if (getSetting(world).mode !== "full") throw new UserError("A dungeon needs a world played by the full rules. That is set in Settings, under Rules.", 409);
   if (opts.writing()) throw new UserError("The narrator is still writing. Wait for it to finish, or press Stop.", 409);
   if (fightNow(world, storyId)) throw new UserError("A fight is on. Finish it first.", 409);
   const write = (deed: DungeonDeed, text: string): MessageRow => world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dungeon", text, data: deed });

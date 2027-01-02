@@ -20,20 +20,20 @@ import { Material } from "./Material.tsx";
 import { Memory } from "./Memory.tsx";
 import { Happened, Plots, SecondStory } from "./Moves.tsx";
 import { Rumours } from "./Rumours.tsx";
-import { WorldRulebook } from "../rulebook/WorldRulebook.tsx";
+import { WorldMaps, WorldRulebook } from "../rulebook/WorldRulebook.tsx";
+import { Tags } from "./Tags.tsx";
 import { ago } from "../lib.ts";
 import { startingAt } from "../../shared/time.ts";
-import { Button, Field, Loading, Modal, Notice, ToldPick } from "../ui.tsx";
-import { presetSummary } from "./Presets.tsx";
+import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
 import { newCharacter } from "../newCharacter.ts";
 import { leaveSafely, useUnsaved } from "../leaving.tsx";
 import { storyLeft } from "../play/left.ts";
-import { Atlas, atlasWords, storyFor } from "../atlas/Atlas.tsx";
+import { Atlas, atlasList, atlasWord, storyFor } from "../atlas/Atlas.tsx";
 import { chapterWord } from "../atlas/chapters.ts";
 import { KeptLine } from "../starters.tsx";
 import { inWords, PlaceForm } from "./PlaceForm.tsx";
 import { Start } from "./Start.tsx";
-import { Belongings, PastOf, Revenge, Visited, Web } from "./Web.tsx";
+import { PastOf, Revenge, Visited, Web } from "./Web.tsx";
 import { storyBegunHere } from "../voice/byItself.ts";
 
 /** The pages wanted most, which a narrow screen keeps in sight above every other. */
@@ -101,11 +101,15 @@ export function World({
   const from = storyLeft();
   const left = from?.worldId === worldId && world?.stories.some((s) => s.id === from.storyId) ? href.story(worldId, from.storyId) : undefined;
 
-  const words: IndexWord[][] = [
+  // She stands beside the page where there is room for both, and has a page of her own where there is not.
+  const sibylWord: IndexWord =
+    room && section !== "sibyl" ? { to: href.world(worldId, "sibyl"), word: "Sibyl", current: sibylHere, onPick: () => setBeside(!beside) } : { to: href.world(worldId, "sibyl"), word: "Sibyl", current: section === "sibyl" };
+  // Inside one of the Atlas's pages the list is the Atlas's own: the way back on top, then its pages.
+  const ofAtlas = atlasList(app, { byBook: world?.byBook ?? false }, worldId, null, world ? (storyFor(world, null)?.id ?? null) : null, section);
+  const words: IndexWord[][] = ofAtlas ? [...ofAtlas, [sibylWord]] : [
     [{ to: href.world(worldId), word: "Stories", current: section === "stories" }],
-    ...atlasWords(app, worldId, null, world ? (storyFor(world, null)?.id ?? null) : null, section),
-    // She stands beside the page where there is room for both, and has a page of her own where there is not.
-    [room && section !== "sibyl" ? { to: href.world(worldId, "sibyl"), word: "Sibyl", current: sibylHere, onPick: () => setBeside(!beside) } : { to: href.world(worldId, "sibyl"), word: "Sibyl", current: section === "sibyl" }],
+    [atlasWord(worldId, section)],
+    [sibylWord],
     [
       ...(left ? [{ to: left, word: "Back to the story" }] : []),
       { to: href.settings(), word: "Settings" },
@@ -206,14 +210,15 @@ function WorldPage({
       {section === "atlas" && <Atlas world={world} storyId={storyId} notes={notes} />}
       {section === "happened" && <Happened world={world} />}
       {section === "plots" && <Plots world={world} />}
-      {section === "people" && <People world={world} onChange={onChange} onWorld={onWorld} />}
+      {section === "people" && <People world={world} storyId={storyId} onChange={onChange} onWorld={onWorld} />}
       {section === "web" && <Web world={world} onWorld={onWorld} />}
-      {section === "things" && <Belongings world={world} />}
       {section === "revenge" && <Revenge world={world} />}
       {section === "places" && <Places world={world} onChange={onWorld} />}
-      {section === "days" && <Days world={world} />}
+      {section === "days" && <Days world={world} storyId={storyId} />}
+      {section === "maps" && <WorldMaps world={world} />}
+      {section === "tags" && <Tags world={world} />}
       {section === "talk" && <Rumours world={world} />}
-      {section === "material" && <Material world={world} />}
+      {section === "chance" && <Material world={world} only="cards" />}
       {section === "rulebook" && <WorldRulebook world={world} />}
       {section === "sibyl" && <Sibyl worldId={world.id} onKept={onKept} />}
       {section === "start" && <Start world={world} onChange={onWorld} />}
@@ -279,7 +284,7 @@ function Stories({ world, onChange }: { world: WorldDetail; onChange: (w: WorldD
 
       <KeptLine kept={world.kept} />
 
-      {app.seeds && world.stories.length === 0 && !world.suggestedStory && world.people.length <= 1 && (
+      {world.stories.length === 0 && !world.suggestedStory && world.people.length <= 1 && (
         <Notice kind="info">
           <span data-empty-world>
             {world.people.length === 0 ? "Nobody lives here yet, and nothing is going on." : "Only one person lives here, and nothing is going on."} A story goes its own way when the world has people who want things,
@@ -764,16 +769,13 @@ function About({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDet
   const [premise, setPremise] = useState(world.premise);
   const [style, setStyle] = useState(world.style);
   const { app } = useApp();
-  const [presetId, setPresetId] = useState(world.presetId ?? "");
-  // Sibyl can set it while this page stands beside her: then the page goes by hers.
-  useEffect(() => setPresetId(world.presetId ?? ""), [world.presetId]);
-  // A preset that has been removed since reads as none.
-  const known = app.presets.some((p) => p.id === presetId) ? presetId : "";
+  // The preset is picked in Settings, under Writing, with the world's other settings. One that has been removed since reads as none.
+  const preset = app.presets.find((p) => p.id === world.presetId);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const changed = name !== world.name || premise !== world.premise || style !== world.style || known !== (world.presetId ?? "");
+  const changed = name !== world.name || premise !== world.premise || style !== world.style;
   useUnsaved(changed);
   const count = (n: number, one: string, many: string): string => (n === 0 ? `no ${many}` : n === 1 ? `its 1 ${one}` : `its ${n} ${many}`);
   const stories = count(world.stories.length, "story", "stories");
@@ -784,7 +786,8 @@ function About({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDet
     setBusy(true);
     setError(null);
     try {
-      onChange(await api.updateWorld(world.id, { name, premise, style, presetId: known }));
+      // The preset is left as it is: it is not this form's to change.
+      onChange(await api.updateWorld(world.id, { name, premise, style }));
       setSaved(true);
     } catch (err) {
       setError(messageOf(err));
@@ -802,18 +805,15 @@ function About({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDet
         <Field label="What is this world" hint="The narrator reads this before every reply, in every story set here.">
           <textarea value={premise} onChange={(e) => setPremise(e.target.value)} rows={6} />
         </Field>
-        <ToldPick
-          label="Preset"
+        <Field
+          label="How it should be written"
           hint={
-            <>
-              A way of writing, made and changed under <a href={href.settings("presets")}>Settings</a>. What you write in the box below is added to it, and wins where the two differ.
-            </>
+            <span data-world-preset-said>
+              {preset ? `This world is written with the preset ${preset.name}. ` : "This world has no preset. "}
+              A preset is picked in <a href={href.settings("preset")}>Settings, under Writing</a>. What you write here is added to it, and wins where the two differ.
+            </span>
           }
-          options={[{ id: "", name: "None", about: "The narrator writes in its usual way." }, ...app.presets.map((p) => ({ id: p.id, name: p.name, about: p.about || presetSummary(p) }))]}
-          value={known}
-          onPick={setPresetId}
-        />
-        <Field label="How it should be written">
+        >
           <textarea value={style} onChange={(e) => setStyle(e.target.value)} rows={4} />
         </Field>
         {error && <Notice>{error}</Notice>}

@@ -75,21 +75,22 @@ test("an address from before leads to the one Settings, and back to its story", 
     await expect(page).toHaveURL(new RegExp(`#/${now}$`));
     await expect(page.locator("[data-settings-world]")).toHaveValue(worldId);
   }
-  await page.getByRole("link", { name: "Back to the story" }).click();
+  await page.locator(".settings-way-back").click();
   await expect(composer(page)).toBeVisible();
 });
 
-test("on a phone Settings is its groups, a group opens to its parts, and nothing sticks out", async ({ browser, request }) => {
+test("on a phone Settings is its list, a section opens as a page, and nothing sticks out", async ({ browser, request }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
   await openStory(page, request);
   await page.goto("/#/settings");
   await expect(page.getByRole("group", { name: "This world" })).toBeVisible();
-  await (await part(page, "Scene tracker")).tap();
-  await expect(page.getByRole("heading", { name: "Scene tracker", exact: true })).toBeInViewport();
+  await (await part(page, "Memory")).tap();
+  await expect(page.getByRole("heading", { name: "Memory", level: 1 })).toBeInViewport();
+  await expect(page.locator("#settings-tracker")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await page.goBack();
-  // The group is as it was left.
-  await expect(page.getByRole("link", { name: "Scene tracker" })).toBeVisible();
+  // The list is there again.
+  await expect(await part(page, "Memory")).toBeVisible();
   await context.close();
 });

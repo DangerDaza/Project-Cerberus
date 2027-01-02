@@ -106,7 +106,7 @@ while the window is open.
 
 ### The Update button
 
-Settings has a part called **Update**. It shows the branch and
+**Backups and updates**, in Settings, has **Updates**. It shows the branch and
 version in use. **Look for updates** asks git whether the branch has anything
 newer and lists it, and changes nothing. **Update** moves the branch forward.
 The version that is played is the branch `Graph-Database`, shown as the main
@@ -151,7 +151,7 @@ opens and stops when Cerberus does:
 - **The tunnel**, when you have asked for one.
 - **Search by meaning**, when you have switched it on.
 
-**Settings**, under **Running in the background**, lists them, with what each
+**Settings**, under **Backups and updates**, lists them in the fold **What is running**, with what each
 is doing right now. That list is all of it.
 
 **Closing the window stops Cerberus,** every part of it. There is one
@@ -259,7 +259,7 @@ world instead".
 
 A story in an empty world settles into the same few beats, and one with
 something in it does not. Every world has a page of that name, and an empty
-one leads to it (Settings can take the page away). Write a
+one leads to it. Write a
 line or two about the world and press Suggest: one request to the
 note-taker's AI comes back with people, places, Knives, chance cards and
 plots. Change any of it and tick what to keep. Nothing is saved before, and
@@ -327,7 +327,7 @@ the dark, two fires catch, and Cerberus growls, barks and roars the gate open
 before the picture runs off the page. It takes seven and a half seconds. A
 press, or Escape, Enter or Space, sends it on its way, and a second one ends it
 at once. It is shown once in each window, has no sound, and is never shown
-where less motion is asked for (Settings, Comfort, or the device itself). The
+where less motion is asked for (Settings, Appearance, or the device itself). The
 page loads behind it, and if its pictures take more than two seconds to come
 it is left out.
 
@@ -345,15 +345,15 @@ Facts and Delete; an older line has the three dots alone. Delete takes that
 line and everything below it, and asks first. The box you write in stays at
 the bottom of the window. **Cast View** shows who is in the scene: a column
 beside the story, or a row of faces over the box on a phone. Press someone to
-see how they are, or to have them leave; + brings someone in. Settings, The
-story page, has all of it: rows or cards, Cast View on or off, or **Only the
+see how they are, or to have them leave; + brings someone in. Settings, under
+Appearance, has all of it: rows or cards, Cast View on or off, or **Only the
 words**, the page as it was before, with no colour but the two heads', older
 text dimmer, and no box to write in.
 
 The same page has **Behind the story**: a moving scene, in pixel art, behind
 every story's words. There is one so far, a dungeon hall with burning torches,
 and it is off until you pick it. The words stand on a dark panel that the scene
-shows through. With less motion (Settings, Comfort, or your device's own
+shows through. With less motion (Settings, Appearance, or your device's own
 setting) the fire stands still.
 
 A story that has gone on for a long
@@ -371,16 +371,15 @@ the window is closed, and it follows you: a line begun on the PC is on the
 phone when you open the story there, and sending it from either takes it off
 both.
 
-**The telling you left**, switched on in Settings ("Keep the telling I
-leave"), is for trying a different turn from an earlier point without losing
-the story you have. Take a few turns back with Undo and play on differently:
+**Branches** are for trying a different turn from an earlier point without losing
+the story you have. They are always there, with no switch. Take a few turns back with Undo and play on differently:
 the turns you left are kept, and the words "Other tellings" under your line
 list them. "Go to it" swaps the story over, and the telling you were in is
 kept in its place, so you can go back and forth. Only the telling you are in
 is the story, for the notes and for the rest of the world. Tellings are kept
 until the scene ends.
 
-**Where you left off**, switched on in Settings ("Say where I left off"): a
+**Recap**, always there, with no switch: a
 story opened six hours or more after its last line shows a few quiet lines
 over the line you write on. They say how long ago you were here, what the
 scene before this one came to, your own last line, and what is still open.
@@ -429,21 +428,24 @@ sealed is ever in it. A new page about a world is a line in
 `src/web/atlas/chapters.ts`, which the front, the words down the left and the
 search all read.
 
-**Settings** is one page at one address, from wherever you open it. It has two
-halves. **This world** is what each world has of its own: how the story is
-written, what is remembered, the two heads, the extras, and the advanced
-things. **Every world** is the rest: AI connections, how it looks, what is
-shared, and this PC. The world is picked at the top, a world can be set as
-another one is ("Copy settings from another world"), and a new world asks
-which one to start like. A world that has set nothing goes by what Cerberus
-was set to before worlds had settings of their own. A group opens its parts
-when it is pressed. On a phone or in a narrow window the column is a page,
-each part is a page, and "All settings" leads back. Every part has an address
-of its own (`#/settings/voices`, `#/settings/presets`).
+**Settings** is one list of sections down the left and one section's page
+beside it. Seven sections are what each world has of its own: **AI**,
+**Writing**, **Memory**, **Evil and Chaos**, **Extras**, **Rules** and
+**Advanced**. Six hold for every world: **Appearance**, **Voice**,
+**Pictures**, **Phone link**, **Extensions** and **Backups and updates**. A
+page is rows: a name, one plain line, and the switch or list at its right.
+**More** on a row opens all of what it does. Under AI, one table, **Who does
+what**, gives every job its AI, model and effort. The world is picked at the
+top of the list, a world can be set as another one is ("Copy settings from
+another world"), and a new world asks which one to start like. A world that
+has set nothing goes by what Cerberus was set to before worlds had settings
+of their own. On a phone or in a narrow window the list is a page, each
+section is a page, and "All settings" leads back. Every section and every row
+has an address of its own (`#/settings/memory`, `#/settings/voices`).
 
-**Search settings**, over that list, finds a setting as you type: by its name,
+**Search settings**, at the top of that list, finds a setting as you type: by its name,
 by what is written about it, or by another word for it ("font", "API key").
-Press one and its part opens with that setting in sight and a line round it.
+Press one and its section opens with that setting in sight and a line round it.
 **Enter** takes the first, **Esc** empties the box.
 
 In Settings, what can be pressed looks it: a button has a line all round it, a
@@ -506,7 +508,7 @@ that runs over is never cut. One that passes three times the most (and at
 least 600 words) has run away: it is stopped and ends on its last whole
 sentence.
 
-A tick box there cuts a reply's first question when it only hands your own
+A reply's first question is cut when it only hands your own
 words back to you. It goes before anyone sees it, and the story keeps the
 shorter reply, so the narrator does not learn the habit from its own lines.
 
@@ -542,12 +544,13 @@ notes, a rule book sheet and what a story did to them stay out.
 **Is the time wrong?** Under the scene's time, buttons move it by more or less
 time. Going back does not undo what the world did meanwhile.
 
-### Cerberus Core and the bug report
+### The bug report
 
-**Cerberus Core** in Settings lists the pieces that come with Cerberus and are
-on from the start, each with a switch, and one switch for all of them. Before
-anything is turned off it says what will stop. **Report a bug**, also in
-Settings, makes a text file with the version, the switches, the settings and
+The pieces that come with Cerberus and are on from the start (remembering the
+story, the scene tracker, relationships, inventory, feelings that change, and
+keeping characters the narrator invents) each have a row of their own in
+Settings, under Memory. There is no second page for them any more. **Report a
+bug**, in Settings, makes a text file with the version, the switches, the settings and
 any changed files of Cerberus itself, and never a key or anything you wrote.
 
 ### Extensions
@@ -658,9 +661,8 @@ They are kept by the device, in the browser's own storage, not by the PC: a
 phone and a PC want different sizes, and someone else who plays from the same
 PC is not handed yours. "Switch all of this off" puts everything back.
 
-Settings itself gives way to larger letters: its list of parts stays beside
-the open part while there is room for both, and where there is not, the list
-is a page and each part is one, as on a phone.
+Settings itself gives way to larger letters: its list and its page both grow
+wider with them.
 
 Two things are left out on purpose. No typeface "for dyslexia" is offered,
 because the studies of them found no gain over an ordinary clear face; room
@@ -936,8 +938,9 @@ This part is being built, and has only been played with a scripted stand-in.
   gains someone to blame or changes a detail on the way. The page shows every
   form it has taken and who has which. The narrator is told only what one
   person has heard, never whether it is so.
-- **What you have heard.** A page of that name, among a story's other pages,
-  lists everything someone told your character, under their name. Where the story
+- **What you have heard.** The page of the character you play, under Memory,
+  lists everything someone told your character, under their name; each
+  speaker's own page has what they said. Where the story
   has the person's own words, the line leads with them, and what they amount to
   stands beneath. You can read each
   person once, as they say it: the app rolls a die you never see and tells you
@@ -958,8 +961,9 @@ full, which gives away what the story hides. They play in
 This part has only been played with a scripted stand-in.
 
 A debt, a promise or a goal that comes up in the story becomes a quest. The
-page "Quests", among a story's other pages, lists what is owed,
-promised and aimed for, and its word in the list says how many are open.
+"Quests" tab of a character's page lists what is owed, promised and aimed
+for with them, and "Your character", among a story's other pages, says how
+many are open.
 
 The story never closes one. When a reply shows a debt paid, a promise kept
 or broken, or a goal reached or given up, a question appears above the
@@ -988,7 +992,8 @@ someone means. Chaos brings in luck, good as often as bad. Neither writes a
 word of the story. Now and then one of them hands the narrator a single thing
 to bring into the next reply, and most of the time they do nothing.
 
-They work from what you give them, on a world's "Knives and chance" page:
+They work from what you give them: Knives on each character's own page, and
+chance cards on a world's "Random events" page:
 
 - **Knives.** One true thing about a person that could turn on them: a debt,
   an enemy, a wrong they did. Evil works from these.
@@ -1035,8 +1040,8 @@ is a record. **Stale** puts that piece away for every story in the world.
 numbers the heads run on, put both to sleep, or hide what they are doing
 to play without knowing what is coming. In the story itself the words a head
 caused are in its colour, and for now they are coloured even while the rest
-is hidden. Settings has a part for each head: which AI thinks for it, and how
-hard.
+is hidden. Settings has a line for each head in the table under AI: which AI thinks for
+it, and how hard.
 
 **The bargain.** When your character loses something that matters (knocked out,
 robbed, left, beaten), smoke fills the screen and Evil holds out two ways to
@@ -1152,10 +1157,11 @@ works for whom, who leads what, who lives where, who carries the mace.
   carry, and what someone lived through in an earlier story, if they were
   there for it.
 
-A world has four pages for it. **Relationships** draws the links; choose someone to
-see only theirs, and add, mend or take away a link by hand. **Inventory**
-answers "who has a mace?", and in a world played by the rule book everyone's
-pack is in it. **Revenge** lists each death and who would want an answer for
+A world has three pages for it, and a tab on every character's page.
+**Relationships** draws the links; choose someone to see only theirs, and add,
+mend or take away a link by hand. The **Inventory** tab of a character's page
+is what they wear, carry and own, with their pack in a world played by the
+rule book; the Atlas's search answers "who has a mace?". **Revenge** lists each death and who would want an answer for
 it: those tied to the one who died who could have heard by now, a day for
 those close by and three for those far off. What nobody saw, nobody knows.
 "Set them on it" makes it a plot of theirs. **Places** has "What happened here"
@@ -1163,7 +1169,9 @@ for each place, over every story, and a person's page has the same.
 
 Nothing from a sealed story, and no private note, is on any of them.
 
-It is on. Settings, under "Links", switches it off. People the narrator makes
+Both halves are on, and each has a switch of its own in Settings, under
+Memory: **Relationships** for who is what to whom, and **Inventory** for who
+has what. Either works with the other off. People the narrator makes
 up now get a page of their own unless you switch that off, and talk passes
 only between people who have something to do with each other.
 
@@ -1258,9 +1266,8 @@ weather that was changed by hand part-way through has no record of when, so
 it is taken as changed now and nothing read from earlier in the scene is laid
 over it.
 
-**How it came to be so.** Switched off to begin with; a tick under "Scene
-tracker" in Settings switches it on. The "Scene tracker" page then ends with one more
-section: for each person and place of the story, every change the scene tracker
+**How it came to be so.** The "Scene tracker" page ends with a fold of that
+name, shut until you open it: for each person and place of the story, every change the scene tracker
 wrote down, newest first, each with its scene, the story's clock at that
 moment and the words of the story that showed it. Pressing a change opens the
 story at that line with those words marked, as Find does. For a person it
@@ -1405,7 +1412,7 @@ turned round: would this have reached them?
 - Someone met before gets only what has reached them since you last met.
 - What only those who were there know stays with them.
 
-A story then has a page, "Reputation", with who has heard what, what has got
+The page of the character you play then has a tab, "Reputation", with who has heard what, what has got
 about and how far, and what is still being kept. "Hush it up" keeps a thing to
 those who were there, and "Let it get about" does the opposite, for every
 story in the world.
@@ -1461,7 +1468,7 @@ of the dead.
 A world gains a page, "Schedules", where days are written and changed. You can
 write them by hand. Or tick some people and press the button, which makes one
 request to the note-taker's AI and shows you what it wrote; nothing is saved
-until you keep it. A story gains a page, "At this hour", with who would be
+until you keep it. The Schedules page gains a top part, "At this hour", with who would be
 where. When you begin a story or a scene, a line under "Who is there" says whose
 day has them at that place then, and ticks them if you press it.
 
@@ -1477,10 +1484,10 @@ stand-in, never with a real AI.
 
 Cerberus runs on one PC and stays there, with your keys and your worlds. It
 can also be opened from a phone or another computer, through a free tunnel
-from Cloudflare. The quick way is the **Phone link** page, among the words
-down the side: one switch, and a code for the phone's camera. Everything else
-about it is in **Settings**, under **Playing from other devices**. The first
-time it is set up at the PC. After that a signed-in device has both as well.
+from Cloudflare. It is all on the **Phone link** page, among the words down the side and a
+section of Settings: one switch, a code for the phone's camera, who is signed
+in and what happened at the door. The first time it is set up at the PC.
+After that a signed-in device has the page as well.
 
 1. At the PC, open **Phone link**.
 2. Set a password of at least 15 characters, or press **Make one for me**.
@@ -2008,7 +2015,7 @@ that already has everyone in the scene on a side.
 A fight begins on a map drawn from the story's own words, whether you begin it
 or the narrator does. Pick another under "Where it is fought" as you begin it, or
 with "Change the map" at any time: one of six ready ones, or one you drew
-yourself under "Maps of this world" on the world's Rule book page. Pick "No map"
+yourself on the world's "Maps" page, in the Atlas. Pick "No map"
 there to go without, and that world's next fights do too. Press a lit square to
 see the way there, what it costs and who could strike at you for leaving, then
 press the button to walk it. Press an enemy to see how far they are and what
@@ -2536,7 +2543,7 @@ the file writes out, which the app plays as it plays a subclass. The app ships
 none.
 
 A world can have species of its own beside the rule book's nine. On the
-world's Rule book page, "Species of this world" gives each a name, your own
+world's Homebrew page, "Species of this world" gives each a name, your own
 words, and one of the book's species to play as for the rules, or none. They
 are offered wherever a character is made. The app ships none.
 
@@ -2738,9 +2745,11 @@ So that a new screen sits with the rest:
   the same name.
 - A list of pages comes in groups, with a gap between one group and the next
   (`words` of `Frame` in `src/web/App.tsx` is a list of groups).
-- A new part of Settings is a line in `src/web/screens/settingsOrder.ts`,
-  inside the group it belongs to, and in `Settings.tsx`, at the same place in
-  the order, a `<Part id="<id>">` round a `<section id="settings-<id>">`. A unit test fails if the list and the page differ.
+- A new setting is a line in `src/web/screens/settingsOrder.ts`, inside the
+  section it belongs to, and in `Settings.tsx`, at the same place inside that
+  section's `<SectionPage>`: a `<SwitchRow part="<id>">` for a switch, a
+  `<Row part="<id>">` for anything else that fits a row, a `<Block part="<id>">`
+  for a list or a form. A unit test fails if the list and the page differ.
   A link that sends someone to Settings names the part:
   `href.settings("voices")`, or the story's own Settings address with
   `/voices` after it.

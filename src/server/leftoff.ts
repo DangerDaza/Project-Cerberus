@@ -1,8 +1,8 @@
 // Where you left off.
 //
 // Coming back to a story after days away, the newest reply is on the screen
-// and little else: what led up to it has to be read back for. With this
-// switched on, a story opened after hours away shows a few quiet lines above
+// and little else: what led up to it has to be read back for. So a story
+// opened after hours away shows a few quiet lines above
 // the line you write on: how long ago you were here, what the scene before
 // this one came to, and what is still open.
 //
@@ -12,13 +12,9 @@
 // open (Owed and promised). So it can say nothing the player has not been
 // shown, and it costs nothing.
 
-import type { AppDb } from "./db/appdb.ts";
 import type { WorldDb } from "./db/worlddb.ts";
 import { listQuests } from "./rules/quests.ts";
 import type { LeftOff, Scene } from "../shared/types.ts";
-
-export const getLeftOff = (app: AppDb): boolean => app.getSetting<boolean>("leftoff.on", false) === true;
-export const setLeftOff = (app: AppDb, on: boolean): void => app.setSetting("leftoff.on", on);
 
 /** How many open quests are named. More than this and the lines stop being a glance. */
 export const MOST_QUESTS = 5;

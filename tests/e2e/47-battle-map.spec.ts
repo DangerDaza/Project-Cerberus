@@ -397,7 +397,7 @@ test("a fight the player begins is offered the story's map, and No map is one pi
 
 test("a map of the world's own is drawn, asks before it is lost, and is changed and taken out", async ({ page, request }) => {
   const at = await ready(request);
-  await page.goto(`/#/world/${at.worldId}/rulebook`);
+  await page.goto(`/#/world/${at.worldId}/maps`);
   const section = page.locator("[data-own-grounds]");
   await section.getByRole("button", { name: "Draw a map" }).click();
   const dialog = page.getByRole("dialog", { name: "Draw a map" });
@@ -438,7 +438,7 @@ test("a map of the world's own is drawn, asks before it is lost, and is changed 
   await fight(page, request, at, state.grounds[0]!.id);
   await expect(map(page)).toBeVisible();
 
-  await page.goto(`/#/world/${at.worldId}/rulebook`);
+  await page.goto(`/#/world/${at.worldId}/maps`);
   await section.locator('[data-own-ground="The mill"]').click();
   await page.getByRole("button", { name: "Take it out of this world" }).click();
   await page.getByRole("button", { name: "Take it out", exact: true }).click();
@@ -578,7 +578,7 @@ test.describe("on a phone", () => {
 
   test("a map is drawn with a finger, and Look around draws nothing", async ({ page, request }) => {
     const at = await ready(request);
-    await page.goto(`/#/world/${at.worldId}/rulebook`);
+    await page.goto(`/#/world/${at.worldId}/maps`);
     await page.locator("[data-own-grounds]").getByRole("button", { name: "Draw a map" }).tap();
     const dialog = page.getByRole("dialog", { name: "Draw a map" });
     await dialog.getByLabel("Name").fill("The mill");

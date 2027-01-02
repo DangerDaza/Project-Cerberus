@@ -18,7 +18,7 @@
 // Nothing is downloaded unless --download is given: if the model is not on
 // this PC, the tool says so and stops. The model's makers let it be used
 // under a licence with a list of uses it forbids, which Cerberus shows in
-// Settings, under Voices, before its own download; --download here stands for
+// Settings, under Voice, before its own download; --download here stands for
 // having read that list.
 
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -61,7 +61,7 @@ if (!voice.status().installed) stop('The part of Cerberus that runs its own voic
 
 if (!voice.downloaded()) {
   if (!standIn && !flags.has("--download")) {
-    stop(`The voice's model ("${model.id}") is not in ${modelsDir}.\n  Download it in Cerberus, in Settings under Voices, run this again with --download, or point --models at the folder that holds it.`);
+    stop(`The voice's model ("${model.id}") is not in ${modelsDir}.\n  Download it in Cerberus, in Settings under Voice, run this again with --download, or point --models at the folder that holds it.`);
   }
   console.log(`Downloading ${model.label} (about ${model.megabytes} MB) into ${modelsDir} ...`);
   const started = Date.now();

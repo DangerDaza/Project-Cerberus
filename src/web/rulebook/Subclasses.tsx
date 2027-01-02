@@ -261,7 +261,7 @@ export function SubclassPicks({
         }}
         data-subclass-choose=""
       />
-      {lost && <p className="muted">This world no longer has the subclass they took. Its features come back when its file is brought in again, on the world's Rule book page.</p>}
+      {lost && <p className="muted">This world no longer has the subclass they took. Its features come back when its file is brought in again, on the world's Homebrew page.</p>}
       {own && path && (
         <ClassPicks
           picks={asks.map((a) => ({ ...a, id: `own-${a.id}`, told: a.id !== "cantrips" && a.id !== "spells" }))}

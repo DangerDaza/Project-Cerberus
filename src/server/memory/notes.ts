@@ -9,7 +9,7 @@
 import { buildBetweenPrompt, caughtIn, getBetween, MOST_SIDES, pairsOf, readBetween, recordScene, type Pair, type SceneFound } from "../rules/between.ts";
 import { buildLinksPrompt, readLinks, type FoundLinks } from "../links/reader.ts";
 import { getNewPlaces } from "../links/newplaces.ts";
-import { getLinks, linksInput, recordLinks } from "../links/web.ts";
+import { getLinks, getThings, keptOf, linksInput, linksRead, recordLinks } from "../links/web.ts";
 import { randomInt } from "node:crypto";
 import type { CastEventData, SceneEventData } from "../../shared/events.ts";
 import { formatStoryTime } from "../../shared/time.ts";
@@ -43,7 +43,8 @@ import { recallForNotes } from "./recall.ts";
 import { isUnreadScene, unreadSteps, type OldStep } from "./unread.ts";
 import { UserError } from "../errors.ts";
 import { openedWithIntro } from "../intros.ts";
-import { STARTER_CONDITIONS, type HeadName, type Luck } from "../../shared/rules.ts";
+import type { HeadName, Luck } from "../../shared/rules.ts";
+import { tagCards } from "../rules/tagcards.ts";
 import { bargainAsked, bargainOwed, buildBargainPrompt, getBargains, mayLook, readBargain, recordBargainResult, recordLook, recordOffer, whoPays, type BargainAsk } from "../rules/bargain.ts";
 import { standingIn } from "../rulebook/full.ts";
 import { getSetting as getRulebook } from "../rulebook/light.ts";
@@ -538,7 +539,7 @@ export class Notes {
    */
   private async link(world: WorldDb, storyId: number, turnId: number, variantId: number | null, job: Job): Promise<{ found: FoundLinks; message: MessageRow } | null> {
     try {
-      if (!getLinks(this.app)) return null;
+      if (!linksRead(this.app)) return null;
       const reply = this.replyOf(world, turnId);
       const story = world.getStory(storyId);
       if (!reply || reply.variantId !== variantId || !story) return null;
@@ -551,7 +552,8 @@ export class Notes {
           const costUsd = estimateCostUsd(answer.model, answer.usage);
           if (costUsd) this.app.addCost(costUsd);
           const found = readLinks(answer.text, input);
-          if (found) return { found, message: reply.message };
+          // One request answers for both switches. What a switch that is off would have kept is let go here.
+          if (found) return { found: keptOf(found, { ties: getLinks(this.app), things: getThings(this.app) }), message: reply.message };
         } catch {
           // Once more, then let it go.
         }
@@ -976,7 +978,8 @@ export class Notes {
         });
       }
       for (const b of checked.body) {
-        const card = STARTER_CONDITIONS.find((c) => c.name === b.name);
+        // As this world has the tag: with its own words if they were changed, and not at all if it was taken off the list.
+        const card = tagCards(world).find((c) => c.name === b.name);
         if (!card) continue;
         const given = giveCondition(
           world,

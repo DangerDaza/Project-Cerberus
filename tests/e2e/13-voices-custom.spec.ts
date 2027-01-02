@@ -14,7 +14,7 @@ test.use({ launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-
 const KEY = "not-a-real-key-CUSTOMVOICE7Q";
 const DAY = 24 * 60 * 60 * 1000;
 
-const section = (page: Page) => page.locator("section", { has: page.getByRole("heading", { name: "Voices", exact: true }) });
+const section = (page: Page) => page.locator("#settings-voices");
 const googleCard = (page: Page) => section(page).locator('[data-voice-service="Google"]');
 const list = (page: Page) => page.getByRole("dialog", { name: "Custom voices on Google" });
 const view = async (request: APIRequestContext): Promise<VoicesView> => json<VoicesView>(await request.get("/api/voices"));
