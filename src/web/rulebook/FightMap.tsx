@@ -16,7 +16,7 @@ import type { Side } from "../../shared/rulebook-fight.ts";
 import { STORY_GROUND } from "../../shared/rulebook-ground-make.ts";
 import { GROUNDS, groundOf } from "../../shared/rulebook-grounds.ts";
 import { LIGHTS, LIGHT_NAME, LIGHT_SAYS, lightHere, lightLine, type LightPick, type LightView } from "../../shared/rulebook-lit.ts";
-import { heightOf, sameSquare, squaresOf, terrainAt, widthOf, wideOf, type Ground, type Square, type Stand } from "../../shared/rulebook-map.ts";
+import { heightOf, overlap, sameSquare, squaresOf, terrainAt, widthOf, wideOf, type Ground, type Square, type Stand } from "../../shared/rulebook-map.ts";
 import type { AreaView } from "../../shared/rulebook-zone.ts";
 import { asReady, type OwnGround } from "../../shared/rulebook-own-ground.ts";
 import { isDungeonGround, type DungeonView } from "../../shared/dungeon.ts";
@@ -105,6 +105,9 @@ function edgeOf(squares: ReadonlySet<string>): string {
     .join("");
 }
 const fillOf = (squares: Iterable<string>): string => [...squares].map((key) => key.split(",")).map(([x, y]) => `M${x} ${y}h1v1h-1z`).join("");
+
+/** A flame, for a light that lies there and a sphere of fire. */
+const FLAME = "M0 -9C5 -3 6 0 6 3A6 6 0 0 1 -6 3C-6 0 -4 -1 -3 -4C-1 -3 0 -5 0 -9Z";
 
 /** The areas of spells that stay on the ground: hatched where they are Difficult Terrain. */
 const Zones = memo(function Zones({ zones }: { zones: readonly AreaView[] }) {
@@ -519,10 +522,21 @@ export function FightMap({
               const p = placeOf(t.personId);
               return p && <Piece key={t.personId} t={t} x={px(p.x)} y={px(p.y)} r={px(p.r) * 0.78} square={standOf(map, t.personId)!} foot={looks?.has(t.personId) === true && !isInside(t)} />;
             })}
+          {map.zones.map((z) => {
+            const at = z.sits;
+            if (!at) return null;
+            const shared = map.stands.some((s) => overlap({ ...at, size: "medium" }, s));
+            return (
+              <g key={`sits/${z.by}/${z.source}`} className="map-lamp" transform={`translate(${px(at.x + (shared ? 0.84 : 0.5))} ${px(at.y + (shared ? 0.8 : 0.56))}) scale(${clamp(cell / 36, 0.7, 1.4) * (shared ? 1 : 1.5)})`} data-map-sits={z.source} data-at={`${at.x},${at.y}`}>
+                <title>{z.source}</title>
+                <path d={FLAME} />
+              </g>
+            );
+          })}
           {map.light?.lies?.map((l, i) => (
             <g key={i} className="map-lamp" transform={`translate(${px(l.x + 0.84)} ${px(l.y + 0.8)}) scale(${clamp(cell / 36, 0.7, 1.4)})`} data-map-lamp={l.name} data-at={`${l.x},${l.y}`}>
               <title>{`${l.name}, lit and lying there`}</title>
-              <path d="M0 -9C5 -3 6 0 6 3A6 6 0 0 1 -6 3C-6 0 -4 -1 -3 -4C-1 -3 0 -5 0 -9Z" />
+              <path d={FLAME} />
             </g>
           ))}
         </g>

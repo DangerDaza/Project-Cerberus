@@ -15325,3 +15325,37 @@ Lightning that is cast outdoors in a storm.
 
 Code: `src/shared/rulebook-goes-on.ts` has the list, and `castAndStrike` in `src/server/rulebook/cast.ts` does both in one.
 Tests: `tests/unit/rulebook-goes-on.test.ts` and `tests/e2e/13-rulebook-lamps.spec.ts`. With the stand-in only.
+
+## R247. A Flaming Sphere that rolls
+
+The app cast a Flaming Sphere at one creature, once, and that was all of it. Now it is a thing on the map.
+
+- **Made beside somebody.** “You create a 5-foot-diameter sphere of fire in an unoccupied space on the ground within range.”
+  Pressed on somebody’s square, it is refused with the reason. Nobody makes a saving throw as it is made.
+- **It burns whoever stays near.** “Any creature that ends its turn within 5 feet of the sphere makes a Dexterity saving throw,
+  taking 2d6 Fire damage on a failed save or half as much damage on a successful one.” Any creature: the caster and their
+  friends as well.
+- **It rolls.** “As a Bonus Action, you can move the sphere up to 30 feet, rolling it along the ground. If you move the sphere
+  into a creature’s space, that creature makes the save against the sphere, and the sphere stops moving for the turn.” It
+  rolls around walls, and around everybody it is not meant for.
+- **It gives light**, “Bright Light in a 20-foot radius and Dim Light for an additional 20 feet”, from the square it is in.
+- A higher spell slot adds 1d6 for each level above 2, every time it burns.
+
+The map shows a flame in its square and the squares it burns around it. Party members roll it at an enemy for their Bonus
+Action and have their action left. They do not when somebody of theirs would stand in it.
+
+Where the book leaves it open:
+
+- Whoever it rolled into saves at once, and again when their own turn ends beside it. The book asks for both, and has no
+  limit of once a turn here, as it has for a Moonbeam (pick 1572).
+- Rolled out of somebody’s space and back into it in one go, it burns them again (pick 1573).
+- Rubble, and a table or a boulder, are no hindrance: “you can direct it over barriers up to 5 feet tall and jump it across pits
+  up to 10 feet wide”. A wall and a large tree are (pick 1574).
+- It is 5 feet high, so whoever flies 10 feet or more above the ground is out of its heat (pick 1575).
+- With no map, the first one named is the one it rolls into, and the others named are beside it (pick 1576).
+
+Not done: “Flammable objects that aren’t being worn or carried start burning if touched by the sphere”. The map keeps no such
+objects.
+
+Code: `src/shared/rulebook-zone.ts` (`laidWhy`, `coreOf`), `src/shared/rulebook-area.ts` and `src/server/rulebook/cast.ts`.
+Tests: `tests/unit/rulebook-rolling.test.ts` and `tests/e2e/13-rulebook-rolling.spec.ts`. With the stand-in only.

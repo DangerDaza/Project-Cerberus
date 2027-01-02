@@ -10,7 +10,7 @@ import type { Given, Lift } from "../../shared/rulebook-lasting.ts";
 import type { Stand } from "../../shared/rulebook-map.ts";
 import { spillOf } from "../../shared/rulebook-spills.ts";
 import { tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
-import { bestArea, isIn, spellArea, zonesOf, type AreaMet, type AreaView, type Zone } from "../../shared/rulebook-zone.ts";
+import { bestArea, coreOf, isIn, spellArea, zonesOf, type AreaMet, type AreaView, type Zone } from "../../shared/rulebook-zone.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
@@ -27,7 +27,10 @@ import { vitalsNow } from "./used.ts";
 /** The areas that stay, with their squares. */
 export const zonesNow = (world: WorldDb, storyId: number, board: Board): Zone[] => zonesOf(lastingNow(world, storyId), board);
 
-const viewOf = (z: Zone): AreaView => ({ by: z.given.by, source: z.given.source, squares: [...z.squares], rough: !z.given.flat });
+const viewOf = (z: Zone): AreaView => {
+  const sits = z.given.at && spellArea(z.given.source)?.rolls ? coreOf(z.given.at) : undefined;
+  return { by: z.given.by, source: z.given.source, squares: [...z.squares], rough: !z.given.flat, ...(sits ? { sits: { x: sits.x, y: sits.y } } : {}) };
+};
 
 /** As the screen draws them. */
 export const zoneViews = (world: WorldDb, storyId: number, board: Board): AreaView[] => [...zonesNow(world, storyId, board).map(viewOf), ...mires(world, storyId, board)];

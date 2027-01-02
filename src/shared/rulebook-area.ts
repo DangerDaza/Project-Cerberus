@@ -35,6 +35,7 @@ const AREA_NAMES: Readonly<Record<string, string>> = {
   "Sleet Storm": "the sleet",
   "Spike Growth": "the spikes",
   "Guardian of Faith": "the guardian's reach",
+  "Flaming Sphere": "the heat of the sphere",
 };
 
 /** "the webs"; for a spell with no name of its own for it, "the area of" the spell. */
@@ -207,14 +208,36 @@ export const noHarm = (who: string): string => `It does ${who} no harm.`;
 // action on later turns to move the Cylinder up to 60 feet." "A creature also makes this save when the spell's area
 // moves into its space". With no map, whoever moves it says who it is on afterwards.
 
+/** The ones whose words have it move "As a Bonus Action" and not with a Magic action. */
+const STEERS_BONUS: ReadonlySet<string> = new Set(["Gust of Wind", "Flaming Sphere"]);
+export const steersBonus = (source: string): boolean => STEERS_BONUS.has(source);
+
+// ---- a sphere of fire that rolls (docs/rulebook.md R247)
+//
+// spells/spell-descriptions/flaming-sphere: "Any creature that ends its turn within 5 feet of the sphere makes a Dexterity
+// saving throw, taking 2d6 Fire damage on a failed save or half as much damage on a successful one."
+
+export const ROLLING = "Flaming Sphere";
+export const ROLLING_KEEPS =
+  "In a fight nobody makes the saving throw as it is cast. Whoever ends a turn within 5 feet of the sphere makes the Dexterity saving throw then, for the spell's damage or half of it on a success, friends and its caster as well. On a later turn, casting it again from the fight's screen rolls it up to 30 feet for a Bonus Action: whoever's space it rolls into makes the saving throw at once, and it stops there. It gives light for as long as it is held.";
+/** The line under its rolling: whose space it came into, and who is beside it now. */
+export const rollsWords = (into: readonly string[], beside: readonly string[], off: readonly string[]): string =>
+  [
+    into.length > 0 ? `The sphere rolls into the space of ${list(into)}, and stops there.` : "The sphere rolls on.",
+    beside.length > 0 ? `${list(beside)} ${beside.length === 1 ? "is" : "are"} within 5 feet of it.` : "",
+    off.length > 0 ? `${list(off)} ${off.length === 1 ? "is" : "are"} no longer near it.` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
 /** What the form says of it before the casting. */
 export const steersKeeps = (source: string): string =>
-  `On a later turn, casting ${source} again from the fight's screen moves ${areaOf(source)} for a ${source === "Gust of Wind" ? "Bonus Action" : "Magic action"}: it is on whoever is pressed then, and whoever it moves onto makes the saving throw.`;
+  `On a later turn, casting ${source} again from the fight's screen moves ${areaOf(source)} for a ${steersBonus(source) ? "Bonus Action" : "Magic action"}: it is on whoever is pressed then, and whoever it moves onto makes the saving throw.`;
 
 /** The line under the move: who it is on now, and who stands in it no more. */
 export const steersWords = (source: string, onto: readonly string[], kept: readonly string[], off: readonly string[]): string =>
   [
-    `${areaOf(source)[0]!.toUpperCase()}${areaOf(source).slice(1)} moves onto ${list(onto)}.`,
+    `${areaOf(source)[0]!.toUpperCase()}${areaOf(source).slice(1)} moves${onto.length > 0 ? ` onto ${list(onto)}` : " on, and nobody new is in it"}.`,
     kept.length > 0 ? `${list(kept)} ${kept.length === 1 ? "stands" : "stand"} in it still, and ${kept.length === 1 ? "makes" : "make"} no saving throw for the move.` : "",
     off.length > 0 ? `${list(off)} ${off.length === 1 ? "stands" : "stand"} in it no more.` : "",
   ]

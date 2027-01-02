@@ -7,6 +7,7 @@ import type { ClassKey } from "../../shared/rulebook-classkeys.ts";
 import { EYEBITE } from "../../shared/rulebook-mind.ts";
 import { isBead } from "../../shared/rulebook-bead.ts";
 import { areaWords, spellArea } from "../../shared/rulebook-zone.ts";
+import { steersBonus } from "../../shared/rulebook-area.ts";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { againWords } from "../../shared/rulebook-inspire.ts";
 import { mendWords } from "../../shared/rulebook-mend.ts";
@@ -535,7 +536,7 @@ export function CastForm({
                 <span>
                   {steers ? "It is already cast: move it" : going ? "It is already cast: strike with it" : "It is already cast: only roll it again"}
                   {going && <span className="field-hint">{goesWords(going)}</span>}
-                  {steers && <span className="field-hint">A {spell?.name === "Gust of Wind" ? "Bonus Action" : "Magic action"}, on a later turn than the one it was cast in. It is on whoever is ticked then, and whoever it moves onto makes the saving throw.</span>}
+                  {steers && <span className="field-hint">A {steersBonus(spell!.name) ? "Bonus Action" : "Magic action"}, on a later turn than the one it was cast in. {spellArea(spell!.name)?.rolls ? "It rolls into the space of whoever is ticked first, who makes the saving throw, and the others ticked are beside it." : "It is on whoever is ticked then, and whoever it moves onto makes the saving throw."}</span>}
                 </span>
               </label>
             )}

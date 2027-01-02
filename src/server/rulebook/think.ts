@@ -15,7 +15,8 @@ import { chargeAt } from "./rushes.ts";
 import { bestOf, holds, readMultiattack } from "../../shared/rulebook-multiattack.ts";
 import { canSlip, rangeOf, standOf, wayTo, waysOf, type Way } from "../../shared/rulebook-board.ts";
 import { coverOf, drawnTo, feetApart, SQUARE_FEET, type Stand } from "../../shared/rulebook-map.ts";
-import { reachFeet } from "../../shared/rulebook-area.ts";
+import { ROLLING, reachFeet } from "../../shared/rulebook-area.ts";
+import { spellArea } from "../../shared/rulebook-zone.ts";
 import { ATTACK_EFFECTS, PLAIN_ATTACK, attacksOf, averageOf, conditionsFor, planAttack, type Attack, type DamagePart } from "../../shared/rulebook-attack.ts";
 import { breakable, breakRule, freeable, midst } from "../../shared/rulebook-breakfree.ts";
 import { LEAST_WORTH, bindWorth, choose, closeTo, d20Chance, dangerOf, dealt, fellChance, findWorth, freeWorth, guardWorth, harmWorth, healWorth, lightWorth, lossOf, slotWorth, steadyWorth, type Blow, type Choice, type Weighed } from "../../shared/rulebook-choose.ts";
@@ -558,7 +559,8 @@ function deedsOf(m: Mind): Deed[] {
     if (linesSinceTurn(world, storyId).some((l) => l.cast?.personId === id && l.cast.spell === s.name && !s.going?.waits)) continue;
     const bonus = takes.includes("bonus");
     // Where it stays put unless it is moved, only somebody it is not on already is worth the action.
-    const on = (x: number): boolean => s.steers === true && lasting.some((g) => g.personId === x && g.by === id && g.source === s.name);
+    // A sphere of fire rolled at them burns them again, beside it already or not.
+    const on = (x: number): boolean => s.steers === true && !spellArea(s.name)?.rolls && lasting.some((g) => g.personId === x && g.by === id && g.source === s.name);
     const only = s.repeats ? (casting.on ?? []) : null;
     for (const at of targets) {
       if (on(at.personId) || (only && !only.includes(at.personId)) || (!s.steers && !m.spellSpot(at.personId, s.name))) continue;
@@ -567,7 +569,7 @@ function deedsOf(m: Mind): Deed[] {
       if (laid === null) continue;
       const caught = laid ? laid.filter(isMine) : s.steers && areaOf(s) >= 10 ? beside(at.personId) : [];
       const worth = harmWorth(weigh(at.personId), spellBlows(s, casting, at.personId, level)) * (s.steers ? 1.3 : 1) - caught.reduce((sum, x) => sum + 2 * dealt(spellBlows(s, casting, x, level)), 0);
-      add({ key: `again/${s.name}/${at.personId}`, worth: worth + nearer(at.personId), takes: bonus ? "bonus" : "action", says: s.steers ? `${me.name} moves ${s.name} onto ${at.name}.` : s.name === "Produce Flame" ? `${me.name} throws the flame at ${at.name}.` : `${me.name} has ${s.name} strike ${at.name} again.`, run: () => casts(s, [at.personId], { again: true, ...(s.choice ? { choice: s.choice.options[0]! } : {}) }) });
+      add({ key: `again/${s.name}/${at.personId}`, worth: worth + nearer(at.personId), takes: bonus ? "bonus" : "action", says: s.name === ROLLING ? `${me.name} rolls the sphere at ${at.name}.` : s.steers ? `${me.name} moves ${s.name} onto ${at.name}.` : s.name === "Produce Flame" ? `${me.name} throws the flame at ${at.name}.` : `${me.name} has ${s.name} strike ${at.name} again.`, run: () => casts(s, [at.personId], { again: true, ...(s.choice ? { choice: s.choice.options[0]! } : {}) }) });
     }
   }
 

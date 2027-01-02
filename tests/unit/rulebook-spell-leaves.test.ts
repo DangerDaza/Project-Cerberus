@@ -91,6 +91,11 @@ describe("what the book says of each spell on the list", () => {
       "Each creature in the Line must succeed on a Strength saving throw or be pushed 15 feet away from you in a direction following the Line. A creature that ends its turn in the Line must make the same save.",
       "As a Bonus Action on your later turns, you can change the direction in which the Line blasts from you.",
     ],
+    "Flaming Sphere": [
+      "Any creature that ends its turn within 5 feet of the sphere makes a Dexterity saving throw, taking 2d6 Fire damage on a failed save or half as much damage on a successful one.",
+      "As a Bonus Action, you can move the sphere up to 30 feet, rolling it along the ground.",
+      "The damage increases by 1d6 for each spell slot level above 2.",
+    ],
     Moonbeam: [
       "When the Cylinder appears, each creature in it makes a Constitution saving throw. On a failed save, a creature takes 2d10 Radiant damage",
       "On a successful save, a creature takes half as much damage only.",

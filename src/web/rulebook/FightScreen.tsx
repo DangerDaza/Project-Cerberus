@@ -6,7 +6,7 @@
 
 import { DOUSE, douseDoes, onFire } from "../../shared/rulebook-fire.ts";
 import { COMPULSION, DRIVES, EYEBITE, sizeNow, sleepOf } from "../../shared/rulebook-mind.ts";
-import { gapOf, heightOf, HIGHEST, LIFT_FEET, liftedAlready, liftedBy, flightOf, goesBy } from "../../shared/rulebook-aloft.ts";
+import { gapOf, heightOf, HIGHEST, LIFT_FEET, liftedAlready, liftedBy, flightOf, goesBy, passesOver } from "../../shared/rulebook-aloft.ts";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { UNARMED, attacksOf, damageWords, howOf, type Attack, type AttackRequest } from "../../shared/rulebook-attack.ts";
 import { classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
@@ -30,9 +30,9 @@ import { HIDE, hideCost, hideDoes } from "../../shared/rulebook-hide.ts";
 import { SEARCH, searchDoes } from "../../shared/rulebook-search.ts";
 import { READY, READY_DOES, readyNote } from "../../shared/rulebook-ready.ts";
 import { ReadyChoices, type ReadyAsk } from "./ReadyChoices.tsx";
-import { areaOf, hurtsDice, standsIn, walkCosts, walkShort } from "../../shared/rulebook-area.ts";
+import { areaOf, hurtsDice, standsIn, steersBonus, walkCosts, walkShort } from "../../shared/rulebook-area.ts";
 import { lampNamed, lampsOf } from "../../shared/rulebook-lamps.ts";
-import { areaAt, areaWhy, areaWords, bestArea, isAimed, isCaught, spellArea, spillArea, spillWhy, squaresIn } from "../../shared/rulebook-zone.ts";
+import { areaAt, areaWords, bestArea, isAimed, isCaught, laidWhy, spellArea, spillArea, spillWhy, squaresIn } from "../../shared/rulebook-zone.ts";
 import { spillOf } from "../../shared/rulebook-spills.ts";
 import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
 import { breakAsks, breakButton, breakable, breakRule, freeable, midst } from "../../shared/rulebook-breakfree.ts";
@@ -773,7 +773,7 @@ export function FightScreen({
     if (s.way?.at) return "It is a Reaction, and its button is there now.";
     if (sameCast(s)) return "";
     // spells/spell-descriptions/moonbeam: "you can take a Magic action on later turns to move the Cylinder".
-    if (steersNow(s)) return castsNow.some((c) => plainName(c.spell) === plainName(s.name)) ? `It moves on a later turn than the one it was cast in.` : missing(left, true, s.name === "Gust of Wind" ? ["bonus"] : ["magic"]);
+    if (steersNow(s)) return castsNow.some((c) => plainName(c.spell) === plainName(s.name)) ? `It moves on a later turn than the one it was cast in.` : missing(left, true, steersBonus(s.name) ? ["bonus"] : ["magic"]);
     const going = goingNow(s);
     if (going) return going.later && castsNow.some((c) => plainName(c.spell) === plainName(s.name)) ? "It strikes again on a later turn." : missing(left, true, [going.takes]);
     // spells/spell-descriptions/heat-metal: "you can take a Bonus Action on each of your later turns to deal this damage again".
@@ -982,14 +982,16 @@ export function FightScreen({
       const far = Math.min(1, ((most ?? 15) / SQUARE_FEET) / Math.max(1, squaresApart(me, to)));
       return areaAt(area, me, { x: me.x + 0.5 + (to.x - me.x) * far, y: me.y + 0.5 + (to.y - me.y) * far });
     };
-    const at = point ? areaAt(area, me, point) : (lies ?? bestArea(map.ground, me, area, most, [], heals ? ours : theirs, heals ? theirs : ours) ?? ahead());
-    const moved = lies ? Math.max(Math.abs(at.from.x - lies.from.x), Math.abs(at.from.y - lies.from.y)) * SQUARE_FEET : 0;
-    return { at, squares: squaresIn(map.ground, at), why: lies ? (moved > 60 ? `That is ${moved} feet from where it is, and it moves up to 60 feet at a time.` : "") : areaWhy(map.ground, me, area, at, most), most };
+    // A sphere of fire on the ground is under whoever is up in the air.
+    const low = area.rolls ? alive.filter((x) => heightOf(lasting, x.personId) === 0) : alive;
+    const whyNot = (x: AreaAt): string => laidWhy(map.ground, me, area, x, most, lies, low);
+    const at = point ? areaAt(area, me, point) : (lies ?? bestArea(map.ground, me, area, most, [], heals ? ours : theirs, heals ? theirs : ours, whyNot) ?? ahead());
+    return { at, squares: squaresIn(map.ground, at), why: whyNot(at), most };
   }, [map, area, spell, spellRange, steering, heals, point, fight.turn, caster1, book, lay, spill]);
   /** Everyone alive in it, and whom of them it is for. */
   const within = !!swallowedIn(lasting, caster1);
   // Cast inside what swallowed them it goes off in there, and nothing outside is in it (docs/rulebook.md R234).
-  const inIt = laid && map ? fight.fighters.filter((f) => !dead(f.personId) && !!placed(f.personId) && !outOfReach(lasting, { id: caster1, name: "" }, { id: f.personId, name: "" }) && (within ? !area?.self || f.personId !== caster1 : isCaught(laid.at, laid.squares, placed(f.personId)!, caster1))) : [];
+  const inIt = laid && map ? fight.fighters.filter((f) => !dead(f.personId) && !!placed(f.personId) && !outOfReach(lasting, { id: caster1, name: "" }, { id: f.personId, name: "" }) && (within ? !area?.self || f.personId !== caster1 : isCaught(laid.at, laid.squares, placed(f.personId)!, caster1)) && !(area?.rolls && passesOver(lasting, spell?.name ?? "", f.personId))) : [];
   const meant = (f: Fighter): boolean => ((f.side === now?.side) === heals) !== other.includes(f.personId);
   const sparing = !!area?.choose && isAimed(area);
   const caughtIn = !area || spill ? [] : area.shape === "emanation" ? inIt.filter((f) => f.side !== now?.side) : sparing ? inIt.filter(meant) : inIt;
@@ -1221,7 +1223,7 @@ export function FightScreen({
     if (move === "cast" && spell && repeating && isPhantasm(spell.name)) return phantasm ? `${phantasm.who} believes in what they see. If it could hurt them, it can now: 2d8 Psychic damage, for nothing of the turn.` : "Nobody believes in it.";
     if (move === "cast" && spell && looking) return "Press whom they look at next, and what it does to them. It takes the action, and whoever withstood this casting cannot be looked at again.";
     if (move === "cast" && spell && repeating) return heated ? `${spell.name} is on ${heated.who}'s ${heated.word}. It does its damage again for a Bonus Action.` : "Press whoever it is on.";
-    if (move === "cast" && spell && steering) return `Press everyone ${areaOf(spell.name)} is on after the move, then move it.`;
+    if (move === "cast" && spell && steering) return spellArea(spell.name)?.rolls ? "Press whose space it rolls into first, then whoever else is within 5 feet of it, then move it." : `Press everyone ${areaOf(spell.name)} is on after the move, then move it.`;
     if (move === "cast" && spell && !atOnce && most > 0) {
       const many = most === 1 ? "the one it is for" : `whom it is for, ${most} at most`;
       return rolls || spell.named ? `Press ${many}, then cast it.` : `Press ${many}, or nobody for the caster alone, then cast it.`;

@@ -12,7 +12,7 @@
 
 import { ownDoes, ownLeaves } from "./rulebook-own-now.ts";
 import { COMMAND_KEEPS, COMMANDS, commandLeaves } from "./rulebook-command.ts";
-import { GUARDIAN_KEEPS, areaKeeps, aroundKeeps, beginsKeeps, fallsKeeps, standsKeeps, standsOnly, steersKeeps, walksKeeps } from "./rulebook-area.ts";
+import { GUARDIAN_KEEPS, ROLLING, ROLLING_KEEPS, areaKeeps, aroundKeeps, beginsKeeps, fallsKeeps, standsKeeps, standsOnly, steersKeeps, walksKeeps } from "./rulebook-area.ts";
 import { hiddenKeeps, hidesKeeps, isObscured } from "./rulebook-sight.ts";
 import { UNTIL_DISPELLED } from "./rulebook-lamps.ts";
 import { GIVEN_CONDITIONS, givenWords, type GivenId } from "./rulebook-lasting.ts";
@@ -239,6 +239,16 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
     leaves: [],
     stands: [{ what: "within", until: "minute", out: 5, flat: true, enters: { ability: "str", when: "end", leaves: [], begins: true, pushes: 15 } }],
     steers: true,
+  },
+  // "Any creature that ends its turn within 5 feet of the sphere makes a Dexterity saving throw, taking 2d6 Fire damage on
+  // a failed save or half as much damage on a successful one." Nobody makes it as the sphere is made, nor on the way past.
+  // "As a Bonus Action, you can move the sphere up to 30 feet": rulebook-zone.ts has how it rolls.
+  [ROLLING]: {
+    on: "fail",
+    leaves: [],
+    stands: [{ what: "within", until: "minute", out: 5, flat: true, enters: { ability: "dex", when: "end", leaves: [], begins: true, hurts: { count: 2, sides: 6, kind: "Fire", half: true, more: 1 } } }],
+    steers: true,
+    says: ROLLING_KEEPS,
   },
   Moonbeam: {
     on: "fail",

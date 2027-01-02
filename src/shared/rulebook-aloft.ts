@@ -31,9 +31,12 @@ export const tooHigh = (on: readonly Given[], by: number, target: { id: number; 
   return `${target.name} is ${gap} feet ${heightOf(on, target.id) > heightOf(on, by) ? "up in the air" : "below"}, and this strikes ${reach} feet far.`;
 };
 
-/** Areas that lie on the ground and do nothing to whoever is above it. */
-const ON_GROUND: ReadonlySet<string> = new Set(["Grease", "Entangle", "Spike Growth", "Black Tentacles"]);
-export const passesOver = (on: readonly Given[], source: string, personId: number): boolean => (ON_GROUND.has(source) || spillOf(source) !== undefined) && heightOf(on, personId) >= SQUARE_FEET;
+/**
+ * Areas that lie on the ground and do nothing to whoever is so many feet above it. A Flaming Sphere is 5 feet high, and
+ * burns "within 5 feet of the sphere".
+ */
+const ON_GROUND: Readonly<Record<string, number>> = { Grease: SQUARE_FEET, Entangle: SQUARE_FEET, "Spike Growth": SQUARE_FEET, "Black Tentacles": SQUARE_FEET, "Flaming Sphere": 2 * SQUARE_FEET };
+export const passesOver = (on: readonly Given[], source: string, personId: number): boolean => heightOf(on, personId) >= (ON_GROUND[source] ?? (spillOf(source) ? SQUARE_FEET : Infinity));
 
 /** What a spell has somebody fly with, when one does. */
 export const wingsOf = (on: readonly Given[], personId: number): Given | undefined => on.find((g) => g.what === "flies" && g.personId === personId);

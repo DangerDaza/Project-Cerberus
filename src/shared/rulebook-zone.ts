@@ -14,7 +14,7 @@ import { standOf } from "./rulebook-board.ts";
 import { outOfReach } from "./rulebook-wards.ts";
 import { AROUND_STEP, type Walks } from "./rulebook-area.ts";
 import type { Spill } from "./rulebook-spills.ts";
-import { SQUARE_FEET, areaSquares, clearLine, feetApart, keyOf, overlap, sameSquare, squaresOf, terrainAt, wideOf, type AreaAt, type AreaShape, type Ground, type Square, type Stand } from "./rulebook-map.ts";
+import { SQUARE_FEET, areaSquares, clearLine, feetApart, keyOf, overlap, sameSquare, squaresApart, squaresOf, reachOf, fits, terrainAt, wideOf, type AreaAt, type AreaShape, type Ground, type Square, type Stand } from "./rulebook-map.ts";
 
 /** What a spell fills. */
 export interface SpellArea {
@@ -33,6 +33,11 @@ export interface SpellArea {
    * for the story to tell. `rough`: it is Difficult Terrain.
    */
   stays?: "rough" | "plain";
+  /**
+   * It is a thing that fills the middle square, and the rest is the ground within 5 feet of that. It is made where
+   * nobody stands, and later its caster rolls it this many feet over the ground (Flaming Sphere; docs/rulebook.md R247).
+   */
+  rolls?: number;
 }
 
 const ball = (feet: number, more: Partial<SpellArea> = {}): SpellArea => ({ shape: "sphere", feet, ...more });
@@ -65,6 +70,8 @@ export const SPELL_AREAS: Readonly<Record<string, SpellArea>> = {
   Fear: cone(30),
   Fireball: ball(20),
   "Flame Strike": pillar(10),
+  // "a 5-foot-diameter sphere of fire", and "within 5 feet of the sphere" on every side of it.
+  "Flaming Sphere": patch(15, { rolls: 30 }),
   "Fog Cloud": ball(20, { grows: { by: 20, above: 1 } }),
   "Freezing Sphere": ball(60),
   Grease: patch(10),
@@ -105,7 +112,9 @@ export function spellArea(name: string, slot = 0): SpellArea | undefined {
 
 /** What it is, for the screen: "a 20-foot-radius Sphere". */
 export const areaWords = (a: SpellArea): string =>
-  a.shape === "line"
+  a.rolls
+    ? "a square of fire and the 5 feet around it"
+    : a.shape === "line"
     ? `a Line ${a.feet} feet long and ${a.wide ?? 5} feet wide`
     : a.shape === "sphere" || a.shape === "cylinder"
       ? `a ${a.feet}-foot-radius ${a.shape === "sphere" ? "Sphere" : "Cylinder"}`
@@ -150,8 +159,8 @@ export function feetTo(me: Stand, p: Square): number {
  */
 export function areaWhy(ground: Ground, me: Stand, a: SpellArea, at: AreaAt, most: number | null): string {
   if (a.self) return "";
-  // The point of origin of a Cube lies on its face, so of a square the nearest edge counts.
-  const far = feetTo(me, a.shape === "square" ? { x: nearest(me.x, wideOf(me.size), at.from.x, a.feet), y: nearest(me.y, wideOf(me.size), at.from.y, a.feet) } : at.from);
+  // A thing that rolls is as far off as the square it is in. The point of origin of a Cube lies on its face, so of a square the nearest edge counts.
+  const far = a.rolls ? feetApart(me, coreOf(at)) : feetTo(me, a.shape === "square" ? { x: nearest(me.x, wideOf(me.size), at.from.x, a.feet), y: nearest(me.y, wideOf(me.size), at.from.y, a.feet) } : at.from);
   if (most !== null && far > most) return `That is ${far} feet away, and the spell reaches ${most} feet. Put it nearer.`;
   const eyes = squaresOf(me, me.size).map((s) => ({ x: s.x + 0.5, y: s.y + 0.5 }));
   if (!eyes.some((e) => clearLine(ground, e, at.from))) return "Something solid stands in the way of that point. Put it on the near side of that.";
@@ -163,6 +172,47 @@ function nearest(me: number, wide: number, mid: number, feet: number): number {
   const half = feet / SQUARE_FEET / 2;
   const own = Math.max(me, Math.min(me + wide, mid));
   return Math.max(mid - half, Math.min(mid + half, own));
+}
+
+/** spells/spell-descriptions/moonbeam: "move the Cylinder up to 60 feet". */
+const STEERS_FEET = 60;
+
+/** The square a thing that rolls is in. */
+export const coreOf = (at: AreaAt): Stand => ({ personId: 0, x: Math.floor(at.from.x), y: Math.floor(at.from.y), size: "medium" });
+/** Who stands in the very square it is in. */
+export const inCore = (at: AreaAt, there: readonly Stand[]): Stand[] => there.filter((s) => overlap(coreOf(at), s));
+
+/**
+ * Why it does not roll from one place to the other, or nothing. spells/spell-descriptions/flaming-sphere: "As a Bonus
+ * Action, you can move the sphere up to 30 feet, rolling it along the ground. If you move the sphere into a creature's
+ * space, that creature makes the save against the sphere, and the sphere stops moving for the turn." So whoever is not
+ * to be burned is rolled around. "When you move the sphere, you can direct it over barriers up to 5 feet tall": what is
+ * low on the ground is no hindrance, and a wall is.
+ */
+function rollsWhy(ground: Ground, feet: number, was: AreaAt, at: AreaAt, there: readonly Stand[]): string {
+  const [from, to] = [coreOf(was), coreOf(at)];
+  const into = inCore(at, there);
+  // Rolled off and back again, it comes into their space once more.
+  if (sameSquare(from, to)) return into.length > 0 ? "" : "It is there already. Press where it rolls to.";
+  const level: Ground = { ...ground, rows: ground.rows.map((row) => row.replace(/[o~]/g, ".")) };
+  if (!fits(level, to, "medium")) return "Something solid fills that place.";
+  const others = there.filter((s) => !into.includes(s) && !overlap(from, s)).map((s) => ({ ...s, ally: false, helpless: false, shut: true as const }));
+  if (reachOf(level, from, others, feet).has(keyOf(to))) return "";
+  const straight = squaresApart(from, to) * SQUARE_FEET;
+  return straight > feet ? `That is ${straight} feet from where it is, and it rolls up to ${feet} feet at a time.` : `Nothing leads there within ${feet} feet: it rolls around walls, and stops at the first one whose space it comes into.`;
+}
+
+/**
+ * Why an area cannot be put there as the spell is cast, or moved there where it lies already (`was`), or nothing.
+ * `there`: everybody who stands on the ground.
+ */
+export function laidWhy(ground: Ground, me: Stand, a: SpellArea, at: AreaAt, most: number | null, was: AreaAt | undefined, there: readonly Stand[]): string {
+  if (was && a.rolls) return rollsWhy(ground, a.rolls, was, at, there);
+  if (was) {
+    const moved = a.self ? 0 : Math.max(Math.abs(at.from.x - was.from.x), Math.abs(at.from.y - was.from.y)) * SQUARE_FEET;
+    return moved > STEERS_FEET ? `That is ${moved} feet from where it is, and it moves up to ${STEERS_FEET} feet at a time.` : "";
+  }
+  return areaWhy(ground, me, a, at, most) || (a.rolls && inCore(at, there).length > 0 ? "Somebody stands there, and it is made in a free space. Put it beside them." : "");
 }
 
 /** Whether somebody's space is in these squares, with any part of it. */
@@ -185,9 +235,10 @@ export const squaresIn = (ground: Ground, at: AreaAt): Set<string> => new Set(ar
 
 /**
  * The best place for an area when nobody says where: everyone in `must` is in it, then as many of `want` and as few of
- * `spare` as can be, and then the place nearest to the middle of those it is for. Null when there is none.
+ * `spare` as can be, and then the place nearest to the middle of those it is for. Null when there is none. `why`: why it
+ * cannot be somewhere, where that hangs on more than the range and the walls.
  */
-export function bestArea(ground: Ground, me: Stand, a: SpellArea, most: number | null, must: readonly Stand[], want: readonly Stand[], spare: readonly Stand[]): AreaAt | null {
+export function bestArea(ground: Ground, me: Stand, a: SpellArea, most: number | null, must: readonly Stand[], want: readonly Stand[], spare: readonly Stand[], why: (at: AreaAt) => string = (at) => areaWhy(ground, me, a, at, most)): AreaAt | null {
   if (a.shape === "emanation") return areaAt(a, me, me);
   const middle = (s: Stand): Square => ({ x: s.x + wideOf(s.size) / 2, y: s.y + wideOf(s.size) / 2 });
   const aims = must.length > 0 ? must : want;
@@ -207,7 +258,7 @@ export function bestArea(ground: Ground, me: Stand, a: SpellArea, most: number |
   let best: { at: AreaAt; worth: number; off: number } | null = null;
   for (const p of points) {
     const at = areaAt(a, me, p);
-    if (areaWhy(ground, me, a, at, most)) continue;
+    if (why(at)) continue;
     const squares = squaresIn(ground, at);
     if (!must.every((s) => isIn(squares, s))) continue;
     const worth = want.filter((s) => isIn(squares, s)).length - 2 * spare.filter((s) => isIn(squares, s)).length;
@@ -287,6 +338,8 @@ export interface AreaView {
   squares: string[];
   /** It is Difficult Terrain. */
   rough: boolean;
+  /** The square of the thing it is about, for one that rolls. */
+  sits?: Square;
 }
 
 export interface AreaMet extends AreaView {

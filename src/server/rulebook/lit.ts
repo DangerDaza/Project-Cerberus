@@ -10,7 +10,7 @@ import { SQUARE_FEET, feetApart, heightOf, squaresOf, widthOf, type AreaAt, type
 import { bornOf } from "../../shared/rulebook-played.ts";
 import { isDark, obscuring, type Sight } from "../../shared/rulebook-sight.ts";
 import { traitOf } from "../../shared/rulebook-traits.ts";
-import { areaAt, squaresIn } from "../../shared/rulebook-zone.ts";
+import { areaAt, coreOf, spellArea, squaresIn } from "../../shared/rulebook-zone.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { boardNow } from "./board.ts";
 import { fightNow } from "./fight.ts";
@@ -84,7 +84,9 @@ export function lightsOf(world: WorldDb, storyId: number, board: Board): LightHe
     const spell = { by: g.by, name: g.source };
     if (g.what === "lays") {
       const glow = AREA_GLOWS[g.source];
-      if (glow && g.at) add([], areaLit(board, g.at, glow), spell);
+      // A sphere of fire gives its light from where it is, as a lantern that was set down does.
+      if (glow && g.at && spellArea(g.source)?.rolls) add([{ at: coreOf(g.at), ...glow }], [], spell);
+      else if (glow && g.at) add([], areaLit(board, g.at, glow), spell);
       continue;
     }
     const lamp = g.what === "glows" && !g.cast ? lampNamed(g.source) : undefined;

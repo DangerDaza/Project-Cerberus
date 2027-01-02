@@ -139,6 +139,8 @@ export const AREA_GLOWS: Readonly<Record<string, Glow>> = {
   Daylight: { bright: 60, dim: 60, sun: true },
   // "Until the spell ends, Dim Light fills the Cylinder"
   Moonbeam: { bright: 0, dim: 5 },
+  // "it sheds Bright Light in a 20-foot radius and Dim Light for an additional 20 feet"
+  "Flaming Sphere": { bright: 20, dim: 20 },
   // "each light sheds Dim Light in a 10-foot radius"
   "Dancing Lights": { bright: 0, dim: 10 },
 };
