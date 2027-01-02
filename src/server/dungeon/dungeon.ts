@@ -302,6 +302,8 @@ export function dungeonDo(app: AppDb, world: WorldDb, storyId: number, raw: Reco
       const way = whole.slice(0, caught + 1);
       world.db.transaction(() => {
         find([...new Set(way.map((s) => roomAt(d, s)).filter((r) => r !== undefined))].filter((r) => !run.rooms.includes(r.id)));
+        // What happens to them comes after where they are.
+        tellFirst(world, storyId, opts, true);
         if (sprung) spring(world, storyId, v, trap, write, { ground, from: stands.at, way });
         else notice(world, eyes!.id, trap, write);
         // Nobody stays on a square that can go off again.

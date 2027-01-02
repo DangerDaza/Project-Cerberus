@@ -7719,9 +7719,8 @@ is told in full.
 go by the same rules. At most three come along. The map is in full colour,
 unlike the rest of the app.
 
-**Du4. What is not there yet.** 2027-01-01. Traps, what is found going into
-*Belongings*, dungeons the app makes, and a map editor. There is one dungeon,
-made by hand.
+**Du4. What is not there yet.** 2027-01-01. Dungeons the app makes as a story
+comes to them, and a map editor. There is one dungeon, made by hand.
 
 **Du5. A fight down there is the same fight, on the dungeon's own squares.**
 2027-01-01. It is the fight screen and every rule it has. Only its map is
@@ -7772,6 +7771,30 @@ took back, and has *Put it back* beside it. Going in is not undone there: the
 stairs lead out. What was done on the map before something was said used to
 come off with those words, all at once. It comes off a step at a time now, on
 the story's page too.
+
+**Du12. Traps are the rule book's, and the app keeps the rules.** 2027-01-02.
+The crypt has three of the book's own example traps, a falling roof, poisoned
+darts and a poisoned needle, with its numbers by level. Nobody is told that a
+trap is there. Whoever of the party sees best notices one from two squares off
+when their Passive Perception is enough, and the way ends there. Otherwise it
+goes off under whoever leads: the roof comes down on everyone below it, the
+darts hit one, the needle whoever opens the chest. *Search for traps* rolls
+once for each place, and says the same of a place with nothing in it as of one
+where something was missed. A wire is cut and a slab wedged without a roll. The
+needle takes the book's DC 15 check, made by the best hand of the party, and a
+failure sets it off: that it does is mine, and so are the two squares and the
+one try. Nobody sets foot on a known trap, and in a fight neither side does.
+
+**Du13. What is found is carried.** 2027-01-02. What a chest or a heap holds is
+written in the dungeon's own line, and *Belongings* counts it from there, for
+the player's own character. So Undo takes it out again. It is real equipment: a
+Potion of Healing from the crypt is one that can be drunk.
+
+**Du14. A dungeon stays as it was left.** 2027-01-02. Going out and in again
+finds the doors open, the chests empty, the traps as they were and the beaten
+where they fell, and whoever was run from still waits with the wounds they had.
+It is read from the same lines, in each story by itself. What is told and said
+is written anew, of what is left to come across.
 
 ## The test scenes
 

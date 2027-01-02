@@ -266,12 +266,13 @@ export function drawFrame(g: CanvasRenderingContext2D, f: Frame): void {
 function drawTrap(g: CanvasRenderingContext2D, things: HTMLImageElement, t: DungeonTrap, run: Frame["run"]): void {
   const put = (look: "wire" | "plate" | "rubble", mid: number, over: number, high?: number): void => {
     const [sx, sy, w, h] = THINGS[look];
-    const tall = high ?? h;
-    g.drawImage(things, sx, sy, w, h, Math.round(mid - w / 2), Math.round(over + (TILE - tall) / 2), w, tall);
+    // A wire goes from wall to wall, and is drawn twice as thick as it is so that it can be seen.
+    const [broad, tall] = high ? [w * 2, high] : [w, h];
+    g.drawImage(things, sx, sy, w, h, Math.round(mid - broad / 2), Math.round(over + (TILE - tall) / 2), broad, tall);
   };
   const [mid, top] = [(t.x + 0.5) * TILE, t.y * TILE];
   if (t.trap === "darts") put("plate", mid, top);
-  else if (t.trap === "roof" && isLive(run, t)) put("wire", mid, top, TILE - 2);
+  else if (t.trap === "roof" && isLive(run, t)) put("wire", mid, top, TILE);
   else if (t.trap === "roof" && run.sprung.includes(t.id)) {
     const b = t.under ?? { ...t, w: 1, h: 1 };
     // One heap for about a square and a half of what came down.
