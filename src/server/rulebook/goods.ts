@@ -46,6 +46,7 @@ import { makerPlan } from "../../shared/rulebook-maker.ts";
 import type { RulebookPlay } from "../../shared/rulebook-play.ts";
 import { toolOf } from "../../shared/rulebook-play.ts";
 import { gatherLine, gatherable, type Gather, type Pack, type ShotLine } from "../../shared/rulebook-wield.ts";
+import { spillOf } from "../../shared/rulebook-spills.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
@@ -186,6 +187,10 @@ function shotLines(world: WorldDb, storyId: number): ShotLine[] {
     if (roll?.fight?.type === "start") lines.push({ type: "start" });
     else if (roll?.fight?.type === "end" || (roll?.fight?.type === "leave" && roll.fight.over)) lines.push({ type: "end" });
     if (roll?.attack?.shot && !roll.attack.shotGone) lines.push({ type: "shot", personId: roll.attack.personId, thing: roll.attack.shot });
+    for (const g of roll?.use ? (roll.gives ?? []) : []) {
+      const s = g.what === "lays" ? spillOf(g.source) : undefined;
+      if (s) lines.push({ type: "laid", personId: g.by, thing: s.name, minutes: s.minutes ?? 0 });
+    }
     if (roll?.goods?.gathered) lines.push({ type: "gathered", personId: roll.goods.personId });
   }
   return lines;
@@ -210,7 +215,7 @@ export function gatherShots(world: WorldDb, storyId: number, raw: unknown, opts:
   if (!person) throw new UserError("That person isn't in this world.", 404);
   if (!sceneIds(world, storyId).includes(person.id)) throw new UserError(`${person.name} is not in the scene.`);
   const list = toGather(shotLines(world, storyId), person.id);
-  if (list.length === 0) throw new UserError(`${person.name} has nothing to gather. After a fight, half of what they shot in it can be found again, once.`, 409);
+  if (list.length === 0) throw new UserError(`${person.name} has nothing to gather. After a fight, half of what they shot in it can be found again, and what they laid on the ground, once.`, 409);
   const gains: Goods = { things: list.map((g) => ({ name: g.thing, count: g.back })), copper: 0 };
   within(sumGoods([goodsOf(world, person.id), gains]));
   const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, goods: { personId: person.id, who: person.name, ...gains, gathered: true } };

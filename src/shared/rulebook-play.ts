@@ -270,7 +270,14 @@ export interface CalledOf {
   spell: string;
 }
 
+/** Whose half somebody is: of an ooze that came apart in a fight (docs/rulebook.md R233). */
+export interface PieceOf {
+  of: number;
+}
+
 export interface Sheet {
+  /** Set on the sheet of the new half of an ooze that came apart. The rest of it is what the other half has. */
+  piece?: PieceOf;
   /** Set on the sheet of a spirit a spell called. The casting writes that sheet, and the next one writes it anew. */
   called?: CalledOf;
   /** Set on the sheet of a subclass's companion. The rest of that sheet is worked out from its holder's each time it is read. */

@@ -7,8 +7,9 @@
 
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
 import { useSaveLine, type UseRoll } from "../../shared/rulebook-classes.ts";
+import { hasFeature } from "../../shared/rulebook-features.ts";
 import { canAct } from "../../shared/rulebook-full.ts";
-import { HIDE, HIDE_DC, HIDE_ID, hideAlready, hideCame, hideNowhere, hideTries } from "../../shared/rulebook-hide.ts";
+import { HIDE, HIDE_DC, HIDE_ID, hideAlready, hideCame, hideCost, hideNowhere, hideTries } from "../../shared/rulebook-hide.ts";
 import { ABILITY_NAME, bookCondition } from "../../shared/rulebook-play.ts";
 import { obscuring } from "../../shared/rulebook-sight.ts";
 import { missing } from "../../shared/rulebook-turn.ts";
@@ -21,6 +22,7 @@ import { fightNow } from "./fight.ts";
 import { bookEvents, requireFull, sceneIds, standingView, standingNow } from "./full.ts";
 import { roll } from "./grapple.ts";
 import { countedConditions } from "./light.ts";
+import { sheetIn } from "./shape.ts";
 import { unseenNow } from "./sight.ts";
 import { charge, lastingNow, stanceNow, turnLeftNow } from "./stance.ts";
 
@@ -84,10 +86,9 @@ export function hideOut(world: WorldDb, storyId: number, raw: unknown, opts: { w
   if (why) throw new UserError(why, 409);
 
   beginRoll("grab", raw);
-  // spells/spell-descriptions/haste: "That action can be used to take only the Attack (one attack only), Dash,
-  // Disengage, Hide, or Utilize action." With their own action gone, hiding takes that one.
+  const quick = hasFeature(sheetIn(world, storyId, person.id).features, "quick-hide");
   const paid = charge(world, storyId, person, ({ left, mine }) => {
-    const cost = left.actions <= 0 && left.haste ? ("haste" as const) : ("action" as const);
+    const cost = hideCost(left, quick);
     const problem = missing(left, mine, [cost]);
     return problem ? { problem } : { costs: [cost] };
   });

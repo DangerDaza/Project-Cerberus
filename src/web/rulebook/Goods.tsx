@@ -5,7 +5,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { coinWords, goodsWords, noGoods, thingWords, type Goods, type GoodsOffer, type GoodsRequest, type GoodsView } from "../../shared/rulebook-goods.ts";
 import { fillGoods } from "../../shared/rulebook-openings.ts";
-import { backWords, shotWords } from "../../shared/rulebook-wield.ts";
+import { backWords, gatherAsks } from "../../shared/rulebook-wield.ts";
 import type { Person } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
@@ -75,9 +75,9 @@ export function GoodsForm({
         </ul>
       )}
       {who.gather && onGather && (
-        <div className="goods-gather" role="group" aria-label="Ammunition shot in the fight" data-goods-gather>
+        <div className="goods-gather" role="group" aria-label="What is left lying after the fight" data-goods-gather>
           <p className="fine">
-            In the fight that just ended {who.name} shot {shotWords(who.gather)}. A minute spent looking finds half again, rounded down, and the rest is lost.
+            {gatherAsks(who.name, who.gather)}
           </p>
           <div className="row">
             <Button

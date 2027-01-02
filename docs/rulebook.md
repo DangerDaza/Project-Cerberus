@@ -1411,8 +1411,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
 230. More damage on a spell once a turn goes to its first target.
 231. A hit is answered with a Reaction only in a fight, and only an enemy's
     attack on its own turn against someone on the player's side. The
-    player's own blows are not stopped for an enemy's Reaction: the app does
-    not play enemies' Reactions yet (a mage's Shield, a captain's Parry).
+    player's own blows are not stopped for an enemy's Reaction: the app takes
+    it for the enemy there and then (R230).
 232. The app's play of an enemy's turn stops at such a hit and waits. The
     answer is given at once or not at all: anything else done first (a word
     to the team, a move told to the narrator, a blow struck back) leaves the
@@ -5586,9 +5586,8 @@ a Multiattack stopped and carried on, who can see whom, and a refused
 Reaction changing nothing) and `tests/e2e/13-rulebook-answers.spec.ts`
 (desk and phone).
 
-Still the player's: an Opportunity Attack against them (pick 233); enemies'
-own Reactions (pick 231); Cutting Words against a damage roll or a check (pick
-237); a Monk's Redirect (pick 239); a die added to one's own roll that
+Still the player's: an Opportunity Attack against them (pick 233);
+Cutting Words against a damage roll or a check (pick 237); a Monk's Redirect (pick 239); a die added to one's own roll that
 failed (Bardic Inspiration, Tactical Mind in a fight, Indomitable knowing
 its saving throw), which is R72; and anything outside a fight.
 
@@ -5651,7 +5650,7 @@ what sets it off; every way of casting it is refused with the same words.
 - **Feather Fall** (1007) has no row: the app does not know when somebody
   falls. It is cast by hand and costs the Reaction.
 
-Still the player's: enemies' own Reactions (pick 231), and a Counterspell by
+Still the player's: a Counterspell by
 somebody whom the very spell it would answer has just left unable to act.
 
 Tests: `tests/unit/rulebook-reactions.test.ts`,
@@ -7629,7 +7628,8 @@ saving throws made as one turn ends, the last alone can be answered, and
 a roll mended once is not mended again, so a Countercharm and a Bardic
 Inspiration die do not both go on one roll. An enemy's failed saving
 throw with a Bard on its side is offered to the player like any other,
-who lets it stand or not. The Roll screen's line of what a saving throw
+who lets it stand or not. (Since R237 it is not: the app takes
+what an enemy has.) The Roll screen's line of what a saving throw
 will add, shown before it is rolled, knows nothing of it. "within 30
 feet" was not measured here. (Since R221 it is, on a fight's map.)
 
@@ -10718,8 +10718,8 @@ may carry `dashes: true`, a walk on a map `sprint: true`.
 **Not done.** (Off a map, running and slipping away told in one breath
 take one thing of the turn each since R203.) A Rogue's or a Monk's run told to the narrator takes what the narrator
 writes for it, the action unless it writes the Bonus Action (R56). The
-Dash action with a Fly Speed or a Swim Speed in place of their Speed.
-The app's own fighters do not cast the spell by themselves.
+Dash action with a Swim Speed in place of their Speed (with a Fly Speed it
+is one since R236). The app's own fighters do not cast the spell by themselves.
 
 Tests: `tests/unit/rulebook-expeditious-retreat.test.ts` (24),
 `tests/unit/rulebook-spell-leaves.test.ts`,
@@ -14130,8 +14130,8 @@ does not write a flask as something somebody was trained in (pick 1450).
 
 Not done: a thing is offered to somebody with a class and to nobody else; the narrator’s words
 still give them a potion. A net that has held somebody is gone, where the book has it lie
-there to be picked up, and it is not cut apart. Caltrops, Ball Bearings, a Hunting Trap,
-Manacles, Chain, Rope and a Torch have no button. Party members who act by themselves drink
+there to be picked up, and it is not cut apart. Manacles, Chain, Rope and a Torch have no
+button. (Caltrops, Ball Bearings and a Hunting Trap have one since R238.) Party members who act by themselves drink
 potions, as they did, and throw nothing yet.
 
 Code: `src/shared/rulebook-carried.ts`, `src/server/rulebook/carried.ts`, `oiled` and `coat` in
@@ -14240,8 +14240,8 @@ of Smothering. Now a fight keeps who clings to whom.
   “While Grappled, the target has the Restrained condition and can’t be targeted by the crocodile’s Tail.”
 
 Not done: holding one’s breath before it runs out, since all of these take it at once; a party
-member who acts alone pulls nothing off a friend yet; a Stirge flies and a Darkmantle too, and the
-app has them go by the Speed on their sheet.
+member who acts alone pulls nothing off a friend yet. (A Stirge flies and a Darkmantle too: they do
+since R236.)
 
 Code: `src/shared/rulebook-clings.ts`, `src/server/rulebook/clings.ts`, `attached` and `choking` in
 `src/shared/rulebook-lasting.ts`, `clings` and `smothers` in `src/shared/rulebook-rider.ts`, `sure`
@@ -14341,10 +14341,10 @@ player. Now it reads these as well, and plays them: 119 of the 134 the book has.
   it, by hand only (pick 1464), and what is left of the web is kept for the next blow. Told to the
   narrator, “I cut Sarah free” does the same, and the people the app plays do it by themselves.
 
-Not done: what swallows somebody or takes them inside itself (a Gelatinous Cube, a Kraken, a Water
+What swallows somebody whole is in R234. Not done: what takes them inside itself (a Gelatinous Cube, a Water
 Elemental), a Harpy’s song, a Ghost’s possession, a Bulette’s leap and a wound that goes on
-bleeding; a spell or a shot aimed at a web; Bonus Actions and Reactions that
-are no attack. A fight does not stop for a Reaction to a breath as it does for one to a blow: it is
+bleeding; a spell or a shot aimed at a web; and Reactions that are no attack.
+Bonus Actions are in R227. A fight does not stop for a Reaction to a breath as it does for one to a blow: it is
 there to be pressed until their own turn begins.
 
 Code: `src/shared/rulebook-acts.ts` (reading), `src/server/rulebook/acts.ts` (doing),
@@ -14391,12 +14391,765 @@ the armor whole, and Undo gives it back. In a Beast’s form none of it counts. 
 gone from what they carry in every story, as an arrow is (R81).
 
 Not done: a shield, which adds 2 and has no Armor Class of its own to fall to 10 (pick 1468); an
-opponent’s own armor, which a stat block does not name; a Rust Monster’s Reflexive Antennae, which is
-a Reaction; its Destroy Metal and an ooze’s way through a door, which are for the story; and a party
-member the app plays casting *Mending* by themselves.
+opponent’s own armor, which a stat block does not name; a Rust Monster’s Destroy Metal and an ooze’s way
+through a door, which are for the story; and a party member the app plays casting *Mending* by themselves.
+Its Reflexive Antennae, a Reaction, are R232.
 
 Code: `src/shared/rulebook-eaten.ts`, `holdsOut` and `eatenTo` in `src/shared/rulebook-armor.ts`, the
 Given ids `eaten` and `stung` in `src/shared/rulebook-lasting.ts`, `AttackRoll.shotGone`, `eats` in
 `src/server/rulebook/goods.ts`, `hasAnother` in `src/server/rulebook/shape.ts`. Tests:
 `tests/unit/rulebook-eaten.test.ts`, `tests/e2e/13-rulebook-eaten.spec.ts`. With the stand-in only: no
 real AI has told a fight with one of these.
+
+## R227. What a monster does as a Bonus Action
+
+Beside its Actions a stat block can have Bonus Actions, and a goblin without its own is half a goblin.
+The app read none of them. Now it plays the ones that are a quick move, and the ones that ask for a
+saving throw.
+
+- **Quick moves.** “The goblin takes the Disengage or Hide action.” “The assassin takes the Dash,
+  Disengage, or Hide action.” The sheet has these as features, one for each of the three, as a Rogue’s
+  Cunning Action gives all three and a Monk’s first two from level 2. Whoever has one and has their
+  Bonus Action left pays with that, and keeps the action for a blow: for running on the map, for
+  walking away past somebody’s reach, and for *Hide*. Without it each takes the action, as before.
+- **What asks for a saving throw.** These are read as the Actions of R225 are, and ten of them are
+  played: a Basilisk’s and a Medusa’s Petrifying Gaze, a Cloaker’s Moan, a Gorgon’s, an Elephant’s and
+  a Mammoth’s Trample, a Bugbear Stalker’s Quick Grapple, an Incubus’s Nightmare, a Pirate Captain’s
+  Captain’s Charm and a Will-o’-Wisp’s Consume Life. Each is a button under *Features* that says it
+  takes a Bonus Action. None is ever part of a Multiattack, whatever the Multiattack says it may put
+  in an attack’s place (pick 1469).
+- **On the ground, or nearly gone.** A Trample is for “one creature within 5 feet that has the Prone
+  condition”, and Consume Life for “one living creature the wisp can see within 5 feet that has 0 Hit
+  Points”. So neither is offered for anybody else, and a wisp leaves alone what has no life to take:
+  Constructs and Undead (pick 1470). Whoever fails is dead, and the wisp has its Hit Points.
+- **A mirror.** “If the basilisk sees its reflection in the Cone, the basilisk must make this save.”
+  Nobody can say from a map where a mirror is held, so that stays with the story, and the button says
+  so.
+- **Shaken awake.** An Incubus’s Nightmare leaves somebody asleep until they take damage “or a
+  creature within 5 feet of it takes an action to wake it”. *Shake them awake* does it, as for the *Sleep*
+  spell, and it does now for the sleep of R225 as well.
+- **Enemies use them by themselves.** One that thinks (R210) runs for its Bonus Action where that
+  brings somebody within reach of its blows. It takes hold before it strikes, and a Bugbear Stalker
+  then swings its Morningstar, which has Advantage on whoever it holds: what an attack’s own words ask
+  (R218) is weighed with the attack. Once its blows are done a goblin is away from whoever it struck,
+  hurt or not (pick 1471), or behind something near where it can hide, if that is worth more to it
+  (pick 1472). A wisp bends over anybody who has fallen within its reach (pick 1473). In a world where
+  enemies fight plainly they strike and do no more.
+
+Not done: a Shadow’s, which hides only “While in Dim Light or Darkness”; a
+Nalfeshnee’s Horror Nimbus; and changes of shape. A Centaur Trooper’s Trampling Charge is in R242. The spells
+some cast as a Bonus Action are in R228. Leaps, teleports, a Clay Golem’s Hasten, and what follows a
+blow, such as a gnoll’s Rampage, are in R229. What a spirit called by a spell does by its caster’s own
+numbers is left out too.
+
+Code: `src/shared/rulebook-quick.ts`, `quick-dash`, `quick-slip` and `quick-hide` in
+`src/shared/rulebook-features.ts`, `hurryCosts` and `actCost` in `src/shared/rulebook-turn.ts`,
+`hideCost` in `src/shared/rulebook-hide.ts`, `bonus`, `down` and `feeds` in
+`src/shared/rulebook-acts.ts`, `shakes` in `src/shared/rulebook-lasting.ts`, the choosing in
+`src/server/rulebook/think.ts`. Tests: `tests/unit/rulebook-bonus.test.ts`,
+`tests/e2e/13-rulebook-bonus.spec.ts`. With the stand-in only: no real AI has told a fight with one of
+these.
+
+## R228. Spells a stat block casts as a Bonus Action
+
+Sixteen stat blocks cast a spell as a Bonus Action, apart from whatever Spellcasting they have: a
+Priest’s Divine Aid, a Mage’s Misty Step, a Stone Golem’s Slow. None of them was on the sheet.
+
+- **Read off the words.** “The couatl casts *Bless*, *Lesser Restoration*, or *Sanctuary*, requiring no
+  spell components and using the same spellcasting ability as Spellcasting.” Each of those spells is on
+  the sheet with the name of the Bonus Action that casts it. One that has no Spellcasting says what it
+  casts with itself, “using Constitution as the spellcasting ability (spell save DC 17)”, and that is
+  what its sheet has.
+- **What it takes.** The Bonus Action, whatever the spell itself takes, and no spell slot. So a priest
+  blesses its side and strikes in the same turn. The list of spells says “Bonus Action” at each, and the
+  line of the casting names what it was cast by.
+- **Used up.** “2/Day” is twice for all its spells together, until a Long Rest. “Recharge 5–6” goes by a
+  d6 as their turn begins, as a breath does (R225), and “Recharge after a Short or Long Rest” by either
+  (pick 1474). What is used up says so and when it is back.
+- **Whom it is for.** An Oni “casts *Invisibility* on itself” and on nobody else, and a Unicorn “touches
+  another creature with its horn”, so it cannot heal itself so.
+- **Enemies use them by themselves.** One that thinks (R210) weighs them with everything else its Bonus
+  Action could do: a golem slows whoever it can and strikes, a priest heals or blesses. What such a
+  spell does is what the spell does for anybody.
+
+What only the story can tell is said with the casting: that a Cloaker’s images go in bright light, and
+that a Vampire’s charm lasts a day and the one under it does not mind the bite (pick 1475).
+
+Not done: whoever the app plays does not use *Misty Step* by themselves. A sheet saved before this keeps
+what it had; filled in from the rule book again it has these too.
+
+Code: `QuickCast`, `quickFromStatBlock` and `readQuickCasts` in `src/shared/rulebook-spells.ts`,
+`src/server/rulebook/quickcast.ts`, `CastRoll.quick`, `SpellView.quick`. Tests:
+`tests/unit/rulebook-quickcast.test.ts`, `tests/e2e/13-rulebook-quickcast.spec.ts`. With the stand-in
+only: no real AI has told a fight with one of these.
+
+## R229. Gone in a blink, over in a leap, and mad at the sight of blood
+
+Fourteen stat blocks have a Bonus Action that moves somebody, or that follows a blow with another. None
+of them asks for a saving throw, so R225 and R227 read none of them. Now each is a button under
+*Features*, says that it takes a Bonus Action, and is used up and back as a breath is.
+
+- **Teleport.** “The dog teleports up to 40 feet to an unoccupied space it can see.” A Blink Dog, a
+  Marilith and a Balor: nobody strikes at them as they go, and it takes none of their feet. On a map the
+  player presses the square they stand on then, as after *Misty Step*.
+- **Leap.** “The bulette jumps up to 30 feet by spending 10 feet of movement.” The Bulette, the Giant Ape,
+  the Hezrou, the Lamia and the Half-Dragon. It goes over whoever is in between, and not through a wall. Whoever’s
+  reach they leave or go through may strike as they spring, before they come down (pick 1476).
+- **Charge.** “The troll moves up to half its Speed straight toward an enemy it can see.” A Xorn goes its
+  whole Speed. It takes none of their own feet, stops beside the enemy, and is refused where not one
+  step goes straight at them (pick 1477). Reach they leave on the way is struck at as on any walk.
+- **Rampage.** “Immediately after dealing damage to a creature that is already Bloodied, the gnoll moves
+  up to half its Speed, and it makes one Rend attack.” The Giant Hyena has it with its Bite. It is open
+  while that blow is the last thing they did, and the one it was dealt to was Bloodied before it
+  (pick 1478). It gives half their Speed and one attack more, with that and nothing else, at whoever they
+  like.
+- **Reel.** “The ettercap pulls one creature within 30 feet of itself that is Restrained by its Web
+  Strand up to 25 feet straight toward itself.” Only whoever hangs in that web is offered.
+- **Hasten.** “The golem takes the Dash and Disengage actions.” Both at once, for one Bonus Action.
+
+Enemies use them by themselves (R210). A troll whose blows reach nobody by walking charges, a bulette
+leaps and a golem hastens, where that brings somebody within their reach. A gnoll that finds blood goes
+on at once. An ettercap that has caught somebody draws them in, even when its action is gone with the
+web, since they are then beside it when its next turn comes (pick 1479). A Blink Dog that has struck is
+gone again from beside whoever it struck, if they could hurt it there, and stays near enough to come
+back (pick 1480). In a world where enemies fight plainly they do none of it.
+
+Without a map a teleport and a leap say how far, and the story says where. That a Balor can send “a
+willing demon within 10 feet of itself” in its own place stays with the story as well, and the line
+says so (pick 1481).
+
+Mended on the way: on a phone the panel of what has happened (R191) slid across the map each time a
+list closed over it. It waits beyond the edge now.
+
+Not done: a Will-o’-Wisp’s Vanish, which needs Concentration on something that is no spell; a Frost
+Giant’s War Cry; a Roc’s Swoop; a Nalfeshnee’s Horror Nimbus; a
+Weretiger’s Prowl; changes of shape; and a Dryad’s way through the trees. A sheet saved before this
+keeps what it had; filled in from the rule book again it has these too.
+
+Code: `src/shared/rulebook-rushes.ts` reads them, `src/server/rulebook/rushes.ts` plays them,
+`straightWay` and `leapTo` in `src/shared/rulebook-board.ts`, `gives.feet`, `gives.blow` and the cost
+"given" in `src/shared/rulebook-turn.ts`, `UseRoll.jump`, and the choosing in
+`src/server/rulebook/think.ts`. What these and the actions of R225 share in reading is in
+`src/shared/rulebook-actwords.ts`. Tests: `tests/unit/rulebook-rushes.test.ts`,
+`tests/e2e/13-rulebook-rushes.spec.ts`. With the stand-in only: no real AI has told a fight with one of
+these.
+
+## R230. A blade in the way: what enemies do when a blow lands on them
+
+When a blow landed on somebody on the player’s side, the fight stopped and offered what could answer it
+(R70, R148). When it landed on an enemy, nothing was asked of the enemy: a Knight never parried. Now
+the app takes an enemy’s Reaction for it, there and then, inside the same press.
+
+- **Parry.** “The knight adds 2 to its AC against that attack, possibly causing it to miss.” A Bandit
+  Captain, a Noble, a Knight and a Warrior Veteran add 2, a Gladiator 3, an Erinyes 4 and a Marilith 5. It
+  answers “a melee attack roll while holding a weapon”, so a shot or a spell gets by, and so does
+  everything once the weapon has been dropped.
+- **Riposte.** A Pirate Captain adds 3, and “On a miss, the pirate makes one Rapier attack against the
+  triggering creature if within range.” That blow is struck at once and takes nothing from its next turn.
+- **What a class or a species gives** answers as well, where an enemy’s sheet has it: *Shield*, a Rogue’s
+  Uncanny Dodge, a Monk’s Deflect Attacks, a Bard’s Cutting Words, a Ranger’s Superior Hunter’s Defense, a
+  Goliath’s Stone’s Endurance or Storm’s Thunder, and *Hellish Rebuke*. It is the table of R148, asked for
+  the other side. Each costs what it costs the player: the Reaction, the spell slot, the use.
+
+An enemy spends a Reaction only where it is worth one (pick 1482). What adds to Armor Class is for a blow
+it turns into a miss, and never for a natural 20. What lessens the damage is for a blow that does
+enough. What hurts the attacker is for a wound of its own. Where more than one would do, the one that
+saves or deals the most goes, and a blow turned aside saves all of it (pick 1483). Whoever the blow brought down answers only with
+what comes before the blow is settled.
+
+The player reads it above the blow: *Reaction. Knight uses Parry.*, and under that the same attack
+with the same dice, which now misses. *Take it back* takes both, and whatever followed, in one go
+(pick 1484). A blow that was answered is over: Heroic Inspiration throws its die again before the
+answer, and no longer after it (pick 1485). Opportunity Attacks are answered as any other blow
+is, since nobody is asked anything.
+
+A Parry or a Riposte on the sheet of somebody on the player’s side is offered as the blow lands, beside
+*Shield* and the rest. Under *Features* it is there and greyed, with the words of what it waits for.
+
+In a world where enemies fight plainly they do none of it (pick 1486).
+
+An enemy’s answer to a spell is R231, a Goblin Boss, a Rust Monster and a Stone Giant are R232, and an
+Ochre Jelly’s Split is R233. Not done: a Parry against a melee spell attack; and the other Reactions of
+stat blocks, a Shield Guardian’s Protection and the like. A sheet saved before this keeps what it had; filled in
+from the rule book again it has these too.
+
+Code: `src/shared/rulebook-retorts.ts` reads them, `src/server/rulebook/retorts.ts` uses them,
+`worth` on the rows of `src/shared/rulebook-reactions.ts` says when, and `theirChoice` and
+`theirAnswer` in `src/server/rulebook/answer.ts` play it from `attackOnce` in
+`src/server/rulebook/attack.ts`. Tests: `tests/unit/rulebook-retorts.test.ts`,
+`tests/e2e/13-rulebook-retorts.spec.ts`. With the stand-in only: no real AI has told a fight with one of
+these.
+
+## R231. A spell that comes to nothing: what enemies do when one is cast
+
+R230 gave enemies an answer to a blow. This gives them one to a spell that somebody on the player’s side
+casts in a fight, by the same table and the same rule: the app takes it for them, at once.
+
+- **Protective Magic.** “The mage casts *Counterspell* or *Shield* in response to the spell’s trigger,
+  using the same spellcasting ability as Spellcasting.” A Mage and an Archmage three times a day, for the two
+  together, and a Lich as often as it likes. Both spells are on the sheet with the name of that Reaction, and
+  cost no spell slot, as the Bonus Actions of R228 are.
+- **Counterspell.** The caster makes a Constitution saving throw. “On a failed save, the spell dissipates with
+  no effect, and the action, Bonus Action, or Reaction used to cast it is wasted. If that spell was cast with a
+  spell slot, the slot isn’t expended.” On a success the spell is what it was, with the same dice.
+  The enemy must see its caster within 60 feet, and a spell cast with Subtle Spell shows nothing to answer.
+- **Shield.** Against the darts of *Magic Missile*, and against the attack roll of a spell that it
+  would make miss. A Mage has it against a sword as well.
+- **After the harm.** Whoever a *Fireball* hurt and who has *Hellish Rebuke*, a Storm’s Thunder or a
+  Stone’s Endurance uses it once the spell is done, each of them for itself.
+
+Who has only so many of them lets a small spell by: a Mage counters what was cast at level 3 or higher, by the
+spell slot that was spent on it. A Lich counters whatever has a level (pick 1487). Of several enemies only one
+answers the casting itself, the one it is worth the most to (pick 1488).
+
+The casting is told above what comes of it, as a player’s own *Counterspell* is, and *Take it back* takes
+both. What a spell does on a later turn is no casting, and is not answered, and neither is a Reaction of the
+player’s side that is a spell itself. A spell somebody had ready was cast as they readied it: as it is let go
+a Shield still meets it, and a *Counterspell* comes too late (pick 1489). Countering it while it is being readied is
+not done. A spell that was answered is over: no die of it is thrown again with Heroic Inspiration.
+
+In a world where enemies fight plainly they do none of it.
+
+Code: `QuickCast.reaction` in `src/shared/rulebook-spells.ts`, `unmade` in
+`src/shared/rulebook-reactions.ts`, `theirChoice` and `theirAnswer` in `src/server/rulebook/answer.ts`,
+called at the end of `castOnce` in `src/server/rulebook/cast.ts`, and `tapeOf` in
+`src/server/rulebook/dice.ts`. Tests: `tests/unit/rulebook-counters.test.ts`,
+`tests/e2e/13-rulebook-counters.spec.ts`. With the stand-in only: no real AI has told a fight with one of
+these.
+
+## R232. Somebody else takes the blow, and two more answers to one
+
+Three more Reactions of stat blocks that a blow sets off, by the table of R148 and R230.
+
+- **Redirect Attack.** A Goblin Boss: “The goblin chooses a Small or Medium ally within 5 feet of itself. The
+  goblin and that ally swap places, and the ally becomes the target of the attack instead.” The roll stands as
+  it was made and is held against the friend’s Armor Class. On a map the two stand where the other stood.
+- **Reflexive Antennae.** A Rust Monster that is hit “uses Antennae” there and then, at the metal armor or the
+  metal weapon of whoever struck it. The blow still lands. What the antennae do is R226.
+- **Deflect Missile.** A Stone Giant takes 1d10 + 6 off what an arrow does to it, “and if that damage is
+  reduced to 0, the giant can redirect some of the attack’s force”: a DC 17 Dexterity saving throw, or 1d10 + 6
+  Force damage. It waits for a 5 or 6 on a d6 before it can again.
+
+The book lets a Goblin Boss choose as soon as it is rolled at. The app asks once it is known that the blow
+lands, as it does for *Shield*, so nobody spends a Reaction on a miss.
+
+**Which friend, and when (pick 1490).** One whose own armor turns the blow, else the one with the most Hit
+Points, and sooner one who lives through it. Changing places is done with the boss’s Reaction, and “You can make an
+Opportunity Attack when a creature that you can see leaves your reach using its action, its Bonus Action,
+its Reaction, or one of its speeds.” So where it would leave somebody’s reach it is struck at first, and it
+does it only if the blow would bring it down. Struck down as it reaches for its friend, it falls where it
+is: the blow it ran from is spent, and the friend is not hurt. The friend is moved by another, and nobody strikes at them for it.
+
+**On its own turn it changes places with nobody (pick 1491).** It is hit there by what it walked into, and it
+is on its way somewhere.
+
+**The antennae (pick 1492)** go for whoever struck, if that one is within 5 feet and has metal on them, and
+else for the first enemy who is and has. Where nobody does it keeps its Reaction.
+
+**The missile (pick 1493)** is caught when it does 5 or more, since a giant that used its hand on a dart has
+none for the crossbow. It goes back to whoever shot it, or to the next enemy it can see within 60 feet.
+
+What was aimed at the boss keeps the Advantage or Disadvantage it was rolled with. What was meant for it alone,
+a *Hex* or a *Hunter’s Mark*, adds nothing against the friend. Of the rays of a *Scorching Ray* only the
+one that is answered goes astray. A grip on either of the two ends where it no longer reaches. Somebody on the
+player’s side who has one of these is asked as the blow lands, and for Redirect Attack each friend beside them is
+an answer of its own. *Take it back* takes the blow and its answer together. In a world where enemies fight
+plainly they do none of it.
+
+Not done: two who have Redirect Attack passing one blow on between them; a Mummy Lord’s Whirlwind of Sand, which
+answers a blow too; and the Reactions that are no answer to a blow on the one who has them, a Shield Guardian’s
+Protection among them.
+
+Code: `src/shared/rulebook-retorts.ts` reads them, `src/server/rulebook/retorts.ts` finds whom they could be
+done with and uses them, `passed` in `src/shared/rulebook-reactions.ts` says what a friend in the way is worth,
+and `carryOut` in `src/server/rulebook/answer.ts` has the same roll land on somebody else. Tests:
+`tests/unit/rulebook-redirect.test.ts`, `tests/e2e/13-rulebook-redirect.spec.ts`. With the stand-in only:
+no real AI has told a fight with one of these.
+
+## R233. An ooze that comes apart in two
+
+An Ochre Jelly and a Black Pudding have a Reaction that makes two of them: “While the jelly is Large or Medium
+and has 10+ Hit Points, it becomes Bloodied or is subjected to Lightning or Slashing damage.” Then “Each new
+jelly is one size smaller than the original jelly and acts on its Initiative.” and “The original jelly’s Hit
+Points are divided evenly between the new jellies (round down).”
+
+Both are immune to those two kinds of damage, and come apart all the same: what matters is what struck them, not
+what it did. It makes no difference whether that was a blow, a spell, a breath or an area they stand in. The app
+looks once the line that did it is written and nothing can change it any more.
+
+The other half is a person of the world made for it, kept off the People list as any opponent is, with the same
+stat block. It has a card, a token and a turn of its own.
+
+**How many Hit Points (pick 1494).** The 10 are counted once the harm is done, and what is left is halved. Only the
+Hit Points are divided: the book says nothing of their maximum, so it stays, and each half is Bloodied from the
+start. It comes apart a second time by a blade or by lightning, and no longer by being worn down. A Small one is as small
+as they get.
+
+**Which is which (pick 1495).** The one it was goes on as one of the two, with whatever is on it: a spell, a mark,
+a grip. The other starts with nothing on it and with a Reaction of its own. It acts straight after the first, and
+so does a half of a half. What one half is hurt by after that is its own.
+
+**Where they stand (pick 1496).** On the squares it was on: the one it was where it is, and the other as near as
+can be to whoever struck it, so that they still have one within reach. Where those squares are taken it stands
+beside them. With no room at all, or 24 in the fight, it does not come apart.
+
+**What they are worth (pick 1497).** The experience of one, whether it came apart or not.
+
+**An enemy’s comes by itself (pick 1498)**, whenever it can. On the player’s side it is offered as an answer, to an
+enemy’s blow or spell. In a world where enemies fight plainly none of them does it.
+
+*Take it back* takes the blow and what came of it together, and the same other half is used again the next time.
+Whoever came apart stays smaller when the fight is over.
+
+Not done: on the player’s side, a split set off by an area or by anything of their own side’s.
+
+Code: `src/shared/rulebook-split.ts` says when and how much, `src/server/rulebook/split.ts` makes the other half and
+has an enemy’s come by itself, and `halfJoins` in `src/server/rulebook/fight.ts` puts it into the fight. Tests:
+`tests/unit/rulebook-split.test.ts`, `tests/e2e/13-rulebook-split.spec.ts`. With the stand-in only: no real AI has
+told a fight with one of these.
+
+## R234. Swallowed whole
+
+Seven monsters have an action that swallows whoever they hold: the Giant Frog, the Giant Toad, the Behir, the
+Kraken, the Purple Worm, the Remorhaz and the Tarrasque. Each is read from its own words, and the numbers
+differ.
+
+The toad’s goes: “The toad swallows a Medium or smaller target it is grappling. While swallowed, the target
+isn’t Grappled but has the Blinded and Restrained conditions, and it has Total Cover against attacks and other
+effects outside the toad.” It asks no saving throw, and neither does the frog’s. The five great ones ask one,
+and the Kraken’s prey keeps its eyes. The Behir, the worm, the Remorhaz and the Tarrasque do it as a Bonus
+Action, straight after the blow that got hold of them.
+
+**What it does to them.** The toad’s acid comes “at the end of each of the toad’s turns”, the one in which it
+swallowed them among them. Most of the great ones hurt them as their own turn begins, and the Kraken “at the
+start of each of its turns”, which is the turn of whoever is inside. The frog does it once, “At the end of the
+frog’s next turn”, and “If that damage doesn’t kill it, the frog disgorges it, causing it to exit Prone.”
+Somebody who is down and not dead comes out dying.
+
+**Who gets at whom (pick 1499).** Nobody outside reaches anybody inside, with a blow, a spell or a friend’s
+healing, and nobody inside reaches out. They can strike at what swallowed them, with the Disadvantage of what
+they are under, and at each other. What swallowed them has its own acid for them and no blow.
+
+**Spells with an area (pick 1500).** One cast from inside goes off in there: on what swallowed them, on whoever
+else is in there, and on its caster too where it would catch them in the open. One cast from outside leaves them
+be. An Emanation, such as a Paladin’s aura, goes neither in nor out.
+
+**Its mouth is full.** A toad or a frog “can’t use Bite while it has a swallowed target”, and there is a number
+of people each of the seven has room for: one, and up to six for the Tarrasque.
+
+**Hurt from inside.** “If the behir takes 30 damage or more on a single turn from the swallowed creature”, it
+makes a Constitution saving throw as that turn ends, and gives them up if that fails. The app adds up what one
+of those inside did to it in one turn, whoever’s turn it is. The worm, the Remorhaz, the Kraken and the
+Tarrasque let go of everybody at once.
+
+**Once it is dead** nothing in there hurts anybody, they are “no longer Restrained”, and can climb out for 5 to
+20 feet of their movement, “exiting with the Prone condition”. That is a button, *Climb out of Giant Toad (5
+feet)*, and breaking free of it told to the narrator does the same. The people the app plays do it as their turn
+begins. Down counts as dead here, for a monster that the world spares too (pick 1501). Whoever is in no state to
+move is pulled out of it, which the book does not say (pick 1502): nobody could reach them otherwise. In the
+last of a fight there is nothing to climb out of, since what a fight leaves on somebody ends with it.
+
+**Other ways out (pick 1503).** A Druid who swallowed somebody in a toad’s shape and leaves it lets go of them,
+and so does whatever is sent to another plane or shut in a sphere. Whoever can teleport gets out like that, but
+the Tarrasque’s prey “can’t teleport”. *Misty Step* goes “to an unoccupied space you can see”, so the app does
+not let anybody who is Blinded cast it, in there or anywhere else: that leaves it to the Kraken’s.
+
+**Who dies in there** stays in there until it falls (pick 1504). It can bite again, and has room for another.
+
+**On a map** whoever is inside takes no square. They are where it is, are drawn small on it, and go where it
+goes. They come out on the free square nearest to it (pick 1505).
+
+**The app’s own monsters** do it by themselves. A toad that has somebody in its jaws weighs what its acid does
+against another bite, and with one inside it strikes at whoever is left. In a world where enemies fight plainly
+none of them does it.
+
+*Take it back* takes the swallowing back as it does any action, and a climb.
+
+Not done: a spell that stays, such as *Web*, cast from inside, is laid on the ground where the monster stands.
+
+Code: `src/shared/rulebook-swallow.ts` and `src/shared/rulebook-acts.ts` (reading),
+`src/shared/rulebook-lasting.ts` and `src/shared/rulebook-wards.ts` (what lasts, and who reaches whom),
+`src/server/rulebook/swallow.ts` (as turns end, and the ways out), `Board.inside` in
+`src/shared/rulebook-board.ts`. Tests: `tests/unit/rulebook-swallow.test.ts`,
+`tests/e2e/13-rulebook-swallow.spec.ts`. With the stand-in only: no real AI has told a fight with one of these.
+
+## R235. Engulfed and swept up
+
+Two monsters go over people and take them along: the Gelatinous Cube with its Engulf, and the Water Elemental
+with its Whelm. Both catch whoever is in a space the monster goes into, so on a map the way it takes and the
+action are one thing.
+
+**The way there.** “The cube moves up to its Speed without provoking Opportunity Attacks.” That is its Speed once
+more, on top of what its turn has, and it catches “each creature whose space the cube enters for the first time
+during this move.” The elemental’s words are “each creature in the elemental’s space”, and its Water Form lets it
+in there: “The elemental can enter an enemy’s space and stop there.” It walks with what its turn has left, and
+whoever it leaves gets their opening at it. Press whom it is to catch, and it takes the shortest way that does,
+with as few of its own friends and as many of its enemies besides as there are on one. Somebody’s space is
+Difficult Terrain to it as to everybody (pick 1506), and friends of the cube on the way are caught like anybody
+(pick 1507).
+
+**Who stands where.** Whoever is quick enough takes half the damage and “moves to an unoccupied space within 5
+feet of the cube”, and “If there is no unoccupied space, the target fails the save instead.” Nobody shares a
+square on the map, so whoever withstands the elemental is put beside it too, and whoever it cannot take along
+(pick 1508). Who goes down to 0 Hit Points in the cube is in it all the same. The elemental leaves them beside
+it: nobody who is down is swept up (pick 1509).
+
+**In the cube.** They are “suffocating”, “can’t cast spells with a Verbal component”, have the Restrained
+condition, and take 3d6 Acid damage as each of its turns begins. “Creatures inside the cube have Total Cover”,
+so nobody outside gets at them and they get at nothing but the cube, as with somebody swallowed (R234).
+
+**In the elemental.** It is a grip, with an escape DC of 14. They are Restrained, hurt as each of its turns
+begins, and “suffocating unless it can breathe water”: what the app goes by there is a stat block’s own trait,
+and the Warlock’s Gift of the Depths (pick 1510). Others get at them in there as at the elemental itself, and a
+*Fireball* that catches the one catches the other.
+
+**No air.** That is the book’s suffocating, as of a Darkmantle on somebody’s face: a level of Exhaustion as each
+of their turns ends, and the sixth is the end of them. Once they are out, all of it goes.
+
+**How many.** “the cube can hold one Large creature or up to four Medium or Small creatures inside itself at a
+time.” The elemental has room for one Large creature or two smaller. Whoever it has already it can sweep over
+again once Whelm is back, without a step.
+
+**Getting out.** Out of the cube it is an action and a Strength (Athletics) check against 12, and they stand on
+the nearest free square. Out of the elemental’s grip it is the escape any grip has.
+
+**A friend’s hands.** “As an action, a creature within 5 feet of the cube can pull a creature or an object out of
+the cube by succeeding on a DC 12 Strength (Athletics) check, and the puller takes 10 (3d6) Acid damage.” They
+take that whether the pull works or not (pick 1511). Out of the elemental it is a check against 14, and costs
+them nothing. Both are buttons, *Pull Sarah out of Gelatinous Cube*, and both can be told to the narrator: that
+somebody breaks free, or gets a friend free.
+
+**Once it is down** it lets go of everybody at once, and they stand beside it. So does the elemental whenever its
+grip ends, as when it is Incapacitated.
+
+**A Shambling Mound’s Engulf** is a grip (R225), and “The target is pulled into the shambling mound’s space”. On
+the map they are in there now, and go with it, “costing it no extra movement.”
+
+**The app’s own monsters** do it by themselves: each looks for where its feet take it to catch the most of their
+enemies, and weighs what being in there does to somebody. People on the player’s side who think for themselves
+reach in for a friend, where that is worth more than a blow: the longer a friend is without air the more so, and
+the acid on their own arms counts against it. In a world where enemies fight plainly none of them does it.
+
+*Take it back* takes off the walk and the action together, and a pull with the acid of it. A saving throw of it
+that is made again is made from where the monster stands by then.
+
+Not done: walking or being pushed into the cube of one’s own accord, that nobody sees it while it holds still,
+the elemental that slows when it takes Cold damage, a thing pulled out of the cube, and the *Water Breathing*
+spell, which the app does not keep count of.
+
+Code: `src/shared/rulebook-engulf.ts` (reading, the way it takes, what it leaves), `src/server/rulebook/engulf.ts`
+(going there), `src/server/rulebook/acts.ts` (the action), `src/server/rulebook/breakfree.ts` (getting out). Tests:
+`tests/unit/rulebook-engulf.test.ts`, `tests/e2e/13-rulebook-engulf.spec.ts`. With the stand-in only: no real AI
+has told a fight with one of these.
+
+## R236. Wings of their own
+
+112 creatures of the book have a Fly Speed, and until now they walked. Now they go by it, and so do a Dragonborn
+with *Draconic Flight* and a Sorcerer with *Dragon Wings*, as somebody under *Fly* did already (R159).
+
+**On a sheet.** A Fly Speed stands beside the Speed, with whether they can hover: a stat block brings its own, a
+form of Wild Shape has the beast’s, and the sheet has a box and a tick for both. Three stat blocks have one only
+now and then: the Giant Insect (a wasp), the Otherworldly Steed (at a higher spell slot) and the Swarm of Insects
+(climbing or flying). Theirs is not guessed at. The sheet is made without it and says so, and whoever plays them
+writes it in (pick 1512).
+
+**How far.** “If you have more than one speed, choose which one to use when you move”. The app chooses whichever
+takes them farther, and the wings where both take them as far (pick 1513): an owl with 5 feet on foot and 60 in
+the air has 60. “If an effect increases or decreases your Speed for a time, any special speed you have increases
+or decreases by an equal amount for the same duration.” So what slows one slows the other. *Dragon Wings* gives
+“a Fly Speed of 60 feet”, and a Dragonborn has “a Fly Speed equal to your Speed.”
+
+**Over the ground and over heads.** On wings no square is Difficult Terrain. They pass over anybody no larger than
+Medium, and over anybody else as soon as they are as high above them as that one’s space is high. Nobody ends
+their way over somebody else’s head (picks 1514 and 1515). The line says that they fly.
+
+**Up and down** costs the feet it takes, out of the same turn, with *Fly there* on the fight’s screen. Somebody
+whose reach they leave by it strikes first. Walking up to somebody in the air goes up to them, and to somebody
+on the ground comes down to them, no farther than the reach of what they strike with asks. Going up comes before
+the way across and coming down after it (pick 1516). With somebody in their grip nobody goes up or down that way
+by themselves, since whom they hold would be left behind (pick 1517).
+
+**The fall.** “While flying, you fall if you have the Incapacitated or Prone condition or your Fly Speed is
+reduced to 0. You can stay aloft in those circumstances if you can hover.” So whoever is knocked over, held or
+struck down in the air falls at once: 1d6 for every 10 feet, and then they lie Prone. From less than 10 feet
+there is no die to roll, so it hurts nobody and leaves nobody on the ground (pick 1518). Somebody who hovers stays
+where they are. Whoever dies up there comes down, hovering or not. A Stirge that clings to somebody is held up by
+that, and somebody swallowed in the air is where the other one is.
+
+**Prone** on the ground they crawl, on what they have on their feet, and getting up costs half of that: a Giant
+Owl gets up for 2 feet and has the rest of its wings (pick 1519).
+
+**Flyby.** “The owl doesn’t provoke an Opportunity Attack when it flies out of an enemy’s reach.” Seven stat
+blocks have it, each in the same words: the Flying Snake, Gargoyle, Giant Owl, Giant Wasp, Hippogriff, Owl and
+Pteranodon. It holds for walking on the map, for going up, and for a way told to the narrator.
+
+**The app’s own fliers** come up after somebody who flies when they have the feet for it. Once their blows are
+struck they go up out of the reach of every hand, 5 feet higher than the longest of them, if that spares them
+something: with Flyby from beside anybody, and without it only where nobody would strike as they go (pick 1520).
+The turn after they come down again. Something without a mind, as the Gargoyle is, stays where it struck. So does
+everybody in a world where enemies fight plainly.
+
+**Waiting for them.** A blow got ready (R215) for when somebody comes within reach falls as they come down, and
+before their own. One that waits for them to attack falls before they are up again. People on the player’s side
+who think for themselves get a blow ready by themselves when there is nobody they can get at and somebody in the
+air who will come down to strike, and so do the app’s own enemies, but for beasts and things without a mind
+(pick 1521). Somebody too high up to be struck is said to be higher or lower, and that a blow can be got ready.
+
+*Take it back* takes off a rise and a walk like any other.
+
+Not done: a way across *Grease* or *Spike Growth* on wings is still on the ground unless they go up 5 feet first;
+carrying off whoever is held, as a Roc does; the wings of an Imp, a Quasit or a Vampire in another shape;
+Swim, Climb and Burrow Speeds; the 40 feet a familiar can have from *Investment of the Chain Master*, which can be
+written on its sheet; how high a room is; going only part of the way up to somebody out of reach.
+
+Code: `flightOf`, `goesBy` and `fallsNow` in `src/shared/rulebook-aloft.ts`, `readFly` in
+`src/shared/rulebook-full.ts`, `vitalsNow` in `src/server/rulebook/used.ts`, `src/server/rulebook/height.ts`
+(up, down and the fall), `walkOf`, `walkWay` and `spotFor` in `src/server/rulebook/board.ts`, `metHigher` in
+`src/server/rulebook/ready.ts`. Tests: `tests/unit/rulebook-wings.test.ts`,
+`tests/e2e/13-rulebook-wings.spec.ts`. With the stand-in only: no real AI has told a fight with a flier.
+
+## R237. A Sphinx of Wonder helps a roll along, and enemies mend their own
+
+Two things about a roll that has just failed (R72).
+
+**Burst of Ingenuity.** A Sphinx of Wonder is small enough to be met early, and can be the familiar of a Warlock with
+Pact of the Chain. Its Reaction was words on its sheet. It is set off where “The sphinx or another creature within 30
+feet makes an ability check or a saving throw”, and then “The sphinx adds 2 to the roll.” It is now one more way to
+mend a roll, offered where the others are, as *Burst of Ingenuity: add 2, Sarah’s Reaction*. It costs the sphinx its
+Reaction and one of its two a day, and reaches 30 feet on a fight’s map.
+
+- It is offered once the roll is known to have failed, and only where 2 is enough (pick 1522). The book has it set off
+  by the roll and does not say whether how it came out is known. A button that could change nothing would only cost
+  somebody the Reaction by mistake. What throws a die is offered whatever is missing, as before.
+- Attack rolls are none of its business.
+
+**What an enemy has for a roll is the app’s to take** (pick 1523). Until now an enemy’s failed saving throw with
+something to answer it (a Fighter’s Indomitable, a Bard’s Countercharm, a Bardic Inspiration die it holds) was
+offered to the player, who would hardly press it. Since R230 the app takes an enemy’s Reactions to a blow by itself,
+and now it does so with these: right after the roll, whatever can still change it, and first what is sure to. What is
+offered to the player is what their own side has. Where enemies fight plainly they let the roll stand, and nobody is
+asked. Outside a fight there are no sides, and it stays with the player.
+
+*Take it back* takes the spell and what answered it off together, since the line is made again in place.
+
+Not done: two things on one roll, as before (R97). A roll made while the narrator tells a turn of a fight is left as
+it fell.
+
+Code: `helps` in `src/shared/rulebook-retorts.ts`, `enough` in `src/shared/rulebook-mend.ts`, `helpOf` in
+`src/server/rulebook/menders.ts`, `mendTheirs` in `src/server/rulebook/mend.ts`, called where a request has done
+something in a story (`src/server/rulebook/routes.ts`). Tests: `tests/unit/rulebook-ingenuity.test.ts`. With the
+stand-in only: no real AI has told a fight with one.
+
+## R238. Caltrops, Ball Bearings and a Hunting Trap lie on the map
+
+Three things a new character has in their pack (the Caltrops of a Dungeoneer’s Pack, the Ball Bearings of a Burglar’s)
+had no button (R220). They are laid on the map of a fight now, from *Items*, and the map asks where.
+
+**What each does** is the book’s own.
+
+- Ball Bearings “spread to cover a level, 10-foot-square area within 10 feet of yourself. A creature that enters this
+  area for the first time on a turn must succeed on a DC 10 Dexterity saving throw or have the Prone condition.”
+- Caltrops cover “a 5-foot-square area within 5 feet of yourself”, and whoever fails takes “1 Piercing damage and have
+  its Speed reduced to 0 until the start of its next turn.”
+- A Hunting Trap asks for a DC 13 Dexterity saving throw, deals 1d4 Piercing damage and stops them, and “Thereafter,
+  until the creature breaks free of the trap, its movement is limited by the length of the chain (typically 3 feet).”
+  Less than a square is none on the map, so they stay where they are (pick 1524), and nothing pushes or draws them off
+  that square. Getting out is a button, *Break free of the hunting trap*, or *Free Sarah of the hunting trap* for a
+  friend: “A creature can use its action to make a DC 13 Strength (Athletics) check, freeing itself or another creature
+  within its reach on a success. Each failed check deals 1 Piercing damage to the trapped creature.” It snaps shut once.
+
+**They are an area that stays,** as a spell’s is (R132), with one difference: the saving throw is for coming onto it. Who
+stands there when it is laid, or stays there, makes none (pick 1525). Whoever is pushed onto it makes one, and so does
+whoever comes down on it out of the air; whoever flies over does not. The damage is nobody’s blow and no spell’s (pick
+1526), so Magic Resistance does nothing for it, and nothing that answers a blow does either.
+
+- **The whole of it lies within its feet**, where a spell’s area only begins there. Ball Bearings want level ground: no
+  boulder or table in the middle of it. A trap wants a free square (pick 1527).
+- Nobody says where, as when it is told in words: it goes as near to the nearest enemy as it reaches (pick 1528).
+- Enemies the app plays see it lying there and go round it where there is a way round (pick 1529).
+- Whoever laid it may go down or leave, and it lies there still, until the fight ends.
+- It is the Utilize action. A Thief’s Fast Hands makes it a Bonus Action, and the Healer’s Kit with it: “Take the
+  Utilize action” is one of the things that feature lets them do.
+
+**Packs open.** A class’s gear gives a *Dungeoneer’s Pack* as one thing. What is in it counts as carried now, and the
+first thing used out of it opens the pack: it is gone from the list, and the rest of what was in it is there by itself
+(pick 1530). What is loose is used before a pack is opened. The flasks of Oil in a pack can be thrown for it too.
+
+**After the fight** what was laid is picked up again with the button that gathers arrows (R81). “It takes 10 minutes to
+recover the Caltrops”, and as long for the Ball Bearings; for the trap the book names no time (pick 1531).
+
+Not done: nothing is laid outside a fight or in one with no map; the narrator says where it goes. Friends and enemies who
+act by themselves lay none. Oil poured on the ground and lit, Manacles, a Chain, Rope and a Torch still have no button. A
+step through another plane takes somebody out of a trap’s square and not out of the trap, as with a Net.
+
+Code: `src/shared/rulebook-spills.ts` (the three), `src/shared/rulebook-packs.ts`, `src/server/rulebook/spills.ts`,
+`spillArea`, `spillWhy` and `bestSpill` in `src/shared/rulebook-zone.ts`, `comes` in `src/shared/rulebook-leaves.ts`,
+`src/server/rulebook/area.ts`, `src/shared/rulebook-breakfree.ts`, `chained` in `src/server/rulebook/dice.ts`, and the
+`lay` move in `src/web/rulebook/FightScreen.tsx`. Tests: `tests/unit/rulebook-spills.test.ts` and
+`tests/e2e/13-rulebook-spills.spec.ts`. With the stand-in only: no real AI has told a fight with one.
+
+## R239. What a monster’s Traits do by themselves: staying up, wounds that close, lightning drunk in, and a last burst
+
+Most of what stands under *Traits* in a stat block did nothing in a fight. The app played Magic Resistance, Evasion, Pack
+Tactics, Flyby and a few more, and a Zombie fell like anybody else. These are the first of the rest, and nobody presses
+anything for them.
+
+**Undead Fortitude** (Zombie, Ogre Zombie): “If damage reduces the zombie to 0 Hit Points, it makes a Constitution saving
+throw (DC 5 plus the damage taken) unless the damage is Radiant or from a Critical Hit. On a successful save, the zombie
+drops to 1 Hit Point instead.” The throw is in the line of the blow. Where only part of a blow is Radiant there is no
+throw either (pick 1532).
+
+**Regeneration**, a line of its own as their turn begins.
+
+- Troll and Troll Limb: “If the troll takes Acid or Fire damage, this trait doesn’t function on the troll’s next turn. The
+  troll dies only if it starts its turn with 0 Hit Points and doesn’t regenerate.” So a Troll that is cut down is not
+  beaten. Its card says *Unconscious, and not dead*, the fight goes on, and no blow does it more harm there. As its turn
+  comes it gets up with 15 Hit Points, or dies if acid or fire got at it since its last one. The line that fells it says
+  so, for the player and the narrator alike (pick 1533).
+- Something that keeps anybody from being healed (Chill Touch) keeps its wounds open too, and it dies of them the same way.
+  What kills with no damage at all, as Power Word Kill does, kills it at once (pick 1534).
+- Oni and Shield Guardian: only “if it has at least 1 Hit Point”. Knocked out, they come round by it.
+
+**Absorption** (Clay Golem Acid, Flesh Golem and Shambling Mound Lightning, Iron Golem Fire): “Whenever the golem is
+subjected to Lightning damage, it regains a number of Hit Points equal to the Lightning damage dealt.” A saving throw that
+halves the damage halves that. The rest of the same blow comes first: if that kills it, it drinks in nothing (pick 1535).
+
+**Death Burst** (Magmin, the Dust, Ice, Magma and Steam Mephits) and a Balor’s **Death Throes**: “The mephit explodes when
+it dies.” It is a line of its own after the one that killed it, with a saving throw for everybody within its feet, friend
+or foe; one burst can set off the next. In a fight with no map it catches whoever is hand to hand with it (pick 1536).
+Where the roll that killed it could still be mended it waits for that, and comes at the latest before anybody walks away
+(pick 1537). *Take it back* goes past it to the blow.
+
+They are on the sheet beside its actions, by the book’s words (`trait` in `ActWords`), so a sheet filled from a stat
+block before this has none: fill it again. A sheet keeps twelve of these in place of eight.
+
+Not done: a Troll’s *Loathsome Limbs*; friends and enemies who act by themselves do not go for a Troll that lies there
+with the fire it would take; and outside a fight there are no turns for wounds to close in.
+
+Code: `src/shared/rulebook-traits.ts` (what is read), `src/server/rulebook/traits.ts` (`bodily`, `regrows`, `wakes`,
+`settleBursts`), and `harmed` in `src/shared/rulebook-full.ts`. Tests: `tests/unit/rulebook-traits.test.ts` and
+`tests/e2e/13-rulebook-traits.spec.ts`. With the stand-in only: no real AI has told a fight with one.
+
+## R240. What a monster’s Traits do to a roll: hurt and angrier, led by a Captain, hard to make out
+
+Six more that did nothing. Each gives Advantage or Disadvantage, and the roll says why, like any other reason.
+
+- **Bloodied Fury** and **Bloodied Frenzy** (Boar, Giant Boar, Berserker): “While Bloodied, the boar has Advantage on
+  attack rolls.” A Giant Boar’s is for “melee attack rolls” only, a Berserker’s for saving throws besides.
+- **Blood Frenzy** (Sahuagin Warrior): “The sahuagin has Advantage on attack rolls against any creature that doesn’t have
+  all its Hit Points.” One point lost is enough.
+- **Aura of Authority** (Hobgoblin Captain): “While in a 10-foot Emanation originating from the hobgoblin, the hobgoblin
+  and its allies have Advantage on attack rolls and saving throws, provided the hobgoblin doesn’t have the Incapacitated
+  condition.” Who is near enough is read off the map at every roll, so beating the Captain first, or drawing the others
+  away from it, pays. In a fight with no map it has this for itself alone, since nobody can say who stands within its feet
+  (pick 1538).
+- **Blurred Form** (Steam Mephit): “Attack rolls against the mephit are made with Disadvantage unless the mephit has the
+  Incapacitated condition.” A spell’s attack roll is one.
+- **Aversion to Fire** (Flesh Golem): “If the golem takes Fire damage, it has Disadvantage on attack rolls and ability
+  checks until the end of its next turn.” Fire on its own turn lasts to the end of the turn after that one (pick 1539).
+
+Enemies and friends who act by themselves weigh these with everything else when they pick whom to strike.
+
+Not done: *Sunlight Sensitivity* and *Light Sensitivity* (Kobold Warrior, Specter, Wight, Wraith, Drider, Cloaker). The
+app does not know how bright it is where a fight is, so the player sets Disadvantage on such a roll themselves.
+
+Code: `src/server/rulebook/tilts.ts`, asked by `leanNow` (attack rolls) and `rollLean` (saving throws and checks); the
+words are read in `src/shared/rulebook-traits.ts`. Tests: `tests/unit/rulebook-traits.test.ts`.
+
+## R241. What a monster’s Traits do to whoever is near: stench, heat, a face, and a babble
+
+Standing beside some creatures is dangerous by itself, and until now it cost nothing. Each of these comes by itself, in a
+line of its own, and *Take it back* passes over it.
+
+**As somebody’s turn begins near one.** They make the saving throw at once.
+
+- **Stench** (Ghast 5 feet, Hezrou 10): “The target has the Poisoned condition until the start of its next turn.” Whoever
+  withstands a Ghast’s is “immune to this ghast’s Stench for 24 hours”, and another Ghast’s is another matter.
+- **Vile Appearance** (Sea Hag): “any Beast or Humanoid that starts its turn within 30 feet of the hag and can see the hag’s
+  true form” is Frightened. Blinded, or in fog, they see nothing to be frightened of.
+- **Fear Aura** (Pit Fiend, 20 feet): enemies only, and not while the fiend is Incapacitated.
+- **Gibbering** (Gibbering Mouther, 20 feet): whoever fails throws a d8. “The target does nothing.” on 1 to 4; on 5 and 6
+  they wander off in a random direction; on 7 and 8 they strike at somebody within their reach, whoever it is. The turn is
+  held to it as a Confusion holds one.
+
+**As its own turn ends.** **Fire Aura** (Azer Sentinel, Salamander, Fire Elemental, Balor) and **Heat Aura** (Remorhaz):
+one roll of damage for everybody within its feet. An Azer and a Salamander choose whom, so their friends are spared. The
+others do not choose, and it gets to their friends as well. Near a Fire Elemental “Creatures and flammable objects in the
+Emanation start burning.”
+
+**As its own turn begins.** **Barbed Hide** (Barbed Devil): “the devil deals 5 (1d10) Piercing damage to any creature it is
+grappling or any creature grappling it.” So wrestling it down has a price.
+
+**All the time.** **Aberrant Ground** (Gibbering Mouther): “The ground in a 10-foot Emanation originating from the mouther
+is Difficult Terrain.” It is on the map, goes where the Mouther goes, and every walk counts it. **Freeze** (Water
+Elemental): “If the elemental takes Cold damage, its Speed decreases by 20 feet until the end of its next turn.”
+
+Where the book leaves it open:
+
+- On no map, what reaches 10 feet or fewer is for whoever is hand to hand with it, and what reaches farther is for everybody
+  in the fight (pick 1540).
+- Nobody rolls for what could do nothing to them, as a Ghoul, which cannot be Poisoned, beside a Ghast (pick 1541).
+- A random direction is one of four, thrown on a d4 as for Confusion. Whoever follows a Command that turn has their word
+  already, and the babble asks nothing more of them (pick 1542).
+- A Mouther crosses its own ground freely. Otherwise it would never go farther than half the Speed it is printed with
+  (pick 1543).
+
+Not done: friends and enemies who act by themselves do not step out of a stench or a heat on purpose, and flammable things
+that nobody carries do not catch fire.
+
+Code: `src/server/rulebook/nearby.ts`, with the words read in `src/shared/rulebook-traits.ts`. Tests:
+`tests/unit/rulebook-traits.test.ts` and `tests/e2e/13-rulebook-traits.spec.ts`. With the stand-in only.
+
+## R242. A charge over people, a leap onto them, and a Harpy’s song
+
+Three actions of monsters a party meets early, which until now were words on the sheet and no more.
+
+**Trampling Charge** (Centaur Trooper, a Bonus Action): it “moves up to its Speed without provoking Opportunity Attacks
+and can move through the spaces of Medium or smaller creatures”. Whoever it goes over makes a Strength saving throw, and a
+failure is damage and lying on the ground.
+
+**Deadly Leap** (Bulette): it “spends 5 feet of movement to jump to a space within 15 feet that contains one or more Large
+or smaller creatures.” Whoever is quick enough takes half the damage and is thrown clear.
+
+**Luring Song** (Harpy): she “sings a magical melody, which lasts until the harpy’s Concentration ends on it.” Every
+Humanoid and Giant who hears it makes a Wisdom saving throw. Whoever gives in is hers: they can do nothing of their own, and
+their whole turn is the way to her, past anybody who strikes at them as they go. At the end of each of their turns they try
+to shake it off. What ends it for everybody is a blow that breaks her Concentration, or anything that leaves her unable to
+act.
+
+- The app’s own centaur and bulette do it by themselves, and choose the way that gets the most people. The app’s own harpy
+  weighs the song against her claws: she sings to whoever she would rather not have swinging at her, and fights on with the
+  claws while anybody is under it.
+- The player’s side has the same three for a creature of theirs, among what its turn can do.
+- “before moving into damaging terrain (such as lava or a pit) and whenever it takes damage from a source other than the
+  harpy, the target repeats the save.” So a friend who strikes somebody under the song may wake them, and she may not.
+
+Found on the way, and mended for every spell:
+
+- **“Your Concentration ends if you have the Incapacitated condition or you die.”** The app asked for a saving throw after
+  damage, and ended nothing when somebody was paralyzed, stunned or put to sleep with no damage at all. Now whatever they
+  held ends, in a line of its own that says so, and *Take it back* brings it back with what caused it.
+- **A way somebody is made to walk** (Command, Compulsion, a Suggestion, this song) went through spikes on the map for
+  nothing. Now each step asks and deals what it does on a walk of their own (R136).
+
+Where the book leaves it open:
+
+- The app’s centaur would rather not run its own friends down, but “Each creature whose space the centaur enters” is its
+  friends too, and one in the way is caught (pick 1544).
+- A charge ends at the first free place past whoever it ran over, and they lie where they stood. It goes straight where it
+  can, and round a corner only when somebody is named whom no straight line reaches (pick 1545).
+- Whoever a leap comes down on lies beside the bulette, and not under it. Thrown clear, they are 5 feet farther off
+  (pick 1546).
+- A success at the end of a turn keeps them from her song for the day as one at the start does (pick 1547).
+- On no map everybody in the fight hears it (pick 1548).
+- The saving throw before damaging terrain is made once, as the turn begins, when the way to her goes through an area that
+  deals damage. Where a way just as short goes round it, they take that one (pick 1549).
+- She holds the song when nobody is under it any more, as a caster holds a spell, until she wants to hold something else or
+  loses it. The app’s own harpy sings again only when nobody is under it (pick 1550).
+
+Not done: a friend who acts by themselves does not think of striking the harpy first, or of waking somebody.
+
+Code: `src/shared/rulebook-trample.ts` and `src/shared/rulebook-song.ts` read the words; `src/server/rulebook/engulf.ts`
+does the charge and the leap, `src/server/rulebook/mind.ts` the turns of whoever is under the song, and `settleHolds` in
+`src/server/rulebook/hold.ts` ends what nobody can hold any more. Tests: `tests/unit/rulebook-trample.test.ts`,
+`tests/unit/rulebook-song.test.ts` and `tests/e2e/13-rulebook-song.spec.ts`. With the stand-in only.
