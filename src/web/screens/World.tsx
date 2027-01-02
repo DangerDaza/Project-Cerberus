@@ -40,7 +40,7 @@ import { storyBegunHere } from "../voice/byItself.ts";
 const NEAR: [WorldSection, string][] = [
   ["stories", "Stories"],
   ["atlas", "Atlas"],
-  ["people", "People"],
+  ["people", "Characters"],
   ["places", "Places"],
 ];
 
@@ -369,7 +369,7 @@ function Stories({ world, onChange }: { world: WorldDetail; onChange: (w: WorldD
           <p>
             It is not destroyed. It stays in the world's file, and <b>Put it back</b>, under the list of stories, brings it back as it was, every reply and every version.
           </p>
-          <p>What the world learned while it was played stays: its memory notes, what has happened, what people are saying.</p>
+          <p>What the world learned while it was played stays: its memory notes, its history, its rumours.</p>
         </ConfirmDelete>
       )}
     </section>
@@ -504,11 +504,11 @@ function NewStory({ world, onWorld, onClose }: { world: WorldDetail; onWorld: (w
         onClose={onClose}
         footer={
           <Button look="primary" onClick={toPeople}>
-            Go to People
+            Go to Characters
           </Button>
         }
       >
-        <p>A story needs someone for you to play, and nobody is in this world yet. Add a person on its People page first.</p>
+        <p>A story needs someone for you to play, and nobody is in this world yet. Add a character on its Characters page first.</p>
       </Modal>
     );
   }
@@ -543,7 +543,7 @@ function NewStory({ world, onWorld, onClose }: { world: WorldDetail; onWorld: (w
           </Field>
         </div>
         <div className="row">
-          <span className="muted">Someone new to play? They are made first, on the People page.</span>
+          <span className="muted">Someone new to play? They are made first, on the Characters page.</span>
           <Button small onClick={() => leaveSafely(toNewCharacter)}>
             New character
           </Button>

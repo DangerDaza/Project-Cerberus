@@ -96,7 +96,7 @@ export async function openStory(page: Page, request: APIRequestContext): Promise
 // one key away, listed under "Everything else".
 
 /** The words that name a story's other pages, as the list of everything else reads. */
-export type ElseWord = "Sibyl" | "Who is here" | "The world now" | "At this hour" | "The last reply" | "Memory" | "Owed and promised" | "What you have heard" | "The two heads" | "Big changes" | "Word of you" | "A mystery" | "Time and cost" | "Extensions" | "Settings";
+export type ElseWord = "Sibyl" | "Who is here" | "Scene tracker" | "At this hour" | "The last reply" | "Memory" | "Quests" | "What you have heard" | "The two heads" | "Big changes" | "Reputation" | "Mystery" | "Time and cost" | "Extensions" | "Settings";
 
 /** The list of everything a story has besides its words. */
 export const elseList = (page: Page) => page.getByRole("navigation", { name: "Everything else" });
@@ -104,9 +104,9 @@ export const elseList = (page: Page) => page.getByRole("navigation", { name: "Ev
 /** The leaves of the prompt inspector, by the word that leads to each. */
 const LEAVES: readonly ElseWord[] = ["The last reply", "Time and cost"];
 /** What is a chapter of the Atlas, and so a word of the list only while the Atlas is open. */
-const CHAPTERS: readonly ElseWord[] = ["The world now", "At this hour", "Memory", "Owed and promised", "What you have heard", "Big changes", "Word of you", "A mystery"];
+const CHAPTERS: readonly ElseWord[] = ["Scene tracker", "At this hour", "Memory", "Quests", "What you have heard", "Big changes", "Reputation", "Mystery"];
 
-/** One word of that list, or of the prompt inspector's leaves. Its name can end in a note, such as "Owed and promised 2 open". */
+/** One word of that list, or of the prompt inspector's leaves. Its name can end in a note, such as "Quests 2 open". */
 export const elseWord = (page: Page, word: ElseWord) =>
   word === "The two heads"
     ? page.getByRole("navigation", { name: "Parts of Settings" }).getByRole("link", { name: word, exact: true })

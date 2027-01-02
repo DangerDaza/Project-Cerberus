@@ -352,7 +352,7 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
     let event: BookEvent | undefined;
 
     if (kind === "short") {
-      if (ask > 0 && !hd) throw new UserError(`${person.name} has no Hit Point Dice on their sheet. A class brings them: their sheet opens from their own page under People.`);
+      if (ask > 0 && !hd) throw new UserError(`${person.name} has no Hit Point Dice on their sheet. A class brings them: their sheet opens from their own page under Characters.`);
       if (ask > left) throw new UserError(`${person.name} has ${left === 0 ? "no Hit Point Dice" : left === 1 ? "1 Hit Point Die" : `${left} Hit Point Dice`} left, not ${ask}. They come back with a Long Rest.`, 409);
       // The app rolls, never the AI and never the browser.
       const mixed = (pool?.kinds.length ?? 0) > 1;

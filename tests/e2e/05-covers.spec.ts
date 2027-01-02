@@ -121,7 +121,7 @@ test("mark the truth as out by hand, take it back, change the answer and keep wh
 test("what someone hides can be written on their page, and the rules are the server's to keep", async ({ page, request }) => {
   const { worldId } = await openStory(page, request);
   await page.goto(`/#/world/${worldId}`);
-  await chapter(page, "People");
+  await chapter(page, "Characters");
   await page.getByRole("button", { name: /Walter Brask/ }).click();
   const person = page.getByRole("dialog", { name: "Walter Brask", exact: true });
   await person.getByRole("tab", { name: "Secrets" }).click();

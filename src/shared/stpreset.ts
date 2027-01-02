@@ -366,7 +366,7 @@ export function openPresetFile(bytes: Uint8Array): { ok: true; parsed: unknown }
   if (bytes.length > PRESET_FILE_BYTES) return { ok: false, why: "That file is too large to be a preset." };
   const notText = whatBytesAre(bytes);
   if (notText) return { ok: false, why: notText };
-  if (isPng(bytes)) return { ok: false, why: "That file is a picture. A preset is a .json file. If it is a character's picture, it is brought in on a world's People page." };
+  if (isPng(bytes)) return { ok: false, why: "That file is a picture. A preset is a .json file. If it is a character's picture, it is brought in on a world's Characters page." };
   const text = new TextDecoder("utf-8").decode(bytes).replace(/^\uFEFF/, "");
   try {
     return { ok: true, parsed: JSON.parse(text) };

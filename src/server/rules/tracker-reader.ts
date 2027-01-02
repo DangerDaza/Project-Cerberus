@@ -27,7 +27,7 @@ import { PERSON_LINES, TRACK_LIMITS, ownKey, type OwnField, type SceneFact } fro
 import { moveClock, type TimeMove } from "../db/trackdb.ts";
 import { passageSection, peopleSection, sourceOf, type PassagePiece } from "../memory/notetaker.ts";
 
-export const TRACKER_RULES_LABEL = "The tracker's rules";
+export const TRACKER_RULES_LABEL = "The scene tracker's rules";
 
 export const TRACKER_RULES = `You keep track of how things stand in a long-running story: what time it is, where the scene is, what the weather is doing, who is there, and what can be seen of each person. You are shown how things stood, and then the new passage. Report only what the passage changed. A program lays your report over what it holds, so whatever you leave out stays exactly as it was.
 

@@ -31,7 +31,7 @@ test("a day written by hand is what the story's page, the narrator and the next 
 
   // By hand, on the world's page.
   await page.goto(`/#/world/${worldId}`);
-  await chapter(page, "Their days");
+  await chapter(page, "Schedules");
   await expect(person(page, "Old Ferris")).toContainText("No day written.");
   await page.getByRole("button", { name: "Write a day for Old Ferris" }).click();
   await row(page, 0).getByLabel("Where").fill("Hollin's corner shop");

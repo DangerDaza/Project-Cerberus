@@ -13,7 +13,7 @@ export interface Node {
 
 /** The sorts of thing on the picture, in the order they are offered. */
 export const NODE_KINDS: readonly { kind: NodeKind; word: string; one: string }[] = [
-  { kind: "person", word: "People", one: "a person" },
+  { kind: "person", word: "Characters", one: "a character" },
   { kind: "faction", word: "Factions", one: "a faction" },
   { kind: "place", word: "Places", one: "a place" },
   { kind: "world", word: "The world", one: "the world" },

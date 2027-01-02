@@ -16,6 +16,7 @@ import { ownKey, type PlaceNow, type Sighting, type WorldNow } from "../../share
 import type { PlotState } from "../../shared/world.ts";
 import { api, messageOf } from "../api.ts";
 import { href, PageError } from "../App.tsx";
+import { chapterWord } from "../atlas/chapters.ts";
 import { Loading } from "../ui.tsx";
 import { Past } from "./Past.tsx";
 
@@ -123,7 +124,7 @@ export function Now({
     <main className="page" aria-labelledby="page-title" data-world-now>
       <div className="page-head">
         <div>
-          <h1 id="page-title">The world now</h1>
+          <h1 id="page-title">{chapterWord("now")}</h1>
           <p>
             Where everything stands. The scene is kept from what the story shows, after every reply. Everyone else is where a story of this world last showed them. Plots move with the story's
             clock, and news arrives the way it would in life.

@@ -143,7 +143,7 @@ export function readDayPlan(answer: string, asked: readonly { id: number; name: 
 
 /** Days for the people given, from one request. Saves nothing. Throws in plain words when it is off, nothing is set up, or nothing usable came back. */
 export async function suggestDays(app: AppDb, world: WorldDb, personIds: unknown, signal?: AbortSignal): Promise<DaysIdeas> {
-  if (!getDays(app)) throw new UserError("Days of their own are switched off. Switch them on in Settings.", 409);
+  if (!getDays(app)) throw new UserError("Schedules are switched off. Switch them on in Settings.", 409);
   const ids = new Set(Array.isArray(personIds) ? personIds : []);
   const people = world.listPeople();
   const asked = people.filter((p) => ids.has(p.id));
