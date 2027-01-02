@@ -34,6 +34,9 @@ export interface Visit {
   d: Dungeon;
   /** The line the party went in with. */
   entered: number;
+  /** They were down there before in this story. */
+  again: boolean;
+  /** Every fight in this dungeon, those of earlier visits too: whoever fell lies there still, and whoever waits, waits. */
   fights: Fought[];
   /** Enemies that were met, and whose fight has not begun: its beginning was taken back. */
   waits: FightDeed | null;
@@ -46,6 +49,8 @@ export function visitOf(messages: readonly MessageRow[]): Visit | null {
   const deeds: DungeonDeed[] = [];
   let entered = 0;
   let fights: Fought[] = [];
+  const been = new Map<string, Fought[]>();
+  let again = false;
   let waits: FightDeed | null = null;
   let now: Fought | null = null;
   const reader = boardReader();
@@ -57,7 +62,12 @@ export function visitOf(messages: readonly MessageRow[]): Visit | null {
     const deed = deedOf(m);
     if (deed) {
       deeds.push(deed);
-      if (deed.do === "enter") [entered, fights, waits] = [m.id, [], null];
+      if (deed.do === "enter") {
+        again = been.has(deed.dungeon);
+        fights = been.get(deed.dungeon) ?? [];
+        been.set(deed.dungeon, fights);
+        [entered, waits] = [m.id, null];
+      }
       if (deed.do === "fight") waits = deed;
     }
     if (m.kind === "scene") ends();
@@ -78,8 +88,14 @@ export function visitOf(messages: readonly MessageRow[]): Visit | null {
   }
   const run = runOf(deeds, dungeonOf);
   const d = run && dungeonOf(run.dungeon);
-  return run && d ? { run, d, entered, fights, waits } : null;
+  return run && d ? { run, d, entered, again, fights, waits } : null;
 }
+
+/** The dungeons somebody went into in these lines. */
+export const beenBefore = (messages: readonly MessageRow[]): ReadonlySet<string> => new Set(messages.flatMap((m) => {
+  const deed = deedOf(m);
+  return deed?.do === "enter" ? [deed.dungeon] : [];
+}));
 
 // ---- where the party stands ----------------------------------------------------------------------------------------
 
@@ -102,13 +118,16 @@ export const keptOf = <T extends { entered: number }>(world: WorldDb, key: strin
 
 const ran = (f: Fought): boolean => f.outcome === "fled" || f.outcome === "lost";
 
+/** The last fight of this visit that is over. */
+const lastHere = (v: Pick<Visit, "entered" | "fights">): Fought | undefined => v.fights.findLast((f) => f.over && f.from > v.entered);
+
 /**
  * Where the party stands: where a fight left whoever leads it, or where they walked since. Whoever fled or was beaten
  * is back at the stairs, and so is a party whose place can no longer be: a door's opening was taken back.
  */
 export function standsAt(world: WorldDb, storyId: number, v: Visit): { at: Square; quiet: number } {
   const own = world.getStory(storyId)?.player_id ?? 0;
-  const last = v.fights.findLast((f) => f.over);
+  const last = lastHere(v);
   const kept = keptOf<KeptAt>(world, atKey(storyId), v.entered);
   if (last && kept?.fought !== last.from) {
     const at = last.board && standOf(last.board, own);
@@ -121,7 +140,7 @@ export function standsAt(world: WorldDb, storyId: number, v: Visit): { at: Squar
 }
 
 export function keepAt(world: WorldDb, storyId: number, v: Pick<Visit, "entered" | "fights">, at: Square, quiet: number): void {
-  const fought = v.fights.findLast((f) => f.over)?.from;
+  const fought = lastHere(v)?.from;
   world.setMeta(atKey(storyId), JSON.stringify({ entered: v.entered, x: at.x, y: at.y, quiet, ...(fought === undefined ? {} : { fought }) } satisfies KeptAt));
 }
 

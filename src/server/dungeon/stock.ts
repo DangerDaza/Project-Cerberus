@@ -7,7 +7,7 @@
 
 import type { Prompt } from "../ai/types.ts";
 import { edited } from "../edited.ts";
-import type { Dungeon } from "../../shared/dungeon.ts";
+import type { Dungeon, DungeonRun } from "../../shared/dungeon.ts";
 
 export const BANTER_RULES_LABEL = "The rules for what is told and said in a dungeon";
 
@@ -25,7 +25,21 @@ export interface DungeonMoment {
 }
 
 /** Every moment of a dungeon that somebody may say something at, in the order the rooms stand in its plan. */
-export function momentsOf(d: Dungeon): DungeonMoment[] {
+export function momentsOf(d: Dungeon, been?: Been): DungeonMoment[] {
+  return [...(been ? [{ at: "back", lines: 2, says: `they were down here before, and come back down. It is as they left it. They have been in ${d.rooms.filter((r) => been.rooms.includes(r.id)).map((r) => r.name).join(", ")}.` }] : []), ...allMoments(d).filter((m) => !been || !isPast(m.at, been))];
+}
+
+/** What of a dungeon was done in earlier visits, as it has to do with what is still to be told. */
+export type Been = Pick<DungeonRun, "told" | "rooms" | "used" | "open" | "met" | "noticed" | "sprung" | "safe">;
+
+/** Whether a moment came already, and will not come again. */
+function isPast(at: string, been: Been): boolean {
+  const [what, id = ""] = at.split(":");
+  const gone: Record<string, readonly string[]> = { room: been.told, use: been.used, lock: been.open, trap: [...been.noticed, ...been.sprung], sprung: [...been.sprung, ...been.safe] };
+  return gone[what!]?.includes(id) ?? false;
+}
+
+function allMoments(d: Dungeon): DungeonMoment[] {
   const inside = (r: Dungeon["rooms"][number], s: { x: number; y: number }): boolean => s.x >= r.x && s.x < r.x + r.w && s.y >= r.y && s.y < r.y + r.h;
   const rooms = d.rooms.flatMap((r): DungeonMoment[] => {
     const here = d.things.filter((t) => inside(r, t));
@@ -39,6 +53,10 @@ export function momentsOf(d: Dungeon): DungeonMoment[] {
   });
   return [
     ...rooms,
+    ...d.traps.flatMap((t): DungeonMoment[] => [
+      { at: `trap:${t.id}`, lines: 1, says: `they have seen a trap before it went off. ${t.seen}` },
+      { at: `sprung:${t.id}`, lines: 1, says: `a trap has just gone off, and it may have hurt somebody. ${t.springs}` },
+    ]),
     ...d.doors.flatMap((x): DungeonMoment[] => (x.needs ? [{ at: `lock:${x.id}`, lines: 2, says: `${x.name} does not open. ${x.shut ?? "It is locked."}` }] : [])),
     { at: "fled", lines: 2, says: "they ran from a fight and are back at the foot of the stairs, and what they ran from is still down there" },
     { at: "down", lines: 2, says: "a fight is over, and one of them cannot get up and has to be carried" },
@@ -78,6 +96,8 @@ export interface BanterAsk {
   /** What they must and cannot do for now. Empty when nothing is so. */
   conditions: string;
   d: Dungeon;
+  /** They were down there before. */
+  been?: Been;
   /** How the world's stories are written. */
   style: string;
   /** The end of the story so far. */
@@ -120,7 +140,7 @@ export function buildBanterPrompt(q: BanterAsk): Prompt {
     q.style.trim() ? `# How the story is written\n${clip(q.style, 1500)}` : "",
     `# Where they are going\n${q.d.name}. ${q.d.about}`,
     q.lately.length > 0 ? `# The story just before, newest last\n${q.lately.map((l) => clip(l, 1200)).join("\n\n")}` : "",
-    `# The moments\n${momentsOf(q.d)
+    `# The moments\n${momentsOf(q.d, q.been)
       .filter((m) => m.room || people.length > 0)
       .map((m) => `${m.at} (${[m.room && "told of", people.length > 0 && `${m.lines} ${m.lines === 1 ? "line" : "lines"}`].filter(Boolean).join(", ")}): ${m.says}`)
       .join("\n")}`,
@@ -132,9 +152,9 @@ export function buildBanterPrompt(q: BanterAsk): Prompt {
 }
 
 /** What can be used of an answer, or of as much of it as has come. What nobody of the party says, or is for no moment, or says nothing new, is left out. */
-export function readBanter(answer: string, q: Pick<BanterAsk, "party" | "d">): Stock {
+export function readBanter(answer: string, q: Pick<BanterAsk, "party" | "d" | "been">): Stock {
   const out: Stock = { tells: {}, lines: [] };
-  const moments = new Map(momentsOf(q.d).map((m) => [m.at, m]));
+  const moments = new Map(momentsOf(q.d, q.been).map((m) => [m.at, m]));
   const tidy = (text: string): string => text.replace(/\s+/g, " ").trim();
   // Each piece by itself: an answer that was cut off still gives all it got to.
   for (const [raw] of answer.matchAll(/\{[^{}]*\}/g)) {

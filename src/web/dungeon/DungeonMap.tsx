@@ -6,7 +6,7 @@
 // the mouse with its right button: its left one only walks. Two fingers or the wheel make it larger.
 
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type PointerEvent, type Ref } from "react";
-import { groundNow, inReach, nameFor, placesBeside, pressedAt, reaches, roomAt, wayTo, wayToReach, wordFor, type Dungeon, type DungeonView, type Pressed } from "../../shared/dungeon.ts";
+import { groundNow, hiddenAt, hiddenNear, inReach, nameFor, placeAt, placesBeside, pressedAt, reaches, roomAt, wayTo, wayToReach, wordFor, type Dungeon, type DungeonView, type Pressed } from "../../shared/dungeon.ts";
 import { sameSquare, solidAt, type Square } from "../../shared/rulebook-map.ts";
 import { lessMotionNow } from "../comfort.ts";
 import { Button } from "../ui.tsx";
@@ -58,6 +58,8 @@ interface Moving {
   /** They have come where somebody may be waiting, and stand still until the server has said so. */
   waits: boolean;
 }
+
+const idOf = (p: Pressed): string => (p.kind === "door" ? p.door.id : p.kind === "trap" ? p.trap.id : p.thing.id);
 
 /** Somebody on the ground, for as long as they are. */
 const LIES: NonNullable<Walker["does"]> = { what: "fall", part: 1 };
@@ -111,6 +113,7 @@ export function DungeonMap({
   onBubble,
   onMove,
   onUse,
+  onSearch,
   onTold,
   onLeave,
 }: {
@@ -124,6 +127,7 @@ export function DungeonMap({
   /** False when the server would not have it. */
   onMove: (to: Square) => Promise<boolean>;
   onUse: (id: string) => Promise<boolean>;
+  onSearch: () => Promise<boolean>;
   /** Something the screen can say by itself: a door that is locked, or a thing looked at before. */
   onTold: (text: string) => void;
   onLeave: () => void;
@@ -186,12 +190,26 @@ export function DungeonMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [atX, atY, now.open.length]);
 
+  // A trap was seen, or went off: everyone stops where the server has them, and wherever they were going is forgotten.
+  const traps = now.noticed.length + now.sprung.length;
+  const knew = useRef(traps);
+  useEffect(() => {
+    if (traps > knew.current) {
+      // Also a key that is held down: it has to be pressed anew.
+      m.current!.held = null;
+      putAt({ x: atX, y: atY });
+    }
+    knew.current = traps;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [traps]);
+
   const press = useCallback((p: Pressed): void => {
     const { now: run } = live.current;
     if (p.kind === "door") {
       if (p.door.needs && !run.has.includes(p.door.needs)) live.current.onTold(p.door.shut ?? "It is locked.");
       send(() => live.current.onUse(p.door.id));
-    } else if (p.thing.id === d.out) live.current.onLeave();
+    } else if (p.kind === "trap") send(() => live.current.onUse(p.trap.id));
+    else if (p.thing.id === d.out) live.current.onLeave();
     else if (run.used.includes(p.thing.id)) live.current.onTold(p.thing.act!.tells);
     else send(() => live.current.onUse(p.thing.id));
   }, [d, send]);
@@ -234,6 +252,7 @@ export function DungeonMap({
       if (by[key]) {
         e.preventDefault();
         const g = m.current!;
+        if (e.repeat && !g.held) return;
         [g.held, g.way, g.then] = [by[key], [], null];
       } else if (key === "e" || (key === "Enter" && on === canvas.current)) {
         e.preventDefault();
@@ -284,6 +303,8 @@ export function DungeonMap({
     let shown = "";
     /** Rooms whose finding is on its way to the server. */
     const told = new Set<string>();
+    /** Traps the server was asked about, which nobody saw. */
+    const missed = new Set<string>();
 
     const walk = (ms: number): void => {
       const g = m.current!;
@@ -298,6 +319,10 @@ export function DungeonMap({
         if (found) told.add(room.id);
         // Enemies may be in there, and only the server knows: nobody goes on until it has answered.
         g.waits = room !== undefined && d.foes.some((f) => f.room === room.id) && (found || !run.met.includes(room.id) || foes.current.some((f) => !f.down && roomAt(d, f)?.id === room.id));
+        // The same with a trap nobody has seen: the server knows who sees it, and whether it goes off.
+        const unseen = hiddenNear(d, run, here).filter((t) => !missed.has(t.id));
+        unseen.forEach((t) => missed.add(t.id));
+        if (unseen.length > 0 || hiddenAt(d, run, here)) g.waits = true;
         if (found || g.waits || !goesOn || waits) send(() => live.current.onMove(here));
         if (!goesOn || waits) {
           setStands(here);
@@ -371,14 +396,14 @@ export function DungeonMap({
       const k = (v.cell / TILE) * px;
       const [left, top] = [Math.round((w * px) / 2 - v.x * TILE * k), Math.round((h * px) / 2 - v.y * TILE * k)];
       // Nothing flickers and nobody moves: the same picture is not drawn again.
-      const same = `${key}/${left}/${top}/${k}/${w}/${h}/${run.used.length}/${JSON.stringify(seen)}/${g.way.length}`;
+      const same = `${key}/${run.noticed.length}/${run.sprung.length}/${run.safe.length}/${left}/${top}/${k}/${w}/${h}/${run.used.length}/${JSON.stringify(seen)}/${g.way.length}`;
       if (!less || g.step || same !== shown) {
         shown = same;
         c.setTransform(1, 0, 0, 1, 0, 0);
         c.fillStyle = "#07080c";
         c.fillRect(0, 0, w * px, h * px);
         c.setTransform(k, 0, 0, k, left, top);
-        const near = reach && !(reach.kind === "thing" && run.used.includes(reach.thing.id)) ? squaresLit(d, reach.kind === "door" ? reach.door.id : reach.thing.id) : [];
+        const near = reach && !(reach.kind === "thing" && run.used.includes(reach.thing.id)) ? squaresLit(d, idOf(reach)) : [];
         drawFrame(c, { d, run, pictures, ground, dark: lit.dark, light: lit.light, walkers: seen, near, goal: g.way.at(-1) ?? null, ms, still: less });
       }
 
@@ -506,9 +531,16 @@ export function DungeonMap({
           {"\u2212"}
         </button>
       </div>
+      {!walking && !still && !now.walks[0]?.down && !now.searched.includes(placeAt(d, stands)) && (
+        <div className="dungeon-search">
+          <Button small onClick={() => send(onSearch)}>
+            Search for traps
+          </Button>
+        </div>
+      )}
       {near && !still && (
         <div className="dungeon-act">
-          <Button look="primary" onClick={act} data-dungeon-act={near.kind === "door" ? near.door.id : near.thing.id}>
+          <Button look="primary" onClick={act} data-dungeon-act={idOf(near)}>
             {wordFor(d, near)}: {nameFor(near)}
           </Button>
         </div>

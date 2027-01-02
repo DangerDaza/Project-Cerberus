@@ -10,15 +10,21 @@ import {
   FIGURES,
   fightGround,
   groundNow,
+  hiddenAt,
+  hiddenNear,
+  isKnown,
+  isLive,
   PARTY_MOST,
   reaches,
   roomAt,
+  trapOn,
   wayTo,
   type Beast,
   type Dungeon,
   type DungeonRoom,
   type DungeonDeed,
   type DungeonFoes,
+  type DungeonTrap,
   type DungeonView,
   type Figure,
   type Pressed,
@@ -27,7 +33,7 @@ import {
 import type { WordRange } from "../../shared/replylength.ts";
 import { isOnlyEnemy } from "../../shared/enemies.ts";
 import { budgetFor, levelOf } from "../../shared/rulebook-encounter.ts";
-import { solidAt, type Square } from "../../shared/rulebook-map.ts";
+import { sameSquare, solidAt, type Square } from "../../shared/rulebook-map.ts";
 import { sheetFromStatBlock } from "../../shared/rulebook-sheet.ts";
 import { makeConnector, resolveModel } from "../ai/connect.ts";
 import { aiOptions } from "../ai/inforce.ts";
@@ -44,8 +50,10 @@ import { makeOpponents } from "../rulebook/opponents.ts";
 import { getSetting, sheetOf } from "../rulebook/light.ts";
 import { takesHold } from "../rulebook/proof.ts";
 import { useOf } from "../used.ts";
+import { noGoods, goodsWords, readGoods } from "../../shared/rulebook-goods.ts";
 import { buildBanterPrompt, readBanter, type BanterAsk, type Stock } from "./stock.ts";
-import { deadOf, deedOf, foesIn, foesSeen, looksOf, isUp, keepAt, keptOf, partyOn, standsAt, visitOf, type Visit } from "./visit.ts";
+import { makeSafe, notice, searchFor, sees, spring, watcher } from "./traps.ts";
+import { beenBefore, deadOf, deedOf, foesIn, foesSeen, looksOf, isUp, keepAt, keptOf, partyOn, standsAt, visitOf, type Visit } from "./visit.ts";
 
 const STOCK_MS = 150_000;
 /** How often what has come of it so far is kept while it is being written. */
@@ -115,7 +123,8 @@ export function dungeonView(world: WorldDb, storyId: number): DungeonView | null
     return { ready: [], could: [], now: { ...v.run, at: standsAt(world, storyId, v).at, walks, foes: [...foesSeen(world, storyId, v), ...deadOf(world, storyId, v)], looks: [...[story.player_id, ...v.run.party].map((personId, i) => ({ personId, look: v.run.figures[i] ?? ("fighter" as const) })), ...looksOf(v)] } };
   }
   const here = partyLike(world, scene.id).filter((id) => id !== story.player_id);
-  return { ready: DUNGEONS.map(({ id, name, about }) => ({ id, name, about })), could: walksOf(world, [story.player_id, ...here]).slice(1), now: null };
+  const been = beenBefore(world.listMessages(storyId));
+  return { ready: DUNGEONS.map(({ id, name, about }) => ({ id, name, about, ...(been.has(id) ? { again: true as const } : {}) })), could: walksOf(world, [story.player_id, ...here]).slice(1), now: null };
 }
 
 /** The words of an answer on the map: what is read beside it, and in bubbles over people's heads. */
@@ -150,11 +159,15 @@ export function dungeonLines(world: WorldDb, storyId: number, history: readonly 
   const seen = foesSeen(world, storyId, v);
   const fallen = seen.filter((f) => f.down && room && roomAt(d, f)?.id === room.id).map((f) => f.name);
   const waiting = [...new Set(seen.filter((f) => !f.down).map((f) => roomAt(d, f)?.id ?? ""))].map((id) => `${seen.filter((f) => !f.down && roomAt(d, f)?.id === id).map((f) => f.name).join(", ")} in ${name(id)}`);
+  const traps = d.traps
+    .filter((t) => isKnown(run, t) && room && roomAt(d, t)?.id === room.id)
+    .map((t) => `${t.name} (${run.safe.includes(t.id) ? "made safe" : isLive(run, t) ? "still set" : "gone off"})`);
   return [
     `<dungeon>`,
     `${own.name} is in a dungeon the player walks through on a map: ${d.name}. ${party.length > 0 ? `With them: ${party.join(", ")}. Nobody else came along.` : "They went in alone."} This is where they are, whatever the scene's place says.`,
     room ? `They stand in ${room.name}. ${room.found}` : "They stand in a passage between two rooms.",
     things.length > 0 ? `In it: ${things.join(", ")}.` : "",
+    traps.length > 0 ? `Traps they know of here: ${traps.join(", ")}.` : "",
     fallen.length > 0 ? `Lying here, beaten: ${fallen.join(", ")}.` : "",
     waiting.length > 0 ? `They got away from a fight, and these still wait where they were: ${waiting.join("; ")}.` : "",
     ways.length > 0 ? `Ways out of it: ${ways.join("; ")}.` : "",
@@ -184,7 +197,7 @@ export interface DungeonOpts {
   changed: () => void;
 }
 
-/** One thing the player does with a dungeon: `enter`, `move`, `use` a door or a thing, or `leave`. */
+/** One thing the player does with a dungeon: `enter`, `move`, `use` a door, a thing or a trap, `search`, or `leave`. */
 export function dungeonDo(app: AppDb, world: WorldDb, storyId: number, raw: Record<string, unknown>, opts: DungeonOpts): void {
   const story = world.getStory(storyId);
   const scene = world.currentScene(storyId);
@@ -277,6 +290,27 @@ export function dungeonDo(app: AppDb, world: WorldDb, storyId: number, raw: Reco
     if (whole === null) throw new UserError("There is no way there.", 409);
     // Nobody walks past an enemy: the way ends where it comes into their room.
     const met = whole.findIndex((s) => foesIn(world, storyId, v, roomAt(d, s)?.id) !== null);
+    // Nor past a trap: it ends where somebody sees one, or on the square that sets it off.
+    const eyes = whole.some((s) => hiddenNear(d, run, s).length > 0) ? watcher(world, storyId, v) : null;
+    const seen = (s: Square): DungeonTrap | undefined => hiddenNear(d, run, s).find((t) => sees(eyes, t));
+    const caught = whole.findIndex((s) => seen(s) ?? hiddenAt(d, run, s));
+    if (caught >= 0 && (met < 0 || caught < met)) {
+      const at = whole[caught]!;
+      const before = whole[caught - 1] ?? stands.at;
+      const trap = seen(at) ?? hiddenAt(d, run, at)!;
+      const sprung = !seen(at);
+      const way = whole.slice(0, caught + 1);
+      world.db.transaction(() => {
+        find([...new Set(way.map((s) => roomAt(d, s)).filter((r) => r !== undefined))].filter((r) => !run.rooms.includes(r.id)));
+        if (sprung) spring(world, storyId, v, trap, write, { ground, from: stands.at, way });
+        else notice(world, eyes!.id, trap, write);
+        // Nobody stays on a square that can go off again.
+        const stays = !sameSquare(trap, at) || !isLive(visitOf(world.listMessages(storyId))!.run, trap);
+        speak(`${sprung ? "sprung" : "trap"}:${trap.id}`);
+        keep(stays ? at : before, 0);
+      });
+      return;
+    }
     const way = met < 0 ? whole : whole.slice(0, met + 1);
     const to = way.at(-1) ?? stands.at;
     const found = [...new Set(way.map((s) => roomAt(d, s)).filter((r) => r !== undefined))].filter((r) => !run.rooms.includes(r.id));
@@ -300,8 +334,8 @@ export function dungeonDo(app: AppDb, world: WorldDb, storyId: number, raw: Reco
         ? [...(carried ? ["down"] : []), fought.outcome === "fled" || fought.outcome === "lost" ? "fled" : `won:${fought.deed!.room}`]
         : found.length > 0
           ? [`room:${found.at(-1)!.id}`]
-          : run.said.length === 0 && run.rooms.length === 1
-            ? [`room:${run.rooms[0]}`]
+          : run.said.length === 0 && (v.again || run.rooms.length === 1)
+            ? [v.again ? "back" : `room:${run.rooms[0]}`]
             : walked >= QUIET_FOR
               ? [`room:${now}`, ...[...run.rooms].reverse().map((id) => `walk:${id}`)]
               : [];
@@ -311,7 +345,23 @@ export function dungeonDo(app: AppDb, world: WorldDb, storyId: number, raw: Reco
     return;
   }
 
+  if (raw.do === "search") {
+    world.db.transaction(() => {
+      const found = searchFor(world, storyId, v, stands.at, write);
+      if (found[0] && speak(`trap:${found[0].id}`)) keep(stands.at, 0);
+    });
+    return;
+  }
+
   if (raw.do === "use") {
+    const trap = d.traps.find((t) => t.id === raw.id && isKnown(run, t) && isLive(run, t));
+    if (trap) {
+      if (!reaches({ kind: "trap", trap }, stands.at)) throw new UserError("Go closer first.", 409);
+      world.db.transaction(() => {
+        if (!makeSafe(world, storyId, v, trap, write)) speak(`sprung:${trap.id}`);
+      });
+      return;
+    }
     const door = d.doors.find((x) => x.id === raw.id && !run.open.includes(x.id));
     const thing = d.things.find((t) => t.id === raw.id && t.act);
     const p: Pressed | null = door ? { kind: "door", door } : thing ? { kind: "thing", thing } : null;
@@ -327,7 +377,22 @@ export function dungeonDo(app: AppDb, world: WorldDb, storyId: number, raw: Reco
         }
         write({ do: "open", id: door.id }, door.tells);
       } else if (!run.used.includes(thing!.id)) {
-        write({ do: "use", id: thing!.id }, `${capital(thing!.name)}. ${thing!.act!.tells}`);
+        if (trapOn(d, run, thing!.id)) throw new UserError("There is a trap on it. Make that safe first.", 409);
+        const hidden = d.traps.find((t) => t.on === thing!.id && isLive(run, t));
+        if (hidden) {
+          const eyes = watcher(world, storyId, v);
+          if (sees(eyes, hidden)) {
+            notice(world, eyes!.id, hidden, write);
+            if (speak(`trap:${hidden.id}`)) keep(stands.at, 0);
+            return;
+          }
+          spring(world, storyId, v, hidden, write);
+          // Whoever it felled opens nothing. The others can, once they are up again.
+          if (!isUp(world, storyId, story.player_id)) return;
+        }
+        const finds = readGoods(thing!.act!.finds ?? "");
+        const goods = noGoods(finds) ? undefined : { personId: story.player_id, who: own, ...finds };
+        write({ do: "use", id: thing!.id, ...(goods ? { goods } : {}) }, `${capital(thing!.name)}. ${thing!.act!.tells}${goods ? ` ${own} takes ${goodsWords(goods, true)}.` : ""}`);
         about = `use:${thing!.id}`;
       }
       if (about && speak(about)) keep(stands.at, 0);
@@ -416,7 +481,7 @@ function askStock(app: AppDb, world: WorldDb, storyId: number, opts: DungeonOpts
     world.setMeta(stockKey(storyId), JSON.stringify({ entered: v.entered, ...stock } satisfies KeptStock));
     if (tellFirst(world, storyId, opts)) opts.changed();
   };
-  void writeStock(app, world, storyId, v.d, v.run.party, keep)
+  void writeStock(app, world, storyId, v.d, v.run.party, v.again ? v.run : undefined, keep)
     // The world may have been closed meanwhile. A quiet party is the worst that comes of any of it.
     .catch(() => {})
     .then(() => {
@@ -427,12 +492,12 @@ function askStock(app: AppDb, world: WorldDb, storyId: number, opts: DungeonOpts
 }
 
 /** Written by the narrator's own AI: it is the story that is told here. */
-async function writeStock(app: AppDb, world: WorldDb, storyId: number, d: Dungeon, party: readonly number[], keep: (stock: Stock) => void): Promise<void> {
+async function writeStock(app: AppDb, world: WorldDb, storyId: number, d: Dungeon, party: readonly number[], been: BanterAsk["been"], keep: (stock: Stock) => void): Promise<void> {
   const job = app.getNarrator();
   const row = job.connectionId === null ? undefined : app.getConnection(job.connectionId);
   if (!row) return;
   const model = resolveModel(row, job.model);
-  const q = banterAsk(world, storyId, d, party);
+  const q = banterAsk(world, storyId, d, party, been);
   const used = useOf({ world, storyId, as: "dungeons" });
   let [text, kept] = ["", 0];
   const result = await makeConnector(row)
@@ -454,7 +519,7 @@ async function writeStock(app: AppDb, world: WorldDb, storyId: number, d: Dungeo
   keep(stock);
 }
 
-function banterAsk(world: WorldDb, storyId: number, d: Dungeon, ids: readonly number[]): BanterAsk {
+function banterAsk(world: WorldDb, storyId: number, d: Dungeon, ids: readonly number[], been: BanterAsk["been"]): BanterAsk {
   const own = world.getPerson(world.getStory(storyId)?.player_id ?? 0);
   const party = ids.flatMap((id) => {
     const p = world.getPerson(id);
@@ -469,6 +534,7 @@ function banterAsk(world: WorldDb, storyId: number, d: Dungeon, ids: readonly nu
     party,
     conditions: conditionLines(party.map((p) => ({ id: p.personId, name: p.name })), inForce, own?.id ?? 0).shown,
     d,
+    ...(been ? { been } : {}),
     style: world.getMeta("style"),
     lately: world
       .listMessages(storyId)

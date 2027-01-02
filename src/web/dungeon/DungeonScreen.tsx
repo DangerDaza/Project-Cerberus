@@ -78,7 +78,7 @@ function GoingIn({ state, busy, act, storyHref, notices }: DungeonScreenProps) {
             <input type="radio" name="dungeon" checked={picked === x.id} onChange={() => setPicked(x.id)} />
             <span>
               <b>{x.name}</b>
-              <small>{x.about}</small>
+              <small>{x.about}{x.again && " You were down there before, and it is as you left it."}</small>
             </span>
           </label>
         ))}
@@ -258,6 +258,7 @@ function Inside({ worldId, state, live, busy, colours, storyHref, fightHref, dra
         }}
         onMove={(to) => act({ do: "move", to })}
         onUse={(id) => act({ do: "use", id })}
+        onSearch={() => act({ do: "search" })}
         onTold={setTold}
         onLeave={() => void act({ do: "leave" }).then((ok) => ok && toStory())}
       />

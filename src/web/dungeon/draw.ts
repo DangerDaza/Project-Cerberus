@@ -5,7 +5,7 @@
 // is worked out from the plan: wall with floor under it shows its bricks, wall beside floor shows its top, and wall with
 // no floor near it is dark.
 
-import { BEASTS, roomAt, squaresOfThing, wallsOf, type Dungeon, type DungeonRun, type Beast, type Figure, type ThingLook } from "../../shared/dungeon.ts";
+import { BEASTS, isKnown, isLive, roomAt, squaresOfThing, wallsOf, type Dungeon, type DungeonRun, type DungeonTrap, type Beast, type Figure, type ThingLook } from "../../shared/dungeon.ts";
 import { solidAt, type Square } from "../../shared/rulebook-map.ts";
 
 /** Pixels of a square in the pictures. */
@@ -16,7 +16,7 @@ const FACE = 4;
 const DARK = "#07080c";
 
 /** Where each thing is on public/dungeon/things.png: left, top, width, height. */
-const THINGS: Record<Exclude<ThingLook, "stairs"> | "chest-open" | "tomb-open", [number, number, number, number]> = {
+const THINGS: Record<Exclude<ThingLook, "stairs"> | "chest-open" | "tomb-open" | "wire" | "plate" | "rubble", [number, number, number, number]> = {
   chest: [0, 0, 28, 24],
   "chest-open": [29, 0, 28, 32],
   tomb: [58, 0, 49, 35],
@@ -28,6 +28,9 @@ const THINGS: Record<Exclude<ThingLook, "stairs"> | "chest-open" | "tomb-open", 
   lectern: [82, 45, 24, 35],
   brazier: [107, 45, 24, 35],
   blood: [132, 45, 38, 28],
+  wire: [0, 104, 2, 21],
+  plate: [3, 104, 28, 27],
+  rubble: [32, 104, 58, 35],
 };
 
 /** Whoever can be drawn: somebody of the party, or an enemy. */
@@ -167,7 +170,7 @@ function pictureOf(w: Walker, ms: number): { sheet: string; col: number; row: nu
 
 export interface Frame {
   d: Dungeon;
-  run: Pick<DungeonRun, "open" | "used">;
+  run: Pick<DungeonRun, "open" | "used" | "noticed" | "sprung" | "safe">;
   pictures: Pictures;
   ground: HTMLCanvasElement;
   dark: HTMLCanvasElement;
@@ -191,6 +194,7 @@ export function drawFrame(g: CanvasRenderingContext2D, f: Frame): void {
   const door = (at: Square, which: number): void => g.drawImage(tiles, which * 40, 136, 34, 51, at.x * TILE - 1, (at.y + 1) * TILE - 51, 34, 51);
   for (const x of d.doors) door(x, run.open.includes(x.id) ? 1 : x.needs ? 2 : 0);
 
+  for (const t of d.traps) if (!t.on && isKnown(run, t)) drawTrap(g, pictures.things!, t, run);
   const flat = d.things.filter((t) => t.flat);
   const standing: { foot: number; draw: () => void }[] = [];
   for (const t of [...flat, ...d.things.filter((x) => !x.flat)]) {
@@ -258,6 +262,24 @@ export function drawFrame(g: CanvasRenderingContext2D, f: Frame): void {
   g.imageSmoothingEnabled = false;
 }
 
+/** A trap the party knows of, on the floor: a wire across the passage or what it brought down, or a loose slab. */
+function drawTrap(g: CanvasRenderingContext2D, things: HTMLImageElement, t: DungeonTrap, run: Frame["run"]): void {
+  const put = (look: "wire" | "plate" | "rubble", mid: number, over: number, high?: number): void => {
+    const [sx, sy, w, h] = THINGS[look];
+    const tall = high ?? h;
+    g.drawImage(things, sx, sy, w, h, Math.round(mid - w / 2), Math.round(over + (TILE - tall) / 2), w, tall);
+  };
+  const [mid, top] = [(t.x + 0.5) * TILE, t.y * TILE];
+  if (t.trap === "darts") put("plate", mid, top);
+  else if (t.trap === "roof" && isLive(run, t)) put("wire", mid, top, TILE - 2);
+  else if (t.trap === "roof" && run.sprung.includes(t.id)) {
+    const b = t.under ?? { ...t, w: 1, h: 1 };
+    // One heap for about a square and a half of what came down.
+    const heaps = Math.max(1, Math.round(b.w / 1.5));
+    for (let i = 0; i < heaps; i++) put("rubble", (b.x + ((i + 0.5) * b.w) / heaps) * TILE, top);
+  }
+}
+
 function shadow(g: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number): void {
   g.fillStyle = "rgba(5,7,14,0.42)";
   g.beginPath();
@@ -277,6 +299,8 @@ function ring(g: CanvasRenderingContext2D, s: Square, colour: string): void {
 
 export const squaresLit = (d: Dungeon, id: string): Square[] => {
   const t = d.things.find((x) => x.id === id);
+  const trap = d.traps.find((x) => x.id === id);
+  if (trap) return trap.on ? squaresLit(d, trap.on) : [{ x: trap.x, y: trap.y }];
   return t ? squaresOfThing(t) : d.doors.filter((x) => x.id === id).map(({ x, y }) => ({ x, y }));
 };
 export const roomIdAt = (d: Dungeon, s: Square): string | undefined => roomAt(d, s)?.id;

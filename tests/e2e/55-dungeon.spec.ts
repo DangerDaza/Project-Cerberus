@@ -209,6 +209,60 @@ test("Undo on the map stops where the party went in, and the story before it sta
   expect((await now(request, story)).open).toEqual([]);
 });
 
+/** In the crypt with Sarah, both hard to fell, and she with eyes as good as this. */
+async function goInSeeing(page: Page, request: APIRequestContext, wis: number) {
+  const story = await openStory(page, request);
+  await json(await request.put(`/api/worlds/${story.worldId}/rulebook`, { data: { mode: "full" } }));
+  const url = `/api/worlds/${story.worldId}/stories/${story.storyId}`;
+  const people = (await json<PlayState>(await request.get(url))).people;
+  const id = (name: string): number => people.find((p) => p.name === name)!.id;
+  for (const who of ["Sam Calloway", "Sarah"]) {
+    await json(await request.put(`/api/worlds/${story.worldId}/people/${id(who)}/sheet`, { data: { scores: { ...SCORES, wis: who === "Sarah" ? wis : 1 }, proficiency: 2, attacks: [], vitals: { hpMax: 200, ac: 20, speed: 30, initiative: 0, resist: [], immune: [], vulnerable: [], deathSaves: false } } }));
+  }
+  await json(await request.post(`${url}/dungeon`, { data: { do: "enter", dungeon: "crypt", party: [id("Sarah")] } }));
+  await page.goto(`/#/world/${story.worldId}/story/${story.storyId}/dungeon`);
+  await expect(map(page)).toHaveAttribute("data-ready", "");
+  // The map has drawn itself once, and can be pressed.
+  await page.waitForTimeout(400);
+  return story;
+}
+
+test("a trap that is seen stops them, and is made safe by a press", async ({ page, request }) => {
+  const story = await goInSeeing(page, request, 20);
+  await page.getByRole("button", { name: "Search for traps" }).click();
+  await expect(page.locator(".dungeon-log [data-deed=search]")).toContainText("looks the foot of the stairs over for traps");
+  await expect(page.getByRole("button", { name: "Search for traps" })).toHaveCount(0);
+  if ((await now(request, story)).noticed.length === 0) {
+    await page.keyboard.down("d");
+    await expect(page.locator(".dungeon-log [data-deed=notice]")).toContainText("A wire is stretched across the passage");
+    await page.keyboard.up("d");
+    await stands(page, "20,22");
+  }
+  // A press on the wire goes up to it and cuts it, and the way is free.
+  const at = (await now(request, story)).at;
+  await page.waitForTimeout(600);
+  await tap(page, 22 - at.x, 22 - at.y, 64, at);
+  await expect.poll(async () => (await now(request, story)).safe).toEqual(["wire"]);
+  await stands(page, "21,22");
+  await page.waitForTimeout(600);
+  await tap(page, 2, 0, 64, { x: 21, y: 22 });
+  await stands(page, "23,22");
+  expect((await now(request, story)).sprung).toEqual([]);
+});
+
+test("a trap nobody sees goes off under them, and stops them there", async ({ page, request }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  const story = await goInSeeing(page, request, 1);
+  await tap(page, 6, 0, 64, { x: 17, y: 22 });
+  await expect(page.locator(".dungeon-log [data-deed=spring]")).toContainText("the roof of the passage comes down");
+  await stands(page, "22,22");
+  await expect(page.locator(".dungeon-log .check-line")).toHaveCount(2);
+  await expect(page.locator(".dungeon-log .check-line").first()).toContainText("the falling roof");
+  expect((await now(request, story)).at).toEqual({ x: 22, y: 22 });
+  expect(errors).toEqual([]);
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   test("a fight down there is fought with a thumb", async ({ page, request }) => {

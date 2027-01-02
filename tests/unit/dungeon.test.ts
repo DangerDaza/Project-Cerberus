@@ -6,13 +6,17 @@ import { STARTER_CONDITIONS } from "../../src/shared/rules.ts";
 import { buildBanterPrompt, BANTER_RULES_LABEL, readBanter } from "../../src/server/dungeon/stock.ts";
 import { standinHeard } from "../../src/server/ai/standin.ts";
 import { giveCondition } from "../../src/server/rules/conditions.ts";
-import { changeHitPoints } from "../../src/server/rulebook/full.ts";
+import { changeHitPoints, standingIn } from "../../src/server/rulebook/full.ts";
 import { fightDo, writeEnd } from "../../src/server/rulebook/fight.ts";
 import { plainVitals } from "../../src/shared/rulebook-full.ts";
 import type { Outcome } from "../../src/shared/rulebook-fight.ts";
-import { setSetting, setSheet, sheetOf } from "../../src/server/rulebook/light.ts";
+import { lastingNow } from "../../src/server/rulebook/stance.ts";
+import { goodsWords } from "../../src/shared/rulebook-goods.ts";
+import { goodsOf } from "../../src/server/rulebook/goods.ts";
+import { bookDice, setSetting, setSheet, sheetOf } from "../../src/server/rulebook/light.ts";
 import { CRYPT, DUNGEONS } from "../../src/shared/dungeon-crypt.ts";
-import { faultsOf, groundNow, pressedAt, runOf, wayToReach, type DungeonRequest } from "../../src/shared/dungeon.ts";
+import { faultsOf, fightGround, groundNow, isKnown, isLive, pressedAt, runOf, wayToReach, type DungeonRequest } from "../../src/shared/dungeon.ts";
+import { sameSquare } from "../../src/shared/rulebook-map.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 describe("the plans", () => {
@@ -67,8 +71,16 @@ describe("in a story", () => {
   const use = (id: string): void => {
     const d = CRYPT.doors.find((x) => x.id === id);
     const p = d ? { kind: "door" as const, door: d } : { kind: "thing" as const, thing: CRYPT.things.find((x) => x.id === id)! };
+    // A trap on the way is made safe first.
+    const trap = CRYPT.traps.find((x) => !x.on && isKnown(now(), x) && isLive(now(), x));
+    if (trap) {
+      does({ do: "move", to: wayToReach(groundNow(CRYPT, now()), now().at, { kind: "trap", trap })!.at(-1) ?? now().at });
+      does({ do: "use", id: trap.id });
+    }
     const way = wayToReach(groundNow(CRYPT, now()), now().at, p)!;
+    const knew = now().sprung.length + now().noticed.length;
     if (way.length > 0) does({ do: "move", to: way.at(-1)! });
+    if (now().sprung.length + now().noticed.length > knew && !(way.length === 0 || sameSquare(now().at, way.at(-1)!))) return use(id);
     does({ do: "use", id });
   };
   const fight = () => t.play.getState(t.world, storyId).rulebook?.fight ?? null;
@@ -96,6 +108,8 @@ describe("in a story", () => {
   afterEach(() => t.cleanup());
 
   it("walks the whole crypt with one request, and the key is needed for the gate", async () => {
+    sturdy(sam());
+    sturdy(sarah);
     standinHeard.length = 0;
     does({ do: "enter", dungeon: "crypt", party: [sarah] });
     await linesCame();
@@ -135,6 +149,11 @@ describe("in a story", () => {
     const sheet = sheetOf(t.world, who);
     setSheet(t.world, who, { ...sheet, vitals: { ...plainVitals(sheet), hitDice: { count: level, die: 10 } } });
   };
+  /** Nobody falls by a trap, and how well they see is known. */
+  const sturdy = (who: number, wis = 10, dex = 10): void => {
+    const sheet = sheetOf(t.world, who);
+    setSheet(t.world, who, { ...sheet, scores: { ...sheet.scores, wis, dex }, vitals: { ...plainVitals(sheet), hpMax: 300 } });
+  };
   const down = (who: number): void => void changeHitPoints(t.world, storyId, { personId: who, action: "damage", amount: 400, kind: "" }, { writing: false });
   /** Into the ossuary, by the door from the hall. */
   const toBones = (): void => {
@@ -162,8 +181,10 @@ describe("in a story", () => {
     expect(() => does({ do: "move", to: { x: 9, y: 15 } })).toThrow("A fight is on");
   });
 
-  it("meets more of them the stronger the party is", () => {
-    const meets = (level: number): number => {
+  it("meets more of them the stronger the party is", async () => {
+    const meets = async (level: number): Promise<number> => {
+      // A dungeon stays as it was left, so each party goes down in a story of its own.
+      storyId = await startStory(t);
       for (const id of [sam(), sarah]) atLevel(id, level);
       does({ do: "enter", dungeon: "crypt", party: [sarah] });
       toBones();
@@ -172,7 +193,7 @@ describe("in a story", () => {
       does({ do: "leave" });
       return n;
     };
-    expect([meets(1), meets(2), meets(3)]).toEqual([3, 4, 4]);
+    expect([await meets(1), await meets(2), await meets(3)]).toEqual([3, 4, 4]);
   });
 
   it("leaves the beaten where they fell, and nobody meets them again", () => {
@@ -368,6 +389,156 @@ describe("in a story", () => {
     }
     expect(spoken()).toBe(0);
     expect(standinHeard).toHaveLength(2);
+  });
+
+  describe("with traps", () => {
+    const die = { ...bookDice };
+    afterEach(() => void Object.assign(bookDice, die));
+    const falls = (d20: number, other = 1): void => void Object.assign(bookDice, { d20: () => d20, die: () => other });
+    const hurt = (who: number): number => 300 - standingIn(t.world, storyId, who).standing.hp;
+    const rolls = () => t.play.getState(t.world, storyId).messages.flatMap((m) => m.dice?.check ?? []);
+    const enter = (...party: number[]): void => does({ do: "enter", dungeon: "crypt", party });
+    /** To the vault, past everybody. */
+    const toVault = (): void => {
+      for (const id of ["hall-door", "mound", "gate"]) past(id);
+      does({ do: "move", to: { x: 20, y: 7 } });
+      if (fight()) over("won");
+    };
+
+    it("stops where somebody sees one, and the way is free once it is cut", () => {
+      sturdy(sam());
+      sturdy(sarah, 14);
+      enter(sarah);
+      does({ do: "move", to: { x: 24, y: 22 } });
+      expect(now()).toMatchObject({ at: { x: 20, y: 22 }, noticed: ["wire"], sprung: [] });
+      expect(told().at(-1)).toMatch(/^Sarah sees it in time\. A wire/);
+      expect(rolls()).toEqual([]);
+      expect(() => does({ do: "move", to: { x: 24, y: 22 } })).toThrow("no way");
+      expect(() => does({ do: "use", id: "wire" })).toThrow("closer");
+      does({ do: "move", to: { x: 21, y: 22 } });
+      does({ do: "use", id: "wire" });
+      does({ do: "move", to: { x: 24, y: 22 } });
+      expect(now()).toMatchObject({ at: { x: 24, y: 22 }, safe: ["wire"], sprung: [] });
+      // Undo sets it again.
+      t.play.undo(t.world, storyId);
+      expect(now()).toMatchObject({ safe: [], noticed: ["wire"] });
+    });
+
+    it("goes off under whoever does not see it, and comes down on whoever is under it", () => {
+      for (const id of [sam(), sarah]) sturdy(id);
+      enter(sarah);
+      falls(5, 10);
+      does({ do: "move", to: { x: 24, y: 22 } });
+      expect(now()).toMatchObject({ at: { x: 22, y: 22 }, sprung: ["wire"] });
+      // 2d10 for levels 1 to 4, once for both, and DC 13.
+      expect(rolls().map((c) => [c.personId, c.ability, c.dc, c.success])).toEqual([[sam(), "dex", 13, false], [sarah, "dex", 13, false]]);
+      expect([hurt(sam()), hurt(sarah)]).toEqual([20, 20]);
+      // It is spent, and what came down is hard ground in a fight.
+      does({ do: "move", to: { x: 24, y: 22 } });
+      expect(now().sprung).toEqual(["wire"]);
+      expect(fightGround(CRYPT, now()).rows[22]!.slice(21, 25)).toBe("~~~.");
+    });
+
+    it("halves it for whoever gets out of the way", () => {
+      sturdy(sam());
+      enter();
+      falls(20, 10);
+      does({ do: "move", to: { x: 24, y: 22 } });
+      expect(hurt(sam())).toBe(10);
+    });
+
+    it("shoots only whoever steps on the slab, who does not stay on it", () => {
+      for (const id of [sam(), sarah]) sturdy(id);
+      enter(sarah);
+      toVault();
+      falls(5, 3);
+      does({ do: "move", to: { x: 25, y: 5 } });
+      expect(now()).toMatchObject({ at: { x: 22, y: 5 }, sprung: ["plate"] });
+      // Three darts of 1d6.
+      expect([hurt(sam()), hurt(sarah)]).toEqual([9, 0]);
+      does({ do: "use", id: "plate" });
+      does({ do: "move", to: { x: 25, y: 5 } });
+      expect(now().at).toEqual({ x: 25, y: 5 });
+    });
+
+    it("has a needle in the chest, which is found, taken out, or poisons whoever opens it", () => {
+      for (const id of [sam(), sarah]) sturdy(id);
+      enter(sarah);
+      toVault();
+      falls(20, 1);
+      does({ do: "move", to: { x: 25, y: 5 } });
+      does({ do: "use", id: "plate" });
+      does({ do: "move", to: { x: 27, y: 4 } });
+      falls(2, 4);
+      const before = hurt(sam());
+      use("chest");
+      expect(hurt(sam()) - before).toBe(4);
+      expect(lastingNow(t.world, storyId)).toEqual([expect.objectContaining({ what: "poisoned", personId: sam(), minutes: 60 })]);
+      expect(now().used).toContain("chest");
+      // Taken back, and looked for first: a good look finds it, and a steady hand takes it out.
+      while (now().sprung.includes("needle")) t.play.undo(t.world, storyId);
+      expect(lastingNow(t.world, storyId)).toEqual([]);
+      falls(18);
+      does({ do: "search" });
+      expect(now()).toMatchObject({ noticed: ["needle"], searched: ["vault"] });
+      expect(() => does({ do: "search" })).toThrow("already");
+      expect(() => does({ do: "use", id: "chest" })).toThrow("trap on it");
+      expect(pressedAt(CRYPT, now(), { x: 28, y: 3 })).toMatchObject({ kind: "trap", trap: { id: "needle" } });
+      does({ do: "use", id: "needle" });
+      expect(rolls().at(-1)).toMatchObject({ kind: "check", skill: "sleight-of-hand", dc: 15, success: true });
+      use("chest");
+      expect([now().safe, now().sprung]).toEqual([["plate", "needle"], ["plate"]]);
+      expect(lastingNow(t.world, storyId)).toEqual([]);
+    });
+
+    it("says the same of a place with nothing in it as of one where something was missed", () => {
+      sturdy(sam());
+      enter();
+      falls(2);
+      does({ do: "move", to: { x: 19, y: 22 } });
+      does({ do: "search" });
+      expect(told().at(-1)).toBe("Sam Calloway looks the foot of the stairs over for traps and finds none.");
+      does({ do: "move", to: { x: 11, y: 22 } });
+      does({ do: "search" });
+      expect(told().at(-1)).toBe("Sam Calloway looks the passage over for traps and finds none.");
+      expect(now().noticed).toEqual([]);
+    });
+  });
+
+  it("puts what is found into Belongings, and Undo takes it out again", () => {
+    sturdy(sam());
+    const has = (): string => goodsWords(goodsOf(t.world, sam()));
+    const before = has();
+    does({ do: "enter", dungeon: "crypt", party: [] });
+    for (const id of ["hall-door", "mound"]) past(id);
+    expect(has()).toContain("Saint's Key");
+    expect(told().at(-1)).toContain("Sam Calloway takes ");
+    t.play.undo(t.world, storyId);
+    expect(has()).toBe(before);
+  });
+
+  it("is as it was left when they come back, and is told of afresh", async () => {
+    for (const id of [sam(), sarah]) sturdy(id);
+    does({ do: "enter", dungeon: "crypt", party: [sarah] });
+    await linesCame();
+    toBones();
+    const all = foes().map((f) => f.personId).sort();
+    down(all[0]!);
+    over("fled");
+    does({ do: "leave" });
+    expect(t.play.getState(t.world, storyId).dungeon!.ready[0]).toMatchObject({ id: "crypt", again: true });
+    standinHeard.length = 0;
+    does({ do: "enter", dungeon: "crypt", party: [sarah] });
+    await linesCame();
+    expect(now()).toMatchObject({ at: CRYPT.begins, open: ["hall-door"], said: [] });
+    expect(now().rooms).toEqual(["foot", "saints", "bones"].filter((id) => now().rooms.includes(id)));
+    expect(now().foes.map((f) => f.down).sort()).toEqual([false, false, true]);
+    expect(standinHeard[0]!.all).toContain("they were down here before");
+    expect(standinHeard[0]!.all).not.toContain("room:saints (told of");
+    does({ do: "move", to: { x: 18, y: 22 } });
+    expect(told().at(-1)).toContain("(back)");
+    does({ do: "move", to: { x: 8, y: 14 } });
+    expect(foes().map((f) => f.personId).sort()).toEqual(all.slice(1));
   });
 
   it("is not there in a world without the full rules", () => {

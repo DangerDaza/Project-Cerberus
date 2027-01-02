@@ -6108,6 +6108,18 @@ button.fighter[aria-pressed="true"] {
   font-size: var(--size-head);
   cursor: pointer;
 }
+.dungeon-search {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+}
+.dungeon-search > .btn {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: var(--rule) solid var(--edge);
+  background: var(--ground);
+  text-decoration: none;
+}
 .dungeon-act {
   position: absolute;
   inset: auto 8px 10px;
