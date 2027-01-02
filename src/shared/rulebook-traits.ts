@@ -18,7 +18,15 @@ export type Does =
   /** Damage of this kind gives them as many Hit Points as it would have taken. */
   | { is: "absorbs"; kind: string }
   /** It goes off as they die, in words an action is read from (rulebook-acts.ts). */
-  | { is: "bursts"; burst: string };
+  | { is: "bursts"; burst: string }
+  /** Advantage on attack rolls, and on saving throws with `saves`: while they are Bloodied themselves, or against whoever has lost any Hit Points. `melee`: only for what they strike with by hand. */
+  | { is: "fierce"; when: "bloodied" | "hurt"; melee?: true; saves?: true }
+  /** They and their allies no farther off than this have Advantage on attack rolls and saving throws, while they can act. */
+  | { is: "leads"; feet: number }
+  /** Attack rolls against them have Disadvantage, while they can act. */
+  | { is: "blurs" }
+  /** Damage of this kind gives them Disadvantage on attack rolls and ability checks until the end of their next turn. */
+  | { is: "shuns"; kind: string };
 
 export interface Trait {
   /** Its name, without how often it can be used. */
@@ -53,6 +61,15 @@ const READS: readonly { says: RegExp; reads: (m: RegExpExecArray) => Does }[] = 
     reads: (m) => ({ is: "absorbs", kind: m[1]! }),
   },
   { says: new RegExp(`^The ${IT} explodes when it dies\\. (.+)$`), reads: (m) => ({ is: "bursts", burst: m[1]! }) },
+  { says: new RegExp(`^The ${IT} has Advantage on melee attack rolls while it is Bloodied\\.$`), reads: () => ({ is: "fierce", when: "bloodied", melee: true }) },
+  { says: new RegExp(`^While Bloodied, the ${IT} has Advantage on attack rolls( and saving throws)?\\.$`), reads: (m) => ({ is: "fierce", when: "bloodied", ...(m[1] ? { saves: true as const } : {}) }) },
+  { says: new RegExp(`^The ${IT} has Advantage on attack rolls against any creature that doesn't have all its Hit Points\\.$`), reads: () => ({ is: "fierce", when: "hurt" }) },
+  {
+    says: new RegExp(`^While in a (\\d+)-foot Emanation originating from the ${IT}, the ${IT} and its allies have Advantage on attack rolls and saving throws, provided the ${IT} doesn't have the Incapacitated condition\\.$`),
+    reads: (m) => ({ is: "leads", feet: Number(m[1]) }),
+  },
+  { says: new RegExp(`^Attack rolls against the ${IT} are made with Disadvantage unless the ${IT} has the Incapacitated condition\\.$`), reads: () => ({ is: "blurs" }) },
+  { says: new RegExp(`^If the ${IT} takes (\\w+) damage, it has Disadvantage on attack rolls and ability checks until the end of its next turn\\.$`), reads: (m) => ({ is: "shuns", kind: m[1]! }) },
 ];
 
 /** Reads one of them, or nothing when the app does not play it. */
@@ -87,4 +104,11 @@ export const either = (kinds: readonly string[]): string => kinds.join(" or ");
 export const closesSays = (who: string): string => `${who}'s wounds close by themselves.`;
 export const opensStill = (who: string, kinds: readonly string[]): string => `${who}'s wounds do not close this time: ${either(kinds)} damage has seen to that.`;
 export const perishesSays = (who: string, why: string): string => `${who} lies where they fell, and their wounds do not close: ${why}. That is the end of them.`;
+
+// Why a roll is tilted, as its line says it.
+export const fierceWhy = (name: string, when: "bloodied" | "hurt", target: string): string => (when === "hurt" ? `${name}: Advantage, since ${target} is hurt.` : `${name}: Advantage while they are Bloodied.`);
+export const leadsWhy = (name: string, who: string): string => `${name}: Advantage near ${who}.`;
+export const blursWhy = (name: string, target: string): string => `${name}: ${target} is hard to make out. Disadvantage.`;
+export const shunsWhy = (name: string, kind: string): string => `${name}: the ${kind} that got to them leaves them with Disadvantage until their next turn is over.`;
+
 export const burstSays = (who: string): string => `${who} bursts apart as they die.`;

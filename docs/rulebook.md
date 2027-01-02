@@ -15029,3 +15029,29 @@ with the fire it would take; and outside a fight there are no turns for wounds t
 Code: `src/shared/rulebook-traits.ts` (what is read), `src/server/rulebook/traits.ts` (`bodily`, `regrows`, `wakes`,
 `settleBursts`), and `harmed` in `src/shared/rulebook-full.ts`. Tests: `tests/unit/rulebook-traits.test.ts` and
 `tests/e2e/13-rulebook-traits.spec.ts`. With the stand-in only: no real AI has told a fight with one.
+
+## R240. What a monster’s Traits do to a roll: hurt and angrier, led by a Captain, hard to make out
+
+Six more that did nothing. Each gives Advantage or Disadvantage, and the roll says why, like any other reason.
+
+- **Bloodied Fury** and **Bloodied Frenzy** (Boar, Giant Boar, Berserker): “While Bloodied, the boar has Advantage on
+  attack rolls.” A Giant Boar’s is for “melee attack rolls” only, a Berserker’s for saving throws besides.
+- **Blood Frenzy** (Sahuagin Warrior): “The sahuagin has Advantage on attack rolls against any creature that doesn’t have
+  all its Hit Points.” One point lost is enough.
+- **Aura of Authority** (Hobgoblin Captain): “While in a 10-foot Emanation originating from the hobgoblin, the hobgoblin
+  and its allies have Advantage on attack rolls and saving throws, provided the hobgoblin doesn’t have the Incapacitated
+  condition.” Who is near enough is read off the map at every roll, so beating the Captain first, or drawing the others
+  away from it, pays. In a fight with no map it has this for itself alone, since nobody can say who stands within its feet
+  (pick 1538).
+- **Blurred Form** (Steam Mephit): “Attack rolls against the mephit are made with Disadvantage unless the mephit has the
+  Incapacitated condition.” A spell’s attack roll is one.
+- **Aversion to Fire** (Flesh Golem): “If the golem takes Fire damage, it has Disadvantage on attack rolls and ability
+  checks until the end of its next turn.” Fire on its own turn lasts to the end of the turn after that one (pick 1539).
+
+Enemies and friends who act by themselves weigh these with everything else when they pick whom to strike.
+
+Not done: *Sunlight Sensitivity* and *Light Sensitivity* (Kobold Warrior, Specter, Wight, Wraith, Drider, Cloaker). The
+app does not know how bright it is where a fight is, so the player sets Disadvantage on such a roll themselves.
+
+Code: `src/server/rulebook/tilts.ts`, asked by `leanNow` (attack rolls) and `rollLean` (saving throws and checks); the
+words are read in `src/shared/rulebook-traits.ts`. Tests: `tests/unit/rulebook-traits.test.ts`.

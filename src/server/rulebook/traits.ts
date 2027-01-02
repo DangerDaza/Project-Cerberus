@@ -62,6 +62,11 @@ export function bodily(world: WorldDb, storyId: number, person: Person, before: 
     e = { ...e, ...(regains.does.lasts ? { lasts: { name: regains.name, stops: regains.does.stops } } : {}), ...(burnt ? { burnt: true as const } : {}) };
   }
 
+  // monsters-a-z/flesh-golem: "If the golem takes Fire damage, it has Disadvantage on attack rolls and ability checks
+  // until the end of its next turn." When that is over is read from the lines (tilts.ts).
+  const shuns = traitOf(sheet, "shuns");
+  if (shuns && e.taken > 0 && of([shuns.does.kind]) > 0) e = { ...e, burnt: true };
+
   // monsters-a-z/zombie: "If damage reduces the zombie to 0 Hit Points, it makes a Constitution saving throw (DC 5 plus
   // the damage taken) unless the damage is Radiant or from a Critical Hit."
   const stands = traitOf(sheet, "stands");
@@ -83,7 +88,7 @@ export function wakes(world: WorldDb, storyId: number, personId: number, standin
 }
 
 /** Every change to somebody's Hit Points that a line holds, in order. */
-const eventsOf = (l: DiceRoll): BookEvent[] => [
+export const eventsOf = (l: DiceRoll): BookEvent[] => [
   ...(l.cast?.results ?? []).flatMap((r) => r.book ?? []),
   ...(l.use?.results ?? []).map((r) => r.book),
   ...(l.book ? [l.book] : []),

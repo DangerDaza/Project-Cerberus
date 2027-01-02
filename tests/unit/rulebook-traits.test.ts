@@ -12,6 +12,7 @@ import { traitOf, traitsOf, type Does } from "../../src/shared/rulebook-traits.t
 import { boardNow, walkTo } from "../../src/server/rulebook/board.ts";
 import { changeHitPoints, standingView } from "../../src/server/rulebook/full.ts";
 import { srd } from "../../src/server/rulebook/library.ts";
+import type { DiceRoll } from "../../src/shared/types.ts";
 import { liesProne } from "../../src/server/rulebook/height.ts";
 import { useFeature } from "../../src/server/rulebook/uses.ts";
 import { vitalsNow } from "../../src/server/rulebook/used.ts";
@@ -61,6 +62,34 @@ describe("what the book says", () => {
       // None of them takes any of it: it is immune besides.
       expect(beast(name).vitals!.immune, name).toContain(kind);
     }
+  });
+
+  it("who rolls better or worse for a trait of their own", () => {
+    expect(have("fierce")).toEqual(["Berserker", "Boar", "Giant Boar", "Sahuagin Warrior"]);
+    expect(have("leads")).toEqual(["Hobgoblin Captain"]);
+    expect(have("blurs")).toEqual(["Steam Mephit"]);
+    expect(have("shuns")).toEqual(["Flesh Golem"]);
+    expect(printed("Boar", "Bloodied Fury")).toBe("While Bloodied, the boar has Advantage on attack rolls.");
+    expect(traitOf(beast("Boar"), "fierce")?.does).toEqual({ is: "fierce", when: "bloodied" });
+    expect(printed("Giant Boar", "Bloodied Fury")).toBe("The boar has Advantage on melee attack rolls while it is Bloodied.");
+    expect(traitOf(beast("Giant Boar"), "fierce")?.does).toEqual({ is: "fierce", when: "bloodied", melee: true });
+    expect(printed("Berserker", "Bloodied Frenzy")).toBe("While Bloodied, the berserker has Advantage on attack rolls and saving throws.");
+    expect(traitOf(beast("Berserker"), "fierce")?.does).toEqual({ is: "fierce", when: "bloodied", saves: true });
+    expect(printed("Sahuagin Warrior", "Blood Frenzy")).toBe("The sahuagin has Advantage on attack rolls against any creature that doesn't have all its Hit Points.");
+    expect(traitOf(beast("Sahuagin Warrior"), "fierce")?.does).toEqual({ is: "fierce", when: "hurt" });
+    expect(printed("Hobgoblin Captain", "Aura of Authority")).toBe(
+      "While in a 10-foot Emanation originating from the hobgoblin, the hobgoblin and its allies have Advantage on attack rolls and saving throws, provided the hobgoblin doesn't have the Incapacitated condition.",
+    );
+    expect(traitOf(beast("Hobgoblin Captain"), "leads")?.does).toEqual({ is: "leads", feet: 10 });
+    expect(printed("Steam Mephit", "Blurred Form")).toBe("Attack rolls against the mephit are made with Disadvantage unless the mephit has the Incapacitated condition.");
+    expect(printed("Flesh Golem", "Aversion to Fire")).toBe("If the golem takes Fire damage, it has Disadvantage on attack rolls and ability checks until the end of its next turn.");
+    expect(traitOf(beast("Flesh Golem"), "shuns")?.does).toEqual({ is: "shuns", kind: "Fire" });
+    // No other Trait of the book tilts an attack roll, besides Pack Tactics (a feature of its own) and what light does.
+    const tilted = beasts.filter((c) =>
+      book.entry(c.id)!.statBlock!.sections.some((s) => s.title === "Traits" && s.entries.some((e) => !/^(Pack Tactics|(Sunl|L)ight Sensitivity|Vampire Weakness)/.test(e.name) && /Advantage on [a-z ]*attack rolls?|Attack rolls against/i.test(e.text))),
+    );
+    const read = [...have("fierce"), ...have("leads"), ...have("blurs"), ...have("shuns")];
+    expect(tilted.map((c) => c.name).sort()).toEqual(read.sort());
   });
 
   it("every burst is read as an action, in an area about whoever dies", () => {
@@ -335,6 +364,137 @@ describe("in a fight", () => {
       await f.begin("yard");
       expect(() => useFeature(f.t.world, f.storyId, { personId: f.walter, action: "act/Death Burst" }, quiet)).toThrow(/comes by itself/);
       expect(boardNow(f.t.world, f.storyId)).toBeTruthy();
+    });
+  });
+
+  describe("a roll made with Advantage or Disadvantage", () => {
+    const harm = (id: number, amount: number, kind = "Slashing"): void => void changeHitPoints(f.t.world, f.storyId, { personId: id, action: "damage", amount, kind: kind as never }, quiet);
+    const why = (line: DiceRoll): string => (line.attack!.because ?? []).join(" ");
+    const saved = (line: DiceRoll, id: number): string => (line.cast!.results.find((r) => r.targetId === id)!.save!.because ?? []).join(" ");
+    /** Side by side in the yard: Sam, Walter, and Sarah farther off. */
+    const meet = async (): Promise<void> => {
+      await f.begin("yard");
+      f.put(f.sam, 4, 4);
+      f.put(f.walter, 5, 4);
+      f.put(f.sarah, 9, 4);
+    };
+
+    it("a Boar fights harder once it is Bloodied, and not before", async () => {
+      walter("Boar", 20);
+      await meet();
+      f.until(f.walter);
+      expect(f.hit(f.walter, f.sam, "Gore").attack).toMatchObject({ dice: [10] });
+      harm(f.walter, 10);
+      f.next();
+      f.until(f.walter);
+      f.d20s(3, 17);
+      const line = f.hit(f.walter, f.sam, "Gore");
+      expect(line.attack).toMatchObject({ dice: [3, 17] });
+      expect(why(line)).toContain("Bloodied Fury: Advantage while they are Bloodied.");
+    });
+
+    it("a Giant Boar only with what it strikes with by hand", async () => {
+      walter("Giant Boar", 40, { attacks: [blow("Gore"), blow("Spit", 4, "Acid", "ranged")] });
+      await meet();
+      f.put(f.walter, 7, 4);
+      harm(f.walter, 20);
+      f.until(f.walter);
+      expect(why(f.hit(f.walter, f.sam, "Spit"))).not.toContain("Bloodied Fury");
+      f.next();
+      f.until(f.walter);
+      f.put(f.walter, 5, 4);
+      expect(why(f.hit(f.walter, f.sam, "Gore"))).toContain("Bloodied Fury");
+    });
+
+    it("a Berserker steadies against a spell too while it is Bloodied", async () => {
+      walter("Berserker");
+      await meet();
+      f.d20s(1, 20);
+      expect(saved(f.cast("Sacred Flame", [f.walter]), f.walter)).not.toContain("Bloodied Frenzy");
+      const max = vitalsNow(f.t.world, f.storyId, f.walter).hpMax;
+      harm(f.walter, Math.ceil(max / 2));
+      f.next();
+      f.until(f.sam);
+      f.d20s(1, 20);
+      const line = f.cast("Sacred Flame", [f.walter]);
+      expect(saved(line, f.walter)).toContain("Bloodied Frenzy: Advantage while they are Bloodied.");
+      expect(line.cast!.results[0]!.save).toMatchObject({ dice: [1, 20], success: true });
+    });
+
+    it("a Sahuagin smells the blood of whoever is hurt at all", async () => {
+      walter("Sahuagin Warrior", 50, { attacks: [blow("Claw")] });
+      await meet();
+      f.until(f.walter);
+      expect(why(f.hit(f.walter, f.sam, "Claw"))).not.toContain("Blood Frenzy");
+      // That blow hurt Sam.
+      f.next();
+      f.until(f.walter);
+      expect(why(f.hit(f.walter, f.sam, "Claw"))).toContain("Blood Frenzy: Advantage, since Sam Calloway is hurt.");
+    });
+
+    it("a Hobgoblin Captain steadies itself and whoever of its own side is within 10 feet, and not once it is down", async () => {
+      // Sarah leads, and Sam is beside her: for this it does not matter whose side a stat block is on.
+      f.sheet("sarah", { ...beast("Hobgoblin Captain"), attacks: [blow("Blade")] } as never);
+      await f.begin("yard");
+      f.put(f.sam, 4, 4);
+      f.put(f.walter, 5, 4);
+      f.put(f.sarah, 4, 6);
+      expect(why(f.hit(f.sam, f.walter))).toContain("Aura of Authority: Advantage near Sarah.");
+      f.until(f.sarah);
+      f.put(f.sarah, 5, 5);
+      expect(why(f.hit(f.sarah, f.walter, "Blade"))).toContain("Aura of Authority");
+      f.until(f.walter);
+      expect(why(f.hit(f.walter, f.sam))).not.toContain("Aura of Authority");
+      f.until(f.sam);
+      // 15 feet off is too far.
+      f.put(f.sarah, 4, 7);
+      expect(why(f.hit(f.sam, f.walter))).not.toContain("Aura of Authority");
+      f.next();
+      f.until(f.sam);
+      f.put(f.sarah, 4, 5);
+      // And a saving throw of an ally's.
+      f.d20s(2, 15);
+      const line = f.cast("Fireball", [f.sam], { at: { x: 1, y: 4 } });
+      const save = line.cast!.results.find((r) => r.targetId === f.sam)?.save;
+      expect((save?.because ?? []).join(" ")).toContain("Aura of Authority");
+      f.next();
+      harm(f.sarah, 500);
+      f.until(f.sam);
+      expect(why(f.hit(f.sam, f.walter))).not.toContain("Aura of Authority");
+    });
+
+    it("a Steam Mephit is hard to hit, with a blade or a spell", async () => {
+      walter("Steam Mephit", 90);
+      await meet();
+      f.d20s(18, 4);
+      const line = f.hit(f.sam, f.walter);
+      expect(line.attack).toMatchObject({ dice: [18, 4] });
+      expect(why(line)).toContain("Blurred Form: Walter Brask is hard to make out. Disadvantage.");
+      f.next();
+      f.until(f.sam);
+      f.put(f.walter, 8, 4);
+      const bolt = f.cast("Fire Bolt", [f.walter]).cast!.results[0]!;
+      expect((bolt.attack!.because ?? []).join(" ")).toContain("Blurred Form");
+    });
+
+    it("a Flesh Golem shrinks from fire until its next turn is over", async () => {
+      walter("Flesh Golem");
+      await meet();
+      f.d20s(15);
+      f.cast("Fire Bolt", [f.walter]);
+      f.until(f.walter);
+      expect(why(f.hit(f.walter, f.sam, "Slam"))).toContain("Aversion to Fire: the Fire that got to them leaves them with Disadvantage until their next turn is over.");
+      f.next();
+      f.until(f.walter);
+      expect(why(f.hit(f.walter, f.sam, "Slam"))).not.toContain("Aversion to Fire");
+      // Fire on its own turn is not over with that turn: the next one is the one that counts.
+      harm(f.walter, 5, "Fire");
+      f.next();
+      f.until(f.walter);
+      expect(why(f.hit(f.walter, f.sam, "Slam"))).toContain("Aversion to Fire");
+      f.next();
+      f.until(f.walter);
+      expect(why(f.hit(f.walter, f.sam, "Slam"))).not.toContain("Aversion to Fire");
     });
   });
 

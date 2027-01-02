@@ -529,7 +529,7 @@ export type BookEvent =
       drinks?: { name: string; kind: string; amount: number };
       /** 0 Hit Points alone do not kill them: a Troll's Regeneration has them up again as their turn comes, or else they die then. `stops`: the damage that keeps it from them. */
       lasts?: { name: string; stops: string[] };
-      /** It was such damage: their Regeneration does nothing on their next turn. */
+      /** It was damage that one of their Traits goes by: a Troll's Regeneration does nothing on its next turn, and a Flesh Golem shrinks from Fire. */
       burnt?: true;
     }
   /**

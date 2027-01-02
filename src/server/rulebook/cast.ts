@@ -1829,7 +1829,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
       const attack: Attack = { name: entry.name, reach: effect.attack, span: entry.range, bonus, damage: dice.damage, rider: "" };
       // Hex and Hunter's Mark: "whenever you hit it with an attack roll", and a spell's attack roll is one.
       const mark = how === "again" ? null : markStrike(heldSoFar, caster.id, target.id, theirs);
-      const lean = leanNow(world, storyId, caster.id, target.id, target.name, stance);
+      const lean = leanNow(world, storyId, caster.id, target.id, target.name, stance, effect.attack === "ranged" ? "ranged" : "melee");
       // A spell's attack roll is an attack roll: someone who attacked recklessly is an easier mark for it too (docs/rulebook.md R60).
       const wild = reckless.fighting && reckless.reckless.has(target.id) ? [wildAgainst(target.name)] : [];
       const within = effect.attack === "melee" || stance.near.get(spot.id)?.has(target.id) === true;

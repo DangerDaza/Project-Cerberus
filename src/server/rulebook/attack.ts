@@ -493,7 +493,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const aim = mapAim(world, storyId, attacker.id, target, onSheet, how);
   const behind = how === "ranged" ? stance.places.get(target.id)?.cover : undefined;
   const cover = aim ? (aim.problem ? "none" : aim.cover) : (COVERS.find((c) => c.id === r.cover)?.id ?? behind ?? "none");
-  const lean = leanNow(world, storyId, attacker.id, target.id, target.name, stance);
+  const lean = leanNow(world, storyId, attacker.id, target.id, target.name, stance, how);
   // What their class adds: Rage Damage, Sneak Attack and the like, each a tick of the panel.
   const theirs = usesNow(world, storyId, attacker.id);
   // Hex and Hunter's Mark: the creature their held spell is on takes more from every hit of theirs (src/shared/rulebook-held.ts).
