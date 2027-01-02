@@ -6,7 +6,8 @@
 // phone never stops a reply, and the screen can catch up when it comes back.
 
 import type { DungeonDeed } from "../shared/dungeon.ts";
-import { dungeonLines, dungeonView, inDungeon, saidOnMap, wordsOnMap } from "./dungeon/dungeon.ts";
+import { dungeonLines, dungeonView, saidOnMap, wordsOnMap } from "./dungeon/dungeon.ts";
+import { inDungeon } from "./dungeon/visit.ts";
 import { Sibyl } from "./sibyl/sibyl.ts";
 import { randomInt } from "node:crypto";
 import { speakersIn } from "../shared/blocks.ts";
@@ -1333,6 +1334,11 @@ export class Play {
       unpass(world.rules.all, data.sceneId);
       // The scene is open again, so the account of it no longer covers it.
       world.memory.clearSceneNote(data.prevSceneId);
+    } else if (m.kind === "dungeon") {
+      // Enemies come into a scene, and go out of it, with the dungeon's own line.
+      const deed = parseJson<DungeonDeed>(m.data);
+      if (deed?.do === "fight") for (const id of deed.brings) world.removeCastMember(m.scene_id, id);
+      if (deed?.do === "leave") for (const id of deed.takes ?? []) world.setCastMember(m.scene_id, id, true, "");
     } else if (m.kind === "dice") {
       // A card the line ended stands again: a card is kept apart from the story's lines (rulebook/cards.ts).
       cardsBack(world, m);
@@ -1694,13 +1700,15 @@ export class Play {
         const data = parseJson<SceneEventData>(m.data);
         if (!data || data.prevSceneId !== null) return null;
       }
-      if (m.kind !== "cast") continue;
-      const data = parseJson<CastEventData>(m.data);
-      if (!data) continue;
-      const key = `${m.scene_id}:${data.personId}`;
-      if (out.has(key)) continue;
-      const now = world.rawCastMember(m.scene_id, data.personId);
-      out.set(key, { sceneId: m.scene_id, personId: data.personId, here: now ? { present: now.present, state: now.state } : null });
+      const deed = m.kind === "dungeon" ? parseJson<DungeonDeed>(m.data) : null;
+      const cast = m.kind === "cast" ? parseJson<CastEventData>(m.data)?.personId : undefined;
+      const moved = deed?.do === "fight" ? deed.brings : deed?.do === "leave" ? (deed.takes ?? []) : cast === undefined ? [] : [cast];
+      for (const personId of moved) {
+        const key = `${m.scene_id}:${personId}`;
+        if (out.has(key)) continue;
+        const now = world.rawCastMember(m.scene_id, personId);
+        out.set(key, { sceneId: m.scene_id, personId, here: now ? { present: now.present, state: now.state } : null });
+      }
     }
     return [...out.values()];
   }

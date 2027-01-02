@@ -7736,7 +7736,7 @@ hint. A request with something sealed in it is kept as the screen may see it.
 The owner's idea of 2026-12-26, started on 2027-01-01 on their word: an
 old-school map seen from above, a party that follows, bubbles over their heads
 you can answer, fights by the rules on the same map, and the story for what
-little figures can't show. This is the first piece, walking and talking. The
+little figures can't show. Walking and talking came first, then the fights. The
 art is made with PixelLab, as the owner asked. How it works is mine.
 
 **Du1. The story is the one record of a dungeon.** 2027-01-01. What matters
@@ -7747,21 +7747,62 @@ nothing new. Where the party stands is kept beside the story, because a step
 is not worth a line.
 
 **Du2. Walking asks no AI.** 2027-01-01. One request as the party goes in
-writes the short things they may say, each for a kind of moment, and the app
-picks from them. That AI is told nothing of what is down there, and nothing
-sealed. If it fails, the party is quiet. Answering somebody goes to the
+writes everything that is told and said on the way (Du8), and the app shows
+each piece at its moment. Nothing sealed is sent. If it fails, the rooms have
+the plan's own words and the party is quiet. Answering somebody goes to the
 narrator as ever, who is told where everybody stands and what is not known
 yet, and moves nobody. On the map the answer is 30 to 90 words, from one or
 two of them. *Into the story* gives the usual length, and that is how a moment
 is told in full.
 
-**Du3. Only in worlds played the Full way.** 2027-01-01. The fights to come
+**Du3. Only in worlds played the Full way.** 2027-01-01. The fights
 go by the same rules. At most three come along. The map is in full colour,
 unlike the rest of the app.
 
-**Du4. What is not there yet.** 2027-01-01. Fights on the map, traps, what is
-found going into *Belongings*, dungeons the app makes, and a map editor. There
-is one dungeon, made by hand.
+**Du4. What is not there yet.** 2027-01-01. Dungeons the app makes as a story
+comes to them, and a map editor. There is one dungeon, made by hand.
+
+**Du5. A fight down there is the same fight, on the dungeon's own squares.**
+2027-01-01. It is the fight screen and every rule it has. Only its map is
+another: what the party has found of the dungeon, with its walls, its heaps to
+hide behind, and everyone drawn as themselves with a ring at their feet. It
+begins where the party stands when it comes into the room, and the way they
+were going ends there. What nobody has seen yet is a wall.
+
+**Du6. How many wait is the book's own count.** 2027-01-01. Three rooms of the
+crypt have somebody in them. As the party comes in, the strongest group is
+taken whose Experience is within the book's moderate budget for them, and the
+high one for the last room, with never more than two to each of the party. They
+are people of the world like any opponent, made when they are met, and out of
+the scene when the party leaves.
+
+**Du7. What a fight leaves behind.** 2027-01-01. The beaten lie where they
+fell. Whoever flees or loses is back at the stairs, and those who still stood
+are waiting in the same room with the wounds they had. Somebody of the party
+who is down is carried, somebody dead stays where they fell, and while the
+player's own character is down nobody goes anywhere. The narrator is told who
+waits, and begins no fight of its own down there.
+
+**Du8. What is said down there is about what is there.** 2027-01-02. The owner
+played it: the party said things for the sake of saying them, where they should
+speak of the room, of what just happened and of what may be waiting, and the
+narrator should tell of each room as it is found. So every line now belongs to
+one moment of this very dungeon: a room come into, a thing looked at, a locked
+door, a fight won or run from, somebody carried. The AI sees the whole plan to
+write them, and is told what nobody knows yet at each. That it is all written
+beforehand, by the narrator's AI, is mine: a room that had to be asked for
+would be a wait at every door. It is kept as it comes, so the first room is
+told of after some seconds. Whoever walks faster than it is written reads the
+plan's own words.
+
+**Du9. Told in rows, like the story.** 2027-01-02. The owner's. A room, a door,
+a thing and whatever gets up out of the dark are the narrator's rows. What
+somebody says has their face and their colour, beside the map and on the
+story's page.
+
+**Du10. The left button only walks.** 2027-01-02. The owner's trouble: a click
+moved the map when the mouse slipped. The right button looks around now. A
+finger still does both, and a quick tap that slipped is a tap.
 
 **Du11. Undo on the map never reaches the story.** 2027-01-02. The owner's,
 after it took about 25 lines of their story while the map seemed to stand
@@ -7770,6 +7811,30 @@ took back, and has *Put it back* beside it. Going in is not undone there: the
 stairs lead out. What was done on the map before something was said used to
 come off with those words, all at once. It comes off a step at a time now, on
 the story's page too.
+
+**Du12. Traps are the rule book's, and the app keeps the rules.** 2027-01-02.
+The crypt has three of the book's own example traps, a falling roof, poisoned
+darts and a poisoned needle, with its numbers by level. Nobody is told that a
+trap is there. Whoever of the party sees best notices one from two squares off
+when their Passive Perception is enough, and the way ends there. Otherwise it
+goes off under whoever leads: the roof comes down on everyone below it, the
+darts hit one, the needle whoever opens the chest. *Search for traps* rolls
+once for each place, and says the same of a place with nothing in it as of one
+where something was missed. A wire is cut and a slab wedged without a roll. The
+needle takes the book's DC 15 check, made by the best hand of the party, and a
+failure sets it off: that it does is mine, and so are the two squares and the
+one try. Nobody sets foot on a known trap, and in a fight neither side does.
+
+**Du13. What is found is carried.** 2027-01-02. What a chest or a heap holds is
+written in the dungeon's own line, and *Belongings* counts it from there, for
+the player's own character. So Undo takes it out again. It is real equipment: a
+Potion of Healing from the crypt is one that can be drunk.
+
+**Du14. A dungeon stays as it was left.** 2027-01-02. Going out and in again
+finds the doors open, the chests empty, the traps as they were and the beaten
+where they fell, and whoever was run from still waits with the wounds they had.
+It is read from the same lines, in each story by itself. What is told and said
+is written anew, of what is left to come across.
 
 ## The test scenes
 
