@@ -14,7 +14,7 @@ import { standOf } from "./rulebook-board.ts";
 import { outOfReach } from "./rulebook-wards.ts";
 import { AROUND_STEP, type Walks } from "./rulebook-area.ts";
 import type { Spill } from "./rulebook-spills.ts";
-import { SQUARE_FEET, areaSquares, clearLine, feetApart, keyOf, sameSquare, squaresOf, terrainAt, wideOf, type AreaAt, type AreaShape, type Ground, type Square, type Stand } from "./rulebook-map.ts";
+import { SQUARE_FEET, areaSquares, clearLine, feetApart, keyOf, overlap, sameSquare, squaresOf, terrainAt, wideOf, type AreaAt, type AreaShape, type Ground, type Square, type Stand } from "./rulebook-map.ts";
 
 /** What a spell fills. */
 export interface SpellArea {
@@ -162,10 +162,18 @@ function nearest(me: number, wide: number, mid: number, feet: number): number {
 /** Whether somebody's space is in these squares, with any part of it. */
 export const isIn = (squares: ReadonlySet<string>, s: Stand): boolean => squaresOf(s, s.size).some((q) => squares.has(keyOf(q)));
 
+/**
+ * Whether an area gets to somebody who stands there. What an Emanation goes out from is not in it, and whoever is in that
+ * one's own space is: a Fire Elemental that stands over somebody burns them too. `by`: who that is.
+ */
+export const isCaught = (at: AreaAt, squares: ReadonlySet<string>, s: Stand, by: number): boolean =>
+  isIn(squares, s) || (at.shape === "emanation" && s.personId !== by && overlap({ x: at.from.x, y: at.from.y, size: at.from.size ?? "medium" }, s));
+
 /** Whether somebody stands in an Emanation around another: some of their space is in it, nothing solid is between, neither is too high up for it, and neither has been swallowed by somebody else. */
-export const standsAround = (board: Board, on: readonly Given[], from: Stand, to: Stand, feet: number): boolean =>
-  outOfReach(on, { id: from.personId, name: "" }, { id: to.personId, name: "" }) === "" &&
-  gapOf(on, from.personId, to.personId) <= feet && isIn(squaresIn(board.ground, { shape: "emanation", feet, from: { x: from.x, y: from.y, size: from.size } }), to);
+export function standsAround(board: Board, on: readonly Given[], from: Stand, to: Stand, feet: number): boolean {
+  const at: AreaAt = { shape: "emanation", feet, from: { x: from.x, y: from.y, size: from.size } };
+  return outOfReach(on, { id: from.personId, name: "" }, { id: to.personId, name: "" }) === "" && gapOf(on, from.personId, to.personId) <= feet && isCaught(at, squaresIn(board.ground, at), to, from.personId);
+}
 
 export const squaresIn = (ground: Ground, at: AreaAt): Set<string> => new Set(areaSquares(ground, at).map(keyOf));
 
@@ -261,7 +269,8 @@ export function zonesOf(on: readonly Given[], board: Board): Zone[] {
   return on.flatMap((g): Zone[] => {
     if (g.what === "lays" && g.at) return [{ given: g, squares: squaresIn(board.ground, g.at) }];
     const me = g.what === "emanates" ? standOf(board, g.personId) : undefined;
-    return me ? [{ given: g, squares: squaresIn(board.ground, { shape: "emanation", feet: (g.out ?? 0) - AROUND_STEP, from: { x: me.x, y: me.y, size: me.size } }) }] : [];
+    // Whoever shares its caster's space is in it as well, and the caster and their friends are spared it (area.ts).
+    return me ? [{ given: g, squares: new Set([...squaresIn(board.ground, { shape: "emanation", feet: (g.out ?? 0) - AROUND_STEP, from: { x: me.x, y: me.y, size: me.size } }), ...squaresOf(me, me.size).map(keyOf)]) }] : [];
   });
 }
 
