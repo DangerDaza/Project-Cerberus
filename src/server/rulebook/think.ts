@@ -816,14 +816,15 @@ function deedsOf(m: Mind): Deed[] {
 
   // An attack at a web that holds them, or a friend beside them (rulebook-web.ts). A beast sees to itself alone.
   for (const f of nature === "beast" || nature === "mindless" ? friends.filter((x) => x.personId === id) : friends) {
-    const web = webOn(lasting, f.personId)?.web;
+    const held = webOn(lasting, f.personId);
+    const web = held?.web;
     const own = f.personId === id;
     if (!web || !handy(f.personId) || (!own && !m.onMap && vitals.get(id)!.speed <= 0)) continue;
     const able = cutters(world, storyId, { id, name: me.name }, sheet, web).filter((a) => costOf(a) !== null && (own || m.reaches(a, f.personId)));
     const attack = cutsBest(web, able);
     const cost = attack && costOf(attack);
     if (!attack || !cost) continue;
-    const plan = planCut(world, storyId, { id, name: me.name }, sheet, attack, web);
+    const plan = planCut(world, storyId, { id, name: me.name }, sheet, attack, held);
     const through = d20Chance(plan.bonus - plan.penalty, plan.ac, plan.mode) * Math.min(1, cutsFor(web, attack.damage) / web.hp);
     const w = weigh(f.personId);
     const worth = plan.cannot ? 0 : through * freeWorth({ restrained: true, grip: dealt(w.incoming) * 0.3, danger: dangerOf(w) * 0.3, loss: lossOf(w), better: own ? freeBlows - bestBlows : 0 }) * (own ? 1 : 0.6);

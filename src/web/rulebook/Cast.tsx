@@ -512,7 +512,7 @@ export function CastForm({
               <label className="check">
                 <input type="checkbox" checked={byPoints} onChange={(e) => setByPoints(e.target.checked)} data-cast-points />
                 <span>
-                  For {spell.points!.cost} of {spell.points!.name}, and no spell slot
+                  For {spell.points!.cost} of {spell.points!.name}, and no spell slot{" "}
                   <span className="field-hint">{spell.points!.left} left.</span>
                 </span>
               </label>
@@ -521,7 +521,7 @@ export function CastForm({
               <label className="check">
                 <input type="checkbox" checked={inStorm} onChange={(e) => setStorm(e.target.checked)} data-cast-storm />
                 <span>
-                  {STORM_TICK}
+                  {STORM_TICK}{" "}
                   <span className="field-hint">{STORM_DOES}.</span>
                 </span>
               </label>

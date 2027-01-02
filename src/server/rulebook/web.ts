@@ -4,6 +4,7 @@ import { PLAIN_ATTACK, attacksOf, conditionsFor, damageTaken, planAttack, rollDa
 import { hindersOf } from "../../shared/rulebook-armor.ts";
 import { noAttack } from "../../shared/rulebook-familiar.ts";
 import { handsWhy } from "../../shared/rulebook-grapple.ts";
+import { heldBy } from "../../shared/rulebook-grapple.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
 import type { Sheet } from "../../shared/rulebook-play.ts";
 import { attackCost } from "../../shared/rulebook-turn.ts";
@@ -36,11 +37,17 @@ export function cutters(world: WorldDb, storyId: number, person: Person, sheet: 
   return attacksOf(sheet).filter((a) => a.reach !== "ranged" && cutsFor(web, a.damage) > 0 && wieldable(world, person, sheet, a) && !handsWhy(sheet, on, person.id, a, "melee"));
 }
 
-/** An attack at a web, planned: what hinders whoever makes it, such as being in it themselves. Nobody in it is struck at. */
-export function planCut(world: WorldDb, storyId: number, person: Person, sheet: Sheet, attack: Attack, web: WebOn["web"]) {
+/**
+ * An attack at a web, planned: what hinders whoever makes it, such as being in it themselves. Nobody in it is struck at. A
+ * limb is a part of whoever has hold of somebody, so being Grappled by them does not hinder a blow at it
+ * (rules-glossary/rules-definitions/grappled-condition: "You have Disadvantage on attack rolls against any target other than
+ * the grappler.").
+ */
+export function planCut(world: WorldDb, storyId: number, person: Person, sheet: Sheet, attack: Attack, held: WebOn) {
+  const { web } = held;
   const wield = wieldingNow(world, person, sheet, attack, "melee");
   const own = conditionsFor(countedConditions(world, storyId, person.id).map((c) => c.name), standingNow(world, storyId, person.id));
-  const plan = planAttack(attack, own, [], web.ac, PLAIN_ATTACK, { features: sheet.features, untrained: hindersOf(sheet).untrained, ...(wield.heavy ? { heavy: wield.heavy } : {}) });
+  const plan = planAttack(attack, own, [], web.ac, { ...PLAIN_ATTACK, onGrappler: web.limb !== undefined && heldBy(lastingNow(world, storyId), person.id).every((g) => g.by === held.by) }, { features: sheet.features, untrained: hindersOf(sheet).untrained, ...(wield.heavy ? { heavy: wield.heavy } : {}) });
   evenOut(world, storyId, person.id, plan);
   return plan;
 }
@@ -65,7 +72,7 @@ export function cutWeb(world: WorldDb, storyId: number, raw: unknown, opts: { wr
   if (!attack) throw new UserError(named ? notThis(String(asked.attack).trim(), held.web) : cutsNothing(person.name, held.web), 409);
   const far = person.id === target.id ? undefined : mapAim(world, storyId, person.id, target, attack, "melee");
   if (far?.problem) throw new UserError(far.problem, 409);
-  const plan = planCut(world, storyId, person, sheet, attack, held.web);
+  const plan = planCut(world, storyId, person, sheet, attack, held);
   if (plan.cannot) throw new UserError(plan.cannot, 409);
   beginRoll("grab", raw);
   const paid = charge(world, storyId, person, ({ left, mine }) => attackCost(left, mine, sheet, attack));

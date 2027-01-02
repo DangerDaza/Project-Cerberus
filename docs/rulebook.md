@@ -14977,7 +14977,7 @@ first thing used out of it opens the pack: it is gone from the list, and the res
 recover the Caltrops”, and as long for the Ball Bearings; for the trap the book names no time (pick 1531).
 
 Not done: nothing is laid outside a fight or in one with no map; the narrator says where it goes. Friends and enemies who
-act by themselves lay none. Oil poured on the ground and lit, Manacles, a Chain, Rope and a Torch still have no button. A
+act by themselves lay none. Rope, a Chain and Manacles are R270, and Oil poured on the ground and lit is R271. A
 step through another plane takes somebody out of a trap’s square and not out of the trap, as with a Net.
 
 Code: `src/shared/rulebook-spills.ts` (the three), `src/shared/rulebook-packs.ts`, `src/server/rulebook/spills.ts`,
@@ -15857,7 +15857,7 @@ Four more hits stood as words for somebody to see to.
 
 What is left of every attack in the book is four sentences: a Shadow that “rises from the corpse 1d4 hours later”, the body a
 Gibbering Mouther takes in, a Roper’s tentacle, which can be cut through, and the Half-Dragon’s claw, whose type is filled in as the
-creature is brought into the fight (R258). A test counts them.
+creature is brought into the fight (R258). A test counts them. The first three are played since R273.
 
 Code: the shapes in `src/shared/rulebook-rider.ts`, `tetheredIn` in `src/shared/rulebook-swallow.ts`, `numbed` in
 `src/shared/rulebook-turn.ts`. No new kind of event. Tests: `tests/unit/rulebook-last-hits.test.ts`. With the stand-in only.
@@ -15938,7 +15938,7 @@ place of one blow, with the others of that action still to strike. They walk to 
 - Holy Water is thrown at a Fiend or an Undead and at nobody else. A Net is not thrown at somebody who is Restrained already, nor at
   one who is Huge.
 - On a troll that lies there (R264) a vial of acid does what fire does, and whoever lies there gets out of nothing’s way.
-- Oil stays the player’s to throw, since its good waits for a fire (pick 1657). So do a Basic Poison and an Antitoxin.
+- Oil stays the player’s to throw, since its good waits for a fire (pick 1657, and R271 for oil on the ground). So do a Basic Poison and an Antitoxin.
 - A Healer’s Kit steadies somebody who is dying with no roll: “you can expend one of its uses to stabilize an Unconscious creature that
   has 0 Hit Points without needing to make a Wisdom (Medicine) check.”
 
@@ -16016,3 +16016,116 @@ reach into it”. So a spell with a Somatic or a Material component is refused t
 - Subtle Spell needs no hand.
 
 Code: `src/server/rulebook/components.ts`. Tests: the same file. With the stand-in only.
+
+## R270. Tied up with a rope, a chain or manacles
+
+“You can bind an unwilling creature with the Rope only if the creature has the Grappled, Incapacitated, or Restrained condition.” A
+Chain and Manacles ask the same. Each was a thing in a pack with no button. Now it has one, in a fight and outside of one, with the
+Utilize action and somebody within 5 feet:
+
+| | To put it on | To slip out | To burst it |
+| --- | --- | --- | --- |
+| Rope | Dexterity (Sleight of Hand) 10 | Dexterity (Acrobatics) 15 | Strength (Athletics) 20 |
+| Chain | Strength (Athletics) 13 | Dexterity (Acrobatics) 18 | Strength (Athletics) 20 |
+| Manacles | Dexterity (Sleight of Hand) 13 | Dexterity (Sleight of Hand) 20 | Strength (Athletics) 25 |
+
+- **What it does.** Whoever is in a rope or a chain is Restrained. “While bound, a creature has Disadvantage on attack rolls, and the
+  creature is Restrained if the Manacles are attached to a chain or hook that is fixed in place.” So manacles ask what they are put on:
+  the wrists alone, or something fixed as well. They fit somebody Small or Medium.
+- **It stays.** No end of a fight, no rest and no new scene takes it off. A new fight finds them in it, and the narrator is told that
+  they are tied until a dice line says they are out.
+- **Getting out** is an action and a roll, in a fight with the button under their conditions, outside one under *Features*. Whoever is in it
+  takes whichever of the two ways is likelier for them. *Freedom of Movement* gets out of it with 5 feet of movement, as out of a grapple.
+- **Somebody else** beside them takes off a rope or a chain with an action and no roll. Manacles have a lock: “Each set of Manacles
+  comes with a key. Without the key, a creature can use Thieves’ Tools to pick the Manacles’ lock with a successful DC 15 Dexterity
+  (Sleight of Hand) check.”
+- **Told in words** it is done as well: that somebody ties up the one they hold, that somebody unties a friend.
+
+Picked without asking:
+
+- Everybody is taken as unwilling, so a friend who lets themselves be tied has to be held first (pick 1673).
+- The legs are always bound by a rope or a chain: that is what it is for, and the app does not ask (pick 1674).
+- The key is with whoever put the manacles on, and nobody else (pick 1675).
+- The thing goes to whoever undoes it. Burst or slipped out of, it is gone (pick 1676).
+- Hands stay good for what the book does not bar: whoever is tied can still cast and strike as somebody Restrained can (pick 1677).
+- Whoever the app plays ties nobody up. They do work at getting out, and free a friend (pick 1678).
+
+Code: `src/shared/rulebook-bonds.ts`, `src/shared/rulebook-carried.ts`, `src/server/rulebook/breakfree.ts`. Kept by what the line
+leaves on them, with a mark that it lasts. No new kind of event. Tests: `tests/unit/rulebook-bonds.test.ts`. With the stand-in only.
+
+## R271. Oil on the ground, and lit
+
+“You can take the Utilize action to pour an Oil flask on level ground to cover a 5-foot-square area within 5 feet of yourself. If
+lit, the oil burns until the end of the turn 2 rounds from when the oil was lit (or 12 seconds) and deals 5 Fire damage to any
+creature that enters the area or ends its turn there. A creature can take this damage only once per turn.”
+
+- *Pour out oil* is laid on the map like caltrops (R238), one square, and uses up a flask. It does nothing to anybody until it is lit.
+- *Light the oil* takes a Bonus Action and a Tinderbox, or a flame already in hand, within 5 feet of it. “Using it to light a Candle,
+  Lamp, Lantern, or Torch—or anything else with exposed fuel—takes a Bonus Action.”
+- A spell of fire whose area covers the oil lights it too: *Burning Hands*, *Delayed Blast Fireball*, *Fireball*, *Fire Storm*,
+  *Flaming Sphere* and *Meteor Swarm*. “Flammable objects in the area that aren’t being worn or carried start burning.”
+- Lit under somebody, it gets them as their turn ends, and not as it is lit (pick 1679): the book names entering it and ending a
+  turn there.
+- It is out when the fight is over, and nobody gathers it up again. Throwing a flask at somebody is as it was (R220).
+
+Not done: a Fire Bolt aimed at the oil, a Flaming Sphere rolled over it later than its casting, and webs that burn. Whoever the app
+plays pours none and lights none (pick 1680).
+
+Code: `src/shared/rulebook-spills.ts`, `src/server/rulebook/spills.ts`. Tests: `tests/unit/rulebook-oil.test.ts`. With the stand-in
+only.
+
+## R272. Call Lightning in a storm
+
+“If you’re outdoors in a storm when you cast this spell, the spell gives you control over that storm instead of creating a new one.
+Under such conditions, the spell’s damage increases by 1d10.”
+
+Whether there is a storm is the story’s to say. The app reads it off the scene’s weather and place, and off a storm named as one in
+the last words told. Where there is a sky the spell then has a tick for it, set as the app reads it, and whoever casts can say
+otherwise (pick 1681). Under a roof or in a cave there is nothing to tick. What it was cast in counts for as long as the spell lasts,
+each time the lightning is called down again (pick 1682).
+
+Code: `src/shared/rulebook-storm.ts`, `skyNow` in `src/server/rulebook/board.ts`. Tests: `tests/unit/rulebook-storm.test.ts`. With
+the stand-in only.
+
+## R273. A Roper’s tentacles, bodies that are gone, and what rises out of one
+
+These are the last sentences of the book’s attacks that the app read and could not play (R263).
+
+**A Roper** holds up to six people at once. “The target has the Grappled condition (escape DC 14) from one of six tentacles, and the
+target has the Poisoned condition until the grapple ends.”
+
+- Each tentacle can be struck at by itself: “freeing a creature it has Grappled when destroyed (AC 20, HP 10, Immunity to Poison and
+  Psychic damage). Damaging the tentacle deals no damage to the roper, and a destroyed tentacle regrows at the start of the roper’s
+  next turn.” Whoever is held has *Strike the tentacle*, and so has a friend beside them. Until it has grown back the roper can hold
+  one fewer.
+- It is no attack at somebody other than the grappler, so being Grappled does not put whoever is held at Disadvantage with it, though
+  the poison does (pick 1683).
+- “The roper pulls each creature Grappled by it up to 30 feet straight toward it.” *Reel* is part of its Multiattack, and it thinks for
+  itself: it takes hold of whoever it has not got, reels in, and bites.
+- A Kraken’s ten tentacles and a Roc’s two talons are counted the same way, and both keep whoever they hold Restrained.
+
+**No body is left** of somebody a Gibbering Mouther or a Mummy kills: “Its body is then absorbed into the mouther, leaving only
+equipment behind.” And “A creature dies and turns to dust if reduced to 0 Hit Points by this attack.” A fiend, a celestial or a genie that
+dies away from home leaves none either: “If the djinni dies outside the Elemental Plane of Air, its body dissolves into mist”. The
+line says so, and every spell that asks for a body (*Revivify*, *Raise Dead*, *Gentle Repose*) is refused with the reason. A scene whose place
+names their home leaves the body where it is (pick 1684). That such a one lives on at home is the story’s to tell.
+
+**What rises.** “If a Humanoid is slain by this attack, a Shadow rises from the corpse 1d4 hours later.” And of a Wight’s Life Drain:
+“A Humanoid slain by this attack rises 24 hours later as a Zombie under the wight’s control, unless the Humanoid is restored to life
+or its body is destroyed. The wight can have no more than twelve zombies under its control at a time.”
+
+- The line of the blow keeps what will come and when it was struck. The player is not told beforehand (pick 1685).
+- It comes once the story’s clock has gone that far, no fight is on, and the story is where the body lies, which is told by the
+  place’s name (pick 1686). With no hour on the story’s clock nothing rises.
+- A Shadow is somebody new beside the body, and a Zombie is the body itself on its feet. Each has the book’s own stat block, and joins the
+  scene. *Undo* takes it back with its line.
+- Whoever was brought back to life, or has no body left, is spared it. Only whoever the blow itself kills counts as slain by it, and not
+  somebody it left dying (pick 1687).
+
+Not done: a shot at a Roper’s tentacle (only a blow by hand); a body the story itself burned is not known to the app; a Mummy Lord and
+the nagas, who come back by themselves, and a Vampire’s buried victim. The map still shows somebody who lies dead where they fell.
+
+Code: `src/shared/rulebook-grapple.ts`, `src/shared/rulebook-web.ts`, `src/server/rulebook/web.ts`, `src/shared/rulebook-rushes.ts`,
+`src/shared/rulebook-remains.ts`, `src/server/rulebook/remains.ts`. No new kind of event and nothing beside the story: how a body went
+is on the damage, and what will rise on the line of the blow. Tests: `tests/unit/rulebook-roper.test.ts` and
+`tests/unit/rulebook-remains.test.ts`. With the stand-in only.

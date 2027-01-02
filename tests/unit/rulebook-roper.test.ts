@@ -120,8 +120,10 @@ describe("in a fight", () => {
     expect(f.last().text).toContain("The tentacle holds still, with 3 Hit Points left.");
     expect(on(f.sam)).toEqual(["grappled", "poisoned"]);
     expect(f.hp(f.walter)).toBe(roperHp);
-    // Poisoned: the lower of two counts.
+    // Poisoned: the lower of two counts. Being Grappled is no hindrance: the tentacle is the grappler's own.
     expect(f.last().text).toContain("the lower counts");
+    expect(f.last().dice.use!.notes).toContain("Poisoned: Disadvantage on their attacks.");
+    expect(f.last().dice.use!.notes!.join(" ")).not.toContain("Grappled");
     f.until(f.sam);
   });
 
