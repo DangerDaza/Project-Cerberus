@@ -85,7 +85,7 @@ if (standIn) {
   const builtin = new BuiltinEmbedder({ model, modelsDir });
   if (!builtin.downloaded()) {
     if (!flags.has("--download")) {
-      stop(`The model "${model.id}" is not in ${modelsDir}.\n  Download it in Cerberus, in Settings under Search by meaning, run this again with --download, or point --models at the folder that holds it.`);
+      stop(`The model "${model.id}" is not in ${modelsDir}.\n  Download it in Cerberus, in Settings under Memory, run this again with --download, or point --models at the folder that holds it.`);
     }
     console.log(`\n  Fetching "${model.id}" (about ${model.megabytes} MB) into ${modelsDir} ...`);
     let shown = -1;

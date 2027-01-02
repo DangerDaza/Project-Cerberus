@@ -19,7 +19,12 @@ const READ_LABEL: Record<InsightRead, string> = {
   unclear: "Could not be read",
 };
 
-export function Heard({ worldId, storyId }: { worldId: string; storyId: number }) {
+/**
+ * `of` makes it one speaker's, on their own page: what they told your character, with the button that reads them.
+ * `mine` is everything your character was told, by anyone, on your character's own page.
+ */
+export function Heard({ worldId, storyId, of, mine, storyTitle, quiet }: { worldId: string; storyId: number; of?: { id: number; name: string }; mine?: boolean; storyTitle?: string; quiet?: boolean }) {
+  const inset = of !== undefined || mine === true;
   const [state, setState] = useState<PlayState | null>(null);
   const [heard, setHeard] = useState<HeardLine[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -42,12 +47,12 @@ export function Heard({ worldId, storyId }: { worldId: string; storyId: number }
   }, [load]);
 
   if (error) {
-    return (
-      <PageError message={error} onRetry={() => void load()} />
-    );
+    return inset ? <Notice>{error}</Notice> : <PageError message={error} onRetry={() => void load()} />;
   }
   if (!state || !heard) {
-    return (
+    return inset ? (
+      quiet ? null : <Loading what="what you have heard" />
+    ) : (
       <main className="page">
         <Loading what="what you have heard" />
       </main>
@@ -69,30 +74,34 @@ export function Heard({ worldId, storyId }: { worldId: string; storyId: number }
   const player = state.people.find((p) => p.id === state.story.playerId)?.name ?? "your character";
   const nameOf = (id: number): string => state.people.find((p) => p.id === id)?.name ?? "Someone";
   // Newest first, under whoever said it.
-  const speakers = [...new Set([...heard].reverse().map((l) => l.saidById))];
+  const speakers = [...new Set([...heard].reverse().map((l) => l.saidById))].filter((id) => !of || id === of.id);
+  if (inset && quiet && speakers.length === 0) return null;
+  const Frame = inset ? "div" : "main";
 
   return (
     <>
-      <main className="page">
-        <div className="page-head">
-          <div>
-            <h1>What you have heard</h1>
-            <p>
-              Everything someone told {player} in this story. It is their word, not a fact. You can read a person once, as they say it, while they are still in the scene: the app rolls, and tells
-              you only how they seemed. It cannot tell you whether the thing is so.
-            </p>
+      <Frame className={inset ? "heard-of" : "page"} data-heard-of={of?.name} data-heard-mine={mine || undefined}>
+        {!inset && (
+          <div className="page-head">
+            <div>
+              <h1>What you have heard</h1>
+              <p>
+                Everything someone told {player} in this story. It is their word, not a fact. You can read a person once, as they say it, while they are still in the scene: the app rolls, and tells
+                you only how they seemed. It cannot tell you whether the thing is so.
+              </p>
+            </div>
           </div>
-        </div>
+        )}
         {problem && <Notice onDismiss={() => setProblem(null)}>{problem}</Notice>}
-        {heard.length === 0 ? (
+        {speakers.length === 0 ? (
           <div className="empty">
-            <p>Nobody has told {player} anything yet that the notes kept as their word.</p>
+            <p>{of ? `${of.name} has told ${player} nothing yet that the notes kept as their word.` : `Nobody has told ${player} anything yet that the notes kept as their word.`}</p>
           </div>
         ) : (
           speakers.map((id) => (
             <section key={id} className="section" data-speaker={nameOf(id)}>
               <div className="section-head">
-                <h3>{nameOf(id)}</h3>
+                {of ? storyTitle && <h4>In “{storyTitle}”</h4> : mine ? <h4>{storyTitle ? `${nameOf(id)}, in “${storyTitle}”` : nameOf(id)}</h4> : <h3>{nameOf(id)}</h3>}
               </div>
               <ul className="memory-list">
                 {[...heard]
@@ -131,7 +140,7 @@ export function Heard({ worldId, storyId }: { worldId: string; storyId: number }
             </section>
           ))
         )}
-      </main>
+      </Frame>
     </>
   );
 }

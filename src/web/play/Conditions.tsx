@@ -3,7 +3,7 @@
 // book's, which sit in the same list; the code calls both conditions. The panel never says which condition is acting and which is
 // waiting, for anyone: that would give away a sealed one that outranks them.
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   RANK_LABEL,
   RANK_ORDER,
@@ -26,6 +26,8 @@ export interface ConditionActions {
   give: (personId: number, input: ConditionInput) => Promise<boolean>;
   end: (conditionId: number, reason: string) => Promise<boolean>;
   remove: (conditionId: number) => Promise<boolean>;
+  /** The tags of this world to pick from. Left out, the set every world starts with is offered. */
+  cards?: () => Promise<readonly ConditionCard[]>;
   /** What the page said when the last thing asked of it was refused. A dialog covers the page's own notice, so the dialog says it too. */
   said?: string | null;
 }
@@ -220,7 +222,8 @@ function ConditionDetails({
 }
 
 /** What a condition makes someone do, in a line: said beside its name, before it is picked. */
-const cardWords = (c: ConditionCard): string =>
+/** What a card does, in one line. */
+export const cardWords = (c: ConditionCard): string =>
   [
     ["Must", c.must],
     ["Can't", c.cant],
@@ -248,7 +251,18 @@ function GiveCondition({
   actions: ConditionActions;
 }) {
   // The app never decides how your own character feels: only the body.
-  const cards = STARTER_CONDITIONS.filter((c) => !isPlayer || c.rank === "body");
+  // The tags as this world has them: its own words for one it changed, and the ones it wrote.
+  const [worldCards, setWorldCards] = useState<readonly ConditionCard[]>(STARTER_CONDITIONS);
+  const read = actions.cards;
+  useEffect(() => {
+    let gone = false;
+    void read?.().then((c) => !gone && setWorldCards(c), () => undefined);
+    return () => {
+      gone = true;
+    };
+    // Read once, as the dialog opens.
+  }, []);
+  const cards = worldCards.filter((c) => !isPlayer || c.rank === "body");
   const ranks = RANK_ORDER.filter((r) => !isPlayer || r === "body");
   const [picked, setPicked] = useState<string | null>(null);
   const [open, setOpen] = useState<Condition | null>(null);

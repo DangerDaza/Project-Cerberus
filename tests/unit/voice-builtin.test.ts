@@ -554,7 +554,7 @@ describe("through the app's addresses", () => {
     // Switched on with nothing set up, it is the first thing pointed to.
     const on = (await call<VoicesView>("PUT", "/api/voices", { enabled: true })).json;
     expect(on.ready).toBe(false);
-    expect(on.missing).toBe("No voice service is set up yet. Download Cerberus's own voice, which needs no key, or add a voice service: both are in Settings, under Voices.");
+    expect(on.missing).toBe("No voice service is set up yet. Download Cerberus's own voice, which needs no key, or add a voice service: both are in Settings, under Voice.");
     expect(engine.calls.pipelines).toEqual([]);
   });
 
@@ -680,7 +680,7 @@ describe("through the app's addresses", () => {
 
   it("is tried by having it read one line, which says how fast it is on this PC", async () => {
     const before = await call<BuiltinTryResult>("POST", "/api/voices/builtin/try", {});
-    expect(before.json).toEqual({ ok: false, ms: 0, soundMs: 0, warm: false, error: "Cerberus's own voice is not on this PC yet. Download it in Settings, under Voices." });
+    expect(before.json).toEqual({ ok: false, ms: 0, soundMs: 0, warm: false, error: "Cerberus's own voice is not on this PC yet. Download it in Settings, under Voice." });
     await download();
     const found = await call<BuiltinTryResult>("POST", "/api/voices/builtin/try", {});
     expect(found.status).toBe(200);

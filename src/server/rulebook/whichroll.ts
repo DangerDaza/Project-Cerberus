@@ -153,7 +153,7 @@ export async function askStory<T>(app: AppDb, play: Play, world: WorldDb, storyI
 /** Asks which roll the latest of the story, and the line the player has begun, call for. */
 export async function whichRoll(app: AppDb, play: Play, world: WorldDb, storyId: number, raw: { line?: unknown }, signal?: AbortSignal): Promise<WhichRoll> {
   if (!world.getStory(storyId)) throw new UserError("That story doesn't exist in this world.", 404);
-  if (getSetting(world).mode === "off") throw new UserError("This world is not played by the rule book. It can be switched on on the world's Rule book page.", 409);
+  if (getSetting(world).mode === "off") throw new UserError("This world is not played by the rule book. It can be switched on in Settings, under Rules.", 409);
   if (play.isWriting(world, storyId)) throw new UserError("The narrator is still writing. Wait for it to finish, or press Stop.", 409);
   const state = play.getState(world, storyId);
   const here = new Set([state.story.playerId, ...state.cast.filter((c) => c.present).map((c) => c.personId)]);

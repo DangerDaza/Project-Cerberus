@@ -9,6 +9,8 @@ import { fileURLToPath } from "node:url";
 process.env.CERBERUS_DATA = mkdtempSync(join(tmpdir(), "cerberus-e2e-"));
 process.env.CERBERUS_PORT ??= "42171";
 process.env.CERBERUS_STANDIN_DELAY_MS ??= "8";
+// A connection nobody is using stays open for the whole run: a test's request sent as the server closes one is lost.
+process.env.CERBERUS_KEEP_ALIVE_MS ??= "600000";
 // The heads start asleep and their dice always come up lowest, so every run plays the same story.
 process.env.CERBERUS_HEADS ??= "off";
 process.env.CERBERUS_HEAD_DICE ??= "low";

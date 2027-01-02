@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import type { HeardLine } from "../../src/shared/rules.ts";
 import type { PlayState, PromptView, WorldDetail } from "../../src/shared/types.ts";
-import { chapter, json, openElse, openStory, say, yesTakeAway } from "./helpers.ts";
+import { chapter, json, openElse, openStory, say, yesTakeAway, yourPage } from "./helpers.ts";
 
 // What people are saying, and what your character has heard. The stand-in
 // reads "NAME passes on what she heard." as NAME telling the talk she was
@@ -50,7 +50,8 @@ test("write a rumour, hear it in the story, and read the one who told it", async
   // She says it. It is kept as her word, under her name.
   await say(page, `Sarah passes on what she heard. ${TOLD}`);
   await openElse(page, "What you have heard");
-  await expect(page.getByRole("heading", { name: "What you have heard" })).toBeVisible();
+  // It is on the page of the character you play, under Memory: everything they were told, by anyone.
+  await expect(yourPage(page).locator("[data-heard-mine]")).toBeVisible();
   const line = page.locator("[data-heard]", { hasText: TOLD });
   await expect(page.locator('[data-speaker="Sarah"]')).toContainText(TOLD);
   await expect(line).toContainText("Scene 1");
@@ -71,8 +72,7 @@ test("write a rumour, hear it in the story, and read the one who told it", async
   expect(again.status()).toBe(400);
 
   // The world's page shows that it reached your character, from whom, and in which words.
-  await page.goto(`/#/world/${worldId}`);
-  await chapter(page, "Rumours");
+  await page.goto(`/#/world/${worldId}/talk`);
   await expect(page.locator(".rumour")).toContainText("Your character heard it from Sarah in A quiet night: “Sarah passes on what she heard.”");
 });
 

@@ -57,6 +57,7 @@ import type {
   Arc,
   Condition,
   ConditionInput,
+  ConditionCard,
   Cover,
   CoverInput,
   HeadName,
@@ -72,6 +73,7 @@ import type {
   QuestKind,
   Rumour,
   RumourInput,
+  TagCardsView,
 } from "../shared/rules.ts";
 import type { StoryUsage } from "../shared/usage.ts";
 import type { WordView } from "../shared/wordof.ts";
@@ -324,6 +326,7 @@ export const api = {
   setWord: (on: boolean) => call<AppState>("PUT", "/api/word", { on }),
   // The web of a world: links, who has what, deaths, and what someone or somewhere has been through.
   setLinks: (on: boolean) => call<AppState>("PUT", "/api/links", { on }),
+  setInventory: (on: boolean) => call<AppState>("PUT", "/api/inventory", { on }),
   web: (worldId: string) => call<WebView>("GET", `${worldPath(worldId)}/web`),
   workOutLinks: (worldId: string) => call<{ added: number; web: WebView }>("POST", `${worldPath(worldId)}/web/work-out`, {}),
   setBetween: (change: Partial<BetweenTuning>) => call<AppState>("PUT", "/api/between", change),
@@ -594,6 +597,12 @@ export const api = {
   /** Asks an AI once which stat blocks the latest of the story calls for, and how many. Nobody is brought in by it. */
   bookOpponentsFill: (worldId: string, storyId: number) => call<OpponentsFilled>("POST", `${storyPath(worldId, storyId)}/book/opponents/fill`, {}),
 
+  /** Everyone's tags in a world. A sealed one is never among them: the server does not hand it over. */
+  conditions: (worldId: string) => call<{ conditions: Condition[] }>("GET", `${worldPath(worldId)}/conditions`),
+  /** The cards a tag is given from in this world. */
+  tags: (worldId: string) => call<TagCardsView>("GET", `${worldPath(worldId)}/tags`),
+  setTags: (worldId: string, cards: readonly ConditionCard[]) => call<TagCardsView>("PUT", `${worldPath(worldId)}/tags`, { cards }),
+  resetTags: (worldId: string) => call<TagCardsView>("DELETE", `${worldPath(worldId)}/tags`),
   giveCondition: (worldId: string, personId: number, input: ConditionInput) =>
     call<{ conditions: Condition[] }>("POST", `${worldPath(worldId)}/people/${personId}/conditions`, input),
   endCondition: (worldId: string, conditionId: number, reason: string, storyId: number | null) =>

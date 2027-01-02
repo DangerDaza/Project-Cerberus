@@ -34,18 +34,38 @@ for (const [name, size] of [["a computer", { width: 1440, height: 900 }], ["a ph
 
     const sarah = await openPerson(page, worldId, "Sarah");
     await expect(sarah.locator("[data-stage]")).toBeInViewport();
-    const tabs = sarah.getByRole("tab");
-    await expect(tabs).toHaveText(["Identity", "Appearance", "Dialogue", "Description", "Relationships", "Secrets", "Voice"]);
-    for (const tab of await tabs.all()) {
-      await expect(tab).toBeInViewport({ ratio: 1 });
-      await tab.click();
-      await expect(tab).toHaveAttribute("aria-selected", "true");
-      await expect(sarah.getByRole("tabpanel")).toHaveCount(1);
-      expect(await sarah.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    const words = ["Identity", "Appearance", "Dialogue", "Description", "Voice", "Secrets and Knives", "Tags", "Inventory", "Quests", "Relationships", "Memory"];
+    const sideways = (): Promise<number> => sarah.evaluate((el) => el.scrollWidth - el.clientWidth);
+    if (size.width > 760) {
+      // Two rows of tabs, each under its name, and all of them in sight.
+      const tabs = sarah.getByRole("tab");
+      await expect(sarah.locator('[role="tab"] .tab-word')).toHaveText(words);
+      await expect(sarah.locator(".workshop-row-name")).toHaveText(["Who they are", "In the story"]);
+      for (const tab of await tabs.all()) {
+        await expect(tab).toBeInViewport({ ratio: 1 });
+        await tab.click();
+        await expect(tab).toHaveAttribute("aria-selected", "true");
+        await expect(sarah.getByRole("tabpanel")).toHaveCount(1);
+        expect(await sideways()).toBeLessThanOrEqual(0);
+      }
+      // The arrow keys go along the tabs, and round.
+      await page.keyboard.press("ArrowRight");
+      await expect(sarah.getByRole("tab", { name: "Identity" })).toBeFocused();
+    } else {
+      // On a narrow screen the tabs are a list of parts, and a part opens in the list's place.
+      const all = sarah.locator("[data-all-parts]");
+      await all.click();
+      await expect(sarah.locator('[role="tab"] .tab-word')).toHaveText(words);
+      expect(await sideways()).toBeLessThanOrEqual(0);
+      for (const word of words) {
+        await sarah.getByRole("tab", { name: word }).click();
+        await expect(sarah.getByRole("tabpanel")).toHaveCount(1);
+        await expect(sarah.getByRole("tab")).toHaveCount(0);
+        expect(await sideways()).toBeLessThanOrEqual(0);
+        await all.click();
+      }
+      await sarah.getByRole("tab", { name: "Identity" }).click();
     }
-    // The arrow keys go along the tabs, and round.
-    await page.keyboard.press("ArrowRight");
-    await expect(sarah.getByRole("tab", { name: "Identity" })).toBeFocused();
     await expect(sarah.getByLabel("Name", { exact: true })).toBeVisible();
     await expect(sarah.getByRole("button", { name: "Save", exact: true })).toBeInViewport();
   });

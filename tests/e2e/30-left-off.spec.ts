@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { stateNow, composer, finished, json, openStory, say } from "./helpers.ts";
+import { stateNow, composer, finished, json, openStory, say, settingSwitch } from "./helpers.ts";
 
 // Where you left off: a few quiet lines over the line you write on, when a
 // story is opened hours after its last line. Off until switched on in
@@ -30,7 +30,7 @@ test("switched on in Settings, a story opened three days later says how long ago
   await json(await request.post(`/api/worlds/${story.worldId}/stories/${story.storyId}/quests`, { data: { kind: "promise", text: "Walk the dog before the rain stops" } }));
 
   await page.goto("/#/settings/leftoff");
-  await page.locator("[data-left-off-switch]").getByLabel("Say where I left off").click();
+  await settingSwitch(page, "Recap").click();
   await expect.poll(async () => (await stateNow(request)).leftOff).toBe(true);
 
   // The same sitting: nothing is said.

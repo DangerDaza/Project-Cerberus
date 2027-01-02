@@ -1,14 +1,14 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { MaterialView } from "../../src/shared/rules.ts";
 import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { chapter, stateNow, backToStory, ensureConnected, finished, json, newStreet, openElse, replies, say, sayFrom, drawnAs } from "./helpers.ts";
+import { chapter, openPerson, stateNow, backToStory, ensureConnected, finished, job, json, newStreet, openElse, part, replies, say, sayFrom, settingSwitch, drawnAs } from "./helpers.ts";
 
 // The two heads. The test server starts with them asleep and with dice that
 // always come up lowest, so a roll always strikes, the first piece is always
 // drawn and the first idea is always picked. The stand-in note-taker scores
 // every reply 2, the stand-in head says its piece "comes to a head now", and
 // the stand-in narrator brings in what it is told word for word.
-// What the heads are doing is on the page "The two heads". In the story itself
+// What the heads are doing is in Settings, on the page "Evil and Chaos". In the story itself
 // the only sign of them is colour: red where Evil acted, blue where Chaos did.
 
 const DEBT = "Walter owes the Ferrymen forty crowns and the note falls due this week.";
@@ -19,6 +19,8 @@ const PICTURES = process.env.CERBERUS_PICTURES;
 const panel = (page: Page) => page.locator("#settings-heads");
 const row = (page: Page, head: "evil" | "chaos") => panel(page).locator(`.head-row[data-head="${head}"]`);
 const events = (page: Page) => panel(page).locator(".head-event");
+/** The one switch that wakes both, or sends both to sleep. */
+const awake = (page: Page) => settingSwitch(page, "Both awake");
 
 async function tune(request: APIRequestContext, change: object): Promise<void> {
   await json(await request.put("/api/heads", { data: change }));
@@ -57,8 +59,8 @@ test("the heads sleep until they are woken from their page", async ({ page, requ
   await openElse(page, "The two heads");
   await expect(panel(page)).toContainText("Both are asleep. The narrator works alone");
   // The switch moves once the server has taken the change.
-  await panel(page).getByRole("checkbox").first().click();
-  await expect(panel(page).getByRole("checkbox").first()).toBeChecked();
+  await awake(page).click();
+  await expect(awake(page)).toBeChecked();
   await expect(panel(page)).toContainText("Tension 2 of 10");
   await expect(panel(page)).toContainText("Going well 5 of 10 for your character");
   await expect(row(page, "evil")).toContainText("Starts counting once things go 8 or better.");
@@ -69,6 +71,8 @@ test("the heads sleep until they are woken from their page", async ({ page, requ
   await expect(panel(page)).toContainText("What they are doing is hidden");
   await expect(row(page, "evil")).toHaveCount(0);
   await page.reload();
+  // Opened afresh, not from a story, what they are doing is folded away until it is asked for.
+  await panel(page).getByText("What they are doing lately").click();
   await expect(panel(page)).toContainText("What they are doing is hidden");
   await panel(page).getByRole("button", { name: "Show what the heads are doing" }).click();
   await expect(row(page, "evil")).toBeVisible();
@@ -136,11 +140,12 @@ test("Evil is handed a Knife, its page shows its working, the narrator is told o
   expect(state.heads.tension[2]).toMatchObject({ score: 8, byHand: true, read: 2 });
   expect(state.heads.going[2]).toMatchObject({ score: 9, byHand: true, read: 5 });
 
-  // The world's page lists the Knife, and a chance card can be written there.
-  await page.goto(`/#/world/${worldId}`);
-  await chapter(page, "Knives and chance");
-  await expect(page.locator('[data-material="knives"]')).toContainText(DEBT);
-  await expect(page.locator('[data-material="knives"]')).toContainText("On Walter Brask");
+  // The Knife is on the page of whoever it is on, and a chance card is written under Random events.
+  const walter = await openPerson(page, worldId, "Walter Brask", "Secrets");
+  await expect(walter.locator("[data-knives-of]")).toContainText(DEBT);
+  await page.goto(`/#/world/${worldId}/chance`);
+  await expect(page.locator('[data-material="cards"]')).toBeVisible();
+  await expect(page.locator('[data-material="knives"]')).toHaveCount(0);
   await page.getByRole("button", { name: "Add a card" }).click();
   const form = page.getByRole("dialog", { name: "A new chance card" });
   await form.getByLabel("Which way it falls").selectOption("good");
@@ -148,12 +153,13 @@ test("Evil is handed a Knife, its page shows its working, the narrator is told o
   await form.getByRole("button", { name: "Save" }).click();
   await expect(page.locator('[data-material="cards"]')).toContainText("A travelling fair sets up on the common.");
   await expect(page.locator('[data-material="cards"]')).toContainText("Good luck");
-  await page.getByRole("button", { name: "Add a Knife" }).click();
+  const callum = await openPerson(page, worldId, "Callum Reyes", "Secrets");
+  await callum.locator("[data-knives-of]").getByRole("button", { name: "Add a Knife" }).click();
   const knife = page.getByRole("dialog", { name: "A new Knife" });
-  await knife.getByLabel("Who it is on").selectOption({ label: "Callum Reyes" });
+  await expect(knife.getByLabel("Who it is on")).toBeDisabled();
   await knife.getByLabel("What is true").fill("Callum took forty pounds from the till at Hollin's and has not put it back.");
   await knife.getByRole("button", { name: "Save" }).click();
-  await expect(page.locator('[data-material="knives"] [data-knife]')).toHaveCount(2);
+  await expect(callum.locator("[data-knives-of] [data-knife]")).toHaveCount(1);
 });
 
 test("a head's colour is full while its reply is the newest, and drained once the story has moved on", async ({ page, request }) => {
@@ -209,7 +215,7 @@ test("Chaos acts once the story is calm, the story shows it in blue, and the sli
   await event.getByRole("button", { name: "Too much" }).click();
   await expect(row(page, "chaos")).toContainText("Leaving the story alone for 3 more replies.");
 
-  await panel(page).getByText("Tune the heads").click();
+  await panel(page).locator("summary", { hasText: "Fine-tune" }).click();
   const slider = panel(page).getByRole("slider", { name: /Counts while tension is at most/ });
   await slider.focus();
   await slider.press("ArrowRight");
@@ -263,35 +269,44 @@ test("what a person does once their secret is out is written with it, and the ne
 
 test("Settings chooses which AI thinks for each head", async ({ page, request }) => {
   await ensureConnected(request);
+  // Which AI, in the table of who does what; whether it acts at all, on the heads' own page.
+  await page.goto("/#/settings/jobs");
+  const evil = job(page, "Evil");
+  await expect(evil.ai).toHaveValue("");
+  await expect(evil.ai.locator("option").first()).toHaveText("The narrator's");
+  await evil.effort.selectOption("high");
   await page.goto("/#/settings/heads");
-  const evil = page.locator('[data-head-job="evil"]');
-  await expect(evil.getByLabel("Which AI thinks for Evil")).toHaveValue("");
-  await evil.getByLabel("Effort").selectOption("high");
   // The page shows it at once; it is loaded again only when it has been saved.
   const saved = page.waitForResponse((r) => r.request().method() === "PUT" && r.request().postData()?.includes('"enabled":false') === true && r.ok());
-  await evil.getByRole("checkbox", { name: "Let Evil act" }).uncheck();
-  await expect(evil.getByLabel("Effort")).toBeDisabled();
+  await settingSwitch(page, "Evil").uncheck();
   await saved;
   await page.reload();
-  await expect(page.locator('[data-head-job="evil"]').getByRole("checkbox", { name: "Let Evil act" })).not.toBeChecked();
-  await expect(page.locator('[data-head-job="chaos"]').getByRole("checkbox", { name: "Let Chaos act" })).toBeChecked();
+  await expect(settingSwitch(page, "Evil")).not.toBeChecked();
+  await expect(settingSwitch(page, "Chaos")).toBeChecked();
+  expect((await stateNow(request)).evil).toMatchObject({ enabled: false, effort: "high" });
+  // The table says it is off, and where that is switched.
+  await page.goto("/#/settings/jobs");
+  await expect(page.locator('[data-job="evil"]')).toContainText("Switched off");
   // Put it back for the tests that follow.
-  await page.locator('[data-head-job="evil"]').getByRole("checkbox", { name: "Let Evil act" }).check();
-  await page.locator('[data-head-job="evil"]').getByLabel("Effort").selectOption("medium");
+  await evil.effort.selectOption("medium");
+  await page.goto("/#/settings/heads");
+  await settingSwitch(page, "Evil").check();
+  await expect.poll(async () => (await stateNow(request)).evil).toMatchObject({ enabled: true, effort: "medium" });
 });
 
 test("two quick changes to a head are saved in the order they were made, however slow the first one is", async ({ page, request }) => {
   await ensureConnected(request);
-  await page.goto("/#/settings/heads");
-  const evil = page.locator('[data-head-job="evil"]');
+  await page.goto("/#/settings/jobs");
   await page.route("**/api/heads/evil", async (route) => {
     if (route.request().postData()?.includes('"enabled":true')) await new Promise((done) => setTimeout(done, 600));
     await route.continue();
   });
   const before = page.waitForResponse((r) => r.request().postData()?.includes('"enabled":true') === true);
   const after = page.waitForResponse((r) => r.request().postData()?.includes('"enabled":false') === true);
-  await evil.getByLabel("Effort").selectOption("high");
-  await evil.getByRole("checkbox", { name: "Let Evil act" }).uncheck();
+  // The effort is in the table under AI, the switch on the heads' own page: the two are one saved thing.
+  await job(page, "Evil").effort.selectOption("high");
+  await (await part(page, "Evil and Chaos")).click();
+  await settingSwitch(page, "Evil").uncheck();
   await Promise.all([before, after]);
   const kept = await stateNow(request);
   expect(kept.evil).toMatchObject({ enabled: false, effort: "high" });

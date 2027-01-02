@@ -8308,6 +8308,200 @@ not pages, and a saved story knows its parts by them. No prompt the narrator
 reads was changed. Sibyl's rules name one page by its new name, so that she
 sends a player to a page that exists.
 
+## Settings as one list and one page
+
+**Sg1. One list of thirteen sections, one page beside it.** 2027-01-02. The
+owner, of Settings as it was: "Just throw the current format out like the
+whole left panel into another left panel, thing. Just make it look good.",
+and then "if keeping the current menu is the best way, then do it. But I want
+whatever is best". The layout is a pick. Settings had three columns: the
+app's words, groups that opened into parts, and the part. It is now two: a
+list of sections where the app's words stand, and the section's page. Seven
+sections are a world's own (AI, Writing, Memory, Evil and Chaos, Extras,
+Rules, Advanced) and six hold for every world (Appearance, Voice, Pictures,
+Phone link, Extensions, Backups and updates). The list also has the way back
+to where Settings was opened from, the search, and the world whose settings
+are shown. On a narrow screen the list is a page of its own.
+
+**Sg2. A section is rows.** A row is a name, one plain line and what is set,
+at the right. "More" opens the long text, so nothing that was said is lost
+and nothing has to be read to find a switch. A part that is more than a
+switch (the connections, the presets, a theme) is a block under its name on
+the same page. Every row and block is a part with an address of its own
+(`#/settings/tracker`), which opens its section at that row. A section has
+one too (`#/settings/memory`). The order is one file,
+`src/web/screens/settingsOrder.ts`.
+
+**Sg3. One table says which AI does which job.** Seven parts each had a form
+for the same three things. They are one table under AI, "Who does what":
+Narrator, Memory, Scene tracker, Evil, Chaos, Suggestions and Sibyl the
+helper, each with its AI, model and effort. The switch that turns a job on
+stays with what the job is for: Memory's under Memory, a head's under Evil
+and Chaos. A job that is switched off says so in the table, with the way to
+its switch.
+
+**Sg4. Relationships and Inventory are two switches.** 2027-01-02. The owner,
+of one switch for both: "why are relationships and inventory the same the
+should be seperate". Each now works with the other off. They are still read
+in one request after a reply, so both together cost what one does, and no AI
+is sent a word it was not sent before: a switch that is off leaves its half
+of the answer unused and its part of what the narrator is told unsaid. A
+death and a new place are kept either way. Cerberus Core's piece for them
+turns both.
+
+**Sg5. What merged, and what was only said twice.** Picks. How hard the
+narrator thinks was set in two places, and is now the narrator's Effort in
+the table. "Whether it thinks" and "Send this to another AI" were copies of
+two of Model settings' own, and are there only. How long a reply may be, in
+tokens, stays in Model settings as the hard stop, and says that the length in
+words is under Writing. The two switches against habits in the writing are
+two rows of Writing. Fine-tuning Evil and Chaos is behind three plain choices
+for each, Rarely, Sometimes and Often, where Sometimes is what Cerberus
+starts with; the numbers are still there, under Fine-tune.
+
+**Sg6. Three things moved into Settings.** Picks. How a world is played by
+the rule book, and the switches that go with it, were on the world's Rule
+book page and are the section Rules. A world's preset was picked on About
+this world and is a row of Writing, above the list of presets. The Phone
+link page and the part of Settings about other devices said half each: they
+are one page, the section Phone link, and the word in the app's list leads
+to it. Old addresses lead on: `#/phone`, and the parts that are now lines of
+the table or rows (`narrator`, `sibyl`, `fresh`).
+
+**Sg7. What waits for a later step.** Eleven settings the plan could not
+justify are still here, as they were, until the owner has said what goes:
+Cerberus Core, Both awake, the second story the app plays, World builder,
+Branches, Recap, Show how it came to be so, the cut of a first question,
+Search by meaning's choice of model, Another branch, and What is running.
+
+## A character's page in two rows
+
+**Cp1. Two rows of tabs: who they are, and in the story.** 2027-01-02. The
+owner, going through the plan aloud, said yes to each of these: everyone
+gets an inventory tab, what is owed and promised goes "on the character
+sheet", what you have heard is kept in "a hidden spot of the character",
+memory is split by character, and Knives go "on character cards". A
+character's page had one row of tabs, all of them things you write. It now
+has two rows, each under its name. "Who they are" is Identity, Appearance,
+Dialogue, Description, Voice, Attributes and "Secrets and Knives", saved
+with Save as before. "In the story" is Tags, Inventory, Quests,
+Relationships, Memory and Reputation, and everything there saves as it is
+changed. That the page stays a page over the list of characters, and is not
+a place of its own, is a pick: Back already closes it, and nothing typed is
+lost by looking at another tab.
+
+**Cp2. A tab is the same list its old page holds.** A pick. Inventory is
+the world's Inventory with only what this character has, under Wearing,
+Carrying and Owns, and in a world played by the rule book what the book
+counts on them. Quests is the story's Quests that name them, or all of them
+on the character you play. Memory is the world's Memory about them, with two
+folds at its foot: "What they told you", where the Read button is, and "What
+they know". Reputation is there only on a character who is played, with
+Reputation switched on. So a thing is mended in one place whichever way it
+was reached, and nothing is kept twice. The old pages stay until the Atlas
+is redone.
+
+**Cp3. Tags on the page.** 2027-01-02. The owner: "We also need to add tags
+to character sheets and make a tags menu item where you can edit them". The
+Tags tab shows what a character is under now, with the same words to press
+as Who is here, and gives another. It reads tags through the same door as
+the rest of the screen, which hands over only tags that are not sealed from
+the player: a sealed tag is neither shown nor counted. The page where the
+tags themselves are edited comes with the Atlas.
+
+**Cp4. A number says how much a tab holds.** A pick. Tags, Inventory,
+Quests and Memory carry a count, and a tab with nothing says 0, so an empty
+tab is known to be empty without opening it. The counts are read from the
+lists the tabs show.
+
+**Cp5. This story, or every story.** A pick. Opened from inside a story,
+the tabs speak of that story, and the scene tracker's lines about the
+character are under their name. Opened from the world, they speak of every
+story, each part under its story's name.
+
+**Cp6. A character has an address.** `#/world/<world>/people/<number>`
+opens their page and `…/<number>/memory` opens it at a tab; `told` opens
+Memory with what they told you unfolded. A name in Who is here leads there.
+The address is left as it is when the page is closed, so Back closes the
+page and a second Back leaves.
+
+**Cp7. On a narrow screen the tabs are a list.** A pick. Thirteen tabs do
+not fit a phone. There the two rows are a list, each part with a line of
+what is in it and its count. A part opens in the list's place, with the way
+back above it, and Back leads to the list before it leaves the page. A part
+of the story has the screen to itself. Someone new has no list: their form
+is open.
+
+## The Atlas in three groups
+
+**Ag1. Three groups, each page said once.** 2027-01-02. The owner asked for
+"each category, each part of the settings menu to have a name that makes
+sense. That other people will recognize, as, oh, that's the place where all
+the maps are." The Atlas had four groups and twenty-two pages. It has three
+groups: "Characters and places" (Characters, Places, Maps, Relationships,
+Tags, Schedules), "What is happening" (Scene tracker, History, Rumours,
+Plots, Big changes, Revenge, Memory, Mystery) and "Lore and rules"
+(Lorebooks, Random events, Homebrew, About this world, World builder).
+Schedules, Mystery and the World builder are there only once switched on,
+and Homebrew only in a world played by the rule book. The grouping and the
+order are picks.
+
+**Ag2. Inside a page of the Atlas the list is the Atlas's own.** The owner:
+"Just throw the current format out like the whole left panel into another
+left panel, thing. Just make it look good." and "if keeping the current menu
+is the best way, then do it. But I want whatever is best". A pick: the
+Atlas's front page names its pages once, each with a line, and the list at
+the left there is short (Stories, Atlas, Sibyl, Settings, Guide). Inside one
+of its pages the list becomes the Atlas's pages under their group names,
+with "Atlas" on top as the way back. Before, the pages were said twice on
+the front page, in the list and on the page. Sibyl stays in both lists,
+because she stands beside whatever page is open.
+
+**Ag3. What is about one character left the Atlas.** The owner said yes to
+each: "Who has what" goes and everyone gets an inventory tab; what is owed
+and promised goes "on the character sheet"; "What you have heard" is kept
+in "a hidden spot of the character"; Knives go "on character cards". Those
+tabs were built with the character's page (Cp1 to Cp7). The Atlas's pages
+Inventory, Quests, What you have heard, Reputation, At this hour and Knives
+and chance are gone, and their addresses lead on: Inventory to Characters,
+Quests, What you have heard and Reputation to the page of whoever is played
+at that tab, At this hour to Schedules, Knives and chance to Random events.
+A pick: the page of the character you play has a fold "What they have been
+told" with everything they were told by anyone, since the old page was
+theirs. In a story, "Your character" among its other pages opens that page,
+and says how many quests are open.
+
+**Ag4. Random events, Maps and Homebrew.** The owner asked that chance
+cards get "an easy spot and a name that explains them". The chance cards
+are the page "Random events". The Rule book page held three unlike things:
+how the world is played went to Settings (Sg1 to Sg7), the maps a fight can
+be on are the page "Maps", and a world's own species, subclasses,
+backgrounds, feats and spells are the page "Homebrew", at the address the
+Rule book page had. That a card is still called a chance card on its own
+page and by the heads is a pick: only the page was renamed.
+
+**Ag5. A Tags page where the tags themselves are changed.** 2027-01-02. The
+owner: "We also need to add tags to character sheets and make a tags menu
+item where you can edit them". Every world starts with the same set of
+tags. On the Tags page a world can reword one, write its own, or take one
+off the list, and put the starting set back. Picks: a world that changes
+anything keeps its whole list; a starting tag keeps its name, because the
+app does things by that name (Hurt ends when healed, the note-taker gives
+the tags of the body by name); a tag somebody already has keeps the words
+it was given with; a tag taken off the list is no longer given by the
+note-taker either. No AI is sent anything new: a reworded tag reaches the
+narrator exactly as a tag written by hand always has.
+
+**Ag6. The Tags page never shows a sealed tag.** "Who has one now" reads
+tags through the same door as every other screen, which leaves out what was
+sealed when it was given. A sealed tag is neither shown nor counted there,
+and nothing says one exists.
+
+**Ag7. Schedules and Memory.** Picks. "At this hour" is the top of the
+Schedules page, for the story that is open or the one played last, and no
+longer a page of its own. The Memory page is headed "Memory" and can show
+the notes about no one in particular, under "About no one: the world".
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

@@ -80,7 +80,7 @@ import type { WordView } from "../shared/wordof.ts";
 import { getDays, hourFor, hourView, recordHourGiven, type HourFor } from "./rules/days.ts";
 import type { HourView } from "../shared/days.ts";
 import { betweenLines, getBetween, STEP } from "./rules/between.ts";
-import { bringLines, getLinks, linkBlock, linkLines, workOutOnce } from "./links/web.ts";
+import { bringLines, getLinks, getThings, linkBlock, linkLines, workOutOnce } from "./links/web.ts";
 import { getNewcomers, keepNewcomers } from "./newcomers/keeping.ts";
 import { dealFor, fillStocks, getFresh, settle, trimmedHistory } from "./fresh/freshening.ts";
 import { carryOver, changeScene, ownFields, sceneNow, setLine, setLock, setOwnFields, standingLines, worldNow } from "./rules/tracker.ts";
@@ -775,7 +775,9 @@ export class Play {
     // What the people here could have heard of the player's character, when that is switched on.
     const word = getWord(this.app) ? wordFor(world, storyId, replyTurnId, { facts: allFacts, recentText }) : null;
     // How those who are here hang together, and what they lived through in other stories.
-    const links = getLinks(this.app) ? linkBlock(linkLines(world, storyId, presentIds, getBetween(this.app).on ? { trustIn: STEP } : {})) : "";
+    // Two switches, each by itself: how people are tied (Relationships), and what they have on them (Inventory).
+    const [ties, things] = [getLinks(this.app), getThings(this.app)];
+    const links = ties || things ? linkBlock(linkLines(world, storyId, presentIds, { ...(getBetween(this.app).on ? { trustIn: STEP } : {}), ties, things })) : "";
     const brings = bringLines(world, storyId, presentIds, allFacts, new Set(recalled.map((r) => r.fact.id)));
     // Where the people of this world would usually be at this hour, when that is switched on.
     const hour = getDays(this.app) ? hourFor(world, storyId, replyTurnId, { facts: allFacts, recentText }) : null;

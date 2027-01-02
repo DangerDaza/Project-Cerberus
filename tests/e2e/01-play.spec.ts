@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { stateNow, editLast, backToStory, composer, elseList, elseWord, ensureConnected, finished, json, newStory, openElse, openStory, replies, say, setNarratorModel, who } from "./helpers.ts";
+import { atlasLine, stateNow, editLast, backToStory, composer, elseList, elseWord, ensureConnected, finished, json, newStory, openElse, openStory, replies, say, setNarratorModel, who } from "./helpers.ts";
 
 // Runs first: the opening test needs a fresh install, with no AI connected yet.
 
@@ -290,16 +290,16 @@ test("Tab opens everything else where you last were, Esc comes back, and typing 
   await page.keyboard.press("Tab");
   // The first time, on the Atlas.
   await expect(page.locator(".atlas")).toBeVisible();
-  await elseWord(page, "Quests").click();
-  await expect(page.getByRole("heading", { name: "Quests", level: 1 })).toBeVisible();
+  await atlasLine(page, "Scene tracker").click();
+  await expect(page.getByRole("heading", { name: "Scene tracker", level: 1 })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(composer(page)).toBeFocused();
 
   // It opens on the page you left.
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("heading", { name: "Quests", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Scene tracker", level: 1 })).toBeVisible();
   // Esc is left alone while it has another job: here, closing a dialog.
-  await elseWord(page, "Who is here").click();
+  await openElse(page, "Who is here");
   await who(page).getByRole("button", { name: "End the scene" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");

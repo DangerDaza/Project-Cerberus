@@ -156,8 +156,10 @@ export interface AppState {
   newcomers: boolean;
   /** Whether places a story makes up are kept as places of the world. On unless switched off in Settings. */
   newPlaces: boolean;
-  /** Whether links between people, places, factions and things are kept from what stories show. On unless switched off in Settings. */
+  /** Relationships: whether who is what to whom is kept from what stories show. On unless switched off in Settings. */
   links: boolean;
+  /** Inventory: whether what people have on them is kept from what stories show. A switch of its own. On unless switched off in Settings. */
+  inventory: boolean;
   /** Whether how people get on is kept after each scene, and how far a number moves for one. */
   between: BetweenTuning;
   /** Whether the narrator is told what the people in a scene could have heard of the player's character. Off until switched on in Settings. */
@@ -388,6 +390,8 @@ export interface WorldDetail extends World {
   now: string;
   /** For a world made from a starter with its secrets kept: how many things it keeps out of sight. */
   kept: KeptCount | null;
+  /** Whether this world is played by the rule book, in either way. */
+  byBook: boolean;
 }
 
 /** How many things a world keeps from whoever plays it. Only the counts: never what they are. */

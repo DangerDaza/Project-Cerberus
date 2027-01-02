@@ -81,7 +81,6 @@ export function ExtensionsSection({ open, onChanged }: { open: boolean; onChange
 
   return (
     <section className="section" id="settings-extensions">
-      <h3>Extensions</h3>
       <p className="muted">
         Small additions made by other people. Each runs in a closed-off frame: it can't reach the internet, your files or your AI keys, and gets only what it asked for and you agreed to.
       </p>

@@ -7,7 +7,7 @@ import { editLast, composer, ensureConnected, json, openElse, openStory, replies
 // which hums and asks no service anything, so no test ever reaches a real
 // voice service or costs a thing.
 
-const section = (page: Page) => page.locator("section", { has: page.getByRole("heading", { name: "Voices", exact: true }) });
+const section = (page: Page) => page.locator("#settings-voices");
 const state = (page: Page) => section(page).locator("[data-voices-state]");
 const listens = (page: Page) => page.getByRole("button", { name: "Listen from here" });
 const rows = (page: Page) => replies(page).first().locator(".beat");
@@ -219,7 +219,7 @@ test("when a voice service lets a line down, the reading ends and says why in th
   await page.route("**/speak", async (route) => {
     asked++;
     if ((route.request().postDataJSON() as { block: number }).block === 1) {
-      await route.fulfill({ status: 424, contentType: "application/json", body: JSON.stringify({ error: "Hum refused the key. It said: “This request exceeds your quota.” Check the key in Settings, under Voices." }) });
+      await route.fulfill({ status: 424, contentType: "application/json", body: JSON.stringify({ error: "Hum refused the key. It said: “This request exceeds your quota.” Check the key in Settings, under Voice." }) });
     } else await route.continue();
   });
   await press(rows(page).first(), "Listen from here");

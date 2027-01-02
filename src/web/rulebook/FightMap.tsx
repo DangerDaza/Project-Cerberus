@@ -583,7 +583,7 @@ export function GroundForm({ worldId, ground, own, onDo, onClose }: { worldId: s
     for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${from.name.slice(0, 56)} ${n}`;
     try {
       await api.keepGround(worldId, { name, rows: from.rows, begins: from.begins });
-      setKept({ ok: true, says: `Kept as "${name}". It can be changed on this world's Rule book page.` });
+      setKept({ ok: true, says: `Kept as "${name}". It can be changed under Maps, in the Atlas.` });
     } catch (err) {
       setKept({ ok: false, says: messageOf(err) });
     } finally {

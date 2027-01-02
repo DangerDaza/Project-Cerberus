@@ -10,7 +10,7 @@ import type { LoreKnown } from "../../shared/lore.ts";
 import { SIBYL_LIMITS, SIBYL_STATE_WORDS, type SibylCard, type SibylClash, type SibylEdit, type SibylTurn, type SibylView } from "../../shared/sibyl.ts";
 import { messageOf } from "../api.ts";
 import { href, useApp } from "../App.tsx";
-import { SETTINGS_GROUPS } from "../screens/settingsOrder.ts";
+import { MOVED_PARTS, partWord as wordOf } from "../screens/settingsOrder.ts";
 import { useUnsaved } from "../leaving.tsx";
 import { Button, Field, Loading, Modal, Notice, Spinner } from "../ui.tsx";
 import { sibylApi } from "./api.ts";
@@ -321,8 +321,8 @@ function Figure({ thinking }: { thinking: boolean }) {
   return <span className="sibyl-figure" data-doing={thinking ? "thinking" : "idle"} style={{ backgroundImage: `url(${figure})` }} aria-hidden="true" />;
 }
 
-/** What the column in Settings calls a part. */
-const partWord = (id: string): string => SETTINGS_GROUPS.flatMap((g) => g.parts).find(([part]) => part === id)?.[1] ?? id;
+/** What Settings calls a part. A card kept before a part moved still names where the setting is now. */
+const partWord = (id: string): string => wordOf(MOVED_PARTS[id] ?? id);
 
 function Row({ label, text }: { label: string; text: string }) {
   return (

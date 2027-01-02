@@ -44,8 +44,14 @@ export function ModelField({
   usual,
   hint,
   disabled,
+  label = "Model",
+  bare = false,
   onPick,
 }: {
+  /** What the box is called, where "Model" alone would not say whose it is. */
+  label?: string;
+  /** The name is only said to a screen reader: a table's column already shows it. */
+  bare?: boolean;
   /** The model chosen for this job, or empty for the usual one. */
   value: string;
   models: string[];
@@ -68,8 +74,8 @@ export function ModelField({
   const box = typing || models.length === 0;
   return (
     <div className="field">
-      <label className="field-label" htmlFor={id}>
-        Model
+      <label className={bare ? "sr-only" : "field-label"} htmlFor={id}>
+        {label}
       </label>
       {box ? (
         <input
@@ -98,7 +104,7 @@ export function ModelField({
           <option value={TYPE_IT}>Another one, typed by name…</option>
         </select>
       )}
-      {box && <span className="field-hint">{usual ? `Type its name as the service lists it, or leave it empty to use ${usual}.` : "Type its name as the service lists it."}</span>}
+      {box && <span className="field-hint">{usual ? (bare ? "Its name as the service lists it. Empty is the usual one." : `Type its name as the service lists it, or leave it empty to use ${usual}.`) : "Type its name as the service lists it."}</span>}
       {hint && <span className="field-hint">{hint}</span>}
       {box && models.length > 0 && !disabled && (
         <div className="row">

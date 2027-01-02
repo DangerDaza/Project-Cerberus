@@ -57,7 +57,7 @@ import { inAura } from "./wards.ts";
 
 export function requireFull(world: WorldDb): void {
   if (getSetting(world).mode !== "full") {
-    throw new UserError("Hit Points are kept only in a world played by the rule book the Full way. That is chosen on the world's Rule book page.", 409);
+    throw new UserError("Hit Points are kept only in a world played by the rule book the Full way. That is chosen in Settings, under Rules.", 409);
   }
 }
 

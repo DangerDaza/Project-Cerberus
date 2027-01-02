@@ -7,6 +7,7 @@ import { MAX_BLADES, MAX_CHANCE_CARDS, MAX_MATERIAL_TEXT, type Blade, type Chanc
 import { isOnlyEnemy } from "../../shared/enemies.ts";
 import type { WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
+import { href } from "../App.tsx";
 import { TakeAway } from "../deleting.tsx";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
 
@@ -14,7 +15,8 @@ type Editing = { what: "knife"; knife?: Blade } | { what: "card"; card?: ChanceC
 
 const LUCK_LABEL: Record<Luck, string> = { good: "Good luck", bad: "Bad luck" };
 
-export function Material({ world }: { world: WorldDetail }) {
+/** `only` "cards" is the Random events page: the chance cards alone. Knives are written on each character's own page. */
+export function Material({ world, only }: { world: WorldDetail; only?: "cards" }) {
   const [material, setMaterial] = useState<MaterialView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
@@ -44,7 +46,7 @@ export function Material({ world }: { world: WorldDetail }) {
 
   return (
     <>
-      <section className="section" data-material="knives">
+      {only !== "cards" && <section className="section" data-material="knives">
         <div className="section-head">
           <h3>Knives</h3>
           <Button onClick={() => setEditing({ what: "knife" })} disabled={material.knives.length >= MAX_BLADES || world.people.length === 0}>
@@ -74,7 +76,7 @@ export function Material({ world }: { world: WorldDetail }) {
             ))}
           </ul>
         )}
-      </section>
+      </section>}
 
       <section className="section" data-material="cards">
         <div className="section-head">
@@ -87,6 +89,11 @@ export function Material({ world }: { world: WorldDetail }) {
           A chance card is one thing that can simply happen in this world, by nobody's design: the river comes over the road, a fair sets up on the common. Chaos works from these, and from pairs of
           notes in a story's memory that have nothing to do with each other. Good luck is as likely as bad, so write some of each.
         </p>
+        {only === "cards" && (
+          <p className="fine">
+            What Evil works from, the Knives, is written on each character's own page, under Secrets and Knives: <a href={href.world(world.id, "people")}>Characters</a>.
+          </p>
+        )}
         {material.cards.length === 0 ? (
           <div className="empty">
             <p>No chance cards yet. Chaos can still work from a story's memory once it has some.</p>
@@ -118,14 +125,15 @@ export function Material({ world }: { world: WorldDetail }) {
 
 interface FormProps<T> {
   world: WorldDetail;
-  existing?: T;
+  existing?: T | undefined;
   onSaved: (next: MaterialView) => void;
   onClose: () => void;
 }
 
-function KnifeForm({ world, existing, onSaved, onClose }: FormProps<Blade>) {
-  const cast = world.people.filter((p) => !isOnlyEnemy(p) || p.id === existing?.personId);
-  const [personId, setPersonId] = useState<number>(existing?.personId ?? cast.find((p) => p.role === "cast")?.id ?? cast[0]?.id ?? 0);
+/** `on` is whose it is, when it is written on their own page. */
+export function KnifeForm({ world, existing, on, onSaved, onClose }: FormProps<Blade> & { on?: number }) {
+  const cast = world.people.filter((p) => !isOnlyEnemy(p) || p.id === existing?.personId || p.id === on);
+  const [personId, setPersonId] = useState<number>(existing?.personId ?? on ?? cast.find((p) => p.role === "cast")?.id ?? cast[0]?.id ?? 0);
   const [text, setText] = useState(existing?.text ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -166,7 +174,7 @@ function KnifeForm({ world, existing, onSaved, onClose }: FormProps<Blade>) {
     >
       <form id="knife-form" className="form" onSubmit={save}>
         <Field label="Who it is on" hint={existing ? "A Knife stays on the person it was written for." : undefined}>
-          <select value={personId} onChange={(e) => setPersonId(Number(e.target.value))} disabled={existing !== undefined}>
+          <select value={personId} onChange={(e) => setPersonId(Number(e.target.value))} disabled={existing !== undefined || on !== undefined}>
             {cast.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}

@@ -84,6 +84,7 @@ import { INTRO_LIMITS } from "../shared/stintro.ts";
 import { TUNING_LIMITS } from "../shared/rules.ts";
 import type { ConditionInput, ConditionRank, ClueInput, CoverInput, HeadsTuning, MaterialView, PhaseCard, RumourInput, Seen } from "../shared/rules.ts";
 import { endCondition, giveCondition, listConditions, removeCondition } from "./rules/conditions.ts";
+import { resetTagCards, setTagCards, tagCardsView } from "./rules/tagcards.ts";
 import { newStoryClock, worldStands } from "./rules/worldclock.ts";
 import { listArcs, toArc } from "./rules/phases.ts";
 import { listCovers, toCover } from "./rules/covers.ts";
@@ -95,7 +96,7 @@ import { betweenView, draftManners, getBetween, mannersOf, setBetween, setGrudge
 import { changeFaction, mendBond, removeBond, removeFaction } from "./links/bonds.ts";
 import { removeDeath } from "./links/deaths.ts";
 import { getNewPlaces, setNewPlaces } from "./links/newplaces.ts";
-import { getLinks, linkByHand, personPast, placePast, revengePlot, setLinks, keepVisited, visited, visitedPast, webView, whoHasNow, workOut, workOutOnce } from "./links/web.ts";
+import { getLinks, getThings, linkByHand, personPast, placePast, revengePlot, setLinks, setThings, keepVisited, visited, visitedPast, webView, whoHasNow, workOut, workOutOnce } from "./links/web.ts";
 import { getNewcomers, setNewcomers } from "./newcomers/keeping.ts";
 import { getWord, setWord } from "./rules/wordof.ts";
 import { MysteryMaker } from "./truthmaking.ts";
@@ -568,6 +569,7 @@ export function createApp(deps: AppDeps): Hono {
     newcomers: getNewcomers(appDb),
     newPlaces: getNewPlaces(appDb),
     links: getLinks(appDb),
+    inventory: getThings(appDb),
     between: getBetween(appDb),
     word: getWord(appDb),
     days: getDays(appDb),
@@ -1130,10 +1132,17 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(state());
   });
 
-  /** Whether links between people, places, factions and things are kept from what stories show. On unless switched off. */
+  /** Relationships: whether who is what to whom is kept from what stories show. On unless switched off. */
   hono.put("/api/links", async (c) => {
     const b = await body(c);
     setLinks(appDb, b.on === true);
+    return c.json(state());
+  });
+
+  /** Inventory: whether what people have on them is kept from what stories show. A switch of its own, which works with the one above off. */
+  hono.put("/api/inventory", async (c) => {
+    const b = await body(c);
+    setThings(appDb, b.on === true);
     return c.json(state());
   });
 
@@ -1385,6 +1394,7 @@ export function createApp(deps: AppDeps): Hono {
     startsAt: newStoryClock(w),
     now: worldStands(w),
     kept: keptOf(w),
+    byBook: bookSetting(w).mode !== "off",
   });
 
   hono.get("/api/worlds", (c) => {
@@ -1862,6 +1872,16 @@ export function createApp(deps: AppDeps): Hono {
     const w = world(c);
     return c.json({ conditions: listConditions(w.rules.open, { includeEnded: c.req.query("ended") === "1" }) });
   });
+
+  // The cards a tag is given from: the set every world starts with, or this world's own list once it has changed one.
+  hono.get("/api/worlds/:world/tags", (c) => c.json(tagCardsView(world(c))));
+
+  hono.put("/api/worlds/:world/tags", async (c) => {
+    const w = world(c);
+    return c.json(setTagCards(w, (await body(c)).cards));
+  });
+
+  hono.delete("/api/worlds/:world/tags", (c) => c.json(resetTagCards(world(c))));
 
   hono.post("/api/worlds/:world/people/:id/conditions", async (c) => {
     const w = world(c);
