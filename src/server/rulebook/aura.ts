@@ -9,7 +9,7 @@ import { boardOf, standOf, type Board } from "../../shared/rulebook-board.ts";
 import { standsAround } from "../../shared/rulebook-zone.ts";
 import { incapacitated } from "../../shared/rulebook-play.ts";
 import { auraKeeps } from "../../shared/rulebook-proof.ts";
-import { fightOf } from "../../shared/rulebook-fight.ts";
+import { fightIn } from "../../shared/rulebook-legends.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { sceneIds, standingIn } from "./full.ts";
@@ -18,7 +18,7 @@ import { lastingNow, linesNow } from "./stance.ts";
 
 /** In a fight that is on, who fights on the other side from someone: no ally of theirs, whatever was said. */
 export function foesOf(lines: readonly DiceRoll[], personId: number): number[] {
-  const fighters = fightOf(lines.flatMap((l) => (l.fight ? [l.fight] : [])))?.fighters ?? [];
+  const fighters = fightIn(lines)?.fighters ?? [];
   const side = fighters.find((f) => f.personId === personId)?.side;
   return side === undefined ? [] : fighters.filter((f) => f.side !== side).map((f) => f.personId);
 }
@@ -32,7 +32,7 @@ function standing(world: WorldDb, storyId: number, by: number, level: number, li
   const said = (auraNames(lines).get(by) ?? []).filter((id) => id !== by && here.includes(id) && !foes.includes(id));
   const me = board ? standOf(board, by) : undefined;
   if (!board || !me) return { in: said, measured: false };
-  const fighters = fightOf(lines.flatMap((l) => (l.fight ? [l.fight] : [])))?.fighters ?? [];
+  const fighters = fightIn(lines)?.fighters ?? [];
   const on = lastingNow(world, storyId);
   const near = fighters.flatMap((f): number[] => {
     const at = f.personId === by || foes.includes(f.personId) || !here.includes(f.personId) ? undefined : standOf(board, f.personId);

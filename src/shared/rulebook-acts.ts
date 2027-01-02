@@ -16,6 +16,7 @@ import { readTrample } from "./rulebook-trample.ts";
 import { readRetort } from "./rulebook-retorts.ts";
 import { readRush } from "./rulebook-rushes.ts";
 import { readVeil } from "./rulebook-veils.ts";
+import { legendUsesIn, legendUsesOf, legendsIn, readLegend } from "./rulebook-legends.ts";
 import { readSong } from "./rulebook-song.ts";
 import { readTrait } from "./rulebook-traits.ts";
 import { ABILITIES, ABILITY_NAME, type CreatureSize } from "./rulebook-play.ts";
@@ -97,6 +98,8 @@ export interface Act {
   leaves: Leaves[];
   grip?: ActGrip;
   web?: ActWeb;
+  /** Whatever they concentrate on ends. */
+  breaks?: true;
   /** They fall. `size`: no larger than this, or they do not. */
   prone?: { size?: CreatureSize };
   /** Driven straight away from it, or drawn straight toward it. */
@@ -157,6 +160,12 @@ const COUNTS: Readonly<Record<string, number>> = { two: 2, three: 3, four: 4, si
 /** Whom the words name, or nothing when they name somebody the app cannot tell apart. */
 function whoOf(said: string): ActWho | undefined {
   const s = said.replace(/ \(demons succeed automatically\)/, "").trim();
+  // "each creature that isn't an Undead in a 20-foot Emanation originating from the lich".
+  const none = /^(each creature) that isn't an? (\w+) (in .+)$/.exec(s);
+  if (none) {
+    const rest = whoOf(`${none[1]} ${none[3]}`);
+    return rest?.is === "area" ? { ...rest, not: [none[2]!] } : undefined;
+  }
   let m = /^each (creature|enemy)(?: and each object that isn't being worn or carried)?( that isn't currently affected by this breath)? in an? (.+)$/.exec(s);
   if (m) {
     const more = { ...(m[1] === "enemy" ? { foes: true as const } : {}), ...(m[2] ? { fresh: true as const } : {}) };
@@ -242,6 +251,14 @@ const STEPS: readonly Step[] = [
   // Steam: "the target's Speed decreases by 10 feet until the end of the mephit's next turn".
   step(`the target's Speed decreases by (\\d+) feet until the end of ${ITS} next turn`, (m, now) => void now.leaves.push({ what: "speed", until: "end", amount: -Number(m[1]) })),
   step(`The target can't take Reactions; its Speed is halved; and it can take either an action or a Bonus Action on its turn, not both\\. This effect lasts until the end of its next turn`, (_, now) => void now.leaves.push({ what: "no-reaction", until: "their-end" }, { what: "speed", until: "their-end", amount: "half" }, { what: "either", until: "their-end" })),
+  // What Legendary Actions leave until somebody's next turn is over (docs/rulebook.md R252).
+  step(`the target's Speed is (halved|0) until the end of (?:its|the target's) next turn`, (m, now) => void now.leaves.push({ what: "speed", until: "their-end", amount: m[1] === "0" ? "all" : "half" })),
+  step(`the target has Disadvantage on saving throws to maintain Concentration until the end of its next turn`, (_, now) => void now.leaves.push({ what: "unsettled", until: "their-end" })),
+  step(`the target takes a -(\\d+) penalty to AC until the end of its next turn`, (m, now) => void now.leaves.push({ what: "ac", until: "their-end", amount: -Number(m[1]) })),
+  step(`Until the end of its next turn, the target rolls 1d(\\d+) whenever it makes an ability check or attack roll and subtracts the number rolled from the D20 Test`, (m, now) => void now.leaves.push({ what: "muddled", until: "their-end", dice: { count: 1, sides: Number(m[1]) }, word: "checks" })),
+  step(`the target has the Incapacitated condition and is transported to a harmless demiplane until the start of ${ITS} next turn, at which point it reappears in an unoccupied space of ${ITS} choice within \\d+ feet of the [\\w ]+?`, (_, now) => void now.leaves.push({ what: "gone", until: "start" }, { what: "incapacitated", until: "start" })),
+  step(`The target gains 1 Exhaustion level`, (_, now) => void now.leaves.push({ what: "aged", until: "fight", amount: 1, rest: true })),
+  step(`${T} has the (${MANY}) conditions? for 1 minute`, (m, now) => void now.leaves.push(...conditionsIn(m[1]!).map((what) => ({ what, until: "minute" as const })))),
   // While they have something: what else goes with it, for exactly as long.
   step(`While (${CONDITION}), ${T} (?:also )?has Disadvantage on ability checks and attack rolls`, (m, now) => rides(now, m[1]!, [{ what: "scorched" }])),
   step(`While (${CONDITION}), ${T} can take either an action or a Bonus Action on its turn, not both, and it can't take Reactions`, (m, now) => rides(now, m[1]!, [{ what: "either" }, { what: "no-reaction" }])),
@@ -312,7 +329,7 @@ function rides(now: Read, on: string, what: Pick<Leaves, "what">[]): boolean {
 const TOLD: readonly RegExp[] = [/^When the [\w ]+ moves, the Grappled target moves with it, costing it no extra movement$/];
 /** A Basilisk that meets its own gaze: whether there is a mirror in the way is the story's to say. */
 const REFLECTION = /\. (If the [\w ]+ sees its reflection in the Cone, the [\w ]+ must make this save)$/;
-const YOURS: readonly RegExp[] = [/^Emptying a flask of Holy Water on the target ends the effect early$/, /^A Humanoid reduced to 0 Hit Points by this damage and then buried /, /^A Humanoid slain by this attack rises /, /^The wight can have no more than /];
+const YOURS: readonly RegExp[] = [/^Emptying a flask of Holy Water on the target ends the effect early$/, /^A Humanoid reduced to 0 Hit Points by this damage and then buried /, /^A Humanoid slain by this attack rises /, /^The wight can have no more than /, /^While the target has any Exhaustion levels, it appears \d+d\d+ years older$/];
 
 /** What a failure brings, or nothing when a part of it is not understood. */
 function failOf(said: string): { read: Read; yours: string[] } | undefined {
@@ -429,7 +446,7 @@ export function readAct(act: ActWords): Act | undefined {
  * What a stat block's Actions and Bonus Actions hold besides attack rolls. `acts`: those the app plays, as a sheet keeps them. `unplayed`:
  * the names of those that ask for a saving throw and do something the app cannot do.
  */
-export function actsFromStatBlock(block: { sections: readonly { title: string; entries: readonly { name: string; text: string }[] }[] }): { acts: ActWords[]; unplayed: string[] } {
+export function actsFromStatBlock(block: { sections: readonly { title: string; intro?: string; entries: readonly { name: string; text: string }[] }[] }): { acts: ActWords[]; unplayed: string[] } {
   const acts: ActWords[] = [];
   const unplayed: string[] = [];
   for (const section of block.sections) {
@@ -446,6 +463,16 @@ export function actsFromStatBlock(block: { sections: readonly { title: string; e
         const act: ActWords = { name: words(entry.name).slice(0, ACT_NAME_MOST), text: words(entry.text).slice(0, ACT_TEXT_MOST), reaction: true };
         if (readRetort(act) && acts.length < ACTS_MOST) acts.push(act);
       }
+    }
+    // What it does right after somebody else's turn, and how often (rulebook-legends.ts).
+    if (section.title === "Legendary Actions") {
+      const uses = legendUsesIn(section.intro);
+      const all = section.entries.map((entry): ActWords => ({ name: words(entry.name).slice(0, ACT_NAME_MOST), text: words(entry.text).slice(0, ACT_TEXT_MOST), legend: true }));
+      // One that uses an action of theirs is played where that one is.
+      const has = (name: string): boolean => acts.some((a) => limitOf(a.name).name === name);
+      const played = uses ? all.filter((a) => ((l) => l && (!l.uses || has(l.uses.act)))(readLegend(a, readAct))) : [];
+      if (uses && played.length > 0 && acts.length + played.length < ACTS_MOST) acts.push(uses, ...played);
+      unplayed.push(...all.filter((a) => !acts.includes(a)).map((a) => a.name));
     }
     if (section.title !== "Actions" && section.title !== "Bonus Actions") continue;
     for (const entry of section.entries) {
@@ -471,17 +498,30 @@ export function readActs(raw: unknown): ActWords[] {
   return (Array.isArray(raw) ? raw : [])
     .flatMap((a: unknown): ActWords[] => {
       const r = (a && typeof a === "object" ? a : {}) as Record<string, unknown>;
-      return typeof r.name === "string" && typeof r.text === "string" ? [{ name: words(r.name).slice(0, ACT_NAME_MOST), text: words(r.text).slice(0, ACT_TEXT_MOST), ...(r.bonus === true ? { bonus: true as const } : r.reaction === true ? { reaction: true as const } : r.trait === true ? { trait: true as const } : {}) }] : [];
+      return typeof r.name === "string" && typeof r.text === "string" ? [{ name: words(r.name).slice(0, ACT_NAME_MOST), text: words(r.text).slice(0, ACT_TEXT_MOST), ...(r.bonus === true ? { bonus: true as const } : r.reaction === true ? { reaction: true as const } : r.trait === true ? { trait: true as const } : r.legend === true ? { legend: true as const } : {}) }] : [];
     })
-    .filter((a) => a.name !== "" && (a.trait ? readTrait(a) : (readAct(a) ?? readRush(a) ?? readVeil(a) ?? readRetort(a))) !== undefined)
+    .filter((a) => a.name !== "" && (a.trait ? readTrait(a) : a.legend ? (legendUsesOf(a.name) ?? readLegend(a, readAct)) : (readAct(a) ?? readRush(a) ?? readVeil(a) ?? readRetort(a))) !== undefined)
     .slice(0, ACTS_MOST);
 }
 
 const known = new Map<string, Act | undefined>();
+const legends = new Map<string, ReturnType<typeof legendsIn>>();
+/** Their Legendary Actions (rulebook-legends.ts), or nothing for whoever has none. */
+export const legendsOf = (sheet: { acts?: readonly ActWords[] }): ReturnType<typeof legendsIn> => {
+  const mine = (sheet.acts ?? []).filter((a) => a.legend);
+  if (mine.length === 0) return undefined;
+  const key = mine.map((a) => `${a.name}/${a.text}`).join("\n");
+  if (!legends.has(key)) legends.set(key, legendsIn(mine, readAct));
+  return legends.get(key);
+};
+
+/** Actions of theirs by a name, and what one of their Legendary Actions of that name asks of somebody by itself. */
+export const actsNamed = (sheet: { acts?: readonly ActWords[] }, name: string | undefined): Act[] => [...actsOf(sheet), ...(legendsOf(sheet)?.all ?? []).flatMap((l) => l.act ?? [])].filter((a) => a.name === name);
+
 /** The actions of a sheet that the app plays. Read once for each, since a fight asks often. */
 export function actsOf(sheet: { acts?: readonly ActWords[] }): Act[] {
   return (sheet.acts ?? []).flatMap((a) => {
-    if (a.trait) return [];
+    if (a.trait || a.legend) return [];
     const key = `${a.bonus ? "bonus/" : ""}${a.name}/${a.text}`;
     if (!known.has(key)) known.set(key, readAct(a));
     return known.get(key) ?? [];

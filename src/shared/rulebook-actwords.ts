@@ -13,6 +13,8 @@ export interface ActWords {
   reaction?: true;
   /** It is printed among its Traits, and does what it does by itself (docs/rulebook.md R239). */
   trait?: true;
+  /** It is one of its Legendary Actions, or says how many of them it has (rulebook-legends.ts; docs/rulebook.md R252). */
+  legend?: true;
 }
 
 /** Whether a sheet has something its owner can do more often in their own lair (docs/rulebook.md R251). */

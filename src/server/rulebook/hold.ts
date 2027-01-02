@@ -13,7 +13,7 @@ import type { Standing } from "../../shared/rulebook-full.ts";
 import { META_WORDS } from "../../shared/rulebook-metamagic.ts";
 import { incapacitated, planCheck, type RollLean } from "../../shared/rulebook-play.ts";
 import { isMark } from "../../shared/rulebook-held.ts";
-import { shownIn, spoilt, type Given } from "../../shared/rulebook-lasting.ts";
+import { shownIn, spoilt, unsettledWhy, type Given } from "../../shared/rulebook-lasting.ts";
 import { heldFor, roundsHeld, timeIsUp } from "../../shared/rulebook-minute.ts";
 import { readiedOf } from "../../shared/rulebook-ready.ts";
 import { SMITE } from "../../shared/rulebook-strikes.ts";
@@ -24,7 +24,7 @@ import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { bookDice, countedConditions, sheetOf } from "./light.ts";
 import { dieOf } from "./dice.ts";
 import { checkFor, evenOut } from "./throw.ts";
-import { d4sNow, linesNow } from "./stance.ts";
+import { d4sNow, lastingNow, linesNow } from "./stance.ts";
 import { spellNamed } from "./library.ts";
 import { ownPoint } from "../../shared/rulebook-subplay.ts";
 import { sheetIn } from "./shape.ts";
@@ -199,7 +199,7 @@ export function holdCheck(
   const mind = (stateIn(theirs, "warlock")?.picks?.invocations ?? []).includes("eldritch-mind");
   const leant = steadied(rollLean(world, storyId, person.id, { kind: "save", ability: "con", holds: true }), extended ? spell : "");
   const breaks = by !== undefined && by !== person.id ? ownPoint(classStateOf(sheetIn(world, storyId, by)), "breaks") : "";
-  const against = [...worse, ...(breaks ? [`${breaks}: Disadvantage.`] : [])];
+  const against = [...worse, ...unsettledWhy(lastingNow(world, storyId), person.id), ...(breaks ? [`${breaks}: Disadvantage.`] : [])];
   const lean = against.length > 0 ? { ...leant, worse: [...leant.worse, ...against] } : leant;
   const plan = planCheck(
     sheetIn(world, storyId, person.id),

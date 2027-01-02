@@ -18,8 +18,8 @@ import { rollLean } from "./lean.ts";
 import { attackCost, attacksWith, noneWhy, oneWhy } from "../../shared/rulebook-turn.ts";
 import { heldBy, handsWhy } from "../../shared/rulebook-grapple.ts";
 import { goesOn } from "../../shared/rulebook-goes-on.ts";
-import { lastingNow, linesNow, stanceNow, turnLeftNow } from "./stance.ts";
-import { think, type Mind } from "./think.ts";
+import { lastingNow, linesNow, stanceNow, supposing, turnLeftNow } from "./stance.ts";
+import { think, worthOf, type Mind } from "./think.ts";
 import { answersNow } from "./answer.ts";
 import { couldFell, reachInside, walksOut, waysIn } from "./area.ts";
 import { commandNow, obey } from "./command.ts";
@@ -28,6 +28,9 @@ import { grab } from "./grapple.ts";
 import { areaOf, reachFeet, standsIn, staysOff, walkInFeet } from "../../shared/rulebook-area.ts";
 import { breakable } from "../../shared/rulebook-breakfree.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
+import { fightAfter, fightIn, type LegendDone } from "../../shared/rulebook-legends.ts";
+import { legendLine, legendWays } from "./legends.ts";
+import { healsFor } from "./potions.ts";
 import { charmersNow, sparesWords } from "./charmed.ts";
 import { ragesAtTurnEnd } from "./rage.ts";
 import { restoresAtTurnEnd } from "./restore.ts";
@@ -37,11 +40,9 @@ import { ATTACK_EFFECTS, attacksOf, conditionsFor, type Attack, type AttackRoll,
 import {
   FIGHTERS_MOST,
   SIDES,
-  applyFight,
   ledBy,
   fightBlock,
   fightLine,
-  fightOf,
   nextUp,
   orderFighters,
   pickTarget,
@@ -66,7 +67,7 @@ import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { bestOf, readMultiattack } from "../../shared/rulebook-multiattack.ts";
 import { attackWith, pressedBy } from "./attack.ts";
-import { bookEvents, bookPartFull, playViewFull, requireFull, rollDeathSave, sceneIds, standingIn } from "./full.ts";
+import { bookEvents, bookPartFull, changeHitPoints, playViewFull, requireFull, rollDeathSave, sceneIds, standingIn } from "./full.ts";
 import { actsTwice, classStateOf } from "../../shared/rulebook-classes.ts";
 import { castingOf, effectDice, pickSlot } from "../../shared/rulebook-spells.ts";
 // cast.ts reads this file as well. Neither calls the other while it is being loaded.
@@ -132,7 +133,7 @@ export function sidesBefore(world: WorldDb): Record<number, Side> {
 /** The fight that is on in a story, or null. */
 export function fightNow(world: WorldDb, storyId: number): FightState | null {
   if (getSetting(world).mode !== "full") return null;
-  return fightOf(fightEvents(world, storyId));
+  return fightIn(linesNow(world, storyId));
 }
 
 /** Why someone takes no turn, as things stand: gone from the scene, dead, or down and not dying. */
@@ -278,7 +279,10 @@ function write(world: WorldDb, storyId: number, sceneId: number, fight: FightEve
 function passTurn(world: WorldDb, storyId: number, sceneId: number, state: FightState, note: string, also: { personId: number; who: string }[] = []): void {
   // Whoever was ready for the last thing done in it does it before the turn is over (ready.ts; docs/rulebook.md R215).
   settleReady(world, storyId);
-  const from = state.fighters.findIndex((f) => f.personId === state.turn);
+  // A Legendary Action is over, and the turn goes on from whoever had it before (R252).
+  const { legend } = state;
+  const holder = legend?.after ?? state.turn;
+  const from = state.fighters.findIndex((f) => f.personId === holder);
   const noTurn = noTurnIn(world, storyId, state.fighters);
   // Passing it is a line of its own, whatever the turn held.
   // Whoever a blow drove into a spell's area while a Reaction to it was waited for (docs/rulebook.md R132).
@@ -292,11 +296,42 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   settleBeads(world, storyId);
   settleFalls(world, storyId);
   settleMinds(world, storyId);
-  mindEnds(world, storyId, state.turn);
-  blinksAtTurnEnd(world, storyId, state.turn);
+  if (!legend) {
+    mindEnds(world, storyId, state.turn);
+    blinksAtTurnEnd(world, storyId, state.turn);
+  }
   beginRoll("fight", { do: "next" });
   let next = nextUp(state.fighters, from, state.round, noTurn, state.again);
   if (!next) throw new UserError("Nobody left in the fight can take a turn. End the fight.", 409);
+  if (!legend) turnEnds(world, storyId, sceneId, state);
+  settleBursts(world, storyId);
+  settleSwallows(world, storyId);
+  // A Troll that was cut badly enough in this turn loses a limb, which may be the next to act (limbs.ts; docs/rulebook.md R250).
+  if (losesLimbs(world, storyId)) {
+    const now = fightNow(world, storyId)!;
+    next = nextUp(now.fighters, now.fighters.findIndex((f) => f.personId === holder), now.round, noTurnIn(world, storyId, now.fighters), now.again) ?? next;
+  }
+  // A Monk ends Charmed, Frightened or Poisoned on themself as their turn ends (restore.ts).
+  if (!legend) restoresAtTurnEnd(world, storyId, state);
+  // What a dragon and its like do right after the turn of somebody else comes before the next one's.
+  if (legendFollows(world, storyId, sceneId, holder, legend ? (legend.note ?? "") : note, legend ? (legend.guards ?? []) : also)) return;
+  if (legend) [note, also] = [legend.note ?? "", legend.guards ?? []];
+  // A companion that was told nothing does no more than Dodge.
+  const guards = [...ledBy(state, holder).filter((f) => noTurn(f.personId) === "led" && (turnLeftNow(world, storyId, f.personId)?.left.actions ?? 0) > 0).map((f) => ({ personId: f.personId, who: f.name })), ...also];
+  const had = lastingNow(world, storyId);
+  // rules-glossary/rules-definitions/prone-condition: "half your Speed (round down)", which is what they have on their
+  // feet, whatever they fly (docs/rulebook.md R236).
+  const rises = [next.turn, ...ledBy(state, next.turn).map((f) => f.personId)].flatMap((id) => {
+    const afoot = heightOf(had, id) > 0 ? undefined : vitalsNow(world, storyId, id).afoot;
+    return afoot && liesProne(world, storyId, id) ? [{ personId: id, feet: Math.floor(afoot / 2) }] : [];
+  });
+  write(world, storyId, sceneId, { type: "turn", ...next, note, ...(guards.length > 0 ? { guards } : {}), ...(rises.length > 0 ? { rises } : {}) }, next.turn);
+  // A Banishment held for its whole minute keeps some for good (R172).
+  banishedForGood(world, storyId, had);
+}
+
+/** What the end of somebody's turn does by itself. */
+function turnEnds(world: WorldDb, storyId: number, sceneId: number, state: FightState): void {
   // A Rage that nothing kept up this turn takes the Bonus Action, or ends, before the next turn begins (rage.ts).
   ragesAtTurnEnd(world, storyId, sceneId, state);
   // A saving throw that is made again as a turn ends is made now (lasting.ts).
@@ -308,27 +343,31 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   digestsAtTurnEnd(world, storyId, state);
   // And a Fire Elemental's heat gets to whoever is near it (nearby.ts; docs/rulebook.md R241).
   nearbyEnds(world, storyId, state);
-  settleBursts(world, storyId);
-  settleSwallows(world, storyId);
-  // A Troll that was cut badly enough in this turn loses a limb, which may be the next to act (limbs.ts; docs/rulebook.md R250).
-  if (losesLimbs(world, storyId)) {
-    const now = fightNow(world, storyId)!;
-    next = nextUp(now.fighters, now.fighters.findIndex((f) => f.personId === now.turn), now.round, noTurnIn(world, storyId, now.fighters), now.again) ?? next;
+}
+
+/**
+ * Whoever has Legendary Actions left takes the one of them that is worth most right after somebody's turn, before the
+ * next one's begins (legends.ts; docs/rulebook.md R252). monsters/running-a-monster has the app use them "as often as it
+ * can": one that would come to nothing is kept. Answers whether somebody does.
+ */
+function legendFollows(world: WorldDb, storyId: number, sceneId: number, after: number, note: string, guards: LegendDone["guards"]): boolean {
+  const fight = fightNow(world, storyId);
+  if (!fight) return false;
+  const ruled = lastingNow(world, storyId).filter((g) => g.what === "ruled" || g.what === "berserk").map((g) => g.personId);
+  for (const f of fight.fighters) {
+    if (f.own || f.of !== undefined || f.personId === after || ruled.includes(f.personId) || (f.side === "against" && getSetting(world).foesPlain)) continue;
+    let best: { worth: number; line: DiceRoll } | undefined;
+    for (const way of legendWays(world, storyId, fight, f.personId)) {
+      const line = legendLine(way, f, after, note, guards);
+      let worth = 0;
+      supposing(world, storyId, line, () => playTurn(world, storyId, sceneId, fightNow(world, storyId)!, { writing: false, weighs: (n) => (worth = n) }));
+      if (worth > (best?.worth ?? 0)) best = { worth, line };
+    }
+    if (!best) continue;
+    writeRoll(world, { storyId, sceneId, text: best.line.tell!.says, data: best.line });
+    return true;
   }
-  // A Monk ends Charmed, Frightened or Poisoned on themself as their turn ends (restore.ts).
-  restoresAtTurnEnd(world, storyId, state);
-  // A companion that was told nothing does no more than Dodge.
-  const guards = [...ledBy(state, state.turn).filter((f) => noTurn(f.personId) === "led" && (turnLeftNow(world, storyId, f.personId)?.left.actions ?? 0) > 0).map((f) => ({ personId: f.personId, who: f.name })), ...also];
-  const had = lastingNow(world, storyId);
-  // rules-glossary/rules-definitions/prone-condition: "half your Speed (round down)", which is what they have on their
-  // feet, whatever they fly (docs/rulebook.md R236).
-  const rises = [next.turn, ...ledBy(state, next.turn).map((f) => f.personId)].flatMap((id) => {
-    const afoot = heightOf(had, id) > 0 ? undefined : vitalsNow(world, storyId, id).afoot;
-    return afoot && liesProne(world, storyId, id) ? [{ personId: id, feet: Math.floor(afoot / 2) }] : [];
-  });
-  write(world, storyId, sceneId, { type: "turn", ...next, note, ...(guards.length > 0 ? { guards } : {}), ...(rises.length > 0 ? { rises } : {}) }, next.turn);
-  // A Banishment held for its whole minute keeps some for good (R172).
-  banishedForGood(world, storyId, had);
+  return false;
 }
 
 /** Who struck last at someone since the fight began, or null. */
@@ -437,7 +476,7 @@ const strongest = (list: readonly Castable[]): Castable | undefined => list.redu
 /** What `act` answers when the turn is not over: a hit waits for a Reaction. Never written anywhere. */
 const WAITS = "\u0000waits";
 
-function playTurn(world: WorldDb, storyId: number, sceneId: number, really: FightState, opts: { writing: boolean; pick?: Mind["pick"] }): void {
+function playTurn(world: WorldDb, storyId: number, sceneId: number, really: FightState, opts: { writing: boolean; pick?: Mind["pick"]; /** Only says what the best of it would be worth, and does nothing. */ weighs?: (worth: number) => void }): void {
   // Whoever is ruled fights for the side of whoever rules them (src/shared/rulebook-mind.ts, docs/rulebook.md R163).
   const minds = lastingNow(world, storyId);
   // Whoever is berserk has no side: everybody else is somebody to strike, and the nearest of them is next (raves.ts; docs/rulebook.md R250).
@@ -451,7 +490,9 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
   const me = state.fighters.find((f) => f.personId === state.turn);
   if (!me) throw new UserError("Nobody has the turn. Pass it on, or end the fight.", 409);
   if (me.own) throw new UserError("The app does not play your own character. Make their move yourself, then pass the turn.", 409);
-  settleAreas(world, storyId);
+  // For a Legendary Action they have no turn: what goes with one is left out, and the one thing it holds is done (R252).
+  const { legend } = really;
+  if (!legend) settleAreas(world, storyId);
   const here = sceneIds(world, storyId);
   const stands = (id: number) => standingIn(world, storyId, id, bookEvents(world, storyId)).standing;
   const up = (id: number): boolean => here.includes(id) && canAct(stands(id));
@@ -466,8 +507,8 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
   // with nobody they fight within their reach, the app's fighter gets out before anything else (area.ts,
   // docs/rulebook.md R107). Whoever stays in it strikes from where they stand, as someone who cannot move does.
   // Out of a dead monster's belly first of all (swallow.ts; docs/rulebook.md R234).
-  climbsByItself(world, storyId, me.personId);
-  const leaves = up(me.personId) && !commandNow(world, storyId, me.personId) && !familiarLinks(world).has(me.personId);
+  if (!legend) climbsByItself(world, storyId, me.personId);
+  const leaves = !legend && up(me.personId) && !commandNow(world, storyId, me.personId) && !familiarLinks(world).has(me.personId);
   if (leaves) walksOut(world, storyId, state, me, false);
   const inside = (): Given | undefined => standsIn(lastingNow(world, storyId), me.personId).find((g) => g.out !== undefined);
   // On a map the squares say whom they can get to and from where (board.ts), so none of what stands in for them counts.
@@ -533,16 +574,29 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
   // by the app it takes the one that keeps it whole, and guards itself until its next turn.
   // spells/spell-descriptions/command: they "follow the command on its next turn", and that is all the turn holds
   // (docs/rulebook.md R104). The app does it; where somebody may strike as they go, the turn waits for that first.
-  const told = up(me.personId) ? commandNow(world, storyId, me.personId) : undefined;
+  const told = !legend && up(me.personId) ? commandNow(world, storyId, me.personId) : undefined;
   if (told && obey(world, storyId, really, really.fighters.find((f) => f.personId === me.personId) ?? me, told)) return;
   // Somebody who follows a suggestion to leave is out of the fight once they are away.
   if (told && up(me.personId) && awayNow(world, storyId, me.personId)) return fightDo(world, storyId, { do: "leave", personId: me.personId }, opts) as void;
-  const serves = !told && up(me.personId) && familiarLinks(world).has(me.personId);
+  const serves = !legend && !told && up(me.personId) && familiarLinks(world).has(me.personId);
   // Whoever takes their own turn decides for themselves what is best (think.ts, docs/rulebook.md R179), an enemy as far
   // as its nature goes (R210). Whoever is ruled does what they are told to, and goes by the plain rules below.
   const ours = me.side === "with";
   const thinks = ordered === undefined && (ours || getSetting(world).foesPlain !== true);
   const from = world.listMessages(storyId).length;
+  if (opts.weighs) return opts.weighs(worthOf(mind()));
+  if (legend) {
+    const came = up(me.personId) ? think(mind()) : "";
+    const lines = world.listMessages(storyId).slice(from);
+    if (ours && lines[0]) markTell(world, storyId, lines[0].id, lines.length);
+    // Somebody who left, or a hit that waits for a Reaction.
+    if (came === WAITS || !fightNow(world, storyId)?.legend) return;
+    // "it uses Consume Memories and regains 5 (1d10) Hit Points"
+    if (legend.feeds && up(me.personId) && linesNow(world, storyId).findLast((l) => l.legend || l.use?.personId === me.personId)?.use) {
+      changeHitPoints(world, storyId, { personId: me.personId, action: "heal", amount: healsFor(world, storyId, me.personId, { ...legend.feeds, plus: 0 }) }, { writing: false });
+    }
+    return passTurn(world, storyId, sceneId, fightNow(world, storyId)!, "");
+  }
   const did = told ? "" : serves ? familiarGuards(me.name) : up(me.personId) ? (thinks ? decides() : act()) : `${me.name} cannot act this turn.`;
   // Somebody who left a lost fight has handed the turn on as they went.
   if (thinks && fightNow(world, storyId)?.fighters.every((f) => f.personId !== me.personId) !== false) {
@@ -597,10 +651,15 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
     }
   }
 
+  /** What they know as they make up their mind. */
+  function mind(): Mind {
+    return { world, storyId, state, me: me!, onMap, foe, reaches, spellSpot, strike, waits: WAITS, told: toldTo(me!.personId), ...(opts.pick && ours ? { pick: opts.pick } : {}) };
+  }
+
   /** What is best of all they could do, as long as something is; and the plain rules where nothing they know of is. */
   function decides(): string {
     const id = me!.personId;
-    const came = think({ world, storyId, state, me: me!, onMap, foe, reaches, spellSpot, strike, waits: WAITS, told: toldTo(id), ...(opts.pick && ours ? { pick: opts.pick } : {}) });
+    const came = think(mind());
     if (came === WAITS || !up(id) || fightNow(world, storyId)?.fighters.every((f) => f.personId !== id) !== false) return came ?? "";
     const left = turnLeftNow(world, storyId, id)?.left;
     return came === null || (left && left.actions > 0 && !left.attacked) ? act() : "";
@@ -828,7 +887,7 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
       // Whoever follows a command does it before their turn passes, the player's own character too (command.ts). A
       // hit that a Reaction can answer, or a blow somebody may strike as they go, keeps the turn for now.
       const me = state.fighters.find((f) => f.personId === state.turn);
-      const told = me && canAct(standingIn(world, storyId, me.personId).standing) ? commandNow(world, storyId, me.personId) : undefined;
+      const told = me && !state.legend && canAct(standingIn(world, storyId, me.personId).standing) ? commandNow(world, storyId, me.personId) : undefined;
       if (me && told && obey(world, storyId, state, me, told)) return;
       passTurn(world, storyId, scene.id, state, "");
       return;
@@ -871,7 +930,9 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
       return;
     }
     case "leave": {
-      const at = state.fighters.findIndex((f) => f.personId === state.turn);
+      // For a Legendary Action somebody has the turn that is over: it goes on from there should either of them go (R252).
+      const holder = state.legend?.after ?? state.turn;
+      const at = state.fighters.findIndex((f) => f.personId === holder);
       const leaver = state.fighters.find((f) => f.personId === whole(r.personId));
       if (!leaver) throw new UserError("They are not in the fight.", 409);
       const gone = { personId: leaver.personId, who: leaver.name };
@@ -881,8 +942,8 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
         write(world, storyId, scene.id, { type: "leave", ...gone, turn: state.turn, round: state.round, fresh: false, next: "", skipped: [], over: true }, null);
         return;
       }
-      if (!goes(state.fighters[at])) {
-        write(world, storyId, scene.id, { type: "leave", ...gone, turn: state.turn, round: state.round, fresh: false, next: "", skipped: [], over: false, ...(state.again ? { again: true as const } : {}), ...(opts.ran ? { ran: true as const } : {}) }, null);
+      if (!goes(state.fighters[at]) && !(state.legend && goes(state.fighters.find((f) => f.personId === state.turn)))) {
+        write(world, storyId, scene.id, { type: "leave", ...gone, turn: holder, round: state.round, fresh: false, next: "", skipped: [], over: false, ...(state.again ? { again: true as const } : {}), ...(opts.ran ? { ran: true as const } : {}) }, null);
         return;
       }
       // It was their turn: it passes on as it would have at its end.
@@ -990,7 +1051,7 @@ export function linesToTakeBack(world: WorldDb, storyId: number): number {
     if (roll?.fight?.type !== "start" && i > within && !roll?.began && roll?.fires === undefined && (roll?.talk || (roll?.tell && !roll.tell.obeys && !roll.tell.out && !roll.tell.into && !(turn?.side !== "with" && (roll.tell.moved ? roll.tell.moved.path : roll.tell.you === ""))) || back || turn?.side === "with")) last = i;
     // A walk of several stretches is one doing from its first line: a later stretch of it ends it no sooner. A turn somebody took of themselves is one doing too.
     if (i > within || roll?.tell) within = Math.max(within, i + (marks.get(m.id) ?? 1) - 1);
-    if (roll?.fight) state = applyFight(state, roll.fight);
+    state = fightAfter(state, roll);
   });
   return last < 0 ? 0 : pending.length - last;
 }
@@ -1001,8 +1062,7 @@ function fightBefore(world: WorldDb, storyId: number, messageId: number): FightS
   for (const m of world.listMessages(storyId)) {
     if (m.id >= messageId) break;
     if (m.kind === "scene") state = null;
-    const fight = m.kind === "dice" ? parseJson<DiceRoll>(m.data)?.fight : undefined;
-    if (fight) state = applyFight(state, fight);
+    if (m.kind === "dice") state = fightAfter(state, parseJson<DiceRoll>(m.data));
   }
   return state;
 }

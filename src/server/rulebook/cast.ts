@@ -79,7 +79,7 @@ import { allConditions, countedConditions, getSetting, sheetOf } from "./light.t
 import { armorNamed, hindersOf } from "../../shared/rulebook-armor.ts";
 import { SUBCLASS_LEVEL, classKeyOf, classStateOf, leftOf, resourcesOf, type ClassState, type UseEvent, type UseRoll, levelIn, stateIn, statesOf } from "../../shared/rulebook-classes.ts";
 import { AFFINITIES, blastIsFor, fartherBy, hurtsBy, spearRange } from "../../shared/rulebook-picks.ts";
-import { againCost, isLong, missing, cantripCost, reaimed, spellCost, warcastCost, type Cost, type Turned } from "../../shared/rulebook-turn.ts";
+import { againCost, isLong, legendWhy, missing, cantripCost, reaimed, spellCost, warcastCost, type Cost, type Turned } from "../../shared/rulebook-turn.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { bodily } from "./traits.ts";
 import { isSwarm, mending } from "./mends.ts";
@@ -1109,6 +1109,9 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
       const problem = missing(left, false, ["reaction"]);
       return problem ? { problem } : { costs: ["reaction"] };
     }
+    // A Legendary Action holds the one spell its words name, and some are cast no other way (docs/rulebook.md R252).
+    if (left.legend && mine && how !== "again") return left.legend.spell?.toLowerCase() === entry.name.toLowerCase() ? { costs: ["given"] } : { problem: legendWhy(left.legend) };
+    if (quick?.legend) return { problem: `${quick.name} is a Legendary Action of ${caster.name}'s, and comes right after another creature's turn.` };
     // Readying is an action of its own, whatever else would let them cast this spell for less of the turn.
     if (opts.readies) {
       const costs: Cost[] = how === "slot" || how === "pact" ? ["magic", "slot"] : ["magic"];
@@ -1590,7 +1593,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   // Subtle Spell casts "without any Verbal, Somatic, or Material components", so there is nothing to make too slowly.
   // rules-glossary/rules-definitions/hide-action: hidden until "you cast a spell with a Verbal component". A spell
   // that has none, or is cast with Subtle Spell, is said by its line to be one: whoever was hidden stays so.
-  const silent = { ...(!entry.components.verbal || bent("subtle-spell") || opts.releases ? { silent: true as const } : {}), ...(quick ? { quick: quick.name, ...(quick.reaction ? { quickReaction: true as const } : quick.action ? { quickAction: true as const } : {}) } : {}) };
+  const silent = { ...(!entry.components.verbal || bent("subtle-spell") || opts.releases ? { silent: true as const } : {}), ...(quick ? { quick: quick.name, ...(quick.reaction ? { quickReaction: true as const } : quick.action ? { quickAction: true as const } : quick.legend ? { quickLegend: true as const } : {}) } : {}) };
   const slowedBy = how !== "again" && !opts.releases && entry.components.somatic && !bent("subtle-spell") ? lastingNow(world, storyId).find((g) => g.what === "slowed" && g.personId === caster.id) : undefined;
   if (slowedBy) {
     const gestures = die(100);

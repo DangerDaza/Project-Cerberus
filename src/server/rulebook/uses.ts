@@ -45,7 +45,6 @@ import {
 import { applyEvent, damageAgainst, endures, eventLine, noneEndured, onceEndured, standingWords, vitalsOf, type BookEvent, type Standing } from "../../shared/rulebook-full.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
 import { abilityModifier, ABILITY_NAME, bookCondition, incapacitated, planCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
-import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
 import { rageAtTurnEnd } from "../../shared/rulebook-rage.ts";
 import { feebleDie, feebleDamageWhy, givenWords, lastingFeeble, gazedBy, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { gapOf } from "../../shared/rulebook-aloft.ts";
@@ -98,7 +97,7 @@ import { fillSlots } from "../../shared/rulebook-openings.ts";
 import type { Recovered } from "../../shared/rulebook-rest.ts";
 import { justNow, takesOf, type Takes } from "../../shared/rulebook-takes.ts";
 import { feetLeft, missing, useGives, type Cost, type Spends, type TurnLeft } from "../../shared/rulebook-turn.ts";
-import { fightOf } from "../../shared/rulebook-fight.ts";
+import { fightIn } from "../../shared/rulebook-legends.ts";
 import { charge, d4sNow, lastingNow, linesNow, pay, stanceNow, turnLeftNow } from "./stance.ts";
 import { bodily, isBurst, useBurst } from "./traits.ts";
 import { isNearby, useNearby } from "./nearby.ts";
@@ -187,7 +186,7 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
   const holds = spellsHeld(world, storyId).find((h) => h.by === person.id);
   const scene = sceneIds(world, storyId).map((id) => ({ id, name: world.getPerson(id)?.name ?? "", state: standingNow(world, storyId, id, events).state }));
   const foes = foesOf(lines, person.id);
-  const carries = carriesNow(world, storyId, person, pack ?? packFor(world, person.id), scene, fightOf(lines.flatMap((l) => (l.fight ? [l.fight] : [])))?.fighters.map((f) => f.personId), foes);
+  const carries = carriesNow(world, storyId, person, pack ?? packFor(world, person.id), scene, fightIn(lines)?.fighters.map((f) => f.personId), foes);
   return {
     ...(((): boolean => {
       const last = lines.findLast((l) => l.fight?.type === "turn" || l.spends?.personId === person.id);
@@ -259,7 +258,7 @@ function companionOf(world: WorldDb, storyId: number, holderId: number, events: 
   if (!c) return {};
   const state = standingNow(world, storyId, c.personId, events).state;
   const left = turnLeftNow(world, storyId, c.personId)?.left;
-  const fighters = fightOf(linesNow(world, storyId).flatMap((l) => (l.fight ? [l.fight] : [])))?.fighters ?? [];
+  const fighters = fightIn(linesNow(world, storyId))?.fighters ?? [];
   const side = fighters.find((f) => f.personId === c.personId)?.side;
   const foes = side === undefined ? [] : fighters.filter((f) => f.side !== side).map((f) => f.personId);
   return { companion: { ...c, foes, up: state === "up", dead: state === "dead", told: left ? left.actions <= 0 : false, quick: left ? !left.bonus : false } };
@@ -272,8 +271,7 @@ export function usesView(world: WorldDb, storyId: number): UsesView[] {
   const events = bookEvents(world, storyId);
   const used = useEvents(world, storyId);
   const lines = linesNow(world, storyId);
-  let fight: FightState | null = null;
-  for (const l of lines) if (l.fight) fight = applyFight(fight, l.fight);
+  const fight = fightIn(lines);
   const out: UsesView[] = [];
   for (const personId of sceneIds(world, storyId)) {
     const person = world.getPerson(personId);

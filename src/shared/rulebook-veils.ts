@@ -42,7 +42,7 @@ const READS: readonly { says: RegExp; reads: (m: RegExpExecArray) => Veiling }[]
 
 /** Reads one of them, or nothing for any other action. */
 export function readVeil(act: ActWords): Veil | undefined {
-  if (act.reaction || act.trait) return undefined;
+  if (act.reaction || act.trait || act.legend) return undefined;
   const text = words(act.text);
   for (const { says, reads } of READS) {
     const m = says.exec(text);

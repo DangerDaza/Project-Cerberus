@@ -7,7 +7,7 @@
 // can be mended, and everything that reads such a line reads this one.
 
 import type { ActLimit } from "../../shared/rulebook-actwords.ts";
-import { ACT_ID, actsOf, type Act } from "../../shared/rulebook-acts.ts";
+import { ACT_ID, actsNamed, actsOf, type Act } from "../../shared/rulebook-acts.ts";
 import { retortsOf } from "../../shared/rulebook-retorts.ts";
 import { rushesOf } from "../../shared/rulebook-rushes.ts";
 import { veilsOf } from "../../shared/rulebook-veils.ts";
@@ -45,7 +45,7 @@ import { fightNow } from "./fight.ts";
 import { bookEvents, endureOf, fateOf, requireFull, sceneIds, standingNow } from "./full.ts";
 import { eats } from "./goods.ts";
 import { sizedSheet } from "./grapple.ts";
-import { holdCheck, spellEvents } from "./hold.ts";
+import { heldNow, holdCheck, spellEvents } from "./hold.ts";
 import { rollLean } from "./lean.ts";
 import { countedConditions, sheetOf } from "./light.ts";
 import { quickUsed } from "./quickcast.ts";
@@ -318,7 +318,7 @@ export interface Answering {
  */
 export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean; answers?: Answering }): DiceRoll {
   const { scene, r, person, here, sheet } = askedOf(world, storyId, raw, opts);
-  const act = opts.answers?.act ?? actsOf(sheet).find((a) => `${ACT_ID}${a.name}` === r.action);
+  const act = opts.answers?.act ?? actsNamed(sheet, typeof r.action === "string" ? r.action.slice(ACT_ID.length) : "")[0];
   if (!act) throw new UserError(`${person.name}'s sheet has no such action.`, 409);
 
   let events = bookEvents(world, storyId);
@@ -649,6 +649,9 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
     return says;
   }
 
+  // "Creatures in that area lose Concentration": with no saving throw to keep it (docs/rulebook.md R252).
+  const lost = act.breaks ? heldNow(world, storyId).filter((h) => reached.ids.includes(h.by)) : [];
+  said.push(...lost.map((h) => `${world.getPerson(h.by)?.name ?? "They"} can no longer keep their mind on ${h.spell}.`));
   if (act.yours) notes.push(`For the story to tell: ${act.yours}`);
   // What rust had of a thing is said with all that was had of it before.
   for (const g of gives) if (g.what !== "eaten") notes.push(givenWords(g));
@@ -657,7 +660,7 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
   if (harmed.length === 0) said.push(...on.filter((g) => g.personId === person.id && g.spoils === act.name).map((g) => `${g.source} ends for ${person.name}.`));
   if (harmed.length > 0) said.push(...showsSays(world, storyId, person), ...harmed.flatMap((id) => breaksSays(world, storyId, person.id, { id, name: world.getPerson(id)?.name ?? "" })));
   const use: UseRoll = { personId: person.id, who: person.name, action: `${ACT_ID}${act.name}`, name: act.name, spent: [], ...(act.sings && fighting ? { sings: source } : {}), ...(saves.length > 0 ? { saves } : {}), ...(results.length > 0 ? { results } : {}), notes };
-  const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...(opts.answers?.itself ? { began: true as const } : {}), ...paid, ...(gives.length > 0 ? { gives } : {}), ...(away.length > 0 ? { away } : {}), ...(aside.length > 0 ? { board: { stands: aside } } : {}) };
+  const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...(opts.answers?.itself ? { began: true as const } : {}), ...(lost.length > 0 ? { stops: lost.map((h) => h.by) } : {}), ...paid, ...(gives.length > 0 ? { gives } : {}), ...(away.length > 0 ? { away } : {}), ...(aside.length > 0 ? { board: { stands: aside } } : {}) };
   writeRoll(world, { storyId, sceneId: scene.id, text: `${opts.answers?.itself ? act.name : opts.answers ? "Reaction" : "Special action"}. ${said.filter((x) => x !== "").join(" ")}`, data: roll });
   oneWithWalk(world, storyId, over?.first);
   return roll;
@@ -668,6 +671,11 @@ const SAID: Partial<Record<string, (who: string) => string>> = {
   lured: (who) => `${who} will walk to where the song comes from.`,
   enfeebled: (who) => `The strength goes out of ${who}.`,
   either: (who) => `${who} can manage only half of what they would in a turn.`,
+  ac: (who) => `${who} is left open to a blow.`,
+  unsettled: (who) => `${who} can hardly keep their mind on anything.`,
+  muddled: (who) => `Whatever ${who} tries goes a little wrong.`,
+  aged: (who) => `Years come over ${who}, and wear them down.`,
+  gone: (who) => `${who} is gone, to somewhere else where nothing gets at them.`,
   "no-reaction": (who) => `${who} is too slow to answer what others do.`,
 };
 const isCondition = (what: string): what is GivenCondition => bookCondition(what)?.key === what;

@@ -2806,9 +2806,8 @@ a Dragonborn's and a Tiefling's Resistance until R59.)
 
 Not played by the app among opponents: XP given for a fight won and gaining a
 level by it; the book's advice on a whole day of fights and on the ground a
-fight is fought on; a stat block's Legendary Actions and Lair Actions, which
-stay in its text in the rule book; and one roll for a group of the same
-creature.
+fight is fought on; and one roll for a group of the same creature. (Legendary
+Actions were on this list until R252.)
 
 A Stable creature's own waking after 1d4 hours
 is left to the player (heal them 1). Spare the Dying did nothing by
@@ -15485,3 +15484,54 @@ in the lair when its reason says lair, den or hoard (pick 1592).
 Code: `defies` in `src/shared/rulebook-traits.ts`, `src/server/rulebook/legends.ts`, `checkFor` in
 `src/server/rulebook/throw.ts` and `defiance` in `src/server/rulebook/menders.ts`. Tests: `tests/unit/rulebook-legends.test.ts`
 and `tests/e2e/13-rulebook-legends.spec.ts`. With the stand-in only.
+
+## R252. Legendary Actions
+
+“Immediately after another creature’s turn, the dragon can expend a use to take one of the following actions. The dragon
+regains all expended uses at the start of each of its turns.” Thirty stat blocks have them: three uses, and for most of them
+four in their lair. “Only one of these actions can be taken at a time and only after another creature’s turn ends. The monster
+can’t take a Legendary Action if it has the Incapacitated condition or is otherwise unable to take actions.”
+
+So a red dragon now pounces right after your turn, and again after your friend’s. The line says so first, *Legendary Action.
+Adult Red Dragon uses Pounce.*, and what it does stands under it like anything else it does. Nothing else of a turn is in it:
+no action, no Bonus Action, and only the movement its words give. What lasts until the end of somebody’s turn does not end
+with it, and a Reaction that is spent stays spent.
+
+What the app plays of them is all that the thirty stat blocks have, but for one:
+
+- **A blow**, with half its Speed before it, and without an Opportunity Attack where the words say so (a Unicorn’s Charging
+  Horn), or from somewhere it teleports to (a Sphinx’s Arcane Prowl).
+- **A spell**, at the level the words give it. A spell it has for this alone, such as a Lich’s Frightening Gaze or a Vampire’s
+  Beguile, can be cast then and at no other time.
+- **One of its own actions**, as a Kraken’s Storm Bolt and an Aboleth’s Psychic Drain, which gives it Hit Points back and can
+  only be used while it holds or charms somebody.
+- **A saving throw**, and what comes of it. New among what one can leave: Disadvantage on keeping Concentration, 1d6 off
+  ability checks and attack rolls, 2 off Armor Class, being gone until the dragon’s next turn, and a level of Exhaustion, which
+  adds up and goes as any does, one level to a Long Rest.
+- **Being somewhere else at once**: a Lich that hurts whoever stood near the space it left, and a Solar that hurts whoever
+  stands near where it lands.
+- **A Tarrasque’s World-Shaking Movement**, which knocks people down and breaks their Concentration, and **a Unicorn’s
+  Shimmering Shield**, for itself or for somebody on its side.
+
+Left to the story: a Kraken’s Toxic Ink, which works only “while it is underwater”.
+
+What the book leaves open, and what was picked:
+
+- It takes the one that is worth most at that moment, weighed as the moves of a turn are, and spends a use as soon as one is
+  worth anything: “If the monster has Bonus Actions, Reactions, or Legendary Actions in its stat block, make sure it uses them
+  as often as it can.” One that would come to nothing is kept (pick 1593).
+- In a world where enemies fight plainly (R210) none are taken (pick 1594).
+- With two such creatures in one fight each can take one after the same turn, in the order the fight has them (pick 1595).
+- Somebody who is down and is passed over gives no opening for one: only a turn that was really somebody’s does (pick 1596).
+- The movement comes before the blow, and what is left of it is lost. A Blue Dragon’s Cloaked Flight goes nearer to whoever it
+  is after (pick 1597).
+- None are taken by one that goes berserk or that somebody else commands, and none by one that is your own character, whom the
+  app does not play (pick 1598).
+
+*Take it back* takes back a Legendary Action together with the turn that it came after. The fight screen names it in the line
+that says whose turn it is.
+
+Code: `src/shared/rulebook-legends.ts` reads them, `legendFollows` in `src/server/rulebook/fight.ts` chooses,
+`legendWays` in `src/server/rulebook/legends.ts` says what is left, and the turn of one is in `src/shared/rulebook-turn.ts`.
+No new kind of event: the line keeps a `legend`. Tests: `tests/unit/rulebook-legendary-acts.test.ts` and
+`tests/e2e/13-rulebook-legends.spec.ts`. With the stand-in only.

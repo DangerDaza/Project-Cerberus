@@ -284,7 +284,7 @@ export const GIVEN_IDS = [
   "fended",
   /** Their next saving throw is `dice` less. */
   "rattled",
-  /** Their attack rolls, ability checks and saving throws to keep Concentration are `dice` less. */
+  /** Their attack rolls, ability checks and saving throws to keep Concentration are `dice` less. With `word` "checks" no saving throw is (docs/rulebook.md R252). */
   "muddled",
   /** Their attacks deal `dice` more of the type in `kinds`. `word`: "strikes" for weapons and Unarmed Strikes, "melee" for melee attacks, or the one weapon it is on. */
   "charged",
@@ -329,6 +329,11 @@ export const GIVEN_IDS = [
   // What a stat block's own Traits leave on it (docs/rulebook.md R250).
   /** A Troll is short of `amount` limbs, and has a level of Exhaustion for each. They grow again the next time it regains Hit Points. It is no condition. */
   "limbs",
+  // What Legendary Actions leave (docs/rulebook.md R252).
+  /** Disadvantage on their saving throws to keep Concentration. */
+  "unsettled",
+  /** `amount` levels of Exhaustion, one of which each Long Rest takes off. It is no condition by itself: the levels are (src/shared/rulebook-clings.ts). */
+  "aged",
   /** A golem has gone berserk, and goes for whoever is nearest until it is no longer Bloodied. It is no condition. */
   "berserk",
 ] as const;
@@ -651,6 +656,8 @@ export interface LastingLine extends Blow {
   stops?: readonly number[];
   gives?: readonly Given[];
   lifts?: readonly Lift[];
+  /** Somebody takes a Legendary Action, right after the turn of somebody else is over. */
+  legend?: unknown;
   fight?: {
     type: string;
     turn?: number;
@@ -926,7 +933,11 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
       on = on.filter((g) => g.minutes === undefined || (g.rested ?? 0) < g.minutes);
     }
     // "When you finish the rest": one that was broken off was never finished.
-    if (l.rest?.kind === "long" && !l.rest.broken) on = on.filter((g) => !(g.rest && (l.rest!.people ?? []).includes(g.personId)));
+    if (l.rest?.kind === "long" && !l.rest.broken) {
+      const rests = l.rest.people ?? [];
+      // rules-glossary/rules-definitions/exhaustion-condition: "Finishing a Long Rest removes 1 of your Exhaustion levels."
+      on = on.flatMap((g) => (!g.rest || !rests.includes(g.personId) ? [g] : g.what === "aged" && (g.amount ?? 1) > 1 ? [{ ...g, amount: g.amount! - 1 }] : []));
+    }
     // What something leaves behind as it ends: looked for once the line has ended what it ends.
     const leaving = on.filter((g) => g.after !== undefined);
     // Who stood in which area before the line took anybody out of one: whoever joins them takes their round.
@@ -954,6 +965,9 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
       const rise = turn.filter((id) => !pinned(on, id));
       on = on.filter((g) => !(g.what === "prone" && rise.includes(g.personId) && !g.spell && !g.save));
     }
+    // A Legendary Action comes "immediately after another creature's turn": what lasted until the end of that one is over
+    // (docs/rulebook.md R252), though the next has not begun.
+    if (l.legend) on = on.filter((g) => !g.begun && g.until !== "turn");
     // An attack roll uses up what was waiting for it.
     const by = l.attack?.personId ?? l.cast?.personId;
     const struck = l.attack ? [l.attack.targetId] : (l.cast?.results ?? []).filter((r) => r.attack).map((r) => r.targetId);
@@ -1294,10 +1308,13 @@ export interface DiceFor {
 export function lastingLess(on: readonly Given[], personId: number, roll: DiceFor): { source: string; count: number; sides: number }[] {
   const save = roll.kind === "save" || roll.kind === "hold";
   const mine = on.filter(
-    (g) => g.dice && ((g.what === "fended" && roll.kind === "attack" && g.personId === roll.target) || (g.personId === personId && ((g.what === "rattled" && save) || (g.what === "muddled" && roll.kind !== "save")))),
+    (g) => g.dice && ((g.what === "fended" && roll.kind === "attack" && g.personId === roll.target) || (g.personId === personId && ((g.what === "rattled" && save) || (g.what === "muddled" && roll.kind !== "save" && !(roll.kind === "hold" && g.word === "checks"))))),
   );
   return mine.filter((g, i) => mine.findIndex((x) => x.source === g.source) === i).map((g) => ({ source: g.source, count: g.dice!.count, sides: g.dice!.sides }));
 }
+
+/** Why a saving throw of theirs to keep Concentration has Disadvantage, once for each thing that has it so. */
+export const unsettledWhy = (on: readonly Given[], personId: number): string[] => [...new Set(on.filter((g) => g.what === "unsettled" && g.personId === personId).map((g) => `${g.source}: Disadvantage on saving throws to keep Concentration.`))];
 
 /** What an attack of theirs deals more, once for each spell: with a weapon or an Unarmed Strike, by hand, or with one weapon. */
 export function lastingCharge(on: readonly Given[], personId: number, attack: { how: string; weapon?: string; unarmed: boolean }): { source: string; count: number; sides: number; kind: string }[] {
@@ -1430,7 +1447,9 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   enclosed: (g) => `${g.who} is shut in a sphere that nothing passes through`,
   fended: (g) => `attack rolls against ${g.who} are ${diceOf(g)} less`,
   rattled: (g) => `${g.who}'s next saving throw is ${diceOf(g)} less`,
-  muddled: (g) => `${g.who}'s attack rolls, ability checks and saving throws to keep Concentration are ${diceOf(g)} less`,
+  muddled: (g) => `${g.who}'s attack rolls${g.word === "checks" ? " and ability checks" : ", ability checks and saving throws to keep Concentration"} are ${diceOf(g)} less`,
+  unsettled: (g) => `${g.who} has Disadvantage on saving throws to keep Concentration`,
+  aged: (g) => `${g.who} has ${(g.amount ?? 1) > 1 ? `${g.amount} levels` : "a level"} of Exhaustion more`,
   charged: (g) => `${g.who}'s ${g.word === "strikes" ? "attacks with weapons and Unarmed Strikes deal" : g.word === "melee" ? "melee attacks deal" : `${g.word ?? "weapon"} deals`} ${diceOf(g)} ${g.kinds?.[0] ?? ""} damage more${!g.coat ? "" : g.coat.flies ? `, for ${g.coat.left} ${g.coat.left === 1 ? "shot" : "shots"}` : " on the next hit"}`,
   barbed: (g) => `whoever hits ${g.who} with a melee attack takes ${g.amount ?? 0} ${g.kinds?.[0] ?? ""} damage while ${g.who} has Temporary Hit Points`,
   proofed: (g) => `${g.who} has Advantage on saving throws against spells, and takes no damage where a success would leave half`,

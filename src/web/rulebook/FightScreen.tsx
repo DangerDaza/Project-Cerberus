@@ -282,7 +282,8 @@ export function FightScreen({
   const mends = book.mend ?? [];
   const mending = !waits && mends.length > 0 && stood !== mends[0]!.messageId;
   const over: Outcome | null = waits || mending ? null : fallen("against") ? "won" : fallen("with") ? "lost" : null;
-  const turnKey = `${fight.round}/${fight.turn}${fight.again ? "/again" : ""}`;
+  // A Legendary Action is no turn, but what is played for it is asked for once as a turn is (docs/rulebook.md R252).
+  const turnKey = `${fight.round}/${fight.turn}${fight.again ? "/again" : ""}${fight.legend ? `/${fight.legend.after}` : ""}`;
   const lines = linesOf(state.messages);
   const shown = lines.filter((m) => !onlyPasses(m));
   /** The ways the last to move took, for the map. */
@@ -1206,6 +1207,7 @@ export function FightScreen({
     if (over === "lost") return "Nobody on your side is still standing.";
     if (waits && offer) return `${offer.words} A Reaction can answer it.`;
     if (flees) return `${now?.name ?? "They"} moves out of reach. Strike as they go, or end their turn.`;
+    if (fight.legend && !typing && stuck !== turnKey) return `A Legendary Action: ${fight.legend.name}.`;
     if (!mine) return typing ? "They wait until you have said it." : stuck === turnKey ? "The app could not play this turn." : "They make their move.";
     if (!canMove && decides) return "They are down.";
     if (!canMove) return now?.own ? "You are down. End your turn." : "They are down.";

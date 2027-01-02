@@ -15,6 +15,7 @@
 
 import { ATTACK_EFFECTS } from "./rulebook-attack.ts";
 import { featureOf, hasFeature, withLuck } from "./rulebook-features.ts";
+import type { LegendDone } from "./rulebook-legends.ts";
 import type { LightPick } from "./rulebook-lit.ts";
 import { BOOK_EFFECTS, bookCondition, type RollMode } from "./rulebook-play.ts";
 
@@ -249,6 +250,8 @@ export interface FightState {
   turn: number;
   /** It is their second turn of the first round: a Thief's Reflexes. */
   again?: true;
+  /** They have it for a Legendary Action alone, which comes after somebody else's turn (src/shared/rulebook-legends.ts). */
+  legend?: LegendDone;
   /** Everyone in it, in the order they act. */
   fighters: Fighter[];
   /** It is fought in the lair of whoever in it has one. */

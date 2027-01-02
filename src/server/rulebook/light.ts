@@ -95,7 +95,7 @@ import { ownGrounds } from "./grounds.ts";
 import { ownSubclasses } from "./subclasses.ts";
 import { shownBy } from "../../shared/rulebook-lamps.ts";
 import { lastingConditions, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
-import { chokedLevels, limbsMissing } from "../../shared/rulebook-clings.ts";
+import { agedLevels, chokedLevels, limbsMissing } from "../../shared/rulebook-clings.ts";
 import { exhaustionName } from "../../shared/rulebook-rest.ts";
 import type { SpellEntry } from "../../shared/rulebook.ts";
 import { d4sNow, lastingNow } from "./stance.ts";
@@ -746,7 +746,7 @@ export function allConditions(world: WorldDb, storyId: number, personId: number)
   // The levels of Exhaustion a fight's lines have on them for want of breath come on top of a card's: "This condition is
   // cumulative" (docs/rulebook.md R222).
   // So do those a Troll has for the limbs it is short of (R250).
-  const worn = Math.min(EXHAUSTION_MAX, chokedLevels(lasting, personId) + limbsMissing(lasting, personId));
+  const worn = Math.min(EXHAUSTION_MAX, chokedLevels(lasting, personId) + limbsMissing(lasting, personId) + agedLevels(lasting, personId));
   return [...cards, ...more, ...(worn > 0 ? [{ name: exhaustionName(worn) }] : [])];
 }
 

@@ -113,8 +113,10 @@ export function spellFight(spells: readonly string[], own: readonly OwnSpell[] =
     next: () => void fightDo(t.world, f.storyId, { do: "next" }, quiet),
     play: () => void fightDo(t.world, f.storyId, { do: "play" }, quiet),
     until: (who) => {
-      for (let n = 0; n < 6 && fightNow(t.world, f.storyId)!.turn !== who; n++) f.next();
-      if (fightNow(t.world, f.storyId)!.turn !== who) throw new Error("their turn never came");
+      // A Legendary Action of theirs is no turn.
+      const theirs = (): boolean => fightNow(t.world, f.storyId)!.turn === who && !fightNow(t.world, f.storyId)!.legend;
+      for (let n = 0; n < 12 && !theirs(); n++) f.next();
+      if (!theirs()) throw new Error("their turn never came");
     },
     lines: () => t.play.getState(t.world, f.storyId).messages.filter((m) => m.kind === "dice" && m.dice).map((m) => ({ text: m.text, dice: m.dice! })),
     last: () => f.lines().at(-1)!,

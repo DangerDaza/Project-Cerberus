@@ -30,7 +30,7 @@ describe("what the book says", () => {
     const read = book.ofKind("creature").flatMap((c) => {
       const casting = beast(c.name).casting;
       // A Reaction that casts a spell is read the same way, and rulebook-counters.test.ts has those. An action is below.
-      return (casting?.quick ?? []).filter((q) => !q.reaction && !q.action).map((q) => `${c.name}: ${q.name}, ${quickOften(q) || "every turn"}: ${casting!.spells.filter((s) => s.quick === q.name).map((s) => `${s.name}${s.asLevel ? ` ${s.asLevel}` : ""}`).join(", ")}`);
+      return (casting?.quick ?? []).filter((q) => !q.reaction && !q.action && !q.legend).map((q) => `${c.name}: ${q.name}, ${quickOften(q) || "every turn"}: ${casting!.spells.filter((s) => s.quick === q.name).map((s) => `${s.name}${s.asLevel ? ` ${s.asLevel}` : ""}`).join(", ")}`);
     });
     expect(read.sort()).toEqual([
       "Archmage: Misty Step, 3 times a day: Misty Step",

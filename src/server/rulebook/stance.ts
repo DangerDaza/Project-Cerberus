@@ -3,7 +3,7 @@
 // was told the narrator, and what is left of their turn. Apart from fight.ts
 // because an attack and a spell ask it, and a fight is made of those.
 
-import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
+import { fightIn } from "../../shared/rulebook-legends.ts";
 import { aKind, kindOf } from "../../shared/rulebook-kind.ts";
 import { guardLean, lastingDice, lastingGuard, lastingHelp, lastingLean, lastingLess, lastingOf, type DiceFor, type Given, type SceneMark } from "../../shared/rulebook-lasting.ts";
 import { inAura } from "./wards.ts";
@@ -32,14 +32,21 @@ export function linesNow(world: WorldDb, storyId: number): DiceRoll[] {
     if (m.kind === "scene") lines.length = 0;
     if (m.kind === "dice" && m.data) lines.push(JSON.parse(m.data) as DiceRoll);
   }
+  if (supposed?.world === world && supposed.storyId === storyId) lines.push(supposed.line);
   return lines;
 }
 
-/** The fight that is on after these lines. */
-function fightOf(lines: readonly DiceRoll[]): FightState | null {
-  let fight: FightState | null = null;
-  for (const l of lines) if (l.fight) fight = applyFight(fight, l.fight);
-  return fight;
+let supposed: { world: WorldDb; storyId: number; line: DiceRoll } | undefined;
+
+/** Asks something of a story as it would stand with one line more: what a Legendary Action would be worth is asked before it is taken (legends.ts). Nothing is written meanwhile. */
+export function supposing<T>(world: WorldDb, storyId: number, line: DiceRoll, ask: () => T): T {
+  const was = supposed;
+  supposed = { world, storyId, line };
+  try {
+    return ask();
+  } finally {
+    supposed = was;
+  }
 }
 
 /**
@@ -137,7 +144,7 @@ export function leanNow(world: WorldDb, storyId: number, by: number, target: num
   const guard = lastingGuard(lasting, target, kind);
   if (guard && kind) given.worse.push(guardLean(guard.source, targetName, aKind(kind)));
   const beside = besideLean(world, storyId, by, target, targetName, stance);
-  const fight = fightOf(linesNow(world, storyId));
+  const fight = fightIn(linesNow(world, storyId));
   // rules-glossary/rules-definitions/help-action: "giving Advantage to the next attack roll by one of your allies
   // against that enemy." Whoever helped is named, so the roll says whose doing it is.
   const fighter = (id: number) => fight?.fighters.find((f) => f.personId === id);
@@ -160,7 +167,7 @@ export function plainNow(world: WorldDb, storyId: number, personId: number): str
 /** What a subclass of the world's own does to the attacks of others by where its holder stands: friends helped against an enemy beside them, an enemy beside them kept to them. */
 function besideLean(world: WorldDb, storyId: number, by: number, target: number, targetName: string, stance: Stance): { better: string[]; worse: string[] } {
   const out = { better: [] as string[], worse: [] as string[] };
-  const fight = fightOf(linesNow(world, storyId));
+  const fight = fightIn(linesNow(world, storyId));
   const side = (id: number): string | undefined => fight?.fighters.find((f) => f.personId === id)?.side;
   if (!fight || side(by) === undefined || side(by) === side(target)) return out;
   const does = (id: number): ReturnType<typeof ownBeside> => {
@@ -182,7 +189,7 @@ function besideLean(world: WorldDb, storyId: number, by: number, target: number,
 }
 
 /** Whether the first round of a fight is on. */
-export const openingNow = (world: WorldDb, storyId: number): boolean => fightOf(linesNow(world, storyId))?.round === 1;
+export const openingNow = (world: WorldDb, storyId: number): boolean => fightIn(linesNow(world, storyId))?.round === 1;
 
 export const stanceNow = (world: WorldDb, storyId: number): Stance => {
   const stance = stanceOf(linesNow(world, storyId));
@@ -206,7 +213,7 @@ export function turnLeftNow(
   before = 0,
 ): { left: TurnLeft; mine: boolean; /** Whose turn it is that they act in, for a companion. */ holder?: { id: number; name: string } } | null {
   const lines = before > 0 ? linesNow(world, storyId).slice(0, -before) : linesNow(world, storyId);
-  const fight = fightOf(lines);
+  const fight = fightIn(lines);
   const me = fight?.fighters.find((f) => f.personId === personId);
   if (!fight || !me) return null;
   const left = turnsLeft(lines, (id) => ownProof(world, id))(personId);

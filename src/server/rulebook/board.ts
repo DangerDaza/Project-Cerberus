@@ -371,6 +371,8 @@ function strikersAt(world: WorldDb, storyId: number, fight: FightState, me: Figh
   // A Champion's step after a Critical Hit gives no opening, and neither does something that flies by: "The owl doesn't
   // provoke an Opportunity Attack when it flies out of an enemy's reach."
   if (slipsBy(world, storyId, me.personId, wings)) return [];
+  // "The unicorn moves up to half its Speed without provoking Opportunity Attacks" (docs/rulebook.md R252).
+  if (turn?.left.legend?.quiet) return [];
   if (unseen || stance.slips.has(me.personId) || (turn && stepFeet(turn.left, speed) > 0) || sheetOf(world, me.personId).companion?.flyby) return [];
   const lasting = lastingNow(world, storyId);
   const familiars = familiarLinks(world);

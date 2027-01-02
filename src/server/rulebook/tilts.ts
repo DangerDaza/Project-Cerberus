@@ -4,7 +4,7 @@
 // answers at once.
 
 import { boardOf, standOf } from "../../shared/rulebook-board.ts";
-import { fightOf } from "../../shared/rulebook-fight.ts";
+import { fightIn } from "../../shared/rulebook-legends.ts";
 import { bloodied } from "../../shared/rulebook-full.ts";
 import { incapacitated } from "../../shared/rulebook-play.ts";
 import { blursWhy, fierceWhy, leadsWhy, shunsWhy, traitOf, traitsOf, wiltsWhy } from "../../shared/rulebook-traits.ts";
@@ -34,7 +34,7 @@ const worn = (world: WorldDb, storyId: number, personId: number): boolean => {
 /** Why somebody has Advantage from whoever leads them: themselves, or an ally no farther off than it says. "Advantage" is had once, so the first is enough. */
 function led(world: WorldDb, storyId: number, personId: number): string[] {
   const lines = linesNow(world, storyId);
-  const fighters = fightOf(lines.flatMap((l) => (l.fight ? [l.fight] : [])))?.fighters ?? [];
+  const fighters = fightIn(lines)?.fighters ?? [];
   const side = fighters.find((f) => f.personId === personId)?.side;
   const board = boardOf(lines);
   const here = sceneIds(world, storyId);

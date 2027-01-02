@@ -9,7 +9,8 @@ import { hoursBetween } from "../../shared/time.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
-import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
+import type { FightState } from "../../shared/rulebook-fight.ts";
+import { fightIn } from "../../shared/rulebook-legends.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
 import { retortsOf } from "../../shared/rulebook-retorts.ts";
 import { ownMenders } from "../../shared/rulebook-subplay.ts";
@@ -87,8 +88,4 @@ function helpOf(world: WorldDb, storyId: number, by: number): Mender[] {
 }
 
 /** The fight that is on, read from its lines. */
-function foughtNow(world: WorldDb, storyId: number): FightState | null {
-  let state: FightState | null = null;
-  for (const l of linesNow(world, storyId)) if (l.fight) state = applyFight(state, l.fight);
-  return state;
-}
+const foughtNow = (world: WorldDb, storyId: number): FightState | null => fightIn(linesNow(world, storyId));

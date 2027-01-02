@@ -34,6 +34,9 @@ export const chokedLevels = (on: readonly Given[], personId: number): number => 
 /** And those a Troll has for its missing limbs: "The troll has 1 Exhaustion level for each missing limb" (docs/rulebook.md R250). */
 export const limbsMissing = (on: readonly Given[], personId: number): number => on.reduce((n, g) => n + (g.what === "limbs" && g.personId === personId ? (g.amount ?? 1) : 0), 0);
 
+/** And those that years weigh on somebody with, until a Long Rest (docs/rulebook.md R252). */
+export const agedLevels = (on: readonly Given[], personId: number): number => on.reduce((n, g) => n + (g.what === "aged" && g.personId === personId ? (g.amount ?? 1) : 0), 0);
+
 const held = (g: Given): string => (g.what === "attached" ? `clings to ${g.who}` : `is wrapped around ${g.who}`);
 
 /**

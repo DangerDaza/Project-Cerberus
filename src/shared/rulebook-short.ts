@@ -46,6 +46,7 @@ export function givenShort(g: Given): string {
   if (g.what === "hp-max") return `Hit Point maximum ${signed(g.amount ?? 0)}`;
   if (g.what === "eaten") return allEaten(g) ? `no ${g.word} left` : `${g.word} ${signed(-eatenTo(g.word ?? "", g.amount ?? 0).by)}`;
   if (g.what === "split") return `${(g.amount ?? 1) > 1 ? `${g.amount} sizes` : "one size"} smaller`;
+  if (g.what === "aged") return `exhaustion ${g.amount ?? 1}`;
   if (g.what === "limbs") return `${(g.amount ?? 1) > 1 ? `${g.amount} limbs` : "a limb"} short, exhaustion ${g.amount ?? 1}`;
   if (g.what === "drained") return `${ABILITY_NAME[g.ability as Ability] ?? ""} ${signed(g.amount ?? 0)}`;
   if (g.what === "duplicates") return `${g.amount ?? 0} duplicate${g.amount === 1 ? "" : "s"}`;
@@ -104,6 +105,7 @@ export function givenShort(g: Given): string {
     fended: "harder to hit",
     rattled: "next saving throw less",
     muddled: "rolls less",
+    unsettled: "worse Concentration",
     charged: g.coat ? "poison on a weapon" : "hits harder",
     barbed: "barbed",
     proofed: "proof against spells",

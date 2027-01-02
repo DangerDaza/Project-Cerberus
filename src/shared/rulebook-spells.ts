@@ -206,6 +206,8 @@ export interface QuickCast {
   reaction?: true;
   /** It is an action, and no Bonus Action. */
   action?: true;
+  /** It is a Legendary Action, taken right after another creature's turn (docs/rulebook.md R252). */
+  legend?: true;
   /** Only ever on themselves, or only ever on another. */
   on?: "self" | "other";
   /** What its words say besides, which only the story can tell. */
@@ -225,7 +227,7 @@ export function readQuickCasts(raw: unknown): QuickCast[] {
     out.push({
       name,
       ...(day ? { day } : from ? { from } : q.rest === true ? { rest: true as const } : {}),
-      ...(q.reaction === true ? { reaction: true as const } : q.action === true ? { action: true as const } : {}),
+      ...(q.reaction === true ? { reaction: true as const } : q.action === true ? { action: true as const } : q.legend === true ? { legend: true as const } : {}),
       ...(q.on === "self" || q.on === "other" ? { on: q.on } : {}),
       ...(typeof q.yours === "string" && q.yours.trim() !== "" ? { yours: q.yours.trim().slice(0, 600) } : {}),
     });
@@ -233,7 +235,7 @@ export function readQuickCasts(raw: unknown): QuickCast[] {
   return out;
 }
 /** What one takes, in words: "a Bonus Action". */
-export const quickTakes = (q: Pick<QuickCast, "reaction" | "action">): string => (q.reaction ? "a Reaction" : q.action ? "an action" : "a Bonus Action");
+export const quickTakes = (q: Pick<QuickCast, "reaction" | "action" | "legend">): string => (q.reaction ? "a Reaction" : q.action ? "an action" : q.legend ? "a Legendary Action" : "a Bonus Action");
 /** How often one can be used, in words: "twice a day", or nothing for one that is there every turn. */
 export const quickOften = (q: QuickCast): string =>
   q.day ? `${q.day === 1 ? "once" : q.day === 2 ? "twice" : `${q.day} times`} a day` : q.from ? `and then again after a d6 of ${q.from === 6 ? "6" : `${q.from} or higher`}` : q.rest ? "once before a rest" : "";
@@ -415,10 +417,11 @@ export function castingFromStatBlock(block: Pick<RuleStatBlock, "name" | "sectio
  * Restoration*, or *Sanctuary*", its Reactions that do: "The mage casts *Counterspell* or *Shield* in response to
  * the spell's trigger", and its actions apart from Spellcasting: "The imp casts *Invisibility* on itself". `ability` and
  * `dc`: what it casts them with, where its words say so themselves. One that casts a spell twice over is not read.
+ * Of its Legendary Actions those that cast a spell it has no other way, as "The lich casts *Fear*" (R252).
  */
 export function quickFromStatBlock(block: Pick<RuleStatBlock, "sections">): { cast: QuickCast; spells: { name: string; asLevel: number }[]; ability?: Ability; dc?: number }[] {
   const out: ReturnType<typeof quickFromStatBlock> = [];
-  for (const entry of block.sections.filter((s) => s.title === "Bonus Actions" || s.title === "Reactions" || s.title === "Actions").flatMap((s) => s.entries.map((e) => ({ ...e, reaction: s.title === "Reactions", action: s.title === "Actions" })))) {
+  for (const entry of block.sections.filter((s) => s.title === "Bonus Actions" || s.title === "Reactions" || s.title === "Actions" || s.title === "Legendary Actions").flatMap((s) => s.entries.map((e) => ({ ...e, reaction: s.title === "Reactions", action: s.title === "Actions", legend: s.title === "Legendary Actions" })))) {
     if (entry.action && (/^Spellcasting\b/.test(entry.name) || /\) twice\b/.test(entry.text))) continue;
     const said = /^The [\w ]+? (?:casts|touches another creature with its horn and casts) ([^.]+)\.\s*(.*)$/s.exec(entry.text.replace(/\u2019/g, "'").trim());
     if (!said || out.length >= QUICK_MOST) continue;
@@ -429,12 +432,12 @@ export function quickFromStatBlock(block: Pick<RuleStatBlock, "sections">): { ca
     const ability = abilityFrom(/using (\w+) as the spellcasting ability/.exec(said[1]!)?.[1] ?? "");
     const dc = /spell save DC (\d+)/.exec(said[1]!);
     if (spells.length === 0 || (!ability && !/using the same spellcasting ability as Spellcasting/.test(said[1]!))) continue;
-    const yours = [/ and (the duration is [^.]+)$/.exec(said[1]!)?.[1]?.replace(/^the/, "The"), said[2]!.trim()].filter((x) => x).join(". ").replace(/\*/g, "");
+    const yours = [/ and (the duration is [^.]+)$/.exec(said[1]!)?.[1]?.replace(/^the/, "The"), entry.legend ? "" : said[2]!.trim()].filter((x) => x).join(". ").replace(/\*/g, "");
     const [cast] = readQuickCasts([
       {
         name: name.replace(/\s*\(.*$/, ""),
         ...(day ? { day: Number(day[1]) } : again ? { from: Number(again[1]) } : /Recharge after a Short or Long Rest/.test(name) ? { rest: true } : {}),
-        ...(entry.reaction ? { reaction: true } : entry.action ? { action: true } : {}),
+        ...(entry.reaction ? { reaction: true } : entry.action ? { action: true } : entry.legend ? { legend: true } : {}),
         ...(/\* on itself\b/.test(said[1]!) ? { on: "self" } : /^The [\w ]+? touches another creature/.test(entry.text) ? { on: "other" } : {}),
         ...(yours !== "" ? { yours } : {}),
       },
@@ -938,6 +941,8 @@ export interface CastRoll {
   quickReaction?: true;
   /** That was an action (docs/rulebook.md R248). */
   quickAction?: true;
+  /** Or it was a Legendary Action. */
+  quickLegend?: true;
   /**
    * It ended as it was cast, by its own words: everyone it was cast at made the saving throw (Ensnaring Strike's "On
    * a successful save, the vines shrivel away, and the spell ends"). Nobody concentrates on it.
@@ -1111,10 +1116,10 @@ export function castHolds(c: Pick<CastRoll, "personId" | "who" | "spell" | "conc
 }
 
 /** What a casting cost, for the player's screen: "A level 3 spell slot." */
-export function castCost(c: Pick<CastRoll, "how" | "slot" | "level" | "countered" | "released" | "quick" | "quickReaction" | "quickAction">): string {
+export function castCost(c: Pick<CastRoll, "how" | "slot" | "level" | "countered" | "released" | "quick" | "quickReaction" | "quickAction" | "quickLegend">): string {
   if (c.released) return "Cast before, when it was readied: nothing more is spent but the Reaction.";
   if (c.countered && c.how !== "cantrip" && c.how !== "day") return "The spell was countered: no spell slot is spent.";
-  if (c.quick) return `${c.quick}, ${quickTakes({ ...(c.quickReaction ? { reaction: true as const } : {}), ...(c.quickAction ? { action: true as const } : {}) })}: no spell slot.`;
+  if (c.quick) return `${c.quick}, ${quickTakes({ ...(c.quickReaction ? { reaction: true as const } : {}), ...(c.quickAction ? { action: true as const } : {}), ...(c.quickLegend ? { legend: true as const } : {}) })}: no spell slot.`;
   switch (c.how) {
     case "cantrip":
       return "A cantrip: no spell slot.";
@@ -1320,7 +1325,7 @@ export interface SpellView {
   /** The level it is cast at, for a spell cast at will or by the day. */
   asLevel: number;
   /** The Bonus Action or Reaction of their stat block that casts it, how often that can be used, and how many are left (null: nothing is counted). */
-  quick?: { name: string; left: number | null; often: string; reaction?: true; action?: true; on?: "self" | "other" };
+  quick?: { name: string; left: number | null; often: string; reaction?: true; action?: true; legend?: true; on?: "self" | "other" };
   /** For a spell cast with a spell slot: castings without one that are left before a Long Rest. Left out when it has none at all. */
   free?: number;
   /** The feature one of those castings comes from, when a class feature counts it (src/shared/rulebook-free.ts). `shared`: it is one for several spells, so it is asked for and not taken by itself. */

@@ -34,6 +34,8 @@ export interface BoardLine {
   attack?: Partial<Pick<AttackRoll, "personId" | "targetId" | "mastery">>;
   cast?: { personId: number; spell?: string; fizzled?: unknown };
   use?: { personId: number; action: string; jump?: { feet: number; leaps?: true } };
+  /** A Legendary Action that lets them be somewhere else at once, so many feet away. */
+  legend?: { personId: number; lands?: number };
   away?: readonly Apart[];
   gives?: readonly { what: string; personId: number; by: number }[];
   lifts?: readonly { what?: string; personId: number; by?: number }[];
@@ -129,9 +131,9 @@ export function boardReader(): { take: (line: BoardLine) => void; now: () => Boa
       for (const [id, { by }] of [...inside]) if (by === f.personId) out(id);
     }
     if (f?.type === "leave") board.stands = board.stands.filter((s) => s.personId !== f.personId);
-    const jumps = line.cast && !line.cast.fizzled && blinksWith(line.cast.spell ?? "") ? line.cast.personId : line.use?.action === "clouds-jaunt" || line.use?.jump ? line.use.personId : (line.away ?? []).find((a) => a.near === undefined && a.after === undefined && a.along === undefined && a.personId === byOf(line))?.personId;
+    const jumps = line.legend?.lands !== undefined ? line.legend.personId : line.cast && !line.cast.fizzled && blinksWith(line.cast.spell ?? "") ? line.cast.personId : line.use?.action === "clouds-jaunt" || line.use?.jump ? line.use.personId : (line.away ?? []).find((a) => a.near === undefined && a.after === undefined && a.along === undefined && a.personId === byOf(line))?.personId;
     const brings = (line.away ?? []).find((a) => a.along !== undefined && a.along === jumps)?.personId;
-    if (jumps !== undefined) board.blinks.set(jumps, line.cast?.spell === DOOR ? { feet: DOOR_FEET, unseen: true, ...(brings !== undefined ? { brings } : {}) } : (line.use?.jump ?? { feet: BLINK_FEET }));
+    if (jumps !== undefined) board.blinks.set(jumps, line.cast?.spell === DOOR ? { feet: DOOR_FEET, unseen: true, ...(brings !== undefined ? { brings } : {}) } : line.legend?.lands !== undefined ? { feet: line.legend.lands } : (line.use?.jump ?? { feet: BLINK_FEET }));
     for (const s of line.board?.stands ?? []) {
       board.stands = [...board.stands.filter((x) => x.personId !== s.personId), s];
       if (line.board?.ground) {

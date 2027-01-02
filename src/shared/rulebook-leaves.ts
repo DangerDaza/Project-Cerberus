@@ -95,6 +95,8 @@ export interface Leaves {
   amountMore?: number;
   /** The dice it takes off a roll, or adds to a damage roll. */
   dice?: { count: number; sides: number };
+  /** It stays until they finish a Long Rest, and adds up (`Given.rest`). */
+  rest?: true;
   /** An attack roll of whoever did it, damage they deal or a saving throw they ask for ends it. "others": only at somebody else, and so does damage from an ally of theirs. */
   fades?: "any" | "others";
   /** On a map it holds only within this many feet of whoever did it. */
@@ -143,6 +145,7 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     // rules-glossary/rules-definitions/round-down: half of a Speed of 25 is 12, so 13 feet come off it.
     ...(l.amount === "half" ? { amount: -(to.speed - Math.floor(to.speed / 2)) } : l.amount === "all" ? { amount: -to.speed } : l.amount !== undefined ? { amount: l.amount + (l.amountMore ?? 0) * (spell?.above ?? 0) } : {}),
     ...(l.dice ? { dice: { ...l.dice, plus: 0 } } : {}),
+    ...(l.rest ? { rest: true as const } : {}),
     ...(l.fades ? { fades: l.fades } : {}),
     ...(l.near !== undefined ? { near: l.near } : {}),
     ...(l.rides ? { rides: true as const } : {}),

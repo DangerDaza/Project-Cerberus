@@ -3,7 +3,8 @@ import type { WorldDetail } from "../../src/shared/types.ts";
 import { finished, json, openStory } from "./helpers.ts";
 
 // The rule book: what a dragon and the like have that nobody else does. A saving throw it failed is one it can succeed on
-// all the same, and the form that starts a fight asks whether it is fought in its lair (docs/rulebook.md R251).
+// all the same, and the form that starts a fight asks whether it is fought in its lair (docs/rulebook.md R251). Right
+// after somebody else's turn it does one thing more (R252).
 //
 // The test server's d20 always comes up 12 and every other die 3.
 
@@ -47,6 +48,14 @@ async function defies(page: Page, request: APIRequestContext, name: string): Pro
   await expect(screen(page)).toContainText("Legendary Resistance: Adult Red Dragon fails the Wisdom saving throw, and succeeds instead.");
   await expect(page.locator('[data-fighter-card="Adult Red Dragon"]')).not.toContainText("Paralyzed");
   if (PICTURES) await page.screenshot({ path: `${PICTURES}/defies-${name}.png` });
+
+  // Sam's turn is over, and the dragon does something before its own begins.
+  await button(page, "End turn").click();
+  const told = screen(page).getByText(/^Legendary Action\. Adult Red Dragon uses (Pounce|Fiery Rays|Commanding Presence)\.$/);
+  await expect(told.first()).toBeAttached({ timeout: 15_000 });
+  // And then it has its turn, without anybody pressing for it, and Sam has his again.
+  await expect(screen(page)).toContainText("Round 2", { timeout: 30_000 });
+  if (PICTURES) await page.screenshot({ path: `${PICTURES}/legend-${name}.png` });
 }
 
 test("a dragon that fails a saving throw succeeds on it all the same, and the form asks about its lair", async ({ page, request }) => {
