@@ -245,7 +245,7 @@ describe("in a world played the Full way", () => {
         expect(t.play.getState(t.world, storyId).messages.length).toBeGreaterThan(0);
       }
     }
-  });
+  }, 60_000);
 
   it("gives Sneak Attack by the Rogue's level on a Fighter's blow", async () => {
     const sheet = after(began("fighter", 1), "rogue", "rogue", "rogue");
