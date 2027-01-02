@@ -7,6 +7,7 @@
 // nowhere else.
 
 import { SIZE_DIE, WITHERS, largerWhy, smallerWhy, witherOf, witherWhy } from "../../shared/rulebook-mind.ts";
+import { theirAnswer } from "./answer.ts";
 import { inAura, mustReach } from "./wards.ts";
 import { gapOf, tooHigh } from "../../shared/rulebook-aloft.ts";
 import { outside } from "../../shared/rulebook-wards.ts";
@@ -47,7 +48,7 @@ import { easeNow } from "./heldon.ts";
 import { markOf, markStrike } from "../../shared/rulebook-held.ts";
 import { countedConditions, getSetting, sheetOf, withDice } from "./light.ts";
 import { armorNamed, hindersOf } from "../../shared/rulebook-armor.ts";
-import { askedOf, lessenedBy, type Drawn, type HitAnswer } from "../../shared/rulebook-answers.ts";
+import { askedOf, lessenedBy, meantWhy, type Drawn, type HitAnswer } from "../../shared/rulebook-answers.ts";
 import { againWords } from "../../shared/rulebook-inspire.ts";
 import { heldLine, slotsLeft } from "../../shared/rulebook-spells.ts";
 import { BURNS } from "../../shared/rulebook-fire.ts";
@@ -253,18 +254,29 @@ function attackOnce(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // again (dice.ts). A die that was thrown again before the answer stays spent, and stays said.
   if (opts.again) noTape();
   const line = writeRoll(world, { storyId, sceneId: out.sceneId, text: by ? `${out.text} ${againWords(by)}` : out.text, data: roll });
+  // An enemy it landed on answers it at once, with a Reaction of its own (answer.ts; docs/rulebook.md R230). One that
+  // comes before the blow has it made again, and that is the blow then.
+  const answer = theirAnswer(world, storyId, { id: line.id, roll: (line.data ? (JSON.parse(line.data) as DiceRoll) : null) ?? roll }, raw, opts);
+  const turned = answer?.before ? answer.take() : null;
+  if (turned) return turned;
   out.then?.();
+  if (!answer?.before) answer?.take();
   // What the line holds: the attack, and what the writing put with it (how a roll of it was mended).
   return (line.data ? (JSON.parse(line.data) as DiceRoll) : null) ?? roll;
 }
 
 export interface AttackOpts {
   writing: boolean;
+  /** For a spell that is made again with a Reaction's answer in it (answer.ts): it was let go of, and not cast (cast.ts). */
+  releases?: { slot: number; why: string };
   /** An Opportunity Attack the app makes for someone, and why. */
   chance?: string;
   /** `chance` is no Opportunity Attack: what they had ready happens now, in hand or from a distance (ready.ts; docs/rulebook.md R215). */
   readied?: true;
-  /** A blow somebody confused strikes at whoever is near (mind.ts): their Attack action, which the turn no longer holds for them to choose. Why, in words. */
+  /**
+   * A blow somebody confused strikes at whoever is near (mind.ts): their Attack action, which the turn no longer holds for them to
+   * choose. Or one that a Reaction already taken holds: a Pirate Captain's Riposte (answer.ts). Why, in words.
+   */
   lashes?: string;
   /** What an ally's order adds to the damage of that blow. */
   ordered?: { dice: { count: number; sides: number; plus: number }; source: string };
@@ -564,6 +576,12 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     });
     evenOut(world, storyId, attacker.id, made);
     made.because.push(...unheeded);
+    // A Goblin Boss's Redirect Attack: the roll was made before this one was its target (docs/rulebook.md R232).
+    for (const a of opts.again?.answers ?? []) {
+      if (!a.meant) continue;
+      made.mode = a.meant.mode;
+      made.because.push(meantWhy(a));
+    }
     return made;
   };
   let plan = planned();
@@ -641,6 +659,10 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     if (a.off) {
       plan.penalty += a.off;
       plan.because.push(`${a.name}: ${a.off} comes off the attack roll.`);
+    }
+    if (a.guard) {
+      plan.ac += a.guard;
+      plan.because.push(`${a.name}: ${a.guard} more Armor Class against this attack.`);
     }
     if (a.die) plan.because.push(`${a.name}: the die was thrown again, and is a ${a.die}.`);
   }

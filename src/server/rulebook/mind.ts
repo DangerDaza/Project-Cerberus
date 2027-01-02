@@ -239,7 +239,7 @@ export function shakeAwake(world: WorldDb, storyId: number, raw: unknown, opts: 
   if (far?.problem) throw new UserError(far.problem, 409);
   beginRoll("grab", raw);
   const paid = pay(world, storyId, person, "action");
-  const data: DiceRoll = { ...blank, use: { personId: person.id, who: person.name, action: "wake", name: "Shake awake", spent: [], notes: [] }, ...paid, lifts: [{ personId: target.id, by: sleep.by, source: sleep.source }] };
+  const data: DiceRoll = { ...blank, use: { personId: person.id, who: person.name, action: "wake", name: "Shake awake", spent: [], notes: [] }, ...paid, lifts: [{ personId: target.id, by: sleep.by, source: sleep.source, ...(sleep.shakes ? { what: sleep.what } : {}) }] };
   writeRoll(world, { storyId, sceneId: scene.id, text: shakeSays(person.name, target.name), data });
   return data;
 }

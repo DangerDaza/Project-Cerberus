@@ -404,7 +404,8 @@ describe("a stat block's Spellcasting", () => {
       const block = book.entry(c.id)?.statBlock;
       if (!block) continue;
       const got = castingFromStatBlock(block);
-      const printed = block.sections.some((s) => s.entries.some((e) => /^Spellcasting\b/.test(e.name)));
+      // Four have no Spellcasting and cast a spell as a Bonus Action all the same (docs/rulebook.md R228).
+      const printed = block.sections.some((s) => s.entries.some((e) => /^Spellcasting\b/.test(e.name) || (s.title === "Bonus Actions" && / casts /.test(e.text))));
       expect(!!got.casting, c.name).toBe(printed);
       if (!got.casting) continue;
       casters += 1;
@@ -413,7 +414,7 @@ describe("a stat block's Spellcasting", () => {
       expect(sheetFromStatBlock(c, block).sheet.casting).toEqual(got.casting);
       expect(sheetFromStatBlock(c).sheet).not.toHaveProperty("casting");
     }
-    expect(casters).toBe(48);
+    expect(casters).toBe(52);
   });
 });
 

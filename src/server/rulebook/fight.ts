@@ -344,7 +344,7 @@ function castable(world: WorldDb, storyId: number, personId: number, kind: "harm
     // A Ritual read from a Wizard's spellbook takes ten minutes longer, which no turn has.
     if (s.barred || s.bookOnly || s.lent) continue;
     // Only what is rolled at the casting, and only what takes an action: no Reaction, and nothing that takes a minute.
-    if (!effect || effect.when !== "cast" || spellNamed(s.name)?.castingTime !== "Action") continue;
+    if (!effect || effect.when !== "cast" || s.castingTime !== "Action") continue;
     if (kind === "harm" ? effect.damage.length === 0 : !effect.heal) continue;
     // A second spell to concentrate on would end the first.
     if (s.concentration && view.holding) continue;
@@ -885,8 +885,9 @@ export function writeTalk(world: WorldDb, storyId: number, talk: FightTalk): voi
 /** What was told the narrator and every line that came of it are one thing the player did: how many lines that is, kept by the first of them. */
 const TELL = "fight-tell";
 
-export function markTell(world: WorldDb, storyId: number, messageId: number, lines: number): void {
-  world.rules.open.add({ kind: TELL, storyId, turnId: null, body: { from: messageId, lines } });
+/** `ours`: it was the player's doing, though the first line of it is an enemy's answer to it (answer.ts). */
+export function markTell(world: WorldDb, storyId: number, messageId: number, lines: number, ours = false): void {
+  world.rules.open.add({ kind: TELL, storyId, turnId: null, body: { from: messageId, lines, ...(ours ? { ours: true } : {}) } });
 }
 
 /** Ends the fight with how it came out and the short telling that stands for it from now on. */
@@ -912,14 +913,16 @@ export function linesToTakeBack(world: WorldDb, storyId: number): number {
   let last = -1;
   /** The lines up to here came of the telling at `last`, and go with it. */
   let within = -1;
-  const marks = new Map(world.rules.open.list<{ from: number; lines: number }>(TELL, { storyId }).map((e) => [e.body.from, e.body.lines]));
+  const told = world.rules.open.list<{ from: number; lines: number; ours?: true }>(TELL, { storyId });
+  const marks = new Map(told.map((e) => [e.body.from, e.body.lines]));
+  const answered = new Set(told.flatMap((e) => (e.body.ours ? [e.body.from] : [])));
   pending.forEach((m, i) => {
     if (i < from || m.kind !== "dice") return;
     const roll = parseJson<DiceRoll>(m.data);
     const turn = state?.fighters.find((f) => f.personId === state!.turn);
     // A blow struck back in an enemy's turn is the player's doing too, and so is a Reaction that answered a hit (answer.ts).
     const reacted = roll?.cast?.personId ?? roll?.use?.personId;
-    const back = (roll?.attack && state?.fighters.find((f) => f.personId === roll.attack!.personId)?.side === "with") || (reacted !== undefined && state?.fighters.find((f) => f.personId === reacted)?.side === "with");
+    const back = (roll?.attack && state?.fighters.find((f) => f.personId === roll.attack!.personId)?.side === "with") || answered.has(m.id) || (reacted !== undefined && state?.fighters.find((f) => f.personId === reacted)?.side === "with");
     // A command an enemy followed is the app's doing, not the player's, and so are what a turn's beginning did and
     // the way out of a spell's area that the app's own fighter took (area.ts), and what an enemy thought of in its turn.
     // What somebody had ready was decided as they readied it, and happens with what set it off.

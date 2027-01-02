@@ -25,12 +25,12 @@ import { mendersNow } from "./menders.ts";
 import { lastingNow, linesNow } from "./stance.ts";
 import { clingersOf } from "../../shared/rulebook-clings.ts";
 import { usesNow } from "./used.ts";
-import { answersNow } from "./answer.ts";
+import { answersNow, theirChoice } from "./answer.ts";
 import { settleAreas } from "./zones.ts";
 import { settleBeads } from "./bead.ts";
 import { settleFalls } from "./height.ts";
 
-let open: { did: Tape["did"]; request: unknown; dice: Rolled[]; tests: Tested[] } | null = null;
+let open: { did: Tape["did"]; request: unknown; dice: Rolled[]; tests: Tested[]; once?: true } | null = null;
 /** How many attack rolls, checks and saving throws the line being made has thrown so far, tape or none. */
 let rolls = 0;
 /** While a line is made again with one of its rolls mended: which, and with what. `made` is known once that roll is thrown. */
@@ -47,11 +47,15 @@ let ifMade = false;
  */
 let anew: number | null = null;
 
-/** A line of dice begins: what was asked for, as it was asked. */
-export function beginRoll(did: Tape["did"], request: unknown): void {
-  open = { did, request, dice: [], tests: [] };
+/** A line of dice begins: what was asked for, as it was asked. `once`: nothing of it is thrown again or mended, though an enemy can answer it. */
+export function beginRoll(did: Tape["did"], request: unknown, how: { once?: boolean } = {}): void {
+  open = { did, request, dice: [], tests: [], ...(how.once ? { once: true as const } : {}) };
   rolls = 0;
 }
+
+/** The dice of the newest line, kept for as long as an enemy can still answer it (answer.ts; docs/rulebook.md R231), whether or not the line keeps them. */
+let newest: { id: number; tape: Tape } | null = null;
+export const tapeOf = (id: number): Tape | undefined => (newest?.id === id ? newest.tape : undefined);
 
 /** A line that is made once and stays as it is. */
 export function noTape(): void {
@@ -112,6 +116,7 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
   const could =
     !mended &&
     !!made &&
+    !made.once &&
     ([...new Set(made.dice.map((d) => d.who))].some((who) => who !== by?.personId && inspired(world, line.storyId, who)) ||
       [...new Set(made.tests.filter((t) => !t.ok && t.count > 0).map((t) => t.who))].some((who) => mendersNow(world, line.storyId, who).length > 0) ||
       [...new Set(made.tests.filter((t) => t.ok && !t.flat && t.count > 0).map((t) => t.who))].some((who) => mendersNow(world, line.storyId, who, { spoils: true }).length > 0));
@@ -119,13 +124,14 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
   const moves = !line.data.board?.stands && (line.data.away?.length || line.data.attack?.mastery?.name === "Push");
   const shoved = moves ? shovedBy(boardOf(linesNow(world, line.storyId)), line.data, (id) => clingersOf(lastingNow(world, line.storyId), id).map((g) => g.by)) : [];
   const healed = healedCards(world, line.storyId, line.data);
+  const tape: Tape | undefined = made ? { did: made.did, request: made.request, dice: made.dice, ...(made.tests.length > 0 ? { tests: made.tests } : {}) } : undefined;
   const data: DiceRoll = {
     ...line.data,
     ...(healed.length > 0 ? { cards: [...new Set([...(line.data.cards ?? []), ...healed.map((h) => h.id)])] } : {}),
     ...(shoved.length > 0 ? { board: { ...line.data.board, stands: shoved } } : {}),
     ...(by ? { inspired: by } : {}),
     ...(mended ? { mended } : {}),
-    ...(made && (could || line.data.waits) ? { tape: { did: made.did, request: made.request, dice: made.dice, ...(made.tests.length > 0 ? { tests: made.tests } : {}) } } : {}),
+    ...(tape && !made?.once && (could || line.data.waits) ? { tape } : {}),
   };
   const text = [line.text, ...(by ? [againWords(by)] : []), ...(mended ? [mendWords(mended)] : []), ...healed.map((h) => `${h.who} is no longer Hurt.`)].join(" ");
   const row = world.addMessage({ storyId: line.storyId, sceneId: line.sceneId, turnId: null, role: "event", kind: "dice", text, data });
@@ -133,10 +139,13 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
   endCards(world, row);
   // Whoever it drove into a spell's area is in it now (docs/rulebook.md R132). A blow that a Reaction can still answer
   // waits for that first, since answered it may drive nobody anywhere: the turn settles it as it goes on (fight.ts).
-  if (shoved.length > 0 && !answersNow(world, line.storyId)) settleAreas(world, line.storyId);
+  // So does one that an enemy is about to turn aside by itself, or a spell it is about to answer (docs/rulebook.md R230, R231).
+  newest = tape ? { id: row.id, tape } : null;
+  const turned = theirChoice(world, line.storyId, { id: row.id, roll: tape ? { ...data, tape } : data })?.before === true;
+  if (shoved.length > 0 && !turned && !answersNow(world, line.storyId)) settleAreas(world, line.storyId);
   // The bead of a Delayed Blast Fireball whose spell the line ended explodes (docs/rulebook.md R154), once nothing of
   // the line can keep the spell after all.
-  if (!could && !answersNow(world, line.storyId)) {
+  if (!could && !turned && !answersNow(world, line.storyId)) {
     // What a ward answers a blow with (R168, R169).
     settleWards(world, line.storyId);
     settleBeads(world, line.storyId);
