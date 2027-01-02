@@ -44,8 +44,8 @@ export const NODES = {
   },
   /** Known by the number of the person. Kept apart so that reading people never reads pictures. */
   PersonPicture: { id: n(), mime: text(), bytes: text() },
-  /** `size` is empty, or one of site, city, region and continent. `formerly` is a list of the names it had. */
-  Place: { id: n(), name: text(), description: text(), area: text(), created_at: text(), size: text(), formerly: text() },
+  /** `size` is empty, or one of site, city, region and continent. `formerly` is a list of the names it had, and `found_in` a list of the readings that found it in a story, empty for one made by hand. */
+  Place: { id: n(), name: text(), description: text(), area: text(), created_at: text(), size: text(), formerly: text(), found_in: text() },
 
   Story: { id: n(), title: text(), player_id: n(), opening: text(), created_at: text(), last_played_at: maybe(), sealed: n() },
   Scene: { id: n(), story_id: n(), seq: n(), place: text(), story_time: text(), weather: text(), status: text("open"), started_at: text(), ended_at: maybe() },

@@ -15,7 +15,7 @@ import { estimateCostUsd } from "../ai/pricing.ts";
 import type { Prompt } from "../ai/types.ts";
 import type { AppDb } from "../db/appdb.ts";
 import { now } from "../db/sqlite.ts";
-import { sizeOf } from "../db/places.ts";
+import { SIZE_RANK as RANK, sizeOf } from "../db/places.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { edited } from "../edited.ts";
 import { UserError } from "../errors.ts";
@@ -117,8 +117,6 @@ export function readPlaces(answer: string, listed: readonly { name: string }[], 
   };
 }
 
-const RANK: Record<PlaceSize, number> = { "": 0, site: 1, city: 2, region: 3, continent: 4 };
-
 /** Writes it down. Only places that lie in nothing yet are put anywhere. Gives back how many were placed and made. */
 export function applyPlaces(world: WorldDb, found: FoundPlaces): { placed: number; made: string[] } {
   return world.db.transaction(() => {
@@ -139,7 +137,7 @@ export function applyPlaces(world: WorldDb, found: FoundPlaces): { placed: numbe
       const outer = at(inside);
       if (p.inside !== null || p.id === outer.id || RANK[outer.size] < RANK[p.size]) return false;
       for (let up: Place | undefined = outer; up; up = up.inside === null ? undefined : at(up.inside)) if (up.id === id) return false;
-      world.updatePlace(id, { name: p.name, description: p.description, inside });
+      world.updatePlace(id, { name: p.name, description: p.description, inside }, { byApp: true });
       if (before.some((b) => b.id === id)) placed++;
       return true;
     };
@@ -149,7 +147,7 @@ export function applyPlaces(world: WorldDb, found: FoundPlaces): { placed: numbe
       if (id === undefined || said.includes(id)) continue;
       said.push(id);
       const p = at(id);
-      if (p.size === "" && s.size !== "") world.updatePlace(id, { name: p.name, description: p.description, size: s.size });
+      if (p.size === "" && s.size !== "") world.updatePlace(id, { name: p.name, description: p.description, size: s.size }, { byApp: true });
     }
     for (const s of [...found.fresh, ...found.places]) {
       const id = byName.get(bare(s.name));
@@ -209,7 +207,8 @@ export async function placeWorld(app: AppDb, world: WorldDb, keep: ((world: Worl
 /** For a world whose places are on no ladder yet: once, in the background, and never in anything's way. */
 export async function placeOnce(app: AppDb, world: WorldDb, keep: (world: WorldDb) => void): Promise<void> {
   if (tried.has(world.id) || !getLinks(app) || world.getMeta(DONE) || working.has(world.id) || !linksJob(app)) return;
-  const places = world.allPlaces();
+  // One that a story made up was put where it is as it was found, and says nothing about the rest.
+  const places = world.allPlaces().filter((p) => world.placeFrom(p.id).length === 0);
   if (places.length < 2 || places.some((p) => p.inside !== null)) return;
   tried.add(world.id);
   try {

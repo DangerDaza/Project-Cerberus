@@ -43,6 +43,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       ["links", "Links"],
       ["between", "How people get on"],
       ["newcomers", "Made-up people"],
+      ["newplaces", "Made-up places"],
     ],
   },
   {
@@ -154,6 +155,7 @@ export const ALSO_CALLED: Record<string, string> = {
   core: "extension extensions plugin plugins switch off turn off disable modular features pieces",
   notes: "memory notes remember facts summary",
   tracker: "state world inventory clothes injuries weather",
+  newplaces: "locations taverns towns new places map",
   newcomers: "NPC NPCs characters new people",
   seeds: "material to start from generate suggest suggestions world building",
   sibyl: "assistant helper copilot chat ask build make lorebook agent",

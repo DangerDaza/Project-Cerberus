@@ -341,6 +341,8 @@ export const api = {
   past: (worldId: string, kind: "person" | "place", id: number) => call<PastView>("GET", `${worldPath(worldId)}/web/${kind}/${id}`),
   visited: (worldId: string) => call<{ places: string[] }>("GET", `${worldPath(worldId)}/web/visited`),
   visitedPast: (worldId: string, at: string) => call<PastView>("GET", `${worldPath(worldId)}/web/visited?at=${encodeURIComponent(at)}`),
+  setNewPlaces: (on: boolean) => call<AppState>("PUT", "/api/new-places", { on }),
+  keepVisited: (worldId: string, names: string[]) => call<WorldDetail>("POST", `${worldPath(worldId)}/places/visited`, { names }),
   setNewcomers: (on: boolean) => call<AppState>("PUT", "/api/newcomers", { on }),
   // Days of their own: the switch, a world's days, one person's, days written by the AI to be looked over, and one hour of a story.
   setDays: (on: boolean) => call<AppState>("PUT", "/api/days", { on }),

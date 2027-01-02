@@ -94,7 +94,8 @@ import { PICTURE_MAX_BYTES, pictureKind } from "./picture.ts";
 import { betweenView, draftManners, getBetween, mannersOf, setBetween, setGrudge, setNumbers, setManners } from "./rules/between.ts";
 import { changeFaction, mendBond, removeBond, removeFaction } from "./links/bonds.ts";
 import { removeDeath } from "./links/deaths.ts";
-import { getLinks, linkByHand, personPast, placePast, revengePlot, setLinks, visited, visitedPast, webView, whoHasNow, workOut, workOutOnce } from "./links/web.ts";
+import { getNewPlaces, setNewPlaces } from "./links/newplaces.ts";
+import { getLinks, linkByHand, personPast, placePast, revengePlot, setLinks, keepVisited, visited, visitedPast, webView, whoHasNow, workOut, workOutOnce } from "./links/web.ts";
 import { getNewcomers, setNewcomers } from "./newcomers/keeping.ts";
 import { getWord, setWord } from "./rules/wordof.ts";
 import { MysteryMaker } from "./truthmaking.ts";
@@ -565,6 +566,7 @@ export function createApp(deps: AppDeps): Hono {
     noteTaker: appDb.getNoteTaker(),
     tracker: appDb.getTracker(),
     newcomers: getNewcomers(appDb),
+    newPlaces: getNewPlaces(appDb),
     links: getLinks(appDb),
     between: getBetween(appDb),
     word: getWord(appDb),
@@ -1149,6 +1151,13 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(state());
   });
 
+  /** Whether places a story makes up are kept as places of the world. On unless switched off. Asked for along with the links, so it rests without them. */
+  hono.put("/api/new-places", async (c) => {
+    const b = await body(c);
+    setNewPlaces(appDb, b.on === true);
+    return c.json(state());
+  });
+
   /** Whether the narrator is told what people could have heard of the player's character. Off until switched on. No AI is asked for it. */
   hono.put("/api/word", async (c) => {
     const b = await body(c);
@@ -1632,6 +1641,14 @@ export function createApp(deps: AppDeps): Hono {
   hono.post("/api/worlds/:world/places", async (c) => {
     const w = world(c);
     w.createPlace(placeInput(await body(c)));
+    return c.json(fullWorld(w));
+  });
+
+  /** Makes places of the world of those ticked among where its stories have been. */
+  hono.post("/api/worlds/:world/places/visited", async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    if (keepVisited(w, Array.isArray(b.names) ? b.names : []) === 0) throw new UserError("Tick at least one place first.");
     return c.json(fullWorld(w));
   });
 

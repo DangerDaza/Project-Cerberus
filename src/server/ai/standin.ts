@@ -51,6 +51,7 @@
 // object after the word THEN. "Make a guild book." gives a fixed small book.
 // Anything else she only repeats.
 
+import { NEW_PLACE_RULES_LABEL } from "../links/newplaces.ts";
 import { PLACE_RULES_LABEL } from "../links/placing.ts";
 import { LINK_RULES_LABEL, LINK_START_RULES_LABEL } from "../links/reader.ts";
 import { PICTURE_RULES_LABEL, PORTRAIT_RULES_LABEL } from "../pictures/describe.ts";
@@ -406,19 +407,26 @@ const LINK_WORDS: [RegExp, string][] = [
  * "X is Y's sister.", "X is a friend of Y.", "X works for Y.", "X lives at
  * PLACE.", "X belongs to FACTION.", "X is no longer a friend of Y.", "X
  * carries a mace.", "X wields a mace.", "X gives the mace to Y.", "X loses the
- * mace.", "X dies.", "X kills Y."
+ * mace.", "X dies.", "X kills Y.", "There is a place called PLACE, WORDS
+ * inside PLACE." and "We are at PLACE."
  */
 export function standinLinks(req: AiRequest): string {
   const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
   const start = req.prompt.system[0]?.label === LINK_START_RULES_LABEL;
   const lines = start ? text.split("\n").map((l) => l.replace(/^(?:Who|Looks|Wants|Will not|More|In): /, "")) : playerLines(text);
-  const out = { links: [] as unknown[], ended: [] as unknown[], things: [] as unknown[], gone: [] as unknown[], deaths: [] as unknown[] };
+  const out = { links: [] as unknown[], ended: [] as unknown[], things: [] as unknown[], gone: [] as unknown[], deaths: [] as unknown[], places: [] as unknown[] };
+  const placesToo = req.prompt.system.some((s) => s.label === NEW_PLACE_RULES_LABEL);
   for (const sentence of lines.flatMap(sentencesOf)) {
     const quote = req.model === "stand-in-bad-notes" ? "words that were never said in this story" : sentence;
     const bare = sentence.replace(/[.!?]+$/, "").trim();
     const link = LINK_WORDS.map(([re, kind]) => ({ m: re.exec(bare), kind })).find((x) => x.m);
     if (link?.m) {
       out.links.push({ who: link.m[1], kind: link.kind, to: link.m[2], words: link.m[3] ?? "", quote });
+      continue;
+    }
+    const place = /^(We are at|There is a place called) (.+?)(?:, (.+?))?(?: inside (.+))?$/.exec(bare);
+    if (place && placesToo) {
+      out.places.push({ name: place[2], about: place[3] ?? "", size: "", inside: place[4] ?? "", here: place[1] === "We are at", quote });
       continue;
     }
     const over = /^(.+?) is no longer an? (friend|enemy) of (.+)$/i.exec(bare);

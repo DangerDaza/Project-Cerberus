@@ -734,7 +734,7 @@ function Places({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDe
         />
       )}
       {past && <PastOf worldId={world.id} of={{ kind: "place", id: past.id, name: past.name }} onClose={() => setPast(null)} />}
-      <Visited worldId={world.id} stamp={world.places.map((p) => p.name).join("|")} />
+      <Visited worldId={world.id} stamp={world.places.map((p) => p.name).join("|")} onAdded={onChange} />
       <DeletedList title="Deleted places" things={world.deleted.places} onPutBack={async (id) => onChange(await api.restorePlace(world.id, id))} />
       {deleting && (
         <ConfirmDelete

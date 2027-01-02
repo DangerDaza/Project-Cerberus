@@ -8,6 +8,7 @@
 
 import { buildBetweenPrompt, caughtIn, getBetween, MOST_SIDES, pairsOf, readBetween, recordScene, type Pair, type SceneFound } from "../rules/between.ts";
 import { buildLinksPrompt, readLinks, type FoundLinks } from "../links/reader.ts";
+import { getNewPlaces } from "../links/newplaces.ts";
 import { getLinks, linksInput, recordLinks } from "../links/web.ts";
 import { randomInt } from "node:crypto";
 import type { CastEventData, SceneEventData } from "../../shared/events.ts";
@@ -542,7 +543,7 @@ export class Notes {
       const story = world.getStory(storyId);
       if (!reply || reply.variantId !== variantId || !story) return null;
       const passage = passageOf(world, storyId, world.turnMessages(turnId), story.opening);
-      const input = linksInput(world, storyId, passage);
+      const input = linksInput(world, storyId, passage, { newPlaces: getNewPlaces(this.app) });
       if (!input) return null;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {

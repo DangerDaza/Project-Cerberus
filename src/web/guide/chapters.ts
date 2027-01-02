@@ -449,7 +449,7 @@ export const GUIDE: GuideGroup[] = [
               "*Fresh material.* Two switches against habits in the writing. Giving people their own ways is one request for each person, once. Cutting worn phrases asks nothing.",
             ],
           },
-          { p: "Reading aloud, under *Voices*, is off as well. *Made-up people* is on: someone the narrator makes up and keeps using gets a page of their own, for one request each." },
+          { p: "Reading aloud, under *Voices*, is off as well. *Made-up people* is on: someone the narrator makes up and keeps using gets a page of their own, for one request each. *Made-up places* is on too: a tavern the story goes to, or names twice, joins the world's *Places*, and asks for nothing extra." },
           { p: "To find any setting, type a word of it in *Search settings*, at the top of the list in *Settings*." },
           { where: "*Settings*, each under its own name. Most are in the group *Extras*." },
           { young: "Most of these have been tried mostly with a scripted stand-in, not at length with a real AI." },
