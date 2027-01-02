@@ -20,7 +20,12 @@ export type Does =
   /** The Dash and the Disengage action, both at once. */
   | { is: "hastens" }
   /** Their whole Speed to move with no opening for anyone, and the Hide action at the end of it. */
-  | { is: "prowls" };
+  | { is: "prowls" }
+  /** Everybody they have hold of is drawn toward them: an action, and one of those a Multiattack holds (a Roper's Reel; docs/rulebook.md R273). */
+  | { is: "hauls"; feet: number };
+
+/** Whether it is an action, and no Bonus Action. */
+export const isHaul = (rush: Pick<Rush, "does">): boolean => rush.does.is === "hauls";
 
 export interface Rush {
   /** Its name, without how often it can be used. */
@@ -58,10 +63,15 @@ const READS: readonly { says: RegExp; reads: (m: RegExpExecArray) => { does: Doe
   },
 ];
 
+const HAULS = new RegExp(`^The ${IT} pulls each creature Grappled by it up to (\\d+) feet straight toward it\\.$`);
+
 /** Reads one of them, or nothing when the app does not play it. */
 export function readRush(act: ActWords): Rush | undefined {
-  if (!act.bonus) return undefined;
   const text = words(act.text);
+  if (!act.bonus) {
+    const m = act.trait || act.legend || act.reaction ? null : HAULS.exec(text);
+    return m ? { ...limitOf(act.name), does: { is: "hauls", feet: Number(m[1]) }, yours: "", text } : undefined;
+  }
   for (const { says, reads } of READS) {
     const m = says.exec(text);
     if (!m) continue;

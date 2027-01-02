@@ -42,7 +42,7 @@ export function didWords(e: BookEvent): string {
 
 /** What lasts on somebody, in a word or two: for their card in a fight, and for the short line that left it. */
 export function givenShort(g: Given): string {
-  if (g.what === "grappled" && g.escape !== undefined) return "held";
+  if (g.what === "grappled" && g.escape !== undefined) return g.web?.limb ? `held, ${g.web.limb} ${g.web.hp} HP` : "held";
   if (g.web) return `stuck in a web, ${g.web.hp} HP`;
   if (g.what === "ac") return `Armor Class ${signed(g.amount ?? 0)}`;
   if (g.what === "speed") return (g.amount ?? 0) <= -200 ? "cannot move" : `Speed ${signed(g.amount ?? 0)}`;

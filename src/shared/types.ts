@@ -1,6 +1,7 @@
 // Types shared by the server and the screen. Nothing here may import from
 // either side, so both can depend on it.
 
+import type { Rising } from "./rulebook-remains.ts";
 import type { DungeonDeed, DungeonView } from "./dungeon.ts";
 import type { BetweenTuning } from "./between.ts";
 import type { SibylJob } from "./sibyl.ts";
@@ -609,6 +610,10 @@ export interface DiceRoll {
   legend?: LegendDone;
   /** Who failed a saving throw of it and succeeded instead, by which Trait of theirs (src/server/rulebook/legends.ts). */
   defied?: { personId: number; act: string }[];
+  /** Who died of it out of whose body something rises hours later: what, and when (src/shared/rulebook-remains.ts). The story is told of it when it comes. */
+  rises?: Rising[];
+  /** Out of whose body it rose, and who it is. */
+  risen?: { personId: number; as: number };
   /** What it took off anyone of what earlier lines left on them. */
   lifts?: Lift[];
   /** The app's own answer of a ward (Warding Bond, Fire Shield, Holy Aura): which one, so that it is not given again. */

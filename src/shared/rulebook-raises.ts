@@ -3,6 +3,7 @@
 // have: the button, and how often.
 
 import { limitOf, words, type ActLimit, type ActWords } from "./rulebook-actwords.ts";
+import { noBody } from "./rulebook-remains.ts";
 import { reviveWhy, type DeathAge } from "./rulebook-revive.ts";
 
 export interface Raise {
@@ -39,6 +40,7 @@ export const raisesOf = (sheet: { acts?: readonly ActWords[] }): Raise[] => (she
 export function bodyWhy(who: string, age: DeathAge | null, was: { humanoid: boolean; risen: boolean }): string {
   if (!age) return `${who} is not dead.`;
   if (!was.humanoid) return `${who} was no Humanoid, and no other spirit answers.`;
+  if (age.gone) return noBody(who);
   if (was.risen) return `${who}'s spirit has risen already.`;
   return reviveWhy(who, age) === "" ? "" : `${who} has been dead for longer than a minute.`;
 }

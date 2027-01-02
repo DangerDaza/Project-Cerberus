@@ -15,7 +15,7 @@ import { weaponOf } from "./rulebook-mastery.ts";
 import { twoHands } from "./rulebook-hits.ts";
 import { tiedUp } from "./rulebook-clings.ts";
 import type { Attack } from "./rulebook-attack.ts";
-import type { Given } from "./rulebook-lasting.ts";
+import type { Given, GivenCondition } from "./rulebook-lasting.ts";
 import type { ReadyOn } from "./rulebook-ready.ts";
 import { CREATURE_SIZES, abilityModifier, type CreatureSize, type Sheet } from "./rulebook-play.ts";
 import { classLevel } from "./rulebook-multi.ts";
@@ -150,10 +150,18 @@ export interface RiderDone {
   stays?: true;
   /** How many it can hold so at once: "from one of two claws". */
   most?: number;
+  /** "and the target has the Poisoned condition until the grapple ends" (a Roper's; docs/rulebook.md R273). */
+  also?: GivenCondition;
+  /** What holds them can be struck by itself, and lets go once it is destroyed: a Roper's tentacle, and how many of them it has is `most`. */
+  limb?: { name: string; ac: number; hp: number; immune: readonly string[] };
 }
 
-const HOLDS = /(?:If the target is an? (\w+) or smaller creature, it|(?:And the|The) target) has the (?:Grappled condition \(escape DC (\d+)\)(, and it has the Restrained condition until the grapple ends)?(?: from (one of|both|all)\b[^.]*?(two|four|eight)?[^.]*)?|Prone condition)\./;
-const NUMBERS: Readonly<Record<string, number>> = { two: 2, four: 4, eight: 8 };
+const HOLDS = /(?:If the target is an? (\w+) or smaller creature, it|(?:And the|The) target) has the (?:Grappled condition \(escape DC (\d+)\)(, and it has the Restrained condition until the grapple ends)?(?: from (one of|both|all)\b[^.]*?(two|four|six|eight|ten)?[^.]*)?|Prone condition)\./;
+// Said after what holds them, a Kraken's and a Roc's: "from one of ten tentacles, and it has the Restrained condition until the grapple ends."
+const FAST_TOO = /, and it has the Restrained condition until the grapple ends\.$/;
+const ALSO = /, and the target has the (\w+) condition until the grapple ends\.$/;
+const LIMB = /^The (\w+) can be damaged, freeing a creature it has Grappled when destroyed \(AC (\d+), HP (\d+), Immunity to ([\w, ]+?) damage\)\. Damaging the \1 deals no damage to the [\w ]+?, and a destroyed \1 regrows at the start of the [\w ]+?[\u2019']s next turn\.$/;
+const NUMBERS: Readonly<Record<string, number>> = { two: 2, four: 4, six: 6, eight: 8, ten: 10 };
 /** The same said in a sentence of its own, the Crocodile's: "While Grappled, the target has the Restrained condition and can't be targeted by the crocodile's Tail." What follows the "and" is an attack it cannot aim at them, and anything else stays words. */
 const BARS = /^can[\u2019']t be targeted by the [\w ]+?[\u2019']s (\w+)$/;
 const HELD_FAST = /^(While Grappled|Until the grapple ends), the target has the Restrained condition(?: and (can[\u2019']t [^.]+))?\./;
@@ -170,11 +178,13 @@ export function riderDone(rider: string): { does: RiderDone; left: string; words
   const fast = grip ? HELD_FAST.exec(after) : null;
   const bars = fast?.[2] ? BARS.exec(fast[2])?.[1] : undefined;
   const stays = /^can[\u2019']t teleport$/.test(fast?.[2] ?? "");
-  const rest = fast ? `${fast[2] && !bars && !stays ? `${fast[1]}, the target ${fast[2]}.` : ""}${after.slice(fast[0].length)}` : after;
-  const count = NUMBERS[/\b(two|four|eight)\b/.exec(m[0].split(" from ")[1] ?? "")?.[1] ?? ""];
+  const also = grip ? ALSO.exec(m[0])?.[1]?.toLowerCase() : undefined;
+  const limb = grip && !fast ? LIMB.exec(after) : null;
+  const rest = limb ? "" : fast ? `${fast[2] && !bars && !stays ? `${fast[1]}, the target ${fast[2]}.` : ""}${after.slice(fast[0].length)}` : after;
+  const count = NUMBERS[/\b(two|four|six|eight|ten)\b/.exec(m[0].split(" from ")[1] ?? "")?.[1] ?? ""];
   return {
-    does: { what: grip ? "grappled" : "prone", ...(size ? { size } : {}), ...(grip ? { escape: Number(m[2]) } : {}), ...(m[3] || fast ? { restrained: true as const } : {}), ...(bars ? { bars } : {}), ...(stays ? { stays: true as const } : {}), ...(m[4] ? { most: m[4] === "one of" ? (count ?? 1) : 1 } : {}) },
+    does: { what: grip ? "grappled" : "prone", ...(size ? { size } : {}), ...(grip ? { escape: Number(m[2]) } : {}), ...(m[3] || fast || FAST_TOO.test(m[0]) ? { restrained: true as const } : {}), ...(also === "poisoned" ? { also } : {}), ...(limb ? { limb: { name: limb[1]!, ac: Number(limb[2]), hp: Number(limb[3]), immune: limb[4]!.split(/,? and |, /) } } : {}), ...(bars ? { bars } : {}), ...(stays ? { stays: true as const } : {}), ...(m[4] ? { most: m[4] === "one of" ? (count ?? 1) : 1 } : {}) },
     left: `${rider.slice(0, m.index)} ${rest}`.replace(/\s+/g, " ").trim(),
-    words: `${m[0]}${fast ? (bars || stays ? ` ${fast[0]}` : ` ${fast[1]}, the target has the Restrained condition.`) : ""}`,
+    words: `${m[0]}${limb ? ` ${after}` : fast ? (bars || stays ? ` ${fast[0]}` : ` ${fast[1]}, the target has the Restrained condition.`) : ""}`,
   };
 }

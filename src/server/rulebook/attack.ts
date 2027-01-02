@@ -83,6 +83,9 @@ import { passedWhy, turnedAttack, wardOn, wardSave } from "./ward.ts";
 import { imageKept, imageOn, imageThrow, unfooled, type ImageThrown } from "./image.ts";
 import { unfooledWhy } from "../../shared/rulebook-image.ts";
 import { hitsOf } from "./hits.ts";
+import { limbsCut } from "./web.ts";
+import { willRise } from "./remains.ts";
+import type { Rising } from "../../shared/rulebook-remains.ts";
 import { GREAT, RECKLESS, SAVAGE, featsOf, greatWeapon, greatWhy, heldTicks, savage, strengthKnown, twoHands, wildAgainst, withStrength } from "../../shared/rulebook-hits.ts";
 import { freeTicks, strikeTicks } from "../../shared/rulebook-strikes.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
@@ -992,7 +995,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       max,
       fate: fateOf(world, storyId, target.id),
       because,
-      ...(felled ? { at0: felled.at0 } : {}),
+      ...(felled ? { at0: felled.at0, ...("gone" in felled && felled.gone ? { gone: felled.gone } : {}) } : {}),
       ...(perishes ? { spent: true as const } : {}),
       ...endureOf(world, storyId, target.id),
       ...(ease.eased > 0 ? { eased: ease.eased } : {}),
@@ -1103,6 +1106,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const upright = turn ? undefined : keptOff(world, storyId, target.id, "prone");
   const fell = !smote?.prone ? "" : turn ? layOn({ what: "prone", size: "huge" }) : stands && sizesOver(sizedSheet(world, storyId, target.id), { size: "huge" }) <= 0 ? (upright ? keptOffWhy(target.name, "prone", upright) : `${target.name} is knocked to the ground.`) : "";
   const away: Apart[] = [];
+  // Who will rise out of whom they killed is on the line, and not in its words (docs/rulebook.md R273).
+  const rises: Rising[] = [];
   const riderSays = [laid ? layOn(laid.does) : "", ...(thrown.hit ? parts.map((p) => (p.does && (turn || p.does.does === "eats" || p.does.does === "curses") ? bears(p.does) : "")) : []), fell].filter((x) => x !== "").join(" ");
   // What the thing it struck does to the weapon, and to whoever came that near (a Gray Ooze, a Black Pudding).
   const skin = (id: "corrosive" | "stinging"): boolean => thrown.hit && hasFeature(worn.features, id);
@@ -1178,13 +1183,16 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     }
     const mine = holding(lastingHere, attacker!.id).filter((g) => g.source === onSheet!.name);
     if (mine.some((g) => g.personId === target!.id)) return `${attacker!.name} still holds ${target!.name}.`;
-    if (does.most !== undefined && mine.length >= does.most) return "";
+    // Of a Roper's six tentacles the ones that were destroyed since its last turn hold nobody (docs/rulebook.md R273).
+    if (does.most !== undefined && mine.length + (does.limb ? limbsCut(world, storyId, attacker!.id) : 0) >= does.most) return "";
     const slips = off("grappled");
     if (slips) return slips;
-    gives.push({ ...base, what: "grappled", bound: true, escape: does.escape!, ...(does.bars ? { bars: does.bars } : {}), ...(does.stays ? { stays: true as const } : {}) });
+    gives.push({ ...base, what: "grappled", bound: true, escape: does.escape!, ...(does.limb ? { web: { ac: does.limb.ac, hp: does.limb.hp, vulnerable: [], immune: does.limb.immune, limb: does.limb.name } } : {}), ...(does.bars ? { bars: does.bars } : {}), ...(does.stays ? { stays: true as const } : {}) });
     // Held all the same where only the Restrained condition is kept off them.
     if (does.restrained && !off("restrained")) gives.push({ ...base, what: "restrained", bound: true, escape: does.escape! });
-    return `${attacker!.name} has hold of ${target!.name}, who cannot move away.`;
+    const not = does.also && off(does.also);
+    if (does.also && !not) gives.push({ ...base, what: does.also, upon: "grappled" });
+    return `${attacker!.name} has hold of ${target!.name}, who cannot move away${does.also && !not ? ` and is ${does.also} for as long` : ""}.${not ? ` ${not}` : ""}`;
   }
   /** What is over somebody's face for as long as something clings to them or holds them so: what of it takes hold (docs/rulebook.md R222). */
   function covers(what: readonly GivenCondition[], chokes: boolean, upon: "attached" | "grappled"): { blinded: boolean; chokes: boolean } {
@@ -1252,6 +1260,11 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
         if (!keptOff(world, storyId, them.id, does.what, me.id)) gives.push({ ...base, what: does.what, until: "fight", minutes: does.minutes, upon: "poisoned" });
         return `The poison works on in ${them.name} for an hour: until it passes ${stateSays([does.what], "they", me.name)}, whoever wakes them.`;
       }
+    }
+    if (does.does === "rises") {
+      const will = willRise(world, storyId, me, them, does, event, stood);
+      if (will) rises.push(will);
+      return "";
     }
     // Nothing more is done to somebody the blow took from their feet.
     if (!stands) return "";
@@ -1434,6 +1447,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     ...(gives.length > 0 ? { gives } : {}),
     ...(lifts.length > 0 ? { lifts } : {}),
     ...(away.length > 0 ? { away } : {}),
+    ...(rises.length > 0 ? { rises } : {}),
     ...(held ? { held } : {}),
   };
   // The same swing against somebody beside them, when the roll would have hit them too. It follows the attack's own line.

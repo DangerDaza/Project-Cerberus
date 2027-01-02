@@ -541,7 +541,7 @@ export interface Given {
   /** For a grip: "Ability checks made to escape this grapple have Disadvantage" (a Mimic's). */
   tight?: true;
   /** What holds them has an Armor Class and Hit Points of its own, and it is over once those are gone: `hp` is what is left of them (a Giant Spider's Web; src/server/rulebook/acts.ts). */
-  web?: { ac: number; hp: number; vulnerable: readonly string[]; immune: readonly string[] };
+  web?: { ac: number; hp: number; vulnerable: readonly string[]; immune: readonly string[]; /** It is no web but a limb of whoever did it, by its name: a Roper's "tentacle" (docs/rulebook.md R273). */ limb?: string };
   /** For "glows": the light of their own they give, when no lamp and no spell says how much. */
   glow?: { bright: number; dim: number };
   /**
@@ -1593,6 +1593,7 @@ export function givenWords(g: Given): string {
       g.starts ? `They take ${hurtsDice(g.starts)} ${g.starts.kind} damage as each of their turns begins.` : "",
       g.shares ? "Whoever holds them takes half of any damage, and they take as much." : "",
       g.bars ? `Whoever holds them cannot aim ${g.bars} at them.` : "",
+      g.web ? `The ${g.web.limb ?? "web"} that holds them can be struck at by itself (Armor Class ${g.web.ac}, ${g.web.hp} Hit Point${g.web.hp === 1 ? "" : "s"}).` : "",
     ].filter(Boolean);
     return [`${what} until they get free, against ${g.escape}, or are let go.`, ...meanwhile].join(" ");
   }

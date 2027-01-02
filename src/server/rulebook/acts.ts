@@ -28,6 +28,8 @@ import { ABILITY_NAME, abilityModifier, bookCondition, incapacitated, planCheck,
 import type { Reach } from "../../shared/rulebook-reach.ts";
 import { followsAlready, notSung, withstood } from "../../shared/rulebook-song.ts";
 import { leavesSays, stateSays } from "../../shared/rulebook-rider.ts";
+import type { Rising } from "../../shared/rulebook-remains.ts";
+import { willRise } from "./remains.ts";
 import { woundSays, woundedAlready } from "../../shared/rulebook-wound.ts";
 import { honedOn } from "../../shared/rulebook-spell-weapons.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
@@ -371,6 +373,8 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
   const results: NonNullable<UseRoll["results"]> = [];
   const gives: Given[] = [];
   const away: Apart[] = [];
+  // Who will rise out of whom it killed is on the line, and not in its words (docs/rulebook.md R273).
+  const rises: Rising[] = [];
   /** How much more it can take in, and who stands aside from it then. Whoever a charge ran over is behind it, and lies where they stood. */
   const board = over && isOver(act) && act.who.moves !== "through" ? boardNow(world, storyId) : null;
   let room = isOver(act) ? roomFor(world, storyId, person.id, act, on) : 0;
@@ -439,6 +443,8 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
     const held = made.type === "damage" ? holdCheck(world, storyId, target, made.taken, after, spellsNow, [], person!.id) : undefined;
     results.push({ book: made, stood, ...(held ? { held } : {}) });
     said.push(eventLine(made, stood));
+    const will = act!.rises && target.id !== person!.id ? willRise(world, storyId, person!, target, act!.rises, made, stood) : undefined;
+    if (will) rises.push(will);
     if (held) said.push(heldLine(held));
     return { before, after };
   }
@@ -664,7 +670,7 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
   if (harmed.length === 0) said.push(...on.filter((g) => g.personId === person.id && g.spoils === act.name).map((g) => `${g.source} ends for ${person.name}.`));
   if (harmed.length > 0) said.push(...showsSays(world, storyId, person), ...harmed.flatMap((id) => breaksSays(world, storyId, person.id, { id, name: world.getPerson(id)?.name ?? "" })));
   const use: UseRoll = { personId: person.id, who: person.name, action: `${ACT_ID}${act.name}`, name: act.name, spent: [], ...(act.sings && fighting ? { sings: source } : {}), ...(saves.length > 0 ? { saves } : {}), ...(results.length > 0 ? { results } : {}), notes };
-  const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...(opts.answers?.itself ? { began: true as const } : {}), ...(lost.length > 0 ? { stops: lost.map((h) => h.by) } : {}), ...paid, ...(gives.length > 0 ? { gives } : {}), ...(away.length > 0 ? { away } : {}), ...(aside.length > 0 ? { board: { stands: aside } } : {}) };
+  const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...(opts.answers?.itself ? { began: true as const } : {}), ...(lost.length > 0 ? { stops: lost.map((h) => h.by) } : {}), ...paid, ...(rises.length > 0 ? { rises } : {}), ...(gives.length > 0 ? { gives } : {}), ...(away.length > 0 ? { away } : {}), ...(aside.length > 0 ? { board: { stands: aside } } : {}) };
   writeRoll(world, { storyId, sceneId: scene.id, text: `${opts.answers?.itself ? act.name : opts.answers ? "Reaction" : "Special action"}. ${said.filter((x) => x !== "").join(" ")}`, data: roll });
   oneWithWalk(world, storyId, over?.first);
   return roll;

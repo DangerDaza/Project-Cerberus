@@ -9,6 +9,7 @@ import type { ArmorEntry, ClassEntry, CreatureEntry, SpeciesEntry } from "./rule
 import { BOOK_CONDITIONS, abilityModifier, signed, type Sheet } from "./rulebook-play.ts";
 import { hindersOf } from "./rulebook-armor.ts";
 import { turnsSays } from "./rulebook-curses.ts";
+import { goneSays, type Gone } from "./rulebook-remains.ts";
 import { DARKVISION_HIGH, darkvisionWords, readDarkvision, type Darkvision } from "./rulebook-lit.ts";
 
 // ---- damage types -----------------------------------------------------------------
@@ -503,6 +504,8 @@ export type BookEvent =
        * if reduced to 0 Hit Points by this attack") or "stable" (a Phase Spider's: "the target becomes Stable").
        */
       at0?: "dies" | "stable";
+      /** How their body goes if they die of it, where nothing is left of it (rulebook-remains.ts). */
+      gone?: Gone;
       /** What the hit takes from them besides leaves nothing to live by, and they die of it: a Shadow's "The target dies if this reduces that score to 0." */
       spent?: true;
       /** Their Hit Point maximum when it happened. */
@@ -960,7 +963,7 @@ export function eventLine(e: BookEvent, stood: Stood): string {
       if (after.hp === before.hp && after.state === before.state && after.failures === before.failures && !(e.knockOut && after.state === "out")) {
         return `${e.who} takes ${what}, and it does not get through to them. ${e.who} is ${now}, no worse than before.`;
       }
-      if (after.state === "dead") return `${head} ${e.who} dies.`;
+      if (after.state === "dead") return `${head} ${e.who} dies.${e.gone ? ` ${goneSays(e.who, e.gone)}` : ""}`;
       if (after.state === "out") return `${head} ${e.who} is knocked out: unconscious, alive, and not dying.`;
       if (after.state === "stable" && !after.spared && before.hp > 0) return `${head} ${e.who} falls: unconscious, and not dying.`;
       if (after.state === "stable" && after.spared) return `${head} ${e.who} is left unconscious at death's door and does not die: down, and no longer dying.`;

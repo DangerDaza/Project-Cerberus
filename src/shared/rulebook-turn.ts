@@ -18,7 +18,7 @@ import { takingHold } from "./rulebook-proof.ts";
 import { ownAttacks, ownBolts, ownBonusStrike, ownCantrip, ownWarcast } from "./rulebook-subplay.ts";
 import { turnTakers, type FightEvent } from "./rulebook-fight.ts";
 import type { Sheet } from "./rulebook-play.ts";
-import { actsOf } from "./rulebook-acts.ts";
+import { usesOf } from "./rulebook-acts.ts";
 import { classLevel } from "./rulebook-multi.ts";
 import type { LegendDone } from "./rulebook-legends.ts";
 
@@ -573,7 +573,7 @@ export function attackCost(left: TurnLeft, mine: boolean, sheet: Sheet, attack: 
     if (own.second && left.last?.name !== own.second) return { problem: `${own.name} comes right after an attack with ${own.second}, in the same turn.` };
     return left.bonus ? { costs: ["bonus"] } : { problem: "Their Bonus Action is used this turn." };
   }
-  const ways = readMultiattack(sheet.multiattack, sheet.attacks ?? [], actsOf(sheet));
+  const ways = readMultiattack(sheet.multiattack, sheet.attacks ?? [], usesOf(sheet));
   if (left.attacks > 0 && left.multi.length > 0) {
     if (holds(ways, [...left.multi, attack.name])) return { costs: ["attack"], with: attack.name };
     return { problem: `Their Multiattack has no ${attack.name} left in it: ${sheet.multiattack}` };
@@ -611,7 +611,7 @@ export function attackCost(left: TurnLeft, mine: boolean, sheet: Sheet, attack: 
 export function actCost(left: TurnLeft, mine: boolean, sheet: Sheet, name: string): Omit<Spends, "personId"> | { problem: string } {
   if (!mine) return { problem: "It is not their turn yet." };
   if (left.legend) return left.legend.act === name ? { costs: ["given"] } : { problem: legendWhy(left.legend) };
-  const acts = actsOf(sheet);
+  const acts = usesOf(sheet);
   // Printed among its Bonus Actions, it is no part of a Multiattack (docs/rulebook.md R227).
   if (acts.find((a) => a.name === name)?.bonus) return left.bonus ? { costs: ["bonus"] } : { problem: "Their Bonus Action is used this turn." };
   const ways = readMultiattack(sheet.multiattack, sheet.attacks ?? [], acts);

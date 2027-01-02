@@ -796,6 +796,8 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
       if (!next) break;
       const fits = attacksOf(sheet).filter((a) => {
         if (handsWhy(sheet, on, id, a, a.reach === "ranged" ? "ranged" : "melee")) return false;
+        // What only takes hold of somebody does nothing more to whoever it holds already (a Roper's Tentacle; docs/rulebook.md R273).
+        if (a.damage.length === 0 && on.some((g) => g.what === "grappled" && g.by === id && g.personId === next.personId && g.source === a.name)) return false;
         const cost = now ? attackCost(now.left, true, sheet, a) : null;
         // Who has shot a crossbow does not run in to use up the rest of their attacks: only another shot follows it.
         const reloads = (now?.left.shot.length ?? 0) > 0 && a.reach !== "ranged";

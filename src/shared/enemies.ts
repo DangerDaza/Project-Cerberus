@@ -28,6 +28,9 @@ export const madeBySevering = (name: string): string => `${MADE}: a limb of ${na
 /** That of a spirit a Wraith raised out of somebody's body in a fight. */
 export const madeByRaising = (name: string): string => `${MADE}: the spirit of ${name}, raised in a fight.`;
 
+/** That of what rose out of somebody's body hours after they died. */
+export const madeByRising = (name: string): string => `${MADE}: risen out of the body of ${name}.`;
+
 /** Whether the app made them out of a stat block, and nobody has said they are to be kept. */
 export const isMadeForFight = (p: Pick<Person, "privateNotes">): boolean => p.privateNotes.startsWith(MADE);
 

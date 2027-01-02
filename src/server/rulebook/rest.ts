@@ -24,6 +24,7 @@ import { fightNow } from "./fight.ts";
 import { bookEvents, hitDiceLeftIn, requireFull, sceneIds, standingNow } from "./full.ts";
 import { spellEvents } from "./hold.ts";
 import { idleIn, selfIn, settleDays, settleNight } from "./curses.ts";
+import { settleRisen } from "./remains.ts";
 import { lastingNow } from "./stance.ts";
 import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
 import { hpRaised, restBrings, useEvents, usesNow, vitalsNow } from "./used.ts";
@@ -458,6 +459,8 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
   // may have gone by with it, for whoever has something in them that goes by the day.
   if (kind === "long") settleNight(world, storyId, rest.people ?? []);
   settleDays(world, storyId);
+  // And what rises out of a body that lies where they slept (docs/rulebook.md R273).
+  settleRisen(world, storyId);
   return roll;
 }
 

@@ -11,6 +11,7 @@ import type { DamagePart } from "./rulebook-attack.ts";
 import { DAMAGE_TYPES, type DamageType } from "./rulebook-full.ts";
 import { ABILITY_NAME, CREATURE_SIZES, type CreatureSize } from "./rulebook-play.ts";
 import type { Curse } from "./rulebook-curses.ts";
+import type { Gone, Rises } from "./rulebook-remains.ts";
 import { riderDone } from "./rulebook-grapple.ts";
 import { GIVEN_CONDITIONS, type GivenCondition, type Until } from "./rulebook-lasting.ts";
 
@@ -63,7 +64,9 @@ export type RiderDoes =
   /** Armor they wear is the worse for it, and gone once it offers no more than none would (docs/rulebook.md R226). */
   | { does: "eats" }
   /** What becomes of whoever it reduces to 0 Hit Points: dead, or Stable and poisoned for so many minutes, with another condition for as long. */
-  | { does: "fells"; at0: "dies" }
+  | { does: "fells"; at0: "dies"; /** And how the body goes, where nothing is left of it (rulebook-remains.ts). */ gone?: Gone }
+  /** Out of the body of a Humanoid it kills something rises, hours later. */
+  | ({ does: "rises" } & Rises)
   | { does: "fells"; at0: "stable"; what: GivenCondition; minutes: number }
   /** Getting out of the grip the same hit took is harder. */
   | { does: "tight" }
@@ -256,7 +259,9 @@ const SHAPES: readonly { says: RegExp; reads: (m: RegExpExecArray) => RiderDoes 
       return ability ? { does: "weakens", ability, dice: { count: Number(m[2]), sides: Number(m[3]) } } : null;
     },
   },
-  { says: /(?:The target dies if it is reduced to 0 Hit Points by this attack|A creature dies and turns to dust if reduced to 0 Hit Points by this attack)\./, reads: () => ({ does: "fells", at0: "dies" }) },
+  { says: /The target dies if it is reduced to 0 Hit Points by this attack\.( Its body is then absorbed into the [\w ]+?, leaving only equipment behind\.)?/, reads: (m) => ({ does: "fells", at0: "dies", ...(m[1] ? { gone: "eaten" as const } : {}) }) },
+  { says: /A creature dies and turns to dust if reduced to 0 Hit Points by this attack\./, reads: () => ({ does: "fells", at0: "dies", gone: "dust" }) },
+  { says: /If a Humanoid is slain by this attack, an? \**(\w+)\** rises from the corpse (\d+)d(\d+) hours later\./, reads: (m) => ({ does: "rises", into: m[1]!, hours: { count: Number(m[2]), sides: Number(m[3]) } }) },
   {
     says: /If (?:this damage reduces the target to 0 Hit Points|the target is reduced to 0 Hit Points by this attack), the target becomes Stable,? (?:and it|but) has the Poisoned condition for (\d+) hours?\. While (?:Poisoned|it has the Poisoned condition), the target (?:also )?has the (\w+) condition\./,
     reads: (m) => {

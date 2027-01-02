@@ -105,7 +105,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
       holds: holding(lasting, f.personId).map((g) => g.who),
       hidden: stance.hidden.has(f.personId),
       burning: onFire(lasting, f.personId),
-      webbed: webOn(lasting, f.personId) !== undefined,
+      ...((on) => (!on ? {} : on.web.limb ? { limbed: on.web.limb } : { webbed: true }))(webOn(lasting, f.personId)),
       ...(caughtIn(lasting, f.personId) ? { caught: caughtWord(caughtIn(lasting, f.personId)!.source) } : {}),
       bleeding: woundOn(lasting, f.personId) !== undefined,
       clung: clingersOf(lasting, f.personId).flatMap((g) => state.fighters.find((x) => x.personId === g.by)?.name ?? []),
@@ -372,7 +372,7 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
         return;
       }
       // Getting loose from a web is an attack at the web (docs/rulebook.md R225), where nobody has hold of them as well.
-      if (deed.does === "escape" && !clung && webOn(lastingNow(world, storyId), deed.who) && !heldBy(lastingNow(world, storyId), deed.who).some((g) => g.by === deed.target)) {
+      if (deed.does === "escape" && !clung && webOn(lastingNow(world, storyId), deed.who)?.web.limb === undefined && webOn(lastingNow(world, storyId), deed.who) && !heldBy(lastingNow(world, storyId), deed.who).some((g) => g.by === deed.target)) {
         grab(world, storyId, { personId: deed.who, targetId: deed.who, does: "cut" }, opts);
         return;
       }

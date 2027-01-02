@@ -21,7 +21,7 @@ import { coverOf, SQUARE_FEET, feetApart, freeNear, keyOf, overlap, sameSquare, 
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
 import { isPhantasm, phantasmOf, struckAlready } from "../../shared/rulebook-phantasm.ts";
 import { SLIP_FEET, UNBOUND, outOfReach, outside, unboundOf, walksThere } from "../../shared/rulebook-wards.ts";
-import { CUT, cutDoes, webOn } from "../../shared/rulebook-web.ts";
+import { cutDoes, cutPress, webOn } from "../../shared/rulebook-web.ts";
 import { STANCH, stanchDoes, woundOn } from "../../shared/rulebook-wound.ts";
 import { isBead } from "../../shared/rulebook-bead.ts";
 import { GRABS, grabWhy, handsWhy, heldBy, holding, type Grab, type GrabRequest } from "../../shared/rulebook-grapple.ts";
@@ -1435,7 +1435,7 @@ export function FightScreen({
         ))}
         {webbed.map((x) => (
           <Button key={`cut/${x.personId}`} disabled={held || (left.actions <= 0 && left.attacks <= 0)} title={cutDoes(x.web!, x.personId === fight.turn)} onClick={() => cutFree(x.personId)} data-grab="cut">
-            {x.personId === fight.turn ? CUT : `Cut ${x.name} out of the web`}
+            {cutPress(x.web!, x.personId === fight.turn ? "" : x.name)}
           </Button>
         ))}
         {torch && (

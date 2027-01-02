@@ -31,7 +31,7 @@ describe("what the book says", () => {
     const all = book.ofKind("creature").flatMap((c) => rushesOf(beast(c.name)).map((r) => `${c.name}: ${r.name}`)).sort();
     expect(all).toEqual([
       "Balor: Teleport", "Blink Dog: Teleport", "Bulette: Leap", "Clay Golem: Hasten", "Ettercap: Reel", "Giant Ape: Leap", "Giant Hyena: Rampage", "Gnoll Warrior: Rampage",
-      "Half-Dragon: Leap", "Hezrou: Leap", "Lamia: Leap", "Marilith: Teleport", "Troll: Charge", "Weretiger: Prowl", "Xorn: Charge",
+      "Half-Dragon: Leap", "Hezrou: Leap", "Lamia: Leap", "Marilith: Teleport", "Roper: Reel", "Troll: Charge", "Weretiger: Prowl", "Xorn: Charge",
     ]);
     // None of them is among what asks for a saving throw, and none is left out of the sheet.
     for (const c of ["Blink Dog", "Troll", "Ettercap"]) expect(actsOf(beast(c)).some((a) => rushesOf(beast(c)).some((r) => r.name === a.name))).toBe(false);

@@ -10,6 +10,7 @@ import { limitOf, words, type ActLimit, type ActWords } from "./rulebook-actword
 import type { DamagePart } from "./rulebook-attack.ts";
 import { WINDS } from "./rulebook-mind.ts";
 import { ABILITIES } from "./rulebook-play.ts";
+import { goneAs, type Gone } from "./rulebook-remains.ts";
 import type { Ability } from "./rulebook.ts";
 
 export type Does =
@@ -81,7 +82,9 @@ export type Does =
   /** As a turn of theirs begins with them Bloodied they roll a d6, and on a 6 go for whoever is nearest from then on (src/server/rulebook/raves.ts). */
   | { is: "raves" }
   /** A saving throw they fail they can succeed on instead, so many times a day (src/server/rulebook/legends.ts). */
-  | { is: "defies" };
+  | { is: "defies" }
+  /** Dead away from home they leave no body (rulebook-remains.ts). */
+  | { is: "parts"; gone: Gone; home: string };
 
 export interface Trait {
   /** Its name, without how often it can be used. */
@@ -223,6 +226,11 @@ const READS: readonly { says: RegExp; reads: (m: RegExpExecArray) => Does }[] = 
   },
   { says: new RegExp(`^The ${IT} can take one Reaction on every turn of combat\\.$`), reads: () => ({ is: "reactive" }) },
   { says: new RegExp(`^If the ${IT} fails a saving throw, it can choose to succeed instead\\.$`), reads: () => ({ is: "defies" }) },
+  // That it lives on with a new body, at home, is the story's to tell.
+  {
+    says: new RegExp(`^If the ${IT} dies outside (.+?), its body (disappears[^,]*|dissolves into \\w+|turns to \\w+), and it gains a new body (?:instantly|in 1d4 days), reviving with all its Hit Points somewhere (?:in|on) .+\\.$`),
+    reads: (m) => ({ is: "parts", gone: goneAs(m[2]!), home: m[1]! }),
+  },
   // One of several weaknesses under one name. Of running water, a stake and a threshold the app keeps nothing.
   {
     says: new RegExp(`Sunlight\\. The ${IT} takes (\\d+) (\\w+) damage if it starts its turn in sunlight\\. While in sunlight, it has Disadvantage on attack rolls and ability checks\\.`),

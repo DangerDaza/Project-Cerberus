@@ -13,9 +13,10 @@ import type { GivenCondition, Until } from "./rulebook-lasting.ts";
 import { limitOf, words, type ActLimit, type ActWords } from "./rulebook-actwords.ts";
 import { readOver, type Engulfs, type Over, type Sweeps } from "./rulebook-engulf.ts";
 import { readTrample } from "./rulebook-trample.ts";
+import { risesIn, type Rises } from "./rulebook-remains.ts";
 import { readRaise } from "./rulebook-raises.ts";
 import { readRetort } from "./rulebook-retorts.ts";
-import { readRush } from "./rulebook-rushes.ts";
+import { isHaul, readRush, rushesOf } from "./rulebook-rushes.ts";
 import { readVeil } from "./rulebook-veils.ts";
 import { legendUsesIn, legendUsesOf, legendsIn, readLegend } from "./rulebook-legends.ts";
 import { readSong } from "./rulebook-song.ts";
@@ -118,6 +119,8 @@ export interface Act {
   immune?: true;
   /** It lasts for as long as whoever does it concentrates on it, and draws them there (rulebook-song.ts). */
   sings?: true;
+  /** What rises, hours later, out of a Humanoid it kills (rulebook-remains.ts). */
+  rises?: Rises;
   /** What of it is for the story to tell. */
   yours: string;
   /** The book's words. */
@@ -331,10 +334,10 @@ function rides(now: Read, on: string, what: Pick<Leaves, "what">[]): boolean {
 }
 
 /** Sentences that ask nothing of the app: what it does anyway, or what the story tells. */
-const TOLD: readonly RegExp[] = [/^When the [\w ]+ moves, the Grappled target moves with it, costing it no extra movement$/];
+const TOLD: readonly RegExp[] = [/^A Humanoid slain by this attack rises \d+ hours later /, /^The [\w ]+ can have no more than \w+ \w+ under its control at a time$/, /^When the [\w ]+ moves, the Grappled target moves with it, costing it no extra movement$/];
 /** A Basilisk that meets its own gaze: whether there is a mirror in the way is the story's to say. */
 const REFLECTION = /\. (If the [\w ]+ sees its reflection in the Cone, the [\w ]+ must make this save)$/;
-const YOURS: readonly RegExp[] = [/^Emptying a flask of Holy Water on the target ends the effect early$/, /^A Humanoid reduced to 0 Hit Points by this damage and then buried /, /^A Humanoid slain by this attack rises /, /^The wight can have no more than /, /^While the target has any Exhaustion levels, it appears \d+d\d+ years older$/];
+const YOURS: readonly RegExp[] = [/^Emptying a flask of Holy Water on the target ends the effect early$/, /^A Humanoid reduced to 0 Hit Points by this damage and then buried /, /^While the target has any Exhaustion levels, it appears \d+d\d+ years older$/];
 
 /** What a failure brings, or nothing when a part of it is not understood. */
 function failOf(said: string): { read: Read; yours: string[] } | undefined {
@@ -444,7 +447,7 @@ export function readAct(act: ActWords): Act | undefined {
   if (half && read.damage.length === 0) return undefined;
   if (mirror) yours.push(`${mirror}.`);
   if (/demons succeed automatically/.test(head[4]!)) yours.push("Demons succeed automatically.");
-  return { ...limitOf(act.name), ...(act.bonus ? { bonus: true as const } : {}), ability, dc: Number(head[3]), who, ...read, half, ...(immune ? { immune: true as const } : {}), yours: yours.join(" "), text };
+  return { ...limitOf(act.name), ...(act.bonus ? { bonus: true as const } : {}), ability, dc: Number(head[3]), who, ...read, ...(risesIn(text) ? { rises: risesIn(text)! } : {}), half, ...(immune ? { immune: true as const } : {}), yours: yours.join(" "), text };
 }
 
 /**
@@ -522,6 +525,9 @@ export const legendsOf = (sheet: { acts?: readonly ActWords[] }): ReturnType<typ
 
 /** Actions of theirs by a name, and what one of their Legendary Actions of that name asks of somebody by itself. */
 export const actsNamed = (sheet: { acts?: readonly ActWords[] }, name: string | undefined): Act[] => [...actsOf(sheet), ...(legendsOf(sheet)?.all ?? []).flatMap((l) => l.act ?? [])].filter((a) => a.name === name);
+
+/** What a Multiattack of theirs can "use": those actions, and a Reel that draws in everybody they hold (docs/rulebook.md R273). */
+export const usesOf = (sheet: { acts?: readonly ActWords[] }): { name: string; bonus?: true }[] => [...actsOf(sheet), ...rushesOf(sheet).filter(isHaul).map(({ name }) => ({ name }))];
 
 /** The actions of a sheet that the app plays. Read once for each, since a fight asks often. */
 export function actsOf(sheet: { acts?: readonly ActWords[] }): Act[] {

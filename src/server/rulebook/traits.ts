@@ -91,6 +91,11 @@ export function bodily(world: WorldDb, storyId: number, person: Person, before: 
     if (took > 0) e = { ...e, cut: took };
   }
 
+  // monsters-a-z/vrock: "If the vrock dies outside the Abyss, its body dissolves into ichor". A fight is taken to be
+  // outside it unless the scene's place has its name.
+  const parts = traitOf(sheet, "parts");
+  if (parts && !e.gone && !(world.currentScene(storyId)?.place ?? "").toLowerCase().includes(parts.does.home.replace(/^the /i, "").toLowerCase())) e = { ...e, gone: parts.does.gone };
+
   // monsters-a-z/zombie: "If damage reduces the zombie to 0 Hit Points, it makes a Constitution saving throw (DC 5 plus
   // the damage taken) unless the damage is Radiant or from a Critical Hit."
   const stands = traitOf(sheet, "stands");

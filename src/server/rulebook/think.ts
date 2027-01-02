@@ -11,9 +11,9 @@
 import { stormDice } from "../../shared/rulebook-storm.ts";
 import { tetheredIn } from "../../shared/rulebook-swallow.ts";
 import { heightOf } from "../../shared/rulebook-aloft.ts";
-import { ACT_ID, actsNamed, actsOf, legendsOf } from "../../shared/rulebook-acts.ts";
+import { ACT_ID, actsNamed, actsOf, legendsOf, usesOf } from "../../shared/rulebook-acts.ts";
 import { raisesOf } from "../../shared/rulebook-raises.ts";
-import { bloodOn, rushesOf } from "../../shared/rulebook-rushes.ts";
+import { bloodOn, isHaul, rushesOf } from "../../shared/rulebook-rushes.ts";
 import { bodiesFor, raiseWhy, risenBlow } from "./raises.ts";
 import { chargeAt } from "./rushes.ts";
 import { isToggle, veiledBy, veilsOf } from "../../shared/rulebook-veils.ts";
@@ -32,7 +32,7 @@ import type { FightState, Fighter } from "../../shared/rulebook-fight.ts";
 import { pickTarget } from "../../shared/rulebook-fight.ts";
 import { bloodied, canAct } from "../../shared/rulebook-full.ts";
 import { listed, thingKey } from "../../shared/rulebook-goods.ts";
-import { freeHands, handsWhy, heldBy } from "../../shared/rulebook-grapple.ts";
+import { freeHands, handsWhy, heldBy, riderDone, type RiderDone } from "../../shared/rulebook-grapple.ts";
 import { goesOn } from "../../shared/rulebook-goes-on.ts";
 import { isMark } from "../../shared/rulebook-held.ts";
 import { freeChance } from "./breakfree.ts";
@@ -58,7 +58,7 @@ import { sizesOver } from "../../shared/rulebook-grapple.ts";
 import { actCost, attackCost, attacksWith, limitMissing, missing, spellCost, againCost, type Cost } from "../../shared/rulebook-turn.ts";
 import { outOfReach, unboundOf } from "../../shared/rulebook-wards.ts";
 import { readRider, riderHolds, type RiderScene } from "../../shared/rulebook-rider.ts";
-import { cutsBest, cutsFor, webOn } from "../../shared/rulebook-web.ts";
+import { cutsBest, cutsFor, webOn, webWord } from "../../shared/rulebook-web.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
@@ -92,7 +92,7 @@ import { sightOf, unseenNow } from "./sight.ts";
 import { lastingNow, leanNow, linesNow, pay, stanceNow, turnLeftNow } from "./stance.ts";
 import { useFeature, usesView } from "./uses.ts";
 import { vitalsNow } from "./used.ts";
-import { cutters, planCut } from "./web.ts";
+import { cutters, limbsCut, planCut } from "./web.ts";
 import { wieldable } from "./wield.ts";
 
 /** What the best of all they could do now would be worth, for a Legendary Action that is weighed before it is taken. */
@@ -410,9 +410,11 @@ function deedsOf(m: Mind): Deed[] {
     const cost = attackCost(left, true, sheet, a);
     return "problem" in cost || cost.costs.includes("cleave") || cost.costs.includes("horde") ? null : cost.costs;
   };
+  /** What an attack takes hold of somebody with that does them no harm of its own. */
+  const seizes = (a: Attack): RiderDone | undefined => ((does) => (does?.what === "grappled" ? does : undefined))(a.damage.length === 0 ? riderDone(a.rider)?.does : undefined);
   const strikes = (): boolean => left.attacked || left.attacks > 0 || left.strikes > 0 || left.blow !== "";
   for (const at of targets) {
-    const can = (a: Attack): boolean => costOf(a) !== null && m.reaches(a, at.personId) && wieldable(world, { id, name: me.name }, sheet, a);
+    const can = (a: Attack): boolean => costOf(a) !== null && !seizes(a) && m.reaches(a, at.personId) && wieldable(world, { id, name: me.name }, sheet, a);
     const planned = strikes() ? [] : turnOf(id, at.personId, can);
     const more = strikes() ? attacksOf(sheet).filter(can).sort((a, b) => dealt([blowOf(id, at.personId, b)]) - dealt([blowOf(id, at.personId, a)])).slice(0, 1) : [];
     const list = planned.length > 0 ? planned : more.flatMap((a) => Array.from({ length: Math.max(1, left.attacks, left.strikes) }, () => a));
@@ -423,6 +425,35 @@ function deedsOf(m: Mind): Deed[] {
     bestBlows = Math.max(bestBlows, dealt(blows));
     const costs = costOf(list[0]!) ?? [];
     add({ key: `attack/${at.personId}`, worth, takes: costs.includes("bonus") ? "bonus" : planned.length > 0 ? "action" : "free", says: loose >= 1 && at.personId !== m.told ? freesSays(at) : goesFor(at), run: () => m.strike(at, strikes(), list, costs.includes("bonus"), follows()) });
+  }
+  // An attack that only takes hold of somebody, a Roper's Tentacle (docs/rulebook.md R273): whoever it has not got yet, and
+  // the more so where it can reel them in to its teeth.
+  const hauls = rushesOf(sheet).filter(isHaul);
+  const allOf = hauls.length > 0 ? readMultiattack(sheet.multiattack, sheet.attacks ?? [], usesOf(sheet)) : [];
+  const gripped = [...new Set(lasting.filter((g) => g.what === "grappled" && g.by === id).map((g) => g.personId))];
+  /** What its teeth come to at somebody drawn in to it, with these made of the Multiattack already. */
+  const bitten = (at: number, made: readonly string[]): number =>
+    Math.max(0, ...attacksOf(sheet).filter((a) => a.reach !== "ranged" && a.damage.length > 0).map((a) => harmWorth(weigh(at), [1, 2, 3, 4].filter((n) => holds(allOf, [...made, ...Array.from({ length: n }, () => a.name)])).map(() => blowOf(id, at, a)))));
+  for (const a of attacksOf(sheet)) {
+    const grip = seizes(a);
+    if (!grip || costOf(a) === null || !wieldable(world, { id, name: me.name }, sheet, a)) continue;
+    if (grip.most !== undefined && lasting.filter((g) => g.what === "grappled" && g.by === id && g.source === a.name).length + limbsCut(world, storyId, id) >= grip.most) continue;
+    for (const at of targets) {
+      if (gripped.includes(at.personId) || !m.reaches(a, at.personId)) continue;
+      const w = weigh(at.personId);
+      const made = [...(left.attacks > 0 ? left.multi : []), a.name];
+      const worth = blowOf(id, at.personId, a).chance * (1 + 0.2 * w.output + bindWorth(fresh(["grappled", ...(grip.also ? [grip.also] : [])], at.personId), w, sideDeals) + hauls.reduce((n, h) => Math.max(n, 0.7 * bitten(at.personId, [...made, h.name])), 0));
+      add({ key: `seize/${at.personId}`, worth: worth + nearer(at.personId), takes: strikes() ? "free" : "action", says: `${me.name} reaches out for ${at.name}.`, run: () => m.strike(at, strikes(), [a], false, true) });
+    }
+  }
+  for (const haul of hauls) {
+    const from = placeOf(id);
+    const far = from ? gripped.filter((x) => ((p) => p && feetApart(from, p) > 5)(placeOf(x))) : [];
+    const cost = actCost(left, true, sheet, haul.name);
+    if (far.length === 0 || "problem" in cost) continue;
+    const now = [...(left.attacks > 0 ? left.multi : []), haul.name];
+    const worth = Math.max(...far.map((x) => bitten(x, now)));
+    add({ key: "haul", worth: worth > 0 ? worth : 0.5, takes: cost.costs.includes("attack") && strikes() ? "free" : "action", says: `${me.name} reels in whoever it holds.`, run: () => void useFeature(world, storyId, { personId: id, action: `${ACT_ID}${haul.name}` }, { writing: false }) });
   }
   // Somebody who lies there and gets up again is struck at once more, with what keeps them down.
   for (const l of lying) {
@@ -796,7 +827,7 @@ function deedsOf(m: Mind): Deed[] {
     const through = d20Chance(plan.bonus - plan.penalty, plan.ac, plan.mode) * Math.min(1, cutsFor(web, attack.damage) / web.hp);
     const w = weigh(f.personId);
     const worth = plan.cannot ? 0 : through * freeWorth({ restrained: true, grip: dealt(w.incoming) * 0.3, danger: dangerOf(w) * 0.3, loss: lossOf(w), better: own ? freeBlows - bestBlows : 0 }) * (own ? 1 : 0.6);
-    add({ key: `cut/${f.personId}`, worth, takes: cost.includes("bonus") ? "bonus" : strikes() ? "free" : "action", says: own ? (nature ? "" : `${me.name} strikes at the web that holds them.`) : `${me.name} goes to cut ${f.name} out of the web.`, run: () => {
+    add({ key: `cut/${f.personId}`, worth, takes: cost.includes("bonus") ? "bonus" : strikes() ? "free" : "action", says: own ? (nature ? "" : `${me.name} strikes at ${webWord(web)} that holds them.`) : web.limb ? `${me.name} goes at ${webWord(web)} that holds ${f.name}.` : `${me.name} goes to cut ${f.name} out of the web.`, run: () => {
       if (!own && !stepUp(world, storyId, id, f.personId, { attack })) throw new UserError("Not within reach.");
       grab(world, storyId, { personId: id, targetId: f.personId, does: "cut", attack: attack.name }, { writing: false });
     } });

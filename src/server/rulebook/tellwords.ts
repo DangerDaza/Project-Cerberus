@@ -38,7 +38,7 @@ What the app can do, under "does", three things at most
 - {"do": "break free", "who": "", "target": "who holds them"}: someone who is held tries to get loose, or pulls off what clings to them, or to a friend right beside them: "target" is then the one that clings. Someone inside what swallowed them climbs out of it in the same way, once it is dead. Someone in the middle of something that closed over them or swept them up fights to get out in the same way, and a friend beside it pulls them out: "target" is then whoever is in there. Someone bound or caught in something gets out of it in the same way, and a friend beside them gets them out of it: "target" is then whoever is in it. The app settles whether it works. {"do": "let go", "who": "", "target": "whom they hold"} takes no effort.
 - {"do": "put out", "who": "", "target": "who is on fire"}: someone who is burning drops and rolls until the fire is out, or a friend right beside them smothers it; for oneself, "who" and "target" are the same. Only when somebody is given to you as on fire. It takes their action.
 - {"do": "stanch", "who": "", "target": "who is bleeding"}: someone whose wound will not stop bleeding closes it, or a friend right beside them does; for oneself, "who" and "target" are the same. Only when somebody is given to you as bleeding from such a wound. The app rolls whether it is closed, and it takes their action.
-- {"do": "cut free", "who": "", "target": "who is in the web"}: someone who is stuck in a web strikes at the web itself, or a friend right beside them does it for them; for oneself, "who" and "target" are the same. Only when somebody is given to you as stuck in a web. It is in place of a blow, and the app rolls whether the web gives.
+- {"do": "cut free", "who": "", "target": "who is in the web"}: someone who is stuck in a web, or held by a limb that can be struck off, strikes at the web or the limb itself, or a friend right beside them does it for them; for oneself, "who" and "target" are the same. Only when somebody is given to you as stuck or held like that. It is in place of a blow, and the app rolls whether it gives.
 - {"do": "hide", "who": ""}: someone tries to get out of sight where they are. Only behind something that covers nearly all of them, which you give under "where" with "cover" three-quarters in the same answer, or in fog or darkness. The app rolls it, and it takes their action.
 - {"do": "search", "who": ""}: someone looks and listens for an enemy who is out of sight. Only when somebody against them is given to you as out of sight. The app rolls it, and it takes their action: never say whether they find anybody.
 - {"do": "ready", "who": "", "with": "one of their attacks or spells", "when": "near", "target": "the one enemy they wait for, or empty for any"}: someone holds back to strike or cast later, the moment an enemy does something. "when" is "near" (comes within reach), "moves", "attacks" or "casts", and nothing else can be waited for. It takes their action now, and the app does the rest when that happens: in "says" they only wait.
@@ -87,6 +87,8 @@ export interface TellPerson {
   burning: boolean;
   /** Stuck in a web that can be cut (docs/rulebook.md R225). */
   webbed?: boolean;
+  /** Held by a limb that can be struck off by itself, and which: a Roper's tentacle (docs/rulebook.md R273). */
+  limbed?: string;
   /** Caught in a net, or tied up, and with what (docs/rulebook.md R270). */
   caught?: string;
   /** Bleeding from a wound that has to be stanched (docs/rulebook.md R262). */
@@ -129,6 +131,7 @@ const personLines = (p: TellPerson, own: string): string =>
     p.burning ? "On fire." : "",
     p.bleeding ? "Bleeding from a wound that will not close by itself." : "",
     p.webbed ? "Stuck fast in a web, and can go nowhere until it is cut." : "",
+    p.limbed ? `Held by a ${p.limbed} that can be struck off by itself.` : "",
     p.caught ? `Bound or caught, and can be got out of it: ${p.caught}.` : "",
     p.ready ? `Holds back with: ${p.ready}.` : "",
     p.near.length > 0 ? `Within reach of: ${p.near.join(", ")}.` : "",

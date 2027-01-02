@@ -41,6 +41,7 @@ import { heldLine, type Held } from "../../shared/rulebook-spells.ts";
 import { heldNow, holdCheck } from "./hold.ts";
 import { easeNow } from "./heldon.ts";
 import { becameOf, selfIn, turnsAt0 } from "./curses.ts";
+import { walkingDead } from "./remains.ts";
 import { bookDice, bookPart, calledLinks, companionLinks, countedConditions, familiarLinks, getSetting, playView, rollCheck, sheetOf } from "./light.ts";
 import { familiarGone } from "../../shared/rulebook-familiar.ts";
 import { hpRaised, isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
@@ -516,9 +517,10 @@ export function bookPartFull(world: WorldDb): string {
  */
 export function hurtLines(world: WorldDb, storyId: number): string {
   if (getSetting(world).mode !== "full") return "";
+  const walks = walkingDead(world, storyId);
   const lines = standingView(world, storyId)
     .filter((s) => s.words !== "unhurt")
-    .map((s) => `- ${s.name}: ${s.words}.`);
+    .map((s) => `- ${s.name}: ${s.words}${((as) => (as === undefined ? "" : `, and walking as ${world.getPerson(as)?.name ?? "something else"}`))(walks.get(s.personId))}.`);
   // Whoever a curse has made into something else is the narrator's to tell of: nobody else says what they do outside a fight.
   lines.push(...standingView(world, storyId).flatMap((s) => {
     const was = becameOf(world, storyId, s.personId);

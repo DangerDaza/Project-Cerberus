@@ -23,7 +23,7 @@ import { vitalsNow } from "./used.ts";
 
 const nameOf = (world: WorldDb, id: number): string => world.getPerson(id)?.name ?? "";
 
-export function tells(world: WorldDb, storyId: number, says: string, more: Pick<DiceRoll, "gives" | "lifts" | "spends" | "settled" | "book" | "stood"> = {}): void {
+export function tells(world: WorldDb, storyId: number, says: string, more: Pick<DiceRoll, "gives" | "lifts" | "spends" | "settled" | "book" | "stood" | "risen"> = {}): void {
   const scene = world.currentScene(storyId);
   if (!scene) return;
   const tell: FightTell = { who: "", you: "", says };

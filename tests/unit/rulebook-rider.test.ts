@@ -90,9 +90,8 @@ describe("what the book says, and what the app reads in it", () => {
       if (!block) continue;
       for (const a of sheetFromStatBlock(c as CreatureEntry, block).sheet.attacks ?? []) if (readRider(riderDone(a.rider)?.left ?? a.rider).some((p) => !p.does)) left.push(`${c.name}: ${a.name}`);
     }
-    // A shadow that rises hours later, a body that is gone, a tentacle that can be cut, and a type the GM chooses,
-    // which is filled in as the creature is brought (docs/rulebook.md R258).
-    expect(left.sort()).toEqual(["Gibbering Mouther: Bite", "Half-Dragon: Claw", "Roper: Tentacle", "Shadow: Draining Swipe"]);
+    // A type the GM chooses, which is filled in as the creature is brought (docs/rulebook.md R258).
+    expect(left.sort()).toEqual(["Half-Dragon: Claw"]);
   });
 
   it("nothing of any attack in the book is lost: its parts together are its words", () => {
@@ -106,7 +105,7 @@ describe("what the book says, and what the app reads in it", () => {
         expect(read.map((p) => p.words).join(" "), `${c.name}: ${a.name}`).toBe(a.rider.trim());
       }
     }
-    expect(parts).toBe(114);
+    expect(parts).toBe(115);
   });
 
   it("the form says beforehand what the app sees to, and what is left to whoever plays", () => {

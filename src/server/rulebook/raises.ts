@@ -44,11 +44,13 @@ export function isRaise(world: WorldDb, storyId: number, raw: unknown): boolean 
 }
 
 /** The book's own creature that rises, and its sheet. */
-function blockOf(raise: Raise) {
-  const entry = srd().ofKind("creature").find((c) => c.name === raise.into);
+export function blockNamed(name: string) {
+  const entry = srd().ofKind("creature").find((c) => c.name === name);
   const block = entry && srd().entry(entry.id);
   return block?.entry.kind === "creature" ? { made: block.entry, sheet: sheetFromStatBlock(block.entry, block.statBlock).sheet } : undefined;
 }
+
+const blockOf = (raise: Raise) => blockNamed(raise.into);
 
 /** What one blow of what rises deals, for whoever weighs whether to raise it. */
 export const risenBlow = (raise: Raise): readonly DamagePart[] => ((sheet) => (sheet ? (attacksOf(sheet)[0]?.damage ?? []) : []))(blockOf(raise)?.sheet);
