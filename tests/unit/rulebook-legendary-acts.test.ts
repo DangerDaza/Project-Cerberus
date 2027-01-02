@@ -12,7 +12,7 @@ import { giveCondition } from "../../src/server/rules/conditions.ts";
 import { BOOK_CONDITIONS } from "../../src/shared/rulebook-play.ts";
 import { changeHitPoints } from "../../src/server/rulebook/full.ts";
 import { srd } from "../../src/server/rulebook/library.ts";
-import { countedConditions, setSetting, setSheet } from "../../src/server/rulebook/light.ts";
+import { countedConditions, setSetting, setSheet, sheetOf } from "../../src/server/rulebook/light.ts";
 import { takeRest } from "../../src/server/rulebook/rest.ts";
 import { blow, spellFight, vitals, type SpellFight } from "../helpers/spellfight.ts";
 import { personId, startStory } from "../helpers/app.ts";
@@ -41,7 +41,7 @@ const only = (name: string, ...acts: string[]): void => walter(name, { acts: bea
 /** In the open in full sun, Walter between the two of them and ten feet or more from both. */
 const among = async (more: Record<string, unknown> = {}): Promise<void> => {
   await f.begin("open", "sun", more);
-  f.put(f.walter, 8, 4, beast("Adult Red Dragon").size as never);
+  f.put(f.walter, 8, 4, sheetOf(f.t.world, f.walter).size ?? "medium");
   f.put(f.sam, 4, 10);
   f.put(f.sarah, 12, 10);
 };
@@ -245,6 +245,8 @@ describe("what each does", () => {
   it("casts a spell it can cast then and at no other time", async () => {
     only("Lich", "Frightening Gaze");
     await among();
+    // A Lich takes up one square, and Sam is to be well within the gaze's thirty feet of it.
+    f.put(f.sam, 5, 8);
     f.d20s(2);
     const lines = after();
     expect(taken(lines)).toEqual(["Frightening Gaze"]);

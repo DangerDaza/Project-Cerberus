@@ -158,7 +158,8 @@ export function roomsNow(world: WorldDb, storyId: number): Stand[] {
   const grown = (id: number): boolean => on.some((g) => g.personId === id && (g.what === "enlarged" || g.what === "reduced" || g.what === "reshaped")) || isOn(world, storyId, id, "large-form", events) || isOn(world, storyId, id, "wild-shape", events);
   const out: Stand[] = [];
   for (const me of board.stands) {
-    if (inside.has(me.personId) || (me.size === (sheetOf(world, me.personId).size ?? "medium") && !grown(me.personId))) continue;
+    // In the middle of a leap or a blink they are nowhere on the map yet, and have their space where they come down.
+    if (inside.has(me.personId) || board.blinks.has(me.personId) || (me.size === (sheetOf(world, me.personId).size ?? "medium") && !grown(me.personId))) continue;
     const size = sizedSheet(world, storyId, me.personId).size ?? "medium";
     if (size === me.size) continue;
     const others = board.stands.filter((s) => s.personId !== me.personId && standingNow(world, storyId, s.personId).state !== "dead").map((s) => out.find((o) => o.personId === s.personId) ?? s);
