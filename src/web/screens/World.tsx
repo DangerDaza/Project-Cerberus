@@ -23,8 +23,7 @@ import { Rumours } from "./Rumours.tsx";
 import { WorldRulebook } from "../rulebook/WorldRulebook.tsx";
 import { ago } from "../lib.ts";
 import { startingAt } from "../../shared/time.ts";
-import { Button, Field, Loading, Modal, Notice, ToldPick } from "../ui.tsx";
-import { presetSummary } from "./Presets.tsx";
+import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
 import { newCharacter } from "../newCharacter.ts";
 import { leaveSafely, useUnsaved } from "../leaving.tsx";
 import { storyLeft } from "../play/left.ts";
@@ -206,7 +205,7 @@ function WorldPage({
       {section === "atlas" && <Atlas world={world} storyId={storyId} notes={notes} />}
       {section === "happened" && <Happened world={world} />}
       {section === "plots" && <Plots world={world} />}
-      {section === "people" && <People world={world} onChange={onChange} onWorld={onWorld} />}
+      {section === "people" && <People world={world} storyId={storyId} onChange={onChange} onWorld={onWorld} />}
       {section === "web" && <Web world={world} onWorld={onWorld} />}
       {section === "things" && <Belongings world={world} />}
       {section === "revenge" && <Revenge world={world} />}
@@ -764,16 +763,13 @@ function About({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDet
   const [premise, setPremise] = useState(world.premise);
   const [style, setStyle] = useState(world.style);
   const { app } = useApp();
-  const [presetId, setPresetId] = useState(world.presetId ?? "");
-  // Sibyl can set it while this page stands beside her: then the page goes by hers.
-  useEffect(() => setPresetId(world.presetId ?? ""), [world.presetId]);
-  // A preset that has been removed since reads as none.
-  const known = app.presets.some((p) => p.id === presetId) ? presetId : "";
+  // The preset is picked in Settings, under Writing, with the world's other settings. One that has been removed since reads as none.
+  const preset = app.presets.find((p) => p.id === world.presetId);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const changed = name !== world.name || premise !== world.premise || style !== world.style || known !== (world.presetId ?? "");
+  const changed = name !== world.name || premise !== world.premise || style !== world.style;
   useUnsaved(changed);
   const count = (n: number, one: string, many: string): string => (n === 0 ? `no ${many}` : n === 1 ? `its 1 ${one}` : `its ${n} ${many}`);
   const stories = count(world.stories.length, "story", "stories");
@@ -784,7 +780,8 @@ function About({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDet
     setBusy(true);
     setError(null);
     try {
-      onChange(await api.updateWorld(world.id, { name, premise, style, presetId: known }));
+      // The preset is left as it is: it is not this form's to change.
+      onChange(await api.updateWorld(world.id, { name, premise, style }));
       setSaved(true);
     } catch (err) {
       setError(messageOf(err));
@@ -802,18 +799,15 @@ function About({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDet
         <Field label="What is this world" hint="The narrator reads this before every reply, in every story set here.">
           <textarea value={premise} onChange={(e) => setPremise(e.target.value)} rows={6} />
         </Field>
-        <ToldPick
-          label="Preset"
+        <Field
+          label="How it should be written"
           hint={
-            <>
-              A way of writing, made and changed under <a href={href.settings("presets")}>Settings</a>. What you write in the box below is added to it, and wins where the two differ.
-            </>
+            <span data-world-preset-said>
+              {preset ? `This world is written with the preset ${preset.name}. ` : "This world has no preset. "}
+              A preset is picked in <a href={href.settings("preset")}>Settings, under Writing</a>. What you write here is added to it, and wins where the two differ.
+            </span>
           }
-          options={[{ id: "", name: "None", about: "The narrator writes in its usual way." }, ...app.presets.map((p) => ({ id: p.id, name: p.name, about: p.about || presetSummary(p) }))]}
-          value={known}
-          onPick={setPresetId}
-        />
-        <Field label="How it should be written">
+        >
           <textarea value={style} onChange={(e) => setStyle(e.target.value)} rows={4} />
         </Field>
         {error && <Notice>{error}</Notice>}

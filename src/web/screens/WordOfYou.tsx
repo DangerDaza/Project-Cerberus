@@ -34,7 +34,8 @@ function standing(p: WordPerson, you: string): string {
 }
 
 /** `stamp` changes whenever the story does, and the page is worked out again. */
-export function WordOfYou({ worldId, storyId, stamp }: { worldId: string; storyId: number; stamp: string }) {
+/** `bare` is the same on a character's own page, under the tab Reputation, without the page's own heading. */
+export function WordOfYou({ worldId, storyId, stamp, bare }: { worldId: string; storyId: number; stamp: string; bare?: boolean }) {
   const [view, setView] = useState<WordView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -53,9 +54,11 @@ export function WordOfYou({ worldId, storyId, stamp }: { worldId: string; storyI
     void load();
   }, [load, stamp]);
 
-  if (error) return <PageError message={error} onRetry={() => void load()} />;
+  if (error) return bare ? <Notice>{error}</Notice> : <PageError message={error} onRetry={() => void load()} />;
   if (!view) {
-    return (
+    return bare ? (
+      <Loading what="what people have heard" />
+    ) : (
       <main className="page">
         <Loading what="what people have heard" />
       </main>
@@ -76,20 +79,27 @@ export function WordOfYou({ worldId, storyId, stamp }: { worldId: string; storyI
 
   const you = view.playerName || "your character";
 
+  const Frame = bare ? "div" : "main";
   return (
-    <main className="page" data-page="word">
-      <div className="page-head">
-        <div>
-          <h1>{chapterWord("word")}</h1>
-          <p>
-            What the people in {you}'s way could have heard by now. It is worked out from what your stories have shown, and no AI is asked. What people make of what they hear is up to who they
-            are. Anything {you} could not know of yet is left out.
-          </p>
+    <Frame className={bare ? "word-of" : "page"} data-page="word">
+      {bare ? (
+        <p className="muted">
+          What the people in {you}'s way could have heard by now. It is worked out from what your stories have shown, and no AI is asked. Anything {you} could not know of yet is left out.
+        </p>
+      ) : (
+        <div className="page-head">
+          <div>
+            <h1>{chapterWord("word")}</h1>
+            <p>
+              What the people in {you}'s way could have heard by now. It is worked out from what your stories have shown, and no AI is asked. What people make of what they hear is up to who they
+              are. Anything {you} could not know of yet is left out.
+            </p>
+          </div>
         </div>
-      </div>
+      )}
       {!view.on && (
         <Notice kind="info">
-          The narrator is not told any of this now. You can switch it on in <a href={href.settings("word")}>Settings</a>, under Reputation.
+          The narrator is not told any of this now. You can switch it on in <a href={href.settings("word")}>Settings</a>, under Extras.
         </Notice>
       )}
       {problem && <Notice onDismiss={() => setProblem(null)}>{problem}</Notice>}
@@ -190,7 +200,7 @@ export function WordOfYou({ worldId, storyId, stamp }: { worldId: string; storyI
         Hushing something up, or letting it get about, holds for every story in this world. Whoever has already been told of it in a story still knows. Everything that has happened in the world, with
         a way to add to it by hand, is under <a href={href.world(worldId, "happened")}>History</a>.
       </p>
-    </main>
+    </Frame>
   );
 }
 

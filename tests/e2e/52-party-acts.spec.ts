@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { composer, finished, json, offMap, openStory, doorsOpen } from "./helpers.ts";
+import { composer, finished, json, offMap, openStory, doorsOpen, worldRules } from "./helpers.ts";
 
 // Whoever fights beside the player takes their own turn (docs/rulebook.md R179): by themselves, with the reason in a
 // line, unless the player takes it over. The test server's worlds are started the other way (CERBERUS_PARTY), so that
@@ -76,9 +76,9 @@ test("a turn taken over waits for the player, and so does one begun for them", a
   await expect(turn(page)).toHaveText("Your turn", { timeout: 20_000 });
 });
 
-test("the world's page has the switch", async ({ page, request }) => {
+test("the world's Rules in Settings have the switch", async ({ page, request }) => {
   const worldId = await ready(page, request);
-  await page.goto(`/#/world/${worldId}/rulebook`);
+  await worldRules(page, worldId);
   const tick = page.locator("[data-party-acts]");
   await expect(tick).toBeChecked();
   await tick.click();

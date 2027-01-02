@@ -2,8 +2,8 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { PromptView, PlayState, WorldDetail } from "../../src/shared/types.ts";
 import { stateNow, ensureConnected, json, newStory, told } from "./helpers.ts";
 
-// Presets, as Settings and a world's About page show them: flipping switches
-// and saving them under a name, setting a world to one, and bringing one over
+// Presets, as Settings shows them: flipping switches and saving them under a
+// name, setting a world to one, and bringing one over
 // from a SillyTavern preset file. The file below is made up for this test.
 
 const section = (page: Page) => page.locator("[data-presets]");
@@ -59,15 +59,18 @@ test("switches are flipped, saved under a name, and reach the narrator of a worl
   await dialog(page).getByRole("button", { name: "Save preset" }).click();
   await expect(section(page).locator('[data-preset="Night shift"]')).toContainText("2 switches on");
 
-  // A world picks it on its About page.
+  // A world picks it in Settings, under Writing, and its About page says which it has.
   const story = await newStory(request);
-  await page.goto(`/#/world/${story.worldId}/about`);
-  await page.getByRole("radiogroup", { name: "Preset" }).getByRole("radio", { name: "Night shift" }).check();
-  await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
-  const world = await json<WorldDetail>(await request.get(`/api/worlds/${story.worldId}`));
+  await page.goto("/#/settings/preset");
+  // Settings lists the worlds as they were when it was opened: the new one is there once it is opened again.
+  await page.reload();
+  await page.locator("[data-settings-world]").selectOption(story.worldId);
+  await page.locator("[data-world-preset]").selectOption({ label: "Night shift" });
   const app = await stateNow(request);
-  expect(world.presetId).toBe(app.presets.find((p) => p.name === "Night shift")!.id);
+  await expect.poll(async () => (await json<WorldDetail>(await request.get(`/api/worlds/${story.worldId}`))).presetId).toBe(app.presets.find((p) => p.name === "Night shift")!.id);
+  await page.goto(`/#/world/${story.worldId}/about`);
+  await expect(page.locator("[data-world-preset-said]")).toContainText("Night shift");
+  await expect(page.getByRole("radiogroup", { name: "Preset" })).toHaveCount(0);
 
   // The next reply is written with it.
   const done = async (): Promise<number> =>

@@ -117,7 +117,7 @@ export function Days({ world }: { world: WorldDetail }) {
       </p>
       {!view.on && (
         <Notice kind="info">
-          The narrator is not told any of this now. You can switch it on in <a href={href.settings("days")}>Settings</a>, under Schedules.
+          The narrator is not told any of this now. You can switch it on in <a href={href.settings("days")}>Settings</a>, under Extras.
         </Notice>
       )}
       {error && <Notice onDismiss={() => setError(null)}>{error}</Notice>}

@@ -14,7 +14,7 @@ test.afterEach(async ({ request }) => {
 
 test("the sliders say what they do as they move, and stay as set", async ({ page, request }) => {
   await ensureConnected(request);
-  await page.goto("/#/settings/narrator");
+  await page.goto("/#/settings/context");
   await atRest(page);
   const cards = page.getByRole("slider", { name: /Whole cards for at most/ });
   const messages = page.getByRole("slider", { name: /word for word/ });

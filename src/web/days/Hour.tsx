@@ -93,7 +93,7 @@ export function Hour({
       </div>
       {!view.on && (
         <Notice kind="info">
-          The narrator is not told any of this now. You can switch it on in <a href={href.settings("days")}>Settings</a>, under Schedules.
+          The narrator is not told any of this now. You can switch it on in <a href={href.settings("days")}>Settings</a>, under Extras.
         </Notice>
       )}
       {!view.tells ? (

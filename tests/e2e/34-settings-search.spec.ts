@@ -5,31 +5,34 @@ import { ensureConnected, openElse, openStory } from "./helpers.ts";
 
 const box = (page: Page) => page.getByRole("searchbox", { name: "Search settings" });
 const found = (page: Page) => page.getByRole("navigation", { name: "Found in Settings" }).getByRole("link");
-const parts = (page: Page) => page.getByRole("navigation", { name: "Parts of Settings" });
+const parts = (page: Page) => page.getByRole("navigation", { name: "Sections of Settings" });
 
-test("typing in Settings lists the settings that match, and pressing one opens its part at that setting", async ({ page, request }) => {
+test("typing in Settings lists the settings that match, and pressing one opens its section at that setting", async ({ page, request }) => {
   await ensureConnected(request);
   await page.goto("/#/settings");
   await box(page).fill("length of");
   await expect(parts(page)).toBeHidden();
-  await expect(found(page).first()).toContainText("Length of a reply");
-  await expect(found(page).first()).toContainText("The narrator");
-  await found(page).first().click();
-  await expect(page).toHaveURL(/#\/settings\/narrator$/);
-  const setting = page.getByLabel("Length of a reply");
+  // The row itself, under the section it is in, and then what is set in it.
+  await expect(found(page).first()).toContainText("Reply length");
+  await expect(found(page).first()).toContainText("Writing");
+  await expect(found(page).nth(1)).toContainText("Length of a reply");
+  await found(page).nth(1).click();
+  await expect(page).toHaveURL(/#\/settings\/length$/);
+  await expect(page.getByRole("heading", { name: "Writing", level: 1 })).toBeVisible();
+  const setting = page.getByLabel(/^Length of a reply/);
   await expect(setting).toBeInViewport();
   await expect(setting).toBeFocused();
   await expect(page.locator("[data-found-setting]")).toContainText("Length of a reply");
   await expect(page.locator("[data-found-setting]")).toHaveCount(0);
 
-  // What was found is still there, for the next one, and Esc brings the list of parts back.
+  // What was found is still there, for the next one, and Esc brings the list of sections back.
   await expect(found(page).first()).toBeVisible();
   await box(page).press("Escape");
   await expect(box(page)).toHaveValue("");
   await expect(parts(page)).toBeVisible();
 });
 
-test("Enter takes the first, a setting far down its part is brought into sight, and one folded away is unfolded", async ({ page, request }) => {
+test("Enter takes the first, a setting far down its page is brought into sight, and one folded away is unfolded", async ({ page, request }) => {
   await ensureConnected(request);
   await page.goto("/#/settings/voices");
   await box(page).fill("screen reader reply");
@@ -41,17 +44,30 @@ test("Enter takes the first, a setting far down its part is brought into sight, 
   await found(page).filter({ hasText: "How it is kept safe" }).click();
   await expect(page).toHaveURL(/#\/settings\/devices$/);
   await expect(page.locator("details", { hasText: "How it is kept safe" })).toHaveAttribute("open", "");
+
+  // What a row's "More" holds is searched too, and the row is opened to show it.
+  await box(page).fill("ferryman");
+  await expect(found(page).first()).toContainText("Keep characters the narrator invents");
+  await found(page).first().click();
+  await expect(page).toHaveURL(/#\/settings\/newcomers$/);
+  await expect(page.locator("#settings-newcomers")).toBeInViewport();
 });
 
 test("a player's own word finds the part, and a word that is nowhere says so", async ({ page, request }) => {
   await ensureConnected(request);
   await page.goto("/#/settings");
   await box(page).fill("api key");
-  await expect(found(page).first()).toContainText("AI connections");
+  await expect(found(page).first()).toContainText("Connections");
+  await expect(found(page).first()).toContainText("AI");
+  // A name it used to go by still finds it.
+  await box(page).fill("the two heads");
+  await expect(found(page).first()).toContainText("Evil and Chaos");
   await box(page).fill("dark mode");
-  await expect(found(page).first()).toContainText("The look");
+  await expect(found(page).first()).toContainText("Theme");
   await found(page).first().click();
-  await expect(page.getByRole("heading", { name: "The look", exact: true })).toBeInViewport();
+  await expect(page).toHaveURL(/#\/settings\/look$/);
+  await expect(page.getByRole("heading", { name: "Appearance", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Theme", exact: true })).toBeInViewport();
   await box(page).fill("zeppelin");
   await expect(found(page)).toHaveCount(0);
   await expect(page.getByText("Nothing in Settings matches that.")).toBeVisible();
@@ -94,7 +110,7 @@ test("a part that is still filling in when a word is typed is found once it has"
   });
   await page.goto("/#/settings");
   await box(page).fill("aloud");
-  await expect(found(page).filter({ hasText: "Voices" }).first()).toBeVisible();
+  await expect(found(page).filter({ hasText: "Voice" }).first()).toBeVisible();
   await expect(found(page).filter({ hasText: "Read stories aloud" })).toHaveCount(0);
   letGo();
   await expect(found(page).filter({ hasText: "Read stories aloud" })).toBeVisible();

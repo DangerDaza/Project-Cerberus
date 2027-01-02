@@ -8,7 +8,7 @@ import { composer, ensureConnected, finished, json, newStreet, openStory, replie
 // pretend one, which hums and asks no service anything, so no test ever
 // reaches a real voice service or costs a thing.
 
-const section = (page: Page) => page.locator("section", { has: page.getByRole("heading", { name: "Voices", exact: true }) });
+const section = (page: Page) => page.locator("#settings-voices");
 const state = (page: Page) => section(page).locator("[data-voices-state]");
 const lit = (page: Page) => page.locator(".beat[data-speaking]");
 const notice = (page: Page) => page.locator(".listen-notice");

@@ -2,10 +2,10 @@
 // and a device that has signed in can change it too. Two presses there cut
 // that very device off, so they ask first.
 //
-// Two pages are built from the pieces in this file: the part of Settings
-// ("Playing from other devices"), which has everything, and the Phone link
-// page (PhoneLink.tsx), which has the switch and the code to scan and leaves
-// the rest to Settings.
+// One page, Settings' "Phone link": the switch and the code to scan at the
+// top, and under them who is signed in, what happened at the door, a new
+// password and how it is kept safe. (It was two pages once, a quick one and
+// this, each with a form for the password.)
 
 import { useCallback, useEffect, useState } from "react";
 import type { RemoteEvent, RemoteStatus } from "../../shared/remote.ts";
@@ -414,63 +414,99 @@ export function WrongTries({ hold, status }: { hold: RemoteHold; status: RemoteS
   );
 }
 
-// ---- the part of Settings -------------------------------------------------------------
+// ---- the page in Settings -------------------------------------------------------------
 
 export function RemoteSection() {
+  const { app, refreshApp } = useApp();
   const hold = useRemote();
   const { status, error } = hold;
   const [changing, setChanging] = useState(false);
+  // True on a phone or any other device than the PC Cerberus runs on.
+  const away = app.door === "outside";
 
   if (!status) {
     return error ? <Notice>{error}</Notice> : <Spinner label="Loading" />;
   }
 
-  const showForm = !status.hasPassword || changing;
-
   return (
-    <div className="card remote">
+    <div className="remote">
       <p className="muted">
         Cerberus stays on {thePc()}, and so do your keys and your worlds. Switched on, it can also be opened from a phone or another computer through a tunnel from Cloudflare. Anyone who finds
-        the address is asked for the password below before they see anything.
+        the address is asked for the password before they see anything.
       </p>
       {error && <Notice onDismiss={() => hold.setError(null)}>{error}</Notice>}
 
-      {showForm ? (
-        <PasswordForm hold={hold} status={status} onSet={() => setChanging(false)} onKeep={changing ? () => setChanging(false) : undefined} />
-      ) : (
-        <div className="remote-line">
-          <div>
-            <b>Password:</b> set <span className="muted">(saved in a form it cannot be read back from)</span>
-          </div>
-          <Button small onClick={() => setChanging(true)}>
-            Change the password
-          </Button>
-        </div>
-      )}
-
-      {status.hasPassword && (
-        <div className="remote-line">
-          <div>
-            <b>Other devices:</b> {status.on ? "let in, with the password" : "not let in"}
-          </div>
-          <OnOff hold={hold} status={status} />
-        </div>
-      )}
-
-      {status.on && status.doorProblem && <Notice>{status.doorProblem}</Notice>}
-
-      {status.on && !status.doorProblem && (
-        <>
-          <TheAddress hold={hold} status={status} />
-          <p className="fine">
-            On the PC itself, the same door answers at <code>http://localhost:{status.port}</code>, which is a way to see what another device sees.
+      {away && (
+        <div className="card">
+          <p>You are playing from another device than the PC Cerberus runs on. What you change here is changed there.</p>
+          <p>
+            <Button
+              onClick={() => {
+                api
+                  .logout()
+                  .then(() => refreshApp())
+                  .catch((err: unknown) => hold.setError(messageOf(err)));
+              }}
+            >
+              Sign out on this device
+            </Button>
           </p>
+        </div>
+      )}
+
+      {!status.hasPassword ? (
+        <section className="section" data-remote="first">
+          <h3>First, a password</h3>
+          <p className="muted">Anyone who opens the link is asked for this password before they see anything. You type it once on each device.</p>
+          <PasswordForm hold={hold} status={status} />
+        </section>
+      ) : (
+        <>
+          <div className="remote-line">
+            <div data-testid="phone-link-state">
+              <b>The phone link is {status.on ? "on" : "off"}.</b>{" "}
+              <span className="muted">
+                {status.on
+                  ? status.devices.length === 0
+                    ? "No device is signed in yet."
+                    : status.devices.length === 1
+                      ? "1 device is signed in."
+                      : `${status.devices.length} devices are signed in.`
+                  : `Nothing outside ${thePc()} can reach Cerberus.`}
+              </span>
+            </div>
+            <OnOff hold={hold} status={status} />
+          </div>
+
+          {status.on && status.doorProblem && <Notice>{status.doorProblem}</Notice>}
+
+          {status.on && !status.doorProblem && (
+            <>
+              <TheAddress hold={hold} status={status} big />
+              <p className="fine">
+                On the PC itself, the same door answers at <code>http://localhost:{status.port}</code>, which is a way to see what another device sees.
+              </p>
+            </>
+          )}
+
+          <WrongTries hold={hold} status={status} />
+
+          {changing ? (
+            <PasswordForm hold={hold} status={status} onSet={() => setChanging(false)} onKeep={() => setChanging(false)} />
+          ) : (
+            <div className="remote-line">
+              <div>
+                <b>Password:</b> set <span className="muted">(saved in a form it cannot be read back from)</span>
+              </div>
+              <Button small onClick={() => setChanging(true)}>
+                Change the password
+              </Button>
+            </div>
+          )}
         </>
       )}
 
       <ProgramLine hold={hold} status={status} />
-
-      <WrongTries hold={hold} status={status} />
 
       {status.devices.length > 0 && (
         <div className="remote-list">

@@ -5,7 +5,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 import type { PlayState } from "../../src/shared/types.ts";
-import { stateNow, composer, finished, json, openStory, replies, storyWord } from "./helpers.ts";
+import { stateNow, composer, finished, json, openStory, replies, storyWord, settingSwitch } from "./helpers.ts";
 
 test.afterEach(async ({ request }) => {
   await request.put("/api/tellings", { data: { on: false } });
@@ -51,7 +51,7 @@ test("until it is switched on, playing on after Undo offers nothing and keeps no
 test("switched on in Settings, the turns you left are listed, and the story goes to them and back", async ({ page, request }) => {
   const story = await openStory(page, request);
   await page.goto("/#/settings/tellings");
-  await page.locator("[data-keep-tellings]").getByLabel("Keep the telling I leave").click();
+  await settingSwitch(page, "Branches").click();
   await expect.poll(async () => (await stateNow(request)).keepTellings).toBe(true);
   await page.goto(`/#/world/${story.worldId}/story/${story.storyId}`);
   await finished(page);

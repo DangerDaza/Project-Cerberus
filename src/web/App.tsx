@@ -11,7 +11,6 @@ import { RulebookPage } from "./rulebook/RulebookPage.tsx";
 import { Opening, opensAtTheGate } from "./opening/Opening.tsx";
 import { Intro } from "./screens/Intro.tsx";
 import { Login } from "./screens/Login.tsx";
-import { PhoneLink } from "./screens/PhoneLink.tsx";
 import { notePlace, storyBefore } from "./guide/from.ts";
 import { noteStory } from "./play/left.ts";
 import { Guide } from "./guide/Guide.tsx";
@@ -54,8 +53,6 @@ export type Route =
   | { screen: "intro" }
   | { screen: "worlds" }
   | { screen: "settings" }
-  /** The phone link: the switch and the code to scan. */
-  | { screen: "phone" }
   /** The first launch. Only shown on a PC that has never had a world; anywhere else it is the Worlds page. */
   | { screen: "welcome"; step: WelcomeStep }
   /** The guide to what Cerberus does. `chapter` empty is its list of chapters. */
@@ -70,9 +67,11 @@ export type Route =
 /**
  * Where an address that has moved leads now. Settings was once a page inside
  * every story as well, and the two heads were another; both are in the one
- * Settings. Nothing for an address that is where it was.
+ * Settings. The phone link was a page of its own beside Settings, and is one
+ * of its sections. Nothing for an address that is where it was.
  */
 function movedTo(hash: string): string | null {
+  if (/^#\/phone\/?$/.test(hash)) return href.phone();
   const old = /^#\/world\/([^/]+)\/story\/(\d+)\/(settings|heads)(\/[a-z-]+)?\/?$/.exec(hash);
   if (!old) return null;
   const [, worldId, storyId, page, part] = old;
@@ -96,7 +95,6 @@ function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
   if (parts[0] === "front") return { screen: "intro" };
   if (parts[0] === "settings") return { screen: "settings" };
-  if (parts[0] === "phone") return { screen: "phone" };
   if (parts[0] === "rulebook") return { screen: "rulebook", at: parts.slice(1).join("/") };
   if (parts[0] === "welcome") return { screen: "welcome", step: WELCOME_STEPS.find((x) => x === parts[1]) ?? "ai" };
   if (parts[0] === "guide") return { screen: "guide", chapter: parts[1] ?? "" };
@@ -132,6 +130,8 @@ export const href = {
   worlds: (): string => "#/",
   /** A page of a world: over the story while one of its stories is open, and the world's own otherwise. Its stories are always the world's own. */
   world: (worldId: string, section: WorldSection = "stories"): string => worldPage(worldId, section),
+  /** One character's page, opened over the list of them, at one of its tabs. */
+  person: (worldId: string, personId: number, tab = ""): string => `${worldPage(worldId, "people")}/${personId}${tab ? `/${tab}` : ""}`,
   /** The list of a world's pages, for a screen too narrow to show it beside one of them. */
   worldPages: (worldId: string): string => `${world(worldId)}/pages`,
   /**
@@ -149,10 +149,10 @@ export const href = {
   quests: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/quests`,
   changes: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/changes`,
   now: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/now`,
-  /** Settings, or one part of it by the id it has in screens/settingsOrder.ts: "voices", "presets". One address, from wherever it is opened. */
+  /** Settings, or one place in it by the id it has in screens/settingsOrder.ts: a section ("memory"), or one row of a section ("voices", "presets"). One address, from wherever it is opened. */
   settings: (part = ""): string => (part ? `#/settings/${part}` : "#/settings"),
-  /** The phone link: one switch, and the address as a code for a phone's camera. */
-  phone: (): string => "#/phone",
+  /** The phone link: the switch, and the address as a code for a phone's camera. A section of Settings. */
+  phone: (): string => "#/settings/phone",
   /** A step of the first launch. */
   welcome: (step: WelcomeStep = "ai"): string => (step === "ai" ? "#/welcome" : `#/welcome/${step}`),
   /** The guide, or one chapter of it. */
@@ -289,7 +289,8 @@ export interface IndexWord {
 export function Frame({
   name,
   indexWord,
-  words,
+  words = [],
+  index,
   indexAt,
   atIndex = false,
   near,
@@ -304,7 +305,9 @@ export function Frame({
   /** The word a narrow screen shows for the list, when its name alone would not say "there is a list". */
   indexWord?: string;
   /** The words, in groups. A gap is left between one group and the next. */
-  words: IndexWord[][];
+  words?: IndexWord[][];
+  /** What stands in the list's place, for a page that draws its own: Settings, whose list has a search and a world to pick. */
+  index?: ReactNode;
   /** Where the list of words is a page of its own. Left out when the list is short enough to sit above every page. */
   indexAt?: string;
   /** Show the list of words alone, where the screen is too narrow for both. */
@@ -360,30 +363,34 @@ export function Frame({
         </nav>
       )}
       <div className="frame-in">
-        <nav className="frame-index" aria-label={name}>
-          {words.map((group, i) => (
-            <div key={i} className="frame-words">
-              {group.map((w) => (
-                <a
-                  key={w.to}
-                  href={w.to}
-                  aria-current={w.current ? "page" : undefined}
-                  download={w.download}
-                  title={w.title}
-                  data-under={w.under || undefined}
-                  onClick={(e) => {
-                    if (!w.onPick || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-                    e.preventDefault();
-                    w.onPick();
-                  }}
-                >
-                  {w.word}
-                  {w.note && <small>{w.note}</small>}
-                </a>
-              ))}
-            </div>
-          ))}
-        </nav>
+        {index ? (
+          <div className="frame-index frame-own pressable">{index}</div>
+        ) : (
+          <nav className="frame-index" aria-label={name}>
+            {words.map((group, i) => (
+              <div key={i} className="frame-words">
+                {group.map((w) => (
+                  <a
+                    key={w.to}
+                    href={w.to}
+                    aria-current={w.current ? "page" : undefined}
+                    download={w.download}
+                    title={w.title}
+                    data-under={w.under || undefined}
+                    onClick={(e) => {
+                      if (!w.onPick || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+                      e.preventDefault();
+                      w.onPick();
+                    }}
+                  >
+                    {w.word}
+                    {w.note && <small>{w.note}</small>}
+                  </a>
+                ))}
+              </div>
+            ))}
+          </nav>
+        )}
         <div className="frame-main pressable">{children}</div>
       </div>
       {back && (
@@ -400,7 +407,7 @@ export function Frame({
  * The words down the left of the pages that belong to no world.
  * `phoneOn` puts "on" under that word, so an open door is never out of sight.
  */
-export function rootWords(at: "worlds" | "settings" | "rulebook" | "guide" | "phone" | null, phoneOn = false): IndexWord[][] {
+export function rootWords(at: "worlds" | "settings" | "rulebook" | "guide" | null, phoneOn = false): IndexWord[][] {
   const worldId = api.settingsWorld();
   return [
     [
@@ -409,7 +416,7 @@ export function rootWords(at: "worlds" | "settings" | "rulebook" | "guide" | "ph
       ...(worldId ? [{ to: href.world(worldId, "atlas"), word: "Atlas" }] : []),
       { to: href.rulebook(), word: "Rule book", current: at === "rulebook" },
       { to: href.guide(), word: "Guide", current: at === "guide" },
-      { to: href.phone(), word: "Phone link", current: at === "phone", ...(phoneOn ? { note: "on" } : {}) },
+      { to: href.phone(), word: "Phone link", ...(phoneOn ? { note: "on" } : {}) },
       { to: href.settings(), word: "Settings", current: at === "settings" },
       { to: href.intro(), word: "Front page" },
     ],
@@ -562,26 +569,23 @@ function Pages() {
           <Worlds />
         </Frame>
       )}
-      {route.screen === "phone" && (
-        <Frame name="Cerberus" words={rootWords("phone", phoneOn)}>
-          <PhoneLink />
-        </Frame>
-      )}
       {route.screen === "guide" && <Guide chapter={route.chapter} />}
-      {route.screen === "settings" && (
-        <Frame name="Cerberus" words={rootWords("settings", phoneOn)} back={story ? href.story(story.worldId, story.storyId) : undefined} split>
-          {/* Never one world's settings under another's name: what is changed here goes to the world that was asked for. */}
-          {(value.app.settingsOf ?? "") === of ? (
-            <Settings key={of} />
-          ) : error ? (
-            <PageError message={error} onRetry={() => void refreshApp()} />
-          ) : (
-            <main className="page">
-              <Loading what="this world's settings" />
-            </main>
-          )}
-        </Frame>
-      )}
+      {/* Never one world's settings under another's name: what is changed here goes to the world that was asked for. */}
+      {route.screen === "settings" &&
+        ((value.app.settingsOf ?? "") === of ? (
+          // Settings has a list of its own where the app's words stand on other pages, so it draws its own frame.
+          <Settings key={of} />
+        ) : (
+          <Frame name="Cerberus" words={rootWords("settings", phoneOn)} back={story ? href.story(story.worldId, story.storyId) : undefined}>
+            {error ? (
+              <PageError message={error} onRetry={() => void refreshApp()} />
+            ) : (
+              <main className="page">
+                <Loading what="this world's settings" />
+              </main>
+            )}
+          </Frame>
+        ))}
       {route.screen === "rulebook" && (
         <Frame name="Cerberus" words={rootWords("rulebook", phoneOn)}>
           <RulebookPage at={route.at} />

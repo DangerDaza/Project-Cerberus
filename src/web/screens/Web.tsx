@@ -701,7 +701,7 @@ export function Web({ world, onWorld }: { world: WorldDetail; onWorld: (w: World
   const explained = (
     <p className="muted">
       Who is what to whom, in every story of this world. It is read from what you wrote about the world, and kept up by what your stories show. The narrator goes by it.{" "}
-      {!web.on && "Keeping links is switched off in Settings, so stories add nothing to it."}
+      {!web.on && "Relationships is switched off in Settings, so stories add nothing to it."}
     </p>
   );
 
@@ -875,7 +875,15 @@ export function Web({ world, onWorld }: { world: WorldDetail; onWorld: (w: World
 
 // ---- who has what ---------------------------------------------------------------------------------------
 
-export function Belongings({ world }: { world: WorldDetail }) {
+/** How each way of having something is headed on a character's own page. */
+const HELD: [string, string[]][] = [
+  ["Wearing", ["wears"]],
+  ["Carrying", ["wields", "carries"]],
+  ["Owns", ["owns"]],
+];
+
+/** `of` makes it one character's: what they wear, carry and own, with nobody else's. */
+export function Belongings({ world, of, onChanged }: { world: WorldDetail; of?: { id: number; name: string }; onChanged?: () => void }) {
   const { web, setWeb, error, setError } = useWeb(world.id);
   const [asked, setAsked] = useState("");
   const [found, setFound] = useState<Bond[] | null>(null);
@@ -907,24 +915,91 @@ export function Belongings({ world }: { world: WorldDetail }) {
   }, [asked, world.id, web, setError]);
 
   if (!web) return error ? <Notice>{error}</Notice> : <Loading what="the inventory" />;
-  const all = web.bonds.filter((b) => b.type === "HOLDS" && !b.ended);
+  const all = web.bonds.filter((b) => b.type === "HOLDS" && !b.ended && (!of || (b.from.kind === "person" && b.from.id === of.id)));
   const shown = found ?? all;
   const holders = [...new Map(shown.map((b) => [b.from.id, b.from])).values()].sort((a, b) => a.name.localeCompare(b.name));
 
   async function give(e: FormEvent): Promise<void> {
     e.preventDefault();
     try {
-      setWeb(await api.addLink(world.id, { type: "HOLDS", kind: how, from: Number(who), toName: what }));
+      setWeb(await api.addLink(world.id, { type: "HOLDS", kind: how, from: of ? of.id : Number(who), toName: what }));
       setWhat("");
       setError(null);
+      onChanged?.();
     } catch (err) {
       setError(messageOf(err));
     }
   }
 
+  if (of) {
+    return (
+      <section className="section" data-page="things" data-things-of={of.name}>
+        {error && <Notice onDismiss={() => setError(null)}>{error}</Notice>}
+        {!web.has && <p className="fine">Inventory is switched off in Settings, so stories add nothing here.</p>}
+        {all.length === 0 && <p className="muted">{of.name} is not known to have anything yet. Stories fill this in as they show it.</p>}
+        {HELD.map(([head, kinds]) => {
+          const theirs = all.filter((b) => kinds.includes(b.kind));
+          return (
+            theirs.length > 0 && (
+              <div key={head} className="held" data-held={head}>
+                <h4>{head}</h4>
+                <ul className="web-links">
+                  {theirs.map((b) => (
+                    <li key={b.key}>
+                      <span>
+                        {b.kind === "wields" ? "wields " : ""}
+                        {b.to.name}
+                        {b.words && <span className="fine"> {b.words}</span>}
+                      </span>
+                      <Button small look="quiet" onClick={() => setMending(b)}>
+                        Look closer
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )
+          );
+        })}
+        <form className="web-give" onSubmit={(e) => void give(e)}>
+          <Field label="How they have it">
+            <select value={how} onChange={(e) => setHow(e.target.value)}>
+              {Object.keys(BOND_KINDS.HOLDS).map((k) => (
+                <option key={k} value={k}>
+                  {k}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="What it is">
+            <input type="text" value={what} onChange={(e) => setWhat(e.target.value)} maxLength={120} />
+          </Field>
+          <Button type="submit" disabled={!what.trim()}>
+            Add it
+          </Button>
+        </form>
+        {mending && (
+          <LinkDetail
+            worldId={world.id}
+            bond={mending}
+            onClose={() => setMending(null)}
+            onSaved={(w) => {
+              setMending(null);
+              setWeb(w);
+              onChanged?.();
+            }}
+          />
+        )}
+      </section>
+    );
+  }
+
   return (
     <section className="section" data-page="things">
-      <p className="muted">Everything people are known to wield, wear, carry and own, in every story of this world. Ask for a mace, and everyone who has one is listed.</p>
+      <p className="muted">
+        Everything people are known to wield, wear, carry and own, in every story of this world. Ask for a mace, and everyone who has one is listed.{" "}
+        {!web.has && "Inventory is switched off in Settings, so stories add nothing to it."}
+      </p>
       {error && <Notice onDismiss={() => setError(null)}>{error}</Notice>}
       <Field label="Who has a...">
         <input type="search" value={asked} onChange={(e) => setAsked(e.target.value)} />

@@ -35,7 +35,7 @@ test("a stranger two days on has heard what was done, until it is hushed up", as
 
   await page.goto("/#/settings/word");
   const box = page.locator("[data-word] input[type=checkbox]");
-  await expect(page.locator("[data-word]")).toContainText("No AI is asked anything more for this.");
+  await expect(page.locator("[data-word]")).toContainText("No AI is asked anything more.");
   await expect(box).not.toBeChecked();
   await box.click();
   await expect(box).toBeChecked();

@@ -4,7 +4,7 @@
 // story later. Everything can be changed, pinned, marked as no longer true or
 // removed, and nothing is ever destroyed: removed notes can be put back.
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { formatStoryTime } from "../../shared/time.ts";
 import type { Fact, FactInput, MemoryShow, MemoryView, Person, SceneNote } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
@@ -31,8 +31,14 @@ export function Memory({
   worldId,
   first,
   stamp,
+  of,
+  onChanged,
 }: {
   worldId: string;
+  /** On a character's own page: the notes about them, or the notes they know. Nothing else of the page is shown there. */
+  of?: { id: number; name: string; by: "about" | "knows" };
+  /** Told there after a note was added, changed or taken away. */
+  onChanged?: () => void;
   /** Shown above the notes: inside a story, what was remembered from its last reply. */
   first?: ReactNode;
   /** Changes whenever the notes may have changed somewhere else, such as a reply being read for them. The page then loads again. */
@@ -42,8 +48,8 @@ export function Memory({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [about, setAbout] = useState<number | "">("");
-  const [knownBy, setKnownBy] = useState<number | "">("");
+  const [about, setAbout] = useState<number | "">(of?.by === "about" ? of.id : "");
+  const [knownBy, setKnownBy] = useState<number | "">(of?.by === "knows" ? of.id : "");
   const [story, setStory] = useState<number | "world" | "">("");
   const [show, setShow] = useState<MemoryShow>("true");
   const [editing, setEditing] = useState<Fact | "new" | null>(null);
@@ -95,18 +101,23 @@ export function Memory({
     };
   }, [query, worldId, stamp]);
 
+  const inPage = of !== undefined;
   useEffect(() => {
+    if (inPage) return;
     if (view) document.title = `Memory, ${view.world.name}, Cerberus`;
     return () => {
       document.title = "Cerberus";
     };
-  }, [view]);
+  }, [view, inPage]);
 
+  const changed = useRef(onChanged);
+  changed.current = onChanged;
   /** Run a change that answers with memory as it now stands. */
   const act = useCallback(async (request: () => Promise<MemoryView>): Promise<boolean> => {
     try {
       setView(await request());
       setError(null);
+      changed.current?.();
       return true;
     } catch (err) {
       setError(messageOf(err));
@@ -135,12 +146,12 @@ export function Memory({
   }, [view, show, about, knownBy, story, query, alike]);
 
   if (loadError) {
-    return (
-      <PageError message={loadError} onRetry={() => void load()} />
-    );
+    return of ? <Notice>{loadError}</Notice> : <PageError message={loadError} onRetry={() => void load()} />;
   }
   if (!view) {
-    return (
+    return of ? (
+      <Loading what="what is remembered" />
+    ) : (
       <main className="page">
         <Loading what="what this world remembers" />
       </main>
@@ -150,22 +161,25 @@ export function Memory({
   const names = new Map(view.people.map((p) => [p.id, p.name]));
   const standing = view.facts.filter((f) => !f.removed && !f.ended).length;
   const filtered = query.trim() !== "" || about !== "" || knownBy !== "" || story !== "" || show !== "true";
+  const Frame = of ? "div" : "main";
 
   return (
     <>
-      <main className="page">
-        <div className="page-head">
-          <div>
-            <h1>What this world remembers</h1>
-            <p>
-              After each reply, the note-taker writes down what must not be forgotten, with the words it came from. The
-              narrator is reminded of these notes when they matter. If one is wrong, fix it here.
-            </p>
+      <Frame className={of ? "memory-of" : "page"} data-memory-of={of ? `${of.by}:${of.name}` : undefined}>
+        {!of && (
+          <div className="page-head">
+            <div>
+              <h1>What this world remembers</h1>
+              <p>
+                After each reply, the note-taker writes down what must not be forgotten, with the words it came from. The
+                narrator is reminded of these notes when they matter. If one is wrong, fix it here.
+              </p>
+            </div>
+            <div className="row">
+              <Button onClick={() => setEditing("new")}>Add a note</Button>
+            </div>
           </div>
-          <div className="row">
-            <Button onClick={() => setEditing("new")}>Add a note</Button>
-          </div>
-        </div>
+        )}
         {error && <Notice onDismiss={() => setError(null)}>{error}</Notice>}
         {first}
 
@@ -174,22 +188,26 @@ export function Memory({
             <span className="sr-only">Search the notes</span>
             <input type="text" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search the notes" />
           </label>
-          <select aria-label="About whom" value={about} onChange={(e) => setAbout(e.target.value === "" ? "" : Number(e.target.value))}>
-            <option value="">About anyone</option>
-            {view.people.map((p) => (
-              <option key={p.id} value={p.id}>
-                About {p.name}
-              </option>
-            ))}
-          </select>
-          <select aria-label="Known by whom" value={knownBy} onChange={(e) => setKnownBy(e.target.value === "" ? "" : Number(e.target.value))}>
-            <option value="">Known by anyone</option>
-            {view.people.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name} knows
-              </option>
-            ))}
-          </select>
+          {!of && (
+            <select aria-label="About whom" value={about} onChange={(e) => setAbout(e.target.value === "" ? "" : Number(e.target.value))}>
+              <option value="">About anyone</option>
+              {view.people.map((p) => (
+                <option key={p.id} value={p.id}>
+                  About {p.name}
+                </option>
+              ))}
+            </select>
+          )}
+          {!of && (
+            <select aria-label="Known by whom" value={knownBy} onChange={(e) => setKnownBy(e.target.value === "" ? "" : Number(e.target.value))}>
+              <option value="">Known by anyone</option>
+              {view.people.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} knows
+                </option>
+              ))}
+            </select>
+          )}
           <select
             aria-label="From which story"
             value={story}
@@ -210,6 +228,11 @@ export function Memory({
               </option>
             ))}
           </select>
+          {of?.by === "about" && (
+            <Button small onClick={() => setEditing("new")}>
+              Add a note
+            </Button>
+          )}
         </div>
 
         <p className="memory-count muted" role="status">
@@ -220,7 +243,9 @@ export function Memory({
 
         {visible.length === 0 ? (
           <div className="empty">
-            {view.facts.length === 0 ? (
+            {of && !(query.trim() !== "" || story !== "" || show !== "true") ? (
+              <p>{of.by === "about" ? `Nothing is remembered about ${of.name} yet.` : `${of.name} is not known to know anything yet.`}</p>
+            ) : view.facts.length === 0 ? (
               <>
                 <p>Nothing has been written down yet.</p>
                 <p>Play a story in this world and notes will appear here after each reply. You can also add one by hand.</p>
@@ -275,7 +300,7 @@ export function Memory({
           </section>
         )}
 
-        <section className="section" aria-labelledby="accounts-head">
+        {!of && <section className="section" aria-labelledby="accounts-head">
           <div className="section-head">
             <h3 id="accounts-head">Finished scenes</h3>
           </div>
@@ -327,12 +352,13 @@ export function Memory({
               ))}
             </ul>
           )}
-        </section>
-      </main>
+        </section>}
+      </Frame>
 
       {editing && (
         <FactForm
           fact={editing === "new" ? null : editing}
+          about={editing === "new" && of?.by === "about" ? of.name : undefined}
           people={view.people}
           stories={view.stories}
           onClose={() => setEditing(null)}
@@ -472,19 +498,22 @@ function FactCard({
 
 function FactForm({
   fact,
+  about: whom,
   people,
   stories,
   onClose,
   onSave,
 }: {
   fact: Fact | null;
+  /** Who a new note is about, when it is added on someone's own page. */
+  about?: string | undefined;
   people: Person[];
   stories: { id: number; title: string }[];
   onClose: () => void;
   onSave: (input: FactInput) => Promise<boolean>;
 }) {
   const [text, setText] = useState(fact?.text ?? "");
-  const [about, setAbout] = useState((fact?.about ?? []).join(", "));
+  const [about, setAbout] = useState(fact ? fact.about.join(", ") : (whom ?? ""));
   const [foundBy, setFoundBy] = useState((fact?.foundBy ?? []).join(", "));
   const [knowers, setKnowers] = useState<number[]>(fact?.knowerIds ?? []);
   const [saidBy, setSaidBy] = useState<number | "">(fact?.saidById ?? "");

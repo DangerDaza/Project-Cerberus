@@ -306,7 +306,7 @@ test("two changes of page in quick succession end on the last one, behind a sing
   await page.clock.runFor(WIPE_COVER_MS);
   await expect(wipe(page)).toHaveAttribute("data-wipe", "reveal");
   await expect(page.getByRole("heading", { name: "Everyone in this world" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Settings", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".settings-page")).toBeVisible();
 
   await page.clock.runFor(WIPE_REVEAL_MS);
   await expect(wipe(page)).toHaveCount(0);
@@ -324,7 +324,7 @@ test("a change of page while the red is leaving sends it across again", async ({
   // The page it was leaving stays until it is covered again.
   await expect(page.getByRole("heading", { name: "Everyone in this world" })).toBeAttached();
   await page.clock.runFor(WIPE_COVER_MS);
-  await expect(page.getByRole("link", { name: "Settings", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".settings-page")).toBeVisible();
   await page.clock.runFor(WIPE_REVEAL_MS);
   await expect(wipe(page)).toHaveCount(0);
 });

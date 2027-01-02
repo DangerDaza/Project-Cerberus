@@ -9,7 +9,7 @@ import { standinHeard } from "../../src/server/ai/standin.ts";
 import { createApp } from "../../src/server/app.ts";
 import { allBonds, bondsIn, listFactions, removeBond, whoHas } from "../../src/server/links/bonds.ts";
 import { deathViews } from "../../src/server/links/deaths.ts";
-import { linkByHand, linkLines, personPast, placePast, revengePlot, setLinks, sentenceOf, visited, visitedPast, syncPacks, webView, workOut } from "../../src/server/links/web.ts";
+import { getLinks, getThings, linkByHand, linkLines, personPast, placePast, revengePlot, setLinks, setThings, sentenceOf, visited, visitedPast, syncPacks, webView, workOut } from "../../src/server/links/web.ts";
 import { whoTalks } from "../../src/server/links/near.ts";
 import { loreOf } from "../../src/server/lore/loredb.ts";
 import { listPlots } from "../../src/server/rules/plots.ts";
@@ -96,12 +96,52 @@ describe("links read from a reply", () => {
     expect(allBonds(t.world)).toEqual([]);
   });
 
-  it("are not asked for when switched off", async () => {
+  it("are not asked for when both Relationships and Inventory are switched off", async () => {
     setLinks(t.app, false);
+    setThings(t.app, false);
     const s = await startStory(t);
     await say(s, "Sarah carries a mace.");
     expect(allBonds(t.world)).toEqual([]);
     expect(standinHeard.some((h) => h.job === "The rules for keeping links")).toBe(false);
+  });
+
+  it("keep what people have with Relationships off, and who is what to whom with Inventory off", async () => {
+    add("Edda Roe");
+    add("Bram Roe");
+    setLinks(t.app, false);
+    const s = await startStory(t, [SARAH, "Edda Roe"]);
+    await say(s, "Edda Roe is Bram Roe's sister. Edda Roe carries a rusty mace.");
+    // Inventory works with Relationships off: the thing is kept, the tie is not.
+    expect(lines(s)).toEqual(["Edda Roe carries rusty mace"]);
+    await say(s, "Hello again.");
+    expect(told()).toContain("carries rusty mace");
+    expect(told()).not.toContain("How the people here are tied");
+    // And the other way round: the tie is kept, a new thing is not, and the narrator is told of no belongings.
+    setLinks(t.app, true);
+    setThings(t.app, false);
+    await say(s, "Edda Roe is Bram Roe's sister. Sarah carries a mace.");
+    expect(lines(s)).toEqual(expect.arrayContaining(["Edda Roe is family of Bram Roe (sister)"]));
+    expect(lines(s).some((l) => l.startsWith("Sarah carries"))).toBe(false);
+    await say(s, "Hello once more.");
+    expect(told()).toContain("Edda Roe is family of Bram Roe (sister)");
+    expect(told()).not.toContain("What they have on them");
+  });
+
+  it("have two switches that never move together, and a world from when they were one keeps how it stood", () => {
+    expect([getLinks(t.app), getThings(t.app)]).toEqual([true, true]);
+    setLinks(t.app, false);
+    expect([getLinks(t.app), getThings(t.app)]).toEqual([false, true]);
+    setThings(t.app, false);
+    setLinks(t.app, true);
+    expect([getLinks(t.app), getThings(t.app)]).toEqual([true, false]);
+    // Only the old switch was ever set, and it was off: both are off, as the one was.
+    const old = makeTestApp();
+    try {
+      old.app.setSetting("links.on", false);
+      expect([getLinks(old.app), getThings(old.app)]).toEqual([false, false]);
+    } finally {
+      old.cleanup();
+    }
   });
 
   it("reach another story once its clock has come to them", async () => {
@@ -133,6 +173,19 @@ describe("links worked out before play", () => {
     removeBond(t.world, allBonds(t.world).find((b) => b.kind === "family")!.key);
     expect(await workOut(t.app, t.world)).toBe(0);
     expect(allBonds(t.world).some((b) => b.kind === "family")).toBe(false);
+  });
+
+  it("keep only what the two switches ask for, and are not worked out with both off", async () => {
+    add("Edda Roe", { summary: "Edda Roe is Bram Roe's sister." });
+    add("Bram Roe", { notes: "Bram Roe carries a hand axe." });
+    setThings(t.app, false);
+    expect(await workOut(t.app, t.world)).toBe(1);
+    expect(allBonds(t.world).map(sentenceOf)).toEqual(["Edda Roe is family of Bram Roe (sister)"]);
+    setLinks(t.app, false);
+    await expect(workOut(t.app, t.world)).rejects.toThrow("Relationships and Inventory are both switched off");
+    setThings(t.app, true);
+    expect(await workOut(t.app, t.world)).toBe(1);
+    expect(allBonds(t.world).map(sentenceOf).sort()).toEqual(["Bram Roe carries hand axe", "Edda Roe is family of Bram Roe (sister)"]);
   });
 });
 

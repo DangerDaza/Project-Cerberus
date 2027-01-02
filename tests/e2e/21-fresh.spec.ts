@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { WaysView } from "../../src/shared/fresh.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { stateNow, composer, finished, json, openStory, say } from "./helpers.ts";
+import { stateNow, composer, finished, json, openStory, say, settingSwitch } from "./helpers.ts";
 
 // Fresh material: each person's own ways of showing a moment, and worn
 // phrases cut from what the narrator rereads. Both off until switched on.
@@ -24,9 +24,10 @@ test("both switches are off to begin with, and a person's page says nothing of t
 test("switched on, a person gets ways of their own, the narrator is handed them, and they can be changed by hand", async ({ page, request }) => {
   const story = await openStory(page, request);
   await page.goto("/#/settings/fresh");
-  const section = page.locator("[data-fresh]");
-  await section.getByLabel("Give each person their own ways of showing a moment").click();
-  await section.getByLabel("Cut worn phrases from what the narrator rereads").click();
+  // An address from before leads to the two rows, which are under Writing now.
+  await expect(page.getByRole("heading", { name: "Writing", level: 1 })).toBeVisible();
+  await settingSwitch(page, "Give each character their own gestures").click();
+  await settingSwitch(page, "Cut worn phrases").click();
   await expect.poll(async () => (await stateNow(request)).fresh).toEqual({ trim: true, stock: true });
 
   await page.goto(`/#/world/${story.worldId}/story/${story.storyId}`);

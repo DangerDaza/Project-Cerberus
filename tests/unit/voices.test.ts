@@ -377,7 +377,7 @@ describe("when a voice service lets a request down", () => {
   it("says what happened in a sentence, with the service's own words", async () => {
     voice = await fakeVoice();
     const key = await failed(401, JSON.stringify({ detail: { status: "quota_exceeded", message: "You have 12 credits left." } }));
-    expect(key.message).toBe("My voices refused the key. It said: “You have 12 credits left.” Check the key in Settings, under Voices.");
+    expect(key.message).toBe("My voices refused the key. It said: “You have 12 credits left.” Check the key in Settings, under Voice.");
     expect((await failed(404, JSON.stringify({ detail: { message: "A voice with that id was not found." } }))).message).toMatch(/doesn't know that voice or that model/);
     expect((await failed(429, JSON.stringify({ error: { message: "Rate limit reached." } }))).message).toMatch(/its limit is reached for now.*Rate limit reached/);
     expect((await failed(422, JSON.stringify({ detail: [{ loc: ["body", "text"], msg: "field required", type: "missing" }] }))).message).toMatch(/would not take the request. It said: “field required”/);
@@ -811,7 +811,7 @@ describe("only the words a narrator's reply shows are sent to a voice service", 
     voice!.failNext(401, JSON.stringify({ detail: { status: "quota_exceeded", message: "This request exceeds your quota." } }));
     const res = await call<{ error: string }>("POST", `${s.base}/speak`, { message: s.reply.id, block: 0 });
     expect(res.status).toBe(424);
-    expect(res.json.error).toBe("My voices refused the key. It said: “This request exceeds your quota.” Check the key in Settings, under Voices.");
+    expect(res.json.error).toBe("My voices refused the key. It said: “This request exceeds your quota.” Check the key in Settings, under Voice.");
   });
 
   it("reads someone in the Narrator's voice once their own voice's service is gone", async () => {

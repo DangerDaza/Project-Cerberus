@@ -286,7 +286,7 @@ export class BuiltinEmbedder implements Embedder {
       // in it, does not find them, and remembers that for as long as it runs.
       const from = download === null ? this.folder() : this.model.id;
       if (from === null) {
-        throw new MeaningError(`The built-in model "${this.model.label}" is not on this PC yet. Download it in Settings, under Search by meaning.`);
+        throw new MeaningError(`The built-in model "${this.model.label}" is not on this PC yet. Download it in Settings, under Memory.`);
       }
       const start = async (): Promise<Awaited<NonNullable<BuiltinEmbedder["loaded"]>>> => {
         const tokenizer = await lib.AutoTokenizer.from_pretrained(from, options);

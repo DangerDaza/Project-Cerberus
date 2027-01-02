@@ -26,8 +26,9 @@ test("the words along the bottom lead to the pages as they always were, and one 
   const words = page.getByRole("navigation", { name: "Cerberus" });
   await expect(words.getByRole("link")).toHaveText(["Worlds", "Atlas", "Rule book", "Guide", "Phone link", "Settings"]);
   await words.getByRole("link", { name: "Settings" }).click();
-  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
-  await words.getByRole("link", { name: "Front page" }).click();
+  // Settings has a list of its own where the app's words stand, with the way back on top.
+  await expect(page.getByRole("navigation", { name: "Sections of Settings" })).toBeVisible();
+  await page.getByRole("link", { name: "Back to the front page" }).click();
   await expect(page.getByRole("heading", { name: "Cerberus", level: 1 })).toBeVisible();
   await words.getByRole("link", { name: "Worlds" }).click();
   await expect(page.getByRole("heading", { name: "Worlds", level: 1 })).toBeVisible();
@@ -51,7 +52,7 @@ test("with no story played yet, the button leads to the worlds", async ({ page }
 test("says which story it would go back to as it stands now, not as it was when the app was opened", async ({ page, request }) => {
   await ensureConnected(request);
   await page.goto("/#/settings");
-  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  await expect(page.locator(".settings-page")).toBeVisible();
   const story = await newStory(request);
   await page.goto(story.url);
   await finished(page);

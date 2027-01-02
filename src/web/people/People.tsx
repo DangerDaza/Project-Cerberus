@@ -18,6 +18,7 @@ import { SHEET_TO_OPEN, SheetForm, SheetLines, classLine } from "../rulebook/Wor
 import { Button, Notice } from "../ui.tsx";
 import { personColour, usePeopleColour } from "./ColourPick.tsx";
 import { PersonForm } from "./PersonForm.tsx";
+import { personInAddress, type PersonTab } from "./tabs.ts";
 import { peopleShown, type Whose } from "./shown.ts";
 
 const WHOSE: [Whose, string][] = [
@@ -26,8 +27,37 @@ const WHOSE: [Whose, string][] = [
   ["cast", "The narrator plays"],
 ];
 
-export function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: () => void; onWorld: (w: WorldDetail) => void }) {
+export function People({
+  world,
+  storyId = null,
+  onChange,
+  onWorld,
+}: {
+  world: WorldDetail;
+  /** The story this page lies over, when it was opened from inside one: a character's page then speaks of that story. */
+  storyId?: number | null;
+  onChange: () => void;
+  onWorld: (w: WorldDetail) => void;
+}) {
   const [editing, setEditing] = useState<Person | "new" | null>(null);
+  /** Where their page opens, when an address asked for a tab. */
+  const [openAt, setOpenAt] = useState<{ tab: PersonTab | undefined; told: boolean } | null>(null);
+  // An address that names a character opens their page, at the tab it names. The address is left as it is
+  // afterwards: Back closes the page, and a second Back leaves, as for any page that was opened by a press.
+  const people = useRef(world.people);
+  people.current = world.people;
+  useEffect(() => {
+    const read = (): void => {
+      const named = personInAddress(window.location.hash);
+      const person = named && people.current.find((p) => p.id === named.id);
+      if (!named || !person) return;
+      setOpenAt({ tab: named.tab, told: named.told });
+      setEditing(person);
+    };
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, [world.id]);
   const [deleting, setDeleting] = useState<Person | null>(null);
   /** The new person is meant to be played: the form says so before anything is typed. */
   const [toPlay, setToPlay] = useState(false);
@@ -273,16 +303,24 @@ export function People({ world, onChange, onWorld }: { world: WorldDetail; onCha
       )}
       {editing && (
         <PersonForm
+          key={editing === "new" ? "new" : `${editing.id}:${openAt?.tab ?? ""}`}
           worldId={world.id}
+          world={world}
+          storyId={storyId}
           existing={editing === "new" ? undefined : editing}
           preset={editing === "new" && toPlay ? { role: "player" } : undefined}
           attributes={attributes(editing)}
-          startAt={sheetOf !== null && editing !== "new" ? "attributes" : undefined}
-          onClose={() => setEditing(null)}
+          startAt={sheetOf !== null && editing !== "new" ? "attributes" : openAt?.tab}
+          told={openAt?.told}
+          onClose={() => {
+            setEditing(null);
+            setOpenAt(null);
+          }}
           onSaved={(person) => {
             // A new character you can play, in a world played by the rule book: their class is asked next.
             const next = editing === "new" && played && person.role === "player" ? person : null;
             setEditing(null);
+            setOpenAt(null);
             onChange();
             if (next) giveClass(next);
           }}
