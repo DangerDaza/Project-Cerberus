@@ -14,6 +14,7 @@ import type { Stand } from "../../shared/rulebook-map.ts";
 import { goneFrom, outOfReach } from "../../shared/rulebook-wards.ts";
 import { awayNow, mindEnds, settleMinds } from "./mind.ts";
 import { atPeace, sidesNow } from "../../shared/rulebook-mind.ts";
+import { possessorOf } from "../../shared/rulebook-possess.ts";
 import { heightOf, tooHigh } from "../../shared/rulebook-aloft.ts";
 import { rollLean } from "./lean.ts";
 import { attackCost, attacksWith, noneWhy, oneWhy } from "../../shared/rulebook-turn.ts";
@@ -266,6 +267,9 @@ function write(world: WorldDb, storyId: number, sceneId: number, fight: FightEve
     } else gain = heartenAtTurn(world, storyId, turnTo, standing, max, over.map((x) => x.personId));
   }
   const text = `${fightLine(fight)}${book && stood ? ` ${eventLine(book, stood)}` : gain ? ` ${eventLine(gain.book, gain.stood)}` : ""}${over.map((x) => ` ${timeUpLine(x.who, x.spell, x.words)}`).join("")}${unused.map((x) => ` ${readyLost(x)}`).join("")}`;
+  // Whoever had somebody's body before the fight has it in the fight: the map reads it off this line (docs/rulebook.md R276).
+  const there = new Set(fight.type === "start" ? fight.fighters.map((f) => f.personId) : fight.type === "join" ? [fight.fighter.personId, ...(fightNow(world, storyId)?.fighters ?? []).map((f) => f.personId)] : []);
+  const rides = there.size > 0 ? lastingNow(world, storyId).filter((g) => g.what === "possessed" && there.has(g.personId) && there.has(g.by)) : [];
   const roll: DiceRoll = {
     label: "",
     sides: book ? 20 : 0,
@@ -276,6 +280,7 @@ function write(world: WorldDb, storyId: number, sceneId: number, fight: FightEve
     ...(book && stood ? { book, stood } : gain ? gain : {}),
     ...(owns.length > 0 ? { own: owns } : {}),
     ...(board ? { board } : {}),
+    ...(rides.length > 0 ? { gives: rides } : {}),
     ...(began ? { began: true as const } : {}),
     ...(over.length + unused.length > 0 ? { stops: [...over, ...unused].map((x) => x.personId) } : {}),
   };
@@ -503,6 +508,8 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
   const away = sided.find((f) => f.personId === really.turn)?.side === "with" ? ("against" as const) : ("with" as const);
   const state: FightState = { ...really, fighters: wild ? sided.map((f) => (f.personId === really.turn ? f : { ...f, side: away })) : sided };
   const sideOf = (id: number): string | undefined => state.fighters.find((f) => f.personId === id)?.side;
+  /** A friend whose body a ghost has is knocked out, and not killed (docs/rulebook.md R276). */
+  const gently = (id: number): { knockOut?: true } => (possessorOf(lastingNow(world, storyId), id) ? { knockOut: true } : {});
   const ordered = minds.find((g) => g.what === "ruled" && g.personId === state.turn)?.foe;
   const toldTo = (id: number): number | null => ordered ?? toldToStrike(world, storyId, id);
   const me = state.fighters.find((f) => f.personId === state.turn);
@@ -649,7 +656,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
         }
         if (!stepUp(world, storyId, c.personId, at.personId, { attack: blow })) break;
         try {
-          attackWith(world, storyId, { personId: c.personId, targetId: at.personId, attack: blow.name, how: blow.reach === "ranged" ? "ranged" : "melee" }, opts);
+          attackWith(world, storyId, { personId: c.personId, targetId: at.personId, attack: blow.name, how: blow.reach === "ranged" ? "ranged" : "melee", ...gently(at.personId) }, opts);
         } catch (err) {
           if (!(err instanceof UserError)) throw err;
           break;
@@ -819,7 +826,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
       if (!at) break;
       if (!stepUp(world, storyId, id, at.personId, { attack: weapon })) break;
       try {
-        attackWith(world, storyId, { personId: id, targetId: at.personId, attack: weapon.name, how: weapon.reach === "ranged" ? "ranged" : "melee" }, opts);
+        attackWith(world, storyId, { personId: id, targetId: at.personId, attack: weapon.name, how: weapon.reach === "ranged" ? "ranged" : "melee", ...gently(at.personId) }, opts);
       } catch (err) {
         // What stops an attack by the book (a condition that leaves them unable to act) is said, and the turn passes.
         if (!(err instanceof UserError)) throw err;

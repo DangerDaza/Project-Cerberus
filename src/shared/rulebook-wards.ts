@@ -3,6 +3,7 @@
 
 import { OIL_BURNS } from "./rulebook-carried.ts";
 import type { Given, LastingLine } from "./rulebook-lasting.ts";
+import { bodyOf, inBodyWhy } from "./rulebook-possess.ts";
 import { swallowedIn } from "./rulebook-swallow.ts";
 
 export const DEATH_WARD = "Death Ward";
@@ -100,10 +101,14 @@ export const whereGone = ({ source, word }: Pick<Given, "source" | "word">): str
  * touch nor be touched, unless both are in the Ethereal Plane; and "Nothing [...] can pass through the barrier, in
  * or out" of a Resilient Sphere. Whoever has been swallowed "has Total Cover against attacks and other effects outside
  * the toad" (docs/rulebook.md R234): they are in reach of whoever else is in there, and have the one that did it in
- * theirs.
+ * theirs. `undead`: what it is done with is meant for the Undead, which gets at a ghost in somebody's body.
  */
-export function outOfReach(on: readonly Given[], by: { id: number; name: string }, target: { id: number; name: string }): string {
+export function outOfReach(on: readonly Given[], by: { id: number; name: string }, target: { id: number; name: string }, undead = false): string {
   if (by.id === target.id) return "";
+  // Whoever is in somebody's body is as far off as that body is, and nothing gets at them in there (docs/rulebook.md R276).
+  const [mine, theirs] = [bodyOf(on, by.id), bodyOf(on, target.id)];
+  if (theirs && !undead) return inBodyWhy(target.name, theirs.who);
+  if (mine || theirs) return outOfReach(on, { id: mine?.personId ?? by.id, name: by.name }, { id: theirs?.personId ?? target.id, name: target.name });
   const [away, off] = [goneFrom(on, by.id), goneFrom(on, target.id)];
   if (off && !(ethereal(away) && ethereal(off))) return `${target.name} is ${whereGone(off)}, and nothing done here gets there (${off.source}).`;
   if (away && !off) return `${by.name} is ${whereGone(away)}, and nothing done there gets here (${away.source}).`;
@@ -119,9 +124,9 @@ export function outOfReach(on: readonly Given[], by: { id: number; name: string 
 const taken = (g: Given | undefined): string => (g?.breaks !== undefined ? "engulfed" : "swallowed");
 
 /** Whether what happens around somebody passes them by: a spell's area, or a blow of the fight they were taken from. */
-export const outside = (on: readonly Given[], personId: number): boolean => !!goneFrom(on, personId) || !!enclosedIn(on, personId) || !!swallowedIn(on, personId);
+export const outside = (on: readonly Given[], personId: number): boolean => !!goneFrom(on, personId) || !!enclosedIn(on, personId) || !!swallowedIn(on, personId) || !!bodyOf(on, personId);
 /** What has them out of reach of it, in a word or two. */
-export const outsideWhy = (on: readonly Given[], personId: number): string => (goneFrom(on, personId) ?? enclosedIn(on, personId))?.source ?? `they have been ${taken(swallowedIn(on, personId))}`;
+export const outsideWhy = (on: readonly Given[], personId: number): string => (goneFrom(on, personId) ?? enclosedIn(on, personId) ?? bodyOf(on, personId))?.source ?? `they have been ${taken(swallowedIn(on, personId))}`;
 
 // ---- what the form says, and what the lines say --------------------------------------------------
 

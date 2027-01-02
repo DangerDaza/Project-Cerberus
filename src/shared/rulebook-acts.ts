@@ -40,11 +40,11 @@ export type ActWho =
    */
   | { is: "area"; area: SpellArea; most: number | null; foes?: true; sees?: true; kinds?: string[]; not?: string[]; fresh?: true }
   /**
-   * One creature. `sees`: one it can see. `size`: no larger than this. `with`: one that has any of these. `mine`: one
+   * One creature. `sees`: one it can see. `kinds`: one of these. `size`: no larger than this. `with`: one that has any of these. `mine`: one
    * that has any of these from it. `willing`: or one that lets it. `down`: one that lives and has 0 Hit Points.
    * `space`: one in its own space, where a map says who is, and otherwise whoever it is hand to hand with.
    */
-  | { is: "one"; feet: number; space?: true; sees?: true; size?: CreatureSize; with?: GivenCondition[]; mine?: GivenCondition[]; willing?: true; down?: true }
+  | { is: "one"; feet: number; space?: true; sees?: true; kinds?: string[]; size?: CreatureSize; with?: GivenCondition[]; mine?: GivenCondition[]; willing?: true; down?: true }
   /** Everyone it has hold of. */
   | { is: "held" }
   /** Everyone in a space it goes into (rulebook-engulf.ts). */
@@ -116,6 +116,8 @@ export interface Act {
   swallows?: Swallows;
   /** Or in the middle of it, where hands can get them out (rulebook-engulf.ts). */
   engulfs?: Engulfs;
+  /** Whoever did it is in their body from then on, and has it (rulebook-possess.ts). */
+  seizes?: true;
   /** A success keeps them from it for a day. */
   immune?: true;
   /** It lasts for as long as whoever does it concentrates on it, and draws them there (rulebook-song.ts). */
@@ -188,6 +190,9 @@ function whoOf(said: string): ActWho | undefined {
     return undefined;
   }
   if (/^each creature Grappled by the [\w ]+$/.test(s)) return { is: "held" };
+  // "one Humanoid the ghost can see within 5 feet".
+  const kin = /^one (Humanoid) the [\w ]+? can see within (\d+) feet$/.exec(s);
+  if (kin) return { is: "one", feet: Number(kin[2]), sees: true, kinds: [kin[1]!] };
   const living = s.startsWith("one living creature");
   m = new RegExp(`^one (?:living )?(?:(${CONDITION}) )?(?:(${SIZE}) or smaller )?creature(.*)$`).exec(s);
   if (!m) return undefined;
@@ -243,6 +248,8 @@ const STEPS: readonly Step[] = [
     now.fells = { hp: Number(m[1]), leaves: { what: conditionsIn(m[2]!)[0]!, until: "fight", minutes: 60, hurt: true, shakes: true } };
     return dealt(now, [partAt(m, 3)]);
   }),
+  // A Ghost's Possession, every sentence of it: what ends it is in rulebook-possess.ts.
+  step(`The target is possessed by (the [\\w ]+?); \\1 disappears, and the target has the Incapacitated condition and loses control of its body\\. \\1 now controls the body, but the target retains awareness\\. \\1 can't be targeted by any attack, spell, or other effect, except ones that specifically target Undead\\. \\1's game statistics are the same, except it uses the possessed target's Speed, as well as the target's Strength, Dexterity, and Constitution modifiers\\. The possession lasts until the body drops to 0 Hit Points or \\1 leaves as a Bonus Action\\. When the possession ends, \\1 appears in an unoccupied space within 5 feet of the target, and the target is immune to this [\\w ]+?'s Possession for 24 hours`, (_, now) => void (now.seizes = true)),
   // A Will-o'-Wisp's Consume Life.
   step(`The target dies, and the [\\w'-]+ regains (\\d+) \\((\\d+)d(\\d+)\\) Hit Points`, (m, now) => {
     now.fells = { hp: 0, dies: true };

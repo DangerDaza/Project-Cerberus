@@ -83,6 +83,7 @@ import { isRetort, retortViews, useRetort } from "./retorts.ts";
 import { isRaise, raiseViews, useRaise } from "./raises.ts";
 import { isRush, rushViews, useRush } from "./rushes.ts";
 import { isShift, shiftViews, useShift } from "./forms.ts";
+import { isLeave, leaveViews, useLeave } from "./possess.ts";
 import { isVeil, useVeil, veilViews } from "./veils.ts";
 import { bookEvents, hitDiceLeftIn, endureOf, fateOf, pagesNow, requireFull, sceneIds, standingNow } from "./full.ts";
 import { OWN, ownAnswers, ownAttacks, ownAuto, ownRises, ownWants, ownStates, ownSteady, pierced } from "../../shared/rulebook-subplay.ts";
@@ -306,7 +307,7 @@ export function usesView(world: WorldDb, storyId: number, only?: number, hands =
     const person = world.getPerson(personId);
     const uses = usesNow(world, storyId, personId, used) ?? (hands ? handsFor(world, storyId, personId, scene, fight, events) : null);
     // What a stat block lets them do, which the Druid who took a beast's form has as well (acts.ts; docs/rulebook.md R225).
-    const acts = person ? [...actViews(world, storyId, person), ...rushViews(world, storyId, person), ...raiseViews(world, storyId, person), ...veilViews(world, storyId, person), ...shiftViews(world, storyId, person), ...retortViews(world, storyId, person)] : [];
+    const acts = person ? [...actViews(world, storyId, person), ...rushViews(world, storyId, person), ...raiseViews(world, storyId, person), ...veilViews(world, storyId, person), ...shiftViews(world, storyId, person), ...leaveViews(world, storyId, person), ...retortViews(world, storyId, person)] : [];
     if (person && !uses && acts.length > 0) out.push({ personId, name: person.name, own: personId === story.player_id, title: "", counted: [], on: [], actions: acts });
     if (!person || !uses) continue;
     const sheet = selfIn(world, storyId, personId);
@@ -388,7 +389,7 @@ function ordered(world: WorldDb, storyId: number, o: NonNullable<UseOutcome["ord
 export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): DiceRoll {
   // What it writes stands or falls together: a companion who comes with it, and the line that says so.
   const act = typeof (raw as { action?: unknown } | null)?.action === "string" && (raw as { action: string }).action.startsWith(ACT_ID);
-  return world.db.transaction(() => (act ? (isBurst(world, storyId, raw) ? useBurst : isNearby(world, raw, storyId) ? useNearby : isRush(world, storyId, raw) ? useRush : isRaise(world, storyId, raw) ? useRaise : isVeil(world, storyId, raw) ? useVeil : isShift(world, storyId, raw) ? useShift : isRetort(world, storyId, raw) ? useRetort : useAct)(world, storyId, raw, opts) : useOnce(world, storyId, raw, opts)));
+  return world.db.transaction(() => (act ? (isBurst(world, storyId, raw) ? useBurst : isNearby(world, raw, storyId) ? useNearby : isRush(world, storyId, raw) ? useRush : isRaise(world, storyId, raw) ? useRaise : isVeil(world, storyId, raw) ? useVeil : isShift(world, storyId, raw) ? useShift : isLeave(world, storyId, raw) ? useLeave : isRetort(world, storyId, raw) ? useRetort : useAct)(world, storyId, raw, opts) : useOnce(world, storyId, raw, opts)));
 }
 
 /** What the line of a use begins with: whether it came of somebody's training or out of their pack. */
@@ -463,7 +464,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     ...(typeof r.text === "string" ? { text: r.text.replace(/\s+/g, " ").trim().slice(0, 60) } : {}),
   };
   // Whoever is on another plane or shut in a sphere is out of reach (docs/rulebook.md R172).
-  if (!opts.auto) for (const other of new Set([...(input.target === undefined ? [] : [input.target]), ...input.targets, ...input.share.map((x) => x.personId)])) mustReach(world, storyId, person, { id: other, name: world.getPerson(other)?.name ?? "" });
+  if (!opts.auto) for (const other of new Set([...(input.target === undefined ? [] : [input.target]), ...input.targets, ...input.share.map((x) => x.personId)])) mustReach(world, storyId, person, { id: other, name: world.getPerson(other)?.name ?? "" }, r.action === "turn-undead");
   // Gaze of Two Minds touches somebody willing. Kept up on a later turn, it asks for neither again.
   if (r.action === GAZE && input.target !== undefined && gazedBy(lastingNow(world, storyId), person.id)?.personId !== input.target) {
     const other = world.getPerson(input.target)?.name ?? "";

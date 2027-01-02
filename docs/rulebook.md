@@ -11317,7 +11317,8 @@ caller that leaves a condition on somebody for somebody else should
 pass it. `GUARDED_KINDS`, `GUARD_OFF`, `lastingGuard`, `guardLean`,
 `lastingGuardSave`. Nothing new is stored outside a dice line.
 
-**Not done.** Possession: the app has no line for it. A card given by
+**Not done.** (A Ghost’s Possession, which this keeps off as well, is in
+R276.) A card given by
 hand or by the narrator has no giver the app knows, so it is put on
 all the same, and a saving throw rolled by hand on the roll's screen
 does not know what it is against. The target is not asked whether they
@@ -14340,8 +14341,8 @@ player. Now it reads these as well, and plays them: 119 of the 134 the book has.
   it, by hand only (pick 1464), and what is left of the web is kept for the next blow. Told to the
   narrator, “I cut Sarah free” does the same, and the people the app plays do it by themselves.
 
-What swallows somebody whole is in R234. Not done: what takes them inside itself (a Gelatinous Cube, a Water
-Elemental), a Harpy’s song, a Ghost’s possession, a Bulette’s leap and a wound that goes on
+What swallows somebody whole is in R234, and a Ghost that goes into somebody in R276. Not done: what takes them
+inside itself (a Gelatinous Cube, a Water Elemental), a Harpy’s song, a Bulette’s leap and a wound that goes on
 bleeding; a spell or a shot aimed at a web; and Reactions that are no attack.
 Bonus Actions are in R227. A fight does not stop for a Reaction to a breath as it does for one to a blow: it is
 there to be pressed until their own turn begins.
@@ -16183,3 +16184,48 @@ Not done: “The vampire can’t enter a residence without an invitation from an
 
 Code: `runningOf` in `src/shared/rulebook-map.ts`, `runsOver` in `src/server/rulebook/board.ts`, `nearbyEnds` in
 `src/server/rulebook/nearby.ts`. Tests: in `tests/unit/rulebook-forms.test.ts`. With the stand-in only.
+
+## R276. A Ghost’s Possession
+
+The app had a note for it and nothing more. The book:
+
+- “*Charisma Saving Throw:* DC 13, one Humanoid the ghost can see within 5 feet.”
+- “The target is possessed by the ghost; the ghost disappears, and the target has the Incapacitated condition and loses control of its
+  body. The ghost now controls the body, but the target retains awareness.”
+- “The ghost can’t be targeted by any attack, spell, or other effect, except ones that specifically target Undead.”
+- “The ghost’s game statistics are the same, except it uses the possessed target’s Speed, as well as the target’s Strength, Dexterity,
+  and Constitution modifiers.”
+- “The possession lasts until the body drops to 0 Hit Points or the ghost leaves as a Bonus Action.”
+- “When the possession ends, the ghost appears in an unoccupied space within 5 feet of the target, and the target is immune to this
+  ghost’s Possession for 24 hours.”
+- “*Success:* The target is immune to this ghost’s Possession for 24 hours.”
+
+**Going in.** *Possession* is a button among the ghost’s features, with its Recharge. It is for a Humanoid in reach whom it sees, and the
+player’s own character is one of those. Whoever fails has two cards, Incapacitated and *possessed by* the ghost, and the ghost is off the
+map: it stands where they stand. Protection from Evil and Good keeps it off (R137), and so does having withstood it today.
+
+**On its turn** the ghost walks the body at the body’s Speed, and strikes from where the body stands with its own attacks. Its Armor
+Class, its Hit Points, its saves and its actions stay its own, with the body’s three scores. Whoever’s body it is has a turn with
+nothing in it.
+
+**What gets at it.** Nothing but Turn Undead. A blow or a spell at the ghost is refused with the reason, and one at the body is the body’s.
+
+**Getting out.** *Leave the body* is a Bonus Action. A body that is down at 0 Hit Points has the ghost out at once, on the nearest free
+square. So does the ghost’s own end. The one it was in cannot be possessed by it again for 24 hours.
+
+Picks:
+
+- 1694: as the ghost walks the body away, nobody on the body’s own side strikes at it with an Opportunity Attack. It is their friend’s back.
+- 1695: a body that is Paralyzed, Petrified, Stunned or Unconscious does nothing for the ghost, whose only way on is out. The book gives
+  the ghost control of the body, and such a body cannot move.
+- 1696: what the ghost shows of itself or goes away by (Horrific Visage, Etherealness) waits until it has left: nobody sees it in there.
+- 1697: the possession goes on after the fight, as the book sets no end to it. The narrator is told that somebody is inside them and has
+  their body, and the next fight begins with the ghost in there.
+- 1698: a body knocked out at 1 Hit Point has not dropped to 0, so the ghost stays until its own turn and comes out then.
+- 1699: the people the app plays count the body among their enemies, as with a Dominated friend (R163), and strike only to knock it out,
+  never to kill. The ghost the app plays tries to possess somebody before it strikes.
+
+Not done: Dispel Evil and Good and Hallow, which put a possession to an end or keep it off; and a Ghost’s way through walls and people.
+
+Code: `src/shared/rulebook-possess.ts`, `src/server/rulebook/possess.ts`, `Act.seizes` in `src/shared/rulebook-acts.ts`, `Inside.has` in
+`src/shared/rulebook-board.ts`. Tests: `tests/unit/rulebook-possess.test.ts` (20). With the stand-in only.

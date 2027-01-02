@@ -16,6 +16,7 @@ import { DAMAGE_TYPES, enduredBy, vitalsOf, type BookEvent, type DamageType, typ
 import { inAura } from "./wards.ts";
 import { SPEED_ZERO, lastingAmount, lastingBase, lastingLeast, lastingResists, rolledIn, type Given } from "../../shared/rulebook-lasting.ts";
 import { swallowedIn } from "../../shared/rulebook-swallow.ts";
+import { bodyOf } from "../../shared/rulebook-possess.ts";
 import { outside, walksThere } from "../../shared/rulebook-wards.ts";
 import { clingsTo } from "../../shared/rulebook-clings.ts";
 import { SHIELD_BONUS, armorNamed, trainingOf } from "../../shared/rulebook-armor.ts";
@@ -178,6 +179,16 @@ const moved = (own: number, on: readonly Given[], personId: number): number => M
  * chose (classes/warlock/warlock-subclass-fiend-patron/level-10-fiendish-resilience).
  */
 export function vitalsNow(world: WorldDb, storyId: number, personId: number, events?: UseEvent[], /** Their Speed as it is with nobody holding them: what slips a grip goes by it. */ ungripped = false): Vitals {
+  const mine = ownVitals(world, storyId, personId, events, ungripped);
+  // "it uses the possessed target's Speed" (monsters-a-z/ghost): on its feet or its wings, as that body can move now.
+  const body = bodyOf(lastingNow(world, storyId), personId);
+  if (!body) return mine;
+  const { fly: _fly, afoot: _afoot, ...rest } = mine;
+  const { speed, fly, afoot } = vitalsNow(world, storyId, body.personId, events, ungripped);
+  return { ...rest, speed, ...(fly ? { fly } : {}), ...(afoot !== undefined ? { afoot } : {}) };
+}
+
+function ownVitals(world: WorldDb, storyId: number, personId: number, events: UseEvent[] | undefined, ungripped: boolean): Vitals {
   // In a Beast's form the Armor Class, the Speed and what is resisted are the Beast's (shape.ts).
   const sheet = sheetIn(world, storyId, personId, events);
   const vitals = vitalsOf(sheet);

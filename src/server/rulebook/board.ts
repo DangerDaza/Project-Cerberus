@@ -15,6 +15,7 @@ import type { Fighter, FightState, Side } from "../../shared/rulebook-fight.ts";
 import { canAct, type Vitals } from "../../shared/rulebook-full.ts";
 import { dragCost, handsWhy, holding } from "../../shared/rulebook-grapple.ts";
 import { clingersOf, clingsTo, clingsWalk } from "../../shared/rulebook-clings.ts";
+import { bodyOf, possessedWalk, possessorOf } from "../../shared/rulebook-possess.ts";
 import { insideWalk, swallowedIn } from "../../shared/rulebook-swallow.ts";
 import { droppedFor } from "../../shared/rulebook-heat-metal.ts";
 import { GROUNDS, groundOf, type ReadyGround } from "../../shared/rulebook-grounds.ts";
@@ -290,13 +291,17 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
   const up = (id: number): boolean => standing.some((s) => s.personId === id && canAct(s.standing));
   const stance = stanceNow(world, storyId);
   const lasting = lastingNow(world, storyId);
-  const mine = countedConditions(world, storyId, personId);
+  // Whoever has somebody's body walks that one about, as it can walk now (docs/rulebook.md R276).
+  const body = bodyOf(lasting, personId)?.personId;
+  const feetOf = body ?? personId;
+  const has = possessorOf(lasting, personId);
+  const mine = countedConditions(world, storyId, feetOf);
   const turn = turnLeftNow(world, storyId, personId);
   const vitals = vitalsNow(world, storyId, personId);
-  const prone = stance.prone.has(personId) || keyed(mine).includes("prone");
-  const high = heightOf(lasting, personId);
+  const prone = stance.prone.has(feetOf) || keyed(mine).includes("prone");
+  const high = heightOf(lasting, feetOf);
   // Whoever lies on the ground crawls on what they have on their feet, whatever they fly.
-  const speed = Math.max(0, (prone && high === 0 ? (vitals.afoot ?? vitals.speed) : vitals.speed) - slowedBy(stance, personId));
+  const speed = Math.max(0, (prone && high === 0 ? (vitals.afoot ?? vitals.speed) : vitals.speed) - slowedBy(stance, feetOf));
   const wings = !prone && onWings(vitals);
   const held = holding(lasting, personId);
   // "the Grappled target moves with it, costing it no extra movement": a Shambling Mound's (docs/rulebook.md R235).
@@ -305,13 +310,15 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
   const sheet = sheetIn(world, storyId, personId);
   const drags = held.length > light.size && !traitOf(sheet, "hauls") && dragCost(sizedSheet(world, storyId, personId), held.filter((h) => !light.has(h.personId)).map((h) => sizedSheet(world, storyId, h.personId)), ownDrags(classStateOf(sheetIn(world, storyId, personId)))) === 2;
   // Whoever they drag goes along, and so does what clings to them, which slows nobody (docs/rulebook.md R222).
-  const along = [...held.map((h) => h.personId), ...clingersOf(lasting, personId).map((g) => g.by)];
+  const along = [...held.map((h) => h.personId), ...clingersOf(lasting, feetOf).map((g) => g.by), ...(body !== undefined ? [body] : [])];
   const clings = clingsTo(lasting, personId);
   const fears = lasting.filter((g) => g.what === "frightened" && g.personId === personId).flatMap((g) => standOf(board, g.by) ?? []);
   const stuck = mine.find((c) => SPEED_ZERO.has(bookCondition(c.name)?.key ?? ""));
   const into = swallowedIn(lasting, personId);
   const cannot = !up(personId)
     ? `${me.name} is down, and goes nowhere.`
+    : has
+      ? possessedWalk(me.name, has.as ?? "Somebody")
     : into && !board.blinks.has(personId)
       ? insideWalk(me.name, fight.fighters.find((f) => f.personId === into.by)?.name ?? "what swallowed them", into.slain ? (into.climbs ?? 0) : null)
     : stuck
@@ -370,9 +377,9 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
     strikers: strikersAt(world, storyId, fight, me, board, up, along, wings),
     // A Champion's step after a Critical Hit gives no opening, and a Weretiger's prowl none: the first feet they walk.
     ...(left && stepFeet(left, speed) > 0 ? { slip: stepFeet(left, speed) } : {}),
-    bodies: board.stands.filter((s) => s.personId !== personId && !["dead", "gone"].includes(stateOf(s.personId))),
+    bodies: board.stands.filter((s) => s.personId !== personId && s.personId !== body && !["dead", "gone"].includes(stateOf(s.personId))),
     cannot,
-    areas: [...areasFor(world, storyId, personId, board), ...(wings ? [] : watersOf(sheet, personId, board.ground))],
+    areas: [...areasFor(world, storyId, feetOf, board), ...(wings ? [] : watersOf(body === undefined ? sheet : sheetIn(world, storyId, body), feetOf, board.ground))],
     ...(blink !== undefined ? { blink } : {}),
     ...((w) => (w ? { wings: w } : {}))(cannot ? undefined : wingsNow(world, storyId, personId)),
   };
@@ -410,6 +417,8 @@ function strikersAt(world: WorldDb, storyId: number, fight: FightState, me: Figh
   // "The unicorn moves up to half its Speed without provoking Opportunity Attacks" (docs/rulebook.md R252).
   if (turn?.left.legend?.quiet) return [];
   if (walksThere(lastingNow(world, storyId), me.personId)) return [];
+  // Nobody strikes at a friend's body for being walked away from them (docs/rulebook.md R276).
+  if (bodyOf(lastingNow(world, storyId), me.personId)) return [];
   if (unseen || stance.slips.has(me.personId) || selfIn(world, storyId, me.personId).companion?.flyby) return [];
   const lasting = lastingNow(world, storyId);
   const familiars = familiarLinks(world);
@@ -535,18 +544,20 @@ function goesWay(world: WorldDb, storyId: number, personId: number, way: Way, ho
   /** What each step of it costs. Whoever is stopped on the way has spent the feet as far as they got. */
   let each = how.paid ? way.path.map(() => 0) : (how.leaps ? null : costOf(walkedGround(board.ground, v.areas), v.walker, v.others, way.path)) ?? way.path.map(() => way.feet / way.path.length);
   const grips = holding(lastingNow(world, storyId), personId).map((h) => h.personId);
-  const held = [...new Set([...grips, ...clingersOf(lastingNow(world, storyId), personId).map((g) => g.by)])].flatMap((id) => board.stands.find((s) => s.personId === id) ?? []);
+  /** Who it is that the squares are walked with: whoever's body they have, or they themselves. */
+  const feetOf = bodyOf(lastingNow(world, storyId), personId)?.personId ?? personId;
+  const held = [...new Set([...grips, ...clingersOf(lastingNow(world, storyId), feetOf).map((g) => g.by)])].flatMap((id) => board.stands.find((s) => s.personId === id) ?? []);
   const nameOf = (id: number): string => fight.fighters.find((f) => f.personId === id)?.name ?? "";
   // Whoever they have gone up out of the reach of by now strikes at them no more.
   const past = how.slips ? [] : way.past.filter((p) => v.strikers.some((s) => s.personId === p.personId));
-  const onto = meetsAt(world, storyId, board, fight, standOf(board, personId)!, way.path);
+  const onto = meetsAt(world, storyId, board, fight, { ...standOf(board, personId)!, personId: feetOf }, way.path);
   // spells/spell-descriptions/spike-growth: "When a creature moves into or within the area, it takes 2d4 Piercing damage
   // for every 5 feet it travels." A square is 5 feet: every step onto a square of such an area is dealt as it is taken
   // (docs/rulebook.md R136), so whoever it brings down lies on that square.
   const stings = hurtsOf(v, way.path);
 
   let first: number | undefined;
-  let from: Stand = standOf(board, personId)!;
+  let from: Stand = { ...standOf(board, personId)!, personId: feetOf };
   let done = 0;
   /** One stretch of it, as a line that pays for it. False when what they came into on it stops them there. */
   const goes = (to: number, last: boolean): boolean => {
@@ -554,9 +565,10 @@ function goesWay(world: WorldDb, storyId: number, personId: number, way: Way, ho
     const feet = each.slice(done, to).reduce((a, b) => a + b, 0);
     const now = boardNow(world, storyId)!;
     const end: Stand = path.length > 0 ? { ...from, ...path.at(-1)! } : from;
-    const pulled = path.length > 0 ? draggedTo(now.ground, from, path, held, now.stands.filter((s) => s.personId !== personId)) : [];
+    const pulled = path.length > 0 ? draggedTo(now.ground, from, path, held, now.stands.filter((s) => s.personId !== feetOf)) : [];
     const stands = path.length > 0 ? [end, ...pulled] : [];
     const after: Board = { ...now, stands: [...now.stands.filter((s) => !stands.some((x) => x.personId === s.personId)), ...stands] };
+    if (feetOf !== personId && after.inside) after.inside = after.inside.map((s) => (s.personId === personId ? { ...s, x: end.x, y: end.y } : s));
     const beside = (b: Board): number[] => [...(besideOf(b, fight.fighters).get(personId) ?? [])];
     const [was, is] = [beside(now), beside(after)];
     // Whoever it has inside goes with it, and is nobody it comes to stand beside.
@@ -564,7 +576,7 @@ function goesWay(world: WorldDb, storyId: number, personId: number, way: Way, ho
     const high = lastingNow(world, storyId);
     const meets = is.filter((x) => insideOf(after, x) !== personId && gapOf(high, x, personId) <= SQUARE_FEET).map(nameOf);
     // The squares take them into a spell's area, or out of one: the line of the walk has it on them.
-    const cross = path.length > 0 ? crossings(world, storyId, after).find((c) => c.personId === personId) : undefined;
+    const cross = path.length > 0 ? crossings(world, storyId, after).find((c) => c.personId === feetOf) : undefined;
     const ends = [...(cross ? cross.out.map((g) => outOfArea(g.source)) : []), ...(cross ? cross.into.map((z) => intoArea(z.given.source)) : [])];
     const says =
       path.length > 0 && how.leaps
@@ -591,10 +603,10 @@ function goesWay(world: WorldDb, storyId: number, personId: number, way: Way, ho
     stings.forEach((h, n) => {
       if (h.step !== to - 1 || path.length === 0) return;
       if (h.source === WATER) {
-        if (!douses(world, storyId, { id: personId, name: me.name })) stopped = true;
+        if (!douses(world, storyId, { id: feetOf, name: nameOf(feetOf) })) stopped = true;
         return;
       }
-      const mine = standsIn(lastingNow(world, storyId), personId).find((g) => g.by === h.by && g.source === h.source);
+      const mine = standsIn(lastingNow(world, storyId), feetOf).find((g) => g.by === h.by && g.source === h.source);
       if (mine && !squareHurt(world, storyId, mine, n + 1, stings.length)) stopped = true;
     });
     for (const x of path.length > 0 ? touched : []) if (x.step === to - 1) sears(world, storyId, { id: personId, name: me.name }, burns!, x.personId);

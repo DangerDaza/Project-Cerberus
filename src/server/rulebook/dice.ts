@@ -14,6 +14,7 @@
 import { settleSplits } from "./split.ts";
 import { settleWasted } from "./curses.ts";
 import { settleSwallows } from "./swallow.ts";
+import { settlePossessions } from "./possess.ts";
 import { settleWards } from "./wards.ts";
 import { settleMinds } from "./mind.ts";
 import { INSPIRATION } from "../../shared/rulebook-classes.ts";
@@ -166,7 +167,7 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
   // So does one that an enemy is about to turn aside by itself, or a spell it is about to answer (docs/rulebook.md R230, R231).
   newest = tape ? { id: row.id, tape } : null;
   const turned = theirChoice(world, line.storyId, { id: row.id, roll: tape ? { ...data, tape } : data })?.before === true;
-  if ((shoved.length > 0 || (line.data.use && line.data.board?.stands?.length)) && !turned && !answersNow(world, line.storyId)) settleAreas(world, line.storyId);
+  if ((shoved.length > 0 || (line.data.use && (line.data.board?.stands?.length || line.data.gives?.some((g) => g.what === "possessed")))) && !turned && !answersNow(world, line.storyId)) settleAreas(world, line.storyId);
   // An ooze it got at comes apart (docs/rulebook.md R233).
   if (!turned && !answersNow(world, line.storyId)) settleSplits(world, line.storyId);
   // Whoever has nothing left of their Hit Point maximum dies of it (docs/rulebook.md R261).
@@ -189,6 +190,8 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
     settleMinds(world, line.storyId);
     // And whoever lies in something dead, or in something that has another shape now, comes out of it (R234).
     settleSwallows(world, line.storyId);
+    // And whoever is in a body that has dropped comes out of it (R276).
+    settlePossessions(world, line.storyId);
   }
   return row;
 }

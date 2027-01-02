@@ -212,10 +212,10 @@ export function choseWords(spell: string, choice: string): string {
 export const confusedWhy = (source: string): string => `${source}: they can take no Bonus Action.`;
 export const cowedWhy = (source: string): string => `${source}: they can do no more than guard themselves this turn (the Dodge action). Their move and their Bonus Action are theirs still.`;
 
-/** Whose side somebody fights on now: their own, or that of whoever rules them. */
+/** Whose side somebody fights on now: their own, or that of whoever rules them, or has their body (docs/rulebook.md R276). */
 export function sidesNow<F extends { personId: number; side: string }>(on: readonly Given[], fighters: readonly F[]): F[] {
   return fighters.map((f) => {
-    const by = on.find((g) => g.what === "ruled" && g.personId === f.personId)?.by;
+    const by = on.find((g) => (g.what === "ruled" || g.what === "possessed") && g.personId === f.personId)?.by;
     const side = by === undefined ? undefined : fighters.find((x) => x.personId === by)?.side;
     return side !== undefined && side !== f.side ? { ...f, side } : f;
   });

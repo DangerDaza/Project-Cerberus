@@ -20,6 +20,7 @@ import { canRun, canSlip, castWhy, hurtsSays, lastMoved, leapTo, spellFeet, stan
 import { coverOf, SQUARE_FEET, feetApart, freeNear, keyOf, overlap, sameSquare, squaresApart, wideOf, type AreaAt, type Square, type Stand } from "../../shared/rulebook-map.ts";
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
 import { isPhantasm, phantasmOf, struckAlready } from "../../shared/rulebook-phantasm.ts";
+import { bodyOf } from "../../shared/rulebook-possess.ts";
 import { SLIP_FEET, UNBOUND, outOfReach, outside, unboundOf, walksThere } from "../../shared/rulebook-wards.ts";
 import { cutDoes, cutPress, webOn } from "../../shared/rulebook-web.ts";
 import { STANCH, stanchDoes, woundOn } from "../../shared/rulebook-wound.ts";
@@ -693,7 +694,7 @@ export function FightScreen({
   const how = howOf(attack, thrown ? "ranged" : "melee");
   const spent = left.actions <= 0 && left.attacks <= 0 && left.blow === "";
   const loose = unboundOf(lasting, fight.turn) !== undefined;
-  const pinned = (outside(lasting, fight.turn) && !climb && !walksThere(lasting, fight.turn)) || (book.counted[fight.turn] ?? []).some((c) => SPEED_ZERO.has(bookCondition(c)?.key ?? ""));
+  const pinned = (outside(lasting, fight.turn) && !climb && !walksThere(lasting, fight.turn) && !bodyOf(lasting, fight.turn)) || (book.counted[fight.turn] ?? []).some((c) => SPEED_ZERO.has(bookCondition(c)?.key ?? ""));
   // What Exhaustion takes off their Speed: 5 feet for each level (docs/rulebook.md R126).
   const tired = tiredFeet(book.counted[fight.turn] ?? []);
   const turnedOn = (book.uses ?? []).find((u) => u.personId === fight.turn)?.on.map((o) => o.id) ?? [];

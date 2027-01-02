@@ -198,8 +198,8 @@ export function banishedForGood(world: WorldDb, storyId: number, before: readonl
   }
 }
 
-/** Refuses what gets at nobody: whoever does it, or whoever it is for, is on another plane or shut in a sphere. */
-export function mustReach(world: WorldDb, storyId: number, by: { id: number; name: string }, target: { id: number; name: string }): void {
-  const why = outOfReach(lastingNow(world, storyId), by, target);
+/** Refuses what gets at nobody: whoever does it, or whoever it is for, is on another plane or shut in a sphere. `undead`: it is meant for the Undead alone. */
+export function mustReach(world: WorldDb, storyId: number, by: { id: number; name: string }, target: { id: number; name: string }, undead = false): void {
+  const why = outOfReach(lastingNow(world, storyId), by, target, undead);
   if (why) throw new UserError(why, 409);
 }

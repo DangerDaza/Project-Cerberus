@@ -325,6 +325,8 @@ export const GIVEN_IDS = [
   "choking",
   /** They are inside whoever did it, who swallowed them whole (docs/rulebook.md R234): nothing outside gets to them, and they at nothing outside. It is no condition; what goes with it rides on it. */
   "swallowed",
+  /** Whoever did it is inside them and has their body (a Ghost's Possession; src/shared/rulebook-possess.ts; docs/rulebook.md R276). `as`: that one's name. It is no condition; Incapacitated rides on it. */
+  "possessed",
   /** They are in the space of whoever has hold of them, and go where that one goes (docs/rulebook.md R235): a Water Elemental's, a Shambling Mound's. Others get at them as at that one. It is no condition, and rides on the grip. `breaks`: what somebody else's pull out of it is rolled against. */
   "swept",
   // What acid and rust leave (docs/rulebook.md R226).
@@ -498,7 +500,7 @@ export interface Given {
    * Poisoned, the target also has the Paralyzed condition." (a Phase Spider's Bite). Or on whoever did it clinging to
    * them: "While the cloaker is attached, the target has the Blinded condition".
    */
-  upon?: GivenCondition | "attached" | "swallowed";
+  upon?: GivenCondition | "attached" | "swallowed" | "possessed";
   /**
    * What whoever did it can do for as long as it lasts (docs/rulebook.md R222). "self": not the attack it came of at all
    * ("While attached, the stirge can't make Proboscis attacks"). "others": not that attack at anybody else ("the cloaker
@@ -554,7 +556,7 @@ export interface Given {
   coat?: { with: string; left: number; flies?: true };
   /** For "commanded": the word they follow, one of the book's five. For "honed": the weapon it is on, by the book's name. For "heated": the weapon or the armor. */
   word?: string;
-  /** For "formed": what that is in words ("a wolf"). */
+  /** For "formed": what that is in words ("a wolf"). For "possessed": the name of whoever has their body. */
   as?: string;
   /** For "eaten": nothing is left of it with this, and it was among what they carry, where it is one less from then on. */
   gone?: true;
@@ -1104,6 +1106,8 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
     if (on.some((g) => g.escape !== undefined)) on = on.filter((g) => g.escape === undefined || !parts(l, g.by, g.personId));
     if (on.some((g) => g.what === "attached")) on = on.filter((g) => g.what !== "attached" || !torn(l, g.by, g.personId));
     on = stillInside(on, l);
+    // Whoever is in somebody's body is out of it once one of the two has left the fight.
+    if (f?.type === "leave" && on.some((g) => g.what === "possessed")) on = on.filter((g) => g.what !== "possessed" || (g.by !== f.personId && g.personId !== f.personId));
     // "When the spell ends": what follows it takes hold as it goes, and lasts by its own rule from here.
     for (const g of leaving) if (!on.includes(g)) on.push(...g.after!.map((a) => ({ ...a, begun: false, round })));
     // The same thing given again by the same person with the same means takes the place of the first.
@@ -1308,6 +1312,8 @@ export const lastingGuard = (on: readonly Given[], personId: number, kind: strin
 
 /** spells/spell-descriptions/protection-from-evil-and-good: "The target also can't be possessed by or gain the Charmed or Frightened conditions from them." */
 export const GUARD_OFF: readonly string[] = ["charmed", "frightened"];
+/** And all that Protection from Evil and Good keeps off them: Calm Emotions is for the two alone. */
+export const GUARDED_OFF: readonly string[] = [...GUARD_OFF, "possessed"];
 
 /** Why an attack roll against them by such a creature has Disadvantage. */
 export const guardLean = (source: string, targetName: string, aKind: string): string => `${source}: Disadvantage against ${targetName} for ${aKind}.`;
@@ -1520,6 +1526,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   oiled: (g) => `${g.who} is covered in oil, and the next Fire damage they take does 5 more`,
   attached: (g) => `something clings to ${g.who} and goes where they go`,
   swallowed: (g) => `${g.who} has been ${g.breaks !== undefined ? "engulfed" : "swallowed whole"}, and nothing outside gets to them`,
+  possessed: (g) => `${g.as ?? "somebody"} is inside ${g.who} and has their body`,
   swept: (g) => `${g.who} is in the space of whoever holds them, and goes where that one goes`,
   choking: (g) => `${g.who} cannot breathe, and takes a level of Exhaustion as each of their turns ends${g.amount ? ` (${g.amount} so far)` : ""}`,
   eaten: (g) => (allEaten(g) ? `nothing is left of ${g.who}'s ${g.word}` : `${g.who}'s ${g.word} gives ${eatenTo(g.word ?? "", g.amount ?? 0).by} less to ${armorNamed(g.word ?? "") ? "their Armor Class" : "its attack rolls"}`),

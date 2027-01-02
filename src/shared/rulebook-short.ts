@@ -141,6 +141,7 @@ export function givenShort(g: Given): string {
     oiled: "covered in oil",
     attached: "something clings to them",
     swallowed: g.slain ? "inside what swallowed them, and can climb out" : g.breaks !== undefined ? "engulfed" : "swallowed whole",
+    possessed: `possessed by ${g.as ?? "somebody"}`,
     swept: "swept up",
     choking: g.amount ? `cannot breathe, exhaustion ${g.amount}` : "cannot breathe",
     unhealed: "cannot be healed",

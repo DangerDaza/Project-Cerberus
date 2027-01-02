@@ -123,7 +123,7 @@ export function settleSwallows(world: WorldDb, storyId: number): void {
   }
   // Whoever something had in its space by a grip is out of it with the end of that grip, however it came (R235).
   for (const s of boardNow(world, storyId)?.inside ?? []) {
-    if (!s.open || lastingNow(world, storyId).some((g) => g.what === "swept" && g.personId === s.personId && g.by === s.by)) continue;
+    if (!s.open || s.has || lastingNow(world, storyId).some((g) => g.what === "swept" && g.personId === s.personId && g.by === s.by)) continue;
     tells(world, storyId, outCame(nameOf(world, s.personId), nameOf(world, s.by), true), { lifts: [{ personId: s.personId, what: "swept", by: s.by }] });
     settleAreas(world, storyId);
   }

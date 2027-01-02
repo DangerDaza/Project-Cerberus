@@ -101,6 +101,9 @@ export interface TellPerson {
   /** What closed over them, or swept them up, and has them in the middle of it, by name (src/shared/rulebook-engulf.ts). */
   amid?: string;
   swallowed?: string[];
+  /** Who is inside them and has their body, by name; and whose body they have (src/shared/rulebook-possess.ts). */
+  ridden?: string;
+  rides?: string;
   /** They cannot breathe. */
   chokes: boolean;
   /** What they hold back with, and for when: "Longsword, for when Walter Brask attacks". */
@@ -142,6 +145,8 @@ const personLines = (p: TellPerson, own: string): string =>
     p.inside ? `Swallowed whole, and inside: ${p.inside}. Nothing outside gets at them, and they get at nothing outside.` : "",
     p.amid ? `In the middle of: ${p.amid}, and carried along by it. Somebody beside it can pull them out.` : "",
     p.swallowed?.length ? `Has inside it: ${p.swallowed.join(", ")}.` : "",
+    p.ridden ? `${p.ridden} is inside them and has their body: it does what ${p.ridden} wants, and they can only look on.` : "",
+    p.rides ? `Inside the body of ${p.rides}, out of sight, and moves it. Nothing gets at them there.` : "",
     p.chokes ? "Cannot breathe." : "",
     p.attacks.length > 0 ? `Attacks: ${p.attacks.join(", ")}.` : "",
     p.spells.length > 0 ? `Spells: ${p.spells.join(", ")}.` : "",

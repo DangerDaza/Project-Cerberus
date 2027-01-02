@@ -15,6 +15,7 @@ import { quickOf, quickWords } from "../../shared/rulebook-quick.ts";
 import { clingersOf, clingsTo } from "../../shared/rulebook-clings.ts";
 import { inTheMiddle } from "../../shared/rulebook-engulf.ts";
 import { swallowedBy, swallowedIn } from "../../shared/rulebook-swallow.ts";
+import { bodyOf, possessorOf } from "../../shared/rulebook-possess.ts";
 import { berriesCarried, berriesHeld } from "../../shared/rulebook-berries.ts";
 import { goodsWords, noGoods, thingKey } from "../../shared/rulebook-goods.ts";
 import { takesHold } from "./proof.ts";
@@ -113,6 +114,8 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
       inside: amid(f.personId) ? "" : into(f.personId),
       amid: amid(f.personId),
       swallowed: swallowedBy(lasting, f.personId).map((g) => g.who),
+      ...((g) => (g ? { ridden: g.as ?? "something" } : {}))(possessorOf(lasting, f.personId)),
+      ...((g) => (g ? { rides: g.who } : {}))(bodyOf(lasting, f.personId)),
       chokes: lasting.some((g) => g.what === "choking" && g.personId === f.personId),
       ready: waits.get(f.personId) ? readyFor(waits.get(f.personId)!) : "",
       // The berries of Goodberry they hold are told with what they carry: the narrator needs no other word for them.

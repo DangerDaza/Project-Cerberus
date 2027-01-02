@@ -10,6 +10,7 @@ import { SIZE_DIE, WITHERS, largerWhy, smallerWhy, witherOf, witherWhy } from ".
 import { theirAnswer } from "./answer.ts";
 import { inAura, mustReach } from "./wards.ts";
 import { gapOf, tooHigh } from "../../shared/rulebook-aloft.ts";
+import { bodyOf } from "../../shared/rulebook-possess.ts";
 import { outside } from "../../shared/rulebook-wards.ts";
 import { fightNow } from "./fight.ts";
 import { stuckBy } from "./forms.ts";
@@ -100,6 +101,7 @@ import { feebleDie, chargeWhy, feebleDamageWhy, feebleRollWhy, lastingCharge, la
 import { FOLLOW, STAGGERED_WHY, STAGGERING, brutalDone, isBrutalTick, type BrutalId } from "../../shared/rulebook-brutal.ts";
 import { slowedBy } from "../../shared/rulebook-tell.ts";
 import { ownBolts, ownPoint, ownShot, ownSoaks, ownFury, ownRethrows, pierced, rethrown, rethrownWhy, OWN, strikeOrders, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
+import { limpWhy } from "./possess.ts";
 import { keptOff, keptOffWhy } from "./proof.ts";
 import { unseenNow } from "./sight.ts";
 import { noOpeningAsked, unseenAttackerWhy, unseenTargetWhy } from "../../shared/rulebook-sight.ts";
@@ -149,7 +151,7 @@ function allyBeside(world: WorldDb, storyId: number, stance: Stance, personId: n
       standingNow(world, storyId, f.personId, events).state === "up" &&
       !countedConditions(world, storyId, f.personId).some((c) => ATTACK_EFFECTS[bookCondition(c.name)?.key ?? ""]?.noAction) &&
       // Nor one somewhere else for now, or high above them (docs/rulebook.md R172, R159).
-      !outside(on, f.personId) &&
+      (!outside(on, f.personId) || bodyOf(on, f.personId) !== undefined) &&
       gapOf(on, f.personId, targetId) <= 5,
   );
 }
@@ -611,6 +613,9 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     plan = planned();
   }
   if (plan.cannot) throw new UserError(plan.cannot, 409);
+  // In somebody's body they strike with it, for as long as it can move (docs/rulebook.md R276).
+  const limp = limpWhy(world, storyId, attacker.id);
+  if (limp) throw new UserError(limp, 409);
   // On another plane, or behind a sphere nothing passes through (docs/rulebook.md R172).
   mustReach(world, storyId, attacker, target);
   if (aim?.problem && !close) throw new UserError(aim.problem, 409);

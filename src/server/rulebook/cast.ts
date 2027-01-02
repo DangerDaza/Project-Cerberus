@@ -91,6 +91,7 @@ import { fillsArea, passedWhy, turnedWhy, wardOn, wardSave } from "./ward.ts";
 import { imageKept, imageOn, imageThrow, unfooled } from "./image.ts";
 import { unfooledWhy } from "../../shared/rulebook-image.ts";
 import { partsOf, type Casts } from "./components.ts";
+import { limpWhy } from "./possess.ts";
 import { heldOff } from "./proof.ts";
 import { cannotSee, unseenNow } from "./sight.ts";
 import { lightWhere } from "./lit.ts";
@@ -103,6 +104,7 @@ import { hitDropped, hitFor, noHitWhy, notTheOneHit, onHit, onHitDamage, onHitSa
 import { allEaten, blinksWith, feebleDie, GIVEN_CONDITIONS, feebleDamageWhy, lastingFeeble, lastingGuardSave, lastingPlus, GAZE_FEET, gazedBy, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { givenFrom, turnDone, type Leaves } from "../../shared/rulebook-leaves.ts";
 import { droppedThisTurn, heldMost, heldRule, isMark, markStrike, plainName } from "../../shared/rulebook-held.ts";
+import { GOES_AWAY, bodyOf, leaveFirst } from "../../shared/rulebook-possess.ts";
 import { freeHands, sizesOver } from "../../shared/rulebook-grapple.ts";
 import { dismissSays, endable, fireInHand, goesOn, goneOut, laterWhy, noHandFor } from "../../shared/rulebook-goes-on.ts";
 import { tellLine } from "../../shared/rulebook-tell.ts";
@@ -886,6 +888,10 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   // rules-glossary/rules-definitions/incapacitated: no action, Bonus Action or Reaction, so no spell either.
   const stuck = names(caster.id).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
   if (stuck && !itself) throw new UserError(`${stuck.trim()}: ${caster.name} cannot cast a spell.`, 409);
+  // From inside somebody nobody goes anywhere else: a ghost leaves the body first (docs/rulebook.md R276).
+  const body = itself ? undefined : bodyOf(lastingNow(world, storyId), caster.id);
+  const limp = body ? limpWhy(world, storyId, caster.id) || (GOES_AWAY.includes(spellNamed(r.spell as string)?.name ?? "") ? leaveFirst(caster.name, body.who) : "") : "";
+  if (limp) throw new UserError(limp, 409);
   // Rolling again what a spell cast before still does is no casting.
   const barred = r.again === true ? "" : noCasting(world, storyId, caster, sheet);
   if (barred) throw new UserError(barred, 409);

@@ -55,6 +55,8 @@ export interface Inside extends Stand {
   by: number;
   /** They are in that one's space and no farther in (docs/rulebook.md R235): whoever gets at that one gets at them. How large that one is. */
   open?: Stand["size"];
+  /** They are in that one's body and have it (docs/rulebook.md R276): what they do is done from that one's space, and where they walk that one goes. */
+  has?: true;
 }
 
 /**
@@ -80,7 +82,7 @@ const BLINK_FEET = 30;
 export function boardReader(): { take: (line: BoardLine) => void; now: () => Board | null } {
   let board: Board | null = null;
   // Whoever is inside somebody, and how large they are. It is read beside the board, since a fight can be put on a map later.
-  let inside = new Map<number, { by: number; size: Stand["size"]; open: boolean }>();
+  let inside = new Map<number, { by: number; size: Stand["size"]; open: boolean; has?: true }>();
   /** Whoever no line has given a place to comes out on the nearest free square. */
   const out = (personId: number): void => {
     const was = inside.get(personId);
@@ -90,9 +92,12 @@ export function boardReader(): { take: (line: BoardLine) => void; now: () => Boa
     if (board && was && by && !board.stands.some((s) => s.personId === personId)) board.stands = [...board.stands, { personId, x: (at ?? by).x, y: (at ?? by).y, size: was.size }];
   };
   const reads = (line: BoardLine): void => {
-    const frees = (x: { what?: string; personId: number }): boolean => x.what === undefined || (inside.get(x.personId)?.open ? x.what === "swept" || x.what === "grappled" : x.what === "swallowed");
+    const frees = (x: { what?: string; personId: number }): boolean => !inside.get(x.personId)?.has && (x.what === undefined || (inside.get(x.personId)?.open ? x.what === "swept" || x.what === "grappled" : x.what === "swallowed"));
     for (const x of line.lifts ?? []) if (inside.has(x.personId) && frees(x) && (x.by === undefined || x.by === inside.get(x.personId)!.by)) out(x.personId);
+    // Whoever has a body is out of it as that body is its own again: "the ghost appears in an unoccupied space within 5 feet of the target".
+    for (const x of line.lifts ?? []) if (x.what === undefined || x.what === "possessed") for (const [id, { by, has }] of [...inside]) if (has && by === x.personId && (x.by === undefined || x.by === id)) out(id);
     for (const g of line.gives ?? []) {
+      if (g.what === "possessed") inside.set(g.by, { by: g.personId, size: board?.stands.find((s) => s.personId === g.by)?.size ?? inside.get(g.by)?.size ?? "medium", open: true, has: true });
       if (g.what !== "swallowed" && g.what !== "swept") continue;
       const size = board?.stands.find((s) => s.personId === g.personId)?.size ?? inside.get(g.personId)?.size ?? "medium";
       inside.set(g.personId, { by: g.by, size, open: g.what === "swept" });
@@ -100,7 +105,7 @@ export function boardReader(): { take: (line: BoardLine) => void; now: () => Boa
     if (!board) return;
     board.stands = board.stands.filter((s) => !inside.has(s.personId));
     const { stands } = board;
-    board.inside = [...inside].flatMap(([personId, { by, size, open }]) => stands.filter((s) => s.personId === by).map((s) => ({ personId, x: s.x, y: s.y, size, by, ...(open ? { open: s.size } : {}) })));
+    board.inside = [...inside].flatMap(([personId, { by, size, open, has }]) => stands.filter((s) => s.personId === by).map((s) => ({ personId, x: s.x, y: s.y, size, by, ...(open ? { open: s.size } : {}), ...(has ? { has } : {}) })));
     if (board.inside.length === 0) delete board.inside;
   };
   return {

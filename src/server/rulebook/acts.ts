@@ -21,10 +21,11 @@ import { clearSays } from "../../shared/rulebook-trample.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
 import { applyEvent, eventLine, type BookEvent, type Standing } from "../../shared/rulebook-full.ts";
 import { holding, sizesOver } from "../../shared/rulebook-grapple.ts";
-import { kindOf } from "../../shared/rulebook-kind.ts";
+import { aKind, kindOf, type CreatureKind } from "../../shared/rulebook-kind.ts";
 import { feebleDamageWhy, feebleDie, givenWords, lastingFeeble, type Given, type GivenCondition } from "../../shared/rulebook-lasting.ts";
 import { givenFrom, type Leaves } from "../../shared/rulebook-leaves.ts";
 import { ABILITY_NAME, abilityModifier, bookCondition, incapacitated, planCheck, type Sheet } from "../../shared/rulebook-play.ts";
+import { bodyOf, possessorOf, seizedSays, seizeGives } from "../../shared/rulebook-possess.ts";
 import type { Reach } from "../../shared/rulebook-reach.ts";
 import { followsAlready, notSung, withstood } from "../../shared/rulebook-song.ts";
 import { leavesSays, stateSays } from "../../shared/rulebook-rider.ts";
@@ -54,6 +55,7 @@ import { selfIn } from "./curses.ts";
 import { countedConditions } from "./light.ts";
 import { quickUsed } from "./quickcast.ts";
 import { mending } from "./mends.ts";
+import { limpWhy } from "./possess.ts";
 import { heldOff, keptOff, keptOffWhy } from "./proof.ts";
 import { reachesNow } from "./reaches.ts";
 import { sheetIn } from "./shape.ts";
@@ -172,6 +174,9 @@ export function actSpares(world: WorldDb, storyId: number, person: Person, act: 
     if (who.fresh && on.some((g) => g.what === act.leaves[0]?.what && g.personId === target.id && g.source === act.name)) return `${target.name} is under ${act.name} already.`;
     return "";
   }
+  const theirKind = who.kinds ? kindOf(sheetIn(world, storyId, target.id)) : undefined;
+  if (theirKind && !who.kinds!.includes(theirKind)) return `${act.name} is for ${who.kinds!.map((k) => aKind(k as CreatureKind)).join(" or ")}, and ${target.name} is none.`;
+  if (act.seizes && possessorOf(on, target.id)) return `Somebody has ${target.name}'s body already.`;
   if (act.rusts && metalNow(world, storyId, target.id, on).length === 0) return `${target.name} wears and wields nothing of metal, or only magic things, and ${act.name} does nothing to them.`;
   if (act.web && traitOf(sheetIn(world, storyId, target.id), "webs")) return walksWebs(target.name, act.name);
   if (who.down) {
@@ -195,6 +200,13 @@ function hearersNow(world: WorldDb, storyId: number, singer: number): number[] {
   const all = fightNow(world, storyId)?.fighters.map((f) => f.personId) ?? sceneIds(world, storyId);
   return all.filter((id) => id !== singer && standingNow(world, storyId, id).state !== "dead");
 }
+
+/** Why somebody in a body does not use an action of theirs there, or nothing: there is nothing of them to be seen, and they have that body already. */
+const hiddenWhy = (world: WorldDb, act: Act, person: Person, on: readonly Given[]): string => {
+  const body = bodyOf(on, person.id);
+  if (!body || !(act.seizes || (act.who.is === "area" && act.who.sees))) return "";
+  return `${person.name} is inside ${world.getPerson(body.personId)?.name ?? "somebody"}, and ${act.seizes ? "leaves that body first" : "nobody sees it there"}.`;
+};
 
 /** What is no "living creature": neither kind has a life to take. */
 const UNLIVING: readonly string[] = ["Undead", "Construct"];
@@ -224,6 +236,8 @@ export function actViews(world: WorldDb, storyId: number, person: Person): Actio
     const cost = turn ? actCost(turn.left, turn.mine, sheetIn(world, storyId, person.id), act.name) : null;
     const why =
       spentWhy(act, spent) ||
+      limpWhy(world, storyId, person.id) ||
+      hiddenWhy(world, act, person, on) ||
       (cost && "problem" in cost ? cost.problem : "") ||
       (near.length > 0 ? "" : fits.length > 0 && reach ? `Nobody is within ${reach.feet} feet of them${reach.sees ? " where they can see them" : ""}.` : swaths && fits.length > 0 ? "There is nobody they can get over from where they stand." : "There is nobody here it does anything to.");
     // Whoever stands in an Emanation, and whoever it has hold of, is in it whether they are named or not.
@@ -329,7 +343,7 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
   const standing = new Map<number, Standing>();
   const stands = (id: number): Standing => standing.get(id) ?? standingNow(world, storyId, id, events);
   const names = (id: number): string[] => countedConditions(world, storyId, id).map((c) => c.name);
-  const gone = spentWhy(act, actsSpent(world, storyId, person.id));
+  const gone = spentWhy(act, actsSpent(world, storyId, person.id)) || limpWhy(world, storyId, person.id) || hiddenWhy(world, act, person, lastingNow(world, storyId));
   if (gone) throw new UserError(gone, 409);
 
   const named = [...new Set([r.target, ...(Array.isArray(r.targets) ? r.targets : [])].map(whole))].filter((id) => !Number.isNaN(id) && id !== person.id).slice(0, 12);
@@ -403,7 +417,7 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
 
   function throws(target: Person, before: Standing): { save: UseSave; conditions: string[] } {
     const conditions = conditionsFor(names(target.id), before);
-    const against = [...new Set([...act!.leaves.map((l) => l.what as string), ...(act!.prone ? ["prone"] : []), ...(act!.grip ? ["grappled", ...act!.grip.what] : []), ...(act!.web ? ["restrained"] : []), ...(act!.swallows?.what ?? []), ...(act!.engulfs?.what ?? [])])];
+    const against = [...new Set([...act!.leaves.map((l) => l.what as string), ...(act!.prone ? ["prone"] : []), ...(act!.grip ? ["grappled", ...act!.grip.what] : []), ...(act!.web ? ["restrained"] : []), ...(act!.swallows?.what ?? []), ...(act!.seizes ? ["incapacitated"] : []), ...(act!.engulfs?.what ?? [])])];
     const kinds = act!.damage.flatMap((d) => (d.kind ? [d.kind] : []));
     const plan = planCheck(sheetIn(world, storyId, target.id), conditions, {
       kind: "save",
@@ -598,6 +612,15 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
       const bit = eats(world, target, rusted, on, person!.id, source);
       gives.push(bit.given);
       says.push(bit.says);
+    }
+    if (act!.seizes) {
+      const not = off("possessed");
+      if (not) says.push(not);
+      else {
+        const { until: _until, ...who } = base;
+        gives.push(...seizeGives(who, person!.name, off("incapacitated") === ""));
+        says.push(seizedSays(person!.name, target.name));
+      }
     }
     const { swallows } = act!;
     if (swallows && fits(swallows.size)) {

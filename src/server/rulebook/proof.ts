@@ -18,7 +18,7 @@ import { auraProof } from "../../shared/rulebook-aura.ts";
 import { aurasNow } from "./aura.ts";
 import { sheetIn } from "./shape.ts";
 import { aKind, kindOf } from "../../shared/rulebook-kind.ts";
-import { GUARD_OFF, lastingGuard } from "../../shared/rulebook-lasting.ts";
+import { GUARDED_OFF, GUARD_OFF, lastingGuard } from "../../shared/rulebook-lasting.ts";
 import { unboundOf } from "../../shared/rulebook-wards.ts";
 import { lastingNow } from "./stance.ts";
 
@@ -72,7 +72,7 @@ export function guardProof(world: WorldDb, storyId: number, personId: number, by
   if (!lasting.some((g) => g.what === "guarded" && g.personId === personId)) return [];
   const kind = kindOf(sheetIn(world, storyId, by));
   const guard = lastingGuard(lasting, personId, kind);
-  return guard && kind ? GUARD_OFF.map((key) => ({ key, by: guard.source, when: `by ${aKind(kind)}`, own: false })) : [];
+  return guard && kind ? GUARDED_OFF.map((key) => ({ key, by: guard.source, when: `by ${aKind(kind)}`, own: false })) : [];
 }
 
 /**

@@ -17,6 +17,7 @@ import { bloodOn, isHaul, rushesOf } from "../../shared/rulebook-rushes.ts";
 import { bodiesFor, raiseWhy, risenBlow } from "./raises.ts";
 import { chargeAt } from "./rushes.ts";
 import { betterForm, formNow, shiftOf } from "../../shared/rulebook-forms.ts";
+import { LEAVE, bodyOf } from "../../shared/rulebook-possess.ts";
 import { isToggle, veiledBy, veilsOf } from "../../shared/rulebook-veils.ts";
 import { bestOf, holds, readMultiattack } from "../../shared/rulebook-multiattack.ts";
 import { canSlip, rangeOf, standOf, wayTo, waysOf, type Way } from "../../shared/rulebook-board.ts";
@@ -83,6 +84,7 @@ import { heldNow, spellEvents } from "./hold.ts";
 import { spellNamed, spellText } from "./library.ts";
 import { selfIn } from "./curses.ts";
 import { shiftWhy } from "./forms.ts";
+import { limpWhy } from "./possess.ts";
 import { countedConditions, getSetting, sheetOf } from "./light.ts";
 import { lampTurned, lampsNow } from "./lamps.ts";
 import { inGloom } from "./lit.ts";
@@ -148,6 +150,8 @@ const MIST_FEET = 30;
 const RISEN_TURNS = 4;
 /** Having had enough is not weighed against one more blow. */
 const HAD_ENOUGH = 1000;
+/** What somebody's body is worth to a ghost: nothing gets at it in there, and one of them fights no more (docs/rulebook.md R276). It is tried before any blow. */
+const SEIZE_WORTH = 60;
 
 /**
  * Plays as much of their turn as is worth playing. "" when they did something, `waits` when it stopped for a Reaction,
@@ -860,7 +864,7 @@ function deedsOf(m: Mind): Deed[] {
     const cost = actCost(left, true, sheet, act.name);
     if ("problem" in cost) continue;
     const within = cost.costs.includes("attack");
-    const bound = [...act.leaves.map((l) => l.what as string), ...(act.grip?.what ?? []), ...(act.web ? ["restrained"] : []), ...(act.prone ? ["prone"] : []), ...(act.swallows?.what ?? []), ...(act.engulfs?.what ?? [])];
+    const bound = [...act.leaves.map((l) => l.what as string), ...(act.grip?.what ?? []), ...(act.web ? ["restrained"] : []), ...(act.prone ? ["prone"] : []), ...(act.swallows?.what ?? []), ...(act.engulfs?.what ?? []), ...(act.seizes ? ["incapacitated"] : [])];
     const failOfAct = (at: number): number => {
       if (act.sure) return 1;
       const plan = planCheck(sheets.get(at)!, conditions(at), {
@@ -890,7 +894,7 @@ function deedsOf(m: Mind): Deed[] {
       if (melts > 0) blows.push({ chance: fails, deals: melts });
       const gnaws = holdsOnly + (acid > 0 && act.swallows!.when !== "once" ? acid / 2 : 0) + melts / 2 + [act.grip?.starts, act.grip?.saps].reduce((n, p) => n + (p ? takenOf([p], at) : 0), 0);
       // A web costs whoever is in it a blow to be rid of, besides what it does to them: it counts for all it is worth.
-      return harmWorth(w, blows) + fails * (bindWorth(fresh(bound, at), w, sideDeals) * (isFoe(at) && !act.web ? 0.6 : 1) + gnaws + (act.rusts ? RUST_WORTH : 0) + (bound.includes("aged") ? AGED_WORTH : 0));
+      return harmWorth(w, blows) + fails * (bindWorth(fresh(bound, at), w, sideDeals) * (isFoe(at) && !act.web ? 0.6 : 1) + gnaws + (act.rusts ? RUST_WORTH : 0) + (bound.includes("aged") ? AGED_WORTH : 0) + (act.seizes ? SEIZE_WORTH : 0));
     };
     // What goes over people does it from wherever it catches the most of them, and is walked there first where it has
     // feet of its own for that (engulf.ts; docs/rulebook.md R235).
@@ -1214,6 +1218,10 @@ function deedsOf(m: Mind): Deed[] {
   // A Werewolf that came as a person has no Bite, and as a wolf no bow: an enemy takes the shape in which it has most of
   // what is its own, before anything else (forms.ts; docs/rulebook.md R274). Nobody beside the player gives themselves
   // away like that unasked.
+  // A body that cannot move is no use to whoever is in it (possess.ts; docs/rulebook.md R276).
+  const body = bodyOf(lasting, id);
+  if (body && free(["bonus"]) && limpWhy(world, storyId, id)) add({ key: "leaves", first: true, worth: HAD_ENOUGH, takes: "bonus", says: `${me.name} has no more use for ${body.who}.`, run: () => void useFeature(world, storyId, { personId: id, action: `${ACT_ID}${LEAVE}` }, { writing: false }) });
+
   const shift = me.side === "against" && enemies.length > 0 ? shiftOf(sheet) : undefined;
   if (shift?.bonus && free(["bonus"]) && shiftWhy(world, storyId, { id, name: me.name }, shift) === "") {
     const to = betterForm(selfIn(world, storyId, id), shift, formNow(shift, lasting, id));
