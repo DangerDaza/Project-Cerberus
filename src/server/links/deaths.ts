@@ -20,7 +20,7 @@ import { now } from "../db/sqlite.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { saysDead } from "../rules/days.ts";
-import { HAPPENING, factsReaching, findPlace, heldBack, linked, samePlace, type HappeningBody } from "../rules/happenings.ts";
+import { HAPPENING, factsReaching, findPlace, heldBack, linked, sameSpot, type HappeningBody } from "../rules/happenings.ts";
 import { isLater } from "../../shared/time.ts";
 import { bondsIn, tidy, type Held } from "./bonds.ts";
 
@@ -141,13 +141,13 @@ function wordOf(world: WorldDb, storyId: number, d: Death, bonds: readonly Held[
   const talk = world.rules.open
     .list<HappeningBody>(HAPPENING)
     .find((h) => h.storyId === d.storyId && h.body.state === "true" && h.body.seen !== "witnessed" && h.body.whoIds.includes(d.personId) && /\b(?:died|dead|killed|murdered|slain)\b/i.test(h.body.what));
-  const areaOf = (name: string): string => findPlace(places, name)?.area ?? "";
+  const areaOf = (name: string): string => findPlace(places, name)?.part ?? "";
   const homes = new Map(bonds.filter((b) => b.type === "HOME").map((b) => [b.from.id, b.to]));
   if (talk) {
     for (const id of people.keys()) {
       if (id === d.personId || known.has(id)) continue;
       const home = homes.get(id);
-      const near = home !== undefined && (samePlace(home.name, d.place) || (areaOf(d.place) !== "" && areaOf(home.name) === areaOf(d.place)));
+      const near = home !== undefined && (sameSpot(places, home.name, d.place) || (areaOf(d.place) !== "" && areaOf(home.name) === areaOf(d.place)));
       const hours = near ? TALK_NEAR_HOURS : talk.body.wide ? TALK_WIDE_HOURS : null;
       const at = hours === null ? "" : addHours(d.day, hours);
       if (at) tell(id, { at, how: "heard the talk", knowsWho: names(talk.body.what) });

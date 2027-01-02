@@ -58,7 +58,7 @@ export function listFactions(world: WorldDb): { id: number; name: string; about:
 export function allBonds(world: WorldDb, opts: { removed?: boolean } = {}): Held[] {
   const names: Record<EndKind, Map<number, string>> = {
     person: new Map(world.listPeople().map((p) => [p.id, p.name])),
-    place: new Map(world.listPlaces().map((p) => [p.id, p.name])),
+    place: new Map(world.allPlaces().map((p) => [p.id, p.name])),
     faction: new Map(listFactions(world).map((f) => [f.id, f.name])),
     item: new Map(world.db.things<{ id: number; name: string }>("Item").map((i) => [i.id, i.name])),
   };

@@ -86,7 +86,7 @@ const LISTED = 300;
 export function worldText(world: WorldDb): string {
   const lore = loreOf(world);
   const people = withoutEnemies(world.listPeople());
-  const places = world.listPlaces();
+  const places = world.allPlaces();
   const stories = world.listStories();
   const who = new Map(people.map((p) => [p.id, p.name]));
   const title = new Map(stories.map((s) => [s.id, s.title]));
@@ -173,7 +173,7 @@ export function lookUp(world: WorldDb, asked: readonly Record<string, unknown>[]
       const p = people.find((x) => same(x.name, a.person as string));
       out.push(p ? `${p.name}\n${personText(p) || "Nothing else is written about them."}` : `There is nobody called ${line(a.person).slice(0, 120)}.`);
     } else if (typeof a.place === "string") {
-      const p = world.listPlaces().find((x) => same(x.name, a.place as string));
+      const p = world.allPlaces().find((x) => same(x.name, a.place as string));
       out.push(p ? `${p.name}\n${placeText(p)}` : `There is no place called ${line(a.place).slice(0, 120)}.`);
     } else if (typeof a.story === "string") {
       // The list the player's own page shows: a story nobody may read yet is not on it.

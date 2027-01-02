@@ -15,13 +15,15 @@ export function whoTalks(world: WorldDb): (a: number, b: number) => boolean {
   for (const story of world.listStories()) for (const scene of world.listScenes(story.id)) join(world.listCast(scene.id).filter((c) => c.present).map((c) => c.personId));
   const together = new Map<string, number[]>();
   const apart = new Set<string>();
+  // Living in the same house brings two people together. Living in the same city does not.
+  const wide = new Set(world.allPlaces().filter((p) => p.size !== "" && p.size !== "site").map((p) => p.id));
   for (const b of allBonds(world)) {
     if (b.ended || b.from.kind !== "person") continue;
     if (b.type === "TIE") {
       if (NO_TALK.has(b.kind)) apart.add(`${b.from.id} ${b.to.id}`).add(`${b.to.id} ${b.from.id}`);
       else join([b.from.id, b.to.id]);
     }
-    if ((b.type === "MEMBER" && b.kind !== "against") || b.type === "HOME") {
+    if ((b.type === "MEMBER" && b.kind !== "against") || (b.type === "HOME" && !wide.has(b.to.id))) {
       const key = `${b.to.kind}${b.to.id}`;
       (together.get(key) ?? together.set(key, []).get(key)!).push(b.from.id);
     }

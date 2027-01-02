@@ -22,7 +22,7 @@ import type { Entry, Ledger } from "../db/rulesdb.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { flatten } from "../memory/words.ts";
-import { addHappening, findPlace, happeningEntries, type HappeningBody } from "./happenings.ts";
+import { addHappening, happeningEntries, partAt, type HappeningBody } from "./happenings.ts";
 
 const PLOT = "plot";
 
@@ -162,8 +162,7 @@ export function advancePlots(world: WorldDb, clock: string, opts: { area?: strin
       if (!due || isLater(due, clock)) break;
       const where = step.where || body.where;
       if (opts.area !== undefined) {
-        const place = findPlace(places, where);
-        if ((place ? flatten(place.area) : "") !== opts.area) break;
+        if (partAt(places, where) !== opts.area) break;
       }
       addHappening(world, {
         what: step.what,
