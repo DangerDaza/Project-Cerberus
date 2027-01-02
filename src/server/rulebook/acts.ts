@@ -6,7 +6,9 @@
 // that did to their Hit Points, what it left on them and what it took of the turn. So Undo takes it back, a roll of it
 // can be mended, and everything that reads such a line reads this one.
 
+import type { ActLimit } from "../../shared/rulebook-actwords.ts";
 import { ACT_ID, actsOf, type Act } from "../../shared/rulebook-acts.ts";
+import { rushesOf } from "../../shared/rulebook-rushes.ts";
 import { ATTACK_EFFECTS, conditionsFor, damageTaken, type DamagePart, type DamageRolled } from "../../shared/rulebook-attack.ts";
 import { armorNamed } from "../../shared/rulebook-armor.ts";
 import { listed } from "../../shared/rulebook-aura.ts";
@@ -38,7 +40,8 @@ import { eats } from "./goods.ts";
 import { sizedSheet } from "./grapple.ts";
 import { holdCheck, spellEvents } from "./hold.ts";
 import { rollLean } from "./lean.ts";
-import { countedConditions } from "./light.ts";
+import { countedConditions, sheetOf } from "./light.ts";
+import { quickUsed } from "./quickcast.ts";
 import { mending } from "./mends.ts";
 import { heldOff, keptOff, keptOffWhy } from "./proof.ts";
 import { reachesNow } from "./reaches.ts";
@@ -62,8 +65,8 @@ export const actsNow = (world: WorldDb, storyId: number, personId: number): Act[
 export function actsSpent(world: WorldDb, storyId: number, personId: number): { recharge: Set<string>; day: Map<string, number> } {
   const recharge = new Set<string>();
   const day = new Map<string, number>();
-  const acts = actsNow(world, storyId, personId);
-  if (!acts.some((a) => a.limit)) return { recharge, day };
+  const acts = limitedNow(world, storyId, personId);
+  if (acts.length === 0) return { recharge, day };
   let fighting = false;
   for (const m of world.listMessages(storyId)) {
     if (m.kind === "scene") recharge.clear();
@@ -86,8 +89,14 @@ export function actsSpent(world: WorldDb, storyId: number, personId: number): { 
   return { recharge, day };
 }
 
+/** What of a stat block's can be used only so often: its actions, and the Bonus Actions that move somebody (rushes.ts). */
+function limitedNow(world: WorldDb, storyId: number, personId: number): { name: string; limit?: ActLimit }[] {
+  const sheet = sheetIn(world, storyId, personId);
+  return [...actsOf(sheet), ...rushesOf(sheet)].filter((a) => a.limit);
+}
+
 /** Why an action cannot be used again yet, or nothing. */
-export function spentWhy(act: Act, spent: ReturnType<typeof actsSpent>): string {
+export function spentWhy(act: Pick<Act, "name" | "limit">, spent: ReturnType<typeof actsSpent>): string {
   if (spent.recharge.has(act.name) && act.limit?.is === "recharge") return `${act.name} is used up. As each of their turns begins a d6 is rolled, and a ${act.limit.from === 6 ? "6" : `${act.limit.from} or higher`} brings it back.`;
   if (act.limit?.is === "day" && (spent.day.get(act.name) ?? 0) >= act.limit.times) return `${act.name} is used up until they finish a Long Rest.`;
   return "";
@@ -98,12 +107,20 @@ export function actsBegin(world: WorldDb, storyId: number, personId: number): vo
   const scene = world.currentScene(storyId);
   const person = world.getPerson(personId);
   const spent = person ? actsSpent(world, storyId, personId).recharge : null;
-  if (!scene || !person || !spent?.size || standingNow(world, storyId, personId).state !== "up") return;
+  // And for each spell a stat block casts as a Bonus Action and waits for (docs/rulebook.md R228).
+  const quick = (person && sheetOf(world, personId).casting?.quick?.filter((q) => q.from)) || [];
+  const cast = quick.length > 0 ? quickUsed(world, storyId, personId, quick) : null;
+  if (!scene || !person || !spent || spent.size + (cast?.size ?? 0) === 0 || standingNow(world, storyId, personId).state !== "up") return;
   const back: { name: string; n: number }[] = [];
-  for (const act of actsNow(world, storyId, personId)) {
+  for (const act of limitedNow(world, storyId, personId)) {
     if (!spent.has(act.name) || act.limit?.is !== "recharge") continue;
     const n = dieOf(personId, 6);
     if (n >= act.limit.from) back.push({ name: act.name, n });
+  }
+  for (const q of quick) {
+    if (!cast!.has(q.name)) continue;
+    const n = dieOf(personId, 6);
+    if (n >= q.from!) back.push({ name: q.name, n });
   }
   if (back.length === 0) return;
   const says = `${person.name} can use ${listed(back.map((b) => b.name))} again.`;
@@ -132,6 +149,10 @@ export function actSpares(world: WorldDb, storyId: number, person: Person, act: 
     return "";
   }
   if (act.rusts && metalNow(world, storyId, target.id, on).length === 0) return `${target.name} wears and wields nothing of metal, or only magic things, and ${act.name} does nothing to them.`;
+  if (who.down) {
+    if (standingNow(world, storyId, target.id).hp > 0) return `${act.name} is for whoever has 0 Hit Points, and ${target.name} has more.`;
+    if (UNLIVING.includes(kindOf(sheetIn(world, storyId, target.id)) ?? "")) return `${act.name} is for whoever lives, and ${target.name} does not.`;
+  }
   if (who.size && sizesOver(sizedSheet(world, storyId, target.id), { size: who.size }) > 0) return `${target.name} is too large for ${act.name}.`;
   if (who.mine && !who.mine.some(from)) return `${act.name} is for somebody who is ${listed(who.mine).replace(" and ", " or ")} by ${person.name}, and ${target.name} is not.`;
   if (who.with && !who.with.some(theirs)) {
@@ -142,6 +163,9 @@ export function actSpares(world: WorldDb, storyId: number, person: Person, act: 
   if (act.grip?.one && on.some((g) => g.what === "grappled" && g.by === person.id && g.source === act.name)) return `${person.name} holds somebody with ${act.name} already, and can hold one at a time.`;
   return "";
 }
+
+/** What is no "living creature": neither kind has a life to take. */
+const UNLIVING: readonly string[] = ["Undead", "Construct"];
 
 /** What of somebody's rust can have now: a weapon that is magic for a while is safe as long. */
 const metalNow = (world: WorldDb, storyId: number, id: number, on: readonly Given[]): string[] => rustable(sheetIn(world, storyId, id), (a) => honedOn(on, id, a) > 0);
@@ -177,8 +201,8 @@ export function actViews(world: WorldDb, storyId: number, person: Person): Actio
       name: act.name,
       feature: act.name,
       says: act.text,
-      takes: "action",
-      costs: "",
+      takes: act.bonus ? "bonus" : "action",
+      costs: act.bonus ? "a Bonus Action" : "",
       asks: all ? [] : act.who.is === "one" ? [{ kind: "target", label: "Who it is for", self: false, others: true, only: near }, ...(things.length > 1 ? [{ kind: "choice" as const, label: "What of theirs", options: things.map((t) => ({ id: t, name: t })) }] : [])] : [{ kind: "targets", label: mapped ? "Whom it has to catch. Everybody else in the area is caught with them." : "Whom it catches", only: near }],
       why,
       ...(reach && near.length < fits.length ? { beyond: fits.filter((id) => !near.includes(id)).map(nameOf) } : {}),
@@ -220,11 +244,8 @@ export function actReaches(world: WorldDb, storyId: number, person: Person, act:
   return ids.length > 0 ? { ids } : { problem: `${act.name} would catch nobody.` };
 }
 
-/**
- * Somebody uses one of their stat block's actions. `{ personId, action, target?, targets? }`: the action's id, and whom
- * it is for, or whom its area has to catch.
- */
-export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
+/** What a request to use something of a stat block's asks for, or a UserError where they cannot do anything now. */
+export function askedOf(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }) {
   if (!world.getStory(storyId)) throw new UserError("That story doesn't exist in this world.", 404);
   requireFull(world);
   if (opts.writing) throw new UserError("The narrator is still writing. Wait for it to finish, or press Stop.", 409);
@@ -235,7 +256,19 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
   if (!person) throw new UserError("That person isn't in this world.", 404);
   const here = sceneIds(world, storyId);
   if (!here.includes(person.id)) throw new UserError(`${person.name} is not in the scene.`);
-  const sheet = sheetIn(world, storyId, person.id);
+  const own = standingNow(world, storyId, person.id).state;
+  if (own !== "up") throw new UserError(`${person.name} is ${own === "dead" ? "dead" : "down, and can do nothing until they are on their feet again"}.`, 409);
+  const stuck = countedConditions(world, storyId, person.id).map((c) => c.name).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
+  if (stuck) throw new UserError(`${stuck.trim()}: ${person.name} can take no action, Bonus Action or Reaction.`, 409);
+  return { scene, r, person, here, sheet: sheetIn(world, storyId, person.id) };
+}
+
+/**
+ * Somebody uses one of their stat block's actions. `{ personId, action, target?, targets? }`: the action's id, and whom
+ * it is for, or whom its area has to catch.
+ */
+export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
+  const { scene, r, person, here, sheet } = askedOf(world, storyId, raw, opts);
   const act = actsOf(sheet).find((a) => `${ACT_ID}${a.name}` === r.action);
   if (!act) throw new UserError(`${person.name}'s sheet has no such action.`, 409);
 
@@ -243,10 +276,6 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
   const standing = new Map<number, Standing>();
   const stands = (id: number): Standing => standing.get(id) ?? standingNow(world, storyId, id, events);
   const names = (id: number): string[] => countedConditions(world, storyId, id).map((c) => c.name);
-  const own = stands(person.id).state;
-  if (own !== "up") throw new UserError(`${person.name} is ${own === "dead" ? "dead" : "down, and can do nothing until they are on their feet again"}.`, 409);
-  const stuck = names(person.id).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
-  if (stuck) throw new UserError(`${stuck.trim()}: ${person.name} can take no action, Bonus Action or Reaction.`, 409);
   const gone = spentWhy(act, actsSpent(world, storyId, person.id));
   if (gone) throw new UserError(gone, 409);
 
@@ -375,7 +404,8 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
     }
     // Nothing more is done to somebody it took from their feet, or who lay there already.
     if (after.state !== "up") return;
-    const says = binds(target, save);
+    const sleeps = act!.fells?.leaves && before.hp <= act!.fells.hp ? [act!.fells.leaves] : [];
+    const says = binds(target, save, sleeps);
     if (says.length > 0) said.push(...says);
     else if (taken.all === 0) said.push(`It does nothing more to ${target.name}.`);
   }
@@ -383,10 +413,13 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
   function hurts(target: Person, save: UseSave, conditions: readonly string[], before: Standing): { all: number; by: Map<string, number> } {
     const by = new Map<string, number>();
     const nothing = { all: 0, by };
-    const fells = act!.fells && !save.success && before.state === "up" && before.hp <= act!.fells.hp ? act!.fells : undefined;
+    const fells = act!.fells && !save.success && (act!.who.is === "one" && act!.who.down ? before.state !== "dead" : before.state === "up") && before.hp <= act!.fells.hp ? act!.fells : undefined;
+    // What is on them in place of the damage is laid with the rest (`binds`).
+    if (fells?.leaves) return nothing;
     const fate = fateOf(world, storyId, target.id);
     if (fells?.dies) {
       touch(target, { type: "dead", personId: target.id, who: target.name, ...(fate === "spared" ? { fate: "spared" as const } : {}) });
+      if (act!.feeds) feeds(act!.feeds);
       return nothing;
     }
     if (act!.damage.length === 0) return nothing;
@@ -419,8 +452,18 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
     return { all: amount, by };
   }
 
+  /** Whoever did it has something of it for themselves. */
+  function feeds(part: DamagePart): void {
+    const mine = stands(person!.id);
+    const max = vitalsNow(world, storyId, person!.id).hpMax;
+    if (mine.state !== "up" || mine.hp >= max) return;
+    const dice = Array.from({ length: part.count }, () => dieOf(person!.id, part.sides));
+    notes.push(`${part.count}d${part.sides}: ${dice.join(" + ")}.`);
+    touch(person!, mending(world, storyId, person!, dice.reduce((a, b) => a + b, part.plus), max));
+  }
+
   /** What a failure leaves on somebody who is still on their feet, each thing with the sentence for it. */
-  function binds(target: Person, save: UseSave): string[] {
+  function binds(target: Person, save: UseSave, instead: readonly Leaves[]): string[] {
     const says: string[] = [];
     const base = { personId: target.id, who: target.name, by: person!.id, source, until: "fight" as const };
     const off = (key: string): string => {
@@ -437,11 +480,12 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
       gives.push(...givenFrom(keeps, to, person!.id, source, { ability: act!.ability, dc: act!.dc }).map((g) => (g.minutes !== undefined && scene!.storyTime ? { ...g, since: scene!.storyTime } : g)));
       says.push(...leftSays(leaves, target.name, person!.name));
     };
+    if (instead.length > 0) lays(instead);
     if (act!.leaves.length > 0) {
       // "Failure by 5 or More": what goes with the first for as long, until they are hurt or woken.
       const deep = act!.deep && save.dice.length > 0 && save.dc - (save.total ?? saveTotal(save)) >= act!.deep.by ? act!.deep : undefined;
       const first = act!.leaves.find((l) => l.what === deep?.upon);
-      lays([...act!.leaves, ...(deep && first ? [{ what: deep.what, until: first.until, ...(first.minutes !== undefined ? { minutes: first.minutes } : {}), hurt: true as const, with: first.what, upon: deep.upon }] : [])]);
+      lays([...act!.leaves, ...(deep && first ? [{ what: deep.what, until: first.until, ...(first.minutes !== undefined ? { minutes: first.minutes } : {}), hurt: true as const, shakes: true as const, with: first.what, upon: deep.upon }] : [])]);
     }
     if (rusted) {
       const bit = eats(world, target, rusted, on, person!.id, source);

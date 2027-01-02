@@ -14,7 +14,7 @@ import type { InspireRequest } from "../../shared/rulebook-inspire.ts";
 import type { OpponentsRequest } from "../../shared/rulebook-encounter.ts";
 import { QUICK_ATTACK, chainTicks, chainWhy, hasChain, isInvested } from "../../shared/rulebook-familiar.ts";
 import { OUTCOMES, TALK_MOST, ledBy, type FightRequest, type FightState, type Fighter, type Outcome, type Side } from "../../shared/rulebook-fight.ts";
-import { canRun, castWhy, hurtsSays, lastMoved, spellFeet, strikePlan, waysOf, wayTo, type StrikePlan, type WalkRequest, type Way } from "../../shared/rulebook-board.ts";
+import { canRun, canSlip, castWhy, hurtsSays, lastMoved, leapTo, spellFeet, strikePlan, waysOf, wayTo, type StrikePlan, type WalkRequest, type Way } from "../../shared/rulebook-board.ts";
 import { coverOf, SQUARE_FEET, feetApart, freeNear, keyOf, sameSquare, squaresApart, wideOf, type AreaAt, type Square, type Stand } from "../../shared/rulebook-map.ts";
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
 import { isPhantasm, phantasmOf, struckAlready } from "../../shared/rulebook-phantasm.ts";
@@ -24,7 +24,8 @@ import { isBead } from "../../shared/rulebook-bead.ts";
 import { GRABS, grabWhy, handsWhy, heldBy, holding, type Grab, type GrabRequest } from "../../shared/rulebook-grapple.ts";
 import { HELP, HELP_DOES } from "../../shared/rulebook-help.ts";
 import { BERRY_DOES, berryFrom, berryMay } from "../../shared/rulebook-berries.ts";
-import { HIDE, HIDE_DOES } from "../../shared/rulebook-hide.ts";
+import { hasFeature } from "../../shared/rulebook-features.ts";
+import { HIDE, hideCost, hideDoes } from "../../shared/rulebook-hide.ts";
 import { SEARCH, searchDoes } from "../../shared/rulebook-search.ts";
 import { READY, READY_DOES, readyNote } from "../../shared/rulebook-ready.ts";
 import { ReadyChoices, type ReadyAsk } from "./ReadyChoices.tsx";
@@ -42,6 +43,7 @@ import type { CastRequest, CastingView, SpellView } from "../../shared/rulebook-
 import { OWN, SPARE, commandsQuick, strikeOrders, isAnswer, ownAnswers, ownGiven, ownShot, ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
 import { GAZE_FEET, SPEED_ZERO, gazedBy, givenWords, lastingAmount, lastingOf, lastingSprint, type Given } from "../../shared/rulebook-lasting.ts";
 import { takingHold } from "../../shared/rulebook-proof.ts";
+import { quickOf } from "../../shared/rulebook-quick.ts";
 import { heldWords, type MendRequest } from "../../shared/rulebook-mend.ts";
 import { hitsNow } from "../../shared/rulebook-hits.ts";
 import { SNEAK } from "../../shared/rulebook-sneak.ts";
@@ -545,8 +547,9 @@ export function FightScreen({
   const grabs = GRABS.filter((g): g is (typeof GRABS)[number] & { id: "grapple" | "prone" | "push" } => g.id === "grapple" || g.id === "prone" || g.id === "push");
   /** The Help action against an enemy is no blow: it takes their action, and no hand (docs/rulebook.md R142). */
   const noHelp = missing(left, true, ["action"]);
-  /** The Hide action, for whoever stands where they can hide: their action, or the one Haste gives when theirs is gone (docs/rulebook.md R143). */
-  const noHide = missing(left, true, [left.actions <= 0 && left.haste ? "haste" : "action"]);
+  /** The Hide action, for whoever stands where they can hide: their action, a goblin's Bonus Action, or the one Haste gives when theirs is gone (docs/rulebook.md R143, R227). */
+  const hides = hideCost(left, hasFeature(sheet.features, "quick-hide"));
+  const noHide = missing(left, true, [hides]);
   /** The Search action, while somebody against them is hidden: their own action, and not the one Haste gives (docs/rulebook.md R202). */
   const noSearch = missing(left, true, ["action"]);
   /**
@@ -665,7 +668,7 @@ export function FightScreen({
   const attack = armed.find((a) => a.name === attackName) ?? armed[0] ?? attacks[0]!;
   const blowSheet = pet?.sheet ?? sheet;
   const how = howOf(attack, thrown ? "ranged" : "melee");
-  const spent = left.actions <= 0 && left.attacks <= 0;
+  const spent = left.actions <= 0 && left.attacks <= 0 && left.blow === "";
   const loose = unboundOf(lasting, fight.turn) !== undefined;
   const pinned = outside(lasting, fight.turn) || (book.counted[fight.turn] ?? []).some((c) => SPEED_ZERO.has(bookCondition(c)?.key ?? ""));
   // What Exhaustion takes off their Speed: 5 feet for each level (docs/rulebook.md R126).
@@ -675,7 +678,7 @@ export function FightScreen({
   const pace = pinned ? 0 : Math.max(0, withWings(lasting, fight.turn, walks, lastingAmount(lasting, fight.turn, "speed") - tired) - slowedBy(stance, fight.turn));
   const feet = feetLeft(left, pace);
   /** Expeditious Retreat is on them and their Bonus Action is there: that takes the Dash action (docs/rulebook.md R144). */
-  const sprint = left.bonus && lastingSprint(lasting, fight.turn);
+  const sprint = left.bonus && (lastingSprint(lasting, fight.turn) || quickOf(sheet).dash);
   /** What the Dash action would make of it, for the way out of a spell's area. */
   const feetRunning = left.actions > 0 || sprint ? feetLeft({ ...left, dashes: left.dashes + 1 }, pace) : feet;
   /** A plan for a blow without what does not trouble it: the world's own rule, or a feat of theirs. */
@@ -853,7 +856,7 @@ export function FightScreen({
   const walk = map?.walks.find((w) => w.personId === (walkerId || fight.turn)) ?? null;
   const placed = (id: number): Stand | undefined => map?.stands.find((x) => x.personId === id);
   const blinks = !!walk && walk.blink !== undefined && stays !== turnKey;
-  const slipping = slips && !!walk && walk.hurry.length > 0;
+  const slipping = slips && !!walk && canSlip(walk);
   /** Their ways with their own feet, and with the Dash action where they can take it. */
   const ways = useMemo(() => {
     if (!map || !walk || walk.cannot) return null;
@@ -1155,10 +1158,11 @@ export function FightScreen({
     if (move === "cast") return "Which spell?";
     if (move === "ready") return "What to do, and what to wait for.";
     if (spot) return "";
-    if (blinks) return "Press the square they are on now.";
+    if (blinks) return walk.blink!.leaps ? "Press the square they come down on." : "Press the square they are on now.";
     // spells/spell-descriptions/sanctuary: "either choose a new target or lose the attack or spell".
     if (left.turned) return left.turned.kind === "attack" ? `The attack with ${left.turned.name} was turned. Attack somebody else with it, or let it go.` : `${left.turned.name} was turned. Cast it at somebody else, or let it go.`;
     if (left.attacks > 0) return `${left.attacks === 1 ? "One more attack" : `${left.attacks} more attacks`} this turn. Press whom to attack.`;
+    if (left.blow) return `One ${left.blow} more, with up to half their Speed to get there. Press whom to attack.`;
     if (left.strikes > 0) return `${left.strikes === 1 ? "One Unarmed Strike" : `${left.strikes} Unarmed Strikes`} left. Press whom to strike.`;
     const told = pets.find((p) => p.left.strikes > 0);
     if (told) return `${told.f.name} has ${told.left.strikes === 1 ? "a strike" : `${told.left.strikes} strikes`} left. Press whom to attack.`;
@@ -1268,7 +1272,7 @@ export function FightScreen({
           </Button>
         )}
         {book.hide?.personId === fight.turn && (
-          <Button disabled={held || noHide !== ""} title={noHide || HIDE_DOES} onClick={() => grab(fight.turn, fight.turn, "hide")} data-grab="hide">
+          <Button disabled={held || noHide !== ""} title={noHide || hideDoes(hides)} onClick={() => grab(fight.turn, fight.turn, "hide")} data-grab="hide">
             {HIDE}
           </Button>
         )}
@@ -1560,7 +1564,7 @@ export function FightScreen({
                 }}
               >
                 <b>{s.name}</b>
-                <span>{noneLeft(s) ? "None left" : !movesNow(s) && !castAlready(s) && (caster?.barred || (s.barred && !s.reacts)) ? "Not now" : s.reacts || s.way?.at ? "Reaction" : noTime(s) ? (noTime(s) === hitWaits(s) ? "After a hit" : "Not this turn") : steersNow(s) ? "Move it" : repeatsNow(s) ? "Burn again" : s.level === 0 ? "Cantrip" : `Level ${s.level}`}</span>
+                <span>{noneLeft(s) ? "None left" : !movesNow(s) && !castAlready(s) && (caster?.barred || (s.barred && !s.reacts)) ? "Not now" : s.reacts || s.way?.at ? "Reaction" : noTime(s) ? (noTime(s) === hitWaits(s) ? "After a hit" : "Not this turn") : steersNow(s) ? "Move it" : repeatsNow(s) ? "Burn again" : s.quick ? "Bonus Action" : s.level === 0 ? "Cantrip" : `Level ${s.level}`}</span>
               </button>
             ))}
             {caster?.divine && (
@@ -1838,12 +1842,15 @@ export function FightScreen({
     }
     if (!looked === !spot) return null;
     if (spot) {
-      const past = [...new Set((goes?.past ?? []).map((x) => nameOf(x.personId)))];
+      const jump = blinks && walk?.blink?.leaps && walking ? leapTo(walk, spot) : null;
+      const past = [...new Set(((jump ?? goes)?.past ?? []).map((x) => nameOf(x.personId)))];
       const who = walk ? nameOf(walk.personId) : "";
       const says = !walk || !steps
         ? "Nobody of yours can walk now."
         : blinks
-          ? walking ? `${who} stands here now.` : `They can be anywhere within ${walk.blink} feet that they could see.`
+          ? walking
+            ? walk.blink!.leaps ? `${who} leaps ${feetApart(walk.walker, { ...spot, size: walk.walker.size })} feet.` : `${who} stands here now.`
+            : `${walk.blink!.leaps ? "They can come down" : "They can be"} anywhere within ${walk.blink!.feet} feet${walk.blink!.unseen ? "" : " that they can see"}.`
           : walk.cannot
             ? walk.cannot
             : !goes
@@ -1857,14 +1864,14 @@ export function FightScreen({
           </p>
           <div className="fight-moves">
             {forget}
-            {!blinks && walk && walk.hurry.length > 0 && (past.length > 0 || slipping) && (
-              <Button disabled={held} aria-pressed={slipping} title="The Disengage action: nobody strikes as they leave" onClick={() => setSlips(!slipping)} data-map-slips>
+            {!blinks && walk && canSlip(walk) && (past.length > 0 || slipping) && (
+              <Button disabled={held} aria-pressed={slipping} title={`The Disengage action${walk.slinks || walk.hurry[0] === "bonus" ? ", for their Bonus Action" : ""}: nobody strikes as they leave`} onClick={() => setSlips(!slipping)} data-map-slips>
                 Disengage first
               </Button>
             )}
             {walking && (
               <Button look="primary" disabled={held} onClick={goThere} data-map-go>
-                {blinks ? "Stand here" : far1 ? "Dash there" : "Walk there"}
+                {blinks ? (walk.blink!.leaps ? "Leap there" : "Stand here") : far1 ? "Dash there" : "Walk there"}
               </Button>
             )}
           </div>

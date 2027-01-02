@@ -1411,8 +1411,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
 230. More damage on a spell once a turn goes to its first target.
 231. A hit is answered with a Reaction only in a fight, and only an enemy's
     attack on its own turn against someone on the player's side. The
-    player's own blows are not stopped for an enemy's Reaction: the app does
-    not play enemies' Reactions yet (a mage's Shield, a captain's Parry).
+    player's own blows are not stopped for an enemy's Reaction: the app takes
+    it for the enemy there and then (R230).
 232. The app's play of an enemy's turn stops at such a hit and waits. The
     answer is given at once or not at all: anything else done first (a word
     to the team, a move told to the narrator, a blow struck back) leaves the
@@ -5587,7 +5587,7 @@ Reaction changing nothing) and `tests/e2e/13-rulebook-answers.spec.ts`
 (desk and phone).
 
 Still the player's: an Opportunity Attack against them (pick 233); enemies'
-own Reactions (pick 231); Cutting Words against a damage roll or a check (pick
+own Reactions to a spell (R230 plays those to a blow); Cutting Words against a damage roll or a check (pick
 237); a Monk's Redirect (pick 239); a die added to one's own roll that
 failed (Bardic Inspiration, Tactical Mind in a fight, Indomitable knowing
 its saving throw), which is R72; and anything outside a fight.
@@ -5651,7 +5651,7 @@ what sets it off; every way of casting it is refused with the same words.
 - **Feather Fall** (1007) has no row: the app does not know when somebody
   falls. It is cast by hand and costs the Reaction.
 
-Still the player's: enemies' own Reactions (pick 231), and a Counterspell by
+Still the player's: enemies' own Reactions to a spell (R230 plays those to a blow), and a Counterspell by
 somebody whom the very spell it would answer has just left unable to act.
 
 Tests: `tests/unit/rulebook-reactions.test.ts`,
@@ -14343,8 +14343,8 @@ player. Now it reads these as well, and plays them: 119 of the 134 the book has.
 
 Not done: what swallows somebody or takes them inside itself (a Gelatinous Cube, a Kraken, a Water
 Elemental), a Harpy’s song, a Ghost’s possession, a Bulette’s leap and a wound that goes on
-bleeding; a spell or a shot aimed at a web; Bonus Actions and Reactions that
-are no attack. A fight does not stop for a Reaction to a breath as it does for one to a blow: it is
+bleeding; a spell or a shot aimed at a web; and Reactions that are no attack.
+Bonus Actions are in R227. A fight does not stop for a Reaction to a breath as it does for one to a blow: it is
 there to be pressed until their own turn begins.
 
 Code: `src/shared/rulebook-acts.ts` (reading), `src/server/rulebook/acts.ts` (doing),
@@ -14400,3 +14400,183 @@ Given ids `eaten` and `stung` in `src/shared/rulebook-lasting.ts`, `AttackRoll.s
 `src/server/rulebook/goods.ts`, `hasAnother` in `src/server/rulebook/shape.ts`. Tests:
 `tests/unit/rulebook-eaten.test.ts`, `tests/e2e/13-rulebook-eaten.spec.ts`. With the stand-in only: no
 real AI has told a fight with one of these.
+
+## R227. What a monster does as a Bonus Action
+
+Beside its Actions a stat block can have Bonus Actions, and a goblin without its own is half a goblin.
+The app read none of them. Now it plays the ones that are a quick move, and the ones that ask for a
+saving throw.
+
+- **Quick moves.** “The goblin takes the Disengage or Hide action.” “The assassin takes the Dash,
+  Disengage, or Hide action.” The sheet has these as features, one for each of the three, as a Rogue’s
+  Cunning Action gives all three and a Monk’s first two from level 2. Whoever has one and has their
+  Bonus Action left pays with that, and keeps the action for a blow: for running on the map, for
+  walking away past somebody’s reach, and for *Hide*. Without it each takes the action, as before.
+- **What asks for a saving throw.** These are read as the Actions of R225 are, and ten of them are
+  played: a Basilisk’s and a Medusa’s Petrifying Gaze, a Cloaker’s Moan, a Gorgon’s, an Elephant’s and
+  a Mammoth’s Trample, a Bugbear Stalker’s Quick Grapple, an Incubus’s Nightmare, a Pirate Captain’s
+  Captain’s Charm and a Will-o’-Wisp’s Consume Life. Each is a button under *Features* that says it
+  takes a Bonus Action. None is ever part of a Multiattack, whatever the Multiattack says it may put
+  in an attack’s place (pick 1469).
+- **On the ground, or nearly gone.** A Trample is for “one creature within 5 feet that has the Prone
+  condition”, and Consume Life for “one living creature the wisp can see within 5 feet that has 0 Hit
+  Points”. So neither is offered for anybody else, and a wisp leaves alone what has no life to take:
+  Constructs and Undead (pick 1470). Whoever fails is dead, and the wisp has its Hit Points.
+- **A mirror.** “If the basilisk sees its reflection in the Cone, the basilisk must make this save.”
+  Nobody can say from a map where a mirror is held, so that stays with the story, and the button says
+  so.
+- **Shaken awake.** An Incubus’s Nightmare leaves somebody asleep until they take damage “or a
+  creature within 5 feet of it takes an action to wake it”. *Shake them awake* does it, as for the *Sleep*
+  spell, and it does now for the sleep of R225 as well.
+- **Enemies use them by themselves.** One that thinks (R210) runs for its Bonus Action where that
+  brings somebody within reach of its blows. It takes hold before it strikes, and a Bugbear Stalker
+  then swings its Morningstar, which has Advantage on whoever it holds: what an attack’s own words ask
+  (R218) is weighed with the attack. Once its blows are done a goblin is away from whoever it struck,
+  hurt or not (pick 1471), or behind something near where it can hide, if that is worth more to it
+  (pick 1472). A wisp bends over anybody who has fallen within its reach (pick 1473). In a world where
+  enemies fight plainly they strike and do no more.
+
+Not done: a Shadow’s, which hides only “While in Dim Light or Darkness”; what swallows somebody; a
+Nalfeshnee’s Horror Nimbus and a Centaur Trooper’s Trampling Charge; and changes of shape. The spells
+some cast as a Bonus Action are in R228. Leaps, teleports, a Clay Golem’s Hasten, and what follows a
+blow, such as a gnoll’s Rampage, are in R229. What a spirit called by a spell does by its caster’s own
+numbers is left out too.
+
+Code: `src/shared/rulebook-quick.ts`, `quick-dash`, `quick-slip` and `quick-hide` in
+`src/shared/rulebook-features.ts`, `hurryCosts` and `actCost` in `src/shared/rulebook-turn.ts`,
+`hideCost` in `src/shared/rulebook-hide.ts`, `bonus`, `down` and `feeds` in
+`src/shared/rulebook-acts.ts`, `shakes` in `src/shared/rulebook-lasting.ts`, the choosing in
+`src/server/rulebook/think.ts`. Tests: `tests/unit/rulebook-bonus.test.ts`,
+`tests/e2e/13-rulebook-bonus.spec.ts`. With the stand-in only: no real AI has told a fight with one of
+these.
+
+## R228. Spells a stat block casts as a Bonus Action
+
+Sixteen stat blocks cast a spell as a Bonus Action, apart from whatever Spellcasting they have: a
+Priest’s Divine Aid, a Mage’s Misty Step, a Stone Golem’s Slow. None of them was on the sheet.
+
+- **Read off the words.** “The couatl casts *Bless*, *Lesser Restoration*, or *Sanctuary*, requiring no
+  spell components and using the same spellcasting ability as Spellcasting.” Each of those spells is on
+  the sheet with the name of the Bonus Action that casts it. One that has no Spellcasting says what it
+  casts with itself, “using Constitution as the spellcasting ability (spell save DC 17)”, and that is
+  what its sheet has.
+- **What it takes.** The Bonus Action, whatever the spell itself takes, and no spell slot. So a priest
+  blesses its side and strikes in the same turn. The list of spells says “Bonus Action” at each, and the
+  line of the casting names what it was cast by.
+- **Used up.** “2/Day” is twice for all its spells together, until a Long Rest. “Recharge 5–6” goes by a
+  d6 as their turn begins, as a breath does (R225), and “Recharge after a Short or Long Rest” by either
+  (pick 1474). What is used up says so and when it is back.
+- **Whom it is for.** An Oni “casts *Invisibility* on itself” and on nobody else, and a Unicorn “touches
+  another creature with its horn”, so it cannot heal itself so.
+- **Enemies use them by themselves.** One that thinks (R210) weighs them with everything else its Bonus
+  Action could do: a golem slows whoever it can and strikes, a priest heals or blesses. What such a
+  spell does is what the spell does for anybody.
+
+What only the story can tell is said with the casting: that a Cloaker’s images go in bright light, and
+that a Vampire’s charm lasts a day and the one under it does not mind the bite (pick 1475).
+
+Not done: whoever the app plays does not use *Misty Step* by themselves. A sheet saved before this keeps
+what it had; filled in from the rule book again it has these too.
+
+Code: `QuickCast`, `quickFromStatBlock` and `readQuickCasts` in `src/shared/rulebook-spells.ts`,
+`src/server/rulebook/quickcast.ts`, `CastRoll.quick`, `SpellView.quick`. Tests:
+`tests/unit/rulebook-quickcast.test.ts`, `tests/e2e/13-rulebook-quickcast.spec.ts`. With the stand-in
+only: no real AI has told a fight with one of these.
+
+## R229. Gone in a blink, over in a leap, and mad at the sight of blood
+
+Fourteen stat blocks have a Bonus Action that moves somebody, or that follows a blow with another. None
+of them asks for a saving throw, so R225 and R227 read none of them. Now each is a button under
+*Features*, says that it takes a Bonus Action, and is used up and back as a breath is.
+
+- **Teleport.** “The dog teleports up to 40 feet to an unoccupied space it can see.” A Blink Dog, a
+  Marilith and a Balor: nobody strikes at them as they go, and it takes none of their feet. On a map the
+  player presses the square they stand on then, as after *Misty Step*.
+- **Leap.** “The bulette jumps up to 30 feet by spending 10 feet of movement.” The Bulette, the Giant Ape,
+  the Hezrou, the Lamia and the Half-Dragon. It goes over whoever is in between, and not through a wall. Whoever’s
+  reach they leave or go through may strike as they spring, before they come down (pick 1476).
+- **Charge.** “The troll moves up to half its Speed straight toward an enemy it can see.” A Xorn goes its
+  whole Speed. It takes none of their own feet, stops beside the enemy, and is refused where not one
+  step goes straight at them (pick 1477). Reach they leave on the way is struck at as on any walk.
+- **Rampage.** “Immediately after dealing damage to a creature that is already Bloodied, the gnoll moves
+  up to half its Speed, and it makes one Rend attack.” The Giant Hyena has it with its Bite. It is open
+  while that blow is the last thing they did, and the one it was dealt to was Bloodied before it
+  (pick 1478). It gives half their Speed and one attack more, with that and nothing else, at whoever they
+  like.
+- **Reel.** “The ettercap pulls one creature within 30 feet of itself that is Restrained by its Web
+  Strand up to 25 feet straight toward itself.” Only whoever hangs in that web is offered.
+- **Hasten.** “The golem takes the Dash and Disengage actions.” Both at once, for one Bonus Action.
+
+Enemies use them by themselves (R210). A troll whose blows reach nobody by walking charges, a bulette
+leaps and a golem hastens, where that brings somebody within their reach. A gnoll that finds blood goes
+on at once. An ettercap that has caught somebody draws them in, even when its action is gone with the
+web, since they are then beside it when its next turn comes (pick 1479). A Blink Dog that has struck is
+gone again from beside whoever it struck, if they could hurt it there, and stays near enough to come
+back (pick 1480). In a world where enemies fight plainly they do none of it.
+
+Without a map a teleport and a leap say how far, and the story says where. That a Balor can send “a
+willing demon within 10 feet of itself” in its own place stays with the story as well, and the line
+says so (pick 1481).
+
+Mended on the way: on a phone the panel of what has happened (R191) slid across the map each time a
+list closed over it. It waits beyond the edge now.
+
+Not done: a Will-o’-Wisp’s Vanish, which needs Concentration on something that is no spell; a Frost
+Giant’s War Cry; a Roc’s Swoop; a Centaur Trooper’s Trampling Charge; a Nalfeshnee’s Horror Nimbus; a
+Weretiger’s Prowl; changes of shape; and a Dryad’s way through the trees. A sheet saved before this
+keeps what it had; filled in from the rule book again it has these too.
+
+Code: `src/shared/rulebook-rushes.ts` reads them, `src/server/rulebook/rushes.ts` plays them,
+`straightWay` and `leapTo` in `src/shared/rulebook-board.ts`, `gives.feet`, `gives.blow` and the cost
+"given" in `src/shared/rulebook-turn.ts`, `UseRoll.jump`, and the choosing in
+`src/server/rulebook/think.ts`. What these and the actions of R225 share in reading is in
+`src/shared/rulebook-actwords.ts`. Tests: `tests/unit/rulebook-rushes.test.ts`,
+`tests/e2e/13-rulebook-rushes.spec.ts`. With the stand-in only: no real AI has told a fight with one of
+these.
+
+## R230. A blade in the way: what enemies do when a blow lands on them
+
+When a blow landed on somebody on the player’s side, the fight stopped and offered what could answer it
+(R70, R148). When it landed on an enemy, nothing was asked of the enemy: a Knight never parried. Now
+the app takes an enemy’s Reaction for it, there and then, inside the same press.
+
+- **Parry.** “The knight adds 2 to its AC against that attack, possibly causing it to miss.” A Bandit
+  Captain, a Noble, a Knight and a Warrior Veteran add 2, a Gladiator 3, an Erinyes 4 and a Marilith 5. It
+  answers “a melee attack roll while holding a weapon”, so a shot or a spell gets by, and so does
+  everything once the weapon has been dropped.
+- **Riposte.** A Pirate Captain adds 3, and “On a miss, the pirate makes one Rapier attack against the
+  triggering creature if within range.” That blow is struck at once and takes nothing from its next turn.
+- **What a class or a species gives** answers as well, where an enemy’s sheet has it: *Shield*, a Rogue’s
+  Uncanny Dodge, a Monk’s Deflect Attacks, a Bard’s Cutting Words, a Ranger’s Superior Hunter’s Defense, a
+  Goliath’s Stone’s Endurance or Storm’s Thunder, and *Hellish Rebuke*. It is the table of R148, asked for
+  the other side. Each costs what it costs the player: the Reaction, the spell slot, the use.
+
+An enemy spends a Reaction only where it is worth one (pick 1482). What adds to Armor Class is for a blow
+it turns into a miss, and never for a natural 20. What lessens the damage is for a blow that does
+enough. What hurts the attacker is for a wound of its own. Where more than one would do, the one that
+saves or deals the most goes, and a blow turned aside saves all of it (pick 1483). Whoever the blow brought down answers only with
+what comes before the blow is settled.
+
+The player reads it above the blow: *Reaction. Knight uses Parry.*, and under that the same attack
+with the same dice, which now misses. *Take it back* takes both, and whatever followed, in one go
+(pick 1484). A blow that was answered is over: Heroic Inspiration throws its die again before the
+answer, and no longer after it (pick 1485). Opportunity Attacks are answered as any other blow
+is, since nobody is asked anything.
+
+A Parry or a Riposte on the sheet of somebody on the player’s side is offered as the blow lands, beside
+*Shield* and the rest. Under *Features* it is there and greyed, with the words of what it waits for.
+
+In a world where enemies fight plainly they do none of it (pick 1486).
+
+Not done: an enemy’s answer to a spell, so an Archmage’s Protective Magic (*Counterspell* or *Shield*)
+waits for the next piece; a Parry against a melee spell attack; and the other Reactions of stat blocks: an
+Ochre Jelly’s Split, a Goblin Boss’s Redirect Attack, a Rust Monster’s Reflexive Antennae, a Shield
+Guardian’s Protection, a Stone Giant’s Deflect Missile and the like. A sheet saved before this keeps
+what it had; filled in from the rule book again it has these too.
+
+Code: `src/shared/rulebook-retorts.ts` reads them, `src/server/rulebook/retorts.ts` uses them,
+`worth` on the rows of `src/shared/rulebook-reactions.ts` says when, and `theirChoice` and
+`theirAnswer` in `src/server/rulebook/answer.ts` play it from `attackOnce` in
+`src/server/rulebook/attack.ts`. Tests: `tests/unit/rulebook-retorts.test.ts`,
+`tests/e2e/13-rulebook-retorts.spec.ts`. With the stand-in only: no real AI has told a fight with one of
+these.

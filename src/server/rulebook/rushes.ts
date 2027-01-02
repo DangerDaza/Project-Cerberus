@@ -1,0 +1,163 @@
+// The Bonus Actions of a stat block that move somebody, or follow a blow with another (src/shared/rulebook-rushes.ts;
+// docs/rulebook.md R229): a Blink Dog's Teleport, a Bulette's Leap, a Troll's Charge, a gnoll's Rampage, an Ettercap's
+// Reel, a Clay Golem's Hasten. Each is a button beside the actions of acts.ts and makes one line, which pays for it and
+// says what it gives. Where it moves somebody on a map, the steps are walked and the reach they leave is struck at as
+// for any walk (board.ts).
+
+import { ACT_ID } from "../../shared/rulebook-acts.ts";
+import { attacksOf } from "../../shared/rulebook-attack.ts";
+import { standOf, straightWay, type Way } from "../../shared/rulebook-board.ts";
+import type { ActionView, UseRoll } from "../../shared/rulebook-classes.ts";
+import { bookCondition } from "../../shared/rulebook-play.ts";
+import { bloodOn, rushesOf, type Rush } from "../../shared/rulebook-rushes.ts";
+import type { Apart } from "../../shared/rulebook-tell.ts";
+import { feetLeft, missing, type Spends } from "../../shared/rulebook-turn.ts";
+import type { DiceRoll } from "../../shared/types.ts";
+import type { WorldDb } from "../db/worlddb.ts";
+import { UserError } from "../errors.ts";
+import { actsSpent, askedOf, spentWhy } from "./acts.ts";
+import { boardNow, walkOf, walkWay } from "./board.ts";
+import { beginRoll, writeRoll } from "./dice.ts";
+import { fightNow, markTell } from "./fight.ts";
+import { sceneIds, standingNow } from "./full.ts";
+import { countedConditions } from "./light.ts";
+import { reachesNow } from "./reaches.ts";
+import { sheetIn } from "./shape.ts";
+import { charge, lastingNow, linesNow, turnLeftNow } from "./stance.ts";
+import { vitalsNow } from "./used.ts";
+import { mustReach } from "./wards.ts";
+
+type Person = { id: number; name: string };
+
+const askedFor = (raw: unknown): string => ((id) => (typeof id === "string" && id.startsWith(ACT_ID) ? id.slice(ACT_ID.length) : ""))((raw as { action?: unknown } | null)?.action);
+
+/** Whether a request is for one of these, and not for an action that asks for a saving throw. */
+export function isRush(world: WorldDb, storyId: number, raw: unknown): boolean {
+  const id = Number((raw as { personId?: unknown } | null)?.personId);
+  return world.getPerson(id) !== undefined && rushesOf(sheetIn(world, storyId, id)).some((x) => x.name === askedFor(raw));
+}
+
+/** How far a charge goes: their Speed, or half of it. */
+const chargeFeet = (speed: number, half: boolean): number => (half ? Math.floor(speed / 2) : speed);
+
+/** The way a charge takes at somebody on the map: undefined when the fight is on none, null when no step of it goes there. */
+export function chargeAt(world: WorldDb, storyId: number, person: Person, half: boolean, targetId: number): Way | null | undefined {
+  const board = boardNow(world, storyId);
+  const v = walkOf(world, storyId, person.id, board);
+  const target = board && standOf(board, targetId);
+  if (!board || !v || !target) return undefined;
+  return straightWay(board.ground, v, target, chargeFeet(vitalsNow(world, storyId, person.id).speed, half));
+}
+
+/** Whoever one of these can be used on now: nobody, where it is for nobody else. */
+function marks(world: WorldDb, storyId: number, person: Person, rush: Rush): number[] {
+  const { does } = rush;
+  const fight = fightNow(world, storyId);
+  const reaches = reachesNow(world, storyId, person);
+  if (does.is === "reels") {
+    const on = lastingNow(world, storyId);
+    const held = new Set(on.filter((g) => g.what === "restrained" && g.by === person.id && g.source === does.by).map((g) => g.personId));
+    return [...held].filter((id) => standingNow(world, storyId, id).state !== "dead" && reaches.far(id, { feet: does.within }) === "");
+  }
+  if (does.is !== "charges" || !fight) return [];
+  const side = fight.fighters.find((f) => f.personId === person.id)?.side;
+  return sceneIds(world, storyId).filter((id) => {
+    if (!fight.fighters.some((f) => f.personId === id && f.side !== side) || standingNow(world, storyId, id).state !== "up") return false;
+    return reaches.far(id, { feet: Number.POSITIVE_INFINITY, sees: true }) === "" && chargeAt(world, storyId, person, does.half, id) !== null;
+  });
+}
+
+/** Why one of these cannot be used now, as things stand, or nothing. Whom it is for is asked elsewhere. */
+function rushWhy(world: WorldDb, storyId: number, person: Person, rush: Rush): string {
+  const { does } = rush;
+  const spent = spentWhy(rush, actsSpent(world, storyId, person.id));
+  if (spent) return spent;
+  const turn = turnLeftNow(world, storyId, person.id);
+  const lacks = turn ? missing(turn.left, turn.mine, ["bonus"]) : "";
+  if (lacks) return lacks;
+  const { speed } = vitalsNow(world, storyId, person.id);
+  if (does.is === "leaps" || does.is === "charges") {
+    if (countedConditions(world, storyId, person.id).some((c) => bookCondition(c.name)?.key === "prone")) return `They are on the ground, and ${does.is === "leaps" ? "do not jump" : "charge nobody"} from there.`;
+    if (speed <= 0 || turn?.left.still) return "They cannot move from where they are.";
+  }
+  if (does.is === "leaps" && turn && feetLeft(turn.left, speed) < does.costs) return `It takes ${does.costs} feet of their movement, and they have ${feetLeft(turn.left, speed)} left.`;
+  if (does.is === "rampages") {
+    if (!attacksOf(sheetIn(world, storyId, person.id)).some((a) => a.name === does.attack)) return `Their sheet has no ${does.attack}.`;
+    if (!turn || bloodOn(linesNow(world, storyId), person.id) === undefined) return "It comes right after they damage somebody who was Bloodied already.";
+  }
+  if (does.is === "hastens" && !turn) return "It is for a fight, where feet are counted.";
+  if (does.is === "charges" && marks(world, storyId, person, rush).length === 0) return "There is no enemy they can see and run straight at.";
+  if (does.is === "reels" && marks(world, storyId, person, rush).length === 0) return `Nobody within ${does.within} feet of them is held by their ${does.by}.`;
+  return "";
+}
+
+/** What each of them looks like on the screen where class features are used, and why one cannot be used now. */
+export function rushViews(world: WorldDb, storyId: number, person: Person): ActionView[] {
+  return rushesOf(sheetIn(world, storyId, person.id)).map((rush): ActionView => {
+    const aims = rush.does.is === "charges" || rush.does.is === "reels";
+    return {
+      id: `${ACT_ID}${rush.name}`,
+      name: rush.name,
+      feature: rush.name,
+      says: rush.text,
+      takes: "bonus",
+      costs: "a Bonus Action",
+      asks: aims ? [{ kind: "target", label: rush.does.is === "charges" ? "Who they run at" : "Who they pull closer", self: false, others: true, only: marks(world, storyId, person, rush) }] : [],
+      why: rushWhy(world, storyId, person, rush),
+    };
+  });
+}
+
+/** Somebody uses one of them. `{ personId, action, target? }`: its id, and whom it is for where it is for somebody. */
+export function useRush(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
+  const { scene, r, person, here, sheet } = askedOf(world, storyId, raw, opts);
+  const rush = rushesOf(sheet).find((x) => x.name === askedFor(raw));
+  if (!rush) throw new UserError(`${person.name}'s sheet has no such action.`, 409);
+  const why = rushWhy(world, storyId, person, rush);
+  if (why) throw new UserError(`${person.name}: ${why}`, 409);
+  const { does } = rush;
+  const target = here.includes(Number(r.target)) ? world.getPerson(Number(r.target)) : undefined;
+  if (does.is === "charges" || does.is === "reels") {
+    if (!target) throw new UserError(`Say who ${rush.name} is for.`);
+    mustReach(world, storyId, person, target);
+    if (!marks(world, storyId, person, rush).includes(target.id)) throw new UserError(does.is === "charges" ? `${person.name} cannot run straight at ${target.name} from where they are.` : `${target.name} is not held by ${person.name}'s ${does.by}, or is more than ${does.within} feet away.`, 409);
+  }
+
+  beginRoll("use", raw);
+  const use: UseRoll = { personId: person.id, who: person.name, action: `${ACT_ID}${rush.name}`, name: rush.name, spent: [], notes: rush.yours ? [`For the story to tell: ${rush.yours}`] : [] };
+  const away: Apart[] = [];
+  let spends: Omit<Spends, "personId"> = { costs: ["bonus"] };
+  let says = "";
+  let way: Way | null | undefined;
+  if (does.is === "teleports") {
+    use.jump = { feet: does.feet };
+    says = `${person.name} vanishes, and stands somewhere else they could see, no more than ${does.feet} feet away.`;
+  } else if (does.is === "leaps") {
+    use.jump = { feet: does.feet, leaps: true };
+    spends = { costs: ["bonus"], feet: does.costs };
+    says = `${person.name} springs, and can come down anywhere within ${does.feet} feet.`;
+  } else if (does.is === "charges") {
+    way = chargeAt(world, storyId, person, does.half, target!.id);
+    // On a map the run is made at once: it takes as many feet as it gives, and nothing of their own.
+    spends = { costs: ["bonus"], gives: { feet: way ? way.feet : chargeFeet(vitalsNow(world, storyId, person.id).speed, does.half) } };
+    says = `${person.name} charges straight at ${target!.name}.`;
+  } else if (does.is === "rampages") {
+    spends = { costs: ["bonus"], gives: { half: true, blow: does.attack } };
+    says = `The sight of blood drives ${person.name} on: up to half their Speed, and one ${does.attack} more.`;
+  } else if (does.is === "reels") {
+    away.push({ personId: target!.id, near: person.id, feet: does.feet });
+    says = `${person.name} pulls ${target!.name} up to ${does.feet} feet closer.`;
+  } else {
+    use.what = "Disengage";
+    spends = { costs: ["bonus"], dash: true };
+    says = `${person.name} moves twice as fast, and nobody gets an opening at them.`;
+  }
+  const paid = charge(world, storyId, person, ({ left, mine }) => ((lacks) => (lacks ? { problem: lacks } : spends))(missing(left, mine, ["bonus"])));
+  const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...paid, ...(away.length > 0 ? { away } : {}) };
+  const first = writeRoll(world, { storyId, sceneId: scene.id, text: `Special action. ${person.name} uses ${rush.name}. ${says}`, data: roll }).id;
+  if (way) {
+    walkWay(world, storyId, person.id, way);
+    markTell(world, storyId, first, world.listMessages(storyId).filter((m) => m.id >= first).length);
+  }
+  return roll;
+}
