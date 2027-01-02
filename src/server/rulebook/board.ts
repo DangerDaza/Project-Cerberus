@@ -62,6 +62,7 @@ import { pursues, shrieksAt } from "./vanish.ts";
 import { douses, searedNow, sears } from "./nearby.ts";
 import { settleBursts } from "./traits.ts";
 import { skyOver, type Sky } from "../../shared/rulebook-storm.ts";
+import { sunkAt } from "../../shared/rulebook-water.ts";
 
 const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
 
@@ -598,11 +599,12 @@ function goesWay(world: WorldDb, storyId: number, personId: number, way: Way, ho
         : path.length > 0 && how.over
         ? `${me.name} ${how.runs ? `charges ${path.length * SQUARE_FEET} feet` : `comes ${feetApart(from, end)} feet closer`}${ends.length > 0 ? `, ${ends.join(" and ")}` : ""}, and over whoever is in the way.`
         : path.length > 0
-        ? walkWords(feetOf === personId ? me.name : bodyWalks(nameOf(feetOf), me.name), path.length * 5, last ? meets : [], { dash: runs, crawls: v.walker.crawls === true, flies: v.wings !== undefined && v.walker.flies === true, drags: grips.map(nameOf), feet, ends })
+        ? walkWords(feetOf === personId ? me.name : bodyWalks(nameOf(feetOf), me.name), path.length * 5, last ? meets : [], { dash: runs, crawls: v.walker.crawls === true, flies: v.wings !== undefined && v.walker.flies === true, swims: sunkAt(now.ground, { ...v.walker, x: from.x, y: from.y }), drags: grips.map(nameOf), feet, ends })
         : `${me.name} makes to leave ${past.map((p) => nameOf(p.personId)).join(" and ")}.`;
     // A Champion's step after a Critical Hit is walked first, and is none of the turn's own feet.
     const speed = Math.max(0, vitalsNow(world, storyId, personId).speed - slowedBy(stanceNow(world, storyId), personId));
-    const spends: Spends | undefined = charge(world, storyId, { id: personId, name: me.name }, ({ left, mine }) => (mine ? { costs: first === undefined ? costs : [], feet: Math.max(0, feet - stepFeet(left, speed)), ...(runs && first === undefined ? { dash: true as const } : {}) } : { problem: "It is not their turn yet." })).spends;
+    // A way that is part of a Reaction is walked in somebody else's turn, and takes nothing of their own (ink.ts).
+    const spends: Spends | undefined = how.paid && !turnLeftNow(world, storyId, personId)?.mine ? undefined : charge(world, storyId, { id: personId, name: me.name }, ({ left, mine }) => (mine ? { costs: first === undefined ? costs : [], feet: Math.max(0, feet - stepFeet(left, speed)), ...(runs && first === undefined ? { dash: true as const } : {}) } : { problem: "It is not their turn yet." })).spends;
     const id = writeMove(
       world,
       storyId,

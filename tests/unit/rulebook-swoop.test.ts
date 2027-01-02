@@ -5,7 +5,6 @@ import type { CreatureEntry } from "../../src/shared/rulebook.ts";
 import { ACT_ID } from "../../src/shared/rulebook-acts.ts";
 import { heightOf } from "../../src/shared/rulebook-aloft.ts";
 import { sheetFromStatBlock } from "../../src/shared/rulebook-sheet.ts";
-import type { Sheet } from "../../src/shared/rulebook-play.ts";
 import { srd } from "../../src/server/rulebook/library.ts";
 import { lastingNow } from "../../src/server/rulebook/stance.ts";
 import { useFeature, usesView } from "../../src/server/rulebook/uses.ts";
@@ -14,7 +13,7 @@ import { spellFight, vitals, type SpellFight } from "../helpers/spellfight.ts";
 
 const book = srd();
 const plain = (s: string): string => s.replace(/\u2019/g, "'").replace(/\*/g, "");
-const beast = (name: string): Sheet => ((entry) => sheetFromStatBlock(entry, book.entry(entry.id)!.statBlock!).sheet as Sheet)((book.ofKind("creature") as CreatureEntry[]).find((x) => x.name === name)!);
+const beast = (name: string): Record<string, unknown> => ((entry) => sheetFromStatBlock(entry, book.entry(entry.id)!.statBlock!).sheet as unknown as Record<string, unknown>)((book.ofKind("creature") as CreatureEntry[]).find((x) => x.name === name)!);
 const quiet = { writing: false };
 
 let f: SpellFight;

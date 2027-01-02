@@ -11,6 +11,7 @@ import { AROUND_STEP, areaOf, beginsCame, beginsLabel, caught, comesOverWords, d
 import type { Fighter, FightState } from "../../shared/rulebook-fight.ts";
 import { canAct, damageTypeFrom, type BookEvent, type Stood } from "../../shared/rulebook-full.ts";
 import { holding } from "../../shared/rulebook-grapple.ts";
+import { INK } from "../../shared/rulebook-ink.ts";
 import { feebleDie, GIVEN_CONDITIONS, SPEED_ZERO, dealtBy, feebleDamageWhy, lastingFeeble, lastingSprint, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { outside } from "../../shared/rulebook-wards.ts";
 import { ownDoes } from "../../shared/rulebook-own-now.ts";
@@ -40,6 +41,7 @@ import { charge, lastingNow, linesNow, stanceNow } from "./stance.ts";
 import { opening } from "./tell.ts";
 import { vitalsNow } from "./used.ts";
 import { inAura } from "./wards.ts";
+import { isSunk } from "./water.ts";
 import { boardNow, stepsOut } from "./board.ts";
 
 const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
@@ -278,6 +280,8 @@ function asMet(g: Given): Given {
 export function spared(world: WorldDb, storyId: number, g: Given, personId: number): boolean {
   // What lies on the ground does nothing to whoever is above it (docs/rulebook.md R159).
   if (passesOver(lastingNow(world, storyId), g.source, personId)) return true;
+  // Ink is in the water, and so is whoever it hides (docs/rulebook.md R287).
+  if (g.source === INK && !isSunk(world, storyId, personId)) return true;
   // "The spider ignores movement restrictions caused by webs" (docs/rulebook.md R243).
   if (g.source === "Web" && traitOf(sheetIn(world, storyId, personId), "webs")) return true;
   // Nor does any area reach somebody on another plane, or shut in a sphere (R172).

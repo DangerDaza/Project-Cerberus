@@ -11,6 +11,7 @@
 // how it came out, so that one that failed can be mended: a Bardic Inspiration
 // die added to it, or the saving throw made again (src/shared/rulebook-mend.ts).
 
+import { settleInks } from "./ink.ts";
 import { settleSplits } from "./split.ts";
 import { settleWasted } from "./curses.ts";
 import { limpDrops } from "./drops.ts";
@@ -176,6 +177,8 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
   if ((shoved.length > 0 || (line.data.use && (line.data.board?.stands?.length || line.data.gives?.some((g) => g.what === "possessed")))) && !turned && !answersNow(world, line.storyId)) settleAreas(world, line.storyId);
   // An ooze it got at comes apart (docs/rulebook.md R233).
   if (!turned && !answersNow(world, line.storyId)) settleSplits(world, line.storyId);
+  // An octopus it hurt under water lets out its ink (docs/rulebook.md R287).
+  if (!turned && !answersNow(world, line.storyId)) settleInks(world, line.storyId);
   // Whoever has nothing left of their Hit Point maximum dies of it (docs/rulebook.md R261).
   if (!turned) settleWasted(world, line.storyId, line.data);
   // The bead of a Delayed Blast Fireball whose spell the line ended explodes (docs/rulebook.md R154), once nothing of

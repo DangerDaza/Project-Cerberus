@@ -13,6 +13,7 @@
 
 import { deflects, shieldWould, type ANSWER_IDS } from "./rulebook-answers.ts";
 import { bardicDie } from "./rulebook-classes.ts";
+import { inkWould } from "./rulebook-ink.ts";
 import { signed } from "./rulebook-play.ts";
 
 /** What sets a Reaction off: an attack roll that hit (or Magic Missile), damage taken, harm that got at them whether it did anything or not, or a spell being cast. */
@@ -59,6 +60,8 @@ export interface Reactor {
   off?: string;
   /** What was done has them come apart. */
   parts?: true;
+  /** They are under water, and go off from there as they let their ink out. */
+  sunk?: "goes" | "stays";
   /** Whom it is done with or to. For an ally who takes the blow: their Armor Class, the Hit Points they have, and whether somebody strikes as the two change places. */
   mark?: { who: string; ac?: number; hp?: number; opens?: true };
 }
@@ -182,6 +185,8 @@ export const REACTIONS: readonly ReactionRule[] = [
   { id: "protection", name: "Protection", on: "hit", who: "guard", is: "act", order: "before", fits: (m, r) => r.guard !== undefined && m.hits.length > 0, would: (m, r) => `${m.to} would have ${r.guard} more Armor Class until its next turn. ${shieldWould(m.hits[0]!, r.guard).words}`, worth: (m, r) => turned(m, r.guard ?? 0) + 3 },
   // An enemy's comes by itself, whatever did it harm (src/server/rulebook/split.ts): the app weighs nothing here.
   { id: "split", name: "Split", on: "met", who: "target", is: "act", order: "after", fits: (_, r) => r.parts === true, would: (m) => `${m.to} comes apart in two, each one size smaller and with half the Hit Points.` },
+  // And so does an enemy's ink (src/server/rulebook/ink.ts).
+  { id: "ink-cloud", name: "Ink Cloud", on: "hurt", who: "target", is: "act", order: "after", harm: true, fits: (_, r) => r.sunk !== undefined, would: (m, r) => inkWould(m.to, r.sunk === "goes") },
 ];
 
 export const reactionNamed = (id: string): ReactionRule | undefined => REACTIONS.find((r) => r.id === id);

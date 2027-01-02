@@ -47,6 +47,9 @@ export const OBSCURED: Readonly<Record<string, { dark?: true }>> = {
   "Darkness Aura": { dark: true },
   // spells/spell-descriptions/sleet-storm: "The area is Heavily Obscured, and exposed flames in the area are doused."
   "Sleet Storm": {},
+  // monsters-a-z/giant-octopus: "The Cube is Heavily Obscured for 1 minute or until a strong current or similar effect
+  // disperses the ink."
+  "Ink Cloud": {},
 };
 
 const hiding = (source: string): { dark?: true } | undefined => {

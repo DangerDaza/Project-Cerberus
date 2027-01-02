@@ -37,6 +37,7 @@ const AREA_NAMES: Readonly<Record<string, string>> = {
   "Fog Cloud": "the fog",
   Darkness: "the darkness",
   "Darkness Aura": "the darkness",
+  "Ink Cloud": "the ink",
   "Sleet Storm": "the sleet",
   "Spike Growth": "the spikes",
   "Guardian of Faith": "the guardian's reach",

@@ -8,6 +8,7 @@ import { standOf } from "../../shared/rulebook-board.ts";
 import type { ActionView, UseRoll } from "../../shared/rulebook-classes.ts";
 import { droppedFor } from "../../shared/rulebook-heat-metal.ts";
 import { fellFor } from "../../shared/rulebook-drops.ts";
+import { INK_STAYS } from "../../shared/rulebook-ink.ts";
 import { squaresOf, type Stand } from "../../shared/rulebook-map.ts";
 import { retortsOf, type Retort } from "../../shared/rulebook-retorts.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -21,6 +22,7 @@ import { standingNow } from "./full.ts";
 import { sizedSheet } from "./grapple.ts";
 import { wearerOf } from "./guardian.ts";
 import { feetNow } from "./react.ts";
+import { inkAsks, inks, inkWhy } from "./ink.ts";
 import { sheetIn } from "./shape.ts";
 import { canSplit, comesApart } from "./split.ts";
 import { charge, lastingNow } from "./stance.ts";
@@ -38,6 +40,9 @@ const ITSELF = "It comes by itself, as somebody near begins a turn or ends a mov
 const onFoot = (x: Retort): boolean => x.does.is === "stares" || x.does.is === "follows" || x.does.is === "shrieks";
 /** Why there is nothing to press for one of them. */
 const waitsFor = (x: Retort): string => (x.does.is === "helps" ? HELPS : onFoot(x) ? ITSELF : WAITS);
+
+/** One that is pressed: for what somebody else has just done beside them, and not for a blow. */
+const pressed = (x: Retort | undefined): x is Retort & { does: { is: "inks"; cube: number; near: number } } => x?.does.is === "inks" && x.does.near !== undefined;
 
 const askedFor = (raw: unknown): string => ((id) => (typeof id === "string" && id.startsWith(ACT_ID) ? id.slice(ACT_ID.length) : ""))((raw as { action?: unknown } | null)?.action);
 
@@ -103,9 +108,18 @@ export function marksNow(world: WorldDb, storyId: number, person: Person, retort
     .sort((a, b) => b.hp! - a.hp!);
 }
 
-/** What each of them looks like on the screen where class features are used. None is pressed there. */
+/** What each of them looks like on the screen where class features are used. Only an octopus's ink is ever pressed there. */
 export function retortViews(world: WorldDb, storyId: number, person: Person): ActionView[] {
-  return retortsOf(sheetIn(world, storyId, person.id)).map((x) => ({ id: `${ACT_ID}${x.name}`, name: x.name, feature: x.name, says: x.text, takes: "reaction", costs: "a Reaction", asks: [], why: waitsFor(x) }));
+  return retortsOf(sheetIn(world, storyId, person.id)).map((x) => ({
+    id: `${ACT_ID}${x.name}`,
+    name: x.name,
+    feature: x.name,
+    says: x.text,
+    takes: "reaction",
+    costs: "a Reaction",
+    asks: pressed(x) ? inkAsks() : [],
+    why: pressed(x) ? spentWhy(x, actsSpent(world, storyId, person.id)) || inkWhy(world, storyId, person, x.does.near) : waitsFor(x),
+  }));
 }
 
 /**
@@ -116,7 +130,10 @@ export function retortViews(world: WorldDb, storyId: number, person: Person): Ac
 export function useRetort(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean; answering?: true }): DiceRoll {
   const { scene, r, person } = askedOf(world, storyId, raw, opts);
   const asked = retortsOf(sheetIn(world, storyId, person.id)).find((x) => x.name === askedFor(raw));
-  if (!opts.answering || asked?.does.is === "helps") throw new UserError(`${person.name}: ${asked ? waitsFor(asked) : WAITS}`, 409);
+  if (pressed(asked) && !opts.answering) {
+    const why = inkWhy(world, storyId, person, asked.does.near);
+    if (why) throw new UserError(`${person.name}: ${why}`, 409);
+  } else if (!opts.answering || asked?.does.is === "helps") throw new UserError(`${person.name}: ${asked ? waitsFor(asked) : WAITS}`, 409);
   const back = r.back === true ? asked : undefined;
   if (back?.does.is === "catches") return useAct(world, storyId, { personId: person.id, target: r.target }, { writing: opts.writing, answers: { act: readAct({ name: back.name, text: back.does.back })!, paid: true, asked: raw } });
   const retort = retortNow(world, storyId, person, askedFor(raw));
@@ -160,6 +177,7 @@ export function useRetort(world: WorldDb, storyId: number, raw: unknown, opts: {
   }
 
   if (does.is === "splits") return comesApart(world, storyId, person, use, write);
+  if (does.is === "inks") return inks(world, storyId, person, does, r.choice !== INK_STAYS, write);
 
   const ally = world.getPerson(Number(r.target));
   const board = boardNow(world, storyId);

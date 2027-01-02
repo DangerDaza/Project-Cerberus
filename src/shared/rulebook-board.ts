@@ -638,10 +638,10 @@ export function ranAt(lines: readonly ((BoardLine & { tell?: { moved?: { personI
 }
 
 /** The line of a walk. `beside`: who of the other side they end beside. `feet`: what it cost them, where that is more than the way is long. */
-export function walkWords(who: string, long: number, beside: readonly string[], how: { dash?: boolean; crawls?: boolean; /** On wings (docs/rulebook.md R236). */ flies?: boolean; drags?: readonly string[]; feet?: number; /** Into and out of which areas it takes them. */ ends?: readonly string[] } = {}): string {
+export function walkWords(who: string, long: number, beside: readonly string[], how: { dash?: boolean; crawls?: boolean; /** On wings (docs/rulebook.md R236). */ flies?: boolean; /** Under water (docs/rulebook.md R284). */ swims?: boolean; drags?: readonly string[]; feet?: number; /** Into and out of which areas it takes them. */ ends?: readonly string[] } = {}): string {
   const list = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
-  const goes = how.crawls ? "crawls" : how.flies ? "flies" : how.dash ? "runs" : "walks";
-  const cost = (how.feet ?? 0) > long ? ` (${how.feet} feet of movement)` : how.flies && how.dash ? " at full speed" : "";
+  const goes = how.crawls ? "crawls" : how.flies ? "flies" : how.swims ? "swims" : how.dash ? "runs" : "walks";
+  const cost = (how.feet ?? 0) > long ? ` (${how.feet} feet of movement)` : (how.flies || how.swims) && how.dash ? " at full speed" : "";
   return `${who} ${goes} ${long} feet${cost}${how.drags?.length ? `, dragging ${list(how.drags)} along` : ""}${how.ends?.length ? `, ${how.ends.join(" and ")}` : ""}${beside.length > 0 ? `, and stands beside ${list(beside)}` : ""}.`;
 }
 

@@ -49,8 +49,10 @@ import { classLevel, totalLevel } from "../../shared/rulebook-multi.ts";
 import type { Fighter } from "../../shared/rulebook-fight.ts";
 import { ACT_ID } from "../../shared/rulebook-acts.ts";
 import { retortsOf } from "../../shared/rulebook-retorts.ts";
+import { INK_GOES, INK_STAYS } from "../../shared/rulebook-ink.ts";
 import { wearerOf } from "./guardian.ts";
 import { whirlsOff } from "./vanish.ts";
+import { isSunk } from "./water.ts";
 
 /** What waits for an answer. */
 interface Waiting {
@@ -258,6 +260,13 @@ function waysOf(world: WorldDb, storyId: number, waits: Waiting, fighters: reado
     if (retort?.does.is === "catches") me.off = `${retort.does.off.count}d${retort.does.off.sides} + ${retort.does.off.plus}`;
     if (retort?.does.is === "splits" && comesApartAt(roll, personId, retort.does)) me.parts = true;
     const choice = { id: rule.id, personId, who: who.name, name: rule.name };
+    // Where it goes is theirs to say: off from there, or nowhere.
+    if (retort?.does.is === "inks") {
+      const sunk = isSunk(world, storyId, personId);
+      for (const [amount, does] of (sunk ? [[1, "goes"], [0, "stays"]] : []) as [number, "goes" | "stays"][]) ways.push({ choice: { ...choice, would: rule.would(m, { ...me, sunk: does }), amount, paid: amount ? INK_GOES.toLowerCase() : INK_STAYS.toLowerCase() }, rule, m, me });
+      taken.add(`${rule.id}/${personId}`);
+      return;
+    }
     if (order === "before" && !usable(world, storyId, personId)) me.down = true;
     // One that is done with somebody, or to somebody, is a way of its own for each of them.
     const marks = retort && marksNow(world, storyId, { id: personId, name: who.name }, retort, doer.personId);
@@ -410,7 +419,7 @@ function carryOut(world: WorldDb, storyId: number, waits: Waiting, chosen: Answe
   const order = orderOf(rule, roll);
   /** The Reaction itself, by the code it goes through at any other time. */
   const react = (): DiceRoll => {
-    if (rule.is !== "spell") return useFeature(world, storyId, { personId: chosen.personId, action: rule.is === "act" ? `${ACT_ID}${rule.name}` : chosen.id, ...(chosen.at === undefined ? {} : { target: chosen.at }) }, { ...opts, ...(order === "before" || rule.is === "act" ? { answering: true as const } : {}), kinds: momentOf(roll, chosen.personId, chosen.who)?.m.kinds ?? [] });
+    if (rule.is !== "spell") return useFeature(world, storyId, { personId: chosen.personId, action: rule.is === "act" ? `${ACT_ID}${rule.name}` : chosen.id, ...(chosen.at === undefined ? {} : { target: chosen.at }), ...(rule.id === "ink-cloud" && chosen.amount === 0 ? { choice: INK_STAYS } : {}) }, { ...opts, ...(order === "before" || rule.is === "act" ? { answering: true as const } : {}), kinds: momentOf(roll, chosen.personId, chosen.who)?.m.kinds ?? [] });
     const casting = castingView(world, storyId).find((c) => c.personId === chosen.personId);
     const ready = castable(casting, rule, turnLeftNow(world, storyId, chosen.personId)!);
     const pay = ready?.pays.find((p) => chosen.amount === undefined || p.slot === chosen.amount);

@@ -7,6 +7,7 @@
 // on.
 
 import { stormDice } from "../../shared/rulebook-storm.ts";
+import { inksAtTurnEnd, settleInks } from "./ink.ts";
 import { settleSplits } from "./split.ts";
 import { climbsByItself, digestsAtTurnEnd, settleSwallows, spitsAtTurnEnd } from "./swallow.ts";
 import { banishedForGood, blinksAtTurnEnd, settleWards } from "./wards.ts";
@@ -305,6 +306,7 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   // Whoever a blow drove into a spell's area while a Reaction to it was waited for (docs/rulebook.md R132).
   settleAreas(world, storyId);
   settleSplits(world, storyId);
+  settleInks(world, storyId);
   settleBursts(world, storyId);
   settleSwallows(world, storyId);
   settleHolds(world, storyId);
@@ -322,6 +324,8 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   let next = nextUp(state.fighters, from, state.round, noTurn, state.again);
   if (!next) throw new UserError("Nobody left in the fight can take a turn. End the fight.", 409);
   if (!legend) turnEnds(world, storyId, sceneId, state);
+  // An octopus somebody has stayed beside is off behind its ink (ink.ts; docs/rulebook.md R287).
+  if (!legend) inksAtTurnEnd(world, storyId, state.turn);
   // A Hydra grows two heads for each it lost (heads.ts; docs/rulebook.md R254).
   if (!legend) growsHeads(world, storyId, state.turn);
   settleBursts(world, storyId);

@@ -6,6 +6,7 @@
 
 import { areaOf, outOfArea, standsIn } from "../../shared/rulebook-area.ts";
 import { standOf, type Board } from "../../shared/rulebook-board.ts";
+import { INK } from "../../shared/rulebook-ink.ts";
 import type { Given, Lift } from "../../shared/rulebook-lasting.ts";
 import type { Stand } from "../../shared/rulebook-map.ts";
 import { spillOf } from "../../shared/rulebook-spills.ts";
@@ -96,7 +97,7 @@ export function crossings(world: WorldDb, storyId: number, board: Board): Crossi
     const has = (z: Zone): Given | undefined => mine.find((g) => g.by === z.given.by && g.source === z.given.source);
     const into = zones.filter((z) => z.given.out !== undefined && !has(z) && isIn(z.squares, at) && !spared(world, storyId, z.given, f.personId));
     // Whoever has gone into somebody's body stands in nothing any more: the body does (docs/rulebook.md R276).
-    const out = zones.flatMap((z) => (has(z) && (!isIn(z.squares, at) || bodyOf(lasting, f.personId)) ? [has(z)!] : []));
+    const out = zones.flatMap((z) => (has(z) && (!isIn(z.squares, at) || bodyOf(lasting, f.personId) || (z.given.source === INK && spared(world, storyId, z.given, f.personId))) ? [has(z)!] : []));
     return into.length + out.length > 0 ? [{ personId: f.personId, who: f.name, into, out }] : [];
   });
 }

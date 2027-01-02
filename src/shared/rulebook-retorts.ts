@@ -3,7 +3,7 @@
 // and an ooze's Split, which answers whatever harm was done to it (R233). One answers no blow at all but a roll that
 // somebody makes, and mends it where it failed (rulebook-mend.ts): a Sphinx of Wonder's Burst of Ingenuity (R237). And
 // three answer what somebody does on their feet (R253): a Chain Devil's Unnerving Gaze, a Nalfeshnee's Pursuit and a
-// Shrieker Fungus's Shriek.
+// Shrieker Fungus's Shriek. An octopus's Ink Cloud answers harm, or somebody who stays beside it (R287).
 // They are kept on the sheet beside its other actions, by their words, and each is a row of the table every Reaction to
 // a hit is in (rulebook-reactions.ts), so they are offered, paid for and carried out as Shield and Uncanny Dodge are.
 
@@ -31,7 +31,9 @@ export type Answers =
   /** Whoever ends their move no farther off than `feet` has it beside them, within `near` of where they are. */
   | { is: "follows"; feet: number; near: number }
   /** Whoever walks no farther off than `feet` has it shriek, and it is heard `heard` feet away. */
-  | { is: "shrieks"; feet: number; heard: number };
+  | { is: "shrieks"; feet: number; heard: number }
+  /** Ink in a Cube with sides of `cube` feet about itself, and up to its Swim Speed away from there: when it is hurt under water, or somebody ends a turn no farther off than `near`. */
+  | { is: "inks"; cube: number; near?: number };
 
 export interface Retort {
   /** Its name, without how often it can be used. */
@@ -96,6 +98,12 @@ const READS: readonly { says: RegExp; reads: (m: RegExpExecArray) => Answers }[]
   {
     says: new RegExp(`^Trigger: A creature or a source of Bright Light moves within (\\d+) feet of the ${IT}\\. Response: The ${IT} emits a shriek audible within (\\d+) feet of itself for 1 minute or until the ${IT} dies\\.$`),
     reads: (m) => ({ is: "shrieks", feet: Number(m[1]), heard: Number(m[2]) }),
+  },
+  {
+    says: new RegExp(
+      `^Trigger: (?:The ${IT} takes damage|A creature ends its turn within (\\d+) feet of the ${IT}) while underwater\\. Response: The ${IT} releases ink that fills a (\\d+)-foot Cube centered on itself, and the ${IT} moves up to its Swim Speed\\. The Cube is Heavily Obscured for 1 minute or until a strong current or similar effect disperses the ink\\.$`,
+    ),
+    reads: (m) => ({ is: "inks", cube: Number(m[2]), ...(m[1] ? { near: Number(m[1]) } : {}) }),
   },
 ];
 
