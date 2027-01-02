@@ -203,7 +203,9 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
   const turn = turnLeftNow(world, storyId, personId);
   const speed = Math.max(0, vitalsNow(world, storyId, personId).speed - slowedBy(stance, personId));
   const held = holding(lasting, personId);
-  const drags = held.length > 0 && dragCost(sizedSheet(world, storyId, personId), held.map((h) => sizedSheet(world, storyId, h.personId)), ownDrags(classStateOf(sheetIn(world, storyId, personId)))) === 2;
+  // "the Grappled target moves with it, costing it no extra movement": a Shambling Mound's (docs/rulebook.md R235).
+  const light = new Set(lasting.filter((g) => g.what === "swept" && g.light && g.by === personId).map((g) => g.personId));
+  const drags = held.length > light.size && dragCost(sizedSheet(world, storyId, personId), held.filter((h) => !light.has(h.personId)).map((h) => sizedSheet(world, storyId, h.personId)), ownDrags(classStateOf(sheetIn(world, storyId, personId)))) === 2;
   // Whoever they drag goes along, and so does what clings to them, which slows nobody (docs/rulebook.md R222).
   const along = [...held.map((h) => h.personId), ...clingersOf(lasting, personId).map((g) => g.by)];
   const clings = clingsTo(lasting, personId);
@@ -331,6 +333,10 @@ export interface WalkHow {
   slips?: boolean;
   /** One jump, paid for already (rushes.ts). */
   leaps?: true;
+  /** It takes them into other people's spaces, for an action of this name (engulf.ts). */
+  over?: string;
+  /** Its feet are that action's, and none of their turn's. */
+  paid?: true;
 }
 
 /** After how many steps of a way somebody comes into an area: whoever walks, or whoever an area around them comes over. */
@@ -366,13 +372,13 @@ export function walkWay(world: WorldDb, storyId: number, personId: number, way: 
     settleReady(world, storyId);
     if (!standingView(world, storyId).some((s) => s.personId === personId && canAct(s.standing))) return false;
   }
-  const runs = way.feet > v.feet;
+  const runs = !how.paid && way.feet > v.feet;
   const costs = hurryCosts(v.hurry, { dash: runs, slips: how.slips === true }, v.sprint === true, v.slinks === true);
   if (!costs) throw new UserError(`${me.name} has nothing left this turn to ${how.slips ? "take the Disengage action" : "take the Dash action"} with.`, 409);
   /** What each step of it costs. Whoever is stopped on the way has spent the feet as far as they got. */
-  let each = (how.leaps ? null : costOf(walkedGround(board.ground, v.areas), v.walker, v.others, way.path)) ?? way.path.map(() => way.feet / way.path.length);
+  let each = how.paid ? way.path.map(() => 0) : (how.leaps ? null : costOf(walkedGround(board.ground, v.areas), v.walker, v.others, way.path)) ?? way.path.map(() => way.feet / way.path.length);
   const grips = holding(lastingNow(world, storyId), personId).map((h) => h.personId);
-  const held = [...new Set([...grips, ...clingersOf(lastingNow(world, storyId), personId).map((g) => g.by)])].flatMap((id) => standOf(board, id) ?? []);
+  const held = [...new Set([...grips, ...clingersOf(lastingNow(world, storyId), personId).map((g) => g.by)])].flatMap((id) => board.stands.find((s) => s.personId === id) ?? []);
   const nameOf = (id: number): string => fight.fighters.find((f) => f.personId === id)?.name ?? "";
   const past = how.slips ? [] : way.past;
   const onto = meetsAt(world, storyId, board, fight, standOf(board, personId)!, way.path);
@@ -403,6 +409,8 @@ export function walkWay(world: WorldDb, storyId: number, personId: number, way: 
     const says =
       path.length > 0 && how.leaps
         ? `${me.name} leaps ${feetApart(from, end)} feet${ends.length > 0 ? `, ${ends.join(" and ")}` : ""}${meets.length > 0 ? `, and lands beside ${listed(meets)}` : ""}.`
+        : path.length > 0 && how.over
+        ? `${me.name} comes ${feetApart(from, end)} feet closer${ends.length > 0 ? `, ${ends.join(" and ")}` : ""}, and over whoever is in the way.`
         : path.length > 0
         ? walkWords(me.name, path.length * 5, last ? meets : [], { dash: runs, crawls: v.walker.crawls === true, drags: grips.map(nameOf), feet, ends })
         : `${me.name} makes to leave ${past.map((p) => nameOf(p.personId)).join(" and ")}.`;
@@ -412,7 +420,7 @@ export function walkWay(world: WorldDb, storyId: number, personId: number, way: 
     const id = writeMove(
       world,
       storyId,
-      { who: "", you: "", says, moved: { personId, left: was.filter((x) => !is.includes(x)), near: is.filter((x) => !was.includes(x)), path: [...path] }, ...(how.slips && first === undefined ? { slips: { personId, who: me.name } } : {}) },
+      { who: "", you: "", says, moved: { personId, left: was.filter((x) => !is.includes(x)), near: is.filter((x) => !was.includes(x)), path: [...path], ...(how.over ? { over: how.over } : {}) }, ...(how.slips && first === undefined ? { slips: { personId, who: me.name } } : {}) },
       { ...(spends ? { spends } : {}), ...(stands.length > 0 ? { board: { stands } } : {}), ...(cross ? crossed(world, storyId, cross) : {}) },
     );
     first ??= id;

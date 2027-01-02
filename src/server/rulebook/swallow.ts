@@ -5,6 +5,7 @@
 // Each is a line of its own, and the app's doing: `began` says so, and "Take it back" passes over it. Climbing out is the
 // exception: it is somebody's own move, and comes off like any.
 
+import { engulfed, outCame } from "../../shared/rulebook-engulf.ts";
 import { ledBy, type FightState } from "../../shared/rulebook-fight.ts";
 import { dealtBy, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { KEEPS_DOWN, outSays, swallowedIn } from "../../shared/rulebook-swallow.ts";
@@ -14,6 +15,7 @@ import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { actsNow } from "./acts.ts";
+import { boardNow } from "./board.ts";
 import { deals, offOf, tells } from "./clings.ts";
 import { apart } from "./dice.ts";
 import { fightNow } from "./fight.ts";
@@ -38,12 +40,13 @@ function linesOfTurn(world: WorldDb, storyId: number): DiceRoll[] {
 
 /** What goes as somebody comes out of it, and that they lie on the ground then: "exiting with the Prone condition". Where they land is the nearest free square to it (rulebook-board.ts). */
 function comesOut(world: WorldDb, storyId: number, g: Given): { lifts: Lift[]; gives?: Given[] } {
-  const lies = stateOf(world, storyId, g.personId) !== "dead" && !lastingNow(world, storyId).some((x) => x.what === "prone" && x.personId === g.personId) && !keptOff(world, storyId, g.personId, "prone", g.by);
+  // "the target escapes and enters the nearest unoccupied space": whoever a cube had is on their feet (docs/rulebook.md R235).
+  const lies = !engulfed(g) && stateOf(world, storyId, g.personId) !== "dead" && !lastingNow(world, storyId).some((x) => x.what === "prone" && x.personId === g.personId) && !keptOff(world, storyId, g.personId, "prone", g.by);
   return { lifts: offOf(lastingNow(world, storyId), g), ...(lies ? { gives: [{ what: "prone", personId: g.personId, who: g.who, by: g.by, source: g.source, until: "fight" }] } : {}) };
 }
 
 function falls(world: WorldDb, storyId: number, g: Given, how: "spat" | "falls"): void {
-  tells(world, storyId, outSays(g.who, nameOf(world, g.by), how), comesOut(world, storyId, g));
+  tells(world, storyId, engulfed(g) ? outCame(g.who, nameOf(world, g.by), true) : outSays(g.who, nameOf(world, g.by), how), comesOut(world, storyId, g));
   // They may land in a spell's area.
   settleAreas(world, storyId);
 }
@@ -114,8 +117,15 @@ export function spitsAtTurnEnd(world: WorldDb, storyId: number): void {
 export function settleSwallows(world: WorldDb, storyId: number): void {
   for (const g of allInside(world, storyId)) {
     const on = lastingNow(world, storyId);
-    const holds = actsNow(world, storyId, g.by).some((a) => a.swallows) && !goneFrom(on, g.by) && !enclosedIn(on, g.by);
-    if (g.slain ? stateOf(world, storyId, g.personId) !== "up" : !holds) falls(world, storyId, g, "falls");
+    const holds = actsNow(world, storyId, g.by).some((a) => a.swallows || a.engulfs) && !goneFrom(on, g.by) && !enclosedIn(on, g.by);
+    // What a cube had in it is let go as it falls apart.
+    if (g.slain ? engulfed(g) || stateOf(world, storyId, g.personId) !== "up" : !holds) falls(world, storyId, g, "falls");
+  }
+  // Whoever something had in its space by a grip is out of it with the end of that grip, however it came (R235).
+  for (const s of boardNow(world, storyId)?.inside ?? []) {
+    if (!s.open || lastingNow(world, storyId).some((g) => g.what === "swept" && g.personId === s.personId && g.by === s.by)) continue;
+    tells(world, storyId, outCame(nameOf(world, s.personId), nameOf(world, s.by), true), { lifts: [{ personId: s.personId, what: "swept", by: s.by }] });
+    settleAreas(world, storyId);
   }
 }
 

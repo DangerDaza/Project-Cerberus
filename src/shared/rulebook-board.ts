@@ -48,6 +48,8 @@ export interface Board {
 export interface Inside extends Stand {
   /** Who swallowed them. */
   by: number;
+  /** They are in that one's space and no farther in (docs/rulebook.md R235): whoever gets at that one gets at them. How large that one is. */
+  open?: Stand["size"];
 }
 
 /**
@@ -73,7 +75,7 @@ const BLINK_FEET = 30;
 export function boardReader(): { take: (line: BoardLine) => void; now: () => Board | null } {
   let board: Board | null = null;
   // Whoever is inside somebody, and how large they are. It is read beside the board, since a fight can be put on a map later.
-  let inside = new Map<number, { by: number; size: Stand["size"] }>();
+  let inside = new Map<number, { by: number; size: Stand["size"]; open: boolean }>();
   /** Whoever no line has given a place to comes out on the nearest free square. */
   const out = (personId: number): void => {
     const was = inside.get(personId);
@@ -83,16 +85,17 @@ export function boardReader(): { take: (line: BoardLine) => void; now: () => Boa
     if (board && was && by && !board.stands.some((s) => s.personId === personId)) board.stands = [...board.stands, { personId, x: (at ?? by).x, y: (at ?? by).y, size: was.size }];
   };
   const reads = (line: BoardLine): void => {
-    for (const x of line.lifts ?? []) if ((x.what === undefined || x.what === "swallowed") && inside.has(x.personId) && (x.by === undefined || x.by === inside.get(x.personId)!.by)) out(x.personId);
+    const frees = (x: { what?: string; personId: number }): boolean => x.what === undefined || (inside.get(x.personId)?.open ? x.what === "swept" || x.what === "grappled" : x.what === "swallowed");
+    for (const x of line.lifts ?? []) if (inside.has(x.personId) && frees(x) && (x.by === undefined || x.by === inside.get(x.personId)!.by)) out(x.personId);
     for (const g of line.gives ?? []) {
-      if (g.what !== "swallowed") continue;
+      if (g.what !== "swallowed" && g.what !== "swept") continue;
       const size = board?.stands.find((s) => s.personId === g.personId)?.size ?? inside.get(g.personId)?.size ?? "medium";
-      inside.set(g.personId, { by: g.by, size });
+      inside.set(g.personId, { by: g.by, size, open: g.what === "swept" });
     }
     if (!board) return;
     board.stands = board.stands.filter((s) => !inside.has(s.personId));
     const { stands } = board;
-    board.inside = [...inside].flatMap(([personId, { by, size }]) => stands.filter((s) => s.personId === by).map((s) => ({ personId, x: s.x, y: s.y, size, by })));
+    board.inside = [...inside].flatMap(([personId, { by, size, open }]) => stands.filter((s) => s.personId === by).map((s) => ({ personId, x: s.x, y: s.y, size, by, ...(open ? { open: s.size } : {}) })));
     if (board.inside.length === 0) delete board.inside;
   };
   return {
@@ -144,10 +147,14 @@ export function boardOf(lines: readonly (BoardLine | null)[]): Board | null {
   return reader.now();
 }
 
+/** What of the map somebody who is inside another takes up: as much as that one, where others get at them as at it. */
+const reachedAt = ({ personId, x, y, size, open }: Inside): Stand => ({ personId, x, y, size: open ?? size });
 /** Where somebody stands, and for whoever has been swallowed where the one that did it does. */
-export const standOf = (board: Pick<Board, "stands" | "inside">, personId: number): Stand | undefined => board.stands.find((s) => s.personId === personId) ?? board.inside?.find((s) => s.personId === personId);
+export const standOf = (board: Pick<Board, "stands" | "inside">, personId: number): Stand | undefined => board.stands.find((s) => s.personId === personId) ?? board.inside?.filter((s) => s.personId === personId).map(reachedAt)[0];
+/** Everybody on the map, whoever is inside another among them. */
+export const bodiesOf = (board: Pick<Board, "stands" | "inside">): Stand[] => [...board.stands, ...(board.inside ?? []).map(reachedAt)];
 /** Who swallowed somebody, or nothing. */
-export const insideOf = (board: Board, personId: number): number | undefined => board.inside?.find((s) => s.personId === personId)?.by;
+export const insideOf = (board: Board, personId: number): number | undefined => board.inside?.find((s) => s.personId === personId && !s.open)?.by;
 
 /** Who of the other side stands within 5 feet of whom, both ways round: what a fight without a map reads from its blows (rulebook-tell.ts). */
 export function besideOf(board: Board, fighters: FightState["fighters"]): Map<number, Set<number>> {

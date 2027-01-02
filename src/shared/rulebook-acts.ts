@@ -11,6 +11,7 @@ import type { DamagePart } from "./rulebook-attack.ts";
 import type { Leaves } from "./rulebook-leaves.ts";
 import type { GivenCondition, Until } from "./rulebook-lasting.ts";
 import { limitOf, words, type ActLimit, type ActWords } from "./rulebook-actwords.ts";
+import { readOver, type Engulfs, type Over, type Sweeps } from "./rulebook-engulf.ts";
 import { readRetort } from "./rulebook-retorts.ts";
 import { readRush } from "./rulebook-rushes.ts";
 import { ABILITIES, ABILITY_NAME, type CreatureSize } from "./rulebook-play.ts";
@@ -33,7 +34,9 @@ export type ActWho =
    */
   | { is: "one"; feet: number; sees?: true; size?: CreatureSize; with?: GivenCondition[]; mine?: GivenCondition[]; willing?: true; down?: true }
   /** Everyone it has hold of. */
-  | { is: "held" };
+  | { is: "held" }
+  /** Everyone in a space it goes into (rulebook-engulf.ts). */
+  | Over;
 
 /** A grip it takes: what getting out is rolled against, what rides on it, and what it does to them meanwhile. */
 export interface ActGrip {
@@ -46,6 +49,10 @@ export interface ActGrip {
   saps?: DamagePart;
   /** Only one at a time. */
   one?: true;
+  /** On nobody who is larger than this. */
+  size?: CreatureSize;
+  /** They are in the space of whoever has them, and go with it (rulebook-engulf.ts). */
+  sweeps?: Sweeps;
 }
 
 /** What holds somebody until it is destroyed. */
@@ -93,6 +100,8 @@ export interface Act {
   rusts?: true;
   /** They are inside whoever did it from then on (rulebook-swallow.ts). */
   swallows?: Swallows;
+  /** Or in the middle of it, where hands can get them out (rulebook-engulf.ts). */
+  engulfs?: Engulfs;
   /** A success keeps them from it for a day. */
   immune?: true;
   /** What of it is for the story to tell. */
@@ -243,7 +252,7 @@ const STEPS: readonly Step[] = [
   step(`${T} has the (${MANY}) conditions?(?: and ${AGAIN}|\\. At the end of each of its turns, the target repeats the save, ending the effect on itself on a success\\. After 1 minute, it succeeds automatically)`, (m, now) => void now.leaves.push(...conditionsIn(m[1]!).map((what) => ({ what, until: "minute" as const, again: true as const })))),
   step(`The target has Disadvantage on Strength-based D20 Tests and subtracts \\d+ \\((\\d+)d(\\d+)\\) from its damage rolls\\. It ${AGAIN}`, (m, now) => void now.leaves.push({ what: "enfeebled", until: "minute", again: true, dice: { count: Number(m[1]), sides: Number(m[2]) } })),
   step(`${T} has the Restrained condition until the web is destroyed \\(AC (\\d+); HP (\\d+); Vulnerability to ([\\w, ]+?) damage; Immunity to ([\\w, ]+?) damage\\)`, (m, now) => void (now.web = { ac: Number(m[1]), hp: Number(m[2]), vulnerable: typesIn(m[3]), immune: typesIn(m[4]) })),
-  step(`(?:${T}|the target is pulled into ${ITS} space and) has the Grappled condition \\(escape DC (\\d+)\\)(, and it has the Restrained condition until the grapple ends)?`, (m, now) => void (now.grip = { escape: Number(m[1]), what: m[2] ? ["restrained"] : [] })),
+  step(`(?:${T}|the target is pulled into ${ITS} space and) has the Grappled condition \\(escape DC (\\d+)\\)(, and it has the Restrained condition until the grapple ends)?`, (m, now) => void (now.grip = { escape: Number(m[1]), what: m[2] ? ["restrained"] : [], ...(/^the target is pulled into/i.test(m[0]) ? { sweeps: { light: true as const } } : {}) })),
   step(`Until the grapple ends, the target has the (${MANY}) conditions?, and it takes ${DICE} at the start of each of its turns`, (m, now) => {
     const starts = partAt(m, 2);
     if (!now.grip || !starts) return false;
@@ -353,6 +362,8 @@ export function readAct(act: ActWords): Act | undefined {
       text,
     };
   }
+  const over = readOver(text);
+  if (over) return { ...limitOf(act.name), ...(act.bonus ? { bonus: true as const } : {}), ...over, leaves: [], half: true, yours: "", text };
   const head = new RegExp(`^(?:The devil conjures a fiery chain to bind a creature\\. |The ape hurls a boulder at a point it can see within (\\d+) feet\\. )?(${ABILITIES.map((a) => ABILITY_NAME[a]).join("|")}) Saving Throw: DC (\\d+), (.+?)\\. (?=(?:First )?Failure: )`).exec(text);
   if (!head) return undefined;
   const ability = ABILITIES.find((a) => ABILITY_NAME[a] === head[2])!;

@@ -11,6 +11,7 @@ import { attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { classStateOf, fastHands, levelIn } from "../../shared/rulebook-classes.ts";
 import { quickOf, quickWords } from "../../shared/rulebook-quick.ts";
 import { clingersOf, clingsTo } from "../../shared/rulebook-clings.ts";
+import { inTheMiddle } from "../../shared/rulebook-engulf.ts";
 import { swallowedBy, swallowedIn } from "../../shared/rulebook-swallow.ts";
 import { berriesCarried, berriesHeld } from "../../shared/rulebook-berries.ts";
 import { goodsWords, noGoods, thingKey } from "../../shared/rulebook-goods.ts";
@@ -80,6 +81,11 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
       const by = g && state.fighters.find((x) => x.personId === g.by)?.name;
       return by ? `${by}${g.slain ? ", which is dead: they can climb out of it" : ""}` : "";
     };
+    /** What has them in the middle of it, where it did not swallow them. */
+    const amid = (id: number): string => {
+      const g = inTheMiddle(lasting, id);
+      return (g && state.fighters.find((x) => x.personId === g.by)?.name) ?? "";
+    };
     return {
       personId: f.personId,
       name: f.name,
@@ -95,7 +101,8 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
       webbed: webOn(lasting, f.personId) !== undefined,
       clung: clingersOf(lasting, f.personId).flatMap((g) => state.fighters.find((x) => x.personId === g.by)?.name ?? []),
       clings: clingsTo(lasting, f.personId)?.who ?? "",
-      inside: into(f.personId),
+      inside: amid(f.personId) ? "" : into(f.personId),
+      amid: amid(f.personId),
       swallowed: swallowedBy(lasting, f.personId).map((g) => g.who),
       chokes: lasting.some((g) => g.what === "choking" && g.personId === f.personId),
       ready: waits.get(f.personId) ? readyFor(waits.get(f.personId)!) : "",
@@ -342,6 +349,12 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
     }
     case "grab": {
       // What clings to them, or to a friend beside them, is pulled off in the same word (docs/rulebook.md R222).
+      // Whoever is in the middle of something gets out of it, or is pulled out by a friend, who may have named either (docs/rulebook.md R235).
+      const inThere = deed.does === "escape" ? [deed.who, deed.target, ...state.fighters.filter((f) => f.side === "with").map((f) => f.personId)].map((id) => inTheMiddle(lastingNow(world, storyId), id)).find((g) => g && (g.personId === deed.target || g.by === deed.target)) : undefined;
+      if (inThere && !(inThere.personId === deed.who && inThere.what === "swept")) {
+        grab(world, storyId, { personId: deed.who, targetId: inThere.personId, does: "break", by: inThere.by, source: inThere.source }, opts);
+        return;
+      }
       const clung = deed.does === "escape" ? clingsTo(lastingNow(world, storyId), deed.target) : undefined;
       // And getting out of what swallowed them is a climb, once that is dead (docs/rulebook.md R234).
       if (deed.does === "escape" && swallowedIn(lastingNow(world, storyId), deed.who)?.by === deed.target) {

@@ -144,7 +144,7 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
   // So does one that an enemy is about to turn aside by itself, or a spell it is about to answer (docs/rulebook.md R230, R231).
   newest = tape ? { id: row.id, tape } : null;
   const turned = theirChoice(world, line.storyId, { id: row.id, roll: tape ? { ...data, tape } : data })?.before === true;
-  if (shoved.length > 0 && !turned && !answersNow(world, line.storyId)) settleAreas(world, line.storyId);
+  if ((shoved.length > 0 || (line.data.use && line.data.board?.stands?.length)) && !turned && !answersNow(world, line.storyId)) settleAreas(world, line.storyId);
   // An ooze it got at comes apart (docs/rulebook.md R233).
   if (!turned && !answersNow(world, line.storyId)) settleSplits(world, line.storyId);
   // The bead of a Delayed Blast Fireball whose spell the line ended explodes (docs/rulebook.md R154), once nothing of

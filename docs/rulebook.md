@@ -14771,3 +14771,72 @@ Code: `src/shared/rulebook-swallow.ts` and `src/shared/rulebook-acts.ts` (readin
 `src/server/rulebook/swallow.ts` (as turns end, and the ways out), `Board.inside` in
 `src/shared/rulebook-board.ts`. Tests: `tests/unit/rulebook-swallow.test.ts`,
 `tests/e2e/13-rulebook-swallow.spec.ts`. With the stand-in only: no real AI has told a fight with one of these.
+
+## R235. Engulfed and swept up
+
+Two monsters go over people and take them along: the Gelatinous Cube with its Engulf, and the Water Elemental
+with its Whelm. Both catch whoever is in a space the monster goes into, so on a map the way it takes and the
+action are one thing.
+
+**The way there.** “The cube moves up to its Speed without provoking Opportunity Attacks.” That is its Speed once
+more, on top of what its turn has, and it catches “each creature whose space the cube enters for the first time
+during this move.” The elemental’s words are “each creature in the elemental’s space”, and its Water Form lets it
+in there: “The elemental can enter an enemy’s space and stop there.” It walks with what its turn has left, and
+whoever it leaves gets their opening at it. Press whom it is to catch, and it takes the shortest way that does,
+with as few of its own friends and as many of its enemies besides as there are on one. Somebody’s space is
+Difficult Terrain to it as to everybody (pick 1506), and friends of the cube on the way are caught like anybody
+(pick 1507).
+
+**Who stands where.** Whoever is quick enough takes half the damage and “moves to an unoccupied space within 5
+feet of the cube”, and “If there is no unoccupied space, the target fails the save instead.” Nobody shares a
+square on the map, so whoever withstands the elemental is put beside it too, and whoever it cannot take along
+(pick 1508). Who goes down to 0 Hit Points in the cube is in it all the same. The elemental leaves them beside
+it: nobody who is down is swept up (pick 1509).
+
+**In the cube.** They are “suffocating”, “can’t cast spells with a Verbal component”, have the Restrained
+condition, and take 3d6 Acid damage as each of its turns begins. “Creatures inside the cube have Total Cover”,
+so nobody outside gets at them and they get at nothing but the cube, as with somebody swallowed (R234).
+
+**In the elemental.** It is a grip, with an escape DC of 14. They are Restrained, hurt as each of its turns
+begins, and “suffocating unless it can breathe water”: what the app goes by there is a stat block’s own trait,
+and the Warlock’s Gift of the Depths (pick 1510). Others get at them in there as at the elemental itself, and a
+*Fireball* that catches the one catches the other.
+
+**No air.** That is the book’s suffocating, as of a Darkmantle on somebody’s face: a level of Exhaustion as each
+of their turns ends, and the sixth is the end of them. Once they are out, all of it goes.
+
+**How many.** “the cube can hold one Large creature or up to four Medium or Small creatures inside itself at a
+time.” The elemental has room for one Large creature or two smaller. Whoever it has already it can sweep over
+again once Whelm is back, without a step.
+
+**Getting out.** Out of the cube it is an action and a Strength (Athletics) check against 12, and they stand on
+the nearest free square. Out of the elemental’s grip it is the escape any grip has.
+
+**A friend’s hands.** “As an action, a creature within 5 feet of the cube can pull a creature or an object out of
+the cube by succeeding on a DC 12 Strength (Athletics) check, and the puller takes 10 (3d6) Acid damage.” They
+take that whether the pull works or not (pick 1511). Out of the elemental it is a check against 14, and costs
+them nothing. Both are buttons, *Pull Sarah out of Gelatinous Cube*, and both can be told to the narrator: that
+somebody breaks free, or gets a friend free.
+
+**Once it is down** it lets go of everybody at once, and they stand beside it. So does the elemental whenever its
+grip ends, as when it is Incapacitated.
+
+**A Shambling Mound’s Engulf** is a grip (R225), and “The target is pulled into the shambling mound’s space”. On
+the map they are in there now, and go with it, “costing it no extra movement.”
+
+**The app’s own monsters** do it by themselves: each looks for where its feet take it to catch the most of their
+enemies, and weighs what being in there does to somebody. People on the player’s side who think for themselves
+reach in for a friend, where that is worth more than a blow: the longer a friend is without air the more so, and
+the acid on their own arms counts against it. In a world where enemies fight plainly none of them does it.
+
+*Take it back* takes off the walk and the action together, and a pull with the acid of it. A saving throw of it
+that is made again is made from where the monster stands by then.
+
+Not done: walking or being pushed into the cube of one’s own accord, that nobody sees it while it holds still,
+the elemental that slows when it takes Cold damage, a thing pulled out of the cube, and the *Water Breathing*
+spell, which the app does not keep count of.
+
+Code: `src/shared/rulebook-engulf.ts` (reading, the way it takes, what it leaves), `src/server/rulebook/engulf.ts`
+(going there), `src/server/rulebook/acts.ts` (the action), `src/server/rulebook/breakfree.ts` (getting out). Tests:
+`tests/unit/rulebook-engulf.test.ts`, `tests/e2e/13-rulebook-engulf.spec.ts`. With the stand-in only: no real AI
+has told a fight with one of these.

@@ -29,10 +29,10 @@ import { HIDE, hideCost, hideDoes } from "../../shared/rulebook-hide.ts";
 import { SEARCH, searchDoes } from "../../shared/rulebook-search.ts";
 import { READY, READY_DOES, readyNote } from "../../shared/rulebook-ready.ts";
 import { ReadyChoices, type ReadyAsk } from "./ReadyChoices.tsx";
-import { areaOf, standsIn, walkCosts, walkShort } from "../../shared/rulebook-area.ts";
+import { areaOf, hurtsDice, standsIn, walkCosts, walkShort } from "../../shared/rulebook-area.ts";
 import { areaAt, areaWhy, areaWords, bestArea, isAimed, isIn, spellArea, squaresIn } from "../../shared/rulebook-zone.ts";
 import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
-import { breakAsks, breakButton, breakable, breakRule, freeable } from "../../shared/rulebook-breakfree.ts";
+import { breakAsks, breakButton, breakable, breakRule, freeable, midst } from "../../shared/rulebook-breakfree.ts";
 import { DETACH_FEET, clingsTo } from "../../shared/rulebook-clings.ts";
 import { swallowedIn } from "../../shared/rulebook-swallow.ts";
 import { SWAPS, canSwap, isCrossbow, isRangedWeapon, masteryOf, propertiesOf } from "../../shared/rulebook-mastery.ts";
@@ -640,6 +640,8 @@ export function FightScreen({
   const holds = breakable(lasting, fight.turn);
   /** What a try at it is, in the words of the book, and whose grip it is where somebody clings (docs/rulebook.md R222). */
   const pulls = (g: Given): string => (g.what === "attached" ? nameOf(g.by) : "");
+  /** What they are in the middle of, and are to come out of (docs/rulebook.md R235). */
+  const outOf = (g: Given): string => (midst(g) ? nameOf(g.by) : "");
   const triedBy = (g: Given): string => (breakRule(g.source).sure ? "no roll" : `${breakAsks(g.source)} against ${g.breaks}`);
   const frees = freeable(lasting, fight.fighters.filter((f) => f.side === now?.side && f.personId !== fight.turn).map((f) => f.personId));
   const breakOut = (personId: number, g: Given): void =>
@@ -1305,7 +1307,7 @@ export function FightScreen({
         ))}
         {holds.map((g) => (
           <Button key={`break/${g.by}/${g.source}`} disabled={held || left.actions <= 0} title={`Their action: ${triedBy(g)}`} onClick={() => breakOut(fight.turn, g)} data-grab="break">
-            {breakButton(g.source, pulls(g))}
+            {breakButton(g.source, pulls(g), outOf(g))}
           </Button>
         ))}
         {ruled.map((g) => {
@@ -1371,8 +1373,8 @@ export function FightScreen({
           );
         })}
         {frees.map((g) => (
-          <Button key={`free/${g.personId}/${g.by}/${g.source}`} disabled={held || left.actions <= 0} title={`Their action: ${triedBy(g)}, to free ${nameOf(g.personId)}`} onClick={() => breakOut(fight.turn, g)} data-grab="break-other">
-            {pulls(g) ? `Pull ${pulls(g)} off ${nameOf(g.personId)}` : `Free ${nameOf(g.personId)} of ${g.source}`}
+          <Button key={`free/${g.personId}/${g.by}/${g.source}`} disabled={held || left.actions <= 0} title={`Their action: ${triedBy(g)}, to free ${nameOf(g.personId)}${g.stings ? `. Reaching in does them ${hurtsDice(g.stings)} ${g.stings.kind} damage` : ""}`} onClick={() => breakOut(fight.turn, g)} data-grab="break-other">
+            {outOf(g) ? breakButton(g.source, "", outOf(g), nameOf(g.personId)) : pulls(g) ? `Pull ${pulls(g)} off ${nameOf(g.personId)}` : `Free ${nameOf(g.personId)} of ${g.source}`}
           </Button>
         ))}
         {(map ? [] : areas).map((g) => {
@@ -1401,7 +1403,7 @@ export function FightScreen({
           pets.flatMap((p) =>
             breakable(lasting, p.f.personId).map((g) => (
               <Button key={`break/${p.f.personId}/${g.by}/${g.source}`} disabled={held || !left.bonus || p.left.actions <= 0} title={`A Bonus Action: ${breakRule(g.source).sure ? "no roll" : `${p.f.name} makes ${triedBy(g)}`}`} onClick={() => breakOut(p.f.personId, g)} data-grab="companion-break">
-                {p.f.name}: {breakButton(g.source, pulls(g)).replace(/^Pull/, "pull")}
+                {p.f.name}: {breakButton(g.source, pulls(g), outOf(g)).replace(/^(Pull|Get)/, (w) => w.toLowerCase())}
               </Button>
             )),
           )}

@@ -216,6 +216,14 @@ export const FEATURES = [
     full: true,
   },
   {
+    id: "breathes-water",
+    name: "Breathes water",
+    from: "A stat block's trait",
+    section: "",
+    does: "Water keeps no air from them: a Water Elemental that has them does not suffocate them.",
+    full: true,
+  },
+  {
     id: "corrosive",
     name: "Corrosive Form",
     from: "A stat block's trait",
@@ -334,6 +342,8 @@ export function featuresFromStatBlock(block: { sections: readonly { title?: stri
   if (names.has("Evasion")) out.push("evasion");
   if (names.has("Magic Resistance")) out.push("magic-resistance");
   if (names.has("Pack Tactics")) out.push("pack-tactics");
+  // "The dragon can breathe air and water." "The shark can breathe only underwater."
+  if (["Amphibious", "Limited Amphibiousness", "Water Breathing"].some((n) => names.has(n))) out.push("breathes-water");
   // monsters-a-z/black-pudding and gray-ooze. Only the pudding's says what touching it does: "A creature that hits the
   // pudding with a melee attack roll takes 4 (1d8) Acid damage."
   if (names.has("Corrosive Form")) out.push("corrosive");

@@ -60,7 +60,7 @@ export interface FightTell {
    * Who moved: whose reach they left, and beside whom they stand now. `ran`: the app made the move for them (Command),
    * and whoever they left may strike as they go, as at someone who runs from the fight.
    */
-  moved?: { personId: number; left: number[]; near: number[]; ran?: true; /** In a fight on a map: the squares of the way, in order. */ path?: Square[] };
+  moved?: { personId: number; left: number[]; near: number[]; ran?: true; /** In a fight on a map: the squares of the way, in order. */ path?: Square[]; /** An action of theirs takes them into other people's spaces, and this is the way it takes (src/server/rulebook/engulf.ts): its name. */ over?: string };
   /** The line says someone followed a one-word command in their turn (Command; src/server/rulebook/command.ts): who, and the word. */
   obeys?: { personId: number; word: string };
   /** Who took the Disengage action: their moving gives nobody an opening this turn. */
@@ -280,7 +280,7 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
       if (g.what === "swallowed") {
         part(g.personId);
         link(g.by, g.personId);
-      }
+      } else if (g.what === "swept") link(g.by, g.personId);
     // Somewhere else in a blink: no longer beside, or behind, what they were.
     if (roll.use && vanishes(roll.use)) {
       s.places.delete(roll.use.personId);

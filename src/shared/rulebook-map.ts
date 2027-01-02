@@ -74,7 +74,7 @@ export const fits = (g: Ground, at: Square, size: CreatureSize): boolean => squa
 
 type Space = Square & { size: CreatureSize };
 
-const overlap = (a: Space, b: Space): boolean => a.x < b.x + wideOf(b.size) && b.x < a.x + wideOf(a.size) && a.y < b.y + wideOf(b.size) && b.y < a.y + wideOf(a.size);
+export const overlap = (a: Space, b: Space): boolean => a.x < b.x + wideOf(b.size) && b.x < a.x + wideOf(a.size) && a.y < b.y + wideOf(b.size) && b.y < a.y + wideOf(a.size);
 
 // ---- distance ---------------------------------------------------------------------------------
 

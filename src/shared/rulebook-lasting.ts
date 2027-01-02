@@ -306,6 +306,8 @@ export const GIVEN_IDS = [
   "choking",
   /** They are inside whoever did it, who swallowed them whole (docs/rulebook.md R234): nothing outside gets to them, and they at nothing outside. It is no condition; what goes with it rides on it. */
   "swallowed",
+  /** They are in the space of whoever has hold of them, and go where that one goes (docs/rulebook.md R235): a Water Elemental's, a Shambling Mound's. Others get at them as at that one. It is no condition, and rides on the grip. `breaks`: what somebody else's pull out of it is rolled against. */
+  "swept",
   // What acid and rust leave (docs/rulebook.md R226).
   /** Armor of theirs, or a weapon (`word`, by the book's name), is `amount` the worse for it, until it is mended. What is done to the same thing later adds up. It is no condition. */
   "eaten",
@@ -482,6 +484,10 @@ export interface Given {
   stays?: true;
   /** For "swallowed": how many feet of movement it takes to get out of whoever did it once that one is dead. */
   climbs?: number;
+  /** For "swallowed" by something that hands can get them out of: what that does to whoever reaches in for them (a Gelatinous Cube's; docs/rulebook.md R235). */
+  stings?: { count: number; sides: number; plus?: number; kind: string };
+  /** For "swept": whoever has them is no slower for it. */
+  light?: true;
   /** For "swallowed": whoever did it is down, and they can climb out. Read from the lines, never written. */
   slain?: true;
   /** For "swallowed": they died in there. Read from the lines, never written. */
@@ -1378,7 +1384,8 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   burning: (g) => `${g.who} is on fire, and can put it out with an action, going to the ground`,
   oiled: (g) => `${g.who} is covered in oil, and the next Fire damage they take does 5 more`,
   attached: (g) => `something clings to ${g.who} and goes where they go`,
-  swallowed: (g) => `${g.who} has been swallowed whole, and nothing outside gets to them`,
+  swallowed: (g) => `${g.who} has been ${g.breaks !== undefined ? "engulfed" : "swallowed whole"}, and nothing outside gets to them`,
+  swept: (g) => `${g.who} is in the space of whoever holds them, and goes where that one goes`,
   choking: (g) => `${g.who} cannot breathe, and takes a level of Exhaustion as each of their turns ends${g.amount ? ` (${g.amount} so far)` : ""}`,
   eaten: (g) => (allEaten(g) ? `nothing is left of ${g.who}'s ${g.word}` : `${g.who}'s ${g.word} gives ${eatenTo(g.word ?? "", g.amount ?? 0).by} less to ${armorNamed(g.word ?? "") ? "their Armor Class" : "its attack rolls"}`),
   split: (g) => `${g.who} came apart, and is ${(g.amount ?? 1) > 1 ? `${g.amount} sizes` : "one size"} smaller`,
@@ -1424,12 +1431,17 @@ export function givenWords(g: Given): string {
     g.saps ? `taking ${hurtsDice(g.saps)} ${g.saps.kind} damage as each turn of whoever did it begins` : "",
     g.digests ? `taking ${hurtsDice(g.digests)} ${g.digests.kind} damage as ${g.digests.once ? "the next turn of whoever did it ends, and coming out of it then" : "each turn of whoever did it ends"}` : "",
     g.spits ? `until ${g.spits.damage} damage or more from inside in one turn has whoever did it fail a Constitution saving throw against ${g.spits.dc}` : "",
+    g.stings ? `and ${hurtsDice(g.stings)} ${g.stings.kind} damage to whoever pulls them out of it` : "",
     g.climbs !== undefined ? `and a way out for ${g.climbs} feet of movement once whoever did it is dead` : "",
     g.shares ? "taking as much as whoever did it takes, which is half of any damage dealt to that one" : "",
     g.what === "attached"
       ? breakRule(g.source).sure
         ? "until an action pulls it off, with no roll"
         : `with an action and ${breakAsks(g.source)} against ${g.breaks ?? 0} to get it off`
+      : g.what === "swept"
+        ? g.breaks !== undefined
+          ? `with an action of somebody within 5 feet and ${breakAsks(g.source)} against ${g.breaks} to pull them out`
+          : ""
       : g.breaks !== undefined
         ? `with an action and ${breakAsks(g.source)} against ${g.breaks || "the caster's spell save DC"} to ${breakRule(g.source).tries ? "end it" : "break free"}`
         : "",

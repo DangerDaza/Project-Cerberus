@@ -103,17 +103,20 @@ export function outOfReach(on: readonly Given[], by: { id: number; name: string 
   if (off && !(away?.source === BLINK && off.source === BLINK)) return `${target.name} is ${whereGone(off.source)}, and nothing done here gets there (${off.source}).`;
   if (away && !off) return `${by.name} is ${whereGone(away.source)}, and nothing done there gets here (${away.source}).`;
   const [into, other] = [swallowedIn(on, by.id), swallowedIn(on, target.id)];
-  if (other && into?.by !== other.by) return `${target.name} has been swallowed, and nothing outside gets to them.`;
-  if (into && !other && into.by !== target.id) return `${by.name} has been swallowed, and gets at nothing outside.`;
+  if (other && into?.by !== other.by) return `${target.name} has been ${taken(other)}, and nothing outside gets to them.`;
+  if (into && !other && into.by !== target.id) return `${by.name} has been ${taken(into)}, and gets at nothing outside.`;
   if (enclosedIn(on, by.id)) return `${by.name} is inside a ${SPHERE}, and nothing passes through it.`;
   if (enclosedIn(on, target.id)) return `${target.name} is inside a ${SPHERE}, and nothing passes through it.`;
   return "";
 }
 
+/** How they came to be inside, in a word. */
+const taken = (g: Given | undefined): string => (g?.breaks !== undefined ? "engulfed" : "swallowed");
+
 /** Whether what happens around somebody passes them by: a spell's area, or a blow of the fight they were taken from. */
 export const outside = (on: readonly Given[], personId: number): boolean => !!goneFrom(on, personId) || !!enclosedIn(on, personId) || !!swallowedIn(on, personId);
 /** What has them out of reach of it, in a word or two. */
-export const outsideWhy = (on: readonly Given[], personId: number): string => (goneFrom(on, personId) ?? enclosedIn(on, personId))?.source ?? "they have been swallowed";
+export const outsideWhy = (on: readonly Given[], personId: number): string => (goneFrom(on, personId) ?? enclosedIn(on, personId))?.source ?? `they have been ${taken(swallowedIn(on, personId))}`;
 
 // ---- what the form says, and what the lines say --------------------------------------------------
 

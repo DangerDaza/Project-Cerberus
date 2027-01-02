@@ -142,7 +142,7 @@ import { searchView } from "./search.ts";
 import { readiedNow, readyView, settleReady } from "./ready.ts";
 import { readyHeld, type Readied } from "../../shared/rulebook-ready.ts";
 import { boardNow } from "./board.ts";
-import { DOOR, DOOR_KEEPS, areaFeet, castWhy, insideOf, spellFeet, standOf, type Board } from "../../shared/rulebook-board.ts";
+import { DOOR, DOOR_KEEPS, areaFeet, bodiesOf, castWhy, insideOf, spellFeet, standOf, type Board } from "../../shared/rulebook-board.ts";
 import { SQUARE_FEET, coverFrom, feetApart, type AreaAt, type Stand } from "../../shared/rulebook-map.ts";
 import { areaAt, areaWhy, areaWords, bestArea, isIn, spellArea, squaresIn } from "../../shared/rulebook-zone.ts";
 import { familiarComes, familiarForms, familiarTime, formAsked, isFamiliarSpell } from "../../shared/rulebook-familiar.ts";
@@ -2765,7 +2765,7 @@ function putArea(world: WorldDb, storyId: number, caster: { id: number; name: st
   const here = sceneIds(world, storyId);
   const on = lastingNow(world, storyId);
   // Whoever is on another plane or shut in a sphere is in no area (docs/rulebook.md R172).
-  const bodies = [...board.stands, ...(board.inside ?? [])].filter((s) => here.includes(s.personId) && standingIn(world, storyId, s.personId).standing.state !== "dead" && !outOfReach(on, caster, { id: s.personId, name: "" }));
+  const bodies = bodiesOf(board).filter((s) => here.includes(s.personId) && standingIn(world, storyId, s.personId).standing.state !== "dead" && !outOfReach(on, caster, { id: s.personId, name: "" }));
   const nameOf = (id: number): string => world.getPerson(id)?.name ?? "";
   const side = (id: number): string | undefined => fightNow(world, storyId)?.fighters.find((f) => f.personId === id)?.side;
   const most = area.self ? null : spellFeet(how.range);
