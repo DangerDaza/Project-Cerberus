@@ -5,6 +5,7 @@
 // Pure rules, held against the book's sentences by tests/unit/rulebook-drops.test.ts.
 
 import type { Attack } from "./rulebook-attack.ts";
+import { lampNamed } from "./rulebook-lamps.ts";
 import type { Given, Lift } from "./rulebook-lasting.ts";
 import { feetApart, type Square, type Stand } from "./rulebook-map.ts";
 import { weaponOf } from "./rulebook-mastery.ts";
@@ -62,4 +63,17 @@ export const droppedGiven = (who: { id: number; name: string }, by: number, weap
 export const pickedUp = (g: Given): Lift => ({ personId: g.personId, what: "dropped", ...(g.word !== undefined ? { word: g.word } : {}) });
 
 export const dropsSays = (who: string, things: readonly string[]): string => (things.length === 0 ? "" : `${who} drops ${things.join(" and ")}.`);
+
+/** What the short words of a line say of it: what fell out of whose hand, and nothing where nobody let go of anything. */
+export function fellSays(line: { gives?: readonly Given[] }): string {
+  const things = new Map<string, string[]>();
+  for (const g of line.gives ?? []) {
+    const thing = g.what === "dropped" && g.word !== undefined ? `their ${g.word}` : g.what === "glows" && g.word === "down" ? lampNamed(g.source)?.the.replace(/^the /, "their lit ") : undefined;
+    if (thing) things.set(g.who, [...(things.get(g.who) ?? []), thing]);
+  }
+  return [...things].map(([who, all]) => dropsSays(who, all)).join(" ");
+}
+/** And what somebody has in hand again. */
+export const pickedSays = (line: { lifts?: readonly Lift[] }, who: string): string => (line.lifts ?? []).flatMap((l) => (l.what === "dropped" && l.word !== undefined ? [picksWhy(who, l.word)] : [])).join(" ");
+
 export const picksWhy = (who: string, weapon: string): string => `${who} picks up their ${weapon} again.`;

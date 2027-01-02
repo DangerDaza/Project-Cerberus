@@ -49,6 +49,7 @@ import { MASTERY_WORDS } from "../../shared/rulebook-picks.ts";
 import { isAnswer, ownShot, ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
 import { hitWords } from "../../shared/rulebook-hits.ts";
 import { takesWhy, wielding } from "../../shared/rulebook-wield.ts";
+import { fellSays, pickedSays } from "../../shared/rulebook-drops.ts";
 import { afterWords, didWords, strikeWords } from "../../shared/rulebook-short.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
 import type { FilledAttack, Which } from "../../shared/rulebook-whichblow.ts";
@@ -461,8 +462,10 @@ export function AttackLine({ roll, text }: { roll: DiceRoll; text: string }) {
       }
     >
       {a.chance && `${a.chance} `}
+      {roll.lifts && pickedSays(roll, a.who) && `${pickedSays(roll, a.who)} `}
       <b>{a.who}</b> {strikeWords(a)} <b>{a.target}</b> with {a.name}.{roll.answered && ` ${roll.answered} answered it.`}{a.mastery?.name === "Graze" && ` ${a.mastery.says}`}{roll.book && (roll.book.type === "damage" && roll.book.taken <= 0 ? " It does no harm." : ` ${didWords(roll.book)}.`)}
       {roll.book && roll.stood && ` ${a.target} ${afterWords(roll.stood)}.`}
+      {roll.gives && fellSays(roll) && ` ${fellSays(roll)}`}
       {a.mastery?.says && a.mastery.name !== "Graze" && ` ${a.mastery.says}`}
       {a.lays && ` ${a.lays}`}
       {a.step && ` ${a.step}`}

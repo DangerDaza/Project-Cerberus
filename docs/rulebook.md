@@ -4633,7 +4633,7 @@ creature again if it has succeeded on a save against this casting".
   a map. With no map they leave whoever they stood beside.
 - **Confusion's 7 and 8 fall on anybody within reach** (1091), friend or foe, by
   a die, with their strongest attack by hand.
-- **Whoever is panicked spends the whole turn running** (1092).
+- **Whoever is panicked spends the whole turn running** (1092), all but their Bonus Action since R280.
 - **Shaking somebody awake** (1093) is an action, from within 5 feet, and ends
   Eyebite's sleep and Sleep's. The app's enemies do not do it.
 
@@ -5345,8 +5345,8 @@ Still the player's (Shield against the very attack that set it off is R70):
 a Death Saving Throw with Bless (pick 218); what kind of creature a spell works on (Hold
 Person's Humanoid, Sleep and those that do not sleep); an area that stays
 (Web, Stinking Cloud, Spirit Guardians, Grease after its first moment);
-Fear's Dash away and its saving throw out of sight; spells whose effect is
-a choice or a tale (Command); and a spell of a
+spells whose effect is
+a choice or a tale (Command, until R104; Fear's Dash away and its saving throw out of sight are R280); and a spell of a
 minute or less outside a fight (pick 210). The Strength (Athletics)
 check to break free of Entangle or Ensnaring Strike, the vines' damage as
 a turn begins, and what an enemy the app plays does while it is held are
@@ -16230,3 +16230,132 @@ Not done: Dispel Evil and Good and Hallow, which put a possession to an end or k
 Code: `src/shared/rulebook-possess.ts`, `src/server/rulebook/possess.ts`, `Act.seizes` in `src/shared/rulebook-acts.ts`, `Inside.has` in
 `src/shared/rulebook-board.ts`. Tests: `tests/unit/rulebook-possess.test.ts` (20), `tests/e2e/13-rulebook-forms.spec.ts` (desk and phone,
 with a Werewolf’s change of shape). With the stand-in only.
+
+## R277. Three hags cast together
+
+Coven Magic is a Trait, and the app read none of it. The book, in the same words for the Green Hag, the Night Hag and the Sea Hag:
+
+- “While within 30 feet of at least two hag allies, the hag can cast one of the following spells, requiring no Material components,
+  using the spell’s normal casting time, and using Intelligence as the spellcasting ability”
+- “The hag must finish a Long Rest before using this trait to cast that spell again.”
+
+**On the sheet.** *Augury*, *Find Familiar*, *Identify*, *Locate Object*, *Scrying* and *Unseen Servant* stand among her spells, once a day each,
+with Intelligence and the save DC the book prints. They ask for no component but a voice and a hand, whatever R267 asks of her others.
+
+**In play** the Cast screen says why one of them waits: two other hags have to be there. In a fight they are on her side and within 30 feet
+on the map.
+
+Picks:
+
+- 1700: outside a fight the hags who are in the scene with her count as her allies, and no feet are counted.
+- 1701: a hag who is down counts, and a dead one does not. The book asks only that they are near.
+
+Code: `src/shared/rulebook-coven.ts`, `src/server/rulebook/coven.ts`, `SheetSpell.coven`. Tests: `tests/unit/rulebook-coven.test.ts` (9).
+
+## R278. A Frost Giant’s War Cry
+
+The book: “The giant or one creature of its choice that can see or hear it gains 16 (2d10 + 5) Temporary Hit Points and has Advantage on
+attack rolls until the start of the giant’s next turn.”
+
+*War Cry* is a button among the giant’s features, a Bonus Action with its Recharge, and asks whom it is for. The one it is for has a card
+until the giant’s next turn begins, and every attack roll of theirs says what gives it Advantage. The Temporary Hit Points stay after that.
+A giant the app plays gives it to whoever on its side strikes hardest and has a turn to come.
+
+Picks:
+
+- 1702: where somebody has Temporary Hit Points already, the app keeps the larger number, as it does everywhere else.
+- 1703: only whoever can neither hear nor see the giant is refused. Magical silence and the Deafened condition keep the sound from them.
+- 1704: it is for a fight, since a turn has to begin for it to end.
+
+Code: `src/shared/rulebook-cries.ts`, `src/server/rulebook/cries.ts`. Tests: `tests/unit/rulebook-cries.test.ts` (8).
+
+## R279. A Dryad’s Tree Stride
+
+The book: “If within 5 feet of a Large or bigger tree, the dryad teleports to an unoccupied space within 5 feet of a second Large or bigger
+tree that is within 60 feet of the previous tree.”
+
+The map shows the squares she can come out on once *Tree Stride* is pressed: those beside a second tree no farther than 60 feet from the one
+she stands by. She gives nobody an opening by it. A dryad the app plays steps so to get at somebody her feet would not reach. Whatever sends
+somebody elsewhere on the map and is used from *Features* closes that list by itself, so the map can be pressed at once.
+
+Picks:
+
+- 1705: every tree of a ground in the open counts as a Large one. What fills a square under the earth is a statue or a stair, and no tree.
+- 1706: she need not see where she comes out, as the book asks for no sight here and does elsewhere.
+- 1707: where a fight has no map, the story says where the trees stand, and the Bonus Action is spent.
+
+Code: `Blink.trees` in `src/shared/rulebook-board.ts`, `src/server/rulebook/rushes.ts`. Tests: `tests/unit/rulebook-rushes.test.ts`.
+
+## R280. What is dropped, and the Fear that has people run
+
+Three rules make somebody let go of what they hold:
+
+- Fear: “Each creature in a 30-foot Cone must succeed on a Wisdom saving throw or drop whatever it is holding and have the Frightened
+  condition for the duration.”
+- Command: “The target drops whatever it is holding and then ends its turn.”
+- Unconscious: “You have the Incapacitated and Prone conditions, and you drop whatever you’re holding.”
+
+**What falls** is the weapon they fight with and a light in their hand. The line says so, the map has a mark where the weapon lies, and a
+torch burns on where it fell. Until they have it again, every attack with it is refused with the reason. On their own turn an attack made
+within 5 feet of it picks it up first, and so does *Pick up the …* among their things, which costs nothing. A companion or an enemy whose
+weapon lies somewhere else goes back for it.
+
+**Fear itself**: “A Frightened creature takes the Dash action and moves away from you by the safest route on each of its turns unless there
+is nowhere to move.” Whoever the app plays does that by itself, and the player’s own character finds every other action refused, with their
+Bonus Action and their Reaction left. “If the creature ends its turn in a space where it doesn’t have line of sight to you, the creature makes a
+Wisdom saving throw. On a successful save, the spell ends on that creature.” The app makes that saving throw as the turn passes, and no other.
+Eyebite’s Panicked runs the same way, and is left its Bonus Action too: “by the safest and shortest route available”.
+
+Picks:
+
+- 1708: the weapon in hand is the one they last struck with in the fight, and a second one when both are Light and both have struck. Before
+  they struck at all it is the first weapon on their sheet. Somebody whose hands are empty drops nothing more.
+- 1709: a shield stays on the arm it is strapped to, and a holy symbol, a pouch and whoever they have hold of are not dropped.
+- 1710: picking it up is the one thing a turn lets everybody do beside their action, and the app does not count such things, so it costs nothing.
+- 1711: only whoever dropped it picks it up. When the fight is over everybody has their things again.
+- 1712: somebody whom no fear can touch still drops what they hold when the saving throw fails: the book has both by the one save.
+- 1713: the safest route is one that gives nobody an opening, as long as it gets them at least half as far as the farthest one would.
+- 1714: out of line of sight means that something solid, fog or the dark is between the two. With no map nobody gets out of sight, and the
+  spell lasts as long as it is held.
+- 1715: somebody the app plays runs and does no more, and leaves their Bonus Action alone.
+- 1716: the dead let go of nothing that the app says: nobody is going to need it in this fight.
+- 1717: things are dropped in a fight alone. Outside one the story says what becomes of them.
+
+Code: `src/shared/rulebook-drops.ts`, `src/server/rulebook/drops.ts`, the Given `dropped`, `MapView.fallen`, `limpDrops` where a line is written
+(`src/server/rulebook/dice.ts`). Tests: `tests/unit/rulebook-drops.test.ts` (17).
+
+## R281. A heart laid open, and a horror that ends out of sight
+
+- A Sprite’s Heart Sight: “*Charisma Saving Throw:* DC 10, one creature within 5 feet the sprite can see (Celestials, Fiends, and Undead
+  automatically fail the save).” “The sprite knows the target’s emotions and alignment.”
+- A Nalfeshnee’s Horror Nimbus: “*Failure:* 28 (8d6) Psychic damage, and the target has the Frightened condition for 1 minute, until it takes
+  damage, or until it ends its turn with the nalfeshnee out of line of sight.”
+- A Vrock’s Stunning Screech: “each creature in a 20-foot Emanation originating from the vrock (demons succeed automatically).”
+
+Each is now played whole. The kinds that fail do so without a roll, and a demon succeeds without one. A turn that ends out of the
+nalfeshnee’s sight (pick 1714) ends the fear with no saving throw, and somebody who withstood it is left alone by it for a day.
+
+Picks:
+
+- 1718: what the sprite finds out is told by the story. The sheet of somebody in a story has no alignment to read out.
+- 1719: a demon is a Fiend whose heading in the book says so. It is kept on the sheet when the stat block is taken, and goes when somebody
+  gives the sheet another kind.
+
+Code: `ActWho.fails`, `ActWho.demons` and `Act.learns` in `src/shared/rulebook-acts.ts`, `Given.hides`, `Sheet.demon`. Tests:
+`tests/unit/rulebook-hearts.test.ts`.
+
+## R282. A Commoner’s Training
+
+The book: “The commoner has proficiency in one skill of the GM’s choice and has Advantage whenever it makes an ability check using that
+skill.”
+
+The choice stays a choice. Filling a sheet from the Commoner says to tick the one skill, and from then on every check with it has
+Advantage and says why.
+
+Picks:
+
+- 1720: of several skills ticked on such a sheet, the first in the book’s list is the one of the trait, which is for one skill only.
+- 1721: until a skill is ticked there is none, and the app picks none by itself.
+
+Code: `trainedIn` in `src/shared/rulebook-traits.ts`, `traitRolls` in `src/server/rulebook/tilts.ts`. Tests: `tests/unit/rulebook-hearts.test.ts`.
+With the stand-in only, all of R277 to R282.

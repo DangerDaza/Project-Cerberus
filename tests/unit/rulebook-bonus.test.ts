@@ -60,11 +60,11 @@ describe("what the book says", () => {
     expect(quickWords({ dash: false, slips: false, hides: false })).toBe("");
   });
 
-  it("every one that asks for a saving throw is read, those that swallow somebody too, but for one and a called spirit's", () => {
+  it("every one that asks for a saving throw is read, those that swallow somebody too, but for two of called spirits", () => {
     const asks = printed.filter((p) => /Saving Throw:/.test(p.text));
     const left = asks.filter((p) => !actsOf(beast(p.creature)).some((a) => a.bonus && p.name.startsWith(a.name)));
     expect(asks.length - left.length).toBe(16);
-    expect(left.map((p) => `${p.creature}: ${p.name.replace(/ \(.*$/, "")}`).sort()).toEqual(["Giant Insect: Venomous Spew", "Nalfeshnee: Horror Nimbus", "Otherworldly Steed: Fell Glare"]);
+    expect(left.map((p) => `${p.creature}: ${p.name.replace(/ \(.*$/, "")}`).sort()).toEqual(["Giant Insect: Venomous Spew", "Otherworldly Steed: Fell Glare"]);
     for (const p of left) expect((sheetFromStatBlock(entry(p.creature), book.entry(entry(p.creature).id)!.statBlock!).fightNotes ?? []).join(" ")).toContain(p.name.replace(/ \(.*$/, ""));
   });
 

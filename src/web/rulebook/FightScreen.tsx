@@ -551,6 +551,7 @@ export function FightScreen({
           })
       : [];
   const openings = [...chances, ...answers, ...ripostes, ...replies];
+  const map = book.map ?? null;
   const cannot = (a: (typeof attacks)[number]): string => {
     const cost = attackCost(left, true, sheet, a);
     return "problem" in cost ? cost.problem : handsWhy(sheet, lasting, fight.turn, a, howOf(a, thrown ? "ranged" : "melee")) || lostWhy(lasting, fight.turn, a, map && standOf(map, fight.turn));
@@ -892,12 +893,15 @@ export function FightScreen({
   };
 
   // ---- the map ----------------------------------------------------------------------------
-  const map = book.map ?? null;
   /** What they could light, in a dark their own eyes are no use in. */
   const torch = map?.light?.pick === "dark" && !map.light.seers.includes(nameOf(fight.turn)) && lampsOf(lasting, fight.turn).length === 0 ? usesOfTurn?.actions.find((a) => !a.why && lampNamed(a.name) && a.takes === "bonus") : undefined;
   const walk = map?.walks.find((w) => w.personId === (walkerId || fight.turn)) ?? null;
   const placed = (id: number): Stand | undefined => (map ? standOf(map, id) : undefined);
   const blinks = !!walk && walk.blink !== undefined && stays !== turnKey;
+  // What sends somebody elsewhere on the map leaves the map to be pressed: the list it was used from is out of the way.
+  useEffect(() => {
+    if (blinks) setMove((was) => (was === "features" ? null : was));
+  }, [blinks]);
   const slipping = slips && !!walk && canSlip(walk);
   /** Their ways with their own feet, and with the Dash action where they can take it. */
   const ways = useMemo(() => {
@@ -1253,7 +1257,7 @@ export function FightScreen({
     if (move === "cast") return "Which spell?";
     if (move === "ready") return "What to do, and what to wait for.";
     if (spot) return "";
-    if (blinks) return walk.blink!.leaps ? "Press the square they come down on." : "Press the square they are on now.";
+    if (blinks) return walk.blink!.leaps ? "Press the square they come down on." : walk.blink!.trees ? "Press the square they come out on." : "Press the square they are on now.";
     // spells/spell-descriptions/sanctuary: "either choose a new target or lose the attack or spell".
     if (left.turned) return left.turned.kind === "attack" ? `The attack with ${left.turned.name} was turned. Attack somebody else with it, or let it go.` : `${left.turned.name} was turned. Cast it at somebody else, or let it go.`;
     if (left.attacks > 0) return `${left.attacks === 1 ? "One more attack" : `${left.attacks} more attacks`} this turn. Press whom to attack.`;

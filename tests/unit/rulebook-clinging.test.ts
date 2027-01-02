@@ -385,7 +385,8 @@ describe("in a fight", () => {
       expect(chokedLevels(lastingNow(t.world, storyId), sam())).toBe(6);
       until(walter());
       expect(said()).toBe("Walter Brask lets go of Sam Calloway.");
-      expect([lasts(sam()), has(sam())]).toEqual([[], []]);
+      // The sword that fell out of their hand lies there still (docs/rulebook.md R280).
+      expect([lasts(sam()), has(sam())]).toEqual([["dropped"], []]);
     });
   });
 

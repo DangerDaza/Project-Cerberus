@@ -9,6 +9,7 @@ import { mendWords } from "../../shared/rulebook-mend.ts";
 import { DAMAGE_HIGH, DAMAGE_TYPES, HP_ACTIONS, eventNumbers, type DamageType, type HpAction, type HpRequest, type StandingView } from "../../shared/rulebook-full.ts";
 import { fillHp } from "../../shared/rulebook-openings.ts";
 import type { RulebookPlay } from "../../shared/rulebook-play.ts";
+import { fellSays } from "../../shared/rulebook-drops.ts";
 import { afterWords, didWords } from "../../shared/rulebook-short.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -230,7 +231,7 @@ export function BookLine({ roll, text }: { roll: DiceRoll; text: string }) {
           </>
         }
       >
-        <b>{e.who}</b> {berries ? berryShort(roll.stood.after.hp - roll.stood.before.hp) : e.type === "heal" ? (e.barred ? `cannot be healed: ${e.barred}` : `is healed by ${e.amount}`) : e.type === "damage" && e.bled ? `bleeds, and loses ${e.taken} Hit Point${e.taken === 1 ? "" : "s"}` : `takes ${didWords(e)}`}. {e.who} {afterWords(roll.stood)}.{berries && ` ${berryLeft(berries.who, berries.amount ?? 0)}`}{roll.held && ` ${heldLine(roll.held)}`}{roll.inspired && ` ${againWords(roll.inspired)}`}{roll.mended && ` ${mendWords(roll.mended)}`}
+        <b>{e.who}</b> {berries ? berryShort(roll.stood.after.hp - roll.stood.before.hp) : e.type === "heal" ? (e.barred ? `cannot be healed: ${e.barred}` : `is healed by ${e.amount}`) : e.type === "damage" && e.bled ? `bleeds, and loses ${e.taken} Hit Point${e.taken === 1 ? "" : "s"}` : `takes ${didWords(e)}`}. {e.who} {afterWords(roll.stood)}.{roll.gives && fellSays(roll) && ` ${fellSays(roll)}`}{berries && ` ${berryLeft(berries.who, berries.amount ?? 0)}`}{roll.held && ` ${heldLine(roll.held)}`}{roll.inspired && ` ${againWords(roll.inspired)}`}{roll.mended && ` ${mendWords(roll.mended)}`}
       </Told>
     );
   }
