@@ -30,8 +30,9 @@ export interface Moment {
   /** The damage of the first of those hits, or of the whole spell, before any Resistance, and of what kinds. */
   dealt: number;
   kinds: readonly string[];
-  /** The spell it was, when it was one. */
+  /** The spell it was, when it was one, and the level it was cast at. */
   spell?: string;
+  level?: number;
   /** It was an attack made by hand, not from a distance. */
   melee?: true;
 }
@@ -46,6 +47,8 @@ export interface Reactor {
   /** The saving throw their spell asks for, and what it does with the slot it would be cast with. */
   dc?: number;
   damage?: string;
+  /** The spell is theirs to cast as often as they like: no spell slot, and nothing that is counted by the day. */
+  spare?: true;
   /** What their stat block's Reaction adds to their Armor Class, where they hold a weapon to do it with. */
   guard?: number;
 }
@@ -87,6 +90,12 @@ export interface ReactionRule {
 /** A blow that misses after all does no damage, and nothing else of it happens either. */
 const turned = (m: Moment, by: number): number => (m.hits.length > 0 && m.hits.every((h) => shieldWould(h, by).misses) ? m.dealt + 1 : 0);
 
+/**
+ * What it is worth to have a spell come to nothing. A small one is let by, by whoever has only so many of these to
+ * cast: what they have left is for a Fireball (docs/rulebook.md, pick 1487).
+ */
+const unmade = (m: Moment, r: Reactor): number => ((m.level ?? 0) >= (r.spare ? 1 : 3) ? 10 * (m.level ?? 0) : 0);
+
 const PARRIES: Pick<ReactionRule, "on" | "who" | "is" | "order" | "spells" | "fits" | "would"> = {
   on: "hit",
   who: "target",
@@ -115,7 +124,7 @@ function cuts(m: Moment, r: Reactor): number {
 
 /** In the order they are offered in. */
 export const REACTIONS: readonly ReactionRule[] = [
-  { id: "shield", name: "Shield", on: "hit", who: "target", is: "spell", order: "before", would: shielded, worth: (m) => turned(m, 5) },
+  { id: "shield", name: "Shield", on: "hit", who: "target", is: "spell", order: "before", would: shielded, worth: (m) => (m.darts ? m.dealt + 1 : turned(m, 5)) },
   { id: "uncanny-dodge", name: "Uncanny Dodge", on: "hit", who: "target", is: "feature", order: "before", sees: true, harm: true, would: (m) => `Its ${m.dealt} damage would be halved, to ${Math.floor(m.dealt / 2)}.`, worth: (m) => Math.ceil(m.dealt / 2) },
   { id: "deflect-attacks", name: "Deflect Attacks", on: "hit", who: "target", is: "feature", order: "before", harm: true, fits: (m, r) => deflects(m.kinds, r.monk), would: (m, r) => `1d10 ${signed(r.dex + r.monk)} would come off its ${m.dealt} damage.`, worth: (m, r) => Math.min(m.dealt, 5.5 + r.dex + r.monk) },
   { id: "superior-hunters-defense", name: "Superior Hunter's Defense", on: "hurt", who: "target", is: "feature", order: "before", spells: "after", harm: true, would: (m) => `Resistance against its ${m.dealt} damage, which halves it.`, worth: (m) => Math.ceil(m.dealt / 2) },
@@ -138,7 +147,7 @@ export const REACTIONS: readonly ReactionRule[] = [
   },
   { id: "chain-resistance", name: "Investment of the Chain Master", on: "hurt", who: "holder", is: "feature", order: "before", spells: "never", harm: true, would: (m) => `${m.to} would have Resistance against its ${m.dealt} damage, which halves it.` },
   { id: "cutting-words", name: "Cutting Words", on: "hit", who: "side", is: "feature", order: "before", sees: true, feet: 60, would: (m, r) => `A d${bardicDie(r.level)} would come off the attack roll of ${m.hits[0]?.total}, which needs ${m.hits[0]?.ac}.`, worth: cuts },
-  { id: "counterspell", name: "Counterspell", on: "cast", who: "side", is: "spell", order: "before", sees: true, feet: 60, back: true, would: (m, r) => `${m.by} makes a Constitution saving throw of ${r.dc}. Failed, ${m.spell} comes to nothing.` },
+  { id: "counterspell", name: "Counterspell", on: "cast", who: "side", is: "spell", order: "before", sees: true, feet: 60, back: true, would: (m, r) => `${m.by} makes a Constitution saving throw of ${r.dc}. Failed, ${m.spell} comes to nothing.`, worth: unmade },
   { id: "parry", name: "Parry", ...PARRIES, worth: (m, r) => turned(m, r.guard ?? 0) },
   // And a blow of their own, where it misses for that.
   { id: "riposte", name: "Riposte", ...PARRIES, worth: (m, r) => 2 * turned(m, r.guard ?? 0) },

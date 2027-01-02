@@ -5586,9 +5586,8 @@ a Multiattack stopped and carried on, who can see whom, and a refused
 Reaction changing nothing) and `tests/e2e/13-rulebook-answers.spec.ts`
 (desk and phone).
 
-Still the player's: an Opportunity Attack against them (pick 233); enemies'
-own Reactions to a spell (R230 plays those to a blow); Cutting Words against a damage roll or a check (pick
-237); a Monk's Redirect (pick 239); a die added to one's own roll that
+Still the player's: an Opportunity Attack against them (pick 233);
+Cutting Words against a damage roll or a check (pick 237); a Monk's Redirect (pick 239); a die added to one's own roll that
 failed (Bardic Inspiration, Tactical Mind in a fight, Indomitable knowing
 its saving throw), which is R72; and anything outside a fight.
 
@@ -5651,7 +5650,7 @@ what sets it off; every way of casting it is refused with the same words.
 - **Feather Fall** (1007) has no row: the app does not know when somebody
   falls. It is cast by hand and costs the Reaction.
 
-Still the player's: enemies' own Reactions to a spell (R230 plays those to a blow), and a Counterspell by
+Still the player's: a Counterspell by
 somebody whom the very spell it would answer has just left unable to act.
 
 Tests: `tests/unit/rulebook-reactions.test.ts`,
@@ -14568,8 +14567,7 @@ A Parry or a Riposte on the sheet of somebody on the player’s side is offered 
 
 In a world where enemies fight plainly they do none of it (pick 1486).
 
-Not done: an enemy’s answer to a spell, so an Archmage’s Protective Magic (*Counterspell* or *Shield*)
-waits for the next piece; a Parry against a melee spell attack; and the other Reactions of stat blocks: an
+An enemy’s answer to a spell is R231. Not done: a Parry against a melee spell attack; and the other Reactions of stat blocks: an
 Ochre Jelly’s Split, a Goblin Boss’s Redirect Attack, a Rust Monster’s Reflexive Antennae, a Shield
 Guardian’s Protection, a Stone Giant’s Deflect Missile and the like. A sheet saved before this keeps
 what it had; filled in from the rule book again it has these too.
@@ -14579,4 +14577,41 @@ Code: `src/shared/rulebook-retorts.ts` reads them, `src/server/rulebook/retorts.
 `theirAnswer` in `src/server/rulebook/answer.ts` play it from `attackOnce` in
 `src/server/rulebook/attack.ts`. Tests: `tests/unit/rulebook-retorts.test.ts`,
 `tests/e2e/13-rulebook-retorts.spec.ts`. With the stand-in only: no real AI has told a fight with one of
+these.
+
+## R231. A spell that comes to nothing: what enemies do when one is cast
+
+R230 gave enemies an answer to a blow. This gives them one to a spell that somebody on the player’s side
+casts in a fight, by the same table and the same rule: the app takes it for them, at once.
+
+- **Protective Magic.** “The mage casts *Counterspell* or *Shield* in response to the spell’s trigger,
+  using the same spellcasting ability as Spellcasting.” A Mage and an Archmage three times a day, for the two
+  together, and a Lich as often as it likes. Both spells are on the sheet with the name of that Reaction, and
+  cost no spell slot, as the Bonus Actions of R228 are.
+- **Counterspell.** The caster makes a Constitution saving throw. “On a failed save, the spell dissipates with
+  no effect, and the action, Bonus Action, or Reaction used to cast it is wasted. If that spell was cast with a
+  spell slot, the slot isn’t expended.” On a success the spell is what it was, with the same dice.
+  The enemy must see its caster within 60 feet, and a spell cast with Subtle Spell shows nothing to answer.
+- **Shield.** Against the darts of *Magic Missile*, and against the attack roll of a spell that it
+  would make miss. A Mage has it against a sword as well.
+- **After the harm.** Whoever a *Fireball* hurt and who has *Hellish Rebuke*, a Storm’s Thunder or a
+  Stone’s Endurance uses it once the spell is done, each of them for itself.
+
+Who has only so many of them lets a small spell by: a Mage counters what was cast at level 3 or higher, by the
+spell slot that was spent on it. A Lich counters whatever has a level (pick 1487). Of several enemies only one
+answers the casting itself, the one it is worth the most to (pick 1488).
+
+The casting is told above what comes of it, as a player’s own *Counterspell* is, and *Take it back* takes
+both. What a spell does on a later turn is no casting, and is not answered, and neither is a Reaction of the
+player’s side that is a spell itself. A spell somebody had ready was cast as they readied it: as it is let go
+a Shield still meets it, and a *Counterspell* comes too late (pick 1489). Countering it while it is being readied is
+not done. A spell that was answered is over: no die of it is thrown again with Heroic Inspiration.
+
+In a world where enemies fight plainly they do none of it.
+
+Code: `QuickCast.reaction` in `src/shared/rulebook-spells.ts`, `unmade` in
+`src/shared/rulebook-reactions.ts`, `theirChoice` and `theirAnswer` in `src/server/rulebook/answer.ts`,
+called at the end of `castOnce` in `src/server/rulebook/cast.ts`, and `tapeOf` in
+`src/server/rulebook/dice.ts`. Tests: `tests/unit/rulebook-counters.test.ts`,
+`tests/e2e/13-rulebook-counters.spec.ts`. With the stand-in only: no real AI has told a fight with one of
 these.

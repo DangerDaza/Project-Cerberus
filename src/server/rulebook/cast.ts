@@ -67,9 +67,10 @@ import { bookPartFight, fightNow, playViewFight } from "./fight.ts";
 import { sizedSheet } from "./grapple.ts";
 import { breaksSays, charmedWhy, charmersNow, showsSays } from "./charmed.ts";
 import { bookEvents, endureOf, fateOf, hitDiceLeftIn, requireFull, sceneIds, standingIn, standingNow } from "./full.ts";
-import { beginRoll, dieOf, noTape, writeRoll } from "./dice.ts";
+import { beginRoll, dieOf, noTape, tapeOf, writeRoll } from "./dice.ts";
+import { theirAnswer } from "./answer.ts";
 import { giftDamage, giftDone, giftIdle, giftReady } from "./gift.ts";
-import { quickFor, quickUsed, quickView, quickWhy } from "./quickcast.ts";
+import { quickFor, quickTime, quickUsed, quickView, quickWhy } from "./quickcast.ts";
 import { heldNow, holdCheck, spellEvents } from "./hold.ts";
 import { easeNow } from "./heldon.ts";
 import { allSpells, spellNamed, spellText, srd } from "./library.ts";
@@ -509,8 +510,8 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
       spells.push({
         name: entry.name,
         level: entry.level,
-        meta: metaOf(quick ? { ...entry, castingTime: "Bonus Action" } : entry, reachFor(sheet, entry)),
-        castingTime: quick ? "Bonus Action" : isFamiliarSpell(entry.name) ? familiarTime(cls, entry.castingTime) : entry.castingTime,
+        meta: metaOf(quick ? { ...entry, castingTime: quickTime(quick, entry.castingTime) } : entry, reachFor(sheet, entry)),
+        castingTime: quick ? quickTime(quick, entry.castingTime) : isFamiliarSpell(entry.name) ? familiarTime(cls, entry.castingTime) : entry.castingTime,
         section: entry.section,
         concentration: entry.concentration,
         freeFrom: concentrationFreeFrom(entry),
@@ -539,7 +540,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         ...(purse && how === "slot" ? pointsView(purse, entry) : {}),
         ...unfitView(metaView, entry, casting.level),
         ...(quick ? { quick: quickView(quick, quickSpent) } : {}),
-        ...(shaped && notInForm(entry, person.name, sheet) ? { barred: notInForm(entry, person.name, sheet) } : quick && quickWhy(quick, quickSpent) ? { barred: quickWhy(quick, quickSpent) } : {}),
+        ...(shaped && notInForm(entry, person.name, sheet) ? { barred: notInForm(entry, person.name, sheet) } : quick && quickWhy(quick, quickSpent) ? { barred: quickWhy(quick, quickSpent), reacts: undefined } : {}),
       });
     }
     /** A spell that is not one of those on their sheet, as it is cast all the same. */
@@ -774,9 +775,11 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   const write = (text: string, made: DiceRoll): DiceRoll => {
     // A readied spell that is let go of needs no more holding, unless it asks for Concentration of its own from here on.
     const roll: DiceRoll = opts.releases ? { ...made, fires: caster.id, ...(made.cast?.concentration ? {} : { stops: [caster.id, ...(made.stops ?? [])] }) } : made;
-    writeRoll(world, { storyId, sceneId: scene.id, text, data: roll });
+    wrote = writeRoll(world, { storyId, sceneId: scene.id, text, data: roll }).id;
     return roll;
   };
+  /** The line's own number in the story, once it is written. */
+  let wrote = 0;
 
   if (r.stop === true) {
     if (!state.holding) throw new UserError(`${caster.name} is not concentrating on a spell.`, 409);
@@ -836,7 +839,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     const spent = quickWhy(quick, quickUsed(world, storyId, caster.id));
     if (spent) throw new UserError(spent, 409);
   }
-  const castTime = quick ? "Bonus Action" : divine ? "Action" : calls ? familiarTime(classStateOf(sheet), entry.castingTime) : entry.castingTime;
+  const castTime = quick ? quickTime(quick, entry.castingTime) : divine ? "Action" : calls ? familiarTime(classStateOf(sheet), entry.castingTime) : entry.castingTime;
 
   // What a spell of the world's own does, by its file (docs/rulebook.md R200).
   const its = r.plain === true ? undefined : ownDoes(entry.name);
@@ -1036,8 +1039,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   const slotFor = slot + (bent("twinned-spell") ? 1 : 0);
 
   // What it takes of a turn in a fight. A spell rolled again costs what its own words say it does.
-  if (opts.readies || opts.releases) noTape();
-  else beginRoll("cast", raw);
+  if (opts.readies) noTape();
+  else beginRoll("cast", raw, { once: opts.releases !== undefined });
   const charged = charge(world, storyId, caster, ({ left, mine }) => {
     if (opts.releases) {
       const problem = missing(left, false, ["reaction"]);
@@ -1502,7 +1505,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   // Subtle Spell casts "without any Verbal, Somatic, or Material components", so there is nothing to make too slowly.
   // rules-glossary/rules-definitions/hide-action: hidden until "you cast a spell with a Verbal component". A spell
   // that has none, or is cast with Subtle Spell, is said by its line to be one: whoever was hidden stays so.
-  const silent = { ...(!entry.components.verbal || bent("subtle-spell") || opts.releases ? { silent: true as const } : {}), ...(quick ? { quick: quick.name } : {}) };
+  const silent = { ...(!entry.components.verbal || bent("subtle-spell") || opts.releases ? { silent: true as const } : {}), ...(quick ? { quick: quick.name, ...(quick.reaction ? { quickReaction: true as const } : {}) } : {}) };
   const slowedBy = how !== "again" && !opts.releases && entry.components.somatic && !bent("subtle-spell") ? lastingNow(world, storyId).find((g) => g.what === "slowed" && g.personId === caster.id) : undefined;
   if (slowedBy) {
     const gestures = die(100);
@@ -2662,9 +2665,19 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     ...(laid ? { board: { area: laid.at } } : {}),
     ...(driven.size + drawn.size > 0 ? { away: [...[...driven].map(([personId, feet]) => ({ personId, feet })), ...[...drawn].map(([personId, feet]) => ({ personId, feet, after: caster.id }))] } : comes[0] ? { away: [{ personId: comes[0].id, along: caster.id }] } : {}),
   });
+  // An enemy's own answer to it (answer.ts; docs/rulebook.md R231): a Counterspell, or a Shield against what flies at it,
+  // has the spell made again with that, and that is the spell then. What answers the harm it did comes once it is done.
+  const answers = (late: boolean): ReturnType<typeof theirAnswer> => {
+    const tape = tapeOf(wrote);
+    return theirAnswer(world, storyId, { id: wrote, roll: tape ? { ...line, tape } : line }, raw, { writing: false, ...(opts.releases ? { releases: opts.releases } : {}) }, late);
+  };
+  const before = answers(false);
+  const turned = before?.before ? before.take() : null;
+  if (turned) return turned;
   if (came) familiarArrives(world, storyId, caster, came, opts);
   if (spirit) spiritArrives(world, storyId, caster, spirit, opts);
   for (const res of sent) sentAway(world, storyId, res.targetId);
+  for (let more = answers(true); more?.take(); more = answers(true));
   return line;
 }
 

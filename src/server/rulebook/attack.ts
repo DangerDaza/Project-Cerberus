@@ -257,15 +257,18 @@ function attackOnce(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // An enemy it landed on answers it at once, with a Reaction of its own (answer.ts; docs/rulebook.md R230). One that
   // comes before the blow has it made again, and that is the blow then.
   const answer = theirAnswer(world, storyId, { id: line.id, roll: (line.data ? (JSON.parse(line.data) as DiceRoll) : null) ?? roll }, raw, opts);
-  if (answer?.before) return answer.take();
+  const turned = answer?.before ? answer.take() : null;
+  if (turned) return turned;
   out.then?.();
-  answer?.take();
+  if (!answer?.before) answer?.take();
   // What the line holds: the attack, and what the writing put with it (how a roll of it was mended).
   return (line.data ? (JSON.parse(line.data) as DiceRoll) : null) ?? roll;
 }
 
 export interface AttackOpts {
   writing: boolean;
+  /** For a spell that is made again with a Reaction's answer in it (answer.ts): it was let go of, and not cast (cast.ts). */
+  releases?: { slot: number; why: string };
   /** An Opportunity Attack the app makes for someone, and why. */
   chance?: string;
   /** `chance` is no Opportunity Attack: what they had ready happens now, in hand or from a distance (ready.ts; docs/rulebook.md R215). */

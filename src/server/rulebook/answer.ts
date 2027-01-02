@@ -18,7 +18,7 @@ import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
 import { OWN, ownAnswerUses } from "../../shared/rulebook-subplay.ts";
 import { classStateOf, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { abilityModifier, bookCondition } from "../../shared/rulebook-play.ts";
-import { REACTIONS, reactionNamed, type Moment, type ReactionRule, type Reactor } from "../../shared/rulebook-reactions.ts";
+import { REACTIONS, reactionNamed, reactionSpell, type Moment, type ReactionRule, type Reactor } from "../../shared/rulebook-reactions.ts";
 import { effectDice, type CastingView, type CastResult, type SpellView } from "../../shared/rulebook-spells.ts";
 import { FROM_HIDING } from "../../shared/rulebook-tell.ts";
 import { missing, spellCost, type TurnLeft } from "../../shared/rulebook-turn.ts";
@@ -28,7 +28,7 @@ import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { attackWith, type AttackOpts } from "./attack.ts";
 import { blowOn } from "./blow.ts";
-import { castCountered, castSpell, castingView } from "./cast.ts";
+import { castCountered, castSpell, castingView, sideWith } from "./cast.ts";
 import { apart, withDice } from "./dice.ts";
 import { fightNow, markTell } from "./fight.ts";
 import { bookEvents, requireFull, standingNow } from "./full.ts";
@@ -222,8 +222,9 @@ function waysOf(world: WorldDb, storyId: number, waits: Waiting, fighters: reado
   const wasUp = (personId: number): boolean => done.find((d) => d.f.personId === personId)?.up ?? usable(world, storyId, personId);
 
   // Counterspell: "you see a creature within 60 feet of yourself casting a spell with Verbal, Somatic, or Material components".
+  // One that was ready was cast as it was readied, and is only let go of now.
   const parts = roll.cast ? spellNamed(roll.cast.spell)?.components : undefined;
-  const shown = !!parts && (parts.verbal || parts.somatic || parts.material) && !roll.cast!.meta?.some((x) => x.id === "subtle-spell");
+  const shown = !!parts && (parts.verbal || parts.somatic || parts.material) && !roll.cast!.released && !roll.cast!.meta?.some((x) => x.id === "subtle-spell");
   const ways: Way[] = [];
   const taken = new Set<string>();
 
@@ -254,7 +255,8 @@ function waysOf(world: WorldDb, storyId: number, waits: Waiting, fighters: reado
       if (!casting || !ready || (rule.on === "hurt" && !ready.spell.way?.answers)) return;
       for (const pay of ready.pays) {
         const paid = ready.pays.length > 1 ? { paid: pay.slot > 0 ? `a level ${pay.slot} slot` : "no spell slot" } : {};
-        const numbers = { ...me, ...spellNumbers(casting, ready.spell, pay) };
+        const spare = ready.spell.how === "will" && (ready.spell.quick?.left ?? null) === null;
+        const numbers = { ...me, ...spellNumbers(casting, ready.spell, pay), ...(spare ? { spare: true as const } : {}) };
         ways.push({ choice: { ...choice, would: rule.would(m, numbers), ...(rule.grows ? { amount: pay.slot } : {}), ...paid }, rule, m, me: numbers });
       }
     }
@@ -264,7 +266,7 @@ function waysOf(world: WorldDb, storyId: number, waits: Waiting, fighters: reado
   const links = familiarLinks(world);
   for (const rule of REACTIONS) {
     if (rule.on === "cast") {
-      if (shown) for (const f of ours) offer(rule, f, { by: doer.name, to: f.name, hits: [], dealt: 0, kinds: [], spell: roll.cast!.spell });
+      if (shown) for (const f of ours) offer(rule, f, { by: doer.name, to: f.name, hits: [], dealt: 0, kinds: [], spell: roll.cast!.spell, level: roll.cast!.slot || roll.cast!.level });
       continue;
     }
     for (const d of done) {
@@ -406,9 +408,9 @@ function carryOut(world: WorldDb, storyId: number, waits: Waiting, chosen: Answe
       const tape = roll.tape;
       if (!tape) throw new UserError("That spell cannot be answered any more.", 409);
       // Which of its rolls the answer is for: the first that hit whoever it was done to.
-      const at = roll.cast.results.findIndex((x) => hitBy(x) && (rule.who === "side" ? ours(world, storyId, x.targetId) : x.targetId === chosen.personId));
+      const at = roll.cast.results.findIndex((x) => hitBy(x) && (rule.who === "side" ? sideWith(world, storyId, chosen.personId, x.targetId) : x.targetId === chosen.personId));
       const target = roll.cast.results[at]?.targetId ?? chosen.personId;
-      return withDice(tape.dice, roll.inspired, () => castSpell(world, storyId, tape.request, { ...opts, again: { answer, at: target, roll: at } }));
+      return withDice(tape.dice, roll.inspired, () => castSpell(world, storyId, tape.request, { ...opts, ...(struck.releases ? { releases: struck.releases } : {}), again: { answer, at: target, roll: at } }));
     }
     // A die of it that somebody threw again with Heroic Inspiration stays thrown again, and stays spent.
     const out = attackWith(world, storyId, raw ?? roll.again!.asked, { ...struck, again: { drawn: remake!.drawn, answers: [...remake!.answers, answer], ...(remake!.used.length > 0 ? { used: remake!.used } : {}), ...(roll.inspired ? { inspired: roll.inspired } : {}), ...(roll.mended ? { mended: roll.mended } : {}) } });
@@ -437,48 +439,63 @@ interface Theirs {
 }
 
 /**
- * What an enemy does about a blow that has landed on it, or nothing (docs/rulebook.md R230). Nobody is asked: of all it
- * has for the moment the app takes what is worth the most to it, and lets the moment go by where nothing is worth a
- * Reaction. In a world where enemies fight plainly they strike and do no more.
+ * What an enemy does about a blow that has landed on it or a spell that the other side casts, or nothing (docs/rulebook.md
+ * R230, R231). Nobody is asked: of all it has for the moment the app takes what is worth the most to it, and lets the
+ * moment go by where nothing is worth a Reaction. Of several enemies the one whose answer comes before the spell goes
+ * first. In a world where enemies fight plainly they strike and do no more.
+ *
+ * `late`: something has followed the line already, and only what comes after it is left to do.
  */
-export function theirChoice(world: WorldDb, storyId: number, line: { id: number; roll: DiceRoll }): Theirs | null {
-  const a = line.roll.attack;
-  if (!a?.hit || !line.roll.again) return null;
+export function theirChoice(world: WorldDb, storyId: number, line: { id: number; roll: DiceRoll }, late = false): Theirs | null {
+  const { roll } = line;
+  const a = roll.attack;
+  const c = roll.cast;
+  // What a spell does on a later turn is no casting.
+  if (a ? !a.hit || !roll.again : !c || c.how === "again") return null;
+  const doerId = (a ?? c!).personId;
   const fight = fightNow(world, storyId);
-  const doer = fight?.fighters.find((f) => f.personId === a.personId);
-  const target = fight?.fighters.find((f) => f.personId === a.targetId);
-  if (!fight || !doer || target?.side !== "against" || getSetting(world).foesPlain) return null;
-  if (turnLeftNow(world, storyId, target.personId)?.left.reaction !== true) return null;
-  const waits: Waiting = { id: line.id, newest: line.id, roll: line.roll, since: [] };
-  let best: { way: Required<Way>; worth: number } | null = null;
+  const doer = fight?.fighters.find((f) => f.personId === doerId);
+  if (!fight || !doer || getSetting(world).foesPlain) return null;
+  if (a ? fight.fighters.find((f) => f.personId === a.targetId)?.side !== "against" : doer.side !== "with") return null;
+  // A spell is made again from its dice (dice.ts), and a Reaction that is a spell is not itself answered with one.
+  const before = !late && (a !== undefined || (roll.tape !== undefined && reactionSpell(c!.spell) === undefined));
+  const ready = fight.fighters.filter((f) => f.side === "against" && (!a || f.personId === a.targetId) && turnLeftNow(world, storyId, f.personId)?.left.reaction === true);
+  if (ready.length === 0) return null;
+  const waits: Waiting = { id: line.id, newest: line.id, roll, since: [] };
+  const best = new Map<number, { way: Required<Way>; worth: number; before: boolean }>();
   for (const { choice, rule, m, me } of waysOf(world, storyId, waits, fight.fighters, doer, "against")?.ways ?? []) {
     if (!rule || !m || !me) continue;
-    const worth = rule.worth?.(m, me) ?? 0;
-    if (worth > (best?.worth ?? 0)) best = { way: { choice, rule, m, me }, worth };
+    const first = orderOf(rule, roll) === "before";
+    const worth = first && !before ? 0 : (rule.worth?.(m, me) ?? 0);
+    if (worth > (best.get(choice.personId)?.worth ?? 0)) best.set(choice.personId, { way: { choice, rule, m, me }, worth, before: first });
   }
-  return best && { waits, way: best.way, attackerId: a.personId, before: orderOf(best.way.rule, line.roll) === "before" };
+  const [it] = [...best.values()].sort((x, y) => Number(y.before) - Number(x.before) || y.worth - x.worth);
+  return it ? { waits, way: it.way, attackerId: doerId, before: it.before } : null;
 }
 
 /**
- * The same, to be carried out: `take` writes the Reaction, and where it comes before the blow the blow as it is made
- * again, which is what it gives back. All of it is one thing with the blow, and is taken back with it.
+ * The same, to be carried out: `take` writes the Reaction, and where it comes before the blow or the spell that as it is
+ * made again, which is what it gives back. All of it is one thing with the blow, and is taken back with it. What turns
+ * out to be no answer after all leaves the blow as it was, and gives nothing back.
  */
-export function theirAnswer(world: WorldDb, storyId: number, line: { id: number; roll: DiceRoll }, raw: unknown, opts: AttackOpts): { before: boolean; take: () => DiceRoll } | null {
-  const it = theirChoice(world, storyId, line);
+export function theirAnswer(world: WorldDb, storyId: number, line: { id: number; roll: DiceRoll }, raw: unknown, opts: AttackOpts, late = false): { before: boolean; take: () => DiceRoll | null } | null {
+  const it = theirChoice(world, storyId, line, late);
   if (!it) return null;
   const { choice, rule } = it.way;
   return {
     before: it.before,
     take: () =>
       apart(() => {
-        const out = carryOut(world, storyId, it.waits, choice, rule, it.attackerId, opts, raw);
-        const since = world.pendingEvents(storyId).filter((m) => (it.before ? m.id > line.id : m.id >= line.id));
-        const side = fightNow(world, storyId)?.fighters.find((f) => f.personId === it.attackerId)?.side;
-        if (since.length > 1) markTell(world, storyId, since[0]!.id, since.length, side === "with");
-        return out;
+        try {
+          const out = carryOut(world, storyId, it.waits, choice, rule, it.attackerId, opts, raw);
+          const since = world.pendingEvents(storyId).filter((m) => (it.before ? m.id > line.id : m.id >= line.id));
+          const side = fightNow(world, storyId)?.fighters.find((f) => f.personId === it.attackerId)?.side;
+          if (since.length > 1) markTell(world, storyId, since[0]!.id, since.length, side === "with");
+          return out;
+        } catch (err) {
+          if (!(err instanceof UserError)) throw err;
+          return null;
+        }
       }),
   };
 }
-
-/** Whether somebody fights on the player's side. */
-const ours = (world: WorldDb, storyId: number, personId: number): boolean => fightNow(world, storyId)?.fighters.some((f) => f.personId === personId && f.side === "with") === true;
