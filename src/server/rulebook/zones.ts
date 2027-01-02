@@ -18,6 +18,7 @@ import { areaSave, savedThisTurn, slowed, spared } from "./area.ts";
 import { boardNow } from "./board.ts";
 import { apart } from "./dice.ts";
 import { fightNow, markTell } from "./fight.ts";
+import { settleLights } from "./lamps.ts";
 import { mires } from "./nearby.ts";
 import { sceneIds, standingIn } from "./full.ts";
 import { lastingNow } from "./stance.ts";
@@ -154,6 +155,8 @@ export function settleAreas(world: WorldDb, storyId: number, opts: { quiet?: boo
       markTell(world, storyId, first, world.listMessages(storyId).filter((m) => m.id >= first).length);
     }
   });
+  // Whoever goes into magical Darkness with the light of a spell about them loses it (docs/rulebook.md R245).
+  settleLights(world, storyId);
   return stopped;
 }
 

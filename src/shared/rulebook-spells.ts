@@ -19,6 +19,7 @@ import type { Cost } from "./rulebook-turn.ts";
 import type { Ability, RuleStatBlock, SpellEntry } from "./rulebook.ts";
 import type { DamagePart, DamageRolled } from "./rulebook-attack.ts";
 import { commandWord } from "./rulebook-command.ts";
+import type { GoesOn } from "./rulebook-goes-on.ts";
 import { imageSays, type ImageHit } from "./rulebook-image.ts";
 import { DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "./rulebook-full.ts";
 import { CLASS_KEYS, type ClassKey } from "./rulebook-classkeys.ts";
@@ -596,6 +597,12 @@ export const SAVED_LATER: readonly { words: string; when: "later" | "end" }[] = 
   { words: "When the spell ends, the bead explodes", when: "end" },
 ];
 
+/**
+ * Spells whose casting strikes nobody, by the book's own words for the blow: it is a Magic action of its own, taken
+ * with what the casting put in their hand. Produce Flame, Flame Blade (docs/rulebook.md R246).
+ */
+export const STRIKES_LATER: readonly string[] = ["you can take a Magic action to hurl fire", "As a Magic action, you can make a melee spell attack"];
+
 /** When the first saving throw a spell names is made: read from what is said before it, and in its own sentence. */
 function savedWhen(text: string, at: number): SpellEffect["when"] {
   const stop = text.indexOf(".", at);
@@ -685,7 +692,8 @@ export function spellEffect(entry: Pick<SpellEntry, "level" | "scaling">, text: 
     if (dice) perSlot = { count: Number(dice[1]), sides: Number(dice[2]), plus: 0, kind: "", all: false };
     else if (flat) perSlot = { count: 0, sides: 0, plus: Number(flat[1]), kind: "", all: false };
   }
-  return { attack, save, half, when: save && saves[0] ? savedWhen(text, saves[0].at) : "cast", damage, heal, perSlot, cantrip };
+  const when = save && saves[0] ? savedWhen(text, saves[0].at) : attack && STRIKES_LATER.some((w) => text.includes(w)) ? "later" : "cast";
+  return { attack, save, half, when, damage, heal, perSlot, cantrip };
 }
 
 /**
@@ -1030,6 +1038,8 @@ export interface CastRequest {
   through?: boolean;
   /** Not a casting: they stop concentrating. */
   stop?: boolean;
+  /** Not a casting: a spell of theirs that needs no Concentration ends now, for nothing (docs/rulebook.md R246). */
+  dismiss?: string;
 }
 
 const usedOf = (r: { dice: number[]; mode: RollMode }): number => (r.mode === "advantage" ? Math.max(...r.dice) : r.mode === "disadvantage" ? Math.min(...r.dice) : (r.dice[0] ?? 0));
@@ -1343,6 +1353,8 @@ export interface SpellView {
   steers?: true;
   /** Held, it deals its damage again for a Bonus Action on each later turn, to whoever it is on (Heat Metal). */
   repeats?: true;
+  /** It is cast already and lasts, and this is how it strikes again now (docs/rulebook.md R246). */
+  going?: GoesOn;
   /** Another way a subclass of the world's own lets them cast it now, which the app takes by itself. `free`: it costs no spell slot. */
   way?: { free: boolean; says: string; /** What it takes of the turn. Left out: what the spell always does. */ costs?: Cost[]; /** It answers what has just hurt them, whoever's turn it is. */ answers?: true; /** Whom it can be cast at then, when it is for whoever hurt them. */ at?: number[] };
   /** What it can be cast for in place of a spell slot: how many, of what, and how many are left. */
@@ -1373,6 +1385,8 @@ export interface CastingView {
   holding: string;
   /** Whom that spell is on, where the app keeps it: a Hex, a Hunter's Mark, Guidance and the like. */
   on?: number[];
+  /** The spells of theirs that go on without Concentration, and that they can end for nothing. Left out when there are none. */
+  ends?: string[];
   /** Shillelagh is on the Club or Quarterstaff they hold. */
   cudgel?: true;
   /** Divine Favor is on them: their hits with weapons deal 1d4 Radiant damage more. */

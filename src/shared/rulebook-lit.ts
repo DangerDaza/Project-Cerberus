@@ -144,12 +144,28 @@ export interface Lit {
   ground: Lighting;
 }
 
-/** What all the lights on a ground come to. No light goes through what is solid. */
-export function litBy(g: Ground, light: Lighting, shines: readonly Shine[]): Lit {
+/** Squares that are lit all over, whatever it is that lights them: a spell's area, the Cone of a lantern. */
+export interface Patch {
+  squares: Iterable<string>;
+  level: Exclude<Level, "dark">;
+  sun?: true;
+}
+
+/**
+ * What all the lights on a ground come to. No light goes through what is solid. `gloom`: the squares of a magical
+ * Darkness, and no light gets in there.
+ */
+export function litBy(g: Ground, light: Lighting, shines: readonly Shine[], patches: readonly Patch[] = [], gloom: ReadonlySet<string> = new Set()): Lit {
   const squares = new Map<string, Level>();
   const sunny = new Set<string>();
   const all: Shine[] = [...(light.fires ?? []).map((at) => ({ at, ...TORCH })), ...shines];
-  if (light.level === "bright" && !all.some((s) => s.sun)) return { squares, sunny, ground: light };
+  if (light.level === "bright" && !all.some((s) => s.sun) && !patches.some((p) => p.sun)) return { squares, sunny, ground: light };
+  const lights = (key: string, level: Level, sun: boolean): void => {
+    if (gloom.has(key)) return;
+    const was = squares.get(key) ?? light.level;
+    if (better(level, was) !== was) squares.set(key, level);
+    if (sun && level === "bright") sunny.add(key);
+  };
   for (const s of all) {
     const from = { x: s.at.x, y: s.at.y, size: s.at.size ?? ("medium" as const) };
     const own = squaresOf(from, from.size);
@@ -158,14 +174,12 @@ export function litBy(g: Ground, light: Lighting, shines: readonly Shine[]): Lit
       for (let x = Math.max(0, from.x - far); x < Math.min(widthOf(g), from.x + far + 4); x++) {
         const feet = squaresApart(from, { x, y, size: "medium" }) * SQUARE_FEET;
         if (feet > s.bright + s.dim || (feet > 0 && !own.some((o) => clearLine(g, middle(o), middle({ x, y }))))) continue;
-        const key = `${x},${y}`;
-        const level: Level = feet <= s.bright && s.bright > 0 ? "bright" : "dim";
-        const was = squares.get(key) ?? light.level;
-        if (better(level, was) !== was) squares.set(key, level);
-        if (s.sun && level === "bright") sunny.add(key);
+        lights(`${x},${y}`, feet <= s.bright && s.bright > 0 ? "bright" : "dim", s.sun === true);
       }
     }
   }
+  for (const p of patches) for (const key of p.squares) lights(key, p.level, p.sun === true);
+  if (light.level === "dim") for (const key of gloom) squares.set(key, "dark");
   return { squares, sunny, ground: light };
 }
 
@@ -212,6 +226,8 @@ export interface LightView {
   dim: string[];
   /** Who of those in the fight sees in the dark, by name. Only where it is dark. */
   seers: string[];
+  /** The lights that somebody has set down, where they stand (rulebook-lamps.ts). */
+  lies?: (Square & { name: string })[];
 }
 
 // ---- what is said of it -----------------------------------------------------------------------

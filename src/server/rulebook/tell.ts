@@ -33,7 +33,7 @@ import { droppedFor } from "../../shared/rulebook-heat-metal.ts";
 import { onFire } from "../../shared/rulebook-fire.ts";
 import { SPEED_ZERO, lastingSprint } from "../../shared/rulebook-lasting.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
-import { castSpell } from "./cast.ts";
+import { castAndStrike } from "./cast.ts";
 import { cannotHide } from "./hide.ts";
 import { readyFor } from "../../shared/rulebook-ready.ts";
 import { cannotReady, readiedNow, readyView } from "./ready.ts";
@@ -408,7 +408,7 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
       return;
     }
     case "cast":
-      castSpell(world, storyId, { personId: deed.who, spell: deed.spell, targets: deed.at }, opts);
+      castAndStrike(world, storyId, { personId: deed.who, spell: deed.spell, targets: deed.at }, opts);
       return;
     case "first aid":
       changeHitPoints(world, storyId, { personId: deed.who, action: "aid" }, opts);

@@ -53,6 +53,7 @@ import { SNEAK } from "../../shared/rulebook-sneak.ts";
 import { giftTick, giftsLeft, hitDiceOf, startsOn, strikeTicks } from "../../shared/rulebook-strikes.ts";
 import { casterScene, honedAttack, honedOn } from "../../shared/rulebook-spell-weapons.ts";
 import { heatedBy, letGoOf } from "../../shared/rulebook-heat-metal.ts";
+import { WAITS_KEEPS, goesOn, goesWords, type GoesOn } from "../../shared/rulebook-goes-on.ts";
 import { droppedThisTurn, plainName } from "../../shared/rulebook-held.ts";
 import { NO_META, distantRange, metaAsked } from "../../shared/rulebook-metamagic.ts";
 import { cardOnWords, cardsOn, givenShort } from "../../shared/rulebook-short.ts";
@@ -723,7 +724,7 @@ export function FightScreen({
   // A Ritual read from a Wizard's spellbook takes ten minutes longer than a turn has, so it is not offered here.
   // Divine Intervention, pressed: the Cleric spells of the level chosen, theirs or not (docs/rulebook.md R151).
   const divine = godLevel !== null && !!caster?.divine;
-  const spells = divine ? caster!.divine!.filter((s) => s.level === godLevel) : (caster?.spells ?? []).filter((s) => !s.bookOnly && (s.lent !== "roll" || s.steers));
+  const spells = divine ? caster!.divine!.filter((s) => s.level === godLevel) : (caster?.spells ?? []).filter((s) => !s.bookOnly && (s.lent !== "roll" || s.steers || s.going));
   const spell = spells.find((s) => s.name === spellName);
   const slotsFor = (s: SpellView): number[] => [...new Set((caster?.slots ?? []).filter((x) => x.left > 0 && x.level >= s.level).map((x) => x.level))].sort((a, b) => a - b);
   /** What it is cast for in place of a spell slot: pressed, or because no slot is there for it now. */
@@ -735,8 +736,10 @@ export function FightScreen({
   const steersNow = (s: SpellView): boolean => !divine && !!s.steers && caster?.holding === s.name;
   /** A Heat Metal they hold: pressed again it deals its damage again, to whoever it is on, for a Bonus Action (docs/rulebook.md R167). */
   const repeatsNow = (s: SpellView): boolean => !divine && !!s.repeats && caster?.holding === s.name;
+  /** A Flame Blade in their hand, a Spiritual Weapon about them: pressed again it strikes again (docs/rulebook.md R246). */
+  const goingNow = (s: SpellView): GoesOn | undefined => (divine ? undefined : s.going);
   /** It is cast already, and pressing it is no new casting. */
-  const castAlready = (s: SpellView): boolean => steersNow(s) || repeatsNow(s);
+  const castAlready = (s: SpellView): boolean => steersNow(s) || repeatsNow(s) || !!goingNow(s);
   const phantasm = phantasmOf(lasting, fight.turn);
   const heated = heatedBy(lasting, fight.turn);
   /** They have a casting of it without a spell slot, and it goes on that: one that is for several spells only when it is asked for, or with no slot to be had. */
@@ -770,6 +773,8 @@ export function FightScreen({
     if (sameCast(s)) return "";
     // spells/spell-descriptions/moonbeam: "you can take a Magic action on later turns to move the Cylinder".
     if (steersNow(s)) return castsNow.some((c) => plainName(c.spell) === plainName(s.name)) ? `It moves on a later turn than the one it was cast in.` : missing(left, true, s.name === "Gust of Wind" ? ["bonus"] : ["magic"]);
+    const going = goingNow(s);
+    if (going) return going.later && castsNow.some((c) => plainName(c.spell) === plainName(s.name)) ? "It strikes again on a later turn." : missing(left, true, [going.takes]);
     // spells/spell-descriptions/heat-metal: "you can take a Bonus Action on each of your later turns to deal this damage again".
     if (repeatsNow(s) && isBead(s.name)) return "";
     // spells/spell-descriptions/phantasmal-force: "On each of your turns, such a phantasm can deal 2d8 Psychic damage".
@@ -793,7 +798,8 @@ export function FightScreen({
   const noneLeft = (s: SpellView): boolean => !sameCast(s) && !castAlready(s) && ((s.how === "day" && s.left <= 0) || (takesSlot(s) && slotsFor(s).length === 0));
   const moving = !!spell && movesNow(spell);
   const steering = !!spell && steersNow(spell);
-  const repeating = !!spell && repeatsNow(spell);
+  const going = spell ? goingNow(spell) : undefined;
+  const repeating = !!spell && (!!going || repeatsNow(spell));
   /** Eyebite turned on somebody else, who is one of the three as the first was (docs/rulebook.md R164). */
   const looking = repeating && plainName(spell.name) === EYEBITE;
   const needsChoice = !!spell?.choice && !moving && (!repeating || looking);
@@ -803,7 +809,7 @@ export function FightScreen({
   const bySlot = !!spell && takesSlot(spell);
   const levels = spell && bySlot ? slotsFor(spell) : [];
   const slotNow = levels.includes(slot) ? slot : (levels[0] ?? 0);
-  const rolls = spell?.effect && spell.effect.when === "cast" ? spell.effect : null;
+  const rolls = spell?.effect && (spell.effect.when === "cast" || going) ? spell.effect : null;
   /** A spell cast as a blow lands names nobody: it is for the one who was hit (docs/rulebook.md R134). */
   const strike = spell && !moving && !steering ? onHit(spell.name) : undefined;
   /** One press on somebody casts it: a spell attack goes at one person. Every other spell gathers whom it is for first. */
@@ -1207,6 +1213,7 @@ export function FightScreen({
     if (area) return "";
     if (castStops) return castStops;
     if (move === "cast" && spell && moving) return "The creature it is on is down. Press the one it moves to, then move it.";
+    if (move === "cast" && spell && going) return `${atOnce ? "Press whom it strikes." : map ? "Point to where it comes." : "Press everyone it comes down on."} ${goesWords(going)}`;
     if (move === "cast" && spell && repeating && isBead(spell.name)) return `Letting go of the bead explodes it, and costs nothing of the turn.${map ? "" : " Press everyone who is near it now, or nobody for whoever it was cast at."}`;
     if (move === "cast" && spell && repeating && isPhantasm(spell.name)) return phantasm ? `${phantasm.who} believes in what they see. If it could hurt them, it can now: 2d8 Psychic damage, for nothing of the turn.` : "Nobody believes in it.";
     if (move === "cast" && spell && looking) return "Press whom they look at next, and what it does to them. It takes the action, and whoever withstood this casting cannot be looked at again.";
@@ -1627,7 +1634,7 @@ export function FightScreen({
                 }}
               >
                 <b>{s.name}</b>
-                <span>{noneLeft(s) ? "None left" : !movesNow(s) && !castAlready(s) && (caster?.barred || (s.barred && !s.reacts)) ? "Not now" : s.reacts || s.way?.at ? "Reaction" : noTime(s) ? (noTime(s) === hitWaits(s) ? "After a hit" : "Not this turn") : steersNow(s) ? "Move it" : repeatsNow(s) ? "Burn again" : s.quick ? "Bonus Action" : s.level === 0 ? "Cantrip" : `Level ${s.level}`}</span>
+                <span>{noneLeft(s) ? "None left" : !movesNow(s) && !castAlready(s) && (caster?.barred || (s.barred && !s.reacts)) ? "Not now" : s.reacts || s.way?.at ? "Reaction" : noTime(s) ? (noTime(s) === hitWaits(s) ? "After a hit" : "Not this turn") : steersNow(s) ? "Move it" : goingNow(s) ? goingNow(s)!.card : repeatsNow(s) ? "Burn again" : s.quick ? "Bonus Action" : s.level === 0 ? "Cantrip" : `Level ${s.level}`}</span>
               </button>
             ))}
             {caster?.divine && (
@@ -1736,10 +1743,24 @@ export function FightScreen({
               )}
               {!atOnce && !area && (
                 <Button look="primary" disabled={held || castStops !== "" || (!!strike && hitWaits(spell) !== "") || (!strike && (!!rolls || !!spell.named) && picked.length === 0 && !(repeating && (heated || isBead(spell.name) || isPhantasm(spell.name)))) || (moving ? picked.length !== 1 : !strike && most > 0 && picked.length > most) || (needsChoice && !choiceNow && !spell.choice!.none) || !!meta?.problem} onClick={() => castAt(strike ? [] : picked)}>
-                  {moving || steering ? "Move" : repeating ? (isBead(spell.name) ? "Explode" : isPhantasm(spell.name) ? "Strike with" : looking ? "Look again with" : "Burn again with") : "Cast"} {spell.name}
+                  {moving || steering ? "Move" : going ? going.press : repeating ? (isBead(spell.name) ? "Explode" : isPhantasm(spell.name) ? "Strike with" : looking ? "Look again with" : "Burn again with") : "Cast"} {spell.name}
                 </Button>
               )}
             </div>
+          )}
+          {(caster?.holding || caster?.ends) && (
+            <div className="fight-spells" role="group" aria-label="End a spell" data-cast-enders>
+              {[...(caster.holding ? [caster.holding] : []), ...(caster.ends ?? [])].map((name) => (
+                <button key={name} type="button" className="fight-choice fight-choice-more" disabled={held} title="It takes nothing of the turn" onClick={() => void byPlayer(() => actions.cast({ personId: fight.turn, spell: "", ...(name === caster.holding ? { stop: true } : { dismiss: name }) }))} data-cast-ender={name}>
+                  End {name}
+                </button>
+              ))}
+            </div>
+          )}
+          {spell?.effect?.when === "later" && goesOn(spell.name)?.waits && !going && (
+            <p className="fine fight-keeps" data-cast-waits>
+              {WAITS_KEEPS}
+            </p>
           )}
           {spell?.way && (
             <p className="fine fight-keeps" data-cast-way>
@@ -1924,7 +1945,7 @@ export function FightScreen({
               Cancel
             </Button>
             <Button look="primary" disabled={held || areaStops !== ""} onClick={castArea} data-map-go>
-              {steering ? "Move" : "Cast"} {spell.name}
+              {steering ? "Move" : going ? going.press : "Cast"} {spell.name}
             </Button>
           </div>
         </div>
@@ -1999,7 +2020,7 @@ export function FightScreen({
           <div className="fight-moves">
             {forget}
             <Button look="primary" disabled={held || castStops !== ""} onClick={() => castAt([casting.personId])} data-map-go>
-              Cast {spell.name}
+              {going ? going.press : "Cast"} {spell.name}
             </Button>
           </div>
         </div>

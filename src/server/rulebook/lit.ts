@@ -3,18 +3,27 @@
 
 import { standOf, type Board } from "../../shared/rulebook-board.ts";
 import { darkvision } from "../../shared/rulebook-born.ts";
-import { lightFor, lightOn, litBy, lostInDark, pickOf, readDarkvision, sunOn, type Darkvision, type Level, type LightView, type Lit, type Shine } from "../../shared/rulebook-lit.ts";
-import { feetApart, type Stand } from "../../shared/rulebook-map.ts";
+import { classStateOf, levelIn } from "../../shared/rulebook-classes.ts";
+import { AREA_GLOWS, SACRED_WEAPON, SPELL_GLOWS, glowOf, heldOf, lampNamed } from "../../shared/rulebook-lamps.ts";
+import { lightFor, lightOn, litBy, lostInDark, pickOf, readDarkvision, sunOn, type Darkvision, type Glow, type Level, type LightView, type Lighting, type Lit, type Patch, type Shine } from "../../shared/rulebook-lit.ts";
+import { SQUARE_FEET, feetApart, heightOf, squaresOf, widthOf, type AreaAt, type Square, type Stand } from "../../shared/rulebook-map.ts";
 import { bornOf } from "../../shared/rulebook-played.ts";
 import { isDark, obscuring, type Sight } from "../../shared/rulebook-sight.ts";
 import { traitOf } from "../../shared/rulebook-traits.ts";
+import { areaAt, squaresIn } from "../../shared/rulebook-zone.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { boardNow } from "./board.ts";
+import { fightNow } from "./fight.ts";
 import { standingIn } from "./full.ts";
+import { heldNow } from "./hold.ts";
 import { getSetting, sheetOf } from "./light.ts";
 import { sheetIn } from "./shape.ts";
 import { ownSpecies } from "./species.ts";
-import { lastingNow } from "./stance.ts";
+import { lastingNow, stanceNow } from "./stance.ts";
+import { isOn } from "./used.ts";
+
+/** How far the aura of a Paladin of level 20 reaches. */
+const NIMBUS_FEET = 30;
 
 interface Here {
   lit: Lit;
@@ -33,17 +42,91 @@ export function litNow(world: WorldDb, storyId: number): Here | null {
   if (was?.at === at && was.storyId === storyId) return was.here;
   const board = getSetting(world).mode === "full" ? boardNow(world, storyId) : null;
   const light = board?.ground.light;
-  const here = board && light ? { board, lit: litBy(board.ground, light, shinesOf(world, storyId, board)) } : null;
+  const here = board && light ? { board, lit: litOf(world, storyId, board, light) } : null;
   kept.set(world, { at, storyId, here });
   return here;
 }
 
-/** Whoever gives light by themselves: a Fire Elemental, a Giant Fire Beetle. Nothing that is dead does. */
-function shinesOf(world: WorldDb, storyId: number, board: Board): Shine[] {
-  return board.stands.flatMap((s) => {
-    const trait = traitOf(sheetIn(world, storyId, s.personId), "shines");
-    return trait && standingIn(world, storyId, s.personId).standing.state !== "dead" ? [{ at: s, bright: trait.does.bright, dim: trait.does.dim }] : [];
-  });
+function litOf(world: WorldDb, storyId: number, board: Board, light: Lighting): Lit {
+  const all = lightsOf(world, storyId, board);
+  const gloom = new Set(lastingNow(world, storyId).flatMap((g) => (g.what === "lays" && g.at && isDark(g.source) ? [...squaresIn(board.ground, g.at)] : [])));
+  return litBy(board.ground, light, all.flatMap((l) => l.shines), all.flatMap((l) => l.patches), gloom);
+}
+
+/** One thing that gives light on a map, and the spell it comes from when it is one. */
+export interface LightHere {
+  shines: Shine[];
+  patches: Patch[];
+  spell?: { by: number; name: string };
+  /** Every square it lights. */
+  squares: () => Iterable<string>;
+}
+
+/** Everything that gives light on the map of a fight but the ground's own fires (docs/rulebook.md R245). */
+export function lightsOf(world: WorldDb, storyId: number, board: Board): LightHere[] {
+  const out: LightHere[] = [];
+  const add = (shines: Shine[], patches: Patch[], spell?: LightHere["spell"]): void => {
+    out.push({ shines, patches, ...(spell ? { spell } : {}), squares: () => litBy(board.ground, { level: "dark" }, shines, patches).squares.keys() });
+  };
+  for (const s of board.stands) {
+    const sheet = sheetIn(world, storyId, s.personId);
+    // Whoever gives light by themselves: a Fire Elemental, a Giant Fire Beetle. Nothing that is dead does.
+    const trait = traitOf(sheet, "shines");
+    if (trait && standingIn(world, storyId, s.personId).standing.state !== "dead") add([{ at: s, bright: trait.does.bright, dim: trait.does.dim }], []);
+    if (levelIn(classStateOf(sheet), "paladin") > 0) {
+      if (isOn(world, storyId, s.personId, "sacred-weapon")) add([{ at: s, ...SACRED_WEAPON }], []);
+      // classes/paladin/paladin-subclass-oath-of-devotion/level-20-holy-nimbus: "The aura is filled with Bright Light that is sunlight."
+      if (isOn(world, storyId, s.personId, "holy-nimbus")) add([{ at: s, bright: NIMBUS_FEET, dim: 0, sun: true }], []);
+    }
+  }
+  const on = lastingNow(world, storyId);
+  for (const g of on) {
+    const spell = { by: g.by, name: g.source };
+    if (g.what === "lays") {
+      const glow = AREA_GLOWS[g.source];
+      if (glow && g.at) add([], areaLit(board, g.at, glow), spell);
+      continue;
+    }
+    const lamp = g.what === "glows" && !g.cast ? lampNamed(g.source) : undefined;
+    const at: Square & { size?: Stand["size"] } | undefined = g.lies ?? standOf(board, g.personId);
+    if (!at) continue;
+    if (!lamp) {
+      const glow = glowOf(g);
+      if (glow) add([{ at, bright: glow.bright, dim: glow.dim, ...(glow.sun ? { sun: true as const } : {}) }], [], spell);
+    } else if (lamp.cone) add([], coneLit(world, storyId, board, { ...at, personId: g.personId, size: at.size ?? "medium" }, lamp.glow));
+    else add([{ at, ...(heldOf(g) === "low" ? lamp.low! : lamp.glow) }], []);
+  }
+  // A spell that is held and leaves nothing else the app keeps: the blade of a Flame Blade, the mote of a Sunbeam.
+  for (const h of heldNow(world, storyId)) {
+    const glow = SPELL_GLOWS[h.spell];
+    const at = glow && !on.some((g) => g.by === h.by && g.source === h.spell && glowOf(g)) ? standOf(board, h.by) : undefined;
+    if (glow && at) add([{ at, bright: glow.bright, dim: glow.dim, ...(glow.sun ? { sun: true as const } : {}) }], [], { by: h.by, name: h.spell });
+  }
+  return out;
+}
+
+/** An area that is lit, and so many feet about it in Dim Light. */
+function areaLit(board: Board, at: AreaAt, glow: Glow): Patch[] {
+  const sun = glow.sun ? { sun: true as const } : {};
+  const own = squaresIn(board.ground, at);
+  if (at.shape === "sphere" || at.shape === "cylinder") return [...(glow.bright > 0 ? [{ squares: own, level: "bright" as const, ...sun }] : []), { squares: squaresIn(board.ground, { ...at, feet: glow.bright + glow.dim }), level: "dim" }];
+  const about = Array.from({ length: heightOf(board.ground) }, (_, y) => Array.from({ length: widthOf(board.ground) }, (_, x) => ({ x, y }))).flat();
+  const far = glow.dim / SQUARE_FEET;
+  const near = about.filter((s) => [...own].some((key) => { const [x, y] = key.split(",").map(Number) as [number, number]; return Math.max(Math.abs(x - s.x), Math.abs(y - s.y)) <= far; }));
+  return [{ squares: near.map((s) => `${s.x},${s.y}`), level: "dim" }];
+}
+
+/** The Cone of a Bullseye Lantern, turned on the nearest enemy who is not hidden; where there is none it shines on whoever has it. */
+function coneLit(world: WorldDb, storyId: number, board: Board, me: Stand, glow: Glow): Patch[] {
+  const fighters = fightNow(world, storyId)?.fighters ?? [];
+  const side = fighters.find((f) => f.personId === me.personId)?.side;
+  const hidden = stanceNow(world, storyId).hidden;
+  const foes = fighters.filter((f) => f.side !== side && !hidden.has(f.personId) && standingIn(world, storyId, f.personId).standing.state === "up").flatMap((f) => standOf(board, f.personId) ?? []);
+  const foe = foes.sort((a, b) => feetApart(me, a) - feetApart(me, b))[0];
+  const point = foe ? { x: foe.x + 0.5, y: foe.y + 0.5 } : { x: me.x + 0.5, y: me.y - 1 };
+  const cone = (feet: number): Set<string> => squaresIn(board.ground, areaAt({ shape: "cone", feet, self: true }, me, point));
+  const mine = squaresOf(me, me.size).map((s) => `${s.x},${s.y}`);
+  return [{ squares: cone(glow.bright), level: "bright" }, { squares: [...cone(glow.bright + glow.dim), ...mine], level: "dim" }];
 }
 
 /**
@@ -58,7 +141,9 @@ export function darkvisionOf(world: WorldDb, storyId: number, personId: number):
   const species = sheetOf(world, personId).character?.species;
   const own = species?.startsWith("own:") ? ownSpecies(world).find((s) => s.id === species)?.traits : undefined;
   const feet = Math.max(said?.feet ?? 0, darkvision(kin, born), ...(own ?? []).map((t) => readDarkvision(t)?.feet ?? 0));
-  return { feet, ...(said?.magic ? { magic: true as const } : {}) };
+  // spells/spell-descriptions/darkvision: "For the duration, a willing creature you touch has Darkvision with a range of 150 feet."
+  const given = Math.max(0, ...lastingNow(world, storyId).flatMap((g) => (g.what === "darksight" && g.personId === personId ? [g.amount ?? 0] : [])));
+  return { feet: Math.max(feet, given), ...(said?.magic ? { magic: true as const } : {}) };
 }
 
 /** Where two people stand on the map, when both do and neither is inside anybody. */
@@ -116,5 +201,6 @@ export function lightView(world: WorldDb, storyId: number, names: ReadonlyMap<nu
   const pick = pickOf(here.lit.ground);
   const of = (level: Level): string[] => [...here.lit.squares].filter(([, l]) => l === level).map(([key]) => key);
   const seers = pick !== "dark" ? [] : [...names].filter(([id]) => standingIn(world, storyId, id).standing.state !== "dead" && (darkvisionOf(world, storyId, id).feet > 0 || sight(id).all || sight(id).dark)).map(([, name]) => name);
-  return { pick, bright: of("bright"), dim: of("dim"), seers };
+  const lies = lastingNow(world, storyId).flatMap((g) => (g.what === "glows" && g.lies ? [{ ...g.lies, name: g.source }] : []));
+  return { pick, bright: of("bright"), dim: of("dim"), seers, ...(lies.length > 0 ? { lies } : {}) };
 }

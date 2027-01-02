@@ -357,7 +357,7 @@ describe("laid in a fight", () => {
 
   it("told in a fight, it is laid as the button would, out of the pack it is in", async () => {
     await begun("Dungeoneer's Pack");
-    expect(packsHold(goodsOf(f.t.world, f.sam).things, (name) => carriedNamed(name) !== undefined)).toEqual(["in the Dungeoneer's Pack: Caltrops, 2 flasks of Oil"]);
+    expect(packsHold(goodsOf(f.t.world, f.sam).things, (name) => carriedNamed(name) !== undefined)).toEqual(["in the Dungeoneer's Pack: Caltrops, 2 flasks of Oil, 10 Torches"]);
     await tellInFight(f.t.app, f.t.world, f.storyId, { text: "I spread the caltrops in front of me." }, { writing: false });
     expect(lying()).toEqual(["Caltrops"]);
     expect(f.left(f.sam).actions).toBe(0);

@@ -46,6 +46,8 @@ export const SPELL_AREAS: Readonly<Record<string, SpellArea>> = {
   "Acid Splash": ball(5),
   "Black Tentacles": patch(20, { stays: "rough" }),
   "Burning Hands": cone(15),
+  // "Each creature within 5 feet of that point makes a Dexterity saving throw"
+  "Call Lightning": ball(5),
   "Calm Emotions": ball(20),
   "Circle of Death": ball(60),
   Cloudkill: ball(20, { stays: "plain" }),
@@ -53,6 +55,10 @@ export const SPELL_AREAS: Readonly<Record<string, SpellArea>> = {
   "Cone of Cold": cone(60),
   Confusion: ball(10, { grows: { by: 5, above: 4 } }),
   Darkness: ball(15),
+  // What both do is give light (rulebook-lamps.ts; docs/rulebook.md R245). Dancing Lights: four of them, each within 20
+  // feet of another.
+  "Dancing Lights": patch(20, { stays: "plain" }),
+  Daylight: ball(60, { stays: "plain" }),
   "Delayed Blast Fireball": ball(20, { stays: "plain" }),
   Entangle: patch(20),
   "Faerie Fire": patch(20),

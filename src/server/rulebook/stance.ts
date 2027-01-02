@@ -7,6 +7,7 @@ import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
 import { aKind, kindOf } from "../../shared/rulebook-kind.ts";
 import { guardLean, lastingDice, lastingGuard, lastingHelp, lastingLean, lastingLess, lastingOf, type DiceFor, type Given, type SceneMark } from "../../shared/rulebook-lasting.ts";
 import { inAura } from "./wards.ts";
+import { shownBy } from "../../shared/rulebook-lamps.ts";
 import { helpLean } from "../../shared/rulebook-help.ts";
 import { takingHold } from "../../shared/rulebook-proof.ts";
 import { guardWhy, leanOf, stanceOf, type Stance } from "../../shared/rulebook-tell.ts";
@@ -183,7 +184,16 @@ function besideLean(world: WorldDb, storyId: number, by: number, target: number,
 /** Whether the first round of a fight is on. */
 export const openingNow = (world: WorldDb, storyId: number): boolean => fightOf(linesNow(world, storyId))?.round === 1;
 
-export const stanceNow = (world: WorldDb, storyId: number): Stance => stanceOf(linesNow(world, storyId));
+export const stanceNow = (world: WorldDb, storyId: number): Stance => {
+  const stance = stanceOf(linesNow(world, storyId));
+  // Hiding is the Invisible condition, and nobody has anything of that while a Faerie Fire or its like clings to them
+  // (docs/rulebook.md R245).
+  if (stance.hidden.size > 0) {
+    const on = lastingNow(world, storyId);
+    for (const id of [...stance.hidden.keys()]) if (shownBy(on, id)) stance.hidden.delete(id);
+  }
+  return stance;
+};
 
 /**
  * What someone has left in the fight that is on, or null when none is, or they are not in it: then nothing is counted.

@@ -25,6 +25,7 @@ import { DODGE_WORDS, type Apart, type CompanionOrder } from "./rulebook-tell.ts
 import type { Ability } from "./rulebook.ts";
 import { ABILITIES, ABILITY_NAME, SKILLS, abilityModifier } from "./rulebook-play.ts";
 import { UNARMED } from "./rulebook-attack.ts";
+import type { LampTurn } from "./rulebook-lamps.ts";
 import { notNow, type Just, type Moment, type Takes, type When } from "./rulebook-takes.ts";
 import { DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "./rulebook-full.ts";
 import type { Sheet, SkillId } from "./rulebook-play.ts";
@@ -1433,6 +1434,8 @@ export interface UseOutcome {
   what?: string;
   /** What is laid on the map, and where: nearest to an enemy when nobody says (docs/rulebook.md R238). */
   lays?: { name: string; place?: Square };
+  /** What becomes of a torch, a lantern or a candle of theirs (src/shared/rulebook-lamps.ts). */
+  lamp?: LampTurn;
   /** How long what it switches on lasts, where the book counts that in hours. */
   hours?: number;
   /** A prepared spell swapped for another of their spellbook: the server changes the sheet that is kept. */

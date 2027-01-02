@@ -13,6 +13,7 @@ import { HIDE, HIDE_DC, HIDE_ID, hideAlready, hideCame, hideCost, hideNowhere, h
 import { ABILITY_NAME, bookCondition } from "../../shared/rulebook-play.ts";
 import { quickOf } from "../../shared/rulebook-quick.ts";
 import { obscuring } from "../../shared/rulebook-sight.ts";
+import { shownBy, shownWhy } from "../../shared/rulebook-lamps.ts";
 import { missing } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -52,6 +53,8 @@ export function hideSpot(world: WorldDb, storyId: number, personId: number): boo
 /** Why somebody cannot hide where they are now: they are hidden already, or there is nowhere to. Empty when they can. */
 export function cannotHide(world: WorldDb, storyId: number, person: { id: number; name: string }): string {
   if (stanceNow(world, storyId).hidden.has(person.id)) return hideAlready(person.name);
+  const shown = shownBy(lastingNow(world, storyId), person.id);
+  if (shown) return shownWhy(person.name, shown);
   return hideSpot(world, storyId, person.id) ? "" : hideNowhere(person.name);
 }
 
@@ -64,7 +67,7 @@ function hidesQuick(world: WorldDb, storyId: number, personId: number): boolean 
 /** Whose turn it is, when they could take the Hide action from where they are and are not hidden already, and whether it is their Bonus Action. For the fight's screen. */
 export function hideView(world: WorldDb, storyId: number): { personId: number; quick?: true } | undefined {
   const fight = fightNow(world, storyId);
-  if (!fight || stanceNow(world, storyId).hidden.has(fight.turn) || !hideSpot(world, storyId, fight.turn)) return undefined;
+  if (!fight || stanceNow(world, storyId).hidden.has(fight.turn) || shownBy(lastingNow(world, storyId), fight.turn) || !hideSpot(world, storyId, fight.turn)) return undefined;
   return { personId: fight.turn, ...(hidesQuick(world, storyId, fight.turn) ? { quick: true as const } : {}) };
 }
 

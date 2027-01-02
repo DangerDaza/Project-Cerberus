@@ -49,6 +49,7 @@ import {
   spellEffect,
   spellSaveDc,
   type CastHow,
+  type CastRequest,
   type CastResult,
   type CastRoll,
   type Casting,
@@ -96,8 +97,10 @@ import { kindOf, kindRule, kindSaid, kindSave, wrongKind } from "../../shared/ru
 import { hitDropped, hitFor, noHitWhy, notTheOneHit, onHit, onHitDamage, onHitSays, wrongHit, type Hit } from "../../shared/rulebook-on-hit.ts";
 import { allEaten, blinksWith, feebleDie, GIVEN_CONDITIONS, feebleDamageWhy, lastingFeeble, lastingGuardSave, lastingPlus, GAZE_FEET, gazedBy, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { givenFrom, turnDone, type Leaves } from "../../shared/rulebook-leaves.ts";
-import { droppedThisTurn, heldMost, heldRule, isMark, markStrike } from "../../shared/rulebook-held.ts";
-import { sizesOver } from "../../shared/rulebook-grapple.ts";
+import { droppedThisTurn, heldMost, heldRule, isMark, markStrike, plainName } from "../../shared/rulebook-held.ts";
+import { freeHands, sizesOver } from "../../shared/rulebook-grapple.ts";
+import { dismissSays, endable, fireInHand, goesOn, goneOut, laterWhy, noHandFor } from "../../shared/rulebook-goes-on.ts";
+import { tellLine } from "../../shared/rulebook-tell.ts";
 import { swallowedIn } from "../../shared/rulebook-swallow.ts";
 import { shareShots, shotCount, shotsWords, spellShots } from "../../shared/rulebook-shots.ts";
 import {
@@ -267,6 +270,13 @@ function doneThisTurn(lines: readonly DiceRoll[], personId: number, spell: strin
   }
   return false;
 }
+/** How long a spell lasts that needs no Concentration, as the book writes it: what its caster can end before its time. */
+const spanOf = (spell: string): string | undefined => {
+  const entry = spellNamed(spell);
+  return entry && !entry.concentration ? entry.duration : undefined;
+};
+/** The spell whose caster lives on what it deals. */
+const SIPS = "Vampiric Touch";
 /** Whether a spell of the world's own is on one weapon of somebody's. */
 const onOneWeapon = (name: string): boolean => ownDoes(name)?.leaves?.leaves.some((l) => l.what === "honed") === true;
 /** What is chosen with it: the damage, and the weapon as well for somebody with more than one. */
@@ -479,7 +489,12 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
   const uses = useEvents(world, storyId);
   /** How far each reaches, for a fight on a map to show. */
   const mapped = boardNow(world, storyId) !== null;
-  const farOf = (entry: SpellEntry, range: string): Pick<SpellView, "far"> => (mapped ? { far: { range, area: areaFeet(spellText(entry)) } } : {});
+  const farOf = (entry: SpellEntry, range: string): Pick<SpellView, "far"> => (mapped ? { far: { range: goesOn(entry.name)?.range ?? range, area: areaFeet(spellText(entry)) } } : {});
+  /** What is cast already and strikes again (docs/rulebook.md R246). */
+  const goingOf = (entry: SpellEntry, personId: number, holding: string): Pick<SpellView, "going"> => {
+    const g = goesOn(entry.name);
+    return g && (entry.concentration ? holding === entry.name : lasting.some((x) => x.by === personId && x.source === entry.name)) ? { going: g } : {};
+  };
   // The nonmagical weapons of everybody in the scene, by the book's names: what Magic Weapon can be on.
   let armed: string[] | undefined;
   const weapons = (): string[] => (armed ??= [...new Set(sceneIds(world, storyId).flatMap((id) => plainWeapons(sheetIn(world, storyId, id, uses).attacks ?? [])))].sort());
@@ -525,6 +540,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         ...(how === "slot" ? freeView(freeOf(sheet, s, shaped), state.used[entry.name.toLowerCase()] ?? 0, giftNow(counted, entry)) : {}),
         effect: effectOf(entry),
         ...farOf(entry, reachFor(sheet, entry)),
+        ...goingOf(entry, personId, state.holding),
         ...(s.ability ? { own: ownNumbers(sheet, s.ability) } : {}),
         ...keepsOf(entry, person.name),
         ...(needsSight(entry.name) ? { sees: true as const } : {}),
@@ -560,6 +576,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
       asLevel: 0,
       effect: effectOf(entry),
       ...farOf(entry, reachFor(sheet, entry)),
+      ...goingOf(entry, personId, state.holding),
       ...keepsOf(entry, person.name),
       ...(needsSight(entry.name) ? { sees: true as const } : {}),
       ...shotsView(entry),
@@ -588,6 +605,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
     }
     const divine = counted?.resources.some((x) => x.id === DIVINE) && divineWaits(counted.state.spent) === 0 ? divineSpells(levelIn(counted.cls, "cleric"), allSpells()).map((e) => beside(e, { ...ofCleric, how: e.level === 0 ? "cantrip" : "will", asLevel: e.level, castingTime: "Action", ritual: false })) : [];
     spells.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+    const ends = endable(lasting, personId, spanOf);
     out.push({
       personId,
       name: person.name,
@@ -599,6 +617,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
       slots: slotsLeft(casting, state),
       holding: state.holding,
       ...(heldOn ? { on: [...heldOn.on] } : {}),
+      ...(ends.length > 0 ? { ends } : {}),
       ...(lasting.some((g) => g.what === "cudgel" && g.personId === personId) ? { cudgel: true as const } : {}),
       ...(lasting.some((g) => g.what === "favored" && g.personId === personId) ? { favored: true as const } : {}),
       spells,
@@ -756,6 +775,24 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: C
   return typeof spell === "string" && isFamiliarSpell(spell) ? world.db.transaction(() => castOnce(world, storyId, raw, opts)) : castOnce(world, storyId, raw, opts);
 }
 
+/**
+ * A spell as the story tells of it: what is going on already strikes again, and one that is only taken in hand is cast
+ * and then turned on whoever it is told to be for (docs/rulebook.md R246). Both together, or neither.
+ */
+export function castAndStrike(world: WorldDb, storyId: number, r: CastRequest, opts: CastOpts): DiceRoll {
+  const entry = spellNamed(r.spell);
+  const goes = entry && r.plain !== true && (r.targets?.length ?? 0) > 0 ? goesOn(entry.name) : undefined;
+  if (!entry || !goes) return castSpell(world, storyId, r, opts);
+  const going = entry.concentration ? castingOf(spellEvents(world, storyId), r.personId).holding === entry.name : lastingNow(world, storyId).some((g) => g.by === r.personId && fireInHand(g) && g.source === entry.name);
+  const again: CastRequest = { personId: r.personId, spell: r.spell, targets: r.targets!, again: true };
+  if (going) return castSpell(world, storyId, again, opts);
+  if (!goes.waits) return castSpell(world, storyId, r, opts);
+  return world.db.transaction(() => {
+    castSpell(world, storyId, { ...r, targets: [] }, opts);
+    return castSpell(world, storyId, again, opts);
+  });
+}
+
 function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts): DiceRoll {
   const story = world.getStory(storyId);
   if (!story) throw new UserError("That story doesn't exist in this world.", 404);
@@ -788,6 +825,18 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     if (!state.holding) throw new UserError(`${caster.name} is not concentrating on a spell.`, 409);
     const held: Held = { personId: caster.id, who: caster.name, spell: state.holding, why: "stopped", mode: "normal", dice: [], bonus: 0, penalty: 0, dc: 0, kept: false, because: [] };
     return write(heldLine(held), { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, held });
+  }
+
+  // spells/casting-spells/duration: "you can dismiss it (no action required) if you don't have the Incapacitated condition."
+  if (typeof r.dismiss === "string" && r.dismiss !== "") {
+    const on = lastingNow(world, storyId);
+    const spell = endable(on, caster.id, spanOf).find((n) => plainName(n) === plainName(r.dismiss as string));
+    if (!spell) throw new UserError(`${caster.name} has no spell of that name going that they could end.`, 409);
+    const still = own.state !== "up" ? "Unconscious" : countedConditions(world, storyId, caster.id).map((c) => c.name).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
+    if (still) throw new UserError(`${still.trim()}: ${caster.name} cannot end a spell before its time.`, 409);
+    const tell = { who: "", you: "", says: dismissSays(caster.name, spell) };
+    const lifts = on.filter((g) => g.by === caster.id && g.cast && g.source === spell).map((g) => ({ personId: g.personId, what: g.what, by: g.by, source: g.source }));
+    return write(tellLine(tell), { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, tell, lifts });
   }
 
   const itself = opts.bursts !== undefined;
@@ -878,6 +927,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     if (before.concentration && state.holding !== entry.name && effectOf(entry)?.when !== "end") {
       throw new UserError(`${caster.name} is no longer concentrating on ${entry.name}, so it has ended. It has to be cast again.`, 409);
     }
+    if (goesOn(entry.name)?.waits && !lastingNow(world, storyId).some((g) => g.by === caster.id && fireInHand(g) && g.source === entry.name)) throw new UserError(goneOut(caster.name, entry.name), 409);
     if (isBead(entry.name) && !bead) throw new UserError(`The bead of ${caster.name}'s ${BEAD} has exploded already. It has to be cast again.`, 409);
     how = "again";
     slot = bead?.slot ?? before.slot;
@@ -981,6 +1031,9 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   // fight, the spell is that move, and its saving throw is that of whoever "the spell's area moves into" the space of.
   const steering = !!standsIn && how === "again" && spellLeaves(entry.name)?.steers === true;
   if (standsIn && how === "again" && !steering) throw new UserError(noAgain(entry.name, "end"), 409);
+  // One that goes on and strikes again with a later action (docs/rulebook.md R246).
+  const goes = r.plain === true ? undefined : goesOn(entry.name);
+  const goesAgain = how === "again" ? goes : undefined;
   // A saving throw the spell asks for later is not made at the casting.
   // Phantasmal Force rolled again is the illusion's own damage, with no saving throw (src/shared/rulebook-phantasm.ts).
   const strikes = r.plain !== true && how === "again" && isPhantasm(entry.name);
@@ -1025,6 +1078,9 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   // level 1+ spell on the current turn, nor can you cast a level 1+ spell on this turn after modifying a spell in this way."
   const turnCasts = reckless.fighting ? reckless.casts(caster.id) : [];
   if (steering && turnCasts.some((c) => c.spell === entry.name)) throw new UserError(steerLater(caster.name, entry.name), 409);
+  if (goesAgain?.later && turnCasts.some((c) => c.spell === entry.name)) throw new UserError(laterWhy(caster.name, entry.name), 409);
+  // "You evoke a fiery blade in your free hand." One that is there already makes room for the new one.
+  if (goes?.waits && how !== "again" && freeHands(sheetIn(world, storyId, caster.id).worn, lastingNow(world, storyId).filter((g) => !(fireInHand(g) && g.source === entry.name)), caster.id) < 1) throw new UserError(noHandFor(caster.name, entry.name), 409);
   if (its?.again && how === "again" && reckless.fighting && doneThisTurn(linesNow(world, storyId), caster.id, entry.name)) throw new UserError(`${entry.name} has done its work this turn. It does so again on ${caster.name}'s next turn.`, 409);
   if (bent("quickened-spell") && turnCasts.some((c) => c.of >= 1)) {
     throw new UserError(`${caster.name} has cast a spell of level 1 or higher this turn, and Quickened Spell is not for a spell after that.`, 409);
@@ -1083,7 +1139,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     // Only when no action is there for it alone, or the Attack action has begun: a spell that takes the action leaves no attack.
     if (war) return war;
     if (its?.again && how === "again" && !mine) return { problem: `${entry.name} is used again on ${caster.name}'s own turn, and it is not that.` };
-    const costs = how === "again" ? (ownAgainCost(its) ?? againCost(spellText(entry))) : spellCost(left, castTime, how === "slot" || how === "pact");
+    const costs = how === "again" ? (ownAgainCost(its) ?? (goesAgain ? [goesAgain.takes] : againCost(spellText(entry)))) : spellCost(left, castTime, how === "slot" || how === "pact");
     const problem = missing(left, mine, costs);
     return problem ? { problem } : { costs, ...(left.quick && how !== "again" ? { gives: { quick: false } } : {}) };
   });
@@ -1138,8 +1194,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   const spot = r.through === true ? gazeSpot(world, storyId, caster, entry) : caster;
   // On a map the squares of its area say who is in it (docs/rulebook.md R132).
   const reach = reachFor(sheet, entry);
-  const distantFar = bent("distant-spell") ? (distantRange(reach) ?? reach) : reach;
-  const laid = bead ? beadLaid(world, storyId, bead) : r.plain !== true && (how !== "again" || steering || spellArea(entry.name)?.shape === "line") ? putArea(world, storyId, caster, entry, { spot: spot.id, asked: r.area, named: [...new Set(namedIds)], range: distantFar, heals: !!effect?.heal, steers: steering, slot }) : null;
+  const distantFar = bent("distant-spell") ? (distantRange(reach) ?? reach) : (goes?.range ?? reach);
+  const laid = bead ? beadLaid(world, storyId, bead) : r.plain !== true && (how !== "again" || steering || goesAgain || spellArea(entry.name)?.shape === "line") ? putArea(world, storyId, caster, entry, { spot: spot.id, asked: r.area, named: [...new Set(namedIds)], range: distantFar, heals: !!effect?.heal, steers: steering, slot }) : null;
   if (bead) targetIds = laid ? laid.for : namedIds.length > 0 ? [...new Set(namedIds)] : beadNear(world, storyId, bead);
   else if (laid) {
     const stood = stoodIn.map((g) => g.personId);
@@ -1220,7 +1276,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     if ((entry.name === DISPEL || entry.name === UNCURSE) && targets.length !== 1) throw new UserError(targets.length === 0 ? `Say who ${entry.name} is cast on.` : `${entry.name} is for one creature.`);
   }
   // On a map the squares say whom it reaches (docs/rulebook.md R131). What is cast already is where it was cast.
-  const board = (how === "again" && !heats) || laid ? null : boardNow(world, storyId);
+  const board = (how === "again" && !heats && !goesAgain?.range) || laid ? null : boardNow(world, storyId);
   const stand = board && standOf(board, caster.id);
   const from = board && standOf(board, spot.id);
   if (board && from) {
@@ -1242,7 +1298,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     if ((stand && at && feetApart(stand, at) > SQUARE_FEET) || gapOf(lastingNow(world, storyId), caster.id, other.id) > SQUARE_FEET) throw new UserError(`${other.name} is more than 5 feet from ${caster.name}, too far to come along.`, 409);
   }
   // With no map, a spell of touch still gets no higher than an arm does.
-  if (how !== "again" && !board && !laid && /^touch/i.test(distantFar)) {
+  if ((how !== "again" || goesAgain) && !board && !laid && /^touch/i.test(distantFar)) {
     const why = targets.map((t) => tooHigh(lastingNow(world, storyId), spot.id, t, 5)).find((w) => w !== "");
     if (why) throw new UserError(why, 409);
   }
@@ -1697,7 +1753,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   // (classes/cleric/cleric-class-features/level-7-blessed-strikes and classes/druid/druid-class-features/level-7-elemental-fury,
   // "Add your Wisdom modifier to the damage you deal with any Cleric cantrip").
   const everyTime =
-    entry.level === 0 && how !== "again" && ((spellOf("cleric") && levelAs("cleric") >= 7 && chose("blessed-strikes", "potent-spellcasting")) || (spellOf("druid") && levelAs("druid") >= 7 && chose("elemental-fury", "potent-spellcasting")))
+    entry.level === 0 && (how !== "again" || goesAgain?.waits) && ((spellOf("cleric") && levelAs("cleric") >= 7 && chose("blessed-strikes", "potent-spellcasting")) || (spellOf("druid") && levelAs("druid") >= 7 && chose("elemental-fury", "potent-spellcasting")))
       ? Math.max(0, abilityModifier(sheet.scores.wis))
       : 0;
   // On one damage roll of the spell: an Evoker's Empowered Evocation (classes/wizard/wizard-subclass-evoker/level-10-empowered-evocation,
@@ -2253,6 +2309,15 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     ownEvent = mending(world, storyId, caster, 2 + slot, ownMax);
     ownStood = { before: ownBefore, after: applyEvent(ownBefore, ownEvent), max: ownMax };
     ownWhy.push(`Blessed Healer: ${2 + slot} Hit Points for ${caster.name}, 2 plus the slot's level.`);
+  }
+  // spells/spell-descriptions/vampiric-touch: "you regain Hit Points equal to half the amount of Necrotic damage dealt."
+  const sipped = entry.name === SIPS ? results.reduce((sum, x) => sum + (x.attack?.hit && x.book?.type === "damage" ? Math.floor(Math.min(x.book.taken, x.damage.reduce((n, d) => n + (d.kind === "Necrotic" ? d.total : 0), 0)) / 2) : 0), 0) : 0;
+  if (sipped > 0 && ownBefore.state === "up") {
+    if (ownBefore.hp < ownMax) {
+      ownEvent = mending(world, storyId, caster, sipped, ownMax);
+      ownStood = { before: ownBefore, after: applyEvent(ownBefore, ownEvent), max: ownMax };
+    }
+    ownWhy.push(`${SIPS}: ${sipped} Hit Points for ${caster.name}, half the Necrotic damage it dealt.${ownBefore.hp < ownMax ? "" : " They are not hurt, so it does nothing for them."}`);
   }
   // Aid cast on nobody is its caster's own: the same Hit Points, kept beside the casting in its line.
   if (aiding && targets.length === 0) {

@@ -93,6 +93,7 @@ import type { OwnFeat } from "../../shared/rulebook-own-feat.ts";
 import { ownSpells } from "./ownspells.ts";
 import { ownGrounds } from "./grounds.ts";
 import { ownSubclasses } from "./subclasses.ts";
+import { shownBy } from "../../shared/rulebook-lamps.ts";
 import { lastingConditions, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { chokedLevels } from "../../shared/rulebook-clings.ts";
 import { exhaustionName } from "../../shared/rulebook-rest.ts";
@@ -728,6 +729,8 @@ export function countedConditions(world: WorldDb, storyId: number, personId: num
   // What does not take hold of them: Heroism's "immune to the Frightened condition", and what a feature of their
   // own class keeps off them (a raging Berserker, a Land Druid, a Paladin in their own aura: proof.ts).
   const proof = proofNow(world, storyId, personId, all.map((c) => c.name)).map((p) => p.key);
+  // "can't benefit from the Invisible condition": they have it still, and it does nothing for them (docs/rulebook.md R245).
+  if (all.some((c) => bookCondition(c.name)?.key === "invisible") && getSetting(world).mode === "full" && shownBy(lastingNow(world, storyId), personId)) proof.push("invisible");
   return proof.length > 0 ? all.filter((c) => !proof.includes(bookCondition(c.name)?.key ?? "")) : all;
 }
 

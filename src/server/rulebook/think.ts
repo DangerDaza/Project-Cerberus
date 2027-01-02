@@ -25,7 +25,8 @@ import type { FightState, Fighter } from "../../shared/rulebook-fight.ts";
 import { pickTarget } from "../../shared/rulebook-fight.ts";
 import { bloodied, canAct } from "../../shared/rulebook-full.ts";
 import { thingKey } from "../../shared/rulebook-goods.ts";
-import { handsWhy, heldBy } from "../../shared/rulebook-grapple.ts";
+import { freeHands, handsWhy, heldBy } from "../../shared/rulebook-grapple.ts";
+import { goesOn } from "../../shared/rulebook-goes-on.ts";
 import { isMark } from "../../shared/rulebook-held.ts";
 import { HIDE_DC } from "../../shared/rulebook-hide.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
@@ -102,8 +103,6 @@ interface Deed extends Choice {
 }
 
 const LEAN = { ...PLAIN_ATTACK };
-/** A spell whose casting only puts something in their hand, to be thrown with a Magic action on a later turn. */
-const IN_HAND: ReadonlySet<string> = new Set(["Produce Flame"]);
 /** A Mass Healing Word and its like: "up to six creatures of your choice". */
 const MASS_MOST = 6;
 /** What of a feature's use is worth keeping for a worse moment. */
@@ -473,10 +472,11 @@ function deedsOf(m: Mind): Deed[] {
     const more: Partial<CastRequest> = price.free ? { free: true } : {};
     const base = { takes, ...(price.slot ? { slot: true as const } : {}) };
     const e = s.effect;
-    // What is only taken in hand now, and thrown with a later action.
-    if (IN_HAND.has(s.name)) {
+    // What is only taken in hand now, and strikes with an action of its own (docs/rulebook.md R246).
+    if (goesOn(s.name)?.waits) {
       const at = targets[0];
-      if (!castHere(world, storyId, id, s.name) && at) add({ ...base, key: `hand/${s.name}`, first: true, worth: Math.min(4, 1 + Math.max(0, dealt(spellBlows(s, casting, at.personId, level)) - bestBlows)), says: `${me.name} calls up a flame to throw.`, run: () => void castSpell(world, storyId, { personId: id, spell: s.name, targets: [], plain: true }, { writing: false }) });
+      const more1 = at ? Math.max(0, dealt(spellBlows(s, casting, at.personId, level)) - bestBlows) : 0;
+      if (!s.going && at && freeHands(sheet.worn, lasting, id) > 0) add({ ...base, key: `hand/${s.name}`, first: true, worth: (s.level === 0 ? Math.min(4, 1 + more1) : more1 * Math.min(rounds, 3)) - cost, says: s.level === 0 ? `${me.name} calls up a flame to throw.` : `${me.name} calls up ${s.name}.`, run: () => casts(s, [], more) });
       continue;
     }
     if (e && e.when === "cast" && e.damage.length > 0) {
@@ -548,21 +548,22 @@ function deedsOf(m: Mind): Deed[] {
   for (const s of casting?.spells ?? []) {
     if (!casting) break;
     const held = casting.holding === s.name;
-    if (!(held || (IN_HAND.has(s.name) && castHere(world, storyId, id, s.name))) || !s.effect || s.effect.damage.length === 0 || s.effect.when === "end") continue;
-    if (spellLeaves(s.name)?.area || !free(againCost(spellText(spellNamed(s.name)!)).length > 0 ? againCost(spellText(spellNamed(s.name)!)) : ["action"])) continue;
-    if (linesSinceTurn(world, storyId).some((l) => l.cast?.personId === id && l.cast.spell === s.name && !IN_HAND.has(s.name))) continue;
-    const bonus = againCost(spellText(spellNamed(s.name)!)).includes("bonus");
+    if (!(held || s.going) || !s.effect || s.effect.damage.length === 0 || s.effect.when === "end") continue;
+    const takes = s.going ? [s.going.takes] : againCost(spellText(spellNamed(s.name)!));
+    if (spellLeaves(s.name)?.area || !free(takes.length > 0 ? takes : ["action"])) continue;
+    if (linesSinceTurn(world, storyId).some((l) => l.cast?.personId === id && l.cast.spell === s.name && !s.going?.waits)) continue;
+    const bonus = takes.includes("bonus");
     // Where it stays put unless it is moved, only somebody it is not on already is worth the action.
     const on = (x: number): boolean => s.steers === true && lasting.some((g) => g.personId === x && g.by === id && g.source === s.name);
     const only = s.repeats ? (casting.on ?? []) : null;
     for (const at of targets) {
-      if (on(at.personId) || (only && !only.includes(at.personId)) || (!s.steers && !m.spellSpot(at.personId, s.name) && !IN_HAND.has(s.name))) continue;
+      if (on(at.personId) || (only && !only.includes(at.personId)) || (!s.steers && !m.spellSpot(at.personId, s.name))) continue;
       const level = Math.max(s.level, castAt(world, storyId, id, s.name));
       const laid = s.steers ? caughtBy(s, level, at.personId, true) : undefined;
       if (laid === null) continue;
       const caught = laid ? laid.filter(isMine) : s.steers && areaOf(s) >= 10 ? beside(at.personId) : [];
       const worth = harmWorth(weigh(at.personId), spellBlows(s, casting, at.personId, level)) * (s.steers ? 1.3 : 1) - caught.reduce((sum, x) => sum + 2 * dealt(spellBlows(s, casting, x, level)), 0);
-      add({ key: `again/${s.name}/${at.personId}`, worth: worth + nearer(at.personId), takes: bonus ? "bonus" : "action", says: s.steers ? `${me.name} moves ${s.name} onto ${at.name}.` : IN_HAND.has(s.name) ? `${me.name} throws the flame at ${at.name}.` : `${me.name} has ${s.name} strike ${at.name} again.`, run: () => casts(s, [at.personId], { again: true, ...(s.choice ? { choice: s.choice.options[0]! } : {}) }) });
+      add({ key: `again/${s.name}/${at.personId}`, worth: worth + nearer(at.personId), takes: bonus ? "bonus" : "action", says: s.steers ? `${me.name} moves ${s.name} onto ${at.name}.` : s.name === "Produce Flame" ? `${me.name} throws the flame at ${at.name}.` : `${me.name} has ${s.name} strike ${at.name} again.`, run: () => casts(s, [at.personId], { again: true, ...(s.choice ? { choice: s.choice.options[0]! } : {}) }) });
     }
   }
 
@@ -1078,12 +1079,6 @@ const cudgelGain = (sheet: Sheet, bonus: number, modifier: number, now: number, 
 function linesSinceTurn(world: WorldDb, storyId: number): DiceRoll[] {
   const lines = linesNow(world, storyId);
   return lines.slice(lines.findLastIndex((l) => l.fight?.type === "turn" || l.fight?.type === "start") + 1);
-}
-
-/** Whether they cast it since the fight began. */
-function castHere(world: WorldDb, storyId: number, id: number, spell: string): boolean {
-  const lines = linesNow(world, storyId);
-  return lines.slice(lines.findLastIndex((l) => l.fight?.type === "start") + 1).some((l) => l.cast?.personId === id && l.cast.spell === spell);
 }
 
 /** How many came to the fight on a side, or joined it later: whoever fell or left is counted too. */

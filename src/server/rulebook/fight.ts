@@ -17,6 +17,7 @@ import { heightOf, tooHigh } from "../../shared/rulebook-aloft.ts";
 import { rollLean } from "./lean.ts";
 import { attackCost, attacksWith, noneWhy, oneWhy } from "../../shared/rulebook-turn.ts";
 import { heldBy, handsWhy } from "../../shared/rulebook-grapple.ts";
+import { goesOn } from "../../shared/rulebook-goes-on.ts";
 import { lastingNow, linesNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { think, type Mind } from "./think.ts";
 import { answersNow } from "./answer.ts";
@@ -399,7 +400,7 @@ function castable(world: WorldDb, storyId: number, personId: number, kind: "harm
 export function spellWants(name: string): { spell: { range: string; ranged: boolean; area: number } } {
   const entry = spellNamed(name);
   const text = entry ? spellText(entry) : "";
-  return { spell: { range: entry?.range ?? "", ranged: /\branged spell attack\b/i.test(text), area: areaFeet(text) } };
+  return { spell: { range: goesOn(name)?.range ?? entry?.range ?? "", ranged: /\branged spell attack\b/i.test(text), area: areaFeet(text) } };
 }
 
 /** The best of what they have by strength, or nothing. The first on the sheet wins a tie. */

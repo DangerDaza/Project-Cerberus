@@ -32,6 +32,7 @@ import { settleAreas } from "./zones.ts";
 import { settleBursts } from "./traits.ts";
 import { settleBeads } from "./bead.ts";
 import { settleFalls } from "./height.ts";
+import { settleLights } from "./lamps.ts";
 import { settleHolds } from "./hold.ts";
 import { chained, chainedSays } from "../../shared/rulebook-spills.ts";
 
@@ -160,6 +161,8 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
   if (!could && !turned && !answersNow(world, line.storyId)) {
     // Whoever it left unable to act holds no spell any longer (R242), and so what follows a spell's end comes after it.
     settleHolds(world, line.storyId);
+    // Magical Darkness and the light of a spell end one another where they meet (R245).
+    settleLights(world, line.storyId);
     // What a ward answers a blow with (R168, R169).
     settleWards(world, line.storyId);
     settleBeads(world, line.storyId);

@@ -66,6 +66,7 @@ import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { kitsUsed, packFor } from "./goods.ts";
 import { carriesNow } from "./carried.ts";
+import { lampTurned } from "./lamps.ts";
 import { spills } from "./spills.ts";
 import { opensSays, takesOne } from "../../shared/rulebook-packs.ts";
 import { reachesNow } from "./reaches.ts";
@@ -650,6 +651,13 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
       cards.push(c.id);
       notes.push(cardOff(c.name, target.name));
     }
+  }
+
+  // A light of theirs is lit, set down, taken up or put out (lamps.ts; docs/rulebook.md R245).
+  if (out.lamp) {
+    const turned = lampTurned(world, storyId, person, out.lamp);
+    gives.push(...turned.gives);
+    lifts.push(...turned.lifts);
   }
 
   let missed = false;

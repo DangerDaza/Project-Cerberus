@@ -20,7 +20,8 @@ import { spillOf } from "./rulebook-spills.ts";
 import { isObscured } from "./rulebook-sight.ts";
 import { commandWords } from "./rulebook-command.ts";
 import { turnTakers } from "./rulebook-fight.ts";
-import type { AreaAt } from "./rulebook-map.ts";
+import type { AreaAt, Square } from "./rulebook-map.ts";
+import { UNTIL_DISPELLED, glowsWords, sameLight } from "./rulebook-lamps.ts";
 
 /** The rule book's conditions, by the key the app knows each by, and what is no condition but lasts all the same. */
 export const GIVEN_CONDITIONS = ["blinded", "charmed", "deafened", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious"] as const;
@@ -67,6 +68,11 @@ export const GIVEN_IDS = [
   /** Attack rolls against them have Advantage, or Disadvantage. */
   "lit",
   "blurred",
+  // Light and sight (docs/rulebook.md R245). Neither is a condition.
+  /** They shed light: a torch in their hand, or a spell. `word` says how they have the torch and `lies` where they set it down (rulebook-lamps.ts). */
+  "glows",
+  /** They have Darkvision of `amount` feet. */
+  "darksight",
   /** Their attack rolls against whoever did it have Disadvantage. */
   "awed",
   /** Their saving throws of one ability have Disadvantage. */
@@ -580,6 +586,8 @@ export interface Given {
   most?: number;
   /** For "lays": where it was put. */
   at?: AreaAt;
+  /** For "glows": the square of the map the light was set down on. */
+  lies?: Square;
   /**
    * For "within" in an area of a minute: they came into it after it was made, beside this one who stood in it
    * already, and theirs has only as long as that one's had left. A spell's minute is over for everybody at once. On a
@@ -596,6 +604,8 @@ export interface Lift {
   source?: string;
   /** For what is on one thing of theirs: that thing. */
   word?: string;
+  /** For "glows": the one that stands there, and no other. */
+  lies?: Square;
 }
 
 interface Kept extends Given {
@@ -843,7 +853,12 @@ export const SPEED_ZERO: ReadonlySet<string> = new Set(["grappled", "paralyzed",
 /** Whether something left on somebody holds their Speed at 0. Prone is then not got rid of: "If your Speed is 0, you can't right yourself." */
 export const pinned = (on: readonly Given[], personId: number): boolean => on.some((g) => g.personId === personId && (SPEED_ZERO.has(g.what) || g.what === "gone" || g.what === "enclosed" || (g.what === "speed" && (g.amount ?? 0) <= -200 && !(g.cast && unboundOf(on, personId)))));
 
-const lifted = (g: Given, x: Lift): boolean => g.personId === x.personId && (x.what === undefined || g.what === x.what) && (x.by === undefined || g.by === x.by) && (x.source === undefined || g.source === x.source) && (x.word === undefined || g.word === x.word);
+/** Every light that was set down, in the hand of whoever did it, and of each kind no more than one. */
+const handedBack = (on: readonly Kept[]): Kept[] =>
+  on.filter((g, i) => g.what !== "glows" || g.word !== "down" || !on.some((x, j) => x.what === "glows" && x.personId === g.personId && x.source === g.source && (x.word !== "down" || j > i)))
+    .map((g) => (g.what === "glows" && g.word === "down" ? { ...g, word: "up", lies: undefined } : g));
+
+const lifted = (g: Given, x: Lift): boolean => g.personId === x.personId && (x.what === undefined || g.what === x.what) && (x.by === undefined || g.by === x.by) && (x.source === undefined || g.source === x.source) && (x.word === undefined || g.word === x.word) && (x.lies === undefined || (g.lies?.x === x.lies.x && g.lies.y === x.lies.y));
 
 /**
  * Everything given that still lasts, the oldest first: what a fight's lines gave while that fight is on, and what
@@ -872,6 +887,7 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
         const gone = hours && g.since && began ? hours(g.since, began) : null;
         return gone === null ? g.minutes > 60 : gone * 60 <= g.minutes;
       });
+      on = handedBack(on);
       takers = turnTakers();
       round = 1;
       fighting = false;
@@ -880,6 +896,8 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
     }
     const f = l.fight;
     if (f?.type === "start" || f?.type === "end" || (f?.type === "leave" && f.over)) on = on.filter((g) => g.minutes !== undefined || g.rest || STAYS.has(g.what));
+    // The map a light was set down on is gone with the fight, and whoever set it down has it in hand again.
+    if (f?.type === "start" || f?.type === "end" || (f?.type === "leave" && f.over)) on = handedBack(on);
     if (f?.type === "start") fighting = true;
     if (f?.type === "end" || (f?.type === "leave" && f.over)) fighting = false;
     sidesAfter(sides, f);
@@ -1014,6 +1032,8 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
             x.what === g.what &&
             // Berries of another casting are another ten: only the same casting's count is written anew.
             (g.what !== "berries" || x.since === g.since) &&
+            // A torch that stands on the ground is another one than the torch in their hand.
+            (g.what !== "glows" || sameLight(x, g)) &&
             // A Hit Point maximum raised higher by an earlier casting stays beside the new one, and counts while it
             // lasts: "the most potent effect ... from those castings applies while their durations overlap".
             (g.what !== "hp-max" || (x.amount ?? 0) <= (g.amount ?? 0)) &&
@@ -1024,8 +1044,10 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
         // The last berry eaten: nothing of that casting is left to hold.
         if (g.what === "berries" && !((g.amount ?? 0) > 0)) continue;
         // What is passed on has only as long as it had left, by the round and by the minutes of rest behind it.
-        const rested = g.passed ? last.at(-1)?.rested : undefined;
-        on.push({ ...g, begun: false, round: (g.passed ? last.at(-1)?.round : undefined) ?? joined ?? round, ...(rested ? { rested } : {}) });
+        // A torch taken up off the ground is the one that was set down there.
+        const earlier = !g.passed ? undefined : (last.at(-1) ?? (g.what === "glows" ? was.find((x) => x.what === "glows" && x.personId === g.personId && x.source === g.source) : undefined));
+        const rested = earlier?.rested;
+        on.push({ ...g, begun: false, round: earlier?.round ?? joined ?? round, ...(rested ? { rested } : {}) });
       }
     }
     // Whoever is taken to another plane or shut in a sphere is in nobody's grip, and has nobody in theirs.
@@ -1326,6 +1348,8 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   baned: (g) => `${g.who} takes 1d4 off their attack rolls and saving throws`,
   lit: (g) => `attack rolls against ${g.who} have Advantage`,
   blurred: (g) => `attack rolls against ${g.who} have Disadvantage`,
+  glows: (g) => glowsWords(g),
+  darksight: (g) => `${g.who} has Darkvision with a range of ${g.amount ?? 0} feet`,
   awed: (g) => `${g.who} has Disadvantage on attacks against whoever did it`,
   jinxed: (g) => `${g.who} has Disadvantage on ${ABILITY_WORDS[g.ability ?? ""] ?? "some"} saving throws`,
   foretold: (g) => `the die of ${g.who}'s next roll is a ${g.amount}`,
@@ -1508,7 +1532,7 @@ export function givenWords(g: Given): string {
   }
   // What is gone altogether is never whole again: whoever had it has to come by another.
   if (allEaten(g)) return `${what[0]!.toUpperCase()}${what.slice(1)}.`;
-  const s = `${what} ${condition === "prone" ? "until their next turn begins" : g.rest ? "until they finish a Long Rest" : g.what === "eaten" ? "until it is mended" : g.what === "split" ? "for good" : g.minutes !== undefined ? minutesWords(g.minutes) : UNTIL_WORDS[g.until]}${ends.length > 0 ? `, ${ends.join(", ")}` : ""}.`;
+  const s = `${what} ${condition === "prone" ? "until their next turn begins" : g.rest ? "until they finish a Long Rest" : g.what === "eaten" ? "until it is mended" : g.what === "split" ? "for good" : g.minutes !== undefined ? (g.minutes >= UNTIL_DISPELLED ? "until it is dispelled" : minutesWords(g.minutes)) : UNTIL_WORDS[g.until]}${ends.length > 0 ? `, ${ends.join(", ")}` : ""}.`;
   return s[0]!.toUpperCase() + s.slice(1);
 }
 

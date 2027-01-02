@@ -10,6 +10,7 @@ import type { ActionDef, Ask, ClassState, UseNow, UsePerson } from "./rulebook-c
 import { aKind } from "./rulebook-kind.ts";
 import { BURNS } from "./rulebook-fire.ts";
 import { thingKey, type Thing } from "./rulebook-goods.ts";
+import { LAMPS, TINDERBOX, glowWords, lampIn, lampLine, lampNamed, type Held, type LampNow, type LampTurn } from "./rulebook-lamps.ts";
 import type { AreaAt } from "./rulebook-map.ts";
 import { abilityModifier, type CreatureSize } from "./rulebook-play.ts";
 import { SPILLS, TRAP } from "./rulebook-spills.ts";
@@ -125,6 +126,8 @@ export interface Carrying {
   blades: readonly { attack: string; weapon: string; flies: boolean }[];
   /** Where each thing that is laid on the ground goes when nobody says, by its name, or why nothing can be laid. */
   lays?: { why: string; at: Readonly<Record<string, AreaAt>> };
+  /** Their torches and lanterns that burn, whether something burns within their reach to light another from, and whether they have a hand for it (docs/rulebook.md R245). */
+  lamps?: { lit: readonly LampNow[]; flame: boolean; hand: boolean };
   /**
    * They take the Utilize action as a Bonus Action, and have that left: a Thief's Fast Hands
    * (classes/rogue/rogue-subclass-thief/level-3-fast-hands).
@@ -147,7 +150,7 @@ const idOf = (name: string): string => `${CARRIED_ID}${name.toLowerCase().replac
 export function carriedNamed(name: string): string | undefined {
   const t: Thing = { name, count: 1 };
   const potion = POTIONS[thingKey(name)];
-  const known = potion?.name ?? FLASKS.find((f) => same(t, f.name, f.also))?.name ?? [ANTITOXIN, HEALERS_KIT, BASIC_POISON].find((n) => same(t, n)) ?? SPILLS.find((s) => same(t, s.name, s.also))?.name;
+  const known = potion?.name ?? FLASKS.find((f) => same(t, f.name, f.also))?.name ?? [ANTITOXIN, HEALERS_KIT, BASIC_POISON].find((n) => same(t, n)) ?? SPILLS.find((s) => same(t, s.name, s.also))?.name ?? lampNamed(name)?.name;
   return known === undefined ? undefined : idOf(known);
 }
 
@@ -304,6 +307,81 @@ export function carriedActions(s: ClassState, now: UseNow): ActionDef[] {
         notes: [left(t.count - 1)],
       }),
     });
+  }
+
+  // docs/rulebook.md R245: lit, set down, taken up again and put out.
+  for (const l of c.lamps ? LAMPS : []) {
+    const burn = c.lamps!;
+    const mine = burn.lit.filter((x) => x.name === l.name);
+    const held = mine.find((x) => x.held !== "down");
+    const stands = mine.find((x) => x.held === "down");
+    const t = lampIn(c.things, l);
+    const id = idOf(l.name);
+    const hand = burn.hand ? "" : "They have no hand free for it.";
+    const does = (from: Held | undefined, to: Held | undefined): { lamp: LampTurn; line: string } => {
+      const turn: LampTurn = { name: l.name, ...(from ? { from } : {}), ...(to ? { to } : {}) };
+      return { lamp: turn, line: lampLine(now.who, l, turn) };
+    };
+    const shed = glowWords(l.glow, l.cone);
+    // The lantern itself stays in the pack as it burns; a torch is gone from it.
+    if (t && !held && (!l.oil || t.count > mine.length)) {
+      const oil = l.oil ? find(c.things, OIL, FLASKS.find((f) => f.name === OIL)!.also) : undefined;
+      out.push({
+        ...common,
+        id,
+        name: l.name,
+        // equipment/adventuring-gear/tinderbox-5-sp: "Using it to light a Candle, Lamp, Lantern, or Torch—or anything else with exposed fuel—takes a Bonus Action."
+        takes: "bonus",
+        price: "a Bonus Action",
+        says: () => `A Bonus Action: they light it. ${shed[0]!.toUpperCase()}${shed.slice(1)}, for ${l.minutes > 60 ? `${l.minutes / 60} hours` : "an hour"}. It takes one of their hands until they set it down. They carry ${l.oil ? `${oil?.count ?? 0} flask${oil?.count === 1 ? "" : "s"} of oil for it` : t.count}.`,
+        blocked: () => hand || (l.oil && !oil ? "It burns Oil, and they carry none." : "") || (find(c.things, TINDERBOX) || burn.flame ? "" : `They have nothing to light it with: a ${TINDERBOX}, or something that burns within 5 feet.`),
+        run: () => ({ ...does(undefined, "up"), uses: oil?.name ?? t.name, notes: [oil ? (oil.count <= 1 ? "That was the last of the oil." : `${oil.count - 1} of oil left.`) : left(t.count - 1)] }),
+      });
+    }
+    if (held && now.fight) {
+      out.push({
+        ...common,
+        id: `${id}-down`,
+        name: `Set down ${l.the}`,
+        takes: "free",
+        price: "nothing",
+        says: () => `They set it on the ground where they stand, and it burns on there. It takes no action, and their hand is free again.`,
+        run: () => ({ ...does(held.held, "down"), notes: [] }),
+      });
+    }
+    if (held && l.low) {
+      const low = held.held === "low";
+      out.push({
+        ...common,
+        id: `${id}-hood`,
+        name: `${low ? "Raise" : "Lower"} the hood of ${l.the}`,
+        takes: "bonus",
+        price: "a Bonus Action",
+        says: () => `A Bonus Action: ${low ? `it sheds ${shed} again` : `it sheds no more than ${glowWords(l.low!)}`}.`,
+        run: () => ({ ...does(held.held, low ? "up" : "low"), notes: [] }),
+      });
+    }
+    if (!held && stands)
+      out.push({
+        ...common,
+        id: `${id}-up`,
+        name: `Take up ${l.the}`,
+        takes: "free",
+        price: "nothing",
+        says: () => `They take it in hand again from where they set it down. It takes no action, and one of their hands.`,
+        blocked: () => hand || (stands.near ? "" : "They set it down somewhere else: it is out of their reach."),
+        run: () => ({ ...does("down", "up"), notes: [] }),
+      });
+    const there = held ?? mine.find((x) => x.near);
+    if (there)
+      out.push({
+        ...common,
+        ...utilize,
+        id: `${id}-out`,
+        name: `Put out ${l.the}`,
+        says: () => `${theirs}: it gives no more light. ${l.oil ? "The oil in it is used up." : "It is used up."}`,
+        run: () => ({ ...does(there.held, undefined), notes: [] }),
+      });
   }
 
   const vial = find(c.things, BASIC_POISON);
