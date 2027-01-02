@@ -5,12 +5,12 @@
 // map's own, drawn over it (rulebook/FightMap.tsx), which also says what part of the ground is in the window.
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { dungeonOf } from "../../shared/dungeon-crypt.ts";
+import { planNow } from "./plan.ts";
 import { roomAt, type DungeonView } from "../../shared/dungeon.ts";
 import type { Side } from "../../shared/rulebook-fight.ts";
 import { sameSquare, type Square, type Stand } from "../../shared/rulebook-map.ts";
 import { lessMotionNow } from "../comfort.ts";
-import { drawFrame, lightOf, loadPictures, paintDark, paintGround, TILE, type Look, type Pictures, type Walker } from "./draw.ts";
+import { drawFrame, lightOf, loadPictures, paintDark, paintGround, stoneOf, TILE, type Look, type Pictures, type Walker } from "./draw.ts";
 
 /** How long a square, a blow and a fall take, in milliseconds, and how far into a blow it lands. */
 const STEP_MS = 150;
@@ -56,7 +56,7 @@ export function FightGround({ now, stands, people, came, blows, view, size }: {
   view: { cell: number; x: number; y: number };
   size: { w: number; h: number };
 }) {
-  const d = dungeonOf(now.dungeon)!;
+  const d = planNow(now.plan);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [pictures, setPictures] = useState<Pictures | null>(null);
   const looks = [...new Set([...looksIn(now).values(), ...now.foes.map((f) => f.look)])].sort();
@@ -64,10 +64,10 @@ export function FightGround({ now, stands, people, came, blows, view, size }: {
   useEffect(() => {
     let gone = false;
     // Without its pictures the fight is still to be played: the pieces are drawn over this.
-    loadPictures(looks, true).then((p) => !gone && setPictures(p), () => {});
+    loadPictures(d, looks, true).then((p) => !gone && setPictures(p), () => {});
     return () => void (gone = true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [names]);
+  }, [names, d.stone]);
 
   const live = useRef({ now, stands, people, view, size });
   live.current = { now, stands, people, view, size };
@@ -115,7 +115,7 @@ export function FightGround({ now, stands, people, came, blows, view, size }: {
   const draw = useRef<(ms: number) => void>(() => {});
   useEffect(() => {
     if (!pictures) return;
-    const ground = paintGround(d, pictures.crypt!);
+    const ground = paintGround(d, pictures[stoneOf(d)]!);
     let lit: { key: string; light: Float32Array; dark: HTMLCanvasElement } = { key: "", light: new Float32Array(0), dark: ground };
     let shown = "";
     draw.current = (ms) => {

@@ -18,6 +18,7 @@ import { MYSTERY_CHECK, MYSTERY_RULES } from "./rules/truth.ts";
 import { KEEPER_RULES } from "./rules/keeper.ts";
 import { NEWCOMER_RULES } from "./newcomers/newcomers.ts";
 import { PICTURE_RULES, PORTRAIT_RULES } from "./pictures/describe.ts";
+import { DRESS_RULES } from "./dungeon/dress.ts";
 import { BANTER_RULES } from "./dungeon/stock.ts";
 import { PICK_RULES } from "./rulebook/closecall.ts";
 import { FOUGHT_RULES, TALK_RULES } from "./rulebook/fightwords.ts";
@@ -255,6 +256,13 @@ export const PROMPT_LIST: readonly Listed[] = [
     about: "How each room of a dungeon is told of as you find it, and the short things said by those who walk it with you. All of it is written once, as you go in. Only in a world played the Full way.",
     leansOn: "The answer must be JSON with a list called parts, each with at and tell, or with at, who and line. A part in any other form is not used. With none, the rooms are told of in the dungeon's own words and the party walks in silence.",
     theDefault: BANTER_RULES,
+  },
+  {
+    id: "dungeonDress",
+    name: "The rules for making a dungeon fit the story",
+    about: "How the rooms of a dungeon the story has come to get their names, and what there is to see and find in them. The app has laid it out by then. Written once for each dungeon, as the story comes to it. Only in a world played the Full way.",
+    leansOn: "The answer must be JSON with key, prize, and the lists rooms, things and foes, each with the ids of the plan. A part in any other form is not used, and the plan's own plain words stay for it.",
+    theDefault: DRESS_RULES,
   },
   {
     id: "fightTell",

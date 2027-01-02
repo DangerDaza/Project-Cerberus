@@ -7759,8 +7759,9 @@ is told in full.
 go by the same rules. At most three come along. The map is in full colour,
 unlike the rest of the app.
 
-**Du4. What is not there yet.** 2027-01-01. Dungeons the app makes as a story
-comes to them, and a map editor. There is one dungeon, made by hand.
+**Du4. What is not there yet.** 2027-01-01. A map editor. The first dungeon, a
+crypt, was made by hand. Every other is made by the app (Du15), and the crypt
+is only offered in a story that has been in it.
 
 **Du5. A fight down there is the same fight, on the dungeon's own squares.**
 2027-01-01. It is the fight screen and every rule it has. Only its map is
@@ -7835,6 +7836,35 @@ finds the doors open, the chests empty, the traps as they were and the beaten
 where they fell, and whoever was run from still waits with the wounds they had.
 It is read from the same lines, in each story by itself. What is told and said
 is written anew, of what is left to come across.
+
+**Du15. Dungeons come up in the story.** 2027-01-02. The owner's: "we're not
+just making a bunch of dungeons that you can go into at any time. We are
+procedurally generating dungeons that come up in the story." So there is no
+list. The narrator ends a reply with one line when the story has brought the
+party to the way into such a place, with its name, what it is made of, who has
+it, how large it is and why anyone would go in. The line never shows. The way
+in stands under the story from then on. It goes when the scene ends, when four
+replies have gone by without it, and when that reply is undone or another
+version of it is picked. A place that is
+named again is the same place, as it was left. What the narrator may not do is
+take them in, or tell what is inside.
+
+**Du16. The app lays it out, and no AI does.** 2027-01-02. Mine. From that line
+and a number that is thrown once, the app makes the rooms, the ways, a locked
+door with its key elsewhere, who waits where, the traps and what is found. Only
+the line and the number are kept, because they always give the same plan. Each
+plan is checked before it is used: every room can be reached, the key is found
+before its door, nothing stands in a doorway. One that fails is thrown away for
+the next. Who waits is from the rule book, by its own count (Du6): the dead,
+goblins with an ogre, outlaws and their captain, or wolves and giant spiders.
+
+**Du17. An AI makes it a place of this story.** 2027-01-02. Mine. As soon as
+the story comes to a place, one request in the background gives its rooms and
+things their names, what there is to see in them, how those who wait come, what
+the key is called and what lies in the last chest. It changes nothing that is
+played: no door, no trap, no number. Whatever it leaves out keeps the plan's
+plain words, so a dungeon can be walked when the AI fails. Whoever goes in
+before it is done starts with the plain words.
 
 ## The test scenes
 
