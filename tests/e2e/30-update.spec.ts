@@ -63,6 +63,9 @@ test("Settings looks for a newer version, fetches it, and switches to another br
   await expect(section.locator('[data-update="waiting"]')).toContainText("Close Cerberus and start it again");
   await expect(section.locator('[data-update="news"]')).toHaveCount(0);
 
+  // Another branch is for builders, and folded away until it is asked for.
+  await expect(section.getByRole("combobox")).toBeHidden();
+  await section.locator('[data-update="builders"] > summary').click();
   // Switching asks first, and "No" leaves everything where it was.
   await expect(section.getByRole("combobox")).toHaveValue("another-branch");
   await section.getByRole("button", { name: "Switch", exact: true }).click();

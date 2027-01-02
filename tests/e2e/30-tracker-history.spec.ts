@@ -7,7 +7,7 @@
 // with the sentence itself as its quote.
 
 import { expect, test, type Page } from "@playwright/test";
-import { backToStory, composer, openElse, openStory, say } from "./helpers.ts";
+import { composer, openElse, openStory, say } from "./helpers.ts";
 
 const past = (page: Page) => page.locator('[data-now="past"]');
 /** The words the browser has been asked to mark in the story, as they stand on the page. */
@@ -62,7 +62,5 @@ test("the past of each person and place is a fold on the Scene tracker page, wit
     await expect(composer(page)).toBeVisible();
     await expect(page.locator(".story").getByText("Walter now wears a wet oilskin.").first()).toBeInViewport();
     await expect.poll(() => marked(page)).toContain("Walter now wears a wet oilskin.");
-
-    await backToStory(page);
   }
 });
