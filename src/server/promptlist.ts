@@ -30,6 +30,7 @@ import { WHICH_RULES } from "./rulebook/whichroll.ts";
 import { SEED_RULES } from "./seeds/seeds.ts";
 import { SIBYL_RULES } from "./sibyl/asking.ts";
 import { STOCK_RULES } from "./fresh/stock.ts";
+import { NEW_PLACE_RULES } from "./links/newplaces.ts";
 import { LINK_RULES, LINK_START_RULES } from "./links/reader.ts";
 import { TRACKER_RULES } from "./rules/tracker-reader.ts";
 import { HAND_RULES } from "./rules/knife.ts";
@@ -87,7 +88,7 @@ export const PROMPT_LIST: readonly Listed[] = [
   },
   {
     id: "tracker",
-    name: "The tracker's rules",
+    name: "The scene tracker's rules",
     about:
       "How a reply is read for what it changed in the scene: the time, the place, the weather, who came and went, and what can be seen of each person.",
     leansOn: `${JSON_SHAPE} Every change has to quote the story, and the quotes are checked word for word. Time is asked for as minutes gone by or a jump of days to a time of day, never as a date: the app does the sums, and it never turns the clock back.`,
@@ -99,6 +100,13 @@ export const PROMPT_LIST: readonly Listed[] = [
     about: "How a reply is read for what it changed between people, places, factions and things: who became what to whom, who has what now, and who died.",
     leansOn: `${JSON_SHAPE} The kinds of link are fixed names. Every item has to quote the story, and the quotes are checked word for word.`,
     theDefault: LINK_RULES,
+  },
+  {
+    id: "newplaces",
+    name: "The rules for places the story makes up",
+    about: "Sent after the rules for keeping links, in the same request, while places the story makes up are kept: which new places a reply names, what they are and what they are inside.",
+    leansOn: `${JSON_SHAPE} The name and the quote are checked against the story word for word, and the app decides which places are kept.`,
+    theDefault: NEW_PLACE_RULES,
   },
   {
     id: "linkstart",
@@ -305,7 +313,7 @@ export const PROMPT_LIST: readonly Listed[] = [
   {
     id: "dayplan",
     name: "The rules for writing someone's day",
-    about: "How the app writes days for the people you tick, when you ask for that on a world's page Their days. Only there when days are switched on in Settings.",
+    about: "How the app writes days for the people you tick, when you ask for that on a world's page Schedules. Only there when days are switched on in Settings.",
     leansOn: `${JSON_SHAPE} A line with no day, no hour or no place is left out.`,
     theDefault: DAY_PLAN_RULES,
   },

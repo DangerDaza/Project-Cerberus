@@ -765,7 +765,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   if (!here.includes(caster.id)) throw new UserError(`${caster.name} is not in the scene.`);
   const sheet = sheetOf(world, caster.id);
   const casting = sheet.casting;
-  if (!casting) throw new UserError(`${caster.name} has no spellcasting on their sheet. A class that casts spells brings it: their sheet opens from their own page under People.`);
+  if (!casting) throw new UserError(`${caster.name} has no spellcasting on their sheet. A class that casts spells brings it: their sheet opens from their own page under Characters.`);
 
   const events = bookEvents(world, storyId);
   const spellsSoFar = spellEvents(world, storyId);
@@ -821,7 +821,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   // One that was cast that way is theirs for as long as it lasts, though it is not on their sheet.
   const lent = !!entry && !prepared && !fromBook && (r.again === true || !!reaim) && lentNow(world, storyId, caster.id, spellsSoFar, state.holding).some((x) => x.entry.name === entry.name);
   const known: SheetSpell | undefined = divine || lent ? { name: entry!.name, per: 0, asLevel: 0, ...ofTheirs(sheet, "cleric", "wis") } : (prepared ?? (fromBook || itself ? { name: entry!.name, per: 0, asLevel: 0, ...(fromBook ? ofTheirs(sheet, "wizard", "int") : {}) } : undefined));
-  if (!entry || !known) throw new UserError(`${caster.name} does not have that spell. Their spells are on their sheet, which opens from their own page under People.`);
+  if (!entry || !known) throw new UserError(`${caster.name} does not have that spell. Their spells are on their sheet, which opens from their own page under Characters.`);
   const notThis = r.again === true || !isOn(world, storyId, caster.id, "wild-shape") ? "" : notInForm(entry, caster.name, sheet);
   if (notThis) throw new UserError(notThis, 409);
   // Find Familiar: "a spirit that takes an animal form you choose". The form is said with the casting, among those

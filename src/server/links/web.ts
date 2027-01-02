@@ -24,6 +24,8 @@ import { TRACK, type TrackBody } from "../db/trackdb.ts";
 import { addBond, allBonds, bondsIn, endBond, factionNamed, giveItem, listFactions, sameName, shownBond, sortOf, tidy, whoHas, type Held } from "./bonds.ts";
 import { addDeath, deathViews, listDeaths } from "./deaths.ts";
 import { buildLinkStartPrompt, buildLinksPrompt, readLinkStart, type FoundLinks, type LinksInput, type NamedEnd } from "./reader.ts";
+import { upFrom } from "../db/places.ts";
+import { keepNewPlaces, placeMade } from "./newplaces.ts";
 import { addPlot } from "../rules/plots.ts";
 
 export const getLinks = (app: AppDb): boolean => app.getSetting<boolean>("links.on", true) === true;
@@ -88,8 +90,20 @@ export function syncPacks(world: WorldDb): void {
 
 // ---- after a reply ----------------------------------------------------------------------------
 
+/** Where the scene is, and all that is in, for the reader to tell where a new place lies. */
+function whereNow(world: WorldDb, sceneId: number | null, storyId: number): string {
+  const row = sceneId === null ? undefined : world.rawScene(sceneId);
+  const name = row ? world.track.facts(storyId, row.id, row).place : "";
+  if (!name.trim()) return "";
+  const places = world.allPlaces();
+  const place = findPlace(places, name);
+  const around = place ? upFrom(new Map(places.map((p) => [p.id, p])), place.id).map((p) => p.name) : [];
+  const more = around.filter((n) => flatten(n) !== flatten(name));
+  return [`The scene is at ${name.trim()}.`, more.length > 0 ? `That is in ${more.join(", which is in ")}.` : place?.area ? `That is in ${place.area}.` : ""].filter(Boolean).join(" ");
+}
+
 /** What the reader is shown about one reply. Null for a story nobody may read yet. */
-export function linksInput(world: WorldDb, storyId: number, passage: PassagePiece[]): LinksInput | null {
+export function linksInput(world: WorldDb, storyId: number, passage: PassagePiece[], opts: { newPlaces?: boolean } = {}): LinksInput | null {
   const story = world.getStory(storyId);
   if (!story || story.sealed === 1 || passage.length === 0) return null;
   const people = world.listPeople().map((p) => ({ id: p.id, name: p.name }));
@@ -102,10 +116,15 @@ export function linksInput(world: WorldDb, storyId: number, passage: PassagePiec
     .filter((b) => (b.from.kind === "person" && near.has(b.from.id)) || (b.to.kind === "person" && near.has(b.to.id)))
     .slice(-80)
     .map(listed);
-  return { people, playerId: story.player_id, places: world.listPlaces().map((p) => ({ id: p.id, name: p.name })), factions: listFactions(world), standing, passage };
+  // Read once more, a reply is read as if it had made nothing up yet, or the places it did would go with the reading before.
+  const here = new Set(passage.flatMap((p) => (p.messageId === null ? [] : [p.messageId])));
+  const places = world.allPlaces().filter((p) => !world.placeFrom(p.id).some((m) => here.has(m))).map((p) => ({ id: p.id, name: p.name, formerly: p.formerly }));
+  return { people, playerId: story.player_id, places, factions: listFactions(world), standing, passage, ...(opts.newPlaces ? { newPlaces: { at: whereNow(world, scene?.id ?? null, storyId) } } : {}) };
 }
 
-const idOf = (world: WorldDb, end: NamedEnd, runId: number | null): number => ("id" in end ? end.id : factionNamed(world, end.name, "", runId));
+/** The number of an end. Null for a place that was not kept. */
+const idOf = (world: WorldDb, end: NamedEnd, runId: number | null, made: ReadonlyMap<string, number> = new Map()): number | null =>
+  "id" in end ? end.id : end.kind === "place" ? placeMade(made, end.name) : factionNamed(world, end.name, "", runId);
 
 /** Writes down what one reading found. It all goes with that reading: undone, it is as if it had never been. */
 export function recordLinks(world: WorldDb, storyId: number, by: { runId: number; turn: TurnRow; message: MessageRow }, found: FoundLinks): void {
@@ -115,6 +134,7 @@ export function recordLinks(world: WorldDb, storyId: number, by: { runId: number
   const from = (x: { quote: string; messageId: number | null }) => ({ since, quote: x.quote, origin: "story" as const, storyId, runId: by.runId, messageId: x.messageId });
   const standing = (): Held[] => bondsIn(world, storyId);
   world.db.transaction(() => {
+    const places = keepNewPlaces(world, storyId, by.runId, found.places, place);
     for (const e of found.ended) {
       if (!("id" in e.from) || !("id" in e.to)) continue;
       const [a, z] = [e.from.id, e.to.id];
@@ -123,8 +143,9 @@ export function recordLinks(world: WorldDb, storyId: number, by: { runId: number
       if (b) endBond(world, b.key, { until: since, runId: by.runId, quote: e.quote });
     }
     for (const l of found.links) {
-      const a = idOf(world, l.from, by.runId);
-      const z = idOf(world, l.to, by.runId);
+      const a = idOf(world, l.from, by.runId, places);
+      const z = idOf(world, l.to, by.runId, places);
+      if (a === null || z === null) continue;
       const made = addBond(world, { type: l.type, kind: l.kind, from: a, to: z, words: l.words, ...from(l) });
       // To know someone is the least there is: it is over once they are anything more.
       if (made && l.type === "TIE" && l.kind !== "knows") {
@@ -220,7 +241,10 @@ export async function workOut(app: AppDb, world: WorldDb): Promise<number> {
       let added = 0;
       for (const f of found.factions) factionNamed(world, f.name, f.about);
       const booked = packs(world);
-      for (const l of found.links) if (addBond(world, { type: l.type, kind: l.kind, from: idOf(world, l.from, null), to: idOf(world, l.to, null), words: l.words, quote: l.quote, origin: "card" })) added++;
+      for (const l of found.links) {
+        const [from, to] = [idOf(world, l.from, null), idOf(world, l.to, null)];
+        if (from !== null && to !== null && addBond(world, { type: l.type, kind: l.kind, from, to, words: l.words, quote: l.quote, origin: "card" })) added++;
+      }
       for (const t of found.things) if (!booked.has(t.personId) && giveItem(world, t.personId, { name: t.name, sort: t.sort, how: t.how }, { quote: t.quote, origin: "card" })) added++;
       world.setMeta(WORKED_OUT, now());
       return added;
@@ -473,6 +497,20 @@ export function visited(world: WorldDb): string[] {
     }
   }
   return out;
+}
+
+/** Makes places of the world of some that stories have been to. What happened there goes with them, by their names. Gives back how many. */
+export function keepVisited(world: WorldDb, names: readonly unknown[]): number {
+  const there = visited(world);
+  return world.db.transaction(() => {
+    let made = 0;
+    for (const name of new Set(names)) {
+      if (typeof name !== "string" || !there.includes(name)) continue;
+      world.createPlace({ name: name.slice(0, 120), description: "" });
+      made++;
+    }
+    return made;
+  });
 }
 
 /** What happened somewhere that only a story named. */

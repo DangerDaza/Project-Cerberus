@@ -7,6 +7,7 @@ import { formatStoryTime } from "../../shared/time.ts";
 import { MYSTERY_LINE, type TruthNow } from "../../shared/truth.ts";
 import { api, messageOf } from "../api.ts";
 import { PageError } from "../App.tsx";
+import { chapterWord } from "../atlas/chapters.ts";
 import { ConfirmDelete } from "../deleting.tsx";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
 
@@ -56,7 +57,7 @@ export function Mystery({ worldId, storyId, stamp }: { worldId: string; storyId:
     <main className="page" aria-labelledby="page-title">
       <div className="page-head">
         <div>
-          <h1 id="page-title">A mystery</h1>
+          <h1 id="page-title">{chapterWord("mystery")}</h1>
           <p>Something for your character to find out. Its answer is settled already, and it is not told here until you find it or ask.</p>
         </div>
       </div>

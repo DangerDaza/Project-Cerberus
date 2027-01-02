@@ -330,7 +330,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   if (chain?.cannot) throw new UserError(chain.cannot, 409);
   const wanted = typeof r.attack === "string" ? r.attack.trim().toLowerCase() : "";
   const onSheet = attacksOf(sheet).find((a) => a.name.toLowerCase() === wanted);
-  if (!onSheet) throw new UserError(`${attacker.name} has no attack by that name. Their attacks are on their sheet, which opens from their own page under People.`);
+  if (!onSheet) throw new UserError(`${attacker.name} has no attack by that name. Their attacks are on their sheet, which opens from their own page under Characters.`);
 
   const has = usesNow(world, storyId, attacker.id);
   const lastingHere = lastingNow(world, storyId);

@@ -3596,7 +3596,7 @@ should be in the character screen, not in a rule book screen", and "you
 don't even select a class when you go in."
 
 **What it is.** In a world played by the rule book, a person's own page
-under People has "Class and level": what they are ("Level 3 Paladin", or
+under Characters has "Class and level": what they are ("Level 3 Paladin", or
 "No class yet.") and a button, "Give them a class" or "Class and sheet".
 The list of people says the same under each name, with a button to the
 sheet. The world's Rule book page keeps the switch, the species and the
@@ -5686,7 +5686,7 @@ wearing armor."
 table's twelve suits and a Shield. It says what the choice comes to before
 anything is kept: the Armor Class, line by line, and every cost in words.
 "Use Armor Class" fills the box and keeps what is worn on the sheet; "Do not
-keep what they wear" takes it off again. The person's line under People
+keep what they wear" takes it off again. The person's line under Characters
 then says what they wear and what it costs. A sheet made step by step keeps
 the armour and Shield of the starting equipment chosen.
 
@@ -12763,7 +12763,7 @@ people list?" A sheet belongs to a person, so each enemy a fight brings in
 their Hit Points are kept, and it stays. What changes is where they show
 (`src/shared/enemies.ts`).
 
-- **The People page** lists who lives in the world. Under them a closed fold,
+- **The Characters page** lists who lives in the world. Under them a closed fold,
   *Enemies from fights*, holds the enemies, each with their page, their sheet
   and *Keep in People*.
 - **They are left out** of the counts of a world's people, a new story's

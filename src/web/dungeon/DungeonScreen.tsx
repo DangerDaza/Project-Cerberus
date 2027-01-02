@@ -2,7 +2,7 @@
 // talk on. Where nobody is in one yet, it tells of the one the story has come to, and asks who comes along.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { parseBlocks } from "../../shared/blocks.ts";
+import { pageBlocks } from "../../shared/blocks.ts";
 import { PARTY_MOST, roomAt, type Dungeon, type DungeonRequest } from "../../shared/dungeon.ts";
 import type { ColourGround } from "../../shared/personcolour.ts";
 import type { LiveInfo, PlayState, TakenBack } from "../../shared/types.ts";
@@ -160,7 +160,7 @@ function Inside({ worldId, state, live, busy, colours, storyHref, fightHref, dra
     // What the narrator had them say: the first of it over each head.
     const reply = state.messages.find((m) => m.id === state.lastNarratorId);
     const spoke = new Set<number>();
-    for (const b of reply ? parseBlocks(reply.text, { knownNames: names }) : []) {
+    for (const b of reply ? pageBlocks(reply.text, { knownNames: names }) : []) {
       if (b.type !== "speech") continue;
       const who = now.walks.find((w) => w.name.toLowerCase() === b.speaker.toLowerCase());
       if (!who || who.personId === state.story.playerId || spoke.has(who.personId)) continue;

@@ -7092,6 +7092,22 @@ How each works is a pick made while building.
 - **We16. A place keeps its past when it is renamed.** Stories keep the name
   they used, so the place remembers the names it had and answers to them,
   unless another place has that name by now.
+- **We17. A place the story makes up becomes a place of the world.**
+  2027-01-02. Asked for by the owner. It needs a name of its own, and a scene
+  set there or two exchanges that name it: "The Crooked Lantern" counts and
+  "an alley" does not. It gets a line or two of what the story showed, and
+  what it is inside. On unless switched off in Settings. It is asked for in
+  the request that keeps the links, so it costs no request of its own, and
+  rests while links are off.
+- **We18. The AI reports a new place and code decides.** Its name and a quote
+  must stand in the passage. "The Lantern" is "The Crooked Lantern", but "Old
+  Dunholt" is not "Dunholt". Someone can be linked to it in the same reply.
+- **We19. It goes with the reply that made it.** Undo and another version
+  take it back, and redo brings it again. Found again, it is the same place,
+  with whoever was linked to it. Once somebody changes it by hand it
+  is theirs and stays. A deleted one is never made again.
+- **We20. Where stories have been already is a list to tick.** Nothing of it
+  is added by itself, because old stories hold many names nobody wants kept.
 - **Not yet done.** Never played with a real AI. A feeling that grows slowly
   is only caught when a reply shows it plainly.
 
@@ -7452,6 +7468,17 @@ name, so no page is made for them until they have one.
 
 Lines already written stay as they are. Editing one and putting the name in
 square brackets at its start gives it a row.
+
+**Sp3. A person's row holds only what they say.** 2027-01-02. The owner: "when
+a character talks, that should be the only thing in their bubble", and what
+comes after the closing quote "needs to go under the narrator", "even if it's
+about her". So whatever a paragraph tells before, between or after its quotes
+is drawn as narration, in all three looks and in the dungeon and fight logs,
+and is read aloud in the Narrator's voice. The page does the cutting, so it
+holds for every line already written, and the narrator's rules and the records
+are as they were. My choices: a paragraph with no quotation marks stays in the
+person's row, since nothing says which of it is spoken, and a word the narrator
+only names (she calls it "the pit") is not taken for speech.
 
 `npm run faces-test` plays one scene among strangers with the rules as they
 were and as they are, after six replies that do it wrong, and counts.
@@ -8232,6 +8259,54 @@ from. Sibyl has a word of her own after the Atlas, since she is someone to ask
 and not a place where a thing is kept. The last reply, everything sent and time
 and cost are three leaves of one prompt inspector. "Material to start from" is called "Fill in this world"
 and is the last chapter of the Atlas.
+
+## Names a player would guess
+
+**Nm1. One name for a page, and a name people know.** 2027-01-02. The owner: "I
+also need each category, each part of the settings menu to have a name that
+makes sense. That other people will recognize, as, oh, that's the place where
+all the maps are." Several pages had a name nobody would look for, and a few
+had two: a switch in Settings under one name and its page in the Atlas under
+another. Each now has one name, and the Atlas, the list at the left, the
+page's own heading, Settings, the guide, Sibyl and the app's own messages all
+use it.
+
+| It was | It is |
+| --- | --- |
+| People | Characters |
+| The web | Relationships |
+| Who has what | Inventory |
+| Their days, and in Settings "Days of their own" | Schedules |
+| The world now, and in Settings "The tracker" | Scene tracker |
+| Owed and promised | Quests |
+| What has happened | History |
+| Word of you | Reputation |
+| A mystery | Mystery |
+| What people are saying | Rumours |
+| Fill in this world, and in Settings "Fill in a world" | World builder |
+
+The Atlas's first group is "Characters and places". Rumours is the owner's
+own word, spelt the British way as the app spells everything, and History is
+one the owner said yes to. The other names are picks. This is the first
+of five steps of one plan for Settings and the Atlas; the pages that a later
+step moves or takes away keep the name they have until then.
+
+**Nm2. Nothing moved, and the old names still find it.** Only words changed.
+Every page keeps its address and every part of Settings its id, so a
+bookmark, a link, a card of Sibyl's and every saved setting lead where they
+led before. The old names are kept as words the search knows (`also` in
+`src/web/atlas/chapters.ts`, `ALSO_CALLED` in `src/web/screens/settingsOrder.ts`),
+so typing "the web" finds Relationships. The heading of a renamed page is read
+from the Atlas's own list (`chapterWord`), so such a page cannot be called one
+thing in the list and another at its top.
+
+**Nm3. What kept its name.** Picks. "A person" and "people" stay in running
+text: Characters is the name of the page, and "your character" still means
+the one you play. The parts of what the narrator is sent keep their labels
+("Word of you", "At this hour"): they say what the narrator is told, they are
+not pages, and a saved story knows its parts by them. No prompt the narrator
+reads was changed. Sibyl's rules name one page by its new name, so that she
+sends a player to a page that exists.
 
 ## Assumed, not yet confirmed by the owner
 

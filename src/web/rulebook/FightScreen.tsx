@@ -457,7 +457,8 @@ export function FightScreen({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [unpress, reading, setChat]);
-  const close = useCallback(() => setMove(null), []);
+  // A form closes only itself: its answer can come back after something else has been pressed already.
+  const close = useCallback(() => setMove((m) => (FORMS.includes(m) ? null : m)), []);
 
   // What answers a blow just taken: a Stone or a Storm Goliath's Reaction. It can put someone back on their feet, so it is there when all are down.
   const reactions = (book.uses ?? [])

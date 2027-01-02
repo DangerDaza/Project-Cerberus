@@ -8,6 +8,7 @@
 
 import { buildBetweenPrompt, caughtIn, getBetween, MOST_SIDES, pairsOf, readBetween, recordScene, type Pair, type SceneFound } from "../rules/between.ts";
 import { buildLinksPrompt, readLinks, type FoundLinks } from "../links/reader.ts";
+import { getNewPlaces } from "../links/newplaces.ts";
 import { getLinks, linksInput, recordLinks } from "../links/web.ts";
 import { randomInt } from "node:crypto";
 import type { CastEventData, SceneEventData } from "../../shared/events.ts";
@@ -431,7 +432,7 @@ export class Notes {
           world.db.transaction(() => recordReading(world, storyId, { runId, turn, messageId: read.messageId }, read.found));
         } catch (err) {
           // The notes are in and stay in, whatever went wrong here.
-          console.error("What the tracker found could not be written down:", err);
+          console.error("What the scene tracker found could not be written down:", err);
         }
       }
       const links = await linking;
@@ -523,7 +524,7 @@ export class Notes {
         }
       }
     } catch (err) {
-      console.error("The tracker stopped unexpectedly:", err);
+      console.error("The scene tracker stopped unexpectedly:", err);
     }
     return null;
   }
@@ -542,7 +543,7 @@ export class Notes {
       const story = world.getStory(storyId);
       if (!reply || reply.variantId !== variantId || !story) return null;
       const passage = passageOf(world, storyId, world.turnMessages(turnId), story.opening);
-      const input = linksInput(world, storyId, passage);
+      const input = linksInput(world, storyId, passage, { newPlaces: getNewPlaces(this.app) });
       if (!input) return null;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
@@ -592,9 +593,9 @@ export class Notes {
       earlier.stop = false;
       return;
     }
-    if (!this.trackerOn()) throw new UserError("The tracker is switched off. Switch it on in Settings first.");
+    if (!this.trackerOn()) throw new UserError("The scene tracker is switched off. Switch it on in Settings first.");
     const job = this.job();
-    if (!job) throw new UserError("The tracker reads with the note-taker, and the note-taker has no AI to ask. Connect one in Settings first.");
+    if (!job) throw new UserError("The scene tracker reads with the note-taker, and the note-taker has no AI to ask. Connect one in Settings first.");
     const todo = unreadReplies(world, storyId);
     if (todo.length === 0) {
       this.late.delete(key);
@@ -621,7 +622,7 @@ export class Notes {
     try {
       if (state.stop || !this.trackerOn()) return end("");
       const next = unreadReplies(world, storyId).find((u) => !state.tried.has(u.messageId));
-      if (!next) return end(state.missed > 0 ? `${state.missed === 1 ? "One reply" : `${state.missed} replies`} could not be read: the tracker's AI gave no answer that could be used. Reading again tries ${state.missed === 1 ? "it" : "them"} once more.` : "");
+      if (!next) return end(state.missed > 0 ? `${state.missed === 1 ? "One reply" : `${state.missed} replies`} could not be read: the scene tracker's AI gave no answer that could be used. Reading again tries ${state.missed === 1 ? "it" : "them"} once more.` : "");
       state.tried.add(next.messageId);
       const read = await this.track(world, storyId, next.turnId, next.variantId, job);
       // Stopped while it was being asked, and nothing came of it: the app may be closing, so nothing more is looked up.
@@ -637,11 +638,11 @@ export class Notes {
         state.inARow++;
       }
       state.done++;
-      if (state.inARow >= 3) return end("The tracker's AI gave no answer that could be used three times running, so the reading stopped. Reading again carries on from there.");
+      if (state.inARow >= 3) return end("The scene tracker's AI gave no answer that could be used three times running, so the reading stopped. Reading again carries on from there.");
       this.notify(world, storyId);
       this.enqueue(world, storyId, () => this.readNextLate(world, storyId, state, job));
     } catch (err) {
-      console.error("Reading what the tracker missed stopped unexpectedly:", err);
+      console.error("Reading what the scene tracker missed stopped unexpectedly:", err);
       end("The reading stopped on a fault of the app's own. Reading again carries on from there.");
     }
   }

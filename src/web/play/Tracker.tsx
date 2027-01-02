@@ -1,4 +1,4 @@
-// The tracker's scene view: how things stand where the story is.
+// The scene tracker's scene view: how things stand where the story is.
 //
 // After every reply a reader of its own brings these up to date: the time,
 // the place, the weather, who is here, and what can be seen of each person.
@@ -35,7 +35,7 @@ import { Button, Field, Modal, Notice } from "../ui.tsx";
 export interface TrackActions {
   setLine: (input: LineInput) => Promise<boolean>;
   setLock: (input: LockInput) => Promise<boolean>;
-  /** Have the tracker read the replies of the scene it has not read. */
+  /** Have the scene tracker read the replies of the scene it has not read. */
   readBehind: () => Promise<boolean>;
   stopBehind: () => Promise<boolean>;
 }
@@ -56,14 +56,14 @@ export function NowLine({ now, to }: { now: SceneNow; to: string }) {
   const bits = [now.storyTime ? formatStoryTime(now.storyTime, { short: true }) : "", now.place, now.weather, others.length > 0 ? `with ${others.join(", ")}` : "alone"].filter(Boolean);
   return (
     <p className="now-line" data-now-line>
-      <a href={to} title="How things stand right now. Kept by the tracker from what the story shows.">
+      <a href={to} title="How things stand right now. Kept by the scene tracker from what the story shows.">
         {bits.join(" · ")}
       </a>
     </p>
   );
 }
 
-/** One line the tracker keeps: its name, what it says, and a word to fix it or let it go. */
+/** One line the scene tracker keeps: its name, what it says, and a word to fix it or let it go. */
 function TrackRow({
   label,
   value,
@@ -136,13 +136,13 @@ function TrackRow({
       {value?.locked ? (
         <span className="track-fix">
           <span className="fine">Fixed</span>
-          <Button small look="quiet" disabled={busy} aria-label={`Let ${what} follow the story again`} title="The tracker may change it again from the next reply." onClick={() => onLock(false)}>
+          <Button small look="quiet" disabled={busy} aria-label={`Let ${what} follow the story again`} title="The scene tracker may change it again from the next reply." onClick={() => onLock(false)}>
             Let go
           </Button>
         </span>
       ) : has ? (
         <span className="track-fix">
-          <Button small look="quiet" disabled={busy} aria-label={`Fix ${what} as it is`} title="Keep it as it is. The tracker leaves it alone until you let it go." onClick={() => onLock(true)}>
+          <Button small look="quiet" disabled={busy} aria-label={`Fix ${what} as it is`} title="Keep it as it is. The scene tracker leaves it alone until you let it go." onClick={() => onLock(true)}>
             Fix
           </Button>
         </span>
@@ -166,7 +166,9 @@ const SHIFTS: readonly [number, string][] = [
  * Sets a clock right that read the story wrongly, by more or less time and
  * never by a date. A clock kept in words has nothing to add to.
  */
-export function ClockShift({ at, busy, onMove }: { at: string; busy: boolean; onMove: (storyTime: string) => void }) {
+export function ClockShift({ at, busy, onMove }: { at: string; busy: boolean; onMove: (storyTime: string) => Promise<unknown> }) {
+  // Each press counts from the clock on the page, so the next waits until that one is there.
+  const [moving, setMoving] = useState(false);
   if (!isStoryDate(at.trim())) return null;
   const steps = SHIFTS.filter(([minutes]) => hasClock(at) || minutes === 1440);
   const moved = (minutes: number): string => (hasClock(at) ? addHours(at, minutes / 60) : addHours(at, minutes / 60).slice(0, 10));
@@ -177,7 +179,17 @@ export function ClockShift({ at, busy, onMove }: { at: string; busy: boolean; on
         <div key={way} className="row" role="group" aria-label={way === 1 ? "More time passed" : "Less time passed"}>
           <span className="fine">{way === 1 ? "More time passed:" : "Less time passed:"}</span>
           {steps.map(([minutes, words]) => (
-            <Button key={minutes} small look="quiet" disabled={busy} aria-label={`${words} ${way === 1 ? "more" : "less"}`} onClick={() => onMove(moved(way * minutes))}>
+            <Button
+              key={minutes}
+              small
+              look="quiet"
+              disabled={busy || moving}
+              aria-label={`${words} ${way === 1 ? "more" : "less"}`}
+              onClick={() => {
+                setMoving(true);
+                void onMove(moved(way * minutes)).finally(() => setMoving(false));
+              }}
+            >
               {words}
             </Button>
           ))}
@@ -188,7 +200,7 @@ export function ClockShift({ at, busy, onMove }: { at: string; busy: boolean; on
 }
 
 /** The facts of the scene, and the fields of the world's own that are kept for it. */
-export function TrackFacts({ now, busy, actions, onClock }: { now: SceneNow; busy: boolean; actions: TrackActions; onClock: (storyTime: string) => void }) {
+export function TrackFacts({ now, busy, actions, onClock }: { now: SceneNow; busy: boolean; actions: TrackActions; onClock: (storyTime: string) => Promise<unknown> }) {
   const value = (fact: SceneFact): TrackedValue => {
     const text = fact === "time" ? now.storyTime : fact === "place" ? now.place : now.weather;
     const quote = now.moved[fact] ?? "";
@@ -245,7 +257,7 @@ export function TrackFacts({ now, busy, actions, onClock }: { now: SceneNow; bus
   );
 }
 
-/** What the tracker keeps about one person in the scene. Whoever is played has only the fields of the world's own. */
+/** What the scene tracker keeps about one person in the scene. Whoever is played has only the fields of the world's own. */
 export function TrackLines({ person, fields, busy, actions }: { person: PersonNow; fields: OwnField[]; busy: boolean; actions: TrackActions }) {
   const own = fields.filter((f) => f.about === "person");
   if (person.player && own.length === 0) return null;
@@ -280,7 +292,7 @@ export function TrackLines({ person, fields, busy, actions }: { person: PersonNo
   );
 }
 
-/** The replies of the scene the tracker has not read, and the way to have it read them. Nothing at all when it has read every one. */
+/** The replies of the scene the scene tracker has not read, and the way to have it read them. Nothing at all when it has read every one. */
 export function TrackBehindNote({ behind, busy, actions }: { behind: TrackBehind; busy: boolean; actions: TrackActions }) {
   if (behind.unread === 0 && !behind.reading) return null;
   const n = behind.unread;
@@ -305,7 +317,7 @@ export function TrackBehindNote({ behind, busy, actions }: { behind: TrackBehind
         </p>
       ) : (
         <p className="fine">
-          The tracker has not read {n === 1 ? "1 reply" : `${n} replies`} of this scene. It can read {them} now, oldest first. What it finds is laid where it belongs in the story, so anything set by hand since then still stands.
+          The scene tracker has not read {n === 1 ? "1 reply" : `${n} replies`} of this scene. It can read {them} now, oldest first. What it finds is laid where it belongs in the story, so anything set by hand since then still stands.
         </p>
       )}
       {!behind.reading && behind.said && <p className="fine">{behind.said}</p>}
@@ -313,7 +325,7 @@ export function TrackBehindNote({ behind, busy, actions }: { behind: TrackBehind
   );
 }
 
-/** What the tracker's reading of the newest reply changed, each with the words that showed it. */
+/** What the scene tracker's reading of the newest reply changed, each with the words that showed it. */
 export function TrackReadList({ read, notes, writing, behind }: { read: TrackRead; notes: NotesStatus; writing: boolean; behind: TrackBehind }) {
   const waiting = writing || notes.state === "writing";
   return (
@@ -324,10 +336,10 @@ export function TrackReadList({ read, notes, writing, behind }: { read: TrackRea
       {read.state === "none" ? (
         <p className="fine">
           {waiting
-            ? "The tracker is reading the newest reply."
+            ? "The scene tracker is reading the newest reply."
             : behind.unread > 0 || behind.reading
-              ? "The tracker has not read the newest reply."
-              : "The tracker has not read the newest reply. It reads with the note-taker: taking the notes again on the page Memory reads it again too."}
+              ? "The scene tracker has not read the newest reply."
+              : "The scene tracker has not read the newest reply. It reads with the note-taker: taking the notes again on the page Memory reads it again too."}
         </p>
       ) : read.changes.length === 0 ? (
         <p className="fine">Nothing. Everything stands as it stood.</p>
@@ -370,7 +382,7 @@ interface Draft {
   hint: string;
 }
 
-/** The fields of a world's own: what else the tracker should keep, beside what it always keeps. */
+/** The fields of a world's own: what else the scene tracker should keep, beside what it always keeps. */
 export function OwnFieldsForm({ worldId, onClose, onSaved }: { worldId: string; onClose: () => void; onSaved: () => void }) {
   const [fields, setFields] = useState<Draft[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -421,8 +433,8 @@ export function OwnFieldsForm({ worldId, onClose, onSaved }: { worldId: string; 
     >
       <form id="own-fields-form" className="form" onSubmit={save}>
         <p className="muted">
-          The tracker always keeps the time, the place, the weather, who is here, and what each person is doing, how they look and how they seem. Here you can have it keep more, for every story in
-          this world: the moon, a wound, how much is left in the purse. Say in a few words what belongs in each, and the tracker fills it in when the story shows it.
+          The scene tracker always keeps the time, the place, the weather, who is here, and what each person is doing, how they look and how they seem. Here you can have it keep more, for every story in
+          this world: the moon, a wound, how much is left in the purse. Say in a few words what belongs in each, and the scene tracker fills it in when the story shows it.
         </p>
         {fields?.map((f, i) => (
           <div key={i} className="own-field" data-own-field={i}>
@@ -450,7 +462,7 @@ export function OwnFieldsForm({ worldId, onClose, onSaved }: { worldId: string; 
           <Button disabled={full || fields === null} onClick={() => setFields((all) => [...(all ?? []), { name: "", about: "scene", hint: "" }])}>
             Add a field
           </Button>
-          {full && <span className="fine">That is as many as the tracker keeps.</span>}
+          {full && <span className="fine">That is as many as the scene tracker keeps.</span>}
         </div>
         {error && <Notice>{error}</Notice>}
         <p className="fine">A field that is taken out is no longer shown or kept. What it held is not handed to the narrator any more.</p>

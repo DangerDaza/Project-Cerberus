@@ -194,7 +194,7 @@ export function CastSheet({
               Who is here
             </a>
             <a className="btn" href={href.world(worldId, "people")}>
-              People
+              Characters
             </a>
           </div>
         </div>

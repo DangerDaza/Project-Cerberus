@@ -81,7 +81,7 @@ test("from a story the search works the same, and Esc in it does not leave", asy
   await found(page).first().click();
   await expect(page).toHaveURL(/#\/settings\/tracker$/);
   await box(page).press("Escape");
-  await expect(page.getByRole("heading", { name: "The tracker", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Scene tracker", exact: true })).toBeVisible();
 });
 
 test("a part that is still filling in when a word is typed is found once it has", async ({ page, request }) => {

@@ -45,6 +45,12 @@ test("a wrong clock is set right by more or less time, never by a date", async (
   await openElse(page, "Who is here");
   const shift = page.locator("[data-clock-shift]");
   await shift.locator("summary").click();
+  // An answer that is slow to reach the page: the next press still counts from it.
+  await page.route("**/scene", async (route) => {
+    const answer = await route.fetch();
+    await new Promise((r) => setTimeout(r, 600));
+    await route.fulfill({ response: answer });
+  });
   await shift.getByRole("button", { name: "1 day more" }).click();
   await expect.poll(at).not.toBe(before);
   // It stays open, so that a second press needs no second opening.

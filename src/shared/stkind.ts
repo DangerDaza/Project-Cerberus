@@ -35,7 +35,7 @@ const KINDS: { kind: StKind | null; is: (r: Rec) => boolean; say: string }[] = [
   {
     kind: "card",
     is: (r) => (typeof r.spec === "string" && r.spec.startsWith("chara_card")) || [r, inner(r)].some((d) => ["first_mes", "char_greeting", "char_persona"].some((k) => k in d)),
-    say: "That file is a character card. A card is brought in on a world's People page, and its lorebook on the Lorebooks page.",
+    say: "That file is a character card. A card is brought in on a world's Characters page, and its lorebook on the Lorebooks page.",
   },
   { kind: "chat", is: (r) => "chat_metadata" in r || ("mes" in r && "is_user" in r), say: "That file is a chat. A chat is brought in on a world's Stories page." },
   { kind: "lorebook", is: (r) => "entries" in r || r.spec === "lorebook_v3", say: "That file is a lorebook. A lorebook is brought in on a world's Lorebooks page." },
@@ -60,7 +60,7 @@ const KINDS: { kind: StKind | null; is: (r: Rec) => boolean; say: string }[] = [
     is: (r) => has(r, "temp", "rep_pen") || "tail_free_sampling" in r || "phrase_rep_pen" in r,
     say: "That file is a preset for a Text Completion, KoboldAI or NovelAI connection: numbers for how a model picks its words, and no writing. Cerberus reads SillyTavern's Chat Completion presets. The numbers can be typed into a new preset by hand.",
   },
-  { kind: null, is: (r) => has(r, "personas", "persona_descriptions"), say: "That file is a backup of SillyTavern's personas. Cerberus doesn't read it. Add yourself on a world's People page, and paste your persona's description in there." },
+  { kind: null, is: (r) => has(r, "personas", "persona_descriptions"), say: "That file is a backup of SillyTavern's personas. Cerberus doesn't read it. Add yourself on a world's Characters page, and paste your persona's description in there." },
   { kind: null, is: (r) => has(r, "power_user") || has(r, "oai_settings"), say: "That file is SillyTavern's own settings file. Cerberus doesn't read it, and it can hold passwords, so take care who sees it. A preset is saved to a file of its own with the Export button above SillyTavern's list of presets." },
   { kind: null, is: (r) => Array.isArray(r.qrList), say: "That file is a set of SillyTavern's Quick Replies. Cerberus runs no scripts and doesn't read it." },
   { kind: null, is: (r) => "findRegex" in r, say: "That file is a SillyTavern regex script. Cerberus runs no scripts and doesn't read it." },

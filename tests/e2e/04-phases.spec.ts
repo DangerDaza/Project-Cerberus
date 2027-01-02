@@ -99,7 +99,7 @@ test("move someone on by hand, change your mind, and Undo takes back a move the 
 test("phases can be written on a person's page, and a phase with nothing to do is refused in plain words", async ({ page, request }) => {
   const { worldId } = await openStory(page, request);
   await page.goto(`/#/world/${worldId}`);
-  await chapter(page, "People");
+  await chapter(page, "Characters");
   await page.getByRole("button", { name: /Walter Brask/ }).click();
   const person = page.getByRole("dialog", { name: "Walter Brask", exact: true });
   await expect(person).toContainText("None. They stay who this page says they are for the whole story.");

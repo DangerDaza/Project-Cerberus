@@ -46,7 +46,10 @@ function useWeb(worldId: string): { web: WebView | null; setWeb: (w: WebView) =>
 const SORT_WORD: Record<PastLine["sort"], string> = { scene: "A scene", note: "", news: "Heard of", death: "A death", state: "" };
 
 /** Where stories have been that is not on the world's list of places. Each remembers what happened there all the same. */
-export function Visited({ worldId, stamp }: { worldId: string; stamp: string }) {
+export function Visited({ worldId, stamp, onAdded }: { worldId: string; stamp: string; onAdded: (w: WorldDetail) => void }) {
+  const [ticked, setTicked] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [places, setPlaces] = useState<string[]>([]);
   const [past, setPast] = useState<string | null>(null);
   useEffect(() => {
@@ -56,13 +59,37 @@ export function Visited({ worldId, stamp }: { worldId: string; stamp: string }) 
       .catch(() => {});
   }, [worldId, stamp]);
   if (places.length === 0) return null;
+  const picked = ticked.filter((n) => places.includes(n));
+  async function add(): Promise<void> {
+    setBusy(true);
+    setError(null);
+    try {
+      const w = await api.keepVisited(worldId, picked);
+      setTicked([]);
+      onAdded(w);
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <div data-visited>
-      <h3>Other places your stories have been</h3>
+      <div className="section-head">
+        <h3>Other places your stories have been</h3>
+        <Button onClick={() => void add()} disabled={busy || picked.length === 0}>
+          Add the ticked ones
+        </Button>
+      </div>
+      <p className="muted">Tick the ones you want among this world's places. What happened there comes along.</p>
+      {error && <Notice onDismiss={() => setError(null)}>{error}</Notice>}
       <div className="card-list">
         {places.map((name) => (
           <div key={name} className="place-row">
-            <span>{name}</span>
+            <label className="check">
+              <input type="checkbox" checked={picked.includes(name)} onChange={(e) => setTicked(e.target.checked ? [...picked, name] : picked.filter((n) => n !== name))} />
+              <span>{name}</span>
+            </label>
             <Button small onClick={() => setPast(name)} aria-label={`What happened at ${name}`}>
               What happened here
             </Button>
@@ -609,7 +636,7 @@ export function Web({ world, onWorld }: { world: WorldDetail; onWorld: (w: World
     return one ? [...on, one] : on;
   }, [shown, chosen, lines]);
   const wayKeys = useMemo(() => (way ? new Set(way.map((w) => [nodeKey(w.line.from), nodeKey(w.line.to)].sort().join(" "))) : null), [way]);
-  if (!web) return error ? <Notice>{error}</Notice> : <Loading what="the web" />;
+  if (!web) return error ? <Notice>{error}</Notice> : <Loading what="relationships" />;
 
   const choose = (key: string | null): void => {
     setChosen(key);
@@ -730,7 +757,7 @@ export function Web({ world, onWorld }: { world: WorldDetail; onWorld: (w: World
                     {one.kind === "story" && <a href={href.story(world.id, one.id)}>Go to the story</a>}
                   </div>
                   {(about || dead) && <p className="muted">{[dead ? "Dead." : "", about].filter(Boolean).join(" ")}</p>}
-                  <div className="row" role="group" aria-label="How much of the web is shown">
+                  <div className="row" role="group" aria-label="How much of the picture is shown">
                     {STEPS.map((s) => (
                       <button key={s.steps} type="button" className="btn btn-small web-pick" aria-pressed={steps === s.steps} onClick={() => setSteps(s.steps)}>
                         {s.word}
@@ -879,7 +906,7 @@ export function Belongings({ world }: { world: WorldDetail }) {
     };
   }, [asked, world.id, web, setError]);
 
-  if (!web) return error ? <Notice>{error}</Notice> : <Loading what="who has what" />;
+  if (!web) return error ? <Notice>{error}</Notice> : <Loading what="the inventory" />;
   const all = web.bonds.filter((b) => b.type === "HOLDS" && !b.ended);
   const shown = found ?? all;
   const holders = [...new Map(shown.map((b) => [b.from.id, b.from])).values()].sort((a, b) => a.name.localeCompare(b.name));
@@ -990,7 +1017,7 @@ export function Revenge({ world }: { world: WorldDetail }) {
   return (
     <section className="section" data-page="revenge">
       <p className="muted">
-        Whoever a story has shown die, and who would want an answer for it. Word has to reach them first: from someone who was there, from open talk, or from one person to the next along the web. The
+        Whoever a story has shown die, and who would want an answer for it. Word has to reach them first: from someone who was there, from open talk, or from one person to the next along their links. The
         narrator is told of those who have heard.
       </p>
       {error && <Notice onDismiss={() => setError(null)}>{error}</Notice>}
@@ -1011,7 +1038,7 @@ export function Revenge({ world }: { world: WorldDetail }) {
               <p className="muted">{[d.by ? `Killed by ${d.by.name}` : "", d.how, d.place, when(d.when), d.storyTitle].filter(Boolean).join(", ")}</p>
               {d.quote && <blockquote className="fact-quote">{d.quote}</blockquote>}
               {d.avengers.length === 0 ? (
-                <p className="fine">Nobody close to them is known. Links on the web say who is.</p>
+                <p className="fine">Nobody close to them is known. Links under Relationships say who is.</p>
               ) : (
                 <ul className="web-links">
                   {d.avengers.map((a) => (

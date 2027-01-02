@@ -20,7 +20,7 @@ const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile:
 test("words not saved are asked about by Esc, Cancel, Close and Back, and staying keeps them", async ({ page, request }) => {
   const { worldId } = await openStory(page, request);
   await page.goto(`/#/world/${worldId}/people`);
-  await page.getByRole("button", { name: "Add a person" }).click();
+  await page.getByRole("button", { name: "Add a character" }).click();
   const form = page.getByRole("dialog", { name: "A new person" });
   const name = form.getByLabel("Name", { exact: true });
 
@@ -28,7 +28,7 @@ test("words not saved are asked about by Esc, Cancel, Close and Back, and stayin
   await page.keyboard.press("Escape");
   await expect(form).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Add a person" }).click();
+  await page.getByRole("button", { name: "Add a character" }).click();
   await name.fill("Odile Marsh");
   const ways: (() => Promise<unknown>)[] = [
     () => page.keyboard.press("Escape"),
@@ -55,7 +55,7 @@ test("words not saved are asked about by Esc, Cancel, Close and Back, and stayin
   await page.keyboard.press("Escape");
   await expect(form).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Add a person" }).click();
+  await page.getByRole("button", { name: "Add a character" }).click();
   await name.fill("Odile Marsh");
   await page.keyboard.press("Escape");
   await question(page).getByRole("button", { name: "Throw it away" }).click();
@@ -63,7 +63,7 @@ test("words not saved are asked about by Esc, Cancel, Close and Back, and stayin
   expect(page.url()).toContain(`/world/${worldId}/people`);
 
   // Saving asks nothing.
-  await page.getByRole("button", { name: "Add a person" }).click();
+  await page.getByRole("button", { name: "Add a character" }).click();
   await name.fill("Odile Marsh");
   await form.getByRole("button", { name: "Save", exact: true }).or(form.locator("button[type=submit]")).first().click();
   await expect(form).toHaveCount(0);

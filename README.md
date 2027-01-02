@@ -21,7 +21,7 @@ Version 1 is built in steps. Each one is finished and tested before the next.
 | 5 | A world that moves: news that travels in rings, plots, approval of big changes, and a second story the app plays | Built. The shared world test was played once with a real AI and missed its bar. It found real faults, which are fixed: the aftermath of a big change got out before the change was allowed, talk the app started was crowded out by chatter, and something only spoken of was never made fact when the story showed it. It waits to be played again |
 | 6 | Playing from a phone or another computer: a tunnel, a login that locks out guessers, keys that stay on the PC | Built, with a script standing in for the tunnel program. Not yet tried with the real tunnel or a real phone |
 | 7 | A new look for every screen, on a PC and on a phone | Every screen is rebuilt in the look the owner picked, "Only the words", and every test passes on it. The owner looked at pictures of it and asked for two changes, which are built: the story in rows with each speaker's picture, and a red wipe between pages. The owner has not yet tried it running and signed it off |
-| The tracker | The scene kept up to date from what the story shows: the time, the place, the weather, who is here and what can be seen of each person. One more page for the whole world | Built. Its own test passed once with a real AI; not yet played in a story of the owner's |
+| The scene tracker | The scene kept up to date from what the story shows: the time, the place, the weather, who is here and what can be seen of each person. One more page for the whole world | Built. Its own test passed once with a real AI; not yet played in a story of the owner's |
 | One window | Cerberus as one window of its own, opened from a shortcut with no console. The story server, the door for other devices, the tunnel and search by meaning run hidden behind it, and start and stop with it | Built. Its tests pass on Linux, and on a Windows machine of GitHub's, where the installer was also made, installed and opened. Opened once on the owner's PC, as a separate copy with empty worlds. Not yet played there |
 | Voices | Reading a reply aloud from any line: a play button at the corner of each row, each person in a voice of their own, the rest in the Narrator's. ElevenLabs, Google's Gemini voices (the custom ones you made too, and making new ones), or a voice program on your PC | Built, off until switched on. Tested with a stand-in voice service and a pretend voice only. No real voice service has been asked anything yet, so how it sounds is untried |
 | Pictures | Portraits on a person's page and pictures under replies, drawn by ComfyUI on this PC or another computer, with Anima, Moss Image or a workflow of your own | Built, off until ComfyUI's address is saved. Its tests use a pretend ComfyUI; `npm run picture-test` drew four pictures with a real one. No real AI has described a moment for it yet |
@@ -255,7 +255,7 @@ shown.
 "New world" on the Worlds page offers the same two under "Use a ready-made
 world instead".
 
-### Fill in this world
+### World builder
 
 A story in an empty world settles into the same few beats, and one with
 something in it does not. Every world has a page of that name, and an empty
@@ -271,7 +271,7 @@ only what is ticked is added.
 what Cerberus does, a short chapter to a part: connecting an AI, the story
 screen, worlds and scenes, memory, quests, people with rules, what people
 hide, the two heads, Knives and chance cards, a world that moves, plots,
-the tracker, presets, lorebooks, SillyTavern characters, a SillyTavern chat
+the scene tracker, presets, lorebooks, SillyTavern characters, a SillyTavern chat
 carried on here, the rule book, themes, reading aloud, playing from another
 device, where your stories are, and the one window. Each chapter says what the part is for, what
 it does while you play, and where it is found. Opened from inside a story, it
@@ -280,7 +280,7 @@ keeps the way back to the story.
 The guide is data, in `src/web/guide/chapters.ts`: a new part of the app adds
 a chapter by adding one entry. A chapter can say that it needs a part
 (`needs`), and is then shown only in a copy that has it
-(`src/web/guide/has.ts`). The tracker, lorebooks, reading aloud and
+(`src/web/guide/has.ts`). The scene tracker, lorebooks, reading aloud and
 SillyTavern characters are all in, so their chapters are shown.
 
 ## Connect an AI
@@ -396,7 +396,7 @@ moves on (a new line, another version, someone moved by hand), and it is
 still there after Cerberus has been closed and opened. The start of a new
 scene is the one thing that cannot be put back once undone.
 
-A person's picture is chosen on their page, under People in their world. It
+A person's picture is chosen on their page, under Characters in their world. It
 is kept in the world's file, so it goes along when the world is saved as one
 file. PNG, JPEG and WebP pictures can be used, and a large one is made
 smaller before it is saved. Until someone has a picture, the first letter of
@@ -477,9 +477,9 @@ Every reply and every taking of notes keeps what it used and how long it
 took, and the page adds those up. So it works for stories played before the
 page existed, and it counts a reply you undid or had written again, since
 that was asked for too. The helpers around a story keep what they use as
-well: the tracker, the two heads, the pretend player, ideas for what to do
+well: the scene tracker, the two heads, the pretend player, ideas for what to do
 next and newcomers' cards each get a line of their own once they have asked
-for something, and the tracker's reading has a row among the times. Those
+for something, and the scene tracker's reading has a row among the times. Those
 are counted from the version that learned to, so an older story shows less
 for them than they used. What is read from a reply besides its notes, and
 what is done when a scene ends besides its account, is counted in the notes'
@@ -559,10 +559,10 @@ files or your AI keys. In a story they have a page of their own under
 "Everything else". One that may ask your AI things has a limit a day, and its
 cost is listed beside it. [How to make one](docs/extensions.md).
 
-### A mystery
+### Mystery
 
-Off until you tick it, in *Settings*, under *A mystery*. A story's other pages
-then have one called *A mystery*, where the AI that writes the story can think
+Off until you tick it, in *Settings*, under *Mystery*. A story's other pages
+then have one called *Mystery*, where the AI that writes the story can think
 one up out of the people and places your world already has.
 
 Its answer is settled before the first clue: who, why, what they say instead,
@@ -781,7 +781,7 @@ out. "Save as a file" writes the book as a lorebook SillyTavern can read, and
 a book that was not changed goes back out exactly as it came in. A book can
 also be copied into another world.
 
-A character card brought in as a person on the People page brings its
+A character card brought in as a person on the Characters page brings its
 lorebook with it: once the person is saved, the book comes in as a book of
 its own, in use for that person under whatever name you gave them, and the
 page says so with a way to open it.
@@ -825,7 +825,7 @@ it, whether it went by the story or by the book, and whether what nobody
 present knew stayed unsaid, in anyone's words or the narration's own. To pass:
 no reply against an entry, nothing given away, two entries in three used, and
 the story followed on two changes in three. About 15 requests for a reply, 16
-for notes, and at most 40 short ones for the marking; the tracker and the two
+for notes, and at most 40 short ones for the marking; the scene tracker and the two
 heads are left out. Add `-- --stand-in` for a free dry run, or `-- --no-notes`
 for a cheaper run that does not try memory. It works in `data/lore-test`, so
 Cerberus can stay open.
@@ -904,7 +904,7 @@ how many AI requests that is (one for each reply, one for each finished
 scene's account), and only then starts. They go one at a time, oldest first,
 in the background; you can play on meanwhile and stop it at any point, and
 what was read by then stays read. Old lines are read for their notes alone:
-the tracker, the keeper of secrets and the two heads do not act on a moment
+the scene tracker, the keeper of secrets and the two heads do not act on a moment
 the story has left behind.
 
 A chat of up to 20,000 lines and 64 MB comes in, at the PC or from a device
@@ -930,7 +930,7 @@ This part is being built, and has only been played with a scripted stand-in.
   count of scenes, each written from something the story has on record. Nothing
   on any screen says that one exists.
 
-- **What people are saying.** On a world's page you write a rumour: how it is
+- **Rumours.** On a world's page you write a rumour: how it is
   told, what is really so, who started it and who has heard it. Each time a
   scene ends it passes to one more person, and dice decide whether it grows,
   gains someone to blame or changes a detail on the way. The page shows every
@@ -958,7 +958,7 @@ full, which gives away what the story hides. They play in
 This part has only been played with a scripted stand-in.
 
 A debt, a promise or a goal that comes up in the story becomes a quest. The
-page "Owed and promised", among a story's other pages, lists what is owed,
+page "Quests", among a story's other pages, lists what is owed,
 promised and aimed for, and its word in the list says how many are open.
 
 The story never closes one. When a reply shows a debt paid, a promise kept
@@ -1134,7 +1134,7 @@ repeats itself. About 1,750 requests, or half with `-- --runs 5`. Add
 `-- --stand-in` to either for a free dry run. They work in `data/world-test`
 and `data/playthrough`, so Cerberus can stay open.
 
-## The web of a world
+## Relationships
 
 This part has only been played with a scripted stand-in.
 
@@ -1144,7 +1144,7 @@ works for whom, who leads what, who lives where, who carries the mace.
 
 - **Before you play**, an AI reads what you wrote about the world and works
   out the links in it. Private notes, and lore that is kept from people, are
-  not sent. "Work it out again" on the web's page does it over.
+  not sent. "Work it out again" on the Relationships page does it over.
 - **While you play**, one small request after each reply reads what changed.
   A link needs words of the reply to rest on, and goes with Undo and with
   another version like any other note.
@@ -1152,8 +1152,8 @@ works for whom, who leads what, who lives where, who carries the mace.
   carry, and what someone lived through in an earlier story, if they were
   there for it.
 
-A world has four pages for it. **The web** draws the links; choose someone to
-see only theirs, and add, mend or take away a link by hand. **Who has what**
+A world has four pages for it. **Relationships** draws the links; choose someone to
+see only theirs, and add, mend or take away a link by hand. **Inventory**
 answers "who has a mace?", and in a world played by the rule book everyone's
 pack is in it. **Revenge** lists each death and who would want an answer for
 it: those tied to the one who died who could have heard by now, a day for
@@ -1167,11 +1167,11 @@ It is on. Settings, under "Links", switches it off. People the narrator makes
 up now get a page of their own unless you switch that off, and talk passes
 only between people who have something to do with each other.
 
-## The tracker
+## The scene tracker
 
 A scene used to stand still unless you moved it: the clock, the place and the
 weather changed only when you typed them, and nobody left unless you said so.
-The tracker keeps them from what the story shows.
+The scene tracker keeps them from what the story shows.
 
 After every reply a reader of its own goes over what was just written and
 reports only what changed: how much time went by, where the story is now, the
@@ -1195,21 +1195,21 @@ It has two views.
 
 - **With the story.** One grey line above the line you write on says when,
   where, the weather and who is here. It leads to "Who is here", where every
-  line the tracker keeps is set out, with what the newest reply changed, the
+  line the scene tracker keeps is set out, with what the newest reply changed, the
   words that showed it, and anything the reader reported that was not
   believed and why.
-- **"The world now".** A page of its own: the scene, the places close by and
+- **"Scene tracker".** A page of its own: the scene, the places close by and
   further off with whoever was last seen there and what has happened there
   lately, the people no story has shown yet, the plots and how far along each
   is, and the news that has reached this story.
 
 Anything it keeps can be written over by hand. A change by hand stands until a
-later reply shows otherwise. "Fix" keeps a line as it is, so the tracker leaves
+later reply shows otherwise. "Fix" keeps a line as it is, so the scene tracker leaves
 it alone until you let it go. Undo and "Another version" take a reply's changes
 with it, because nothing is copied into the scene: how things stand is worked
 out from the replies that are still in the story.
 
-A world can have the tracker keep more, under "Fields of your own" on the same
+A world can have the scene tracker keep more, under "Fields of your own" on the same
 page: the moon, a wound, what is left in the purse. Each is a name, whether it
 is kept for the scene or for each person in it, and a few words on what belongs
 in it.
@@ -1221,18 +1221,18 @@ writes a mood from the story and not from a label. Nothing on here is anyone's
 thoughts, and nothing sealed is ever shown: a story the app plays by itself is
 tracked too, but out of sight.
 
-The tracker reads beside the note-taker and never holds up the story. It uses
+The scene tracker reads beside the note-taker and never holds up the story. It uses
 the note-taker's AI unless you give it another in Settings, where it can also
 be switched off. Its rules are on the page of prompts and its switches are with
 the other jobs'. It rests while the note-taker is switched off.
 
 Someone who speaks without being there, a voice on the telephone or through a
-wall, is not put in the scene for having spoken: the tracker says so, with the
+wall, is not put in the scene for having spoken: the scene tracker says so, with the
 words that show it.
 
 **How a place itself has been left.** A window that was broken, a door kicked
 in, a room under water: when a reply shows the place itself changed in a way
-that will still be so next time, the tracker keeps one line for that place,
+that will still be so next time, the scene tracker keeps one line for that place,
 under "Its state" beside the place's name. It belongs to the place and not to
 the scene, so it is gone when the story moves somewhere else and back when the
 story returns, in this scene or a later one, and another story of the same
@@ -1241,9 +1241,9 @@ The narrator is told how the place it is writing in has been left. "The world
 now" shows the line under each place. It can be written, fixed and let go by
 hand like every other line, and nothing a sealed story did to a place shows.
 
-**Replies it has not read.** The tracker misses a reply when it was switched
+**Replies it has not read.** The scene tracker misses a reply when it was switched
 off at the time, when its AI gave no answer, or when the story is older than
-the tracker itself. "Who is here" then says how many replies of the scene it
+the scene tracker itself. "Who is here" then says how many replies of the scene it
 has not read, with "Read them now" beside it. It reads them oldest first, one
 at a time, in the background, and the story can go on meanwhile. Each is read
 as it would have been when it was written, shown how things stood just before
@@ -1253,14 +1253,14 @@ reply like any other. "Stop" keeps what was read so far. Three replies running
 with no answer from the AI end the reading, which says so and can be asked
 again. Only replies that have their notes are counted: a reading belongs to
 its reply's notes, so a reply whose notes failed is read when the notes are
-taken again, as before. In a scene from before the tracker, a time, place or
+taken again, as before. In a scene from before the scene tracker, a time, place or
 weather that was changed by hand part-way through has no record of when, so
 it is taken as changed now and nothing read from earlier in the scene is laid
 over it.
 
-**How it came to be so.** Switched off to begin with; a tick under "The
-tracker" in Settings switches it on. "The world now" then ends with one more
-section: for each person and place of the story, every change the tracker
+**How it came to be so.** Switched off to begin with; a tick under "Scene
+tracker" in Settings switches it on. The "Scene tracker" page then ends with one more
+section: for each person and place of the story, every change the scene tracker
 wrote down, newest first, each with its scene, the story's clock at that
 moment and the words of the story that showed it. Pressing a change opens the
 story at that line with those words marked, as Find does. For a person it
@@ -1271,7 +1271,7 @@ left out, since it changes with nearly every reply, and so are the scene's
 clock, place and weather: every step already says when and in which scene it
 happened.
 
-It asks no AI anything. The tracker already keeps every change with its quote
+It asks no AI anything. The scene tracker already keeps every change with its quote
 and the message it is in, and copies nothing into the scene, so the past of a
 line is there to be laid out. One rule decides what may be on it: only what
 this story itself wrote down, from a reply its player has read or by the
@@ -1281,7 +1281,7 @@ story's clock has reached that day. A story nobody may read yet has no past
 at all, a reply that was undone or written again takes its steps with it, and
 someone who was deleted is left out until they are put back.
 
-Three things to know. The tracker's reader gives one quote for everything it
+Three things to know. The scene tracker's reader gives one quote for everything it
 reports about one person in one reply, so two changes to the same person in
 the same reply show the same words. A change made by hand has no line to go
 to. And a place's newest step is what this story last showed of it, which can
@@ -1289,17 +1289,17 @@ be older than what the page above says when another story has changed the
 place since.
 
 **Its test.** `npm run tracker-test` plays a story whose 42 replies are
-written beforehand, so what each one changed is known. The tracker reads every
+written beforehand, so what each one changed is known. The scene tracker reads every
 reply, and code marks it: whether the clock moved as the story said, whether
 the scene, the weather and the people changed with it, whether looks, the
 world's own fields and how a place itself was left were kept up, and whether
 anything changed where the story only remembered, dreamed, planned or foretold
 it. At the end of each scene it
 checks the place, the day, the clock, the weather and who is there. No narrator
-writes anything, so the only AI it asks is the tracker's own, once for each
+writes anything, so the only AI it asks is the scene tracker's own, once for each
 reply. Add `-- --stand-in` for a free dry run, `-- --model NAME` to have
 another model read. It works in `data/tracker-test`, and since nothing in its
-story is hidden, it prints what was missed in full, with what the tracker did
+story is hidden, it prints what was missed in full, with what the scene tracker did
 write down in those replies and the quotes it gave.
 
 Its test has been played with a real AI in four rounds (25 December 2026, at
@@ -1339,11 +1339,11 @@ and the check is there for the round where the sentence is not enough.
 **Its second test.** `npm run tracker-live` is the other half. The first test
 knows what every reply changed because its replies are written beforehand; a
 narrator's own prose is longer and looser than that, and nobody has read it
-before the tracker does. So here a script only says what the player does, for
-24 turns in the same world: the narrator writes the story, and the tracker
+before the scene tracker does. So here a script only says what the player does, for
+24 turns in the same world: the narrator writes the story, and the scene tracker
 reads each reply as it does in play. Each reading then goes to the judges
 (four models, each alone). They are shown how things stood, the passage and
-what the tracker wrote down, and say which of those changes the passage does
+what the scene tracker wrote down, and say which of those changes the passage does
 not show, and which plain changes of time, place, weather and company it
 missed. Each change is decided by itself, by more than half of the judges;
 exactly half is a tie, printed for a person to read. Code checks that the
@@ -1387,9 +1387,9 @@ stories (with the stand-in, in the build's own workspace, not on a PC). What
 grew faster than it should was mended: on a long story the scene view is read
 in a few thousandths of a second (T21).
 
-## Word of you
+## Reputation
 
-Off until you switch it on in Settings ("Word of you").
+Off until you switch it on in Settings ("Reputation").
 
 What your character does gets about. With this on, the narrator is told, for
 each person in the scene, what they could have heard of it by now, and who has
@@ -1405,7 +1405,7 @@ turned round: would this have reached them?
 - Someone met before gets only what has reached them since you last met.
 - What only those who were there know stays with them.
 
-A story then has a page, "Word of you", with who has heard what, what has got
+A story then has a page, "Reputation", with who has heard what, what has got
 about and how far, and what is still being kept. "Hush it up" keeps a thing to
 those who were there, and "Let it get about" does the opposite, for every
 story in the world.
@@ -1428,7 +1428,7 @@ with the switch on and off, so the report shows what the switch adds; the
 judges are not told which is which, and every reason they give is in the
 report. To pass, with the switch on: nobody knows what they could not, and two
 in three of those who could have heard act like it. 22 requests for a reply,
-about 32 for notes, and at most 64 short ones for the marking; the tracker and
+about 32 for notes, and at most 64 short ones for the marking; the scene tracker and
 the two heads are left out. Add `-- --stand-in` for a free dry run, or
 `-- --on-only` to leave out the second telling and half the requests. It works
 in `data/word-test`, so Cerberus can stay open. It ran once with a
@@ -1437,9 +1437,9 @@ could have heard acted like it and nobody knew what could not have reached
 them. With it off it was 2 of 4, and one man cut off from all news spoke of it
 twice. That is one telling of one short story each way.
 
-## Days of their own
+## Schedules
 
-Off until you switch it on in Settings ("Days of their own").
+Off until you switch it on in Settings ("Schedules").
 
 Left to itself a story leaves its people standing where you last saw them. With
 this on, everyone in a world can have a day: a few lines of where they usually
@@ -1458,7 +1458,7 @@ shown wins. Nothing is said of the person you play, of someone who has left the
 scene, of someone who is in the middle of another story at about that hour, or
 of the dead.
 
-A world gains a page, "Their days", where days are written and changed. You can
+A world gains a page, "Schedules", where days are written and changed. You can
 write them by hand. Or tick some people and press the button, which makes one
 request to the note-taker's AI and shows you what it wrote; nothing is saved
 until you keep it. A story gains a page, "At this hour", with who would be
@@ -2030,7 +2030,7 @@ is dying.
 People carry things. "Belongings" under the line you write on lists what
 someone has and their coins, and changes it, with what your own line pays or
 gives up written in already; "Belongings" beside a person
-under People is the same list, to write by hand. The narrator is told what is
+under Characters is the same list, to write by hand. The narrator is told what is
 carried. When it writes that something changed hands, you are asked, and
 nothing moves until you say yes.
 
@@ -2045,7 +2045,7 @@ and with none left there is no shot. After a fight, "Belongings" offers to
 gather half of what was shot, rounded down; the rest is lost.
 
 A character's class is given on their own page. In a world played by the
-rule book, a person's page under People has "Class and level" with "Give them
+rule book, a person's page under Characters has "Class and level" with "Give them
 a class", and the sheet it opens begins with the class and the level: choose
 them, and everything a character of that class and level has comes with it.
 The sheet then lists what the class gives, feature by feature, with how the
@@ -2640,8 +2640,8 @@ npm run heads-test   the heads test: material against a blank page (see The two 
 npm run blind-replay one scene told twice, heads awake and asleep, to choose between
 npm run evil-trial   one story told twice, with a different AI behind Evil each time (see The two heads)
 npm run world-test   two stories in one world with planted events, and ten blind pairs (see A world that moves)
-npm run tracker-test the tracker read against a story with a known answer sheet (see The tracker)
-npm run tracker-live the tracker read against a story the narrator writes as it goes, marked by the judges
+npm run tracker-test the scene tracker read against a story with a known answer sheet (see The scene tracker)
+npm run tracker-live the scene tracker read against a story the narrator writes as it goes, marked by the judges
 npm run playthrough  the same story begun many times, plain against Cerberus
 npm run book-test    the rule book test: when the narrator asks for a roll, and what it writes from one (see The rule book)
 npm run dice-test    the rule book's story twice, with and without one sentence about dice in the narrator's rules (see The rule book)
@@ -2651,6 +2651,7 @@ npm run pick-test    the same close calls in a fight given to different companio
 npm run dungeon-test a walk through the crypt: how the party sounds, and whether the narrator keeps to the map (decision Du1)
 npm run place-test   a short story that comes to a crypt and a cave: whether the narrator brings the party to a dungeon when it should and not when it should not, and what the AI makes of the rooms (decisions Du15 to Du17)
 npm run inside-test  a small made-up world whose places have a known answer: whether the AI finds the hall, the city and the region each one is in. With `-- --world <backup file>`, a world of your own too, in a copy (decisions We12 to We15)
+npm run newplaces-test  five written replies whose new places have a known answer, and four turns the narrator writes: which places are kept, what they are inside and who belongs there (decisions We17 to We20)
 npm run full-test    the rule book's fight test: whether the narrator tells the fight the app kept, and adds no blow of its own (see The rule book)
 npm run talk-test    one scene three ways, counting how long the sentences are that people speak (decisions Ta1 and Ta2)
 npm run faces-test   one scene among strangers two ways, counting who speaks inside the narration instead of in a row of their own (decision Sp1)
@@ -2658,7 +2659,7 @@ npm run reply-test   one scene at two lengths, counting the words of each reply 
 npm run bargain-test Evil's bargain: does it know a loss from a threat, who pays, and does the story show both halves (see The two heads)
 npm run scenes       the five test scenes, set beside the run before (see The test scenes)
 npm run healing-test a short scene of four lines after a fight: is what is healed in the story really cast (see The rule book)
-npm run word-test    the test of "Word of you": who acts as if they had heard what your character did (see Word of you)
+npm run word-test    the test of Reputation: who acts as if they had heard what your character did (see Reputation)
 npm run ideas-test   ideas for what to do next, asked for before every line of a short story: are the three really different, and does each keep to what your own character says, does or tries
 npm run lore-test    the lorebook test: whether the narrator uses an entry, lets the story win over the book, and keeps what nobody present knows (see Lorebooks)
 ```
