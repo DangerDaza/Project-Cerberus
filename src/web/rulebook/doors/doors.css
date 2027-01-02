@@ -1,0 +1,19 @@
+/* The doors a fight opens with (Doors.tsx). They stand over the whole screen, under the red
+   that crosses it between pages, and are black until the first moment of them is drawn. */
+.fight-doors {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  overflow: hidden;
+  background: #000;
+  touch-action: manipulation;
+}
+
+.fight-doors[data-drawn] {
+  background: none;
+}
+
+.fight-doors canvas {
+  display: block;
+  image-rendering: pixelated;
+}

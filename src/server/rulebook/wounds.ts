@@ -3,7 +3,7 @@
 
 import { hurtsWhy, noHarm } from "../../shared/rulebook-area.ts";
 import { damageTypeFrom, type BookEvent, type Stood } from "../../shared/rulebook-full.ts";
-import { ENFEEBLED_DIE, feebleDamageWhy, lastingFeeble } from "../../shared/rulebook-lasting.ts";
+import { feebleDie, feebleDamageWhy, lastingFeeble } from "../../shared/rulebook-lasting.ts";
 import { afterWords, didWords } from "../../shared/rulebook-short.ts";
 import { castingOf, heldLine, type Held } from "../../shared/rulebook-spells.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -23,9 +23,9 @@ export interface Wound {
 export function spellHurts(world: WorldDb, storyId: number, on: { personId: number; by: number; source: string }, deals: { count: number; sides: number; kind: string }): Wound {
   const dice = Array.from({ length: deals.count }, () => dieOf(on.by, deals.sides));
   const feeble = lastingFeeble(lastingNow(world, storyId), on.by);
-  const off = feeble ? dieOf(on.by, ENFEEBLED_DIE) : 0;
+  const off = feeble ? dieOf(on.by, feebleDie(feeble)) : 0;
   const amount = Math.max(0, dice.reduce((a, b) => a + b, 0) - off);
-  const why = [hurtsWhy(on.source, dice, deals.sides, deals.kind), ...(feeble ? [feebleDamageWhy(feeble.source, off)] : [])];
+  const why = [hurtsWhy(on.source, dice, deals.sides, deals.kind), ...(feeble ? [feebleDamageWhy(feeble, off)] : [])];
   const hurt = amount > 0 ? hurtNow(world, storyId, on.personId, amount, damageTypeFrom(deals.kind) ?? "", { from: on.source }) : null;
   if (!hurt) return { says: [...why, noHarm(world.getPerson(on.personId)?.name ?? "")] };
   const e = hurt.book;

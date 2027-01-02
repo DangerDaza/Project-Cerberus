@@ -124,6 +124,22 @@ const same = (a: string, b: string): boolean => a.trim().toLowerCase() === b.tri
 
 export const armorNamed = (name: string): ArmorLine | undefined => (name.trim() === "" ? undefined : ARMOR.find((a) => same(a.name, name)));
 
+/**
+ * How much of a thing acid and rust can eat before nothing is left of it (docs/rulebook.md R226). Armor "is destroyed if
+ * the penalty reduces its AC to 10", so Chain Mail holds out 6 times; a weapon "is destroyed if the penalty reaches −5".
+ */
+export const holdsOut = (thing: string): number => (armorNamed(thing)?.base ?? 15) - 10;
+/**
+ * What `amount` off in all comes to: how much is off the one they have now, and whether there is nothing left of it. What
+ * is more than one of its kind holds out is off the next one they came by.
+ */
+export function eatenTo(thing: string, amount: number): { by: number; gone: boolean } {
+  const had = Math.max(0, -amount);
+  const whole = holdsOut(thing);
+  const gone = had > 0 && had % whole === 0;
+  return { by: gone ? whole : had % whole, gone };
+}
+
 /** Checks what came from outside and puts it in shape, or says in plain words what is wrong with it. */
 export function readWorn(raw: unknown): { worn: Worn | undefined } | { problem: string } {
   if (raw === undefined || raw === null) return { worn: undefined };

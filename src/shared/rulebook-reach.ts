@@ -7,6 +7,7 @@
 // player says who is near enough, as before.
 
 import type { Ask } from "./rulebook-classes.ts";
+import type { Square } from "./rulebook-map.ts";
 import type { SpellArea } from "./rulebook-zone.ts";
 
 /** How far something reaches. */
@@ -30,8 +31,9 @@ export interface Reaches {
   /**
    * Who is caught by an area that is put where it catches everyone named: everybody in it, the named among them, and
    * never whoever it comes from. `problem`: no place of it catches them all. Null where there is no map to put it on.
+   * `from`: a square they would do it from, where that is not the one they stand on.
    */
-  caught: (area: SpellArea, most: number | null, named: readonly number[]) => { ids: number[] } | { problem: string } | null;
+  caught: (area: SpellArea, most: number | null, named: readonly number[], from?: Square) => { ids: number[] } | { problem: string } | null;
 }
 
 type Person = { personId: number; name: string; dead: boolean };

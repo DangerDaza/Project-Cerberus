@@ -21,7 +21,9 @@ import { writeEnd } from "../rulebook/fight.ts";
 import { storyReader } from "../rulebook/filling.ts";
 import { changeHitPoints } from "../rulebook/full.ts";
 import { setSetting } from "../rulebook/light.ts";
-import { MOMENTS, type DungeonRequest, type Moment } from "../../shared/dungeon.ts";
+import { CRYPT } from "../../shared/dungeon-crypt.ts";
+import type { DungeonRequest } from "../../shared/dungeon.ts";
+import { momentsOf, type Stock } from "../dungeon/stock.ts";
 
 const args = new Set(process.argv.slice(2));
 const standIn = args.has("--stand-in");
@@ -54,20 +56,30 @@ const party = [
 const storyId = play.createStory(world, { title: "The crypt", playerId: ivo, castIds: party, scene: { place: "An abandoned chapel", storyTime: "1204-10-02T16:00", weather: "Rain" }, opening: "Rain came through the chapel roof. Behind the altar, the stairs went down." });
 await play.settled(world, storyId);
 
-const quiet = { writing: false, changed: () => {} };
+const quiet = { writing: () => false, changed: () => {} };
 const does = (r: DungeonRequest): void => dungeonDo(app, world, storyId, { ...r }, quiet);
 const began = Date.now();
 does({ do: "enter", dungeon: "crypt", party });
-type Stock = { lines: { personId: number; when: Moment; line: string }[] };
-const stock = (): Stock["lines"] => parseJson<Stock>(world.getMeta(`dungeon.lines.${storyId}`) || null)?.lines ?? [];
-while (stock().length === 0 && Date.now() - began < 130_000) await new Promise((r) => setTimeout(r, 200));
-const lines = stock();
-const waited = ((Date.now() - began) / 1000).toFixed(1);
+const stock = (): Stock => parseJson<Stock>(world.getMeta(`dungeon.lines.${storyId}`) || null) ?? { tells: {}, lines: [] };
+const since = (): string => ((Date.now() - began) / 1000).toFixed(1);
+// It is kept as it comes: the first room is told of long before the last line is written. It is done when nothing more comes.
+let [first, size, still] = ["", 0, Date.now()];
+while (Date.now() - began < 160_000 && (size === 0 || Date.now() - still < (standIn ? 300 : 12_000))) {
+  await new Promise((r) => setTimeout(r, 100));
+  const s = stock();
+  if (!first && s.tells.foot) first = since();
+  const now = Object.keys(s.tells).length + s.lines.length;
+  if (now !== size) [size, still] = [now, Date.now()];
+}
+const { tells, lines } = stock();
+const waited = ((still - began) / 1000).toFixed(1);
+const moments = momentsOf(CRYPT);
 
-const out: string[] = [`==== the party's lines, after ${waited} s`, ""];
-for (const id of party) {
-  out.push(world.getPerson(id)!.name);
-  for (const l of lines.filter((x) => x.personId === id)) out.push(`  ${l.when.padEnd(9)} ${l.line}`);
+const out: string[] = [`==== what was written, after ${waited} s`, ""];
+for (const m of moments) {
+  out.push(m.at);
+  if (m.room && tells[m.room]) out.push(`  ${tells[m.room]}`);
+  for (const l of lines.filter((x) => x.at === m.at)) out.push(`  ${world.getPerson(l.personId)!.name}: ${l.line}`);
   out.push("");
 }
 
@@ -108,8 +120,9 @@ for (const m of play.getState(world, storyId).messages.filter((x) => x.text.trim
 
 const summary = [
   row("Lines for the party:", party.map((id) => `${world.getPerson(id)!.name} ${lines.filter((l) => l.personId === id).length}`).join(", ")),
-  row("Moments with no line:", MOMENTS.filter((m) => !lines.some((l) => l.when === m)).join(", ") || "none"),
-  row("Seconds until the lines were there:", waited),
+  row("Rooms told of, and words in each:", CRYPT.rooms.map((r) => `${r.id} ${(tells[r.id] ?? "").split(/\s+/).filter(Boolean).length}`).join(", ")),
+  row("Moments with no line:", moments.filter((m) => !lines.some((l) => l.at === m.at)).map((m) => m.at).join(", ") || "none"),
+  row("Seconds until the first room was told of, and until all was there:", `${first || "never"}, ${waited}`),
   row("Words in each reply, the last at full length:", counts.join(", ")),
   row("Replies missing, that gave something away, or began a fight:", String(problems)),
   row("Cost, where the AI says:", bench.cost()),

@@ -216,6 +216,22 @@ export const FEATURES = [
     full: true,
   },
   {
+    id: "corrosive",
+    name: "Corrosive Form",
+    from: "A stat block's trait",
+    section: "",
+    does: "A nonmagical weapon that deals it damage is eaten away, 1 off its attack rolls each time and gone at 5. Ammunition that hit it is not found again.",
+    full: true,
+  },
+  {
+    id: "stinging",
+    name: "Acid skin",
+    from: "A stat block's trait",
+    section: "",
+    does: "Whoever hits it with a melee attack roll takes 1d8 Acid damage.",
+    full: true,
+  },
+  {
     id: "true-senses",
     name: "Blindsight or Truesight",
     from: "A stat block's Senses",
@@ -282,16 +298,21 @@ export function featuresFor(classId: string, level: number, speciesId: string | 
 export const BLINDSIGHT_FAR = 30;
 
 /**
- * The features a stat block's own traits name: Magic Resistance, Evasion and Pack Tactics are the three here. `senses` is
+ * The features a stat block's own traits name: Magic Resistance, Evasion, Pack Tactics and Corrosive Form are the four here. `senses` is
  * the stat block's Senses line ("Blindsight 60 ft.; Passive Perception 6"): Blindsight or Truesight there is a
  * feature too. The app keeps no distances, so how far the sense reaches is not kept.
  */
-export function featuresFromStatBlock(block: { sections: readonly { entries: readonly { name: string }[] }[] } | null | undefined, senses = ""): FeatureId[] {
-  const names = new Set((block?.sections ?? []).flatMap((s) => s.entries.map((e) => e.name.replace(/\s*\(.*$/, "").trim())));
+export function featuresFromStatBlock(block: { sections: readonly { entries: readonly { name: string; text?: string }[] }[] } | null | undefined, senses = ""): FeatureId[] {
+  const entries = (block?.sections ?? []).flatMap((s) => s.entries);
+  const names = new Set(entries.map((e) => e.name.replace(/\s*\(.*$/, "").trim()));
   const out: FeatureId[] = [];
   if (names.has("Evasion")) out.push("evasion");
   if (names.has("Magic Resistance")) out.push("magic-resistance");
   if (names.has("Pack Tactics")) out.push("pack-tactics");
+  // monsters-a-z/black-pudding and gray-ooze. Only the pudding's says what touching it does: "A creature that hits the
+  // pudding with a melee attack roll takes 4 (1d8) Acid damage."
+  if (names.has("Corrosive Form")) out.push("corrosive");
+  if (entries.some((e) => e.name === "Corrosive Form" && /takes \d+ \(1d8\) Acid damage/.test(e.text ?? ""))) out.push("stinging");
   if (/\b(?:Blindsight|Truesight)\b/.test(senses)) out.push("true-senses");
   // rules-glossary/rules-definitions/blindsight: "you can see within a specific range". The book's stat blocks have it
   // to 10, 30, 60 or 120 feet: the shortest is for whoever is within their reach (src/shared/rulebook-sight.ts).

@@ -7411,6 +7411,34 @@ The rules as they were: 6 words in the middle sentence, 43% of sentences under
 five words. As they are: 11 words, 18%. With cards and style reworded as well:
 20.5 words, 2%. One short scene played once each way, so the numbers are rough.
 
+## Who gets a row of their own
+
+**Sp1. Everyone who speaks is marked, in the cast or not.** 2027-01-01. The
+owner: people the narrator makes up no longer came up as speakers of their
+own. The page had not changed: it draws a row for any name the narrator marks.
+The narrator had stopped marking them. In a long story every line by someone in
+the cast was marked, and 43 paragraphs by a landlord, a boy, and women met in a
+bathhouse were not, named or unnamed. The rules asked for the name "spelled
+exactly as in the cast" and said nothing of anyone else. They now say that it
+holds for everyone who speaks. It fed itself too: each such line in the story
+was an example for the next reply, and somebody who is never marked is never
+kept as a person (N1). So it is said once more at the very end of each request.
+
+**Sp2. Someone with no name yet is "The ferryman".** 2027-01-01. My choice. A
+few words beginning with "The", kept the same. Such a mark is not taken for a
+name, so no page is made for them until they have one.
+
+Lines already written stay as they are. Editing one and putting the name in
+square brackets at its start gives it a row.
+
+`npm run faces-test` plays one scene among strangers with the rules as they
+were and as they are, after six replies that do it wrong, and counts.
+
+Tried twice with a real AI, on 1 January 2027 (Opus 5.6, 20 replies, $0.33).
+The rules as they were: 2 of 15 lines by strangers stood in the narration, both
+in one of the two runs. As they are: none of 17. The long story did much worse
+than this short scene, so the proof is in longer play.
+
 ## The story page as the Doom Scroll
 
 **Ds1. A story is drawn like the Doom Scroll.** 2026-12-29. The owner: "We
@@ -7679,9 +7707,9 @@ nothing new. Where the party stands is kept beside the story, because a step
 is not worth a line.
 
 **Du2. Walking asks no AI.** 2027-01-01. One request as the party goes in
-writes the short things they may say, each for a kind of moment, and the app
-picks from them. That AI is told nothing of what is down there, and nothing
-sealed. If it fails, the party is quiet. Answering somebody goes to the
+writes everything that is told and said on the way (Du8), and the app shows
+each piece at its moment. Nothing sealed is sent. If it fails, the rooms have
+the plan's own words and the party is quiet. Answering somebody goes to the
 narrator as ever, who is told where everybody stands and what is not known
 yet, and moves nobody. On the map the answer is 30 to 90 words, from one or
 two of them. *Into the story* gives the usual length, and that is how a moment
@@ -7715,6 +7743,35 @@ are waiting in the same room with the wounds they had. Somebody of the party
 who is down is carried, somebody dead stays where they fell, and while the
 player's own character is down nobody goes anywhere. The narrator is told who
 waits, and begins no fight of its own down there.
+
+**Du8. What is said down there is about what is there.** 2027-01-02. The owner
+played it: the party said things for the sake of saying them, where they should
+speak of the room, of what just happened and of what may be waiting, and the
+narrator should tell of each room as it is found. So every line now belongs to
+one moment of this very dungeon: a room come into, a thing looked at, a locked
+door, a fight won or run from, somebody carried. The AI sees the whole plan to
+write them, and is told what nobody knows yet at each. That it is all written
+beforehand, by the narrator's AI, is mine: a room that had to be asked for
+would be a wait at every door. It is kept as it comes, so the first room is
+told of after some seconds. Whoever walks faster than it is written reads the
+plan's own words.
+
+**Du9. Told in rows, like the story.** 2027-01-02. The owner's. A room, a door,
+a thing and whatever gets up out of the dark are the narrator's rows. What
+somebody says has their face and their colour, beside the map and on the
+story's page.
+
+**Du10. The left button only walks.** 2027-01-02. The owner's trouble: a click
+moved the map when the mouse slipped. The right button looks around now. A
+finger still does both, and a quick tap that slipped is a tap.
+
+**Du11. Undo on the map never reaches the story.** 2027-01-02. The owner's,
+after it took about 25 lines of their story while the map seemed to stand
+still. Undo down there stops at the line the party went in with, says what it
+took back, and has *Put it back* beside it. Going in is not undone there: the
+stairs lead out. What was done on the map before something was said used to
+come off with those words, all at once. It comes off a step at a time now, on
+the story's page too.
 
 ## The test scenes
 

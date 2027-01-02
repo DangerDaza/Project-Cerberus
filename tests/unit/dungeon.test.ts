@@ -11,7 +11,7 @@ import { fightDo, writeEnd } from "../../src/server/rulebook/fight.ts";
 import { plainVitals } from "../../src/shared/rulebook-full.ts";
 import type { Outcome } from "../../src/shared/rulebook-fight.ts";
 import { setSetting, setSheet, sheetOf } from "../../src/server/rulebook/light.ts";
-import { DUNGEONS, CRYPT } from "../../src/shared/dungeon-crypt.ts";
+import { CRYPT, DUNGEONS } from "../../src/shared/dungeon-crypt.ts";
 import { faultsOf, groundNow, pressedAt, runOf, wayToReach, type DungeonRequest } from "../../src/shared/dungeon.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
@@ -36,16 +36,22 @@ describe("the plans", () => {
 describe("the party's lines", () => {
   const party = [{ personId: 7, name: "Ada Finch", who: "a thief", voice: "", samples: "", want: "", refuses: "" }];
   it("keeps what can be used and drops the rest, even out of an answer that was cut off", () => {
-    const answer = `{"lines": [{"who": "Ada Finch", "when": "bones", "line": "\\"Mind your feet.\\""}, {"who": "Ada", "when": "tomb", "line": "Hats off."}, {"who": "Bo", "when": "tomb", "line": "Hm."}, {"who": "Ada", "when": "lunch", "line": "Hungry."}, {"who": "Ada", "when": "dark", "line": "*shivers*"}, {"who": "Ada", "when": "dark", "li`;
-    expect(readBanter(answer, party)).toEqual([
-      { personId: 7, when: "bones", line: "Mind your feet." },
-      { personId: 7, when: "tomb", line: "Hats off." },
-    ]);
+    const answer = `{"parts": [{"at": "room:foot", "tell": "Cold air.\\nTwo torches."}, {"at": "room:foot", "who": "Ada Finch", "line": "\\"Who lit these?\\""}, {"at": "won:tomb", "who": "Ada", "line": "Hats off."}, {"at": "room:foot", "who": "Bo", "line": "Hm."}, {"at": "lunch", "who": "Ada", "line": "Hungry."}, {"at": "use:chest", "tell": "Gold."}, {"at": "down", "who": "Ada", "line": "*shivers*"}, {"at": "down", "who": "Ada", "li`;
+    expect(readBanter(answer, { party, d: CRYPT })).toEqual({
+      tells: { foot: "Cold air. Two torches." },
+      lines: [
+        { personId: 7, at: "room:foot", line: "Who lit these?" },
+        { personId: 7, at: "won:tomb", line: "Hats off." },
+      ],
+    });
   });
-  it("are asked for without a word of what is down there", () => {
-    const text = JSON.stringify(buildBanterPrompt({ name: "Sam", party, conditions: "", place: CRYPT, lately: [] }));
-    for (const r of CRYPT.rooms) expect(text).not.toContain(r.found);
-    expect(text).not.toContain("key");
+  it("are asked for with what is known at each moment, and only the rooms when nobody came along", () => {
+    const ask = { name: "Sam", party, conditions: "", d: CRYPT, style: "", lately: [] };
+    const text = JSON.stringify(buildBanterPrompt(ask));
+    for (const r of CRYPT.rooms) expect(text).toContain(r.found);
+    const alone = JSON.stringify(buildBanterPrompt({ ...ask, party: [] }));
+    expect(alone).toContain("room:tomb (told of):");
+    expect(alone).not.toContain("won:tomb");
   });
 });
 
@@ -53,7 +59,7 @@ describe("in a story", () => {
   let t: TestApp;
   let storyId: number;
   let sarah: number;
-  const does = (r: DungeonRequest): void => dungeonDo(t.app, t.world, storyId, { ...r }, { writing: false, changed: () => {} });
+  const does = (r: DungeonRequest): void => dungeonDo(t.app, t.world, storyId, { ...r }, { writing: () => false, changed: () => {} });
   const now = () => t.play.getState(t.world, storyId).dungeon!.now!;
   const deeds = () => t.play.getState(t.world, storyId).messages.flatMap((m) => (m.deed ? [m.deed] : []));
   const spoken = () => deeds().filter((d) => d.do === "say").length;
@@ -112,6 +118,7 @@ describe("in a story", () => {
 
   it("takes a door's opening back with Undo, and nobody is left behind it", async () => {
     does({ do: "enter", dungeon: "crypt", party: [] });
+    await linesCame();
     use("hall-door");
     does({ do: "move", to: { x: 17, y: 14 } });
     expect(now().rooms).toEqual(["foot", "saints"]);
@@ -251,6 +258,47 @@ describe("in a story", () => {
     does({ do: "leave" });
   });
 
+  it("never takes the story back with the map's Undo, however often it is pressed, and gives back a step at a time what was done before something was said", async () => {
+    const words = () => t.play.getState(t.world, storyId).messages.map((m) => m.text);
+    const says = async (text: string): Promise<void> => {
+      t.play.send(t.world, storyId, { text, note: "" });
+      await t.play.settled(t.world, storyId);
+    };
+    await says("We need a light.");
+    await says("And some rope.");
+    const before = words();
+    does({ do: "enter", dungeon: "crypt", party: [] });
+    await linesCame();
+    const entered = t.play.getState(t.world, storyId).messages.findLast((m) => m.deed?.do === "enter")!;
+    use("hall-door");
+    await says("Is anyone there?");
+    does({ do: "move", to: { x: 17, y: 14 } });
+    const all = words();
+    const took: string[] = [];
+    let refused = 0;
+    for (let i = 0; i < 25; i++) {
+      try {
+        took.push(t.play.undo(t.world, storyId, entered.id).took);
+      } catch (err) {
+        expect(String(err)).toContain("nothing more to take back in here");
+        refused++;
+      }
+    }
+    expect(took).toEqual([all.at(-1), "Is anyone there?", CRYPT.doors.find((d) => d.id === "hall-door")!.tells, all[before.length + 1]]);
+    expect(refused).toBe(21);
+    expect(words()).toEqual([...before, entered.text]);
+    expect(now().open).toEqual([]);
+    // All of it can be put back, and what was done before the words belongs to them again.
+    for (const _ of took) t.play.redo(t.world, storyId);
+    expect(words()).toEqual(all);
+    expect(t.world.pendingEvents(storyId)).toHaveLength(1);
+    // On the story's own page the words come off by themselves too, and then Undo goes on as it always did.
+    for (const _ of [1, 2, 3, 4, 5]) t.play.undo(t.world, storyId);
+    expect(words()).toEqual(before);
+    t.play.undo(t.world, storyId);
+    expect(words().length).toBeLessThan(before.length);
+  });
+
   it("tells the narrator where they stand and what they do not know yet, and only while they are down there", async () => {
     does({ do: "enter", dungeon: "crypt", party: [sarah] });
     use("hall-door");
@@ -283,6 +331,31 @@ describe("in a story", () => {
     does({ do: "enter", dungeon: "crypt", party: [sarah] });
     await linesCame();
     expect(standinHeard[0]!.all).not.toMatch(/hungry|exhaust/i);
+  });
+
+  const told = () => t.play.getState(t.world, storyId).messages.filter((m) => m.deed && m.deed.do !== "enter").map((m) => m.text);
+
+  it("tells of each room as it was written for this visit, and what is said is about what is there", async () => {
+    does({ do: "enter", dungeon: "crypt", party: [sarah] });
+    expect(now().rooms).toEqual(["foot"]);
+    await linesCame();
+    expect(told()).toEqual([expect.stringContaining("(Stand-in) As they come into the foot of the stairs.")]);
+    does({ do: "move", to: { x: 19, y: 23 } });
+    use("hall-door");
+    does({ do: "move", to: { x: 17, y: 14 } });
+    use("saint-1");
+    use("gate");
+    expect(told().filter((x) => x.startsWith("Sarah"))).toEqual(["room:foot", "room:saints", "use:saint-1", "lock:gate"].map((at) => `Sarah: "Sarah has something to say (${at})."`));
+    does({ do: "move", to: { x: 8, y: 14 } });
+    over("won");
+    does({ do: "move", to: { x: 8, y: 15 } });
+    expect(told().at(-1)).toContain("(won:bones)");
+  });
+
+  it("does not wait for it: whoever walks on at once has the plan's own words, in the order of the rooms", () => {
+    does({ do: "enter", dungeon: "crypt", party: [] });
+    does({ do: "move", to: { x: 5, y: 22 } });
+    expect(told()).toEqual(["foot", "watch"].map((id) => CRYPT.rooms.find((r) => r.id === id)!.found));
   });
 
   it("walks in silence when the lines cannot be written, and asks no more than twice", async () => {

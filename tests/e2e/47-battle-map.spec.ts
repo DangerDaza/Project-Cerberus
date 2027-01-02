@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { composer, ensureConnected, finished, json, newStreet } from "./helpers.ts";
+import { composer, ensureConnected, finished, json, newStreet, doorsOpen } from "./helpers.ts";
 
 // A fight on a map (docs/rulebook.md R131): a press shows how something would go, and the button under the map does it.
 //
@@ -50,6 +50,7 @@ async function fight(page: Page, request: APIRequestContext, at: At, ground?: st
   );
   await page.goto(`/#/world/${at.worldId}/story/${at.storyId}/fight`);
   await expect(screen(page)).toBeVisible({ timeout: 15_000 });
+  await doorsOpen(page);
   await expect(turn(page)).toHaveText("Your turn");
   await expect(page.locator(".wipe")).toHaveCount(0);
   return state;
@@ -343,6 +344,7 @@ async function called(page: Page, at: At, against: string): Promise<void> {
   await composer(page).fill(`I step into the yard. This comes to blows: against ${against}; beside Sarah; for an ambush in the yard.`);
   await composer(page).press("Enter");
   await expect(screen(page)).toBeVisible({ timeout: 15_000 });
+  await doorsOpen(page);
   await expect(turn(page)).toHaveText("Your turn", { timeout: 15_000 });
   await expect(page.locator(".wipe")).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`/story/${at.storyId}/fight$`));

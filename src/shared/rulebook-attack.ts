@@ -15,6 +15,7 @@
 
 import { groundStrikes } from "./rulebook-subpath.ts";
 import { readMultiattack } from "./rulebook-multiattack.ts";
+import { actsFromStatBlock, actsOf, type ActWords } from "./rulebook-acts.ts";
 import { martialArtsEnded } from "./rulebook-armor.ts";
 import type { MasteryDone } from "./rulebook-mastery.ts";
 import { imageSays, type ImageHit } from "./rulebook-image.ts";
@@ -188,8 +189,9 @@ const clip = (text: string, most: number): string => (text.length <= most ? text
  * a spell calls up and use the caster's, one hits without a roll). Those come
  * back as a note, not as an attack.
  */
-export function attacksFromStatBlock(block: Pick<RuleStatBlock, "name" | "sections">): { attacks: Attack[]; notes: string[]; multiattack?: string } {
+export function attacksFromStatBlock(block: Pick<RuleStatBlock, "name" | "sections">): { attacks: Attack[]; notes: string[]; multiattack?: string; acts: ActWords[]; unplayed: string[] } {
   const attacks: Attack[] = [];
+  const { acts, unplayed } = actsFromStatBlock(block);
   let multiattack = "";
   const notes: string[] = [];
   for (const section of block.sections) {
@@ -248,11 +250,11 @@ export function attacksFromStatBlock(block: Pick<RuleStatBlock, "name" | "sectio
   }
   const kept = attacks.slice(0, ATTACKS_MOST);
   // A Multiattack that names none of those (it "uses" other things) stays a note.
-  if (multiattack && readMultiattack(multiattack, kept).length === 0) {
+  if (multiattack && readMultiattack(multiattack, kept, actsOf({ acts })).length === 0) {
     notes.push(`Multiattack: ${multiattack}`);
     multiattack = "";
   }
-  return { attacks: kept, notes, ...(multiattack ? { multiattack } : {}) };
+  return { attacks: kept, notes, acts, unplayed, ...(multiattack ? { multiattack } : {}) };
 }
 
 // ---- attacks worked out from a weapon ------------------------------------------------
@@ -848,6 +850,8 @@ export interface AttackRoll {
   step?: string;
   /** The piece of ammunition the shot took, as their belongings name it ("Arrows"). What they carry is one less for every line that has it (docs/rulebook.md R81). */
   shot?: string;
+  /** That piece of ammunition is destroyed by what it hit, and nobody finds it again after the fight (docs/rulebook.md R226). */
+  shotGone?: true;
   /**
    * The attack roll hit, and a duplicate of a Mirror Image was hit instead of the target (docs/rulebook.md R103).
    * `hit` is then false: nothing a hit does was done, and nothing a miss sets off either.

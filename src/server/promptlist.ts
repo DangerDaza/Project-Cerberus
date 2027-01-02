@@ -242,10 +242,10 @@ export const PROMPT_LIST: readonly Listed[] = [
     theDefault: PICK_RULES,
   },
   {
-    id: "dungeonLines",
-    name: "The rules for what the party says in a dungeon",
-    about: "How the short lines are written that appear over the heads of those who walk a dungeon with you. They are written once, as you go in. Only in a world played the Full way.",
-    leansOn: "The answer must be JSON with a list called lines, each with who, when and line. A line in any other form is not used, and with none the party walks in silence.",
+    id: "dungeonStock",
+    name: "The rules for what is told and said in a dungeon",
+    about: "How each room of a dungeon is told of as you find it, and the short things said by those who walk it with you. All of it is written once, as you go in. Only in a world played the Full way.",
+    leansOn: "The answer must be JSON with a list called parts, each with at and tell, or with at, who and line. A part in any other form is not used. With none, the rooms are told of in the dungeon's own words and the party walks in silence.",
     theDefault: BANTER_RULES,
   },
   {

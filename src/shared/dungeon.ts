@@ -26,8 +26,6 @@ export interface DungeonRoom extends Box {
   name: string;
   /** What the party sees as it comes in the first time. It goes into the story as it stands. */
   found: string;
-  /** Which of the party's lines fit here. */
-  mood: Moment;
 }
 
 export interface DungeonThing extends Square {
@@ -42,7 +40,6 @@ export interface DungeonThing extends Square {
   act?: {
     word: string;
     tells: string;
-    mood: Moment;
     /** What it opens the way to, by the name a door needs. */
     gives?: string;
     /** What is taken from it, one thing after another as it is written in Belongings: "2 Potions of Healing, 45 GP". */
@@ -155,13 +152,10 @@ export interface Dungeon {
   out: string;
 }
 
-/** When somebody of the party might say something. */
-export const MOMENTS = ["start", "quiet", "dark", "bones", "blood", "holy", "treasure", "locked", "tomb"] as const;
-export type Moment = (typeof MOMENTS)[number];
-
 /** What one line of the story did in a dungeon. */
 export type DungeonDeed =
   | { do: "enter"; dungeon: string; party: number[]; /** What the player's character and the party are walked as, in that order. */ figures: Figure[] }
+  /** A room is told of: the one they come in by a moment later, and every other as they first set foot in it. */
   | { do: "room"; id: string }
   | { do: "open"; id: string }
   /** `goods`: what was taken from it, which Belongings reads here. */
@@ -185,6 +179,8 @@ export interface DungeonRun {
   party: number[];
   figures: Figure[];
   rooms: string[];
+  /** Those of the rooms that were told of. */
+  told: string[];
   open: string[];
   used: string[];
   has: string[];
@@ -209,8 +205,12 @@ export function runOf(deeds: readonly DungeonDeed[], dungeonOf: (id: string) => 
   // A dungeon stays as it was left, for whoever goes down again.
   const left = new Map<string, DungeonRun>();
   for (const d of deeds) {
-    if (d.do === "enter") run = { ...(left.get(d.dungeon) ?? { rooms: [], open: [], used: [], has: [], met: [], noticed: [], sprung: [], safe: [], searched: [] }), dungeon: d.dungeon, party: d.party, figures: d.figures, said: [] };
-    else if (d.do === "leave") {
+    if (d.do === "enter") {
+      const plan = dungeonOf(d.dungeon);
+      const first = plan && roomAt(plan, plan.begins)?.id;
+      const fresh = { rooms: first ? [first] : [], told: [], open: [], used: [], has: [], met: [], noticed: [], sprung: [], safe: [], searched: [] };
+      run = { ...(left.get(d.dungeon) ?? fresh), dungeon: d.dungeon, party: d.party, figures: d.figures, said: [] };
+    } else if (d.do === "leave") {
       if (run) left.set(run.dungeon, run);
       run = null;
     } else if (!run) continue;
@@ -218,8 +218,10 @@ export function runOf(deeds: readonly DungeonDeed[], dungeonOf: (id: string) => 
     else if (d.do === "spring") run.sprung.push(d.id);
     else if (d.do === "disarm") run.safe.push(d.id);
     else if (d.do === "search") run.searched.push(d.place);
-    else if (d.do === "room") run.rooms.push(d.id);
-    else if (d.do === "open") run.open.push(d.id);
+    else if (d.do === "room") {
+      run.told.push(d.id);
+      if (!run.rooms.includes(d.id)) run.rooms.push(d.id);
+    } else if (d.do === "open") run.open.push(d.id);
     else if (d.do === "say") run.said.push(d.line);
     else if (d.do === "fight") run.met.push(d.room);
     else {

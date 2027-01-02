@@ -778,13 +778,15 @@ export function standinIdeas(req: AiRequest): string {
   return JSON.stringify({ moves: moves.map((move) => ({ leaves: "what comes of it", move })) });
 }
 
-/** One line for each moment from everyone in the party, each naming who says it and when. */
+/** How each room is told of, and one line for each moment from everyone in the party, each naming who says it and when. */
 export function standinBanter(req: AiRequest): string {
   const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
   const party = /# The party\n[^\n]*\n\n([\s\S]*?)(?=\n\n# )/.exec(text)?.[1] ?? "";
-  const who = party.split("\n\n").map((p) => p.split(":")[0]!.trim()).filter(Boolean);
-  const moments = [...(/# The moments\n([\s\S]*?)\n\n/.exec(text)?.[1] ?? "").matchAll(/^(\w+): /gm)].map((m) => m[1]!);
-  return JSON.stringify({ lines: moments.flatMap((when) => who.map((name) => ({ who: name, when, line: `${name.split(" ")[0]} has something to say (${when}).` }))) });
+  const who = party.startsWith("Nobody else") ? [] : party.split("\n\n").map((p) => p.split(":")[0]!.trim()).filter(Boolean);
+  const moments = [...(text.split("# The moments\n")[1] ?? "").matchAll(/^(\S+) \((told of)?[^)]*\): (.*)$/gm)];
+  return JSON.stringify({
+    parts: moments.flatMap(([, at, tells, says]) => [...(tells ? [{ at, tell: `(Stand-in) As ${says!.split(" To be seen in it")[0]}` }] : []), ...who.map((name) => ({ at, who: name, line: `${name.split(" ")[0]} has something to say (${at}).` }))]),
+  });
 }
 
 /** The scripted account of a scene: what the player wrote in it, and nothing else. */

@@ -9,12 +9,21 @@ const map = (page: Page) => page.locator("[data-dungeon-at]");
 const stands = (page: Page, at: string) => expect(map(page)).toHaveAttribute("data-dungeon-at", at);
 const now = async (request: APIRequestContext, s: { worldId: string; storyId: number }) => (await json<PlayState>(await request.get(`/api/worlds/${s.worldId}/stories/${s.storyId}`))).dungeon!.now!;
 
-/** Presses the square that is this far from the one the party's leader stands on, which the map has in its middle away from its edges. */
-async function tap(page: Page, dx: number, dy: number, cell: number, lead: { x: number; y: number }, wide = 35, high = 27): Promise<void> {
+/** Where on the screen the square is that is this far from the one the party's leader stands on, which the map has in its middle away from its edges. */
+async function spotOf(page: Page, dx: number, dy: number, cell: number, lead: { x: number; y: number }, wide = 35, high = 27): Promise<[number, number]> {
   const box = (await map(page).boundingBox())!;
   const mid = (at: number, all: number, long: number): number => (all <= long ? all / 2 : Math.min(Math.max(at, long / 2), all - long / 2));
   const [cx, cy] = [mid(lead.x + 0.5, wide, box.width / cell), mid(lead.y + 0.5, high, box.height / cell)];
-  await page.mouse.click(box.x + box.width / 2 + (lead.x + dx + 0.5 - cx) * cell, box.y + box.height / 2 + (lead.y + dy + 0.5 - cy) * cell);
+  return [box.x + box.width / 2 + (lead.x + dx + 0.5 - cx) * cell, box.y + box.height / 2 + (lead.y + dy + 0.5 - cy) * cell];
+}
+const tap = async (page: Page, ...at: [dx: number, dy: number, cell: number, lead: { x: number; y: number }]): Promise<void> => page.mouse.click(...(await spotOf(page, ...at)));
+/** The same with the button held while the mouse slips away over two squares. */
+async function dragTap(page: Page, ...at: [dx: number, dy: number, cell: number, lead: { x: number; y: number }]): Promise<void> {
+  const [x, y] = await spotOf(page, ...at);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 110, y - 20, { steps: 5 });
+  await page.mouse.up();
 }
 
 async function goIn(page: Page, request: APIRequestContext) {
@@ -38,7 +47,31 @@ test("the crypt is walked with the mouse and the keys, and the map stands still 
   await tap(page, 2, 1, 64, { x: 17, y: 22 });
   await stands(page, "19,23");
   await expect.poll(async () => (await now(request, story)).at).toEqual({ x: 19, y: 23 });
-  await expect(page.locator(".dungeon-bubble")).toContainText("has something to say (start)");
+  await expect(page.locator(".dungeon-log [data-deed=room]")).toContainText("(Stand-in) As they come into the foot of the stairs");
+  await expect(page.locator(".dungeon-bubble")).toContainText("has something to say (room:foot)");
+
+  // It stands beside the map as it would in the story, with who says it and their face.
+  const row = page.locator(".dungeon-log [data-deed=say]");
+  await expect(row.locator(".speech-name")).toHaveText("Sarah");
+  await expect(row.locator(".face")).toBeVisible();
+
+  // The left button only walks, also where the mouse slips. The right one looks around, and nobody walks.
+  await page.waitForTimeout(500);
+  const box = (await map(page).boundingBox())!;
+  const spot = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.move(spot.x, spot.y);
+  await page.mouse.down({ button: "right" });
+  await page.mouse.move(spot.x + 60, spot.y + 40, { steps: 4 });
+  await page.mouse.up({ button: "right" });
+  await page.waitForTimeout(400);
+  await stands(page, "19,23");
+  await page.keyboard.down("ArrowLeft");
+  await page.waitForTimeout(90);
+  await page.keyboard.up("ArrowLeft");
+  await stands(page, "18,23");
+  await page.waitForTimeout(500);
+  await dragTap(page, 1, 0, 64, { x: 18, y: 23 });
+  await stands(page, "19,23");
 
   // A tap on a door goes up to it and opens it.
   await page.waitForTimeout(500);
@@ -68,10 +101,19 @@ test("the crypt is walked with the mouse and the keys, and the map stands still 
   await line.press("Enter");
   await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
   // The stand-in's words change with what was asked before, so the bubble is held to what the reply says.
-  const reply = page.locator(".dungeon-log .msg-narrator");
+  const reply = page.locator(".dungeon-log .msg-narrator:not([data-deed])");
   await expect(reply).toContainText(/"[^"]+"/);
   const said = /"([^"]+)"/.exec(await reply.innerText())![1]!;
   await expect(page.locator(".dungeon-bubble").first()).toContainText(said.slice(0, 20));
+
+  // Undo says what it took, hands the words back to the line, and puts them back.
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("Taken back: Stay close to me.")).toBeVisible();
+  await expect(reply).toHaveCount(0);
+  await expect(line).toHaveValue("Stay close to me.");
+  await page.getByRole("button", { name: "Put it back" }).click();
+  await expect(reply).toBeVisible();
+  await expect(line).toHaveValue("");
 
   // Out to the story, where all of it stands, and back to the same square.
   await page.getByRole("link", { name: "Into the story" }).click();
@@ -150,6 +192,23 @@ test("a fight begins where they are met, on the same map", async ({ page, reques
   await fightsThere(page, request, (x, y) => page.mouse.click(x, y));
 });
 
+test("Undo on the map stops where the party went in, and the story before it stays", async ({ page, request }) => {
+  const story = await goIn(page, request);
+  const lines = async () => (await json<PlayState>(await request.get(`/api/worlds/${story.worldId}/stories/${story.storyId}`))).messages;
+  const entered = (await lines()).findIndex((m) => m.deed?.do === "enter");
+  await expect.poll(async () => (await lines())[entered + 1]?.deed?.do).toBe("room");
+  await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
+  await tap(page, 0, -3, 64, { x: 17, y: 22 });
+  await expect.poll(async () => (await now(request, story)).open).toEqual(["hall-door"]);
+  const undo = page.getByRole("button", { name: "Undo" });
+  // As somebody presses who sees nothing happen: until there is no button left.
+  for (let i = 0; i < 12 && (await undo.count()) > 0; i++) await undo.click({ timeout: 1500 }).catch(() => {});
+  await expect(undo).toHaveCount(0);
+  await expect(page.getByText(/Taken back: /)).toBeVisible();
+  expect((await lines()).length).toBe(entered + 2);
+  expect((await now(request, story)).open).toEqual([]);
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   test("a fight down there is fought with a thumb", async ({ page, request }) => {
@@ -162,7 +221,26 @@ test.describe("on a phone", () => {
     expect(c.y).toBeGreaterThanOrEqual(m.y + m.height - 1);
     expect(c.y + c.height).toBeLessThanOrEqual(845);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-    await tap(page, -2, -2, 52, { x: 17, y: 22 });
+    // A quick tap that slips is a tap still. A finger that stays down and drags looks around, and nobody walks.
+    const finger = await page.context().newCDPSession(page);
+    const drags = async ([x, y]: [number, number], dx: number, hold: number): Promise<void> => {
+      await finger.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+      await page.waitForTimeout(hold);
+      for (const part of [0.5, 1]) await finger.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + dx * part, y }] });
+      await finger.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    };
+    await drags(await spotOf(page, 2, 0, 52, { x: 17, y: 22 }), 24, 0);
+    await stands(page, "19,22");
+    await page.waitForTimeout(600);
+    await drags(await spotOf(page, -1, 0, 52, { x: 19, y: 22 }), 60, 300);
+    await page.waitForTimeout(500);
+    await stands(page, "19,22");
+    await page.keyboard.down("a");
+    await page.waitForTimeout(90);
+    await page.keyboard.up("a");
+    await stands(page, "18,22");
+    await page.waitForTimeout(600);
+    await tap(page, -3, -2, 52, { x: 18, y: 22 });
     await stands(page, "15,20");
     await page.getByRole("button", { name: "Leave: the stairs up" }).click();
     await expect(page.getByText("comes back up out of The Lantern Crypt")).toBeVisible();

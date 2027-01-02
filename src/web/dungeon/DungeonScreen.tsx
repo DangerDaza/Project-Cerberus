@@ -6,11 +6,11 @@ import { parseBlocks } from "../../shared/blocks.ts";
 import { dungeonOf } from "../../shared/dungeon-crypt.ts";
 import { PARTY_MOST, roomAt, type DungeonRequest } from "../../shared/dungeon.ts";
 import type { ColourGround } from "../../shared/personcolour.ts";
-import type { LiveInfo, PlayState } from "../../shared/types.ts";
+import type { LiveInfo, PlayState, TakenBack } from "../../shared/types.ts";
 import { fitHeight } from "../lib.ts";
 import { follows, spotOf } from "../play/away.ts";
 import { StoryText } from "../play/StoryText.tsx";
-import { EventMessage } from "../play/Transcript.tsx";
+import { DungeonTold, EventMessage, isTold } from "../play/Transcript.tsx";
 import { Button } from "../ui.tsx";
 import { DungeonMap, type Bubble, type MapHandle } from "./DungeonMap.tsx";
 
@@ -19,6 +19,8 @@ const BUBBLE_MOST = 110;
 /** How long a bubble stays: a moment, and time to read it. */
 const staysFor = (text: string): number => 4500 + text.length * 70;
 const TOLD_MS = 7000;
+/** How much of what Undo took back is shown. */
+const TOOK_MOST = 90;
 
 export interface DungeonScreenProps {
   worldId: string;
@@ -32,7 +34,9 @@ export interface DungeonScreenProps {
   onDraft: (text: string) => void;
   onSend: () => void;
   onStop: () => void;
-  onUndo: () => void;
+  /** Takes the newest thing back that came after the line they went in with. */
+  onUndo: (since: number) => Promise<TakenBack | null>;
+  onPutBack: () => void;
   act: (input: DungeonRequest) => Promise<boolean>;
   /** Leaves for the story's own page. */
   toStory: () => void;
@@ -115,7 +119,7 @@ function GoingIn({ state, busy, act, storyHref, notices }: DungeonScreenProps) {
 
 // ---- inside ------------------------------------------------------------------------------------
 
-function Inside({ worldId, state, live, busy, colours, storyHref, fightHref, draft, onDraft, onSend, onStop, onUndo, act, toStory, notices, now, d }: DungeonScreenProps & { now: NonNullable<NonNullable<PlayState["dungeon"]>["now"]>; d: NonNullable<ReturnType<typeof dungeonOf>> }) {
+function Inside({ worldId, state, live, busy, colours, storyHref, fightHref, draft, onDraft, onSend, onStop, onUndo, onPutBack, act, toStory, notices, now, d }: DungeonScreenProps & { now: NonNullable<NonNullable<PlayState["dungeon"]>["now"]>; d: NonNullable<ReturnType<typeof dungeonOf>> }) {
   const map = useRef<MapHandle>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
@@ -175,6 +179,23 @@ function Inside({ worldId, state, live, busy, colours, storyHref, fightHref, dra
     return () => window.clearTimeout(t);
   }, [told]);
 
+  // ---- taking back ------------------------------------------------------------------------
+  // Only what came after they went in, one press at a time, and it says what came off.
+  // The room they came down into was written with their going in, and goes with it.
+  const came = state.messages[entered + 1];
+  const began = (came?.deed?.do === "room" ? came : state.messages[entered])?.id ?? 0;
+  const [taking, setTaking] = useState(false);
+  function undo(): void {
+    setTaking(true);
+    void onUndo(began)
+      .then((back) => {
+        if (!back) return;
+        const took = back.took.replace(/\s+/g, " ").trim();
+        setTold(`Taken back: ${took.length > TOOK_MOST ? `${took.slice(0, TOOK_MOST - 1).trimEnd()}…` : took || "the last thing."}`);
+      })
+      .finally(() => setTaking(false));
+  }
+
   // ---- the chat ---------------------------------------------------------------------------
   const foot = useRef(true);
   const was = useRef<ReturnType<typeof spotOf>>({ top: 0, most: 0 });
@@ -203,9 +224,22 @@ function Inside({ worldId, state, live, busy, colours, storyHref, fightHref, dra
       <header className="dungeon-top">
         <h1>{d.name}</h1>
         <span className="dungeon-room" aria-live="polite">{room ? room.name : "a passage"}</span>
-        {state.canUndo && !busy && (
-          <Button small look="quiet" onClick={onUndo}>
+        {began > 0 && newest > began && !busy && (
+          <Button small look="quiet" disabled={taking} onClick={undo}>
             Undo
+          </Button>
+        )}
+        {state.canRedo && !busy && (
+          <Button
+            small
+            look="quiet"
+            disabled={taking}
+            onClick={() => {
+              setTold("");
+              onPutBack();
+            }}
+          >
+            Put it back
           </Button>
         )}
         <a href={storyHref}>Into the story</a>
@@ -241,6 +275,7 @@ function Inside({ worldId, state, live, busy, colours, storyHref, fightHref, dra
         >
           {lines.map((m, i) => {
             const age = i === lines.length - 1 ? 0 : 1;
+            if (isTold(m)) return <DungeonTold key={m.id} message={m} age={age} worldId={worldId} people={state.people} knownNames={names} colours={colours} />;
             if (m.role === "event") return <EventMessage key={m.id} message={m} seq={1} age={age} />;
             if (m.role === "player") {
               return (

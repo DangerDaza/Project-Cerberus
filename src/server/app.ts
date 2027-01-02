@@ -2155,7 +2155,7 @@ export function createApp(deps: AppDeps): Hono {
     const w = world(c);
     const storyId = id(c, "story");
     const changed = (): void => play.nudge(w, storyId);
-    dungeonDo(appDb, w, storyId, await body(c), { writing: play.isWriting(w, storyId), changed });
+    dungeonDo(appDb, w, storyId, await body(c), { writing: () => play.isWriting(w, storyId), changed });
     changed();
     return c.json(play.getState(w, storyId));
   });
@@ -2242,9 +2242,13 @@ export function createApp(deps: AppDeps): Hono {
     return c.json({ ok: true });
   });
 
+  // `since` is the line a dungeon was gone into with: pressed on its map, Undo takes nothing off that stood before it.
   hono.post(`${base}/undo`, (c) => {
     const w = world(c);
-    const restored = play.undo(w, id(c, "story"));
+    const asked = c.req.query("since");
+    const since = asked === undefined ? undefined : Number(asked);
+    if (since !== undefined && !(Number.isInteger(since) && since > 0)) throw new UserError("Say which line.");
+    const restored = play.undo(w, id(c, "story"), since);
     return c.json({ restored, state: play.getState(w, id(c, "story")) });
   });
 
