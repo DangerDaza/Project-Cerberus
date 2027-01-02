@@ -22,7 +22,7 @@ interface Tilt {
 }
 
 /** Whether somebody is on their feet and not Incapacitated. */
-const canAct = (world: WorldDb, storyId: number, personId: number): boolean =>
+export const canAct = (world: WorldDb, storyId: number, personId: number): boolean =>
   standingIn(world, storyId, personId).standing.state === "up" && !incapacitated(allConditions(world, storyId, personId).map((c) => c.name));
 
 const worn = (world: WorldDb, storyId: number, personId: number): boolean => {
@@ -48,7 +48,7 @@ function led(world: WorldDb, storyId: number, personId: number): string[] {
 }
 
 /** Whether the damage they shrink from got to them, and the turn of theirs after it is not over yet. */
-function shrinks(world: WorldDb, storyId: number, personId: number): boolean {
+export function shrinks(world: WorldDb, storyId: number, personId: number): boolean {
   let burnt = false;
   let began = false;
   for (const l of linesNow(world, storyId)) {

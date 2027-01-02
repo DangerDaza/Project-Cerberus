@@ -269,8 +269,8 @@ export function askedOf(world: WorldDb, storyId: number, raw: unknown, opts: { w
   if (!person) throw new UserError("That person isn't in this world.", 404);
   const here = sceneIds(world, storyId);
   if (!here.includes(person.id)) throw new UserError(`${person.name} is not in the scene.`);
-  // What goes off as somebody dies asks nothing of how they stand.
-  if (opts.answers?.dies) return { scene, r, person, here, sheet: sheetIn(world, storyId, person.id) };
+  // What comes by itself asks nothing of how they stand.
+  if (opts.answers?.itself) return { scene, r, person, here, sheet: sheetIn(world, storyId, person.id) };
   const own = standingNow(world, storyId, person.id).state;
   if (own !== "up") throw new UserError(`${person.name} is ${own === "dead" ? "dead" : "down, and can do nothing until they are on their feet again"}.`, 409);
   const stuck = countedConditions(world, storyId, person.id).map((c) => c.name).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
@@ -289,8 +289,8 @@ export interface Answering {
   paid?: true;
   /** What was asked for: the same again, where a die of it is thrown again. */
   asked: unknown;
-  /** It goes off by itself as they die (traits.ts; docs/rulebook.md R239), in these words. */
-  dies?: string;
+  /** It comes by itself, as they die or as a turn begins or ends near them (traits.ts, nearby.ts; docs/rulebook.md R239, R241), in these words. */
+  itself?: string;
 }
 
 /**
@@ -326,7 +326,7 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
   if ("problem" in reached) throw new UserError(reached.problem, 409);
   // rules-glossary/rules-definitions/charmed-condition: "You can't attack the charmer or target the charmer with damaging
   // abilities or magical effects."
-  if (act.damage.length > 0 && !opts.answers?.dies) {
+  if (act.damage.length > 0 && !opts.answers?.itself) {
     const dear = charmersNow(world, storyId, person.id).find((id) => named.includes(id));
     if (dear !== undefined) throw new UserError(`${person.name} is charmed by ${world.getPerson(dear)?.name ?? "them"}, and cannot use ${act.name} to hurt them.`, 409);
   }
@@ -344,7 +344,7 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
   const on = lastingNow(world, storyId);
   const fighting = fightNow(world, storyId) !== null;
   const source = act.name;
-  const said: string[] = [opts.answers?.dies ?? `${person.name} uses ${act.name}.`];
+  const said: string[] = [opts.answers?.itself ?? `${person.name} uses ${act.name}.`];
   const notes: string[] = [];
   const saves: UseSave[] = [];
   const results: NonNullable<UseRoll["results"]> = [];
@@ -538,7 +538,8 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
     };
     const fits = (size: Sheet["size"]): boolean => size === undefined || sizesOver(sizedSheet(world, storyId, target.id), { size }) <= 0;
     const lays = (all: readonly Leaves[]): void => {
-      const { leaves, said: why } = heldOff(world, storyId, target, all, person!.id);
+      // Nobody is set on fire twice.
+      const { leaves, said: why } = heldOff(world, storyId, target, all.filter((l) => l.what !== "burning" || !on.some((g) => g.what === "burning" && g.personId === target.id)), person!.id);
       says.push(...why);
       const keeps = fighting ? leaves : leaves.filter((l) => l.minutes !== undefined);
       if (keeps.length < leaves.length) notes.push("No fight is on, so no turns count how long it lasts: give the card by hand if it should.");
@@ -622,8 +623,8 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
   const harmed = [...new Set(results.flatMap((res) => (res.book.type === "damage" && res.book.taken > 0 && res.book.personId !== person.id ? [res.book.personId] : [])))];
   if (harmed.length > 0) said.push(...showsSays(world, storyId, person), ...harmed.flatMap((id) => breaksSays(world, storyId, person.id, { id, name: world.getPerson(id)?.name ?? "" })));
   const use: UseRoll = { personId: person.id, who: person.name, action: `${ACT_ID}${act.name}`, name: act.name, spent: [], ...(saves.length > 0 ? { saves } : {}), ...(results.length > 0 ? { results } : {}), notes };
-  const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...(opts.answers?.dies ? { began: true as const } : {}), ...paid, ...(gives.length > 0 ? { gives } : {}), ...(away.length > 0 ? { away } : {}), ...(aside.length > 0 ? { board: { stands: aside } } : {}) };
-  writeRoll(world, { storyId, sceneId: scene.id, text: `${opts.answers?.dies ? act.name : opts.answers ? "Reaction" : "Special action"}. ${said.filter((x) => x !== "").join(" ")}`, data: roll });
+  const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...(opts.answers?.itself ? { began: true as const } : {}), ...paid, ...(gives.length > 0 ? { gives } : {}), ...(away.length > 0 ? { away } : {}), ...(aside.length > 0 ? { board: { stands: aside } } : {}) };
+  writeRoll(world, { storyId, sceneId: scene.id, text: `${opts.answers?.itself ? act.name : opts.answers ? "Reaction" : "Special action"}. ${said.filter((x) => x !== "").join(" ")}`, data: roll });
   oneWithWalk(world, storyId, over?.first);
   return roll;
 }

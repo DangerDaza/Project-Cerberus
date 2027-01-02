@@ -211,6 +211,8 @@ describe("in a fight", () => {
   });
 
   it("drops whoever has few enough Hit Points, and only somebody who is afraid", async () => {
+    // Both withstand what it looks like, which would frighten them by itself (docs/rulebook.md R241).
+    f.d20s(15);
     await begun("Sea Hag");
     expect(() => use("Death Glare", f.sam)).toThrow("Death Glare is for somebody who is frightened, and Sam Calloway is not.");
     afraid(f.sam, "Sam Calloway");

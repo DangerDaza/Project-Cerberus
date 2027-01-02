@@ -7,6 +7,8 @@
 // Pure: no database, no AI.
 
 import { words, type ActWords } from "./rulebook-actwords.ts";
+import type { DamagePart } from "./rulebook-attack.ts";
+import { WINDS } from "./rulebook-mind.ts";
 import { ABILITIES } from "./rulebook-play.ts";
 import type { Ability } from "./rulebook.ts";
 
@@ -26,7 +28,22 @@ export type Does =
   /** Attack rolls against them have Disadvantage, while they can act. */
   | { is: "blurs" }
   /** Damage of this kind gives them Disadvantage on attack rolls and ability checks until the end of their next turn. */
-  | { is: "shuns"; kind: string };
+  | { is: "shuns"; kind: string }
+  /**
+   * Whoever starts their turn no farther off than this goes through what `act` says, in words an action is read from.
+   * `foes`: only enemies. `kinds`: only these. `sees`: only whoever sees them. `idle`: not while they are Incapacitated.
+   */
+  | { is: "reeks"; feet: number; act: string; foes?: true; kinds?: string[]; sees?: true; idle?: true }
+  /** As each turn of theirs ends, everybody this near takes the damage. `foes`: only whom they choose, which is their enemies. `burns`: and is on fire. */
+  | { is: "glows"; feet: number; part: DamagePart; foes?: true; idle?: true; burns?: true }
+  /** As each turn of theirs begins, whoever holds them or is held by them takes the damage. */
+  | { is: "pricks"; part: DamagePart }
+  /** Whoever starts their turn this near and fails the saving throw throws a d8 for what they do with it, while they themselves can act. */
+  | { is: "babbles"; ability: Ability; dc: number; feet: number }
+  /** Damage of this kind takes so many feet of their Speed until the end of their next turn. */
+  | { is: "chills"; kind: string; feet: number }
+  /** The ground this near them is Difficult Terrain. */
+  | { is: "mires"; feet: number };
 
 export interface Trait {
   /** Its name, without how often it can be used. */
@@ -37,6 +54,7 @@ export interface Trait {
 }
 
 const IT = "[\\w -]+?";
+const partOf = (count: string, sides: string, kind: string): DamagePart => ({ count: Number(count), sides: Number(sides), plus: 0, kind: kind as DamagePart["kind"] });
 const abilityOf = (name: string): Ability => ABILITIES.find((a) => a === name.slice(0, 3).toLowerCase())!;
 
 const READS: readonly { says: RegExp; reads: (m: RegExpExecArray) => Does }[] = [
@@ -70,6 +88,44 @@ const READS: readonly { says: RegExp; reads: (m: RegExpExecArray) => Does }[] = 
   },
   { says: new RegExp(`^Attack rolls against the ${IT} are made with Disadvantage unless the ${IT} has the Incapacitated condition\\.$`), reads: () => ({ is: "blurs" }) },
   { says: new RegExp(`^If the ${IT} takes (\\w+) damage, it has Disadvantage on attack rolls and ability checks until the end of its next turn\\.$`), reads: (m) => ({ is: "shuns", kind: m[1]! }) },
+  {
+    says: new RegExp(`^(The ${IT} emanates an aura in a (\\d+)-foot Emanation while it doesn't have the Incapacitated condition\\. )?(\\w+) Saving Throw: DC (\\d+), any (creature|enemy|(\\w+) or (\\w+)) that starts its turn (?:in the aura|in a (\\d+)-foot Emanation originating from the ${IT}|within (\\d+) feet of the ${IT} and can see the ${IT}'s true form)\\. (Failure: .+)$`),
+    reads: (m) => {
+      const feet = Number(m[2] ?? m[8] ?? m[9]);
+      return {
+        is: "reeks",
+        feet,
+        act: `${m[3]} Saving Throw: DC ${m[4]}, one creature within ${feet} feet. ${m[10]}`,
+        ...(m[5] === "enemy" ? { foes: true as const } : {}),
+        ...(m[6] ? { kinds: [m[6], m[7]!] } : {}),
+        ...(m[9] ? { sees: true as const } : {}),
+        ...(m[1] ? { idle: true as const } : {}),
+      };
+    },
+  },
+  {
+    says: new RegExp(`^At the end of each of the ${IT}'s turns, each creature( of the ${IT}'s choice)? in a (\\d+)-foot Emanation originating from the ${IT} takes \\d+ \\((\\d+)d(\\d+)\\) (\\w+) damage( unless the ${IT} has the Incapacitated condition)?\\.( Creatures and flammable objects in the Emanation start burning\\.)?$`),
+    reads: (m) => ({
+      is: "glows",
+      feet: Number(m[2]),
+      part: partOf(m[3]!, m[4]!, m[5]!),
+      ...(m[1] ? { foes: true as const } : {}),
+      ...(m[6] ? { idle: true as const } : {}),
+      ...(m[7] ? { burns: true as const } : {}),
+    }),
+  },
+  {
+    says: new RegExp(`^At the start of each of its turns, the ${IT} deals \\d+ \\((\\d+)d(\\d+)\\) (\\w+) damage to any creature it is grappling or any creature grappling it\\.$`),
+    reads: (m) => ({ is: "pricks", part: partOf(m[1]!, m[2]!, m[3]!) }),
+  },
+  {
+    says: new RegExp(
+      `^The ${IT} babbles incoherently while it doesn't have the Incapacitated condition\\. (\\w+) Saving Throw: DC (\\d+), any creature that starts its turn within (\\d+) feet of the ${IT} while it is babbling\\. Failure: The target rolls 1d8 to determine what it does during the current turn: 1.4\\. The target does nothing\\. 5.6\\. The target takes no action or Bonus Action and uses all its movement to move in a random direction\\. 7.8\\. The target makes a melee attack against a randomly determined creature within its reach or does nothing if it can't make such an attack\\.$`,
+    ),
+    reads: (m) => ({ is: "babbles", ability: abilityOf(m[1]!), dc: Number(m[2]), feet: Number(m[3]) }),
+  },
+  { says: new RegExp(`^If the ${IT} takes (\\w+) damage, its Speed decreases by (\\d+) feet until the end of its next turn\\.$`), reads: (m) => ({ is: "chills", kind: m[1]!, feet: Number(m[2]) }) },
+  { says: new RegExp(`^The ground in a (\\d+)-foot Emanation originating from the ${IT} is Difficult Terrain\\.$`), reads: (m) => ({ is: "mires", feet: Number(m[1]) }) },
 ];
 
 /** Reads one of them, or nothing when the app does not play it. */
@@ -110,5 +166,17 @@ export const fierceWhy = (name: string, when: "bloodied" | "hurt", target: strin
 export const leadsWhy = (name: string, who: string): string => `${name}: Advantage near ${who}.`;
 export const blursWhy = (name: string, target: string): string => `${name}: ${target} is hard to make out. Disadvantage.`;
 export const shunsWhy = (name: string, kind: string): string => `${name}: the ${kind} that got to them leaves them with Disadvantage until their next turn is over.`;
+
+export const nearSays = (who: string, whom: string): string => `${who} starts their turn near ${whom}.`;
+export const glowSays = (who: string, foes: boolean): string => `${who}'s turn ends, and it reaches ${foes ? "every enemy" : "everybody"} near them.`;
+/** What a d8 comes to for whoever listened to the babbling, in the words a Command is told in (rulebook-command.ts). */
+export const babble = (d: number): "Halt" | "Wander" | "Lash" => (d <= 4 ? "Halt" : d <= 6 ? "Wander" : "Lash");
+export function babbleSays(who: string, d: number, wind: number): string {
+  const head = `${who} throws a ${d} on 1d8.`;
+  if (d <= 4) return `${head} They do nothing this turn.`;
+  if (d <= 6) return `${head} They take no action, and use all their movement to wander ${WINDS[wind - 1] ?? "off"}.`;
+  return `${head} They strike at somebody within their reach, whoever it is.`;
+}
+export const babbleKept = (who: string): string => `${who} keeps their head.`;
 
 export const burstSays = (who: string): string => `${who} bursts apart as they die.`;

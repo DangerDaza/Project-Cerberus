@@ -18,6 +18,7 @@ import { areaSave, savedThisTurn, slowed, spared } from "./area.ts";
 import { boardNow } from "./board.ts";
 import { apart } from "./dice.ts";
 import { fightNow, markTell } from "./fight.ts";
+import { mires } from "./nearby.ts";
 import { sceneIds, standingIn } from "./full.ts";
 import { lastingNow } from "./stance.ts";
 import { vitalsNow } from "./used.ts";
@@ -28,18 +29,21 @@ export const zonesNow = (world: WorldDb, storyId: number, board: Board): Zone[] 
 const viewOf = (z: Zone): AreaView => ({ by: z.given.by, source: z.given.source, squares: [...z.squares], rough: !z.given.flat });
 
 /** As the screen draws them. */
-export const zoneViews = (world: WorldDb, storyId: number, board: Board): AreaView[] => zonesNow(world, storyId, board).map(viewOf);
+export const zoneViews = (world: WorldDb, storyId: number, board: Board): AreaView[] => [...zonesNow(world, storyId, board).map(viewOf), ...mires(world, storyId, board)];
 
 /** The areas as somebody who walks meets them. */
 export function areasFor(world: WorldDb, storyId: number, personId: number, board: Board): AreaMet[] {
   const zones = zonesNow(world, storyId, board);
-  if (zones.length === 0) return [];
+  // What is about somebody by a Trait of theirs is no hindrance to themselves.
+  const about = mires(world, storyId, board).filter((a) => a.by !== personId).map((a) => ({ ...a, asks: false, slows: 0 }));
+  if (zones.length === 0) return about;
   const mine = standsIn(lastingNow(world, storyId), personId);
-  return zones.map(({ given: g, squares }) => {
+  const laid = zones.map(({ given: g, squares }) => {
     const left = spared(world, storyId, g, personId);
     const speed = g.around && !left && !mine.some((x) => x.by === g.by && x.source === g.source) ? Math.max(0, vitalsNow(world, storyId, personId).speed) : 0;
     return { ...viewOf({ given: g, squares }), asks: g.enters !== undefined && !g.enters.begins && !left, slows: speed - Math.floor(speed / 2), ...(g.walks && !left ? { hurts: g.walks } : {}) };
   });
+  return [...laid, ...about];
 }
 
 /** What somebody who comes into an area has on them from then on. */

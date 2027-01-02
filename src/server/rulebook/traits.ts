@@ -63,8 +63,9 @@ export function bodily(world: WorldDb, storyId: number, person: Person, before: 
   }
 
   // monsters-a-z/flesh-golem: "If the golem takes Fire damage, it has Disadvantage on attack rolls and ability checks
-  // until the end of its next turn." When that is over is read from the lines (tilts.ts).
-  const shuns = traitOf(sheet, "shuns");
+  // until the end of its next turn." When that is over is read from the lines (tilts.ts). And a Water Elemental: "If the
+  // elemental takes Cold damage, its Speed decreases by 20 feet until the end of its next turn."
+  const shuns = traitOf(sheet, "shuns") ?? traitOf(sheet, "chills");
   if (shuns && e.taken > 0 && of([shuns.does.kind]) > 0) e = { ...e, burnt: true };
 
   // monsters-a-z/zombie: "If damage reduces the zombie to 0 Hit Points, it makes a Constitution saving throw (DC 5 plus
@@ -185,7 +186,7 @@ export function useBurst(world: WorldDb, storyId: number, raw: unknown, opts: { 
     writeRoll(world, { storyId, sceneId: world.currentScene(storyId)!.id, text: `${act.name}. ${burstSays(person.name)} Nobody is near enough to be caught by it.`, data });
     return data;
   }
-  return useAct(world, storyId, { personId: person.id, action, targets: near }, { writing: opts.writing, answers: { act, paid: true, asked: { personId: person.id, action }, dies: burstSays(person.name) } });
+  return useAct(world, storyId, { personId: person.id, action, targets: near }, { writing: opts.writing, answers: { act, paid: true, asked: { personId: person.id, action }, itself: burstSays(person.name) } });
 }
 
 /** Everybody who died since and bursts for it, one after the other: a burst may be the end of the next. */

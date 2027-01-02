@@ -8,12 +8,14 @@ import { applyEvent, eventLine, freshStanding, type BookEvent, type Standing } f
 import type { Sheet } from "../../src/shared/rulebook-play.ts";
 import { rushesOf } from "../../src/shared/rulebook-rushes.ts";
 import { sheetFromStatBlock } from "../../src/shared/rulebook-sheet.ts";
-import { traitOf, traitsOf, type Does } from "../../src/shared/rulebook-traits.ts";
+import { babble, traitOf, traitsOf, type Does } from "../../src/shared/rulebook-traits.ts";
 import { boardNow, walkTo } from "../../src/server/rulebook/board.ts";
 import { changeHitPoints, standingView } from "../../src/server/rulebook/full.ts";
 import { srd } from "../../src/server/rulebook/library.ts";
 import type { DiceRoll } from "../../src/shared/types.ts";
 import { liesProne } from "../../src/server/rulebook/height.ts";
+import { grab } from "../../src/server/rulebook/grapple.ts";
+import { areasFor, zoneViews } from "../../src/server/rulebook/zones.ts";
 import { useFeature } from "../../src/server/rulebook/uses.ts";
 import { vitalsNow } from "../../src/server/rulebook/used.ts";
 import { blow, spellFight, vitals, type SpellFight } from "../helpers/spellfight.ts";
@@ -90,6 +92,46 @@ describe("what the book says", () => {
     );
     const read = [...have("fierce"), ...have("leads"), ...have("blurs"), ...have("shuns")];
     expect(tilted.map((c) => c.name).sort()).toEqual(read.sort());
+  });
+
+  it("who is bad company: as a turn begins beside them, or as their own ends", () => {
+    expect(have("reeks")).toEqual(["Ghast", "Hezrou", "Pit Fiend", "Sea Hag"]);
+    expect(have("glows")).toEqual(["Azer Sentinel", "Balor", "Fire Elemental", "Remorhaz", "Salamander"]);
+    expect(have("pricks")).toEqual(["Barbed Devil"]);
+    expect(have("babbles")).toEqual(["Gibbering Mouther"]);
+    expect(have("mires")).toEqual(["Gibbering Mouther"]);
+    expect(have("chills")).toEqual(["Water Elemental"]);
+    expect(printed("Ghast", "Stench")).toBe(
+      "Constitution Saving Throw: DC 10, any creature that starts its turn in a 5-foot Emanation originating from the ghast. Failure: The target has the Poisoned condition until the start of its next turn. Success: The target is immune to this ghast's Stench for 24 hours.",
+    );
+    const reeks = (name: string) => {
+      const t = traitOf(beast(name), "reeks")!;
+      const { act, ...does } = t.does;
+      const { ability, dc, who, leaves, immune } = readAct({ name: t.name, text: act })!;
+      return { does, act: { ability, dc, who, leaves: leaves.map((l) => `${l.what} ${l.until}`), immune } };
+    };
+    expect(reeks("Ghast")).toEqual({ does: { is: "reeks", feet: 5 }, act: { ability: "con", dc: 10, who: { is: "one", feet: 5 }, leaves: ["poisoned their-start"], immune: true } });
+    expect(reeks("Hezrou")).toEqual({ does: { is: "reeks", feet: 10 }, act: { ability: "con", dc: 16, who: { is: "one", feet: 10 }, leaves: ["poisoned their-start"], immune: undefined } });
+    expect(printed("Sea Hag", "Vile Appearance")).toContain("any Beast or Humanoid that starts its turn within 30 feet of the hag and can see the hag's true form");
+    expect(reeks("Sea Hag")).toMatchObject({ does: { feet: 30, kinds: ["Beast", "Humanoid"], sees: true }, act: { ability: "wis", dc: 11, leaves: ["frightened their-start"], immune: true } });
+    expect(printed("Pit Fiend", "Fear Aura")).toContain("The pit fiend emanates an aura in a 20-foot Emanation while it doesn't have the Incapacitated condition.");
+    expect(reeks("Pit Fiend")).toMatchObject({ does: { feet: 20, foes: true, idle: true }, act: { dc: 21, leaves: ["frightened their-start"], immune: true } });
+    expect(printed("Azer Sentinel", "Fire Aura")).toBe("At the end of each of the azer's turns, each creature of the azer's choice in a 5-foot Emanation originating from the azer takes 5 (1d10) Fire damage unless the azer has the Incapacitated condition.");
+    const glows = (name: string) => traitOf(beast(name), "glows")!.does;
+    const fire = (count: number, sides: number) => ({ count, sides, plus: 0, kind: "Fire" });
+    expect(glows("Azer Sentinel")).toEqual({ is: "glows", feet: 5, part: fire(1, 10), foes: true, idle: true });
+    expect(glows("Balor")).toEqual({ is: "glows", feet: 5, part: fire(3, 8) });
+    expect(printed("Fire Elemental", "Fire Aura")).toContain("Creatures and flammable objects in the Emanation start burning.");
+    expect(glows("Fire Elemental")).toEqual({ is: "glows", feet: 10, part: fire(1, 10), burns: true });
+    expect(glows("Salamander")).toEqual({ is: "glows", feet: 5, part: fire(2, 6), foes: true });
+    expect(glows("Remorhaz")).toEqual({ is: "glows", feet: 5, part: fire(3, 10) });
+    expect(printed("Barbed Devil", "Barbed Hide")).toBe("At the start of each of its turns, the devil deals 5 (1d10) Piercing damage to any creature it is grappling or any creature grappling it.");
+    expect(traitOf(beast("Gibbering Mouther"), "babbles")?.does).toEqual({ is: "babbles", ability: "wis", dc: 10, feet: 20 });
+    expect(printed("Gibbering Mouther", "Aberrant Ground")).toBe("The ground in a 10-foot Emanation originating from the mouther is Difficult Terrain.");
+    expect(traitOf(beast("Gibbering Mouther"), "mires")?.does).toEqual({ is: "mires", feet: 10 });
+    expect(printed("Water Elemental", "Freeze")).toBe("If the elemental takes Cold damage, its Speed decreases by 20 feet until the end of its next turn.");
+    expect(traitOf(beast("Water Elemental"), "chills")?.does).toEqual({ is: "chills", kind: "Cold", feet: 20 });
+    expect([1, 4, 5, 6, 7, 8].map(babble)).toEqual(["Halt", "Halt", "Wander", "Wander", "Lash", "Lash"]);
   });
 
   it("every burst is read as an action, in an area about whoever dies", () => {
@@ -495,6 +537,169 @@ describe("in a fight", () => {
       f.next();
       f.until(f.walter);
       expect(why(f.hit(f.walter, f.sam, "Slam"))).not.toContain("Aversion to Fire");
+    });
+  });
+
+  describe("bad company", () => {
+    const harm = (id: number, amount: number, kind = "Slashing"): void => void changeHitPoints(f.t.world, f.storyId, { personId: id, action: "damage", amount, kind: kind as never }, quiet);
+    const count = (what: RegExp): number => (words().match(what) ?? []).length;
+    /** Sam beside Walter, and Sarah at the far end. */
+    const meet = async (): Promise<void> => {
+      await f.begin("yard");
+      f.put(f.sam, 4, 4);
+      f.put(f.walter, 5, 4);
+      f.put(f.sarah, 10, 4);
+    };
+
+    it("a Ghast's Stench is for whoever begins a turn beside it, and for nobody who has withstood it", async () => {
+      walter("Ghast");
+      await meet();
+      f.next();
+      expect(f.whats(f.sarah)).not.toContain("poisoned");
+      f.d20s(9);
+      f.until(f.sam);
+      const line = f.last();
+      expect(line.text).toContain("Stench. Sam Calloway starts their turn near Walter Brask.");
+      expect(line.dice).toMatchObject({ began: true, use: { personId: f.walter, action: "act/Stench" } });
+      expect(f.held(f.sam).find((g) => g.what === "poisoned")).toMatchObject({ source: "Stench", by: f.walter });
+      // All through this turn, until the next begins.
+      f.d20s(10);
+      f.next();
+      expect(f.whats(f.sam)).toContain("poisoned");
+      f.until(f.sam);
+      expect(f.whats(f.sam)).not.toContain("poisoned");
+      expect(f.whats(f.sam)).toContain("unmoved");
+      const had = count(/Stench\. Sam Calloway starts/g);
+      f.next();
+      f.until(f.sam);
+      expect(count(/Stench\. Sam Calloway starts/g)).toBe(had);
+      expect(count(/Stench\. Sarah starts/g)).toBe(0);
+    });
+
+    it("nobody presses it, and nobody rolls for what could do nothing to them", async () => {
+      walter("Ghast");
+      f.sheet("sarah", { ...beast("Ghoul") } as never);
+      await meet();
+      f.put(f.sarah, 5, 5);
+      f.next();
+      expect(count(/Stench\. Sarah starts/g)).toBe(0);
+      expect(() => useFeature(f.t.world, f.storyId, { personId: f.walter, action: "act/Stench", target: f.sam }, quiet)).toThrow(/comes by itself/);
+    });
+
+    it("a Sea Hag's face is for whoever of its kinds sees it", async () => {
+      walter("Sea Hag");
+      await meet();
+      f.d20s(1);
+      f.next();
+      expect(f.held(f.sarah).find((g) => g.what === "frightened")).toMatchObject({ source: "Vile Appearance" });
+    });
+
+    it("a Sea Hag's face is nothing to a creature of another kind", async () => {
+      walter("Sea Hag");
+      f.sheet("sarah", { vitals: vitals(60), kind: "Construct" });
+      await meet();
+      f.d20s(1);
+      f.next();
+      expect(f.whats(f.sarah)).not.toContain("frightened");
+    });
+
+    it("a Fire Elemental's heat gets to friend and foe within 10 feet as its turn ends, and sets them alight once", async () => {
+      walter("Fire Elemental");
+      await meet();
+      const hp = f.hp(f.sam);
+      f.until(f.walter);
+      expect(count(/Fire Aura\./g)).toBe(0);
+      f.dies(6);
+      f.next();
+      const line = f.lines().find((l) => l.dice.use?.action === "act/Fire Aura")!;
+      expect(line.text).toContain("Fire Aura. Walter Brask's turn ends, and it reaches everybody near them.");
+      expect(line.dice.use!.results!.map((r) => r.book.personId)).toEqual([f.sam]);
+      expect(f.whats(f.sam)).toContain("burning");
+      // 6 of the heat, and then the fire as Sam's own turn begins.
+      expect(f.hp(f.sam)).toBeLessThan(hp - 6);
+      f.next();
+      f.until(f.walter);
+      f.next();
+      expect(f.held(f.sam).filter((g) => g.what === "burning")).toHaveLength(1);
+    });
+
+    it("an Azer spares its own side, and does nothing while it cannot act", async () => {
+      f.sheet("sarah", { ...beast("Azer Sentinel") } as never);
+      await f.begin("yard");
+      f.put(f.sam, 4, 4);
+      f.put(f.sarah, 5, 4);
+      f.put(f.walter, 6, 4);
+      const hp = [f.hp(f.sam), f.hp(f.walter)];
+      f.until(f.sarah);
+      f.dies(7);
+      f.next();
+      expect([f.hp(f.sam), f.hp(f.walter)]).toEqual([hp[0], hp[1]! - 7]);
+      expect(f.lines().find((l) => l.dice.use?.action === "act/Fire Aura")!.text).toContain("it reaches every enemy near them");
+    });
+
+    it("a Barbed Devil's hide is for whoever it holds or is held by", async () => {
+      walter("Barbed Devil");
+      await meet();
+      const hp = f.hp(f.sam);
+      f.dies(5);
+      f.until(f.walter);
+      expect(f.hp(f.sam)).toBe(hp);
+      f.until(f.sam);
+      f.d20s(1);
+      grab(f.t.world, f.storyId, { personId: f.sam, targetId: f.walter, does: "grapple" }, quiet);
+      expect(f.whats(f.walter)).toContain("grappled");
+      f.until(f.walter);
+      expect(f.hp(f.sam)).toBe(hp - 5);
+      expect(words()).toContain("Barbed Hide");
+    });
+
+    it("a Gibbering Mouther's babble has whoever fails do what a d8 says", async () => {
+      walter("Gibbering Mouther");
+      await meet();
+      f.put(f.sarah, 8, 4);
+      const came = (): string => f.last().dice.check!.because.join(" ");
+      f.d20s(9);
+      f.dies(3);
+      f.next();
+      expect(came()).toContain("Sarah throws a 3 on 1d8. They do nothing this turn.");
+      expect(f.held(f.sarah).find((g) => g.what === "commanded")).toMatchObject({ source: "Gibbering", word: "Halt", until: "turn" });
+      expect(() => f.hit(f.sarah, f.walter)).toThrow();
+      f.dies(8);
+      f.until(f.sam);
+      expect(came()).toContain("Sam Calloway throws a 8 on 1d8. They strike at somebody within their reach, whoever it is.");
+      // Kept their head: the turn is their own.
+      f.d20s(12);
+      f.next();
+      expect(f.whats(f.sarah)).not.toContain("commanded");
+      expect(came()).toContain("Sarah keeps their head.");
+    });
+
+    it("the ground about a Mouther is hard going for everybody else", async () => {
+      walter("Gibbering Mouther");
+      await meet();
+      const board = boardNow(f.t.world, f.storyId)!;
+      const about = zoneViews(f.t.world, f.storyId, board).find((a) => a.source === "Aberrant Ground")!;
+      expect(about).toMatchObject({ by: f.walter, rough: true });
+      expect(about.squares).toContain("3,4");
+      expect(about.squares).not.toContain("2,4");
+      expect(areasFor(f.t.world, f.storyId, f.sam, board).some((a) => a.source === "Aberrant Ground" && a.rough)).toBe(true);
+      expect(areasFor(f.t.world, f.storyId, f.walter, board)).toEqual([]);
+      const feet = f.left(f.sam).feet;
+      walkTo(f.t.world, f.storyId, { personId: f.sam, to: { x: 3, y: 4 } }, quiet);
+      expect(f.left(f.sam).feet! - feet!).toBe(10);
+    });
+
+    it("a Water Elemental is 20 feet slower for cold, until its next turn is over", async () => {
+      walter("Water Elemental");
+      await meet();
+      const speed = (): number => vitalsNow(f.t.world, f.storyId, f.walter).speed;
+      const was = speed();
+      harm(f.walter, 5, "Cold");
+      expect(speed()).toBe(was - 20);
+      f.until(f.walter);
+      expect(speed()).toBe(was - 20);
+      f.next();
+      expect(speed()).toBe(was);
     });
   });
 

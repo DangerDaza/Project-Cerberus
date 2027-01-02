@@ -94,6 +94,7 @@ import { NO_GROUND, beginsOn, boardNow, groundAsked, groundBefore, joinsAt, mapV
 import { areaFeet, type OnMap } from "../../shared/rulebook-board.ts";
 import { settleAreas } from "./zones.ts";
 import { settleBursts, wakes } from "./traits.ts";
+import { nearbyEnds } from "./nearby.ts";
 import { settleBeads } from "./bead.ts";
 import { liesProne, settleFalls } from "./height.ts";
 import { ownGrounds } from "./grounds.ts";
@@ -292,6 +293,9 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   // What is inside somebody is digested as that one's turn ends, or let out again (swallow.ts; docs/rulebook.md R234).
   spitsAtTurnEnd(world, storyId);
   digestsAtTurnEnd(world, storyId, state);
+  // And a Fire Elemental's heat gets to whoever is near it (nearby.ts; docs/rulebook.md R241).
+  nearbyEnds(world, storyId, state);
+  settleBursts(world, storyId);
   settleSwallows(world, storyId);
   // A Monk ends Charmed, Frightened or Poisoned on themself as their turn ends (restore.ts).
   restoresAtTurnEnd(world, storyId, state);

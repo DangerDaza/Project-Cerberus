@@ -24,9 +24,11 @@ import { hitsOf } from "./hits.ts";
 import { OWN, ownGiven, ownStates, type Purse } from "../../shared/rulebook-subplay.ts";
 import { INCAPACITATING, abilityModifier, bookCondition, tiredFeet } from "../../shared/rulebook-play.ts";
 import { hoursBetween } from "../../shared/time.ts";
+import { traitOf } from "../../shared/rulebook-traits.ts";
 import { countedConditions, sheetOf } from "./light.ts";
 import { sheetIn } from "./shape.ts";
 import { lastingNow, openingNow } from "./stance.ts";
+import { shrinks } from "./tilts.ts";
 
 /** Everything that changed what anyone has left of their class's features in a story, in the order it happened. */
 export function useEvents(world: WorldDb, storyId: number): UseEvent[] {
@@ -204,7 +206,10 @@ export function vitalsNow(world: WorldDb, storyId: number, personId: number, eve
   // rules-glossary/rules-definitions/exhaustion-condition: "Your Speed is reduced by a number of feet equal to 5
   // times your Exhaustion level." Never below 0 (the line that answers).
   const tired = tiredFeet(counted.map((c) => c.name));
-  const walks = vitals.speed + (on.includes("large-form") ? 10 : 0) + own.speed + lastingAmount(given, personId, "speed") - tired;
+  // A Water Elemental that took Cold damage is slower for a turn (tilts.ts; docs/rulebook.md R241).
+  const chills = traitOf(sheetIn(world, storyId, personId), "chills");
+  const stiff = chills && shrinks(world, storyId, personId) ? chills.does.feet : 0;
+  const walks = vitals.speed + (on.includes("large-form") ? 10 : 0) + own.speed + lastingAmount(given, personId, "speed") - tired - stiff;
   // rules-glossary/rules-definitions/fly-speed. They go by whichever takes them farther, on the ground or off it
   // (docs/rulebook.md R236). Held, they have wings still, and no feet to go on them.
   const flight = flightOf(given, personId, vitals.fly, on, vitals.speed, walks - vitals.speed);

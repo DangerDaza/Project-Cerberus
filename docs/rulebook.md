@@ -15055,3 +15055,47 @@ app does not know how bright it is where a fight is, so the player sets Disadvan
 
 Code: `src/server/rulebook/tilts.ts`, asked by `leanNow` (attack rolls) and `rollLean` (saving throws and checks); the
 words are read in `src/shared/rulebook-traits.ts`. Tests: `tests/unit/rulebook-traits.test.ts`.
+
+## R241. What a monster’s Traits do to whoever is near: stench, heat, a face, and a babble
+
+Standing beside some creatures is dangerous by itself, and until now it cost nothing. Each of these comes by itself, in a
+line of its own, and *Take it back* passes over it.
+
+**As somebody’s turn begins near one.** They make the saving throw at once.
+
+- **Stench** (Ghast 5 feet, Hezrou 10): “The target has the Poisoned condition until the start of its next turn.” Whoever
+  withstands a Ghast’s is “immune to this ghast’s Stench for 24 hours”, and another Ghast’s is another matter.
+- **Vile Appearance** (Sea Hag): “any Beast or Humanoid that starts its turn within 30 feet of the hag and can see the hag’s
+  true form” is Frightened. Blinded, or in fog, they see nothing to be frightened of.
+- **Fear Aura** (Pit Fiend, 20 feet): enemies only, and not while the fiend is Incapacitated.
+- **Gibbering** (Gibbering Mouther, 20 feet): whoever fails throws a d8. “The target does nothing.” on 1 to 4; on 5 and 6
+  they wander off in a random direction; on 7 and 8 they strike at somebody within their reach, whoever it is. The turn is
+  held to it as a Confusion holds one.
+
+**As its own turn ends.** **Fire Aura** (Azer Sentinel, Salamander, Fire Elemental, Balor) and **Heat Aura** (Remorhaz):
+one roll of damage for everybody within its feet. An Azer and a Salamander choose whom, so their friends are spared. The
+others do not choose, and it gets to their friends as well. Near a Fire Elemental “Creatures and flammable objects in the
+Emanation start burning.”
+
+**As its own turn begins.** **Barbed Hide** (Barbed Devil): “the devil deals 5 (1d10) Piercing damage to any creature it is
+grappling or any creature grappling it.” So wrestling it down has a price.
+
+**All the time.** **Aberrant Ground** (Gibbering Mouther): “The ground in a 10-foot Emanation originating from the mouther
+is Difficult Terrain.” It is on the map, goes where the Mouther goes, and every walk counts it. **Freeze** (Water
+Elemental): “If the elemental takes Cold damage, its Speed decreases by 20 feet until the end of its next turn.”
+
+Where the book leaves it open:
+
+- On no map, what reaches 10 feet or fewer is for whoever is hand to hand with it, and what reaches farther is for everybody
+  in the fight (pick 1540).
+- Nobody rolls for what could do nothing to them, as a Ghoul, which cannot be Poisoned, beside a Ghast (pick 1541).
+- A random direction is one of four, thrown on a d4 as for Confusion. Whoever follows a Command that turn has their word
+  already, and the babble asks nothing more of them (pick 1542).
+- A Mouther crosses its own ground freely. Otherwise it would never go farther than half the Speed it is printed with
+  (pick 1543).
+
+Not done: friends and enemies who act by themselves do not step out of a stench or a heat on purpose, and flammable things
+that nobody carries do not catch fire.
+
+Code: `src/server/rulebook/nearby.ts`, with the words read in `src/shared/rulebook-traits.ts`. Tests:
+`tests/unit/rulebook-traits.test.ts` and `tests/e2e/13-rulebook-traits.spec.ts`. With the stand-in only.
