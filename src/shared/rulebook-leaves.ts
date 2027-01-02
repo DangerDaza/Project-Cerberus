@@ -99,6 +99,10 @@ export interface Leaves {
   amountMore?: number;
   /** The dice it takes off a roll, or adds to a damage roll. */
   dice?: { count: number; sides: number };
+  /** Nothing but what lifts it ends it: no end of a fight, no rest and no new scene (`Given.lasts`; rulebook-bonds.ts). */
+  lasts?: true;
+  /** With `until: "minute"`: it lasts so many rounds in place of ten, and to the end of that turn (`Given.rounds`). */
+  rounds?: number;
   /** It stays until they finish a Long Rest, and adds up (`Given.rest`). */
   rest?: true;
   /** An attack roll of whoever did it, damage they deal or a saving throw they ask for ends it. "others": only at somebody else, and so does damage from an ally of theirs. */
@@ -175,6 +179,8 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     ...(l.bound ? { bound: true as const } : {}),
     ...(l.shows ? { shows: true as const } : {}),
     ...(l.minutes !== undefined ? { minutes: l.minutes } : {}),
+    ...(l.lasts ? { lasts: true as const } : {}),
+    ...(l.rounds !== undefined ? { rounds: l.rounds } : {}),
     ...(l.word !== undefined ? { word: l.word } : {}),
     ...(l.kinds !== undefined ? { kinds: [...l.kinds] } : {}),
     ...(l.against !== undefined ? { against: l.against } : {}),

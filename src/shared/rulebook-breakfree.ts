@@ -11,6 +11,7 @@
 import type { Given } from "./rulebook-lasting.ts";
 import type { SkillId } from "./rulebook-play.ts";
 import type { Ability } from "./rulebook.ts";
+import { BONDS, bondAsks, bondOf, undoAsks, type Bond } from "./rulebook-bonds.ts";
 import { spillOf, TRAP } from "./rulebook-spills.ts";
 
 /** The action's name, and the id a line keeps it by. */
@@ -30,12 +31,15 @@ export interface BreakRule {
   is?: string;
   /** What a check that fails does to whoever is held. */
   fails?: { amount: number; kind: string };
+  /** A rope, a chain or manacles: whoever is in it has two ways out, each against a number of its own, and somebody else undoes it (docs/rulebook.md R270). */
+  bond?: Bond;
   /** What is rolled, where it is no Strength (Athletics) check. */
   tries?: { kind: "save" | "check"; ability: Ability; skill?: SkillId; asks: string; button: string; says: (who: string) => string; came: (who: string, success: boolean) => string };
 }
 
 /** By the spell's name in the book. A spell that is not here is broken free of by whoever it holds, and goes on for the others. */
 export const BREAK_RULES: Readonly<Record<string, BreakRule>> = {
+  ...Object.fromEntries(BONDS.map((b): [string, BreakRule] => [b.name, { others: true, is: b.is, bond: b }])),
   Entangle: {},
   // equipment/adventuring-gear/net-1-gp: "the target or a creature within 5 feet of it must take an action to make a DC 10
   // Strength (Athletics) check, freeing the Restrained creature on a success" (docs/rulebook.md R220).
@@ -108,8 +112,20 @@ export const BREAK_RULES: Readonly<Record<string, BreakRule>> = {
 
 /** What the try is, in words: "a Strength (Athletics) check". */
 export const breakAsks = (source: string): string => breakRule(source).tries?.asks ?? "a Strength (Athletics) check";
+/** Whether it takes no roll of whoever does it: of somebody else where a knot is only to be untied, and of nobody where the book has it so. */
+export const breakSure = (source: string, own: boolean): boolean => breakRule(source).sure === true || (!own && breakRule(source).bond !== undefined && !breakRule(source).bond!.lock);
+/** All it takes, in words: "a Strength (Athletics) check against 13", "no roll". `own`: of whoever is held themself. */
+export const breakTakes = (g: Pick<Given, "source" | "breaks">, own = true): string => {
+  const bond = breakRule(g.source).bond;
+  return bond ? (own ? bondAsks(bond) : undoAsks(bond)) : breakSure(g.source, own) ? "no roll" : `${breakAsks(g.source)} against ${g.breaks}`;
+};
+/**
+ * No magic in it. spells/spell-descriptions/freedom-of-movement: "the target can spend 5 feet of movement to automatically
+ * escape from nonmagical restraints, such as manacles or a creature imposing the Grappled condition on it."
+ */
+export const mundane = (source: string): boolean => source === "Net" || source === TRAP || spillOf(source)?.name === TRAP || bondOf(source) !== undefined;
 /** The button that asks for it. `by`: who clings to them, where it is that which is to come off. `into`: what they are inside of, and `held`: who is, where it is somebody else. */
-export const breakButton = (source: string, by = "", into = "", held = ""): string => (into ? (held ? `Pull ${held} out of ${into}` : `Get out of ${into}`) : by ? `Pull ${by} off` : breakRule(source).tries ? `${breakRule(source).tries!.button} (${source})` : `Break free of ${breakRule(source).is ?? source}`);
+export const breakButton = (source: string, by = "", into = "", held = ""): string => (into ? (held ? `Pull ${held} out of ${into}` : `Get out of ${into}`) : by ? `Pull ${by} off` : breakRule(source).tries ? `${breakRule(source).tries!.button} (${source})` : `${breakRule(source).bond ? "Get out" : "Break free"} of ${breakRule(source).is ?? source}`);
 
 export const breakRule = (source: string): BreakRule => BREAK_RULES[spillOf(source)?.name ?? source] ?? {};
 
@@ -118,6 +134,11 @@ export const midst = (g: Pick<Given, "what" | "breaks">): boolean => g.breaks !=
 
 /** What holds someone that an action of theirs can end. */
 export const breakable = (on: readonly Given[], personId: number): Given[] => on.filter((g) => g.breaks !== undefined && g.personId === personId && !breakRule(g.source).onlyOthers);
+
+/** The net, the rope or the vines somebody is caught in: what an action gets them out of that is nobody's grip, nobody's inside and nothing in their head. */
+export const caughtIn = (on: readonly Given[], personId: number): Given | undefined => on.find((g) => g.breaks !== undefined && g.personId === personId && g.what !== "attached" && !midst(g) && !breakRule(g.source).tries);
+/** What it is, for the narrator: "the rope", "a net", "Entangle". */
+export const caughtWord = (source: string): string => breakRule(source).is ?? (source === "Net" ? "a net" : source);
 
 /** What of it an action of somebody's ends: of their own, or of a friend's for them. */
 export const endsFor = (on: readonly Given[], who: number, held: number): Given[] => (who === held ? breakable(on, held) : on.filter((g) => g.breaks !== undefined && g.personId === held));

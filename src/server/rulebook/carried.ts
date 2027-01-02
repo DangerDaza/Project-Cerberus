@@ -4,7 +4,10 @@
 import { firesOf } from "../../shared/rulebook-wield.ts";
 import { attacksOf } from "../../shared/rulebook-attack.ts";
 import { weaponOf } from "../../shared/rulebook-mastery.ts";
-import { spillable, usable, type CarriedAt, type Carrying } from "../../shared/rulebook-carried.ts";
+import { bondOn } from "../../shared/rulebook-bonds.ts";
+import { conditionsFor } from "../../shared/rulebook-attack.ts";
+import { bookCondition, incapacitated } from "../../shared/rulebook-play.ts";
+import { binding, spillable, usable, type CarriedAt, type Carrying } from "../../shared/rulebook-carried.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { hasLamp } from "../../shared/rulebook-lamps.ts";
 import { mapAim } from "./attack.ts";
@@ -12,10 +15,13 @@ import { withPacks } from "../../shared/rulebook-packs.ts";
 import { kitsUsed } from "./goods.ts";
 import { sizedSheet } from "./grapple.ts";
 import { cannotSee } from "./sight.ts";
-import { lampsNow } from "./lamps.ts";
-import { laysNow } from "./spills.ts";
+import { flameBy, lampsNow } from "./lamps.ts";
+import { laysNow, oilsNow } from "./spills.ts";
 import type { Pack } from "../../shared/rulebook-wield.ts";
 import { sheetIn } from "./shape.ts";
+import { countedConditions } from "./light.ts";
+import { lastingNow } from "./stance.ts";
+import { standingNow } from "./full.ts";
 
 /** Somebody in the scene, and how they stand. */
 interface Here {
@@ -35,7 +41,18 @@ export function carriesNow(world: WorldDb, storyId: number, person: { id: number
   const any = usable(things);
   const lies = (h: Here): "dying" | "out" | undefined => (h.state === "dying" || h.state === "out" ? h.state : undefined);
   const lamps = lampsNow(world, storyId, person, scene.map((h) => h.id), hasLamp(things));
-  if (!any && !scene.some((h) => h.id !== person.id && lies(h))) return lamps ? { things, kits: {}, at: [], blades: [], lamps } : undefined;
+  // Who is tied up, and with what (docs/rulebook.md R270).
+  const tied = new Map<number, string[]>();
+  for (const g of lastingNow(world, storyId)) if (bondOn(g) && g.breaks !== undefined && scene.some((h) => h.id === g.personId)) tied.set(g.personId, [...(tied.get(g.personId) ?? []), g.source]);
+  const binds = binding(things);
+  const held = (id: number): boolean => {
+    const on = conditionsFor(countedConditions(world, storyId, id).map((k) => k.name), standingNow(world, storyId, id));
+    return incapacitated(on) || on.some((n) => ["grappled", "restrained"].includes(bookCondition(n)?.key ?? ""));
+  };
+  // Oil that somebody poured out, and nobody has lit (docs/rulebook.md R271).
+  const near = oilsNow(world, storyId, person);
+  const oils = near && { near, flame: flameBy(world, storyId, person, scene.map((h) => h.id)) };
+  if (!any && !oils && tied.size === 0 && !scene.some((h) => h.id !== person.id && lies(h))) return lamps ? { things, kits: {}, at: [], blades: [], lamps } : undefined;
   const at = scene
     .filter((h) => h.id !== person.id && h.state !== "dead")
     .map((h): CarriedAt => {
@@ -53,6 +70,8 @@ export function carriesNow(world: WorldDb, storyId: number, person: { id: number
         size: sizedSheet(world, storyId, h.id).size ?? "medium",
         ...(lies(h) ? { lies: lies(h)! } : {}),
         ...(foes.includes(h.id) ? { against: true as const } : {}),
+        ...(binds && held(h.id) ? { held: true as const } : {}),
+        ...(tied.has(h.id) ? { bound: tied.get(h.id)! } : {}),
       };
     });
   const blades = any
@@ -62,5 +81,5 @@ export function carriesNow(world: WorldDb, storyId: number, person: { id: number
         return weapon && (kind === "Piercing" || kind === "Slashing") ? [{ attack: a.name, weapon: weapon.name, flies: firesOf(a, "ranged") !== undefined }] : [];
       })
     : [];
-  return { things, kits: kitsUsed(world, person.id), at, blades, ...(lamps ? { lamps } : {}), ...(spillable(things) ? { lays: laysNow(world, storyId, person) } : {}) };
+  return { things, kits: kitsUsed(world, person.id), at, blades, ...(oils ? { oils } : {}), ...(tied.has(person.id) ? { bound: tied.get(person.id)! } : {}), ...(lamps ? { lamps } : {}), ...(spillable(things) ? { lays: laysNow(world, storyId, person) } : {}) };
 }

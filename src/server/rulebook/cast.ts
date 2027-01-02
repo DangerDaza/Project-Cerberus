@@ -153,8 +153,10 @@ import { readiedNow, readyView, settleReady } from "./ready.ts";
 import { readyHeld, type Readied } from "../../shared/rulebook-ready.ts";
 import { boardNow } from "./board.ts";
 import { DOOR, DOOR_KEEPS, areaFeet, bodiesOf, castWhy, insideOf, spellFeet, standOf, type Board } from "../../shared/rulebook-board.ts";
-import { SQUARE_FEET, coverFrom, feetApart, type AreaAt, type Stand } from "../../shared/rulebook-map.ts";
-import { CARRIED, areaAt, areaCast, areaWords, bestArea, castOnThing, inCore, isCaught, isIn, laidWhy, spellArea, squaresIn } from "../../shared/rulebook-zone.ts";
+import { SQUARE_FEET, coverFrom, feetApart, keyOf, type AreaAt, type Stand } from "../../shared/rulebook-map.ts";
+import { IGNITES } from "../../shared/rulebook-spills.ts";
+import { alight, oilUnder } from "./spills.ts";
+import { CARRIED, areaAt, areaCast, areaWords, bestArea, castOnThing, coreOf, inCore, isCaught, isIn, laidWhy, spellArea, squaresIn } from "../../shared/rulebook-zone.ts";
 import { familiarComes, familiarForms, familiarTime, formAsked, isFamiliarSpell } from "../../shared/rulebook-familiar.ts";
 import { familiarArrives, makeFamiliar } from "./familiar.ts";
 import { hitsOf } from "./hits.ts";
@@ -2568,6 +2570,13 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   }
   // An area the app keeps nothing of but where it is, for the map to show.
   const plainly = laid && !kept ? spellArea(entry.name)?.stays : undefined;
+  // "Flammable objects in the area that aren't being worn or carried start burning": oil on the ground is one (docs/rulebook.md
+  // R271). Of Flaming Sphere it is what the sphere itself touches.
+  if (laid && IGNITES.has(entry.name)) {
+    const burns = alight(world, storyId, caster, oilUnder(world, storyId, laid.board, spellArea(entry.name)?.rolls ? new Set([keyOf(coreOf(laid.at))]) : squaresIn(laid.board.ground, laid.at)));
+    gives.push(...burns.gives);
+    lifts.push(...burns.lifts);
+  }
   if (laid && plainly && !bead) gives.push(...givenFrom([{ what: "lays", until: /\b1 minute\b/i.test(entry.duration) ? "minute" : "fight", ...(plainly === "plain" ? { flat: true as const } : {}) }], { personId: caster.id, who: caster.name, speed: 0 }, caster.id, entry.name, undefined, { held: concentration, dc }).map((g) => ({ ...g, at: laid.at })));
   // The duplicates this casting's attack rolls destroyed: the ones that are left, or the spell's end with the last.
   for (const m of mirrors.values()) {

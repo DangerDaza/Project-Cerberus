@@ -65,11 +65,14 @@ import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { goodsOf, kitsUsed, packFor } from "./goods.ts";
+import { breakFree } from "./breakfree.ts";
 import { carriesNow } from "./carried.ts";
 import { lampTurned } from "./lamps.ts";
-import { spills } from "./spills.ts";
+import { OIL_SPILL, spillOf } from "../../shared/rulebook-spills.ts";
+import { alight, spills } from "./spills.ts";
 import { opensSays, takesOne } from "../../shared/rulebook-packs.ts";
 import { reachesNow } from "./reaches.ts";
+import { SLIP_ID, UNTIE_ID, bondOn } from "../../shared/rulebook-bonds.ts";
 import { CARRIED_ID, FIRST_AID_ID, usable } from "../../shared/rulebook-carried.ts";
 import { hasLamp } from "../../shared/rulebook-lamps.ts";
 import { natureOf } from "../../shared/rulebook-nature.ts";
@@ -273,13 +276,15 @@ function companionOf(world: WorldDb, storyId: number, holderId: number, events: 
 /** The class features of everyone in the scene who has any to use or to count, the player's own character first. */
 /**
  * Somebody of no class who has a use for their hands all the same: with something in their pack that a button uses, or
- * with somebody who lies dying and is none of their enemies (docs/rulebook.md R266).
+ * with somebody who lies dying and is none of their enemies (docs/rulebook.md R266), or outside a fight with somebody who
+ * is tied up, themself or another (docs/rulebook.md R270).
  */
 function handsFor(world: WorldDb, storyId: number, personId: number, scene: readonly number[], fight: ReturnType<typeof fightIn>, events: readonly BookEvent[]): ReturnType<typeof handsNow> | null {
   const things = withPacks(goodsOf(world, personId).things);
   const side = (id: number): string | undefined => fight?.fighters.find((f) => f.personId === id)?.side;
   const helps = (): boolean => !["beast", "mindless"].includes(natureOf(selfIn(world, storyId, personId))) && scene.some((id) => id !== personId && (side(id) === "against") === (side(personId) === "against") && ["dying", "out"].includes(standingNow(world, storyId, id, events).state));
-  return usable(things) || hasLamp(things) || helps() ? handsNow(world, storyId, personId) : null;
+  const tied = (): boolean => !fight && lastingNow(world, storyId).some((g) => bondOn(g) !== undefined && scene.includes(g.personId)) && !["beast", "mindless"].includes(natureOf(selfIn(world, storyId, personId)));
+  return usable(things) || hasLamp(things) || helps() || tied() || (fight !== null && fight !== undefined && lastingNow(world, storyId).some((g) => g.what === "lays" && spillOf(g.source)?.name === OIL_SPILL)) ? handsNow(world, storyId, personId) : null;
 }
 
 /**
@@ -410,6 +415,8 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
   if (!person) throw new UserError("That person isn't in this world.", 404);
   const inScene = sceneIds(world, storyId);
   if (!inScene.includes(person.id)) throw new UserError(`${person.name} is not in the scene.`);
+  // Getting somebody out of a rope is one more thing done with the hands, in a fight or out of one (breakfree.ts; docs/rulebook.md R270).
+  if (r.action === UNTIE_ID || r.action === SLIP_ID) return breakFree(world, storyId, { personId: person.id, targetId: r.action === SLIP_ID ? person.id : whole(r.target), does: "break" }, { writing: opts.writing });
   const sheet = selfIn(world, storyId, person.id);
   const uses = usesNow(world, storyId, person.id) ?? (typeof r.action === "string" && r.action.startsWith(CARRIED_ID) ? handsNow(world, storyId, person.id) : null);
   if (!uses) throw new UserError(`${person.name}'s sheet does not say which class they are. Give them a class on their own page first.`, 409);
@@ -523,7 +530,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     if (!told) notes.push(...why);
     if (leaves.length === 0) return;
     // What lasts by the hour lasts outside a fight as well, by the story's clock (Antitoxin).
-    const keeps = fighting ? leaves : leaves.filter((l) => l.minutes !== undefined);
+    const keeps = fighting ? leaves : leaves.filter((l) => l.minutes !== undefined || l.lasts);
     if (keeps.length < leaves.length) unkept = true;
     if (keeps.length > 0) gives.push(...givenFrom(keeps, { personId: target.id, who: target.name, speed: vitalsNow(world, storyId, target.id).speed, dex: abilityModifier(sheetIn(world, storyId, target.id).scores.dex) }, person.id, source, save).map((g) => (g.minutes !== undefined && scene.storyTime ? { ...g, since: scene.storyTime } : g)));
   };
@@ -580,6 +587,8 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
   const feebleOff = feeble ? dieOf(person.id, feebleDie(feeble)) : 0;
   if (feeble) said.push(feebleDamageWhy(feeble, feebleOff));
   const wholeOf = (amount: number): number => Math.max(0, amount - feebleOff);
+  /** What somebody was tied up with by it, which is on them now. */
+  let tiedWith: string | undefined;
   for (const ask of asked) {
     const target = world.getPerson(ask.target);
     if (!target || !inScene.includes(target.id)) throw new UserError("Everyone it is used on has to be in the scene.");
@@ -648,6 +657,14 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     if (ask.heal && ask.heal > 0 && save.success) touch(target, mending(world, storyId, target, ask.heal, maxOf(target.id)));
     // First aid that came out well: whoever lies there is no longer dying.
     if (ask.aids !== undefined && save.success) aid(ask.aids);
+    // A knot that holds: it is on them from here, and no longer in anybody's pack (docs/rulebook.md R270).
+    if (ask.binds && save.success) {
+      const bound = world.getPerson(ask.binds.target);
+      if (!bound || !inScene.includes(bound.id)) throw new UserError("Everyone it is used on has to be in the scene.");
+      const before = gives.length;
+      leave(bound, ask.binds.leaves);
+      if (gives.length > before) tiedWith = ask.binds.uses;
+    }
     leave(target, left, { ability: ask.ability, dc: ask.dc }, spared);
   }
 
@@ -676,6 +693,13 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
       cards.push(c.id);
       notes.push(cardOff(c.name, target.name));
     }
+  }
+
+  // And so is oil on the ground (spills.ts; docs/rulebook.md R271).
+  if (out.lights) {
+    const burns = alight(world, storyId, person, [out.lights]);
+    gives.push(...burns.gives);
+    lifts.push(...burns.lifts);
   }
 
   // A light of theirs is lit, set down, taken up or put out (lamps.ts; docs/rulebook.md R245).
@@ -826,7 +850,8 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     notes,
   };
   // What it does to what they carry: a kit used up, a thing made.
-  const usedUp = out.uses ? takesOne(packFor(world, person.id).things, out.uses) : undefined;
+  const gone = out.uses ?? tiedWith;
+  const usedUp = gone ? takesOne(packFor(world, person.id).things, gone) : undefined;
   if (usedUp?.opens) notes.push(opensSays(person.name, usedUp.opens));
   const things = [...(out.emptied ? [{ name: out.kit!, count: -1 }] : []), ...(usedUp?.things ?? []), ...(out.made ? [{ name: out.made, count: 1 }] : [])];
   if (out.emptied) said.push(`That was the last of the ${out.kit}.`);

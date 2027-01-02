@@ -27,6 +27,11 @@ export interface Spill {
   /** What a failed one leaves, and the damage it does. */
   leaves: readonly Leaves[];
   hurts?: { count: number; sides: number; plus?: number; kind: string };
+  /** What it is among somebody's belongings, where it goes by another name there, and what the button for it is called. */
+  thing?: string;
+  button?: string;
+  /** It asks no saving throw of anybody: what it does instead, for the panel (docs/rulebook.md R271). */
+  plain?: string;
   /** Only level ground holds it: nothing with a boulder or a table in the middle of it. */
   level?: true;
   /** It snaps shut on the first who steps on it, and is then no more there for anybody else. */
@@ -94,10 +99,32 @@ export const SPILLS: readonly Spill[] = [
   },
 ];
 
+/**
+ * Oil on the ground (docs/rulebook.md R271). equipment/adventuring-gear/oil-1-sp: "You can take the Utilize action to pour an
+ * Oil flask on level ground to cover a 5-foot-square area within 5 feet of yourself. If lit, the oil burns until the end of
+ * the turn 2 rounds from when the oil was lit (or 12 seconds) and deals 5 Fire damage to any creature that enters the area or
+ * ends its turn there. A creature can take this damage only once per turn."
+ */
+export const OIL_SPILL = "Spilled Oil";
+export const OIL_FIRE = "Burning Oil";
+export const FIRE_ROUNDS = 2;
+export const FIRE_HURTS = 5;
+const burns = `it burns for ${FIRE_ROUNDS} rounds, and does ${FIRE_HURTS} Fire damage to whoever comes into it or ends their turn there, once in a turn`;
+const oil = { feet: 5, within: 5, dc: 0, leaves: [], risks: "", came: (): string => "" };
+const POURED: Spill = { ...oil, name: OIL_SPILL, thing: "Oil", also: ["Flask of Oil", "Oil Flask"], button: "Pour out oil", area: "the spilled oil", level: true, plain: `It does nothing by itself. Once somebody lights it, ${burns}.`, laid: (who) => `${who} pours a flask of oil over the ground.` };
+const ALIGHT: Spill = { ...oil, name: OIL_FIRE, also: [], area: "the burning oil", plain: burns, laid: (who) => `${who} sets the oil alight.` };
+/** The spells that set what is on the ground alight: "Flammable objects in the area that aren't being worn or carried start burning." */
+export const IGNITES: ReadonlySet<string> = new Set(["Burning Hands", "Delayed Blast Fireball", "Fireball", "Fire Storm", "Flaming Sphere", "Meteor Swarm"]);
+/** What the button that lights it is asked for by. */
+export const LIGHT_OIL_ID = "carried-light-oil";
+
+/** Everything that is laid out of a pack. */
+export const LAID: readonly Spill[] = [...SPILLS, POURED];
+
 /** What a name on a line stands for: the same person's second bag goes by "Caltrops (2)". */
 export const spillOf = (source: string): Spill | undefined => {
   const name = source.replace(/ \(\d+\)$/, "");
-  return SPILLS.find((s) => s.name === name);
+  return [...LAID, ALIGHT].find((s) => s.name === name);
 };
 
 /** Whether a hunting trap has somebody on its chain: nothing pushes or draws them farther than that lets them go. */
@@ -118,5 +145,9 @@ export const spillLeaves = (s: Spill): Leaves => ({
   until: "fight",
   out: 0,
   flat: true,
+  ...(s === ALIGHT ? { until: "minute" as const, rounds: FIRE_ROUNDS, enters: { ability: "", leaves: [], when: "end" as const, once: true as const, hurts: { count: 0, sides: 0, plus: FIRE_HURTS, kind: "Fire" } } } : s.plain ? {} : {
   enters: { ability: "dex", leaves: s.leaves, comes: true, ...(s.hurts ? { hurts: s.hurts } : {}), ...(s.once ? { times: 1 } : {}) },
+  }),
 });
+/** The same of oil that burns now. */
+export const fireLeaves = (): Leaves => spillLeaves(ALIGHT);

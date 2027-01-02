@@ -26,6 +26,7 @@ import {
   type Stood,
   DAMAGE_TYPES,
 } from "../../shared/rulebook-full.ts";
+import { bondOn, bondTold } from "../../shared/rulebook-bonds.ts";
 import { turnedNow } from "../../shared/rulebook-curses.ts";
 import { HARM_ABILITIES } from "../../shared/rulebook-harm.ts";
 import { conditionsFor } from "../../shared/rulebook-attack.ts";
@@ -523,6 +524,13 @@ export function hurtLines(world: WorldDb, storyId: number): string {
     const was = becameOf(world, storyId, s.personId);
     return was ? [`- ${s.name}: ${turnedNow(was)}.`] : [];
   }));
+  // So is whoever is tied up, which nobody's fight ends (docs/rulebook.md R270).
+  const lasting = lastingNow(world, storyId);
+  for (const g of lasting) {
+    const tied = bondOn(g);
+    if (!tied || g.breaks === undefined || !sceneIds(world, storyId).includes(g.personId)) continue;
+    lines.push(`- ${world.getPerson(g.personId)?.name ?? g.who}: ${bondTold(tied, lasting.some((x) => x.what === "restrained" && x.personId === g.personId && x.source === g.source && x.by === g.by))}.`);
+  }
   // A familiar that was struck down is in no scene, but the scene's own list still names it: the narrator is told it is gone.
   lines.push(...vanished(world, storyId).map((v) => `- ${v.name}: ${familiarGone(v.holder)}.`));
   if (lines.length === 0) return "";

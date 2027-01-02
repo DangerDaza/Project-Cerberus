@@ -22,7 +22,7 @@ import { coverOf, drawnTo, feetApart, SQUARE_FEET, type Stand } from "../../shar
 import { ROLLING, reachFeet } from "../../shared/rulebook-area.ts";
 import { spellArea } from "../../shared/rulebook-zone.ts";
 import { ATTACK_EFFECTS, PLAIN_ATTACK, attacksOf, averageOf, conditionsFor, planAttack, type Attack, type DamagePart } from "../../shared/rulebook-attack.ts";
-import { breakable, breakRule, freeable, midst } from "../../shared/rulebook-breakfree.ts";
+import { breakable, breakRule, freeable, midst, mundane } from "../../shared/rulebook-breakfree.ts";
 import { LEAST_WORTH, bindWorth, choose, closeTo, d20Chance, dangerOf, dealt, fellChance, findWorth, freeWorth, guardWorth, harmWorth, healWorth, lightWorth, lossOf, slotWorth, steadyWorth, type Blow, type Choice, type Weighed } from "../../shared/rulebook-choose.ts";
 import { classStateOf, rageDamage, levelIn } from "../../shared/rulebook-classes.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
@@ -34,6 +34,7 @@ import { listed, thingKey } from "../../shared/rulebook-goods.ts";
 import { freeHands, handsWhy, heldBy } from "../../shared/rulebook-grapple.ts";
 import { goesOn } from "../../shared/rulebook-goes-on.ts";
 import { isMark } from "../../shared/rulebook-held.ts";
+import { freeChance } from "./breakfree.ts";
 import { type Knows, breaksIt, helps, holdsOn, keepsDown, liesThere, mightOf, soakWorth, soaksSay } from "./helps.ts";
 import { castingsOf, keepsWorth, smiteAt } from "./spellhelps.ts";
 import { throwsOf } from "./flasks.ts";
@@ -756,7 +757,9 @@ function deedsOf(m: Mind): Deed[] {
   const heldWorth = (hold: Given): number => {
     const w = weigh(hold.personId);
     const gnaw = gnawed(hold);
-    return freeWorth({ restrained: hold.what === "restrained" || midst(hold), grip: dealt(w.incoming) * 0.3, sure: gnaw, danger: Math.max(dangerOf(w) * 0.3, gnaw > 0 ? fellChance(w.hp, [{ chance: 1, deals: gnaw }]) : 0), loss: lossOf(w), better: 0 });
+    // Manacles fixed to something hold them in place as well, and on their wrists alone they spoil their blows.
+    const fast = hold.what === "restrained" || midst(hold) || lasting.some((g) => g.what === "restrained" && g.personId === hold.personId && g.by === hold.by && g.source === hold.source);
+    return freeWorth({ restrained: fast, grip: dealt(w.incoming) * 0.3, sure: gnaw, danger: Math.max(dangerOf(w) * 0.3, gnaw > 0 ? fellChance(w.hp, [{ chance: 1, deals: gnaw }]) : 0), loss: lossOf(w), better: hold.what === "maimed" && !fast ? 0.3 * mightOf(k, hold.personId) : 0 });
   };
   if (free(["action"])) {
     // Somebody reaches in for a friend, where what holds them lets another try (docs/rulebook.md R235).
@@ -764,7 +767,7 @@ function deedsOf(m: Mind): Deed[] {
       const at = midst(hold) ? hold.by : hold.personId;
       if (!handy(hold.personId) || (at === hold.personId && !friends.some((f) => f.personId === at))) continue;
       if (board && !spotFor(world, storyId, id, at, byHand)) continue;
-      const chance = breakRule(hold.source).sure ? 1 : bestWay(world, storyId, { id, name: me.name }, "check", hold.breaks!, "", hold.by, [{ ability: "str", skill: "athletics" }]).chance;
+      const chance = freeChance(world, storyId, { id, name: me.name }, hold);
       const stings = hold.stings ? takenOf([{ ...hold.stings, plus: hold.stings.plus ?? 0, kind: hold.stings.kind as DamagePart["kind"] }], id) : 0;
       add({ key: `free/${hold.personId}/${hold.source}`, worth: chance * heldWorth(hold) * 0.8 - (stings > 0 ? 0.25 * stings + fellChance(weigh(id).hp, [{ chance: 1, deals: stings }]) * lossOf(weigh(id)) : 0), takes: "action", says: midst(hold) ? `${me.name} goes to pull ${nameOf(hold.personId)} out.` : `${me.name} goes to get ${nameOf(hold.personId)} free.`, run: () => {
         if (!stepUp(world, storyId, id, at, byHand)) throw new UserError("Not within reach.");
@@ -772,9 +775,10 @@ function deedsOf(m: Mind): Deed[] {
       } });
     }
     for (const hold of breakable(lasting, id).slice(0, 1)) {
-      const tries = breakRule(hold.source).tries;
-      const chance = bestWay(world, storyId, { id, name: me.name }, tries?.kind ?? "check", hold.breaks!, tries ? hold.what : breakRule(hold.source).is ? "" : "restrained", hold.by, [tries ? { ability: tries.ability, skill: tries.skill ?? "" } : { ability: "str", skill: "athletics" }]).chance;
-      add({ key: `break/${hold.source}`, worth: chance * heldWorth(hold), takes: "action", says: nature ? "" : `${me.name} strains to get free of ${hold.source}.`, run: () => void grab(world, storyId, { personId: id, targetId: id, does: "break", by: hold.by, source: hold.source }, { writing: false }) });
+      // Freedom of Movement gets them out of what has no magic in it, for 5 feet of movement (docs/rulebook.md R270).
+      const easy = slips && mundane(hold.source);
+      const chance = easy ? 1 : freeChance(world, storyId, { id, name: me.name }, hold);
+      add({ key: `break/${hold.source}`, worth: chance * heldWorth(hold), takes: easy ? "free" : "action", says: nature ? "" : `${me.name} strains to get free of ${breakRule(hold.source).is ?? hold.source}.`, run: () => void grab(world, storyId, { personId: id, targetId: id, does: "break", by: hold.by, source: hold.source }, { writing: false }) });
     }
   }
 

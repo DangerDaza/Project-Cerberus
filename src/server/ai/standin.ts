@@ -929,6 +929,8 @@ export function standinTell(req: AiRequest): string {
     answer.says = says(`${turn} kneels beside ${named}.`);
     answer.roll = { who: turn, kind: "check", ability: "Wisdom", skill: "Medicine", difficulty: "easy", for: `keeping ${named} alive`, yes: { says: `The bleeding stops. Only healing would wake ${named}.`, does: [{ do: "first aid", who: named }] }, no: { says: "It does not stop." } };
   } else if (said.includes("potion") && named) answer.does = [{ do: "potion", who: named, from: own, with: "Potion of Healing" }];
+  else if (/\bpour\w*\b.*\boil\b/.test(said)) answer.does = [{ do: "use", who: turn, with: "Oil", target: "" }];
+  else if (/\blight\b.*\boil\b/.test(said)) answer.does = [{ do: "use", who: turn, with: "Tinderbox", target: "" }];
   else if (/\b(?:spread|spill|set)\b.*\b(?:caltrops|ball bearings|hunting trap)\b/.test(said)) answer.does = [{ do: "use", who: turn, with: /\b(?:caltrops|ball bearings|hunting trap)\b/.exec(said)![0] }];
   else if (/\bthrow\b/.test(said) && foe) answer.does = [{ do: "use", who: turn, with: /\bnet\b/.test(said) ? "Net" : (/\b(?:acid|alchemist's fire|holy water|oil)\b/.exec(said)?.[0] ?? ""), target: foe }];
   else if (/\bberr(?:y|ies)\b/.test(said)) answer.does = [{ do: "berry", who: named || turn }];

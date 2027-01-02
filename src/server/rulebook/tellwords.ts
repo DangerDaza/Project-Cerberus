@@ -33,9 +33,9 @@ What the app can do, under "does", three things at most
 - {"do": "first aid", "who": "the one who is down"}: they stop dying, and stay unconscious. A Medicine check (Wisdom, easy) unless a Healer's Kit is used.
 - {"do": "potion", "who": "who drinks it", "from": "who carries it", "with": "Potion of Healing"}: only one that someone is listed as carrying. This does wake someone who is down.
 - {"do": "berry", "who": "who eats it", "from": "who carries them"}: one of the berries a spell made, only where someone is listed as carrying them. Whoever eats one does it themselves, in their own turn, so someone who is down cannot be fed one. It is counted by itself, so "uses" is "none" for it.
-- {"do": "use", "who": "", "with": "", "target": ""}: something "who" is listed as carrying. Acid, Alchemist's Fire, Holy Water, Oil or a Net is thrown at "target", in place of a blow, and the app rolls whether it gets them. Antitoxin is drunk. Basic Poison is put on a weapon, and "target" is then the weapon. Caltrops, Ball Bearings and a Hunting Trap are laid on the ground between them and whoever comes, and the app rolls for whoever steps there. It is counted by itself, so "uses" is "none" for it.
+- {"do": "use", "who": "", "with": "", "target": ""}: something "who" is listed as carrying. Acid, Alchemist's Fire, Holy Water, Oil or a Net is thrown at "target", in place of a blow, and the app rolls whether it gets them. Antitoxin is drunk. Basic Poison is put on a weapon, and "target" is then the weapon. Caltrops, Ball Bearings and a Hunting Trap are laid on the ground between them and whoever comes, and the app rolls for whoever steps there. Oil with no "target" is poured out over the ground, and a Tinderbox sets light to oil that lies on the ground right beside them. A Rope, a Chain or Manacles go on "target", who has to be held, helpless or caught already, and the app rolls whether they are got on. It is counted by itself, so "uses" is "none" for it.
 - {"do": "grab", "who": "", "target": ""}: takes hold of someone, who then cannot move away. {"do": "shove down", "who": "", "target": ""} puts them on the ground, {"do": "shove back", "who": "", "target": ""} drives them off. Each is in place of a blow, and the app rolls whether it works.
-- {"do": "break free", "who": "", "target": "who holds them"}: someone who is held tries to get loose, or pulls off what clings to them, or to a friend right beside them: "target" is then the one that clings. Someone inside what swallowed them climbs out of it in the same way, once it is dead. Someone in the middle of something that closed over them or swept them up fights to get out in the same way, and a friend beside it pulls them out: "target" is then whoever is in there. The app settles whether it works. {"do": "let go", "who": "", "target": "whom they hold"} takes no effort.
+- {"do": "break free", "who": "", "target": "who holds them"}: someone who is held tries to get loose, or pulls off what clings to them, or to a friend right beside them: "target" is then the one that clings. Someone inside what swallowed them climbs out of it in the same way, once it is dead. Someone in the middle of something that closed over them or swept them up fights to get out in the same way, and a friend beside it pulls them out: "target" is then whoever is in there. Someone bound or caught in something gets out of it in the same way, and a friend beside them gets them out of it: "target" is then whoever is in it. The app settles whether it works. {"do": "let go", "who": "", "target": "whom they hold"} takes no effort.
 - {"do": "put out", "who": "", "target": "who is on fire"}: someone who is burning drops and rolls until the fire is out, or a friend right beside them smothers it; for oneself, "who" and "target" are the same. Only when somebody is given to you as on fire. It takes their action.
 - {"do": "stanch", "who": "", "target": "who is bleeding"}: someone whose wound will not stop bleeding closes it, or a friend right beside them does; for oneself, "who" and "target" are the same. Only when somebody is given to you as bleeding from such a wound. The app rolls whether it is closed, and it takes their action.
 - {"do": "cut free", "who": "", "target": "who is in the web"}: someone who is stuck in a web strikes at the web itself, or a friend right beside them does it for them; for oneself, "who" and "target" are the same. Only when somebody is given to you as stuck in a web. It is in place of a blow, and the app rolls whether the web gives.
@@ -87,6 +87,8 @@ export interface TellPerson {
   burning: boolean;
   /** Stuck in a web that can be cut (docs/rulebook.md R225). */
   webbed?: boolean;
+  /** Caught in a net, or tied up, and with what (docs/rulebook.md R270). */
+  caught?: string;
   /** Bleeding from a wound that has to be stanched (docs/rulebook.md R262). */
   bleeding?: boolean;
   /** What clings to them, by name, and to whom they cling (src/shared/rulebook-clings.ts). */
@@ -127,6 +129,7 @@ const personLines = (p: TellPerson, own: string): string =>
     p.burning ? "On fire." : "",
     p.bleeding ? "Bleeding from a wound that will not close by itself." : "",
     p.webbed ? "Stuck fast in a web, and can go nowhere until it is cut." : "",
+    p.caught ? `Bound or caught, and can be got out of it: ${p.caught}.` : "",
     p.ready ? `Holds back with: ${p.ready}.` : "",
     p.near.length > 0 ? `Within reach of: ${p.near.join(", ")}.` : "",
     p.held.length > 0 ? `Held fast by: ${p.held.join(", ")}.` : "",
@@ -279,7 +282,7 @@ export function readTell(answer: string, people: readonly { personId: number; na
       case "cut free":
       case "cut loose":
       case "cut":
-        return { do: "grab", who: must(d.who), target: must((HANDS[kind] === "douse" || HANDS[kind] === "stanch" || HANDS[kind] === "cut") && !d.target ? d.who : d.target), does: HANDS[kind]! };
+        return { do: "grab", who: must(d.who), target: must((HANDS[kind] === "escape" && named(d.target) === undefined) || (HANDS[kind] === "douse" || HANDS[kind] === "stanch" || HANDS[kind] === "cut") && !d.target ? d.who : d.target), does: HANDS[kind]! };
       case "hide":
         return { do: "hide", who: must(d.who) };
       // The Search action for whoever is hidden from them (src/shared/rulebook-search.ts).

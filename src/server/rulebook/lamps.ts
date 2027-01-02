@@ -39,25 +39,30 @@ export function lampsNow(world: WorldDb, storyId: number, person: Who, scene: re
   const on = lastingNow(world, storyId);
   const mine = lampsOf(on, person.id);
   if (!carries && mine.length === 0) return undefined;
+  return {
+    lit: mine.map((g) => ({ name: lampNamed(g.source)!.name, held: heldOf(g), ...(heldOf(g) === "down" && (!g.lies || nearBy(standHere(world, storyId, person.id).me)(g.lies)) ? { near: true as const } : {}) })),
+    flame: flameBy(world, storyId, person, scene),
+    hand: freeHands(sheetIn(world, storyId, person.id).worn, on, person.id) > 0,
+  };
+}
+
+/**
+ * Whether something burns within their reach that a torch is held to: another torch, a campfire, somebody on fire. No flame
+ * of Produce Flame is one: it "emits no heat and ignites nothing" (spells/spell-descriptions/produce-flame).
+ */
+export function flameBy(world: WorldDb, storyId: number, person: Who, scene: readonly number[]): boolean {
+  const on = lastingNow(world, storyId);
   const { board, me } = standHere(world, storyId, person.id);
   const near = nearBy(me);
-  /**
-   * Something burns within their reach that a torch is held to: another torch, a campfire, somebody on fire. No flame of
-   * Produce Flame is one: it "emits no heat and ignites nothing" (spells/spell-descriptions/produce-flame).
-   */
-  const flame =
+  return (
     (board?.ground.light?.fires ?? []).some(near) ||
     on.some((g) => {
       if (!(lampNamed(g.source) && g.what === "glows" && !g.cast) && g.what !== "burning") return false;
       if (g.lies) return near(g.lies);
       const there = board ? standOf(board, g.personId) : undefined;
       return scene.includes(g.personId) && (!me || (there !== undefined && near(there)));
-    });
-  return {
-    lit: mine.map((g) => ({ name: lampNamed(g.source)!.name, held: heldOf(g), ...(heldOf(g) === "down" && (!g.lies || near(g.lies)) ? { near: true as const } : {}) })),
-    flame,
-    hand: freeHands(sheetIn(world, storyId, person.id).worn, on, person.id) > 0,
-  };
+    })
+  );
 }
 
 /** What the line of doing something with a light leaves and ends: a light that changes hands burns on for as long as it would have. */

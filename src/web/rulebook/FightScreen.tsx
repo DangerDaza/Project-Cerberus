@@ -36,7 +36,7 @@ import { lampNamed, lampsOf } from "../../shared/rulebook-lamps.ts";
 import { areaAt, areaCast, areaWords, bestArea, isAimed, isCaught, laidWhy, spellArea, spillArea, spillWhy, squaresIn } from "../../shared/rulebook-zone.ts";
 import { spillOf } from "../../shared/rulebook-spills.ts";
 import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
-import { breakAsks, breakButton, breakable, breakRule, freeable, midst } from "../../shared/rulebook-breakfree.ts";
+import { breakButton, breakTakes, breakable, breakRule, breakSure, freeable, midst, mundane } from "../../shared/rulebook-breakfree.ts";
 import { DETACH_FEET, clingsTo } from "../../shared/rulebook-clings.ts";
 import { swallowedIn } from "../../shared/rulebook-swallow.ts";
 import { SWAPS, canSwap, isCrossbow, isRangedWeapon, masteryOf, propertiesOf } from "../../shared/rulebook-mastery.ts";
@@ -654,7 +654,9 @@ export function FightScreen({
   const pulls = (g: Given): string => (g.what === "attached" ? nameOf(g.by) : "");
   /** What they are in the middle of, and are to come out of (docs/rulebook.md R235). */
   const outOf = (g: Given): string => (midst(g) ? nameOf(g.by) : "");
-  const triedBy = (g: Given): string => (breakRule(g.source).sure ? "no roll" : `${breakAsks(g.source)} against ${g.breaks}`);
+  const triedBy = (g: Given, own = true): string => breakTakes(g, own);
+  /** Freedom of Movement gets them out of a rope or a net for 5 feet of movement (docs/rulebook.md R270). */
+  const slipsOut = (g: Given): boolean => loose && mundane(g.source);
   const frees = freeable(lasting, fight.fighters.filter((f) => f.side === now?.side && f.personId !== fight.turn).map((f) => f.personId));
   const breakOut = (personId: number, g: Given): void =>
     void byPlayer(() => actions.grab({ personId, targetId: g.personId, does: "break", by: g.by, source: g.source })).then((ok) => {
@@ -1381,7 +1383,7 @@ export function FightScreen({
           </Button>
         ))}
         {holds.map((g) => (
-          <Button key={`break/${g.by}/${g.source}`} disabled={held || left.actions <= 0} title={`Their action: ${triedBy(g)}`} onClick={() => breakOut(fight.turn, g)} data-grab="break">
+          <Button key={`break/${g.by}/${g.source}`} disabled={held || (slipsOut(g) ? feetLeft(left, walks) < SLIP_FEET : left.actions <= 0)} title={slipsOut(g) ? `${UNBOUND}: 5 feet of movement, and no roll` : `Their action: ${triedBy(g)}`} onClick={() => breakOut(fight.turn, g)} data-grab="break">
             {breakButton(g.source, pulls(g), outOf(g))}
           </Button>
         ))}
@@ -1458,7 +1460,7 @@ export function FightScreen({
           );
         })}
         {frees.map((g) => (
-          <Button key={`free/${g.personId}/${g.by}/${g.source}`} disabled={held || left.actions <= 0} title={`Their action: ${triedBy(g)}, to free ${nameOf(g.personId)}${g.stings ? `. Reaching in does them ${hurtsDice(g.stings)} ${g.stings.kind} damage` : ""}`} onClick={() => breakOut(fight.turn, g)} data-grab="break-other">
+          <Button key={`free/${g.personId}/${g.by}/${g.source}`} disabled={held || left.actions <= 0} title={`Their action: ${triedBy(g, false)}, to free ${nameOf(g.personId)}${g.stings ? `. Reaching in does them ${hurtsDice(g.stings)} ${g.stings.kind} damage` : ""}`} onClick={() => breakOut(fight.turn, g)} data-grab="break-other">
             {outOf(g) ? breakButton(g.source, "", outOf(g), nameOf(g.personId)) : pulls(g) ? `Pull ${pulls(g)} off ${nameOf(g.personId)}` : `Free ${nameOf(g.personId)} of ${breakRule(g.source).is ?? g.source}`}
           </Button>
         ))}
@@ -1487,7 +1489,7 @@ export function FightScreen({
         {commandsQuick(classStateOf(sheet)) &&
           pets.flatMap((p) =>
             breakable(lasting, p.f.personId).map((g) => (
-              <Button key={`break/${p.f.personId}/${g.by}/${g.source}`} disabled={held || !left.bonus || p.left.actions <= 0} title={`A Bonus Action: ${breakRule(g.source).sure ? "no roll" : `${p.f.name} makes ${triedBy(g)}`}`} onClick={() => breakOut(p.f.personId, g)} data-grab="companion-break">
+              <Button key={`break/${p.f.personId}/${g.by}/${g.source}`} disabled={held || !left.bonus || p.left.actions <= 0} title={`A Bonus Action: ${breakSure(g.source, true) ? "no roll" : `${p.f.name} makes ${triedBy(g)}`}`} onClick={() => breakOut(p.f.personId, g)} data-grab="companion-break">
                 {p.f.name}: {breakButton(g.source, pulls(g), outOf(g)).replace(/^(Pull|Get)/, (w) => w.toLowerCase())}
               </Button>
             )),
@@ -1922,10 +1924,10 @@ export function FightScreen({
     if (!map || form) return null;
     if (area && spill) {
       return (
-        <div className="fight-offer" role="group" aria-label={`Where ${spill.area} go`} data-map-aim>
+        <div className="fight-offer" role="group" aria-label={`Where ${spill.area} ${spill.plain ? "goes" : "go"}`} data-map-aim>
           <p aria-live="polite">
-            <b>{spill.name}</b> {spill.once ? "takes one square" : `cover a ${spill.feet}-foot square`}, within {spill.within} feet of {nameOf(lay!.personId)}. Whoever comes onto it makes a Dexterity saving throw against {spill.dc}, or they {spill.risks}.
-            {laid?.why ? <b data-map-wrong> {laid.why}</b> : inIt.length > 0 && ` ${listOf(inIt.map((f) => f.name))} ${inIt.length === 1 ? "stands" : "stand"} there already, and ${inIt.length === 1 ? "makes" : "make"} none for staying.`}
+            <b>{spill.name}</b> {spill.once ? "takes one square" : `cover${spill.plain ? "s" : ""} a ${spill.feet}-foot square`}, within {spill.within} feet of {nameOf(lay!.personId)}. {spill.plain ?? `Whoever comes onto it makes a Dexterity saving throw against ${spill.dc}, or they ${spill.risks}.`}
+            {laid?.why ? <b data-map-wrong> {laid.why}</b> : inIt.length > 0 && ` ${listOf(inIt.map((f) => f.name))} ${inIt.length === 1 ? "stands" : "stand"} there already${spill.plain ? "" : `, and ${inIt.length === 1 ? "makes" : "make"} none for staying`}.`}
           </p>
           <p className="fine">Press where it goes, or drag it.{FINGERS && " Two fingers move the map."}</p>
           <div className="fight-moves">
@@ -1940,7 +1942,7 @@ export function FightScreen({
               Cancel
             </Button>
             <Button look="primary" disabled={held || areaStops !== ""} onClick={layIt} data-map-go>
-              {spill.once ? "Set" : "Spread"} {spill.area}
+              {spill.plain ? spill.button : `${spill.once ? "Set" : "Spread"} ${spill.area}`}
             </Button>
           </div>
         </div>

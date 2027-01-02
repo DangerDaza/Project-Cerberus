@@ -7,13 +7,14 @@
 // What is used up leaves their belongings with the same line, and comes back with it when the line is taken back.
 
 import type { ActionDef, Ask, ClassState, UseNow, UsePerson } from "./rulebook-classes.ts";
+import { BONDS, SLIP_ID, UNTIE_ID, bondAsks, bondLeaves, tiesCame, tiesSays, undoAsks, wayAsks, type Bond } from "./rulebook-bonds.ts";
 import { aKind } from "./rulebook-kind.ts";
 import { BURNS } from "./rulebook-fire.ts";
 import { thingKey, type Thing } from "./rulebook-goods.ts";
 import { LAMPS, TINDERBOX, glowWords, lampIn, lampLine, lampNamed, type Held, type LampNow, type LampTurn } from "./rulebook-lamps.ts";
 import type { AreaAt } from "./rulebook-map.ts";
 import { abilityModifier, type CreatureSize } from "./rulebook-play.ts";
-import { SPILLS, TRAP } from "./rulebook-spills.ts";
+import { LAID, LIGHT_OIL_ID, OIL_FIRE, TRAP, spillOf } from "./rulebook-spills.ts";
 
 /** What these are listed under, in place of a class feature. */
 export const CARRIED = "Carried";
@@ -98,10 +99,13 @@ export const kitIn = (things: readonly Thing[]): Thing | undefined => find(thing
 
 /** Whether any of these is in a pack at all: where none is, the server asks nothing more of the map or of who sees whom. */
 export const usable = (things: readonly Thing[]): boolean =>
-  things.some((t) => t.count > 0 && POTIONS[thingKey(t.name)] !== undefined) || [ANTITOXIN, HEALERS_KIT, BASIC_POISON].some((n) => find(things, n)) || FLASKS.some((f) => find(things, f.name, f.also)) || spillable(things);
+  things.some((t) => t.count > 0 && POTIONS[thingKey(t.name)] !== undefined) || [ANTITOXIN, HEALERS_KIT, BASIC_POISON].some((n) => find(things, n)) || FLASKS.some((f) => find(things, f.name, f.also)) || spillable(things) || binding(things);
+
+/** Whether there is anything among them to tie somebody up with (src/shared/rulebook-bonds.ts). */
+export const binding = (things: readonly Thing[]): boolean => BONDS.some((b) => find(things, b.name, b.also));
 
 /** Whether there is anything among them that is laid on the ground (src/shared/rulebook-spills.ts). */
-export const spillable = (things: readonly Thing[]): boolean => SPILLS.some((s) => find(things, s.name, s.also));
+export const spillable = (things: readonly Thing[]): boolean => LAID.some((s) => find(things, s.thing ?? s.name, s.also));
 
 // ---- what the server tells of the moment ------------------------------------------------------------
 
@@ -119,6 +123,10 @@ export interface CarriedAt {
   lies?: "dying" | "out";
   /** They fight on the other side. */
   against?: true;
+  /** They have the Grappled, Incapacitated or Restrained condition: whoever does can be tied up. */
+  held?: true;
+  /** What they are tied up with, by its name. */
+  bound?: readonly string[];
 }
 
 /** What `UseNow` says of all this: nothing where there is neither anything to use nor anybody to help. */
@@ -131,6 +139,10 @@ export interface Carrying {
   blades: readonly { attack: string; weapon: string; flies: boolean }[];
   /** Where each thing that is laid on the ground goes when nobody says, by its name, or why nothing can be laid. */
   lays?: { why: string; at: Readonly<Record<string, AreaAt>> };
+  /** Oil that lies on the ground and does not burn yet: what of it is within 5 feet of them, and whether something burns within their reach to light it from (docs/rulebook.md R271). */
+  oils?: { near: readonly { by: number; source: string }[]; flame: boolean };
+  /** What they are tied up with themself, by its name. */
+  bound?: readonly string[];
   /** Their torches and lanterns that burn, whether something burns within their reach to light another from, and whether they have a hand for it (docs/rulebook.md R245). */
   lamps?: { lit: readonly LampNow[]; flame: boolean; hand: boolean };
   /**
@@ -142,6 +154,10 @@ export interface Carrying {
 
 // ---- using them -----------------------------------------------------------------------------------
 
+/** What a pair of manacles is put on. */
+const LOOSE = "wrists";
+const FIXED = "fixed";
+const capital = (s: string): string => s[0]!.toUpperCase() + s.slice(1);
 const left = (n: number): string => (n <= 0 ? "That was the last one." : `${n} left.`);
 const sum = (dice: readonly number[]): number => dice.reduce((a, b) => a + b, 0);
 const thrown = (roll: (sides: number) => number, count: number, sides: number): number[] => Array.from({ length: count }, () => roll(sides));
@@ -157,7 +173,9 @@ const idOf = (name: string): string => `${CARRIED_ID}${name.toLowerCase().replac
 export function carriedNamed(name: string): string | undefined {
   const t: Thing = { name, count: 1 };
   const potion = POTIONS[thingKey(name)];
-  const known = potion?.name ?? FLASKS.find((f) => same(t, f.name, f.also))?.name ?? [ANTITOXIN, HEALERS_KIT, BASIC_POISON].find((n) => same(t, n)) ?? SPILLS.find((s) => same(t, s.name, s.also))?.name ?? lampNamed(name)?.name;
+  const known = potion?.name ?? FLASKS.find((f) => same(t, f.name, f.also))?.name ?? [ANTITOXIN, HEALERS_KIT, BASIC_POISON].find((n) => same(t, n)) ?? LAID.find((s) => same(t, s.name, s.thing ? [] : s.also))?.name ?? BONDS.find((b) => same(t, b.name, b.also))?.name ?? lampNamed(name)?.name;
+  // A tinderbox by itself is for what lies on the ground: a torch or a lantern is lit by its own name.
+  if (known === undefined && same(t, TINDERBOX)) return LIGHT_OIL_ID;
   return known === undefined ? undefined : idOf(known);
 }
 
@@ -294,16 +312,16 @@ export function carriedActions(s: ClassState, now: UseNow): ActionDef[] {
   }
 
   // docs/rulebook.md R238: laid on the map, and from then on it asks its saving throw of whoever comes into it.
-  for (const s of SPILLS) {
-    const t = find(c.things, s.name, s.also);
+  for (const s of LAID) {
+    const t = find(c.things, s.thing ?? s.name, s.also);
     if (!t) continue;
     const at = c.lays?.at[s.name];
     out.push({
       ...common,
       ...utilize,
       id: idOf(s.name),
-      name: s.name,
-      says: () =>
+      name: s.button ?? s.name,
+      says: () => s.plain ? `${theirs}: it covers a ${s.feet}-foot square of level ground within ${s.within} feet of them. ${s.plain} They carry ${t.count}.` :
         `${theirs}: ${s.name === TRAP ? "they set it on a free square" : `it covers a ${s.feet}-foot square`} within ${s.within} feet of them. Whoever comes onto it makes a Dexterity saving throw against DC ${s.dc}, or they ${s.risks}.${s.once ? " It snaps shut once." : " Whoever stands there already makes none for staying."} They carry ${t.count}.`,
       asks: (): Ask[] => (at ? [{ kind: "place", label: "Where it lies", spill: s.name, at }] : []),
       blocked: () => c.lays?.why || (at ? "" : `There is no free ground for it within ${s.within} feet of them.`),
@@ -314,6 +332,86 @@ export function carriedActions(s: ClassState, now: UseNow): ActionDef[] {
         notes: [left(t.count - 1)],
       }),
     });
+  }
+
+  // docs/rulebook.md R271: what was poured on the ground is lit as a torch is, by anybody beside it.
+  const oil = c.oils?.near[0];
+  if (c.oils)
+    out.push({
+      ...common,
+      id: LIGHT_OIL_ID,
+      name: "Light the oil",
+      // equipment/adventuring-gear/tinderbox-5-sp: "Using it to light a Candle, Lamp, Lantern, or Torch—or anything else with exposed fuel—takes a Bonus Action."
+      takes: "bonus",
+      price: "a Bonus Action",
+      says: () => `A Bonus Action: they set light to the oil on the ground within 5 feet of them. From then on ${spillOf(OIL_FIRE)!.plain}.`,
+      blocked: () => (oil ? "" : "The oil is out of their reach: it takes somebody within 5 feet of it.") || (find(c.things, TINDERBOX) || c.oils!.flame ? "" : `They have nothing to light it with: a ${TINDERBOX}, or something that burns within 5 feet.`),
+      run: () => ({ lights: oil!, line: `${now.who} sets the oil on the ground alight.`, notes: [] }),
+    });
+
+  // docs/rulebook.md R270: tied up with a rope, a chain or manacles, and undone again.
+  for (const b of BONDS) {
+    const t = find(c.things, b.name, b.also);
+    if (!t) continue;
+    const fits = (x: CarriedAt): boolean => !b.sizes || b.sizes.includes(x.size);
+    const ids = inReach((x) => x.hand).filter((id) => at(id)!.held && fits(at(id)!) && !at(id)!.bound?.includes(b.name));
+    const sizes = b.sizes ? "Small or Medium, and " : "";
+    out.push({
+      ...common,
+      ...utilize,
+      id: idOf(b.name),
+      name: b.name,
+      says: () =>
+        `${theirs}: they bind somebody within 5 feet who is ${sizes}Grappled, Incapacitated or Restrained, with ${wayAsks(b.tie)} against ${b.tie.dc}. ${b.wrists ? "Whoever is in them has Disadvantage on attack rolls, and is Restrained besides when they are fixed to something." : "Whoever is in it is Restrained."} It stays on after the fight. They get out with an action and ${bondAsks(b)}, and somebody else undoes ${b.many ? "them" : "it"} with an action (${undoAsks(b)}). They carry ${t.count}.`,
+      asks: (): Ask[] => [
+        { kind: "target", label: "Who is bound", self: false, others: true, only: ids, ...(ids.length > 0 ? { first: foe(ids).first ?? ids[0]! } : {}) },
+        ...(b.wrists ? [{ kind: "choice" as const, label: "What they are on", options: [{ id: LOOSE, name: "Their wrists alone" }, { id: FIXED, name: "Their wrists, and a chain or hook that is fixed in place" }] }] : []),
+      ],
+      blocked: () => (ids.length === 0 ? `Nobody within 5 feet ${b.sizes ? "whom they fit " : ""}is Grappled, Incapacitated or Restrained${c.at.some((x) => x.bound?.includes(b.name)) ? ", and not bound already" : ""}.` : ""),
+      run: ({ input }) => {
+        const p = named(input.target);
+        const there = p && at(p.personId);
+        if (!p || !there || p.personId === now.personId || p.dead) return { problem: "Say who is bound: someone else in the scene, and alive." };
+        if (there.hand) return { problem: there.hand };
+        if (!there.held) return { problem: `${p.name} is not Grappled, Incapacitated or Restrained, and nobody who is free to move lets themself be bound.` };
+        if (!fits(there)) return { problem: `${capital(b.is)} fit${b.many ? "" : "s"} nobody of ${p.name}'s size: it takes a Small or Medium creature.` };
+        if (there.bound?.includes(b.name)) return { problem: `${p.name} is in ${b.is} already.` };
+        const fixed = b.wrists === true && input.choice === FIXED;
+        return {
+          line: tiesSays(b, now.who, p.name, fixed),
+          saves: [{ target: now.personId, ability: b.tie.ability, skill: b.tie.skill, dc: b.tie.dc, fail: tiesCame(b, p.name, false), pass: tiesCame(b, p.name, true), binds: { target: p.personId, leaves: bondLeaves(b, fixed), uses: t.name } }],
+          notes: [],
+        };
+      },
+    });
+  }
+  // In a fight its screen has a button for each of these (src/shared/rulebook-breakfree.ts).
+  if (!now.fight) {
+    const names = (of: readonly string[]): string => of.map((n) => BONDS.find((b) => b.name === n)?.is ?? n).join(" and ");
+    const tied = c.at.filter((x) => x.bound !== undefined && x.personId !== now.personId);
+    if (tied.length > 0) {
+      const near = tied.filter((x) => x.hand === undefined).map((x) => x.personId);
+      out.push({
+        ...common,
+        id: UNTIE_ID,
+        name: "Untie somebody",
+        takes: "action",
+        price: "an action",
+        says: () => `They undo what binds somebody within 5 feet: ${tied.map((x) => `${named(x.personId)?.name ?? "somebody"} is in ${names(x.bound!)}`).join(", ")}. A rope or a chain takes no roll. Manacles take the key, which whoever put them on has, or ${undoAsks(BONDS.find((b) => b.lock)!).replace(/^the key, or /, "")}.`,
+        asks: (): Ask[] => [{ kind: "target", label: "Who is untied", self: false, others: true, only: near, ...(near[0] === undefined ? {} : { first: near[0] }) }],
+        run: () => ({ line: "" }),
+      });
+    }
+    for (const b of BONDS.filter((x) => c.bound?.includes(x.name)).slice(0, 1))
+      out.push({
+        ...common,
+        id: SLIP_ID,
+        name: `Get out of ${b.is}`,
+        takes: "action",
+        price: "an action",
+        says: () => `They try to get out: ${bondAsks(b)}, whichever they are likelier to make.`,
+        run: () => ({ line: "" }),
+      });
   }
 
   // docs/rulebook.md R245: lit, set down, taken up again and put out.

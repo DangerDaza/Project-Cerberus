@@ -7,7 +7,8 @@
 
 import { mindBegins } from "./mind.ts";
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
-import { BREAK_FREE, BREAK_FREE_ID, breakCame, breakRule, breakTries, endsFor, failsWhy, midst, notTheirSide, pullCame, pullTries, startsCame, startsLabel, startsWhy } from "../../shared/rulebook-breakfree.ts";
+import { LOCKPICKS, bondHolds, noKey, outSays, undoSays } from "../../shared/rulebook-bonds.ts";
+import { BREAK_FREE, BREAK_FREE_ID, breakCame, breakRule, breakSure, breakTries, endsFor, failsWhy, midst, mundane, notTheirSide, pullCame, pullTries, startsCame, startsLabel, startsWhy } from "../../shared/rulebook-breakfree.ts";
 import { useSaveLine, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { outCame, outTries, stingWhy } from "../../shared/rulebook-engulf.ts";
 import { ledBy } from "../../shared/rulebook-fight.ts";
@@ -24,10 +25,15 @@ import { areaBegins } from "./area.ts";
 import { climbsByItself } from "./swallow.ts";
 import { clingsBegins } from "./clings.ts";
 import { sentAway } from "./away.ts";
-import { apart, beginRoll, dieOf, writeRoll } from "./dice.ts";
+import { apart, beginRoll, dieOf, noTape, writeRoll } from "./dice.ts";
 import { fightNow } from "./fight.ts";
 import { bookEvents, changeHitPoints, hurtNow, requireFull, rollCheckNow, sceneIds, standingIn, standingNow } from "./full.ts";
-import { roll, toldToFree } from "./grapple.ts";
+import { withPacks } from "../../shared/rulebook-packs.ts";
+import { thingKey } from "../../shared/rulebook-goods.ts";
+import { SLIP_FEET, UNBOUND, unboundOf } from "../../shared/rulebook-wards.ts";
+import { packFor } from "./goods.ts";
+import { bestWay, roll, slips, toldToFree, type RollWay } from "./grapple.ts";
+import { sheetIn } from "./shape.ts";
 import { actsBegin } from "./acts.ts";
 import { spellEvents } from "./hold.ts";
 import { mapAim } from "./attack.ts";
@@ -38,6 +44,38 @@ import { regrows } from "./traits.ts";
 import { nearbyBegins } from "./nearby.ts";
 
 const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
+
+/** Whether they have what picks a lock: among their belongings, or on their sheet where nobody ever wrote those down. */
+function picksLocks(world: WorldDb, storyId: number, personId: number): boolean {
+  const pack = packFor(world, personId);
+  return pack.kept ? withPacks(pack.things).some((t) => t.count > 0 && thingKey(t.name) === thingKey(LOCKPICKS.name)) : sheetIn(world, storyId, personId).tools.includes(LOCKPICKS.id);
+}
+
+type TheRoll = { kind: "save" | "check"; dc: number; against: string; ways: RollWay[] };
+/**
+ * What it takes of somebody to end a hold, on themself or on somebody beside them: no roll, a roll, of which they take the
+ * likeliest there is, or a thing they do not have.
+ */
+function takesOf(world: WorldDb, storyId: number, personId: number, hold: Given): { sure: true } | { problem: string } | TheRoll {
+  const own = personId === hold.personId;
+  const rule = breakRule(hold.source);
+  const bond = rule.bond;
+  if (breakSure(hold.source, own) || (bond && !own && hold.by === personId)) return { sure: true };
+  if (bond) {
+    const lock = bond.lock && picksLocks(world, storyId, personId) ? [bond.lock] : [];
+    const ways = [...(own ? bond.ways : []), ...lock].map((w): RollWay => ({ ability: w.ability, skill: w.skill, dc: w.dc, ...(w.tool ? { tool: w.tool } : {}) }));
+    return ways.length > 0 ? { kind: "check", dc: hold.breaks!, against: "", ways } : { problem: noKey(bond, world.getPerson(personId)?.name ?? "") };
+  }
+  const tries = rule.tries;
+  const plain = hold.what === "attached" || midst(hold) || rule.is !== undefined;
+  return { kind: tries?.kind ?? "check", dc: hold.breaks!, against: tries ? hold.what : plain ? "" : "restrained", ways: [tries ? { ability: tries.ability, skill: tries.skill ?? "" } : { ability: "str", skill: "athletics" }] };
+}
+
+/** How likely somebody is to end a hold with one action: what the app's own fighters weigh it by (think.ts). */
+export function freeChance(world: WorldDb, storyId: number, person: { id: number; name: string }, hold: Given): number {
+  const takes = takesOf(world, storyId, person.id, hold);
+  return "sure" in takes ? 1 : "problem" in takes ? 0 : bestWay(world, storyId, person, takes.kind, takes.dc, takes.against, hold.by, takes.ways).chance;
+}
 
 /**
  * Somebody takes their action to break what a spell holds them with, or holds somebody beside them with where the
@@ -56,21 +94,24 @@ export function breakFree(world: WorldDb, storyId: number, raw: unknown, opts: {
   if (!scene || !person || !held) throw new UserError("Say who breaks free, and who is held.", 404);
   const here = sceneIds(world, storyId);
   for (const p of person.id === held.id ? [person] : [person, held]) if (!here.includes(p.id)) throw new UserError(`${p.name} is not in the scene.`);
-  // What a spell holds someone with is kept by a fight's lines, and it is a turn's action that breaks it.
-  const fighters = fightNow(world, storyId)?.fighters ?? [];
-  for (const p of person.id === held.id ? [person] : [person, held]) if (!fighters.some((f) => f.personId === p.id)) throw new UserError(`${p.name} is not in a fight. Outside one, tell it in the story, and a check settles it.`, 409);
-
   const on = lastingNow(world, storyId);
   const by = whole(r.by);
   const source = typeof r.source === "string" ? r.source.trim() : "";
   const hold = endsFor(on, person.id, held.id).find((g) => (Number.isNaN(by) || g.by === by) && (source === "" || g.source === source));
+  const rule = breakRule(hold?.source ?? "");
+  const bond = rule.bond;
+  // What a spell holds someone with is kept by a fight's lines, and it is a turn's action that breaks it. A rope holds
+  // them outside one as well (docs/rulebook.md R270).
+  const fight = fightNow(world, storyId);
+  const fighters = fight?.fighters ?? [];
+  if (fight || !bond) for (const p of person.id === held.id ? [person] : [person, held]) if (!fighters.some((f) => f.personId === p.id)) throw new UserError(`${p.name} is not in a fight. Outside one, tell it in the story, and a check settles it.`, 409);
   if (!hold) throw new UserError(`Nothing holds ${held.name} that an action of theirs ends.`, 409);
-  const rule = breakRule(hold.source);
   if (person.id !== held.id) {
     if (!rule.others) throw new UserError(`${hold.source} is broken free of by whoever it holds, and by nobody for them.`, 409);
     // "The target or a creature within reach of it": a map knows how far apart they are. With none the app keeps who
     // stands within reach of an enemy, not of a friend, so asking for it is the player's word that they stand there.
-    if (fighters.find((f) => f.personId === person.id)?.side !== fighters.find((f) => f.personId === held.id)?.side) throw new UserError(notTheirSide(person.name, held.name), 409);
+    // Whoever tied somebody up undoes it themself when they like, whatever side they are on.
+    if (!(bond && hold.by === person.id) && fighters.find((f) => f.personId === person.id)?.side !== fighters.find((f) => f.personId === held.id)?.side) throw new UserError(notTheirSide(person.name, held.name), 409);
     // And "a creature within 5 feet of the cube", where it is a thing they are in the middle of (docs/rulebook.md R235).
     const into = midst(hold) ? world.getPerson(hold.by) : undefined;
     const far = mapAim(world, storyId, person.id, into ?? held, { span: "" }, "melee");
@@ -82,6 +123,19 @@ export function breakFree(world: WorldDb, storyId: number, raw: unknown, opts: {
   const stuck = countedConditions(world, storyId, person.id).map((c) => c.name).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
   if (stuck) throw new UserError(`${stuck.trim()}: ${person.name} can take no action, Bonus Action or Reaction.`, 409);
 
+  const free = (success: boolean): Lift[] => (success ? on.filter((g) => g.personId === held.id && g.by === hold.by && g.source === hold.source && g.what !== "within").map((g) => ({ personId: held.id, what: g.what, by: g.by, source: g.source })) : []);
+  // spells/spell-descriptions/freedom-of-movement: "the target can spend 5 feet of movement to automatically escape from
+  // nonmagical restraints, such as manacles" (docs/rulebook.md R270).
+  if (person.id === held.id && unboundOf(on, person.id) && mundane(hold.source)) {
+    noTape();
+    const says = `${person.name} slips out of ${rule.is ?? `the ${hold.source.toLowerCase()}`}: ${UNBOUND}, for ${SLIP_FEET} feet of movement.`;
+    const data: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use: { personId: person.id, who: person.name, action: BREAK_FREE_ID, name: BREAK_FREE, spent: [], notes: [] }, ...slips(world, storyId, person), lifts: free(true) };
+    writeRoll(world, { storyId, sceneId: scene.id, text: says, data });
+    return data;
+  }
+  const takes = takesOf(world, storyId, person.id, hold);
+  if ("problem" in takes) throw new UserError(takes.problem, 409);
+
   beginRoll("grab", raw);
   // A companion does it at a word from whoever it serves, as it gets out of a grip (docs/rulebook.md R79).
   const holder = turnLeftNow(world, storyId, person.id)?.holder;
@@ -92,15 +146,18 @@ export function breakFree(world: WorldDb, storyId: number, raw: unknown, opts: {
   const puller = hold.what === "attached" ? (world.getPerson(hold.by)?.name ?? "") : "";
   // And whoever is in the middle of something comes out of it whole (docs/rulebook.md R235).
   const into = midst(hold) ? (world.getPerson(hold.by)?.name ?? "") : "";
-  const free = (success: boolean): Lift[] => (success ? on.filter((g) => g.personId === held.id && g.by === hold.by && g.source === hold.source && g.what !== "within").map((g) => ({ personId: held.id, what: g.what, by: g.by, source: g.source })) : []);
-  if (rule.sure) {
+  // Whoever undoes a rope, a chain or manacles has it in hand.
+  const gains = (success: boolean): Pick<DiceRoll, "goods"> => (success && bond && person.id !== held.id ? { goods: { personId: person.id, who: person.name, things: [{ name: bond.name, count: 1 }], copper: 0 } } : {});
+  if ("sure" in takes) {
     const use: UseRoll = { personId: person.id, who: person.name, action: BREAK_FREE_ID, name: BREAK_FREE, spent: [], notes: [] };
-    const data: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...paid, lifts: free(true) };
-    writeRoll(world, { storyId, sceneId: scene.id, text: `${pullTries(person.name, held.name, puller)} ${pullCame(held.name, puller, true)}`, data });
+    const data: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...paid, ...gains(true), lifts: free(true) };
+    writeRoll(world, { storyId, sceneId: scene.id, text: bond ? `${undoSays(bond, person.name, held.name, false)} ${breakCame(held.name, hold.source, true, false)}` : `${pullTries(person.name, held.name, puller)} ${pullCame(held.name, puller, true)}`, data });
     return data;
   }
   const tries = rule.tries;
-  const check = roll(world, storyId, person, tries?.kind ?? "check", hold.breaks!, tries ? hold.what : puller || into || rule.is ? "" : "restrained", hold.by, [tries ? { ability: tries.ability, skill: tries.skill ?? "" } : { ability: "str", skill: "athletics" }]);
+  const check = roll(world, storyId, person, takes.kind, takes.dc, takes.against, hold.by, takes.ways);
+  /** Which of the ways out of a rope, a chain or manacles it was. */
+  const way = bond && [...bond.ways, ...(bond.lock ? [bond.lock] : [])].find((w) => w.skill === check.skill && w.dc === check.dc);
   // "On a success, the spell ends": whoever cast it holds it no longer, and the line says so as one let go does.
   const caster = world.getPerson(hold.by);
   const ends = check.success && rule.ends === true && castingOf(spellEvents(world, storyId), hold.by).holding === hold.source;
@@ -113,8 +170,8 @@ export function breakFree(world: WorldDb, storyId: number, raw: unknown, opts: {
   const bites = rule.fails && !check.success ? hurtNow(world, storyId, held.id, rule.fails.amount, damageTypeFrom(rule.fails.kind) ?? "", { from: hold.source }) : null;
   if (bites) use.results = [bites];
   const bitten = bites ? ` ${failsWhy(hold.source, rule.fails!)} ${eventLine(bites.book, bites.stood)}${bites.held ? ` ${heldLine(bites.held)}` : ""}` : "";
-  const data: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...paid, ...(lifts.length > 0 ? { lifts } : {}), ...(stopped ? { held: stopped } : {}) };
-  writeRoll(world, { storyId, sceneId: scene.id, text: `${tries ? tries.says(person.name) : into ? outTries(person.name, held.name, into) : puller ? pullTries(person.name, held.name, puller) : breakTries(person.name, held.name, hold.source)} ${useSaveLine(check, ABILITY_NAME[check.ability])} ${tries ? tries.came(held.name, check.success) : into ? outCame(held.name, into, check.success) : puller ? pullCame(held.name, puller, check.success) : breakCame(held.name, hold.source, check.success, rule.ends === true)}${bitten}`, data });
+  const data: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...paid, ...gains(check.success), ...(lifts.length > 0 ? { lifts } : {}), ...(stopped ? { held: stopped } : {}) };
+  writeRoll(world, { storyId, sceneId: scene.id, text: `${tries ? tries.says(person.name) : into ? outTries(person.name, held.name, into) : puller ? pullTries(person.name, held.name, puller) : way ? (way.how === "picks" ? undoSays(bond!, person.name, held.name, true) : outSays(bond!, person.name, way.how)) : breakTries(person.name, held.name, hold.source)} ${useSaveLine(check, ABILITY_NAME[check.ability])} ${tries ? tries.came(held.name, check.success) : into ? outCame(held.name, into, check.success) : puller ? pullCame(held.name, puller, check.success) : bond && !check.success ? bondHolds(bond) : breakCame(held.name, hold.source, check.success, rule.ends === true)}${bitten}`, data });
   if (hold.stings && person.id !== held.id) stungBy(world, storyId, person, hold);
   return data;
 }

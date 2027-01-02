@@ -209,7 +209,8 @@ function shotLines(world: WorldDb, storyId: number): ShotLine[] {
     if (roll?.attack?.shot && !roll.attack.shotGone) lines.push({ type: "shot", personId: roll.attack.personId, thing: roll.attack.shot });
     for (const g of roll?.use ? (roll.gives ?? []) : []) {
       const s = g.what === "lays" ? spillOf(g.source) : undefined;
-      if (s) lines.push({ type: "laid", personId: g.by, thing: s.name, minutes: s.minutes ?? 0 });
+      // Oil that was poured out is nothing to pick up again (docs/rulebook.md R271).
+      if (s && !s.plain) lines.push({ type: "laid", personId: g.by, thing: s.name, minutes: s.minutes ?? 0 });
     }
     if (roll?.goods?.gathered) lines.push({ type: "gathered", personId: roll.goods.personId });
   }

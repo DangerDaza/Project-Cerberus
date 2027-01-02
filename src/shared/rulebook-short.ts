@@ -8,6 +8,7 @@ import { headCount } from "./rulebook-heads.ts";
 import { curseShort } from "./rulebook-curses.ts";
 import type { AttackRoll } from "./rulebook-attack.ts";
 import { areaOf, inArea } from "./rulebook-area.ts";
+import { bondOn } from "./rulebook-bonds.ts";
 import { commandShort } from "./rulebook-command.ts";
 import { bloodied, type BookEvent, type Stood } from "./rulebook-full.ts";
 import { eatenTo } from "./rulebook-armor.ts";
@@ -90,7 +91,7 @@ export function givenShort(g: Given): string {
     withered: "wounds go deeper, +1d8",
     enlarged: "a size larger, +1d4 damage",
     reduced: "a size smaller, -1d4 damage",
-    maimed: "worse at attacks",
+    maimed: bondOn(g) ? "in manacles" : "worse at attacks",
     scorched: "worse at attacks and checks",
     phantasm: "believes in an illusion",
     dances: "dances on the spot",

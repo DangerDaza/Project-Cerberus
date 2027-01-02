@@ -20,7 +20,7 @@ import { classStateOf, saveTotal, useSaveLine, type UseRoll, type UseSave } from
 import { noAttack } from "../../shared/rulebook-familiar.ts";
 import { GRABS, GRAPPLE, grabDc, grabWhy, heldBy, holding } from "../../shared/rulebook-grapple.ts";
 import type { Given, Lift } from "../../shared/rulebook-lasting.ts";
-import { ABILITY_NAME, bookCondition, chanceOf, planCheckBest, type SkillId, type Sheet } from "../../shared/rulebook-play.ts";
+import { ABILITY_NAME, bookCondition, chanceOf, planCheckBest, type SkillId, type Sheet, type ToolId } from "../../shared/rulebook-play.ts";
 import type { Ability } from "../../shared/rulebook.ts";
 import { commandsQuick } from "../../shared/rulebook-subplay.ts";
 import type { Apart } from "../../shared/rulebook-tell.ts";
@@ -66,6 +66,10 @@ const CHECKS: readonly { ability: Ability; skill: SkillId | "" }[] = [{ ability:
 export interface RollWay {
   ability: Ability;
   skill: SkillId | "";
+  /** The tool it is made with. */
+  tool?: ToolId;
+  /** The number it is against, where each way has its own (rulebook-bonds.ts). */
+  dc?: number;
 }
 
 /** The better of two rolls of someone's, and how likely it is to succeed. Nothing is thrown. */
@@ -74,7 +78,8 @@ export function bestWay(world: WorldDb, storyId: number, who: { id: number; name
   const names = conditionsFor(countedConditions(world, storyId, who.id).map((c) => c.name), standingNow(world, storyId, who.id));
   // A Mimic's grip: "Ability checks made to escape this grapple have Disadvantage."
   const tight = kind === "check" && against === "grappled" ? heldBy(lastingNow(world, storyId), who.id).find((g) => g.by === by && g.tight) : undefined;
-  const ways = (only ?? (kind === "save" ? SAVES : CHECKS)).map((w) => {
+  const ways = (only ?? (kind === "save" ? SAVES : CHECKS)).map((w: RollWay) => {
+    const goal = w.dc ?? dc;
     const at = { kind, ...w, against: [against] };
     const lean = rollLean(world, storyId, who.id, { ...at, by });
     if (tight) lean.worse.push(`${tight.source}: the grip is hard to get out of. Disadvantage.`);
@@ -83,24 +88,26 @@ export function bestWay(world: WorldDb, storyId: number, who: { id: number; name
       sheet,
       names,
       { ...at, raging: isOn(world, storyId, who.id, "rage"), large: isOn(world, storyId, who.id, "large-form"), lean, advantage: false, disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false },
-      dc,
+      goal,
     );
     evenOut(world, storyId, who.id, best.plan);
-    return { ...w, ...best, chance: chanceOf(best.plan, dc) };
+    return { ...w, ...best, chance: chanceOf(best.plan, goal) };
   });
-  return ways[1] && ways[1].chance > ways[0]!.chance ? ways[1] : ways[0]!;
+  return ways.reduce((a, b) => (b.chance > a.chance ? b : a));
 }
 
 /** The better of two rolls of someone's, thrown now. `only`: the rolls to choose among, where they are not a grip's own two. `worse`: what else makes it harder. */
 export function roll(world: WorldDb, storyId: number, who: { id: number; name: string }, kind: "save" | "check", dc: number, against: string, by: number, only?: readonly RollWay[], worse: readonly string[] = []): UseSave {
-  const { plan, ability, skill } = bestWay(world, storyId, who, kind, dc, against, by, only, worse);
+  const best = bestWay(world, storyId, who, kind, dc, against, by, only, worse);
+  const { plan, ability, skill } = best;
+  const goal = best.dc ?? dc;
   if (!plan.fails) {
     const d4 = d4sNow(world, storyId, who.id, (sides) => dieOf(who.id, sides), { kind });
     plan.extra += d4.plus;
     plan.because.push(...d4.because);
   }
-  const thrown = checkFor(world, storyId, who.id, plan, dc, { kind, ability, skill });
-  const made: UseSave = { targetId: who.id, target: who.name, ability, ...(skill ? { skill } : {}), dc, dice: thrown.dice, mode: plan.mode, bonus: plan.modifier + plan.proficiency + plan.extra - plan.penalty, success: thrown.success, because: [...plan.because, ...thrown.notes] };
+  const thrown = checkFor(world, storyId, who.id, plan, goal, { kind, ability, skill });
+  const made: UseSave = { targetId: who.id, target: who.name, ability, ...(skill ? { skill } : {}), dc: goal, dice: thrown.dice, mode: plan.mode, bonus: plan.modifier + plan.proficiency + plan.extra - plan.penalty, success: thrown.success, because: [...plan.because, ...thrown.notes] };
   // A die or a total that a feature counts as higher (Reliable Talent, Indomitable Might): the line says what it came to.
   return thrown.dice.length > 0 && thrown.total !== saveTotal(made) ? { ...made, total: thrown.total } : made;
 }
@@ -246,7 +253,7 @@ export function grab(world: WorldDb, storyId: number, raw: unknown, opts: { writ
 }
 
 /** The 5 feet of movement that slipping out of a grip takes. A grip's Speed of 0 is no matter: it is what they slip. */
-const slips = (world: WorldDb, storyId: number, person: { id: number; name: string }): { spends?: Spends } =>
+export const slips = (world: WorldDb, storyId: number, person: { id: number; name: string }): { spends?: Spends } =>
   charge(world, storyId, person, ({ left, mine }) => {
     if (!mine) return { problem: `It is not ${person.name}'s turn.` };
     const has = feetLeft(left, vitalsNow(world, storyId, person.id, undefined, true).speed);

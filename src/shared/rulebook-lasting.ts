@@ -14,6 +14,7 @@ import { armorNamed, eatenTo } from "./rulebook-armor.ts";
 import { BOND_PLUS, ETHEREAL, bondOf, bondShared, outside, owesFor, shieldBurns, takenIn, unboundOf, wardSpent, whereGone } from "./rulebook-wards.ts";
 import { RIDES } from "./rulebook-mind.ts";
 import { isSung } from "./rulebook-song.ts";
+import { bondOn, bondStands } from "./rulebook-bonds.ts";
 import { breakAsks, breakRule } from "./rulebook-breakfree.ts";
 import { areaOf, hurtsDice, inArea, intoArea } from "./rulebook-area.ts";
 import { spillOf } from "./rulebook-spills.ts";
@@ -387,6 +388,8 @@ export interface Given {
   /** The name of what gave it, for the reason beside a roll. */
   source: string;
   until: Until;
+  /** With `until: "minute"`: it lasts this many rounds in place of ten, and to the end of that turn of whoever did it (docs/rulebook.md R271). */
+  rounds?: number;
   amount?: number;
   /**
    * For "ac-base": their Dexterity modifier as it was given, so that every line can say the whole number. Only for the
@@ -983,6 +986,12 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
         const whose = g.until === "their-start" || g.until === "their-end" ? g.personId : g.by;
         if (g.until === "fight") return true;
         // Ten rounds on, as the turn of whoever did it comes round; a round later when they are no longer there to have one.
+        // Oil that burns: "until the end of the turn 2 rounds from when the oil was lit".
+        if (g.rounds !== undefined) {
+          if (g.begun || round > g.round + g.rounds) return false;
+          if (round === g.round + g.rounds && turn.includes(whose)) g.begun = true;
+          return true;
+        }
         if (g.until === "minute") return !(round > g.round + MINUTE_ROUNDS || (round === g.round + MINUTE_ROUNDS && turn.includes(whose)));
         if (g.until === "turn") return false;
         if (g.until === "start" || g.until === "their-start") return !turn.includes(whose);
@@ -1116,7 +1125,7 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
             (g.what !== "hp-max" || (x.amount ?? 0) <= (g.amount ?? 0)) &&
             ((x.by === g.by && ((x.personId === g.personId && x.source === g.source) || (g.alone === true && x.alone === true))) || (g.single === true && x.single === true && x.personId === g.personId && x.source === g.source)),
         );
-        const joined = g.joins === undefined ? undefined : was.find((x) => (x.what === "within" || x.what === "lays") && x.personId === g.joins && x.by === g.by && x.source === g.source)?.round;
+        const joined = g.joins === undefined ? undefined : was.find((x) => (x.what === "within" || x.what === "lays") && x.personId === g.joins && x.by === g.by && x.source === g.source);
         on = on.filter((x) => !last.includes(x) && !bondShared(x, g));
         // The last berry eaten: nothing of that casting is left to hold.
         if (g.what === "berries" && !((g.amount ?? 0) > 0)) continue;
@@ -1124,7 +1133,7 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
         // A torch taken up off the ground is the one that was set down there.
         const earlier = !g.passed ? undefined : (last.at(-1) ?? (g.what === "glows" ? was.find((x) => x.what === "glows" && x.personId === g.personId && x.source === g.source) : undefined));
         const rested = earlier?.rested;
-        on.push({ ...g, begun: false, round: earlier?.round ?? joined ?? round, ...(rested ? { rested } : {}) });
+        on.push({ ...g, begun: g.rounds !== undefined && joined?.begun === true, round: earlier?.round ?? joined?.round ?? round, ...(rested ? { rested } : {}) });
       }
     }
     // Whoever is taken to another plane or shut in a sphere is in nobody's grip, and has nobody in theirs.
@@ -1535,6 +1544,9 @@ const UNTIL_WORDS: Readonly<Record<Until, string>> = {
 };
 /** One thing given, as a sentence for the player's screen. */
 export function givenWords(g: Given): string {
+  // A rope, a chain or manacles: two ways out of their own, and one more by somebody else (docs/rulebook.md R270).
+  const bond = bondOn(g);
+  if (bond) return g.breaks === undefined ? `${g.who} is Restrained as well: what ${bond.is} are on will not move.` : bondStands(bond, g.who, g.what === "restrained");
   const condition = GIVEN_CONDITIONS.find((c) => c === g.what);
   const what = condition ? `${g.who} is ${condition[0]!.toUpperCase()}${condition.slice(1)}` : WORDS[g.what as Exclude<GivenId, GivenCondition>](g);
   const ends = [
@@ -1591,6 +1603,7 @@ export function givenWords(g: Given): string {
   // Where they stand, and what standing there asks of them.
   // What was spilled on the ground asks nothing of whoever stays on it, and its saving throw of whoever comes (rulebook-spills.ts).
   const spill = g.what === "within" || g.what === "lays" ? spillOf(g.source) : undefined;
+  if (spill?.plain) return `${what[0]!.toUpperCase()}${what.slice(1)}: ${spill.plain[0]!.toLowerCase()}${spill.plain.slice(1)}${/\.$/.test(spill.plain) ? "" : "."}`;
   if (spill && g.what === "within") return `${what}, and nothing happens to them for staying there.`;
   if (spill) return `${what[0]!.toUpperCase()}${what.slice(1)}: a Dexterity saving throw against ${spill.dc} for whoever comes ${intoArea(g.source)}, or they ${spill.risks}.`;
   if (g.what === "within" && g.safe) return `${what}, which does them no harm. An enemy who comes at them comes into it.`;

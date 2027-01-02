@@ -1408,6 +1408,8 @@ export interface SaveAsk {
   away?: Apart[];
   /** Who lies dying and no longer does after a success: first aid. */
   aids?: number;
+  /** Whom a success ties up, what that leaves on them, and the thing of theirs that is on them now (rulebook-bonds.ts). */
+  binds?: { target: number; leaves: readonly Leaves[]; uses: string };
   /** What a failure, and a success, leaves on them while a fight is on. The app keeps it and ends it (src/shared/rulebook-lasting.ts). */
   leaves?: { fail?: readonly Leaves[]; pass?: readonly Leaves[] };
 }
@@ -1434,6 +1436,8 @@ export interface UseOutcome {
   what?: string;
   /** What is laid on the map, and where: nearest to an enemy when nobody says (docs/rulebook.md R238). */
   lays?: { name: string; place?: Square };
+  /** The oil on the ground it sets alight, by who poured it and the name it lies there under (docs/rulebook.md R271). */
+  lights?: { by: number; source: string };
   /** What becomes of a torch, a lantern or a candle of theirs (src/shared/rulebook-lamps.ts). */
   lamp?: LampTurn;
   /** How long what it switches on lasts, where the book counts that in hours. */

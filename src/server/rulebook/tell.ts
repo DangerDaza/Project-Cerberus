@@ -5,6 +5,7 @@
 // works on it.
 
 import { letsPass } from "../../shared/rulebook-mind.ts";
+import { caughtIn, caughtWord } from "../../shared/rulebook-breakfree.ts";
 import { webOn } from "../../shared/rulebook-web.ts";
 import { woundOn } from "../../shared/rulebook-wound.ts";
 import { moveFirst, standsIn } from "../../shared/rulebook-area.ts";
@@ -50,6 +51,7 @@ import { lastingNow, turnLeftNow } from "./stance.ts";
 import { vitalsNow } from "./used.ts";
 import { buildTellPrompt, readTell, type Deed, type Outcome, type TellPerson } from "./tellwords.ts";
 import { carriedNamed } from "../../shared/rulebook-carried.ts";
+import { OIL_SPILL } from "../../shared/rulebook-spills.ts";
 import { packsHold } from "../../shared/rulebook-packs.ts";
 import { healsFor, POTIONS, thrown } from "./potions.ts";
 import { sheetIn } from "./shape.ts";
@@ -104,6 +106,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
       hidden: stance.hidden.has(f.personId),
       burning: onFire(lasting, f.personId),
       webbed: webOn(lasting, f.personId) !== undefined,
+      ...(caughtIn(lasting, f.personId) ? { caught: caughtWord(caughtIn(lasting, f.personId)!.source) } : {}),
       bleeding: woundOn(lasting, f.personId) !== undefined,
       clung: clingersOf(lasting, f.personId).flatMap((g) => state.fighters.find((x) => x.personId === g.by)?.name ?? []),
       clings: clingsTo(lasting, f.personId)?.who ?? "",
@@ -373,6 +376,21 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
         grab(world, storyId, { personId: deed.who, targetId: deed.who, does: "cut" }, opts);
         return;
       }
+      // Out of a rope, a net or a spell's vines, or a friend out of them (docs/rulebook.md R270). A grip on them comes first where whoever holds them is named.
+      if (deed.does === "escape" && !clung) {
+        const on = lastingNow(world, storyId);
+        const grips = heldBy(on, deed.who);
+        const named = grips.some((g) => g.by === deed.target);
+        const caught = named ? undefined : (caughtIn(on, deed.target) ?? caughtIn(on, deed.who));
+        if (caught) {
+          grab(world, storyId, { personId: deed.who, targetId: caught.personId, does: "break", by: caught.by, source: caught.source }, opts);
+          return;
+        }
+        if (!named && deed.target === deed.who && grips[0]) {
+          grab(world, storyId, { personId: deed.who, targetId: grips[0].by, does: "escape" }, opts);
+          return;
+        }
+      }
       grab(world, storyId, clung ? { personId: deed.who, targetId: clung.personId, does: "break", by: clung.by, source: clung.source } : { personId: deed.who, targetId: deed.target, does: deed.does }, opts);
       return;
     }
@@ -431,7 +449,9 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
       changeHitPoints(world, storyId, { personId: deed.who, action: "berry", ...(deed.from !== undefined ? { from: deed.from } : {}) }, opts);
       return;
     case "use": {
-      const action = carriedNamed(deed.with);
+      const names = carriedNamed(deed.with);
+      // A flask of oil is thrown at somebody, and poured out where nobody is named (docs/rulebook.md R271).
+      const action = names === carriedNamed("Oil") && (deed.target === undefined || deed.target === deed.who) ? carriedNamed(OIL_SPILL) : names;
       if (!action) throw new UserError(`"${deed.with}" is nothing the app can use for ${nameOf(deed.who)}.`);
       // Basic Poison goes on a weapon: the one that was named, by its name or a part of it.
       const on = deed.on?.toLowerCase() ?? "";
