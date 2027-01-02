@@ -54,6 +54,10 @@ export interface RestResult {
   /** What the rest did to their Hit Points, when it did anything. */
   book?: BookEvent;
   stood?: Stood;
+  /** The rest did nothing for them, and this is what keeps the good of it from them: a curse (docs/rulebook.md R260). They are not among the line's `people`. */
+  idle?: string;
+  /** A Short Rest: what keeps them from regaining Hit Points, for which no Hit Point Die was spent. */
+  barred?: string;
   /** A Long Rest: the spell they were concentrating on, which sleep ended. */
   dropped?: string;
   /** Spell slots came back: all of them with a Long Rest, Pact Magic's with a Short Rest. */
@@ -366,12 +370,14 @@ export function restHead(rest: Pick<RestRoll, "kind" | "results"> & Partial<Rest
 /** The numbers of one person's rest, for the player's screen only. */
 export function restNumbers(kind: RestKind, r: RestResult): string {
   const parts: string[] = [];
+  // What keeps the good of the rest from them keeps all of it: no dice, no slots and nothing of theirs is back.
+  if (r.idle) return `${r.name}: No good of it (${r.idle})${r.diceOf > 0 ? `. ${r.diceLeft} of ${r.diceOf} Hit Point Dice left` : ""}.`;
   if (kind === "short") {
     if (r.dice.length > 0) {
       const each = r.dice.map((d) => `${d}${r.con === 0 ? "" : ` ${r.con > 0 ? "+" : "\u2212"} ${Math.abs(r.con)}`}`).join(", ");
       parts.push(`${r.dice.length} Hit Point ${r.dice.length === 1 ? "Die" : "Dice"} (${r.sizes ? listed([...new Set(r.sizes)].map((d) => `d${d}`)) : `d${r.die}`}${r.con === 0 ? "" : signed(r.con)}): ${each}`);
     } else {
-      parts.push("no Hit Point Die spent");
+      parts.push(r.barred ? `no Hit Point Die spent, since nothing heals them (${r.barred})` : "no Hit Point Die spent");
     }
   }
   if (r.book && r.stood) parts.push(eventNumbers(r.book, r.stood));

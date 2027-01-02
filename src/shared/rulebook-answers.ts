@@ -36,8 +36,9 @@
 // Pure: no database, no AI. The server half is src/server/rulebook/answer.ts.
 
 import type { DamageRolled } from "./rulebook-attack.ts";
+import type { RollMode } from "./rulebook-play.ts";
 
-export const ANSWER_IDS = ["shield", "uncanny-dodge", "deflect-attacks", "cutting-words", "stones-endurance", "storms-thunder", "chain-resistance", "superior-hunters-defense", "hellish-rebuke", "counterspell", "parry", "riposte"] as const;
+export const ANSWER_IDS = ["shield", "uncanny-dodge", "deflect-attacks", "cutting-words", "stones-endurance", "storms-thunder", "chain-resistance", "superior-hunters-defense", "hellish-rebuke", "counterspell", "parry", "riposte", "redirect-attack", "reflexive-antennae", "deflect-missile", "split", "whirlwind-of-sand", "protection", "ink-cloud"] as const;
 /** One of the book's, or one of a subclass of the world's own, by "own-" and its id: that one turns the blow as it stands, and the attack is not made again. */
 export type AnswerId = (typeof ANSWER_IDS)[number] | `own-${string}`;
 
@@ -57,7 +58,12 @@ export interface HitAnswer {
   die?: number;
   /** Whoever was hit has Resistance to the attack's damage: a Warlock's Investment of the Chain Master, for their familiar. */
   resist?: true;
+  /** It was aimed at this one, and somebody else is the target of it now: a Goblin Boss's Redirect Attack. The roll stands as it was made. */
+  meant?: { who: string; mode: RollMode };
 }
+
+/** The attack roll was made before it had another target, and is not thrown in another way for that. */
+export const meantWhy = (answer: Pick<HitAnswer, "name" | "meant">): string => `${answer.name}: it was aimed at ${answer.meant!.who}, and the roll stands as it was made.`;
 
 /** One answer somebody can give, as the fight's screen offers it. */
 export interface AnswerChoice {
@@ -72,6 +78,8 @@ export interface AnswerChoice {
   amount?: number;
   /** What a spell would be paid with, where there is more than one way: "a level 2 slot". */
   paid?: string;
+  /** Whom it is done with or to, where there are more people than one for it. */
+  at?: number;
 }
 
 /** What the player answers with: which answer, and whose Reaction it is. */
@@ -79,6 +87,7 @@ export interface AnswerRequest {
   answer: AnswerId;
   personId: number;
   amount?: number;
+  at?: number;
 }
 
 /** What can still be answered, a hit or an enemy's spell: the newest line of the story. */

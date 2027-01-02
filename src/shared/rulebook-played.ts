@@ -9,6 +9,7 @@
 // trace of the old one.
 
 import { bornResists, bornSpells, featSpells, lineageOf, MIND, type Born } from "./rulebook-born.ts";
+import { inCoven } from "./rulebook-coven.ts";
 import { featFeatures } from "./rulebook-featlist.ts";
 import { MASTERY_WORDS } from "./rulebook-picks.ts";
 import { masteryWritten, weaponOf } from "./rulebook-mastery.ts";
@@ -78,9 +79,13 @@ export function sheetAs<S extends Pick<Sheet, "character" | "casting">>(sheet: S
   return { ...sheet, character: part, ...(casting ? { casting: { ...casting, spells: casting.spells.filter((s) => s.of?.some((k) => k === key)) } } : {}) };
 }
 
+/** What a hag casts with two others is cast with an ability of its own (docs/rulebook.md R277). */
+const withCoven = (sheet: Sheet): Sheet =>
+  inCoven(sheet.casting) ? { ...sheet, casting: { ...sheet.casting!, spells: sheet.casting!.spells.map((s) => (s.coven ? { ...s, ability: s.coven } : s)) } } : sheet;
+
 /** The sheet as it is played. `full`: the world keeps Hit Points, attacks and spells. */
 export function playedSheet(kept: Sheet, full: boolean): Sheet {
-  const sheet = byClass(withGround(withPath(kept, full), full));
+  const sheet = withCoven(byClass(withGround(withPath(kept, full), full)));
   const c = sheet.character;
   const { kin, born } = bornOf(sheet);
   // A Human's own feat and those of a background and an invocation are played alike.

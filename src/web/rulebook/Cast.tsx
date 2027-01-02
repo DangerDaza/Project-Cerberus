@@ -3,10 +3,12 @@
 // spellcasting part of a person's sheet. The app spends the slot and does the
 // rolling; this only asks for it and says what will be rolled beforehand.
 
+import { STORM_DOES, STORM_TICK, stormDice } from "../../shared/rulebook-storm.ts";
 import type { ClassKey } from "../../shared/rulebook-classkeys.ts";
 import { EYEBITE } from "../../shared/rulebook-mind.ts";
 import { isBead } from "../../shared/rulebook-bead.ts";
-import { areaWords, spellArea } from "../../shared/rulebook-zone.ts";
+import { areaCast, areaWords, spellArea } from "../../shared/rulebook-zone.ts";
+import { steersBonus } from "../../shared/rulebook-area.ts";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { againWords } from "../../shared/rulebook-inspire.ts";
 import { mendWords } from "../../shared/rulebook-mend.ts";
@@ -15,6 +17,7 @@ import { eventNumbers } from "../../shared/rulebook-full.ts";
 import { givenWords } from "../../shared/rulebook-lasting.ts";
 import { shareShots, shotCount, shotsWords } from "../../shared/rulebook-shots.ts";
 import { afterWords, castResultWords, didWords, givenShort } from "../../shared/rulebook-short.ts";
+import { COVEN, COVEN_SHEET } from "../../shared/rulebook-coven.ts";
 import { classStateOf } from "../../shared/rulebook-classes.ts";
 import type { BookEvent, DamageType } from "../../shared/rulebook-full.ts";
 import { NO_META, TRANSMUTE_TYPES, metaAsked, metaShort, type MetaAsk } from "../../shared/rulebook-metamagic.ts";
@@ -22,6 +25,7 @@ import { ABILITIES, ABILITY_NAME, plainSheet, signed, type RulebookPlay } from "
 import type { Ability, SpellEntry } from "../../shared/rulebook.ts";
 import {
   castHead,
+  glancedSays,
   castHolds,
   heldLine,
   CASTER_LEVEL_MAX,
@@ -35,6 +39,7 @@ import {
   type Casting,
   type SpellView,
   quickSays,
+  quickTakes,
 } from "../../shared/rulebook-spells.ts";
 import { giftTick, giftsLeft } from "../../shared/rulebook-strikes.ts";
 import { perName } from "../../shared/rulebook-spell-list.ts";
@@ -49,6 +54,7 @@ import { WISH } from "../../shared/rulebook-free.ts";
 import { SEEN_KEEPS } from "../../shared/rulebook-sight.ts";
 import { kindKeeps, kindRule } from "../../shared/rulebook-kind.ts";
 import { onHit, onHitKeeps } from "../../shared/rulebook-on-hit.ts";
+import { WAITS_KEEPS, goesOn, goesWords } from "../../shared/rulebook-goes-on.ts";
 import { SAVED_AT_START, savedAtStart, savedAtEnd, SAVED_AT_END } from "../../shared/rulebook-spell-leaves.ts";
 import { SpellChooser } from "./SpellList.tsx";
 import { BookWords } from "./BookWords.tsx";
@@ -61,9 +67,10 @@ import { HeldNote, Told } from "./Told.tsx";
 const levelName = (level: number): string => (level === 0 ? "Cantrips" : `Level ${level}`);
 
 function payWords(s: SpellView): string {
-  if (s.quick) return `${s.quick.name}, a Bonus Action: it costs no spell slot${s.quick.often ? `, and can be used ${s.quick.often}${s.quick.left !== null && s.quick.left > 0 && s.quick.often.endsWith("a day") ? ` (${s.quick.left} left)` : ""}` : ""}.`;
+  if (s.quick) return `${s.quick.name}, ${quickTakes(s.quick)}: it costs no spell slot${s.quick.often ? `, and can be used ${s.quick.often}${s.quick.left !== null && s.quick.left > 0 && s.quick.often.endsWith("a day") ? ` (${s.quick.left} left)` : ""}` : ""}.`;
   if (s.how === "cantrip") return "A cantrip: it costs no spell slot.";
   if (s.how === "will") return "Cast at will: it costs no spell slot.";
+  if (s.coven) return `${COVEN}: ${s.left > 0 ? "once a day" : "cast already today"}. It costs no spell slot.`;
   if (s.how === "day") return s.left > 0 ? `Cast by the day: ${s.left} left today. It costs no spell slot.` : "Cast by the day, and none are left today.";
   return "";
 }
@@ -103,15 +110,18 @@ export function CastForm({
   // A spell a feature lets them cast without a spell slot is cast that way first, unless they would rather spend one.
   const [asksSlot, setAsksSlot] = useState<boolean | null>(null);
   const [plain, setPlain] = useState(false);
-  const [asksAgain, setAgain] = useState(false);
+  const [asksAgain, setAgain] = useState<boolean | null>(null);
   // One that Divine Intervention cast and is not on their sheet is there only to be rolled again.
-  const again = spell?.lent === "roll" || (asksAgain && !divine && spell?.lent !== "aim");
+  // What is in their hand already is there to strike with (docs/rulebook.md R246).
+  const going = divine ? undefined : spell?.going;
+  const again = spell?.lent === "roll" || ((asksAgain ?? going?.waits === true) && !divine && spell?.lent !== "aim");
   // What the spell's words have the caster choose: Guidance's skill, Resistance's damage type, Hex's ability.
   const [choice, setChoice] = useState("");
   const [over, setOver] = useState(false);
   const [gifted, setGifted] = useState(false);
   const [byPoints, setByPoints] = useState(false);
   const [turned, setTurned] = useState(false);
+  const [storm, setStorm] = useState<boolean | null>(null);
   // A Sorcerer's Metamagic for this casting: the options ticked, and what some of them ask besides.
   const [metaAsk, setMetaAsk] = useState<MetaAsk>(NO_META);
   const [edge, setEdge] = useState<"none" | "advantage" | "disadvantage">("none");
@@ -178,8 +188,12 @@ export function CastForm({
   const slotLevel = bySlot ? (levels.includes(slot) ? slot : (levels[0] ?? 0)) : spell ? spell.asLevel || spell.level : 0;
   // A saving throw the spell asks for later is not made at the casting: it waits for "It is already cast".
   const later = !!spell?.effect && spell.effect.when !== "cast" && !again;
+  /** It strikes nobody as it is cast: it is in their hand then. */
+  const waits = later && goesOn(spell.name)?.waits === true;
   const effect = spell && !plain && !later ? spell.effect : null;
-  const dice = effect && spell ? effectDice(effect, { above: spell.level > 0 ? Math.max(0, slotLevel - spell.level) : 0, casterLevel: caster.level, modifier: (spell.own ?? caster).modifier }) : { damage: [], heal: null };
+  // Call Lightning: as the story has it, until whoever casts says otherwise (docs/rulebook.md R272).
+  const inStorm = spell?.storm === undefined ? false : again ? spell.storm : (storm ?? spell.storm);
+  const dice = effect && spell ? effectDice(effect, { above: (spell.level > 0 ? Math.max(0, slotLevel - spell.level) : 0) + stormDice({ storm: inStorm }), casterLevel: caster.level, modifier: (spell.own ?? caster).modifier }) : { damage: [], heal: null };
   // A subclass of the world's own can turn the damage of their spells into another type.
   const turns = caster.turns && dice.damage.length > 0 && !spell?.own ? caster.turns : undefined;
   // A spell the app keeps for as long as it is held (src/shared/rulebook-held.ts): a Hex or a Hunter's Mark is for
@@ -195,7 +209,9 @@ export function CastForm({
   const strike = spell && !again && !plain ? onHit(spell.name) : undefined;
   // A Reaction spell set off by damage is for whoever dealt it, and with one to name nobody has to be (R148).
   const answers = way?.at?.length === 1;
-  const aimed = strike || answers ? [] : targets.filter((t) => people.some((p) => p.personId === t) && !((effect?.attack || onOther) && t === caster.personId));
+  // An invocation casts it on its caster and on nobody else (docs/rulebook.md R255).
+  const onSelf = !again && !plain && (!!spell?.onSelf || (free && spell?.freeBy?.self === true));
+  const aimed = onSelf ? [caster.personId] : strike || answers ? [] : targets.filter((t) => people.some((p) => p.personId === t) && !((effect?.attack || onOther) && t === caster.personId));
   const spent = bySlot && levels.length === 0;
   const noneLeft = !!spell && spell.how === "day" && spell.left <= 0 && !again;
   // Metamagic changes a spell as it is cast: there is none for one cast before.
@@ -246,6 +262,7 @@ export function CastForm({
       advantage: edge === "advantage",
       disadvantage: edge === "disadvantage",
       ...(points ? { points: true } : {}),
+      ...(spell.storm !== undefined && !again ? { storm: inStorm } : {}),
       ...(turns && turned ? { turned: true } : {}),
       ...(overNow ? { overchannel: true } : {}),
       ...(gift && gifted ? { gift: true } : {}),
@@ -257,7 +274,7 @@ export function CastForm({
       }
       setWorking(false);
       if (ok) {
-        setAgain(false);
+        setAgain(null);
         setOver(false);
         setGifted(false);
         // A choice that may be left unsaid was for that casting: the next one says its own.
@@ -379,7 +396,7 @@ export function CastForm({
                       : points
                         ? `Cast for ${spell.points!.cost} of ${spell.points!.name}: no spell slot.`
                         : free
-                      ? spell.freeBy ? `Cast without a spell slot: ${spell.freeBy.feature}, once before ${spell.freeBy.back}.` : `Cast without a spell slot: ${freeLeft === 1 ? "once more" : `${freeLeft} more times`} before a Long Rest.`
+                      ? spell.freeBy?.self ? `Cast without a spell slot: ${spell.freeBy.feature}.` : spell.freeBy ? `Cast without a spell slot: ${spell.freeBy.feature}, once before ${spell.freeBy.back}.` : `Cast without a spell slot: ${freeLeft === 1 ? "once more" : `${freeLeft} more times`} before a Long Rest.`
                       : payWords(spell)}
               </p>
             )}
@@ -437,12 +454,12 @@ export function CastForm({
               )}
             </span>
             <div className="row hp-ticks">
-              {(strike ? [] : people).map((p) => (
+              {(strike ? [] : onSelf ? people.filter((p) => p.personId === caster.personId) : people).map((p) => (
                 <label className="check" key={p.personId}>
                   <input
                     type="checkbox"
-                    checked={targets.includes(p.personId)}
-                    disabled={(!!effect?.attack || onOther) && p.personId === caster.personId}
+                    checked={onSelf || targets.includes(p.personId)}
+                    disabled={onSelf || (!!effect?.attack || onOther) && p.personId === caster.personId}
                     onChange={(e) => setTargets(e.target.checked ? [...targets, p.personId] : targets.filter((t) => t !== p.personId))}
                   />
                   <span>{p.name}</span>
@@ -452,7 +469,10 @@ export function CastForm({
           </div>
           {book.map && !again && !plain && spellArea(spell.name) && (
             <p className="fine" data-cast-area>
-              On the map {spell.name} is {areaWords(spellArea(spell.name, slotLevel)!)}. From here the app puts it where it catches whoever is ticked, and everyone else who stands in it is caught too. To choose the place yourself, press Cast on the fight's own screen.
+              On the map {spell.name} is {areaWords(areaCast(spell.name, slotLevel, chosen)!)}.{" "}
+              {areaCast(spell.name, slotLevel, chosen)!.rides
+                ? `It is around ${caster.name} from then on, and goes where they go.`
+                : "From here the app puts it where it catches whoever is ticked, and everyone else who stands in it is caught too. To choose the place yourself, press Cast on the fight's own screen."}
             </p>
           )}
           {shots && sharedOut && shotTotal > 1 && (
@@ -495,8 +515,17 @@ export function CastForm({
               <label className="check">
                 <input type="checkbox" checked={byPoints} onChange={(e) => setByPoints(e.target.checked)} data-cast-points />
                 <span>
-                  For {spell.points!.cost} of {spell.points!.name}, and no spell slot
+                  For {spell.points!.cost} of {spell.points!.name}, and no spell slot{" "}
                   <span className="field-hint">{spell.points!.left} left.</span>
+                </span>
+              </label>
+            )}
+            {spell.storm !== undefined && !again && !plain && (
+              <label className="check">
+                <input type="checkbox" checked={inStorm} onChange={(e) => setStorm(e.target.checked)} data-cast-storm />
+                <span>
+                  {STORM_TICK}{" "}
+                  <span className="field-hint">{STORM_DOES}.</span>
                 </span>
               </label>
             )}
@@ -515,7 +544,7 @@ export function CastForm({
             {freeLeft > 0 && (
               <label className="check">
                 <input type="checkbox" checked={withSlot} onChange={(e) => setAsksSlot(e.target.checked)} disabled={again} data-cast-with-slot />
-                <span>{spell.freeBy ? `Spend a spell slot, and keep ${spell.freeBy.feature}` : "Spend a spell slot instead"}</span>
+                <span>{spell.freeBy?.self ? "With a spell slot, on whoever they like" : spell.freeBy ? `Spend a spell slot, and keep ${spell.freeBy.feature}` : "Spend a spell slot instead"}</span>
               </label>
             )}
             {spell.effect && (
@@ -528,8 +557,9 @@ export function CastForm({
               <label className="check">
                 <input type="checkbox" checked={again && !plain} onChange={(e) => setAgain(e.target.checked)} disabled={plain} />
                 <span>
-                  {steers ? "It is already cast: move it" : "It is already cast: only roll it again"}
-                  {steers && <span className="field-hint">A {spell?.name === "Gust of Wind" ? "Bonus Action" : "Magic action"}, on a later turn than the one it was cast in. It is on whoever is ticked then, and whoever it moves onto makes the saving throw.</span>}
+                  {steers ? "It is already cast: move it" : going ? "It is already cast: strike with it" : "It is already cast: only roll it again"}
+                  {going && <span className="field-hint">{goesWords(going)}</span>}
+                  {steers && <span className="field-hint">A {steersBonus(spell!.name) ? "Bonus Action" : "Magic action"}, on a later turn than the one it was cast in. {spellArea(spell!.name)?.rolls ? "It rolls into the space of whoever is ticked first, who makes the saving throw, and the others ticked are beside it." : "It is on whoever is ticked then, and whoever it moves onto makes the saving throw."}</span>}
                 </span>
               </label>
             )}
@@ -585,6 +615,8 @@ export function CastForm({
                   ? <span data-cast-at-start>{SAVED_AT_START}</span>
                 : later && !plain && savedAtEnd(spell.name)
                   ? <span data-cast-at-end>{SAVED_AT_END}</span>
+                : waits && !plain
+                ? WAITS_KEEPS
                 : later && !plain && isBead(spell.name)
                 ? "Nothing is rolled as it is cast: the saving throws and the damage come when the bead explodes."
                 : later && !plain
@@ -596,6 +628,11 @@ export function CastForm({
           {will && spell.ends && !plain && !again && (
             <span className="fine" data-cast-ends>
               {spell.ends}{" "}
+            </span>
+          )}
+          {spell.asks && !again && (
+            <span className="fine" data-cast-asks>
+              It takes: {spell.asks}.{" "}
             </span>
           )}
           {spell.keeps && !plain && (
@@ -634,11 +671,11 @@ export function CastForm({
               {aimed.length > 0 && `, at ${aimed.map((t) => people.find((p) => p.personId === t)?.name).join(", ")}`}
             </p>
           )}
-          {spell && barred && <p className="muted">It cannot be cast: the reason stands above.</p>}
+          {spell && barred && <p className="muted" data-cast-why>It cannot be cast: {barred}</p>}
         </div>
         <div className="row">
         <Button look="primary" type="submit" disabled={working || reading === "asking" || !ready}>
-          {moving || (steers && again && !plain) ? "Move it" : again && !plain ? "Roll it again" : "Cast it"}
+          {moving || (steers && again && !plain) ? "Move it" : again && !plain ? (going ? going.card : "Roll it again") : "Cast it"}
         </Button>
         {caster.holding && (
           <Button
@@ -651,6 +688,20 @@ export function CastForm({
             Stop concentrating
           </Button>
         )}
+        {(caster.ends ?? []).map((name) => (
+          <Button
+            key={name}
+            disabled={working}
+            title={`${caster.name} can end it before its time, for nothing`}
+            onClick={() => {
+              setWorking(true);
+              void onCast({ personId: caster.personId, spell: "", dismiss: name }).then(() => setWorking(false));
+            }}
+            data-spell-end={name}
+          >
+            End {name}
+          </Button>
+        ))}
           {alone && <Button onClick={onClose}>Close</Button>}
         </div>
       </div>
@@ -725,6 +776,7 @@ export function CastLine({ roll, text }: { roll: DiceRoll; text: string }) {
           ))}
         </ul>
       )}
+      {c.glanced && <p data-cast-glanced>{glancedSays(c)}</p>}
       {roll.book && roll.stood && <p>{`${c.who}: ${didWords(roll.book)}, ${afterWords(roll.stood)}.${roll.held ? ` ${heldLine(roll.held)}` : ""}`}</p>}
       {(own || ownMore) && <p data-cast-own>{`${c.who}: ${own || ownMore}.`}</p>}
       {(c.off ?? []).map((says) => (
@@ -877,7 +929,7 @@ export function SheetCasting({
               <b>{s.name}</b>{" "}
               <span className="fine">
                 {levelOf(s.name) === 0 ? "Cantrip" : levelOf(s.name) !== undefined ? `Level ${levelOf(s.name)}` : ""}
-                {s.quick ? `. ${quickSays(casting, s)}${s.asLevel ? `, as a level ${s.asLevel} spell` : ""}` : levelOf(s.name) !== 0 ? `. ${perName(s.per)}${s.asLevel ? `, as a level ${s.asLevel} spell` : ""}${s.free ? `, and ${s.free === 1 ? "once" : `${s.free} times`} before a Long Rest without one` : ""}` : ""}.
+                {s.coven ? `. ${COVEN_SHEET}` : s.quick ? `. ${quickSays(casting, s)}${s.asLevel ? `, as a level ${s.asLevel} spell` : ""}` : levelOf(s.name) !== 0 ? `. ${perName(s.per)}${s.asLevel ? `, as a level ${s.asLevel} spell` : ""}${s.free ? `, and ${s.free === 1 ? "once" : `${s.free} times`} before a Long Rest without one` : ""}` : ""}.
               </span>
             </span>
             <Button

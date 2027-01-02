@@ -7,6 +7,7 @@
 
 import type { Given, GivenId } from "./rulebook-lasting.ts";
 import { SPHERE } from "./rulebook-wards.ts";
+import { CARRIED } from "./rulebook-zone.ts";
 import { tiedElsewhere } from "./rulebook-clings.ts";
 import type { Leaves } from "./rulebook-leaves.ts";
 
@@ -118,6 +119,15 @@ export const EYEBITE_KEEPS =
   "While Eyebite is held, its caster can take a Magic action in a later turn to look at somebody else, but at nobody whose saving throw against it succeeded.";
 export const eyeAgain = (who: string): string => `${who} has withstood this casting of ${EYEBITE}, and it cannot be turned on them again.`;
 
+// ---- Fear ----------------------------------------------------------------------------------------
+
+export const FEAR = "Fear";
+export const hidSays = (who: string, from: string, source: string): string => `${who}'s turn ends with ${from} out of their sight: ${source} has them no longer.`;
+
+export const FEAR_KEEPS =
+  "Whoever fails the saving throw drops the weapon they fight with and any light in their hand, and is Frightened. They run from the caster in each of their turns, with the Dash action, while there is anywhere to run to. " +
+  "Each time a turn of theirs ends out of sight of the caster, they make the saving throw again, and a success ends the spell on them.";
+
 /** The spells whose sleep somebody else ends: "if another creature takes an action to shake it awake" (Eyebite), and Sleep's own words for the same. */
 export const SHAKEN: readonly string[] = ["Sleep", EYEBITE];
 /** Whoever sleeps by one of them, or by a stat block's own doing that says the same. */
@@ -172,9 +182,11 @@ export const sizeLeaves = (choice = ""): readonly Leaves[] => (choice === "Enlar
 export const SIZE_DIE = 4;
 const SIZES = ["tiny", "small", "medium", "large", "huge", "gargantuan"] as const;
 export type SizeWord = (typeof SIZES)[number];
-/** "The target's size increases by one category", or decreases by one. */
+/** How many times somebody has come apart in two: an ooze's Split (docs/rulebook.md R233). */
+const apartTimes = (on: readonly Given[], personId: number): number => on.reduce((n, g) => n + (g.what === "split" && g.personId === personId ? (g.amount ?? 1) : 0), 0);
+/** "The target's size increases by one category", or decreases by one. Each time somebody comes apart takes one more off. */
 export function sizeNow(on: readonly Given[], personId: number, size: SizeWord): SizeWord {
-  const by = (on.some((g) => g.what === "enlarged" && g.personId === personId) ? 1 : 0) - (on.some((g) => g.what === "reduced" && g.personId === personId) ? 1 : 0);
+  const by = (on.some((g) => g.what === "enlarged" && g.personId === personId) ? 1 : 0) - (on.some((g) => g.what === "reduced" && g.personId === personId) ? 1 : 0) - apartTimes(on, personId);
   return SIZES[Math.min(SIZES.length - 1, Math.max(0, SIZES.indexOf(size) + by))]!;
 }
 /** Why a Strength check or saving throw of theirs has Advantage, or Disadvantage. */
@@ -201,6 +213,7 @@ export function choseWords(spell: string, choice: string): string {
   if (spell === EYEBITE || spell === CALM) return `, to leave them ${choice.toLowerCase()}`;
   if (spell === CURSE) return `, with the curse "${choice}"`;
   if (spell === RESIZE) return `, to ${choice.toLowerCase()} them`;
+  if (choice === CARRIED) return `, ${CARRIED[0]!.toLowerCase()}${CARRIED.slice(1)}`;
   return "";
 }
 
@@ -208,10 +221,10 @@ export function choseWords(spell: string, choice: string): string {
 export const confusedWhy = (source: string): string => `${source}: they can take no Bonus Action.`;
 export const cowedWhy = (source: string): string => `${source}: they can do no more than guard themselves this turn (the Dodge action). Their move and their Bonus Action are theirs still.`;
 
-/** Whose side somebody fights on now: their own, or that of whoever rules them. */
+/** Whose side somebody fights on now: their own, or that of whoever rules them, or has their body (docs/rulebook.md R276). */
 export function sidesNow<F extends { personId: number; side: string }>(on: readonly Given[], fighters: readonly F[]): F[] {
   return fighters.map((f) => {
-    const by = on.find((g) => g.what === "ruled" && g.personId === f.personId)?.by;
+    const by = on.find((g) => (g.what === "ruled" || g.what === "possessed") && g.personId === f.personId)?.by;
     const side = by === undefined ? undefined : fighters.find((x) => x.personId === by)?.side;
     return side !== undefined && side !== f.side ? { ...f, side } : f;
   });

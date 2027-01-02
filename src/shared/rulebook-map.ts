@@ -11,6 +11,7 @@
 // from the story's lines (rulebook-board.ts), and nothing of it is kept here.
 
 import type { Cover } from "./rulebook-attack.ts";
+import type { Lighting } from "./rulebook-lit.ts";
 import { CREATURE_SIZES, type CreatureSize } from "./rulebook-play.ts";
 
 export const SQUARE_FEET = 5;
@@ -25,9 +26,11 @@ export interface Square {
  * What a square of the ground is, as one letter.
  * "." open; "#" a wall and "T" a large tree, which fill their space; "o" something low, a table, a cart or a boulder:
  * "Furniture that is sized for creatures of your size or larger" is Difficult Terrain, and it gives cover; "~" rubble,
- * undergrowth or shallow water, Difficult Terrain and no cover.
+ * undergrowth or mud, Difficult Terrain and no cover. The letter w is shallow water, which is as hard to walk in; in a
+ * fight begun before water had a letter of its own it is drawn as rubble is. The letter D is water over everybody's
+ * head, in which they swim (docs/rulebook.md R284), and a small d the same with something in it that is Difficult Terrain.
  */
-export type Terrain = "." | "#" | "T" | "o" | "~";
+export type Terrain = "." | "#" | "T" | "o" | "~" | "w" | "D" | "d";
 
 /** A ground to fight on, row by row from the top. Every row is as long as the first. */
 export interface Ground {
@@ -37,6 +40,10 @@ export interface Ground {
   rows: string[];
   /** About where each side begins, on a ground that is none of the ready-made ones: whoever joins later comes there. */
   begins?: Record<"with" | "against", Square>;
+  /** All of it is under water: everybody there swims, whatever the square is besides (docs/rulebook.md R284). */
+  deep?: true;
+  /** How light it is there (rulebook-lit.ts, docs/rulebook.md R244). Left out of a fight begun before the app asked. */
+  light?: Lighting;
 }
 
 /** Somebody's place: the top left square of the space they take up. */
@@ -61,7 +68,46 @@ export const heightOf = (g: Ground): number => g.rows.length;
 export const terrainAt = (g: Ground, s: Square): Terrain => (g.rows[s.y]?.[s.x] as Terrain | undefined) ?? "#";
 /** Whether something fills the square: nobody stands there, and nothing passes through it. */
 export const solidAt = (g: Ground, s: Square): boolean => "#T".includes(terrainAt(g, s));
-const roughAt = (g: Ground, s: Square): boolean => "o~".includes(terrainAt(g, s));
+const roughAt = (g: Ground, s: Square): boolean => "o~wd".includes(terrainAt(g, s));
+/** Whether the water there is over everybody's head. */
+export const deepAt = (g: Ground, s: Square): boolean => (g.deep === true ? !solidAt(g, s) : "Dd".includes(terrainAt(g, s)));
+/** Whether any of the ground is water that somebody swims in. */
+export const hasDeep = (g: Ground): boolean => g.deep === true || g.rows.some((row) => /d/i.test(row));
+/** Whether somebody who takes up a space there is in over their head with all of it. */
+export const allDeep = (g: Ground, at: Square, size: CreatureSize): boolean => squaresOf(at, size).every((s) => deepAt(g, s));
+/** Every square that is water, by its key. */
+export const waterOf = (g: Ground): string[] => g.rows.flatMap((row, y) => [...row].flatMap((c, x) => (c === "w" || deepAt(g, { x, y }) ? [keyOf({ x, y })] : [])));
+
+/** As far across as a pool is drawn at the most. */
+const POOL_MOST = 4;
+
+/** Every square of water that runs, by its key: what goes on past the edge of the ground, and is more than a pool there. What fills a whole side of it is a lake or the sea, and stands. */
+export function runningOf(g: Ground): ReadonlySet<string> {
+  const water = new Set(g.deep ? [] : waterOf(g));
+  const runs = new Set<string>();
+  const seen = new Set<string>();
+  for (const first of water) {
+    if (seen.has(first)) continue;
+    const pool = [first];
+    seen.add(first);
+    for (const key of pool) {
+      const [x, y] = key.split(",").map(Number) as [number, number];
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const next = keyOf({ x: x + dx, y: y + dy });
+          if (water.has(next) && !seen.has(next)) {
+            seen.add(next);
+            pool.push(next);
+          }
+        }
+    }
+    const along = ([0, 1] as const).map((axis) => pool.map((key) => Number(key.split(",")[axis])));
+    const past = along.some((at, axis) => at.includes(0) || at.includes((axis === 0 ? widthOf(g) : heightOf(g)) - 1));
+    const fills = along.some((at, axis) => [0, (axis === 0 ? widthOf(g) : heightOf(g)) - 1].some((side) => at.filter((n) => n === side).length === (axis === 0 ? heightOf(g) : widthOf(g))));
+    if (past && !fills && along.some((at) => Math.max(...at) - Math.min(...at) >= POOL_MOST)) for (const key of pool) runs.add(key);
+  }
+  return runs;
+}
 
 /** The squares a space covers. */
 export function squaresOf(at: Square, size: CreatureSize): Square[] {
@@ -69,12 +115,14 @@ export function squaresOf(at: Square, size: CreatureSize): Square[] {
   return Array.from({ length: wide * wide }, (_, i) => ({ x: at.x + (i % wide), y: at.y + Math.floor(i / wide) }));
 }
 
+/** Whether all of a space is on the ground there, whatever fills it. */
+const onGround = (g: Ground, at: Square, size: CreatureSize): boolean => squaresOf(at, size).every((s) => g.rows[s.y]?.[s.x] !== undefined);
 /** Whether a space fits on the ground there, with nothing solid in it. */
 export const fits = (g: Ground, at: Square, size: CreatureSize): boolean => squaresOf(at, size).every((s) => !solidAt(g, s));
 
 type Space = Square & { size: CreatureSize };
 
-const overlap = (a: Space, b: Space): boolean => a.x < b.x + wideOf(b.size) && b.x < a.x + wideOf(a.size) && a.y < b.y + wideOf(b.size) && b.y < a.y + wideOf(a.size);
+export const overlap = (a: Space, b: Space): boolean => a.x < b.x + wideOf(b.size) && b.x < a.x + wideOf(a.size) && a.y < b.y + wideOf(b.size) && b.y < a.y + wideOf(a.size);
 
 // ---- distance ---------------------------------------------------------------------------------
 
@@ -94,6 +142,12 @@ export interface Other extends Stand {
   ally: boolean;
   /** They have the Incapacitated condition, whether by a blow or by a spell. */
   helpless: boolean;
+  /** Whoever goes past them on wings, or they themselves, is high enough over the other to touch nothing of them (docs/rulebook.md R236). */
+  off?: true;
+  /** They are many small ones, and anybody can stop among them (rulebook-traits.ts; docs/rulebook.md R243). */
+  swarm?: true;
+  /** The walker keeps out of their space: what it does to whoever it touches it would do to a friend. */
+  shut?: true;
 }
 
 export interface Walker extends Stand {
@@ -103,16 +157,28 @@ export interface Walker extends Stand {
   drags?: boolean;
   /** They are in the air: no ground is Difficult Terrain to them. */
   flies?: true;
+  /** They are over whatever water there is, on wings or held up by a spell. */
+  dry?: true;
+  /** They have a Swim Speed and go by it where the water is over their head. Whoever has none pays 1 foot more for each there. */
+  swims?: true;
   /** Whom they cannot willingly come closer to: what they are Frightened of. */
   fears?: readonly Stand[];
+  /** Other creatures and what fills a space stop them no more than Difficult Terrain does (docs/rulebook.md R243). */
+  through?: true;
+  /** Whose space they can stop in: anybody's, or an enemy's alone. */
+  shares?: "all" | "foes";
 }
+
+/** Whether one of the two can stop in the other's space, by a Trait of theirs or of the other's (docs/rulebook.md R243). */
+export const shares = (me: Pick<Walker, "shares">, o: Other): boolean => o.swarm === true || me.shares === "all" || (me.shares === "foes" && !o.ally);
 
 /**
  * playing-the-game/combat/movement-and-position/moving-around-other-creatures: "you can pass through the space of an
  * ally, a creature that has the Incapacitated condition [...] a Tiny creature, or a creature that is two sizes larger or
  * smaller than you."
  */
-export const passes = (me: Pick<Stand, "size">, o: Other): boolean => o.ally || o.helpless || o.size === "tiny" || sizesApart(me.size, o.size) >= 2;
+export const passes = (me: Pick<Walker, "size" | "through" | "shares">, o: Other): boolean =>
+  !o.shut && (o.ally || o.helpless || o.size === "tiny" || sizesApart(me.size, o.size) >= 2 || me.through === true || shares(me, o));
 
 export interface Step extends Square {
   /** Feet of movement spent to get here. */
@@ -121,6 +187,8 @@ export interface Step extends Square {
   from: string | null;
   /** They cannot stop here: "You can't willingly end a move in a space occupied by another creature." */
   taken: boolean;
+  /** Something solid fills it, for whoever goes through such things. */
+  inside?: true;
 }
 
 const AROUND: readonly Square[] = [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((x) => ({ x, y }))).filter((d) => d.x !== 0 || d.y !== 0);
@@ -128,18 +196,22 @@ const AROUND: readonly Square[] = [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((x) =
 /**
  * What one step from a square to the one beside it costs in feet, or null when it cannot be made. "Every foot of
  * movement in Difficult Terrain costs 1 extra foot, even if multiple things in a space count as Difficult Terrain."
+ * rules-glossary/rules-definitions/swimming: "While you're swimming, each foot of movement costs 1 extra foot (2 extra
+ * feet in Difficult Terrain). You ignore this extra cost if you have a Swim Speed and use it to swim."
  */
 export function stepCost(g: Ground, me: Walker, others: readonly Other[], from: Square, to: Square): number | null {
-  if (!fits(g, to, me.size)) return null;
+  const solid = !fits(g, to, me.size);
+  if (solid && !(me.through && onGround(g, to, me.size))) return null;
   // Past the corner of what fills its space nobody cuts across: both ways round it have to be open.
-  if (from.x !== to.x && from.y !== to.y && (!fits(g, { x: to.x, y: from.y }, me.size) || !fits(g, { x: from.x, y: to.y }, me.size))) return null;
+  if (!me.through && from.x !== to.x && from.y !== to.y && (!fits(g, { x: to.x, y: from.y }, me.size) || !fits(g, { x: from.x, y: to.y }, me.size))) return null;
   const here: Space = { ...to, size: me.size };
-  const met = others.filter((o) => overlap(here, o));
+  const met = others.filter((o) => !o.off && overlap(here, o));
   if (met.some((o) => !passes(me, o))) return null;
   // rules-glossary/rules-definitions/frightened-condition: "You can't willingly move closer to the source of fear."
   if ((me.fears ?? []).some((f) => squaresApart(here, f) < squaresApart({ ...from, size: me.size }, f))) return null;
-  const rough = (!me.flies && squaresOf(to, me.size).some((s) => roughAt(g, s))) || met.some((o) => !o.ally && o.size !== "tiny");
-  return SQUARE_FEET * (1 + (rough ? 1 : 0) + (me.crawls ? 1 : 0) + (me.drags ? 1 : 0));
+  const rough = solid || (!me.flies && squaresOf(to, me.size).some((s) => roughAt(g, s))) || met.some((o) => !o.ally && o.size !== "tiny");
+  const swims = !me.dry && !me.swims && squaresOf(to, me.size).some((s) => deepAt(g, s));
+  return SQUARE_FEET * (1 + (rough ? 1 : 0) + (swims ? 1 : 0) + (me.crawls ? 1 : 0) + (me.drags ? 1 : 0));
 }
 
 /**
@@ -170,7 +242,7 @@ export function reachOf(g: Ground, me: Walker, others: readonly Other[], feet: n
       const far = long.get(from)! + Math.hypot(d.x, d.y);
       if (was && (was.feet < at.feet + cost || (was.feet === at.feet + cost && long.get(key)! <= far + 1e-9))) continue;
       long.set(key, far);
-      const step: Step = { ...to, feet: at.feet + cost, from, taken: others.some((o) => overlap({ ...to, size: me.size }, o)) };
+      const step: Step = { ...to, feet: at.feet + cost, from, taken: others.some((o) => overlap({ ...to, size: me.size }, o) && !shares(me, o)), ...(me.through && !fits(g, to, me.size) ? { inside: true as const } : {}) };
       best.set(key, step);
       open.push(step);
     }
@@ -208,7 +280,7 @@ export function costOf(g: Ground, me: Walker, others: readonly Other[], path: re
     out.push(cost);
     from = to;
   }
-  return others.some((o) => overlap({ x: from.x, y: from.y, size: me.size }, o)) ? null : out;
+  return others.some((o) => overlap({ x: from.x, y: from.y, size: me.size }, o) && !shares(me, o)) ? null : out;
 }
 
 /**
@@ -216,12 +288,12 @@ export function costOf(g: Ground, me: Walker, others: readonly Other[], path: re
  * leaves your reach. [...] The attack occurs right before it leaves your reach." `step` is the one that leaves it, so
  * the blow lands on the square before.
  */
-export function leavesReach(me: Stand, path: readonly Square[], foes: readonly (Stand & { reach: number })[]): { personId: number; step: number }[] {
+export function leavesReach(me: Stand, path: readonly Square[], foes: readonly (Stand & { reach: number })[], /** Whether a step gives an opening at all. */ counts: (step: number) => boolean = () => true): { personId: number; step: number }[] {
   const out: { personId: number; step: number }[] = [];
   let from: Square = me;
   path.forEach((to, step) => {
     for (const f of foes) {
-      if (out.some((x) => x.personId === f.personId)) continue;
+      if (!counts(step) || out.some((x) => x.personId === f.personId)) continue;
       if (feetApart({ ...from, size: me.size }, f) <= f.reach && feetApart({ ...to, size: me.size }, f) > f.reach) out.push({ personId: f.personId, step });
     }
     from = to;
@@ -255,16 +327,21 @@ export function drivenFrom(g: Ground, me: Stand, by: Stand, others: readonly Sta
   const [a, b] = [mid(by), mid(me)];
   const [dx, dy] = [b.x - a.x, b.y - a.y];
   const long = Math.max(Math.abs(dx), Math.abs(dy));
-  let at: Square = { x: me.x, y: me.y };
-  if (long === 0) return at;
-  for (let n = 1; n <= Math.floor(feet / SQUARE_FEET); n++) {
-    const to = { x: me.x + Math.round((dx / long) * n), y: me.y + Math.round((dy / long) * n) };
-    const cut = to.x !== at.x && to.y !== at.y && (!fits(g, { x: to.x, y: at.y }, me.size) || !fits(g, { x: at.x, y: to.y }, me.size));
-    if (cut || !fits(g, to, me.size) || others.some((o) => overlap({ ...to, size: me.size }, o))) break;
-    at = to;
-  }
-  return at;
+  const along = (wx: number, wy: number): Square => {
+    let at: Square = { x: me.x, y: me.y };
+    for (let n = 1; n <= Math.floor(feet / SQUARE_FEET); n++) {
+      const to = { x: me.x + Math.round(wx * n), y: me.y + Math.round(wy * n) };
+      const cut = to.x !== at.x && to.y !== at.y && (!fits(g, { x: to.x, y: at.y }, me.size) || !fits(g, { x: at.x, y: to.y }, me.size));
+      if (cut || !fits(g, to, me.size) || others.some((o) => overlap({ ...to, size: me.size }, o))) break;
+      at = to;
+    }
+    return at;
+  };
+  if (long > 0) return along(dx / long, dy / long);
+  // In the very same space there is no line between the two: they go the way that has the most room.
+  return ALL_WAYS.map(([wx, wy]) => along(wx, wy)).reduce((best, to) => (squaresApart({ ...me, ...to }, me) > squaresApart({ ...me, ...best }, me) ? to : best));
 }
+const ALL_WAYS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]] as const;
 
 /** Where somebody ends who is drawn so many feet straight toward another, step by step, until they are beside them or something is in the way. */
 export function drawnTo(g: Ground, me: Stand, by: Stand, others: readonly Stand[], feet: number): Square {

@@ -845,7 +845,7 @@ export function makeCharacter(
     const cantrips = plan.spells.cantrips + gifts.moreCantrips;
     const find = (name: string): SpellEntry | undefined => list.find((s) => same(s.name, name));
     // A spell they always have prepared is theirs already, and choosing it would waste the choice.
-    const theirs = (name: string): boolean => always.some((a) => same(a.name, name));
+    const theirs = (name: string): boolean => always.some((a) => !a.self && same(a.name, name));
     const small = unique(choices.cantrips).filter((n) => !theirs(n));
     const big = unique(choices.spells).filter((n) => !theirs(n));
     // classes/wizard/wizard-class-features/level-1-spellcasting, "Spellbook" and "Prepared Spells of Level 1+":

@@ -16,14 +16,14 @@ const vitals = { speed: 30, resist: [], immune: [], vulnerable: [], deathSaves: 
 const sword = { name: "Shortsword", reach: "melee", span: "reach 5 ft.", bonus: 9, damage: [{ count: 1, sides: 6, plus: 3, kind: "Piercing" }], rider: "" };
 
 /** Sam, a Fighter of level 5, comes first and carries what is given. Sarah is in the scene, and not in the fight. */
-async function ready(page: Page, request: APIRequestContext, pack: string): Promise<void> {
+async function ready(page: Page, request: APIRequestContext, pack: string, character = { cls: "class:fighter", level: 5 }): Promise<void> {
   const at = await openStory(page, request);
   const world = await json<WorldDetail>(await request.get(`/api/worlds/${at.worldId}`));
   const id = (name: string): number => world.people.find((p) => p.name === name)!.id;
   await json(await request.put(`/api/worlds/${at.worldId}/rulebook`, { data: { mode: "full" } }));
   await json(
     await request.put(`/api/worlds/${at.worldId}/people/${id("Sam Calloway")}/sheet`, {
-      data: { scores: SCORES, proficiency: 3, vitals: { ...vitals, hpMax: 44, ac: 15, initiative: 9 }, attacks: [sword], character: { cls: "class:fighter", level: 5 } },
+      data: { scores: SCORES, proficiency: 3, vitals: { ...vitals, hpMax: 44, ac: 15, initiative: 9 }, attacks: [sword], ...(character.cls ? { character } : {}) },
     }),
   );
   await json(await request.put(`/api/worlds/${at.worldId}/people/${id("Sam Calloway")}/goods`, { data: { text: pack } }));
@@ -75,4 +75,13 @@ test("a flask of acid is thrown in place of one attack, and somebody with no pac
   await expect(items(page).locator("[data-use-says]")).toContainText("in place of");
   await items(page).getByRole("button", { name: "Use Acid" }).click();
   await expect(screen(page)).toContainText("is splashed with it.");
+});
+
+test("somebody whose sheet names no class uses what they carry all the same (R266)", async ({ page, request }) => {
+  await ready(page, request, "Basic Poison", { cls: "", level: 0 });
+  await expect(button(page, "Features")).toHaveCount(0);
+  await use(page, "Basic Poison");
+  await items(page).getByRole("button", { name: "Use Basic Poison" }).click();
+  await expect(screen(page)).toContainText("Sam Calloway coats the Shortsword with poison.");
+  if (process.env.LOOK) await page.screenshot({ path: `${process.env.LOOK}/no-class.png` });
 });

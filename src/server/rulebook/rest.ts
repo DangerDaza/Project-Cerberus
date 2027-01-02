@@ -11,7 +11,8 @@ import { applyEvent, eventLine, vitalsOf, type BookEvent } from "../../shared/ru
 import { TOOLS, abilityModifier, bookCondition, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import { BETWEEN_LONG, BREAKS, REST_NAME, restHours, restedWords, type BrokenRest, easedBy, easedSays, diceOrder, exhaustionName, restHead, spendHitDice, type RestKind, type RestResult, type RestRoll, type RestView } from "../../shared/rulebook-rest.ts";
 import { castingOf, heldSpells } from "../../shared/rulebook-spells.ts";
-import { MINUTE_ROUNDS } from "../../shared/rulebook-lasting.ts";
+import { MINUTE_ROUNDS, unhealedBy } from "../../shared/rulebook-lasting.ts";
+import { idleSays } from "../../shared/rulebook-curses.ts";
 import { heldFor } from "../../shared/rulebook-minute.ts";
 import { sleepless } from "../../shared/rulebook-played.ts";
 import { addHours, hoursBetween, minuteOfDay } from "../../shared/time.ts";
@@ -22,6 +23,9 @@ import { bookPartSpells, playViewSpells } from "./cast.ts";
 import { fightNow } from "./fight.ts";
 import { bookEvents, hitDiceLeftIn, requireFull, sceneIds, standingNow } from "./full.ts";
 import { spellEvents } from "./hold.ts";
+import { idleIn, selfIn, settleDays, settleNight } from "./curses.ts";
+import { settleRisen } from "./remains.ts";
+import { lastingNow } from "./stance.ts";
 import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
 import { hpRaised, restBrings, useEvents, usesNow, vitalsNow } from "./used.ts";
 import { packFor } from "./goods.ts";
@@ -33,6 +37,7 @@ import { ownHeartens } from "../../shared/rulebook-subplay.ts";
 import { listed } from "../../shared/rulebook-aura.ts";
 import { beginRoll, dieOf, writeRoll } from "./dice.ts";
 import { feyHere, feyLeaves } from "./familiar.ts";
+import { isSunk } from "./water.ts";
 import { familiarFades } from "../../shared/rulebook-familiar.ts";
 
 /** Every rest taken in a story as it stands, oldest first. */
@@ -179,7 +184,7 @@ export function restView(world: WorldDb, storyId: number): RestView[] {
   for (const personId of sceneIds(world, storyId)) {
     const person = world.getPerson(personId);
     if (!person) continue;
-    const sheet = sheetOf(world, personId);
+    const sheet = selfIn(world, storyId, personId);
     // Their Hit Point maximum as it is now: what a spell added to it counts (Aid).
     const vitals = { ...vitalsOf(sheet), hpMax: vitalsNow(world, storyId, personId).hpMax };
     const standing = standingNow(world, storyId, personId, events);
@@ -332,12 +337,18 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
     const person = world.getPerson(personId);
     if (!person) throw new UserError("That person isn't in this world.", 404);
     if (!inScene.includes(personId)) throw new UserError(`${person.name} is not in the scene.`);
-    const sheet = sheetOf(world, personId);
+    const sheet = selfIn(world, storyId, personId);
     const vitals = vitalsOf(sheet);
     // A Short Rest's Hit Point Dice fill up to the maximum as it is now. A Long Rest is as long as Aid lasts (8
     // hours): the spell is over with it, so the rest fills them to their own maximum and they keep no more than that.
+    // What a mummy's curse keeps lowered stays so (docs/rulebook.md R260).
     const now = vitalsNow(world, storyId, personId).hpMax;
-    const max = kind === "long" ? now - hpRaised(world, storyId, personId) : now;
+    const on = lastingNow(world, storyId);
+    const idle = idleIn(on, personId, kind);
+    const barred = unhealedBy(on, personId, isSunk(world, storyId, personId));
+    const keeps = on.some((g) => g.personId === personId && g.curse?.keeps);
+    const low = on.reduce((n, g) => n + (g.what === "hp-max" && g.personId === personId && (g.lasts || (g.rest && keeps)) ? (g.amount ?? 0) : 0), 0);
+    const max = kind === "long" ? Math.max(1, now - hpRaised(world, storyId, personId) + low) : now;
     const before = standingNow(world, storyId, personId, events);
     const why = cannotRest(person.name, before);
     if (why) throw new UserError(why, 409);
@@ -351,6 +362,13 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
     const base = { personId, name: person.name, die: hd?.die ?? 0, con, diceOf: hd?.count ?? 0, ...(back.length > 0 ? { back } : {}) };
     let event: BookEvent | undefined;
 
+    // monsters-a-z/rakshasa: "the target gains no benefit from finishing a Short or Long Rest." The hours go by for them as for anybody.
+    if (idle !== undefined) {
+      const { back: _back, ...plain } = base;
+      results.push({ ...plain, dice: [], diceLeft: left, idle, ...(kind === "long" && casting.holding && (!sleepless(sheet) || over.has(personId)) ? { dropped: casting.holding } : {}) });
+      continue;
+    }
+
     if (kind === "short") {
       if (ask > 0 && !hd) throw new UserError(`${person.name} has no Hit Point Dice on their sheet. A class brings them: their sheet opens from their own page under Characters.`);
       if (ask > left) throw new UserError(`${person.name} has ${left === 0 ? "no Hit Point Dice" : left === 1 ? "1 Hit Point Die" : `${left} Hit Point Dice`} left, not ${ask}. They come back with a Long Rest.`, 409);
@@ -359,7 +377,8 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
       const said = mixed ? sizes.get(personId) : undefined;
       const order = mixed ? diceOrder(pool!.kinds, ask, said) : undefined;
       if (order && order.length < ask) throw new UserError(`${person.name} has not as many Hit Point Dice of that size left: ${pool!.kinds.map((k) => `${k.left} of ${k.of} d${k.die}`).join(", ")}.`, 409);
-      const spent = hd ? spendHitDice({ hp: before.hp, max, die: hd.die, ...(order ? { sizes: order } : {}), con, ask, roll: (sides) => dieOf(personId, sides) }) : { dice: [], healed: 0 };
+      // Nobody spends a die on wounds that nothing closes.
+      const spent = hd && !barred ? spendHitDice({ hp: before.hp, max, die: hd.die, ...(order ? { sizes: order } : {}), con, ask, roll: (sides) => dieOf(personId, sides) }) : { dice: [], healed: 0 };
       if (spent.dice.length > 0) event = { type: "heal", personId, who: person.name, amount: spent.healed, max };
       // Knocked out, and no die spent: the end of the Short Rest is what brings them round.
       else if (before.state === "out") event = { type: "aid", personId, who: person.name, rested: true };
@@ -372,6 +391,7 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
         dice: spent.dice,
         ...(order && spent.dice.length > 0 ? { sizes: order.slice(0, spent.dice.length) } : {}),
         diceLeft: left - spent.dice.length,
+        ...(ask > 0 && barred ? { barred } : {}),
         ...(event ? { book: event, stood: { before, after, max } } : {}),
         // Pact Magic: "You regain all expended Pact Magic spell slots when you finish a Short or Long Rest."
         ...(sheet.casting?.pact && casting.pactSpent > 0 ? { slots: true } : {}),
@@ -382,7 +402,7 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
       continue;
     }
 
-    if (before.hp < max || before.temp > 0 || before.state !== "up") event = { type: "rest", personId, who: person.name, max };
+    if (before.hp < max || before.temp > 0 || before.state !== "up") event = { type: "rest", personId, who: person.name, max, ...(barred && before.hp < max ? { barred } : {}) };
     const after = event ? applyEvent(before, event) : before;
     // rules-glossary/rules-definitions/long-rest: "Exhaustion Reduced. If you have the Exhaustion condition, its level decreases by 1."
     const eased = ease(personId);
@@ -400,7 +420,7 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
     });
   }
 
-  if (!broken) hearten(world, storyId, kind, results, used);
+  if (!broken) hearten(world, storyId, kind, results.filter((x) => x.idle === undefined), used);
   if (kind === "long") for (const x of results) {
     const gone = madeSince(world, storyId, x.personId);
     if (gone.length > 0) x.gone = gone;
@@ -408,7 +428,7 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
 
   const rest: RestRoll = {
     kind,
-    people: results.map((x) => x.personId),
+    people: results.filter((x) => x.idle === undefined).map((x) => x.personId),
     results,
     lasted: Math.round(stretch * 60),
     // The hours of a broken one are the story's own telling: it was written as they went by.
@@ -417,6 +437,8 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
   const said = [restHead(rest, (broken?.who ?? rest.people).map((id) => world.getPerson(id)?.name ?? "Someone"))];
   for (const x of results) {
     if (x.book && x.stood) said.push(eventLine(x.book, x.stood));
+    if (x.idle) said.push(idleSays(x.name, x.idle));
+    if (x.barred) said.push(`Nothing closes ${x.name}'s wounds: ${x.barred}.`);
     if (x.dropped) said.push(`${x.name} is no longer concentrating on ${x.dropped}.`);
     if (x.gone) said.push(`What ${x.name} had made falls apart: ${x.gone.join(", ")}.`);
     if (x.eased) said.push(easedSays(x.name, x.eased));
@@ -434,6 +456,12 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
   const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, rest, ...(stops.length > 0 ? { stops } : {}), ...(cards.length > 0 ? { cards } : {}), ...(named.length > 0 ? { named } : {}) };
   writeRoll(world, { storyId, sceneId: scene.id, text: said.join(" "), data: roll });
   for (const f of fading) feyLeaves(world, storyId, f);
+  // A poison that asks for its saving throw as they finish a Long Rest (docs/rulebook.md R261), and then the day that
+  // may have gone by with it, for whoever has something in them that goes by the day.
+  if (kind === "long") settleNight(world, storyId, rest.people ?? []);
+  settleDays(world, storyId);
+  // And what rises out of a body that lies where they slept (docs/rulebook.md R273).
+  settleRisen(world, storyId);
   return roll;
 }
 

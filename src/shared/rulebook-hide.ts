@@ -18,13 +18,14 @@ export const HIDE_ID = "hide";
 /** "a DC 15 Dexterity (Stealth) check". */
 export const HIDE_DC = 15;
 /** What the button on the fight's screen says it takes. */
-export const hideDoes = (cost: Cost): string => `${cost === "bonus" ? "Their Bonus Action" : "Their action"}: a Dexterity (Stealth) check against 15. Hidden, their next attack has Advantage and attacks against them have Disadvantage`;
+export const hideDoes = (cost: Cost | ""): string => `${cost === "" ? "At the end of their prowl, for nothing more" : cost === "bonus" ? "Their Bonus Action" : "Their action"}: a Dexterity (Stealth) check against 15. Hidden, their next attack has Advantage and attacks against them have Disadvantage`;
 /**
  * What hiding takes of a turn. `quick`: a stat block's Nimble Escape or its like takes it as a Bonus Action
  * (docs/rulebook.md R227). spells/spell-descriptions/haste: "That action can be used to take only the Attack (one attack
- * only), Dash, Disengage, Hide, or Utilize action." With their own action gone, hiding takes that one.
+ * only), Dash, Disengage, Hide, or Utilize action." With their own action gone, hiding takes that one. "At the end of this
+ * movement, the weretiger can take the Hide action": nothing more than the Prowl took (docs/rulebook.md R257).
  */
-export const hideCost = (left: Pick<TurnLeft, "actions" | "bonus" | "haste">, quick: boolean): Cost => (quick && left.bonus ? "bonus" : left.actions <= 0 && left.haste ? "haste" : "action");
+export const hideCost = (left: Pick<TurnLeft, "actions" | "bonus" | "haste" | "prowls">, quick: boolean): Cost | "" => (left.prowls ? "" : quick && left.bonus ? "bonus" : left.actions <= 0 && left.haste ? "haste" : "action");
 
 /** The line it writes, before the check and after it. */
 export const hideTries = (who: string): string => `${who} tries to slip out of sight.`;

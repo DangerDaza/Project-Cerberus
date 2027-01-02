@@ -13,10 +13,11 @@
 
 import { deflects, shieldWould, type ANSWER_IDS } from "./rulebook-answers.ts";
 import { bardicDie } from "./rulebook-classes.ts";
+import { inkWould } from "./rulebook-ink.ts";
 import { signed } from "./rulebook-play.ts";
 
-/** What sets a Reaction off: an attack roll that hit (or Magic Missile), damage taken, or a spell being cast. */
-export type Trigger = "hit" | "hurt" | "cast";
+/** What sets a Reaction off: an attack roll that hit (or Magic Missile), damage taken, harm that got at them whether it did anything or not, or a spell being cast. */
+export type Trigger = "hit" | "hurt" | "met" | "cast";
 
 /** What has just been done to somebody, as a Reaction reads it. */
 export interface Moment {
@@ -30,10 +31,13 @@ export interface Moment {
   /** The damage of the first of those hits, or of the whole spell, before any Resistance, and of what kinds. */
   dealt: number;
   kinds: readonly string[];
-  /** The spell it was, when it was one. */
+  /** The spell it was, when it was one, and the level it was cast at. */
   spell?: string;
+  level?: number;
   /** It was an attack made by hand, not from a distance. */
   melee?: true;
+  /** It was an attack roll made from a distance, with a spell or without. */
+  shot?: true;
 }
 
 /** Whoever would take the Reaction, as far as the words need them. */
@@ -46,16 +50,28 @@ export interface Reactor {
   /** The saving throw their spell asks for, and what it does with the slot it would be cast with. */
   dc?: number;
   damage?: string;
+  /** The spell is theirs to cast as often as they like: no spell slot, and nothing that is counted by the day. */
+  spare?: true;
+  /** What set it off brings them down, as it stands. */
+  down?: true;
   /** What their stat block's Reaction adds to their Armor Class, where they hold a weapon to do it with. */
   guard?: number;
+  /** What it takes off the damage, in dice: "1d10 + 6". */
+  off?: string;
+  /** What was done has them come apart. */
+  parts?: true;
+  /** They are under water, and go off from there as they let their ink out. */
+  sunk?: "goes" | "stays";
+  /** Whom it is done with or to. For an ally who takes the blow: their Armor Class, the Hit Points they have, and whether somebody strikes as the two change places. */
+  mark?: { who: string; ac?: number; hp?: number; opens?: true };
 }
 
 export interface ReactionRule {
   id: (typeof ANSWER_IDS)[number];
   name: string;
   on: Trigger;
-  /** Whoever it was done to, anybody on their side, or whoever a familiar serves. */
-  who: "target" | "side" | "holder";
+  /** Whoever it was done to, anybody on their side, whoever a familiar serves, or whatever guards the one who wears its amulet. */
+  who: "target" | "side" | "holder" | "guard";
   /** "act": a Reaction of their stat block by this name (rulebook-retorts.ts). */
   is: "spell" | "feature" | "act";
   /**
@@ -87,6 +103,12 @@ export interface ReactionRule {
 /** A blow that misses after all does no damage, and nothing else of it happens either. */
 const turned = (m: Moment, by: number): number => (m.hits.length > 0 && m.hits.every((h) => shieldWould(h, by).misses) ? m.dealt + 1 : 0);
 
+/**
+ * What it is worth to have a spell come to nothing. A small one is let by, by whoever has only so many of these to
+ * cast: what they have left is for a Fireball (docs/rulebook.md, pick 1487).
+ */
+const unmade = (m: Moment, r: Reactor): number => ((m.level ?? 0) >= (r.spare ? 1 : 3) ? 10 * (m.level ?? 0) : 0);
+
 const PARRIES: Pick<ReactionRule, "on" | "who" | "is" | "order" | "spells" | "fits" | "would"> = {
   on: "hit",
   who: "target",
@@ -96,6 +118,18 @@ const PARRIES: Pick<ReactionRule, "on" | "who" | "is" | "order" | "spells" | "fi
   fits: (m, r) => m.melee === true && r.guard !== undefined && m.hits.length > 0,
   would: (m, r) => shieldWould(m.hits[0]!, r.guard).words,
 };
+
+/**
+ * What a Goblin Boss saves by having an ally take the blow: all of it where the ally's armor turns it, less where the
+ * ally is hurt, and less again where it kills them. Where somebody gets to strike as the two change places nothing is
+ * saved by it, and only one whom the blow would bring down does it all the same (docs/rulebook.md, pick 1490).
+ */
+function passed(m: Moment, r: Reactor): number {
+  const hit = m.hits[0];
+  if (!hit || !r.mark || m.dealt <= 0 || (r.mark.opens && !r.down)) return 0;
+  const turns = !hit.rolled20 && hit.total < (r.mark.ac ?? 0);
+  return m.dealt * (turns ? 1 : (r.mark.hp ?? 0) > m.dealt ? 0.9 : 0.8) * (r.mark.opens ? 0.5 : 1);
+}
 
 /** What Shield would do to all that hit them. */
 function shielded(m: Moment): string {
@@ -115,7 +149,7 @@ function cuts(m: Moment, r: Reactor): number {
 
 /** In the order they are offered in. */
 export const REACTIONS: readonly ReactionRule[] = [
-  { id: "shield", name: "Shield", on: "hit", who: "target", is: "spell", order: "before", would: shielded, worth: (m) => turned(m, 5) },
+  { id: "shield", name: "Shield", on: "hit", who: "target", is: "spell", order: "before", would: shielded, worth: (m) => (m.darts ? m.dealt + 1 : turned(m, 5)) },
   { id: "uncanny-dodge", name: "Uncanny Dodge", on: "hit", who: "target", is: "feature", order: "before", sees: true, harm: true, would: (m) => `Its ${m.dealt} damage would be halved, to ${Math.floor(m.dealt / 2)}.`, worth: (m) => Math.ceil(m.dealt / 2) },
   { id: "deflect-attacks", name: "Deflect Attacks", on: "hit", who: "target", is: "feature", order: "before", harm: true, fits: (m, r) => deflects(m.kinds, r.monk), would: (m, r) => `1d10 ${signed(r.dex + r.monk)} would come off its ${m.dealt} damage.`, worth: (m, r) => Math.min(m.dealt, 5.5 + r.dex + r.monk) },
   { id: "superior-hunters-defense", name: "Superior Hunter's Defense", on: "hurt", who: "target", is: "feature", order: "before", spells: "after", harm: true, would: (m) => `Resistance against its ${m.dealt} damage, which halves it.`, worth: (m) => Math.ceil(m.dealt / 2) },
@@ -138,10 +172,21 @@ export const REACTIONS: readonly ReactionRule[] = [
   },
   { id: "chain-resistance", name: "Investment of the Chain Master", on: "hurt", who: "holder", is: "feature", order: "before", spells: "never", harm: true, would: (m) => `${m.to} would have Resistance against its ${m.dealt} damage, which halves it.` },
   { id: "cutting-words", name: "Cutting Words", on: "hit", who: "side", is: "feature", order: "before", sees: true, feet: 60, would: (m, r) => `A d${bardicDie(r.level)} would come off the attack roll of ${m.hits[0]?.total}, which needs ${m.hits[0]?.ac}.`, worth: cuts },
-  { id: "counterspell", name: "Counterspell", on: "cast", who: "side", is: "spell", order: "before", sees: true, feet: 60, back: true, would: (m, r) => `${m.by} makes a Constitution saving throw of ${r.dc}. Failed, ${m.spell} comes to nothing.` },
+  { id: "counterspell", name: "Counterspell", on: "cast", who: "side", is: "spell", order: "before", sees: true, feet: 60, back: true, would: (m, r) => `${m.by} makes a Constitution saving throw of ${r.dc}. Failed, ${m.spell} comes to nothing.`, worth: unmade },
   { id: "parry", name: "Parry", ...PARRIES, worth: (m, r) => turned(m, r.guard ?? 0) },
   // And a blow of their own, where it misses for that.
   { id: "riposte", name: "Riposte", ...PARRIES, worth: (m, r) => 2 * turned(m, r.guard ?? 0) },
+  { id: "redirect-attack", name: "Redirect Attack", on: "hit", who: "target", is: "act", order: "before", sees: true, fits: (m, r) => m.hits.length > 0 && r.mark !== undefined, would: (m, r) => `${r.mark!.who} changes places with ${m.to} and is the target instead, with an Armor Class of ${r.mark!.ac}.`, worth: passed },
+  { id: "reflexive-antennae", name: "Reflexive Antennae", on: "hit", who: "target", is: "act", order: "after", fits: (_, r) => r.mark !== undefined, would: (_, r) => `The hit stands, and rust may take what metal ${r.mark!.who} has.`, worth: () => 6 },
+  { id: "deflect-missile", name: "Deflect Missile", on: "hit", who: "target", is: "act", order: "before", harm: true, fits: (m, r) => m.shot === true && r.off !== undefined && deflects(m.kinds, 0), would: (m, r) => `${r.off} would come off its ${m.dealt} damage.`, worth: (m) => (m.dealt >= 5 ? Math.min(m.dealt, 11.5) : 0) },
+  // It is gone after that, and whoever is near where it comes out cannot see: worth it even where the blow lands, as long as it lives through it.
+  { id: "whirlwind-of-sand", name: "Whirlwind of Sand", on: "hit", who: "target", is: "act", order: "before", fits: (m, r) => r.guard !== undefined && m.hits.length > 0, would: (m, r) => `${shieldWould(m.hits[0]!, r.guard).words} ${m.to} would be somewhere else then.`, worth: (m, r) => ((saves) => (r.down && saves === 0 ? 0 : saves + 5))(turned(m, r.guard ?? 0)) },
+  // And what it adds stays until its own next turn, against whatever else comes.
+  { id: "protection", name: "Protection", on: "hit", who: "guard", is: "act", order: "before", fits: (m, r) => r.guard !== undefined && m.hits.length > 0, would: (m, r) => `${m.to} would have ${r.guard} more Armor Class until its next turn. ${shieldWould(m.hits[0]!, r.guard).words}`, worth: (m, r) => turned(m, r.guard ?? 0) + 3 },
+  // An enemy's comes by itself, whatever did it harm (src/server/rulebook/split.ts): the app weighs nothing here.
+  { id: "split", name: "Split", on: "met", who: "target", is: "act", order: "after", fits: (_, r) => r.parts === true, would: (m) => `${m.to} comes apart in two, each one size smaller and with half the Hit Points.` },
+  // And so does an enemy's ink (src/server/rulebook/ink.ts).
+  { id: "ink-cloud", name: "Ink Cloud", on: "hurt", who: "target", is: "act", order: "after", harm: true, fits: (_, r) => r.sunk !== undefined, would: (m, r) => inkWould(m.to, r.sunk === "goes") },
 ];
 
 export const reactionNamed = (id: string): ReactionRule | undefined => REACTIONS.find((r) => r.id === id);

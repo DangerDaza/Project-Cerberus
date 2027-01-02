@@ -18,6 +18,7 @@ import { featureOf, featuresFromStatBlock } from "./rulebook-features.ts";
 import { vitalsFromStatBlock } from "./rulebook-full.ts";
 import { kindFrom } from "./rulebook-kind.ts";
 import type { BeastForm } from "./rulebook-shape.ts";
+import { TRAIN_ASKS, traitOf, traitsOf } from "./rulebook-traits.ts";
 import {
   ABILITIES,
   ABILITY_NAME,
@@ -149,6 +150,8 @@ export function sheetFromStatBlock(block: StatBlockNumbers, asPrinted?: Pick<Rul
   const cast = asPrinted ? castingFromStatBlock(asPrinted) : { notes: [] };
   // And the traits of its that are always on and change a roll: Magic Resistance and Evasion are the two the app plays.
   const features = featuresFromStatBlock(asPrinted, block.fields.Senses);
+  // And those that do something by themselves (rulebook-traits.ts).
+  const played = traitsOf(struck);
   // What it is worth as an opponent: the Challenge Rating and XP of its own Challenge line. Its XP in a lair is not taken.
   const rating = block.challenge.rating;
   const challenge = rating !== undefined && CHALLENGE_RATINGS.includes(rating) && block.challenge.xp !== undefined ? { rating, xp: block.challenge.xp } : undefined;
@@ -174,6 +177,7 @@ export function sheetFromStatBlock(block: StatBlockNumbers, asPrinted?: Pick<Rul
       ...(challenge ? { challenge } : {}),
       ...(size ? { size } : {}),
       ...(kind ? { kind } : {}),
+      ...(kind === "Fiend" && /\bDemon\b/.test(block.type ?? "") ? { demon: true as const } : {}),
     },
     notes,
     fightNotes: [
@@ -181,6 +185,8 @@ export function sheetFromStatBlock(block: StatBlockNumbers, asPrinted?: Pick<Rul
       ...struck.notes,
       ...(struck.unplayed.length > 0 ? [`The app does not play all that ${listed(struck.unplayed)} ${struck.unplayed.length === 1 ? "does" : "do"}, so ${struck.unplayed.length === 1 ? "it is" : "they are"} left to the story.`] : []),
       ...cast.notes,
+      ...(traitOf(struck, "trained") ? [TRAIN_ASKS] : []),
+      ...(played.length > 0 ? [`Of its traits the app plays by itself: ${listed(played.map((t) => t.name))}.`] : []),
       ...(features.length > 0 ? [`Ticked under Features, from its traits: ${features.map((id) => featureOf(id)?.name ?? id).join(", ")}.`] : []),
     ],
   };

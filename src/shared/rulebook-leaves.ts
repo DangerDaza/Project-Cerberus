@@ -1,6 +1,7 @@
 // What a class feature leaves on somebody in a fight, before the server says who did it to whom, and what somebody has
 // done since the turn that is on began. What is left is kept by the line that did it (src/shared/rulebook-lasting.ts).
 
+import type { Curse } from "./rulebook-curses.ts";
 import type { Given, GivenCondition, GivenId, Until } from "./rulebook-lasting.ts";
 
 /** One thing a feature leaves on its target, as the feature's own rule has it. */
@@ -20,9 +21,15 @@ export interface Leaves {
   /** The ability of the saving throw made as the next turn of whoever did it begins, which ends it and, failed, sends them away (Prismatic Spray). */
   banishes?: string;
   /** A saving throw like the casting's that the app has them make at a moment of its own (src/shared/rulebook-mind.ts). */
-  tries?: "hurt" | "move" | "start";
+  tries?: "hurt" | "move" | "start" | "unseen";
   /** Damage to them ends it. */
   hurt?: true;
+  /** It ends as a turn of theirs does with whoever did it out of their line of sight (a Nalfeshnee's Horror Nimbus). */
+  hides?: true;
+  /** It is a curse's, which Remove Curse lifts (docs/rulebook.md R260). A Lamia: "the target is cursed for 1 hour. Until the curse ends, the target has the Charmed and Poisoned conditions." */
+  cursed?: true;
+  /** For "accursed": what the curse does (docs/rulebook.md R260). */
+  curse?: Curse;
   /** So does somebody within 5 feet who takes an action to wake them (a stat block's own sleep). */
   shakes?: true;
   /** Damage to them from whoever did it, or from someone on that one's side of a fight, ends it. */
@@ -52,6 +59,8 @@ export interface Leaves {
   against?: string;
   /** For "enhanced": the ability their checks have Advantage with, by key. */
   ability?: string;
+  /** An action and a Wisdom (Medicine) check against this closes it (src/shared/rulebook-wound.ts). */
+  stanch?: number;
   /** An action and a Strength (Athletics) check against the spell save DC of whoever did it ends it (src/shared/rulebook-breakfree.ts). A number is the DC itself: a Net's 10. */
   breaks?: true | number;
   /**
@@ -66,7 +75,7 @@ export interface Leaves {
    * with there, against the spell save DC of whoever did it, and what a failed one leaves on them. With
    * `when: "end"` it is the saving throw each of their turns ends with there.
    */
-  enters?: { ability: string; leaves: readonly Leaves[]; when?: "end"; hurts?: AreaHurts & { more?: number }; once?: true; begins?: true; drops?: true; pushes?: number; times?: number; timesMore?: number };
+  enters?: { ability: string; leaves: readonly Leaves[]; when?: "end"; hurts?: AreaHurts & { more?: number }; once?: true; begins?: true; comes?: true; drops?: true; pushes?: number; times?: number; timesMore?: number };
   /** For "within": the feet of movement that take them out of it. */
   out?: number;
   /** For "within": the feet more that it takes for each spell slot level above the spell's own (Fog Cloud). */
@@ -95,6 +104,12 @@ export interface Leaves {
   amountMore?: number;
   /** The dice it takes off a roll, or adds to a damage roll. */
   dice?: { count: number; sides: number };
+  /** Nothing but what lifts it ends it: no end of a fight, no rest and no new scene (`Given.lasts`; rulebook-bonds.ts). */
+  lasts?: true;
+  /** With `until: "minute"`: it lasts so many rounds in place of ten, and to the end of that turn (`Given.rounds`). */
+  rounds?: number;
+  /** It stays until they finish a Long Rest, and adds up (`Given.rest`). */
+  rest?: true;
   /** An attack roll of whoever did it, damage they deal or a saving throw they ask for ends it. "others": only at somebody else, and so does damage from an ally of theirs. */
   fades?: "any" | "others";
   /** On a map it holds only within this many feet of whoever did it. */
@@ -143,6 +158,7 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     // rules-glossary/rules-definitions/round-down: half of a Speed of 25 is 12, so 13 feet come off it.
     ...(l.amount === "half" ? { amount: -(to.speed - Math.floor(to.speed / 2)) } : l.amount === "all" ? { amount: -to.speed } : l.amount !== undefined ? { amount: l.amount + (l.amountMore ?? 0) * (spell?.above ?? 0) } : {}),
     ...(l.dice ? { dice: { ...l.dice, plus: 0 } } : {}),
+    ...(l.rest ? { rest: true as const } : {}),
     ...(l.fades ? { fades: l.fades } : {}),
     ...(l.near !== undefined ? { near: l.near } : {}),
     ...(l.rides ? { rides: true as const } : {}),
@@ -162,15 +178,20 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     ...(l.banishes ? { banishes: { ability: l.banishes, dc: spell?.dc ?? save?.dc ?? 0 } } : {}),
     ...(l.tries ? { tries: { ability: save?.ability ?? "wis", dc: spell?.dc ?? save?.dc ?? 0, when: l.tries } } : {}),
     ...(l.hurt ? { hurt: true as const } : {}),
+    ...(l.hides ? { hides: true as const } : {}),
+    ...(l.curse ? { curse: l.curse } : l.cursed ? { curse: {} } : {}),
     ...(l.shakes ? { shakes: true as const } : {}),
     ...(l.allies ? { allies: true as const } : {}),
     ...(l.bound ? { bound: true as const } : {}),
     ...(l.shows ? { shows: true as const } : {}),
     ...(l.minutes !== undefined ? { minutes: l.minutes } : {}),
+    ...(l.lasts ? { lasts: true as const } : {}),
+    ...(l.rounds !== undefined ? { rounds: l.rounds } : {}),
     ...(l.word !== undefined ? { word: l.word } : {}),
     ...(l.kinds !== undefined ? { kinds: [...l.kinds] } : {}),
     ...(l.against !== undefined ? { against: l.against } : {}),
     ...(l.ability !== undefined ? { ability: l.ability } : {}),
+    ...(l.stanch ? { stanch: l.stanch } : {}),
     ...(l.breaks ? { breaks: l.breaks === true ? (spell?.dc ?? save?.dc ?? 0) : l.breaks } : {}),
     ...(l.coat ? { coat: { ...l.coat } } : {}),
     ...(l.starts
@@ -187,6 +208,7 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
             ...(l.enters.times ? { times: l.enters.times + (l.enters.timesMore ?? 0) * (spell?.above ?? 0) } : {}),
             ...(l.enters.once ? { once: true as const } : {}),
             ...(l.enters.begins ? { begins: true as const } : {}),
+            ...(l.enters.comes ? { comes: true as const } : {}),
             ...(l.enters.pushes ? { pushes: l.enters.pushes } : {}),
             ...(l.enters.drops ? { drops: true as const } : {}),
           },

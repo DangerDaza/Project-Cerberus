@@ -120,7 +120,9 @@ describe("levels 6 to 20 in a story: spells and features", () => {
     const storyId = await ready("druid", 7, { scores: { ...SCORES, wis: 18 }, casting: casting("wis", 7, ["Produce Flame"]) }, choices({ picks: { "elemental-fury": ["potent-spellcasting"] } }));
     bookDice.d20 = falls(15);
     // 2d6 at level 7 and Wisdom 4.
-    const flame = cast(storyId, { spell: "Produce Flame", targets: [sarah()] }).cast!;
+    // The casting only puts it in their hand; hurling it is what deals the damage (docs/rulebook.md R246).
+    cast(storyId, { spell: "Produce Flame" });
+    const flame = cast(storyId, { spell: "Produce Flame", targets: [sarah()], again: true }).cast!;
     expect(flame.results[0]!.attack!.hit).toBe(true);
     expect(flame.own).toEqual(["Potent Spellcasting: 4 more damage, their Wisdom modifier."]);
     expect(hp(storyId, sarah())).toBe(200 - 12);
