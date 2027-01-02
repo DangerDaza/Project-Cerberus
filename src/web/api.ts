@@ -324,6 +324,7 @@ export const api = {
   setWord: (on: boolean) => call<AppState>("PUT", "/api/word", { on }),
   // The web of a world: links, who has what, deaths, and what someone or somewhere has been through.
   setLinks: (on: boolean) => call<AppState>("PUT", "/api/links", { on }),
+  setInventory: (on: boolean) => call<AppState>("PUT", "/api/inventory", { on }),
   web: (worldId: string) => call<WebView>("GET", `${worldPath(worldId)}/web`),
   workOutLinks: (worldId: string) => call<{ added: number; web: WebView }>("POST", `${worldPath(worldId)}/web/work-out`, {}),
   setBetween: (change: Partial<BetweenTuning>) => call<AppState>("PUT", "/api/between", change),

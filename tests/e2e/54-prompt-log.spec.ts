@@ -20,7 +20,7 @@ test.afterEach(async ({ request }) => {
 
 test("the length of a reply is two sliders that never cross, and stays as set", async ({ page, request }) => {
   await ensureConnected(request);
-  await page.goto("/#/settings/narrator");
+  await page.goto("/#/settings/length");
   await atRest(page);
   const least = page.getByRole("slider", { name: /at least/ });
   const most = page.getByRole("slider", { name: /^and at most/ });

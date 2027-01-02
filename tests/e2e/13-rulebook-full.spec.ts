@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { PlayState, PromptView, WorldDetail } from "../../src/shared/types.ts";
-import { atRest, choose, chosen, closeOver, finished, json, openRoll, openSheet, openStory, say, told, openPerson } from "./helpers.ts";
+import { atRest, choose, chosen, closeOver, finished, json, openRoll, openSheet, openStory, say, told, openPerson, worldRules } from "./helpers.ts";
 
 // The rule book, the Full way: a world's switch has a third position, a sheet
 // says what a fight needs, and the app keeps Hit Points through a story.
@@ -33,7 +33,7 @@ test("Full is a third position on a world's switch, and a sheet then says what a
   const { worldId } = await openStory(page, request);
   await expect(hpButton(page)).toHaveCount(0);
 
-  await page.goto(`/#/world/${worldId}/rulebook`);
+  await worldRules(page, worldId);
   await told(page, "How this world is played", "light").click();
   // Light keeps no Hit Points: nothing of a fight is on the page or on a sheet.
   // What Full brings can be read while it is not picked.
@@ -45,7 +45,7 @@ test("Full is a third position on a world's switch, and a sheet then says what a
   await sheet.getByRole("button", { name: "Cancel" }).click();
   await atRest(page);
 
-  await page.goto(`/#/world/${worldId}/rulebook`);
+  await worldRules(page, worldId);
   await told(page, "How this world is played", "full").click();
   await expect(page.locator("[data-told=\"full\"]")).toContainText("Hit Points");
   // Your own character is not killed by the dice unless you say so.

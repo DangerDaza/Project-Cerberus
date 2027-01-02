@@ -6,7 +6,7 @@ import { createApp } from "../../src/server/app.ts";
 import { allBonds } from "../../src/server/links/bonds.ts";
 import { isNamed, NEW_PLACE_RULES_LABEL, placeCalled, setNewPlaces } from "../../src/server/links/newplaces.ts";
 import { placeOnce } from "../../src/server/links/placing.ts";
-import { keepVisited, placePast, setLinks, visited } from "../../src/server/links/web.ts";
+import { keepVisited, placePast, setLinks, setThings, visited } from "../../src/server/links/web.ts";
 import type { Place } from "../../src/shared/types.ts";
 import { makeTestApp, startStory, type TestApp } from "../helpers/app.ts";
 
@@ -104,15 +104,23 @@ describe("a place a story makes up", () => {
     expect(t.world.allPlaces().some((p) => /lantern/i.test(p.name))).toBe(false);
   });
 
-  it("is not asked for with the switch off, or while links are", async () => {
+  it("is not asked for with the switch off, or while Relationships and Inventory both are", async () => {
     setNewPlaces(t.app, false);
     const s = await startStory(t);
     await say(s, `We are at ${LANTERN}.`);
     expect(called(LANTERN)).toBeUndefined();
     setNewPlaces(t.app, true);
     setLinks(t.app, false);
+    setThings(t.app, false);
     await say(s, `We are at ${LANTERN}.`);
     expect(called(LANTERN)).toBeUndefined();
+  });
+
+  it("rides along with either of the two: Inventory alone is enough", async () => {
+    setLinks(t.app, false);
+    const s = await startStory(t);
+    await say(s, `We are at ${LANTERN}.`);
+    expect(called(LANTERN)).toBeDefined();
   });
 
   it("is never kept out of a story nobody may read yet", async () => {

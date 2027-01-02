@@ -701,7 +701,7 @@ export function Web({ world, onWorld }: { world: WorldDetail; onWorld: (w: World
   const explained = (
     <p className="muted">
       Who is what to whom, in every story of this world. It is read from what you wrote about the world, and kept up by what your stories show. The narrator goes by it.{" "}
-      {!web.on && "Keeping links is switched off in Settings, so stories add nothing to it."}
+      {!web.on && "Relationships is switched off in Settings, so stories add nothing to it."}
     </p>
   );
 
@@ -924,7 +924,10 @@ export function Belongings({ world }: { world: WorldDetail }) {
 
   return (
     <section className="section" data-page="things">
-      <p className="muted">Everything people are known to wield, wear, carry and own, in every story of this world. Ask for a mace, and everyone who has one is listed.</p>
+      <p className="muted">
+        Everything people are known to wield, wear, carry and own, in every story of this world. Ask for a mace, and everyone who has one is listed.{" "}
+        {!web.has && "Inventory is switched off in Settings, so stories add nothing to it."}
+      </p>
       {error && <Notice onDismiss={() => setError(null)}>{error}</Notice>}
       <Field label="Who has a...">
         <input type="search" value={asked} onChange={(e) => setAsked(e.target.value)} />

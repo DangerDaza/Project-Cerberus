@@ -29,7 +29,7 @@ const pick = (page: Page, name: string) => page.getByRole("button", { name: new 
 async function openLook(page: Page, request: APIRequestContext, all = true): Promise<void> {
   await ensureConnected(request);
   await page.goto("/#/settings/look");
-  await expect(page.getByRole("heading", { name: "The look" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Theme", exact: true })).toBeVisible();
   if (all) await page.getByRole("button", { name: /^Show all \d+ themes$/ }).click();
 }
 
@@ -200,7 +200,7 @@ test("the red that crosses the screen between pages is Evil's red in the theme t
   await ensureConnected(request);
   await request.put("/api/look", { data: { chosen: "bone" } });
   await page.goto("/#/settings/look");
-  await expect(page.getByRole("heading", { name: "The look" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Theme", exact: true })).toBeVisible();
   const wipe = await page.evaluate(() => {
     const slab = document.createElement("div");
     slab.className = "wipe";
@@ -347,7 +347,7 @@ test("a theme can be saved as a file and brought in from one, and a file that is
   await expect(item(page, "Sly")).toBeVisible();
   await pick(page, "Sly").click();
   await expect.poll(async () => (await look(request)).own.find((o) => o.name === "Sly")?.id === (await look(request)).chosen).toBe(true);
-  await expect(page.getByRole("heading", { name: "The look" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Theme", exact: true })).toBeVisible();
   const sure = (await look(request)).own.find((o) => o.name === "Sly")!;
   expect(sure.face).toBe("instrument");
   expect(sure.mark).toBe("›");
@@ -363,7 +363,7 @@ test("on a phone the themes can be picked and made, and nothing runs off the sid
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   };
   await page.goto("/#/settings/look");
-  await expect(page.getByRole("heading", { name: "The look" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Theme", exact: true })).toBeVisible();
   await page.getByRole("button", { name: /^Show all \d+ themes$/ }).click();
   await expect(list(page).locator(".look-item")).toHaveCount(12);
   await fits();
@@ -400,7 +400,7 @@ test("another device playing from the same PC arrives in the look that was chose
   await second.goto("/#/settings/look");
   await expect(second.locator("html")).toHaveAttribute("data-theme", "iron");
   expect(await ground(second)).toBe(theme("iron").ground);
-  await expect(second.getByRole("heading", { name: "The look" })).toBeVisible();
+  await expect(second.getByRole("heading", { name: "Theme", exact: true })).toBeVisible();
   await expect(second.getByRole("list", { name: "Themes" }).locator(".look-item")).toContainText("Iron");
   await other.close();
 });

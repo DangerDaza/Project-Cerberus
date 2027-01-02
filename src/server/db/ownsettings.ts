@@ -30,6 +30,7 @@ export const OF_A_WORLD: ReadonlySet<string> = new Set([
   "fresh",
   "core.wereOn",
   "links.on",
+  "links.things",
   "between",
   "newcomers.on",
   "newplaces.on",

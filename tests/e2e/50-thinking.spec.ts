@@ -1,7 +1,7 @@
 // Thinking: its part of Settings, and reading what the narrator thought beside a reply.
 
 import { expect, test } from "@playwright/test";
-import { stateNow, composer, ensureConnected, finished, json, openStory, replies } from "./helpers.ts";
+import { stateNow, composer, ensureConnected, finished, json, openStory, replies, job, settingSwitch } from "./helpers.ts";
 
 const PICTURES = process.env.CERBERUS_PICTURES;
 const THOUGHT = /Who is in the room/;
@@ -12,15 +12,20 @@ test.afterEach(async ({ request }) => {
 
 test("how hard the narrator thinks is chosen in Settings, and holds", async ({ page, request }) => {
   await ensureConnected(request);
-  await page.goto("/#/settings/thinking");
-  const hard = page.getByLabel("How hard it thinks");
+  // How hard is the narrator's Effort, in the table of who does what.
+  await page.goto("/#/settings/jobs");
+  const hard = job(page, "Narrator").effort;
   await hard.selectOption("high");
   await expect(hard).toHaveValue("high");
   await expect.poll(async () => (await stateNow(request)).narrator.effort).toBe("high");
-  await expect(page.getByLabel("Open it by itself on the newest reply")).toBeDisabled();
-  await page.getByLabel(/^Show me the thinking/).check();
-  await expect(page.getByLabel("Open it by itself on the newest reply")).toBeEnabled();
-  // A mark left empty goes back to the usual one.
+  await page.goto("/#/settings/thinking");
+  await expect(settingSwitch(page, "Open the thinking on the newest reply")).toBeDisabled();
+  // The switch moves once the server has taken the change.
+  await settingSwitch(page, "Show the narrator's thinking").click();
+  await expect(settingSwitch(page, "Show the narrator's thinking")).toBeChecked();
+  await expect(settingSwitch(page, "Open the thinking on the newest reply")).toBeEnabled();
+  // A mark left empty goes back to the usual one. The marks are under Advanced.
+  await page.goto("/#/settings/marks");
   const begins = page.getByLabel("Thinking begins with");
   await begins.fill("[hm]");
   await begins.blur();
@@ -28,11 +33,9 @@ test("how hard the narrator thinks is chosen in Settings, and holds", async ({ p
   await begins.fill("");
   await begins.blur();
   await expect(begins).toHaveValue("<think>");
+  await page.goto("/#/settings/jobs");
   await page.reload();
-  await expect(page.getByLabel("How hard it thinks")).toHaveValue("high");
-  // Saving the narrator's own part leaves it alone.
-  await page.goto("/#/settings/narrator");
-  await expect(page.getByLabel("Effort").filter({ visible: true })).toHaveCount(0);
+  await expect(job(page, "Narrator").effort).toHaveValue("high");
 });
 
 for (const [name, size] of [["a phone", { width: 390, height: 844 }], ["a computer", { width: 1440, height: 900 }]] as const) {

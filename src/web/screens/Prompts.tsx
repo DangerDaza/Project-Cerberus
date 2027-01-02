@@ -43,7 +43,7 @@ export function PromptsSection() {
   return (
     <section className="section" id="settings-prompts" data-prompts>
       <div className="section-head">
-        <h3>The prompts Cerberus runs on</h3>
+        <h3>Prompts</h3>
         {prompts && changed > 0 && (
           <Button onClick={() => setConfirmAll(true)}>
             Restore all defaults
@@ -53,9 +53,9 @@ export function PromptsSection() {
       {prompts === null ? (
         <>
           <p className="muted">
-            The instructions behind every AI job: the narrator, the note-taker,
-            the keeper, the two heads and the rest. You can change any of them,
-            and put any of them back.
+            The instructions Cerberus runs on, behind every AI job: the narrator,
+            Memory, the scene tracker, Evil and Chaos and the rest. You can change
+            any of them, and put any of them back.
           </p>
           {loading ? (
             <Spinner label="Opening" />

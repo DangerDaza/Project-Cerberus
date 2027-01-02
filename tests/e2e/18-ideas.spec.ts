@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { PlayState } from "../../src/shared/types.ts";
-import { stateNow, composer, json, openStory, replies, storyWord } from "./helpers.ts";
+import { stateNow, composer, json, openStory, replies, storyWord, settingSwitch } from "./helpers.ts";
 
 // Ideas for what to do next: off until switched on in Settings, and an idea
 // is only ever put on the line, never sent.
@@ -20,8 +20,7 @@ test("ideas are off to begin with, and the play screen says nothing of them", as
 test("switched on in Settings, the line offers three ideas, and picking one only puts it on the line", async ({ page, request }) => {
   const story = await openStory(page, request);
   await page.goto("/#/settings/ideas");
-  const section = page.locator("[data-ideas]");
-  await section.getByLabel("Offer ideas on the play screen").click();
+  await settingSwitch(page, "Suggestions").click();
   await expect.poll(async () => (await stateNow(request)).ideas).toBe(true);
 
   await page.goto(`/#/world/${story.worldId}/story/${story.storyId}`);

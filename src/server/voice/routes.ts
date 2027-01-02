@@ -111,7 +111,7 @@ function serviceInput(b: Body): VoiceServiceInput {
     model: text(b, "model", 200).trim(),
   };
   // It has no address or key to type: it is fetched and removed with its own buttons.
-  if (input.kind === "builtin") throw new UserError("Cerberus's own voice is not set up here. It has its own buttons in Settings, under Voices.");
+  if (input.kind === "builtin") throw new UserError("Cerberus's own voice is not set up here. It has its own buttons in Settings, under Voice.");
   if (!input.name) throw new UserError("Give the voice service a name.");
   if (input.kind !== "pretend") {
     if (input.baseUrl && !/^https?:\/\//i.test(input.baseUrl)) throw new UserError("The address should start with http:// or https://.");
@@ -128,10 +128,10 @@ function sound(c: Context, spoken: Spoken, more: boolean): Response {
   });
 }
 
-const OFF = "Voices are switched off. They are switched on in Settings, under Voices.";
-const NO_NARRATOR = "No voice is picked for the Narrator yet. Pick one in Settings, under Voices.";
+const OFF = "Voices are switched off. They are switched on in Settings, under Voice.";
+const NO_NARRATOR = "No voice is picked for the Narrator yet. Pick one in Settings, under Voice.";
 
-const OWN_ONLY = "Cerberus's own voice is not changed or deleted here. It has its own buttons in Settings, under Voices.";
+const OWN_ONLY = "Cerberus's own voice is not changed or deleted here. It has its own buttons in Settings, under Voice.";
 
 export function voiceRoutes(hono: Hono, deps: VoiceRouteDeps): void {
   const { app, play, builtin, outside, world, id } = deps;
@@ -168,12 +168,12 @@ export function voiceRoutes(hono: Hono, deps: VoiceRouteDeps): void {
       ? ""
       : services.length === 0
         ? builtin.status().installed
-          ? "No voice service is set up yet. Download Cerberus's own voice, which needs no key, or add a voice service: both are in Settings, under Voices."
-          : "No voice service is set up yet. One is added in Settings, under Voices."
+          ? "No voice service is set up yet. Download Cerberus's own voice, which needs no key, or add a voice service: both are in Settings, under Voice."
+          : "No voice service is set up yet. One is added in Settings, under Voice."
         : !job.narrator
           ? NO_NARRATOR
           : !narratorThere
-            ? "The Narrator's voice was on a voice service that is gone. Pick another in Settings, under Voices."
+            ? "The Narrator's voice was on a voice service that is gone. Pick another in Settings, under Voice."
             : "";
     return {
       job,

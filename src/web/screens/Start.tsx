@@ -47,7 +47,7 @@ export function Start({ world, onChange }: { world: WorldDetail; onChange: (w: W
     return (
       <section className="section" data-start="off">
         <p className="muted">
-          This is switched off. Switch it on in <a href={settings}>Settings</a>, under World builder.
+          This is switched off. Switch it on in <a href={settings}>Settings</a>, under Extras.
         </p>
       </section>
     );

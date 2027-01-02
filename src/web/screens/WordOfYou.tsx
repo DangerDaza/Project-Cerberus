@@ -89,7 +89,7 @@ export function WordOfYou({ worldId, storyId, stamp }: { worldId: string; storyI
       </div>
       {!view.on && (
         <Notice kind="info">
-          The narrator is not told any of this now. You can switch it on in <a href={href.settings("word")}>Settings</a>, under Reputation.
+          The narrator is not told any of this now. You can switch it on in <a href={href.settings("word")}>Settings</a>, under Extras.
         </Notice>
       )}
       {problem && <Notice onDismiss={() => setProblem(null)}>{problem}</Notice>}

@@ -36,7 +36,7 @@ const NUMBERS: {
   {
     field: "maxTokens",
     label: "Longest answer, in tokens",
-    what: "The most one answer may run to.",
+    what: "The most one answer may run to: a hard stop, in the model's own count. How long the narrator's replies should be is set in words, under Writing, as Reply length. A reply ends at whichever comes first, so leave this empty unless a service needs it.",
     step: "1",
   },
   {
@@ -139,7 +139,7 @@ export function AiSwitchesSection() {
   return (
     <section className="section" id="settings-switches" data-ai-switches>
       <div className="section-head">
-        <h3>The AI's own switches</h3>
+        <h3>Model settings</h3>
         {jobs && changed > 0 && (
           <Button onClick={() => setConfirmAll(true)}>
             Restore all defaults

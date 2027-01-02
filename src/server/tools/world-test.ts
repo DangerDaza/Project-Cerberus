@@ -105,7 +105,7 @@ if (!standIn && !fromFile) {
     bench.close(1);
   }
   if (!play.second.job()) {
-    console.error("\n  No AI is set up for the pretend player, or it is switched off.\n  Open Settings in Cerberus, look under The pretend player, then run this again.\n");
+    console.error("\n  No AI is set up for the pretend player, or it is switched off.\n  Open Settings in Cerberus, look under Extras, at A second story the app plays, then run this again.\n");
     bench.close(1);
   }
   // Each reply of the open story costs a reply, its notes and a reading for what is hidden; the sealed one has no reading. Each also has the pretend player's message.
@@ -117,7 +117,7 @@ if (!standIn && !fromFile) {
       `  That is about ${main} requests to your AI.\n` +
       (withPairs ? `  Then it plays ${moments} moments twice over, ${REPLIES} replies each, for you to choose between: about ${pairs} more.\n` : "") +
       `  Expect ${withPairs ? "an hour and a half" : "forty minutes"} or so.\n` +
-      (play.second.sameAsNarrator() ? "  The pretend player is the same AI and model as the narrator. A different one makes a harder test: Settings, The pretend player.\n" : "") +
+      (play.second.sameAsNarrator() ? "  The pretend player is the same AI and model as the narrator. A different one makes a harder test: Settings, under AI, the job called Suggestions.\n" : "") +
       `  It works in its own folder:\n  ${dataDir}\n  Cerberus can stay open.\n` +
       (detail ? "  --detail: the saved report will hold the answer sheet and what became of every event.\n" : ""),
   );

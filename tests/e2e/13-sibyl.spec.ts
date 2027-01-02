@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { LoreView } from "../../src/shared/lore.ts";
-import { ensureConnected, json, openElse, openStory } from "./helpers.ts";
+import { ensureConnected, job, json, openElse, openStory } from "./helpers.ts";
 
 // Sibyl, used the way a player would: she is asked for a book, nothing is in
 // the world until it is kept, one Undo takes it back, and something changed by
@@ -152,27 +152,28 @@ test("she changes a setting at once when it is kept, sets it back, and shows the
   await expect(card).toContainText("Ash");
 
   await ask(page, '{"say":"Shorter, then.","changes":[{"do":"change_setting","setting":"reply_length","to":"40 to 90"}]}');
-  const length = card.filter({ hasText: "Length of a reply" });
+  const length = card.filter({ hasText: "Reply length" });
   await expect(length).toContainText("120 to 220 words");
-  await length.getByRole("button", { name: "Change Length of a reply" }).click();
-  await length.getByLabel("Length of a reply: at least").fill("60");
-  await length.getByLabel("Length of a reply: at most").fill("110");
+  await length.getByRole("button", { name: "Change Reply length" }).click();
+  await length.getByLabel("Reply length: at least").fill("60");
+  await length.getByLabel("Reply length: at most").fill("110");
   await length.getByRole("button", { name: "Done" }).click();
   await expect(length).toContainText("60 to 110 words");
-  await length.getByRole("button", { name: "Keep Length of a reply" }).click();
+  await length.getByRole("button", { name: "Keep Reply length" }).click();
   await expect(length).toContainText("See it in Settings");
   await sibyl(page).getByRole("button", { name: "Undo" }).first().click();
-  await expect(length.getByRole("button", { name: "Keep Length of a reply" })).toBeVisible();
+  await expect(length.getByRole("button", { name: "Keep Reply length" })).toBeVisible();
 
-  await sibyl(page).getByRole("link", { name: "Settings, Comfort" }).click();
+  await sibyl(page).getByRole("link", { name: "Settings, Accessibility" }).click();
   await expect(page.locator("#settings-comfort")).toBeVisible();
 });
 
 test("her AI is chosen in Settings", async ({ page, request }) => {
+  // An address from before the table of who does what leads to it.
   await page.goto("/#/settings/sibyl");
-  const part = page.locator("#settings-sibyl");
+  await expect(page.getByRole("heading", { name: "AI", level: 1 })).toBeVisible();
   const before = (await json<{ sibyl: { effort: string } }>(await request.get("/api/state"))).sibyl;
-  await part.getByLabel("Effort").selectOption("low");
+  await job(page, "Sibyl the helper").effort.selectOption("low");
   await expect.poll(async () => (await json<{ sibyl: { effort: string } }>(await request.get("/api/state"))).sibyl.effort).toBe("low");
   await request.put("/api/sibyl", { data: before });
 });

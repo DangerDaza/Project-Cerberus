@@ -150,8 +150,8 @@ async function refusal(service: VoiceService, res: Response): Promise<UserError>
   const tail = said ? ` It said: “${said}”` : "";
   const s = res.status;
   const no = (sentence: string): UserError => new ServiceRefused(sentence, s);
-  if (s === 401 || s === 403) return no(`${service.name} refused the key.${tail} Check the key in Settings, under Voices.`);
-  if (s === 404) return no(`${service.name} doesn't know that voice or that model.${tail} Pick the voice again in Settings, under Voices.`);
+  if (s === 401 || s === 403) return no(`${service.name} refused the key.${tail} Check the key in Settings, under Voice.`);
+  if (s === 404) return no(`${service.name} doesn't know that voice or that model.${tail} Pick the voice again in Settings, under Voice.`);
   if (s === 429) return no(`${service.name} says its limit is reached for now.${tail} Wait a little, or look at your plan on the service's own site.`);
   if (s === 400 || s === 422) return no(`${service.name} would not take the request.${tail}`);
   if (s >= 500) return no(`${service.name} is having trouble on its side.${tail} Try again in a moment.`);
@@ -184,13 +184,13 @@ async function soundOf(service: VoiceService, res: Response): Promise<Spoken> {
 export function checked(service: VoiceService, bytes: Uint8Array): Spoken {
   if (bytes.length > MAX_BYTES) throw fail(`${service.name} answered with more sound than Cerberus takes for one paragraph.`);
   const kind = soundKind(bytes);
-  if (!kind) throw fail(`${service.name} answered, but not with sound Cerberus can play. Check the address and the model in Settings, under Voices.`);
+  if (!kind) throw fail(`${service.name} answered, but not with sound Cerberus can play. Check the address and the model in Settings, under Voice.`);
   return { bytes, kind };
 }
 
 export function needAddress(service: VoiceService): string {
   const base = voiceAddress(service);
-  if (!base) throw new UserError(`${service.name} has no address Cerberus can use. Give it one in Settings, under Voices, starting with http:// or https://.`, 409);
+  if (!base) throw new UserError(`${service.name} has no address Cerberus can use. Give it one in Settings, under Voice, starting with http:// or https://.`, 409);
   return base;
 }
 
@@ -274,7 +274,7 @@ async function googleSpeak(service: VoiceService, voice: string, text: string, s
     signal,
   );
   const sound = googleSound(await res.json().catch(() => null));
-  if (!sound) throw fail(`${service.name} answered, but there was no sound in it. Check the model in Settings, under Voices.`);
+  if (!sound) throw fail(`${service.name} answered, but there was no sound in it. Check the model in Settings, under Voice.`);
   return googleBytes(service, sound);
 }
 
@@ -374,7 +374,7 @@ let asking = 0;
 /** A screen asks for one piece at a time, and the next while one plays. More than this at once is something gone wrong. */
 const AT_ONCE = 4;
 
-const NO_OWN_VOICE = "Cerberus's own voice is not part of this copy of Cerberus. Pick another voice in Settings, under Voices.";
+const NO_OWN_VOICE = "Cerberus's own voice is not part of this copy of Cerberus. Pick another voice in Settings, under Voice.";
 
 /**
  * Has one piece of text said in one voice. Answers with sound a browser plays, or throws a sentence a person can read.

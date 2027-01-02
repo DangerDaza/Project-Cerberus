@@ -269,7 +269,7 @@ export function Tune({ tuning, onChange }: { tuning: HeadsTuning; onChange: (cha
   };
   return (
     <details className="head-tune">
-      <summary>Tune the heads</summary>
+      <summary>Fine-tune</summary>
       {(["evil", "chaos"] as const).map((head) => (
         <div key={head} role="group" aria-label={HEAD_LABEL[head]}>
           <h4>{HEAD_LABEL[head]}</h4>

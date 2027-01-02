@@ -95,7 +95,7 @@ import { betweenView, draftManners, getBetween, mannersOf, setBetween, setGrudge
 import { changeFaction, mendBond, removeBond, removeFaction } from "./links/bonds.ts";
 import { removeDeath } from "./links/deaths.ts";
 import { getNewPlaces, setNewPlaces } from "./links/newplaces.ts";
-import { getLinks, linkByHand, personPast, placePast, revengePlot, setLinks, keepVisited, visited, visitedPast, webView, whoHasNow, workOut, workOutOnce } from "./links/web.ts";
+import { getLinks, getThings, linkByHand, personPast, placePast, revengePlot, setLinks, setThings, keepVisited, visited, visitedPast, webView, whoHasNow, workOut, workOutOnce } from "./links/web.ts";
 import { getNewcomers, setNewcomers } from "./newcomers/keeping.ts";
 import { getWord, setWord } from "./rules/wordof.ts";
 import { MysteryMaker } from "./truthmaking.ts";
@@ -568,6 +568,7 @@ export function createApp(deps: AppDeps): Hono {
     newcomers: getNewcomers(appDb),
     newPlaces: getNewPlaces(appDb),
     links: getLinks(appDb),
+    inventory: getThings(appDb),
     between: getBetween(appDb),
     word: getWord(appDb),
     days: getDays(appDb),
@@ -1130,10 +1131,17 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(state());
   });
 
-  /** Whether links between people, places, factions and things are kept from what stories show. On unless switched off. */
+  /** Relationships: whether who is what to whom is kept from what stories show. On unless switched off. */
   hono.put("/api/links", async (c) => {
     const b = await body(c);
     setLinks(appDb, b.on === true);
+    return c.json(state());
+  });
+
+  /** Inventory: whether what people have on them is kept from what stories show. A switch of its own, which works with the one above off. */
+  hono.put("/api/inventory", async (c) => {
+    const b = await body(c);
+    setThings(appDb, b.on === true);
     return c.json(state());
   });
 

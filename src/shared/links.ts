@@ -149,8 +149,10 @@ export interface WebView {
   deaths: DeathView[];
   /** The stories of this world, and which of its people and listed places each has shown. */
   stories: { id: number; title: string; people: number[]; places: number[] }[];
-  /** Whether links are kept from what stories show. */
+  /** Whether who is what to whom is kept from what stories show: Relationships, in Settings. */
   on: boolean;
+  /** Whether what people have on them is kept from what stories show: Inventory, in Settings. */
+  has: boolean;
   /** When the relationships were last worked out from what is written about this world. Empty for never. */
   workedOut: string;
   /** Being worked out right now. */

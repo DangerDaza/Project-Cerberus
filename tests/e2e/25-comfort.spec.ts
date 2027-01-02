@@ -4,7 +4,7 @@ import { THEMES } from "../../src/shared/theme-list.ts";
 import { themeVars } from "../../src/shared/themes.ts";
 import { composer, elseList, ensureConnected, newStory, finished, openStory, part as settingsPart, replies, say } from "./helpers.ts";
 
-// Comfort (Settings, Comfort): larger letters, more room in the text, an easy
+// Comfort (Settings, Appearance, under Accessibility): larger letters, more room in the text, an easy
 // typeface, less motion, a thick focus line, finding your way by keyboard or
 // screen reader, and being told when a reply starts and ends. None of it
 // shows until chosen; it is kept on the device, and is laid over whichever theme is on.
@@ -28,7 +28,7 @@ const body = (page: Page) =>
 
 async function openComfort(page: Page): Promise<void> {
   await page.goto("/#/settings/comfort");
-  await expect(page.getByRole("heading", { name: "Comfort", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Accessibility", exact: true })).toBeVisible();
 }
 
 // The look is the PC's, not the test's: every test leaves it on Block letters.
@@ -60,7 +60,7 @@ test("the letters grow at once, stay that size on this device, and follow a chan
   await ensureConnected(request);
   await openComfort(page);
   const before = await body(page);
-  const heading = (): Promise<number> => page.getByRole("heading", { name: "Settings", level: 1 }).evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
+  const heading = (): Promise<number> => page.getByRole("heading", { name: "Appearance", level: 1 }).evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
   const headBefore = await heading();
 
   await part(page).getByLabel("Size of the letters").selectOption("150");
@@ -74,15 +74,13 @@ test("the letters grow at once, stay that size on this device, and follow a chan
   expect((await body(page)).size).toBeCloseTo(before.size * 1.5, 1);
 
   // Another theme, picked on the screen: one and a half times that theme's letters, not the last one's.
-  // (Settings shows a part at a time: the look is the part before this one.)
-  await (await settingsPart(page, "The look")).click();
+  // (Theme and Accessibility are both on the Appearance page.)
   await page.locator("#settings-look").getByRole("button", { name: /^Show all \d+ themes$/ }).click();
   await page.getByRole("button", { name: /^Bone(\. |$)/ }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "bone");
   await expect.poll(async () => (await body(page)).size).toBeCloseTo(sizeOf("bone") * 1.5, 1);
 
   // And back to exactly the theme's own when it is all switched off.
-  await (await settingsPart(page, "Comfort")).click();
   await part(page).getByRole("button", { name: "Switch all of this off" }).click();
   await expect.poll(async () => (await body(page)).size).toBe(sizeOf("bone"));
   expect(await page.evaluate(() => document.documentElement.getAttribute("style") ?? "")).toBe("");
@@ -117,7 +115,7 @@ test("one easy typeface takes the place of the theme's, and a thick line goes ro
 
   await part(page).getByRole("checkbox", { name: /^Read everything in Atkinson Hyperlegible/ }).check();
   expect((await body(page)).face).toMatch(/^"?Atkinson Hyperlegible/);
-  expect(await page.getByRole("heading", { name: "Settings", level: 1 }).evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^"?Atkinson Hyperlegible/);
+  expect(await page.getByRole("heading", { name: "Appearance", level: 1 }).evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^"?Atkinson Hyperlegible/);
 
   const line = part(page).getByRole("checkbox", { name: "A thick line round whatever Tab has reached" });
   await line.focus();
@@ -189,13 +187,20 @@ test("finding your way: a way past the list of pages, the new page's heading tak
   await expect(page.getByRole("heading", { name: "Worlds", level: 1 })).toBeFocused();
 
   // A page that was changed to: the keyboard is on its heading, and the window says where that is.
+  // Settings opens on its first section, beside its list.
   await page.getByRole("navigation", { name: "Cerberus" }).getByRole("link", { name: "Settings" }).click();
-  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeFocused();
-  await expect(page).toHaveTitle("Settings · Cerberus");
+  await expect(page.getByRole("heading", { name: "AI", level: 1 })).toBeFocused();
+  await expect(page).toHaveTitle("AI · Cerberus");
 
-  // One part of Settings picked from its list: the keyboard goes to that part's heading.
-  await (await settingsPart(page, "Comfort")).click();
-  await expect(page.getByRole("heading", { name: "Comfort", exact: true })).toBeFocused();
+  // A section picked from the list: the keyboard goes to its heading, and the window is named after it.
+  await (await settingsPart(page, "Appearance")).click();
+  await expect(page.getByRole("heading", { name: "Appearance", level: 1 })).toBeFocused();
+  await expect(page).toHaveTitle("Appearance · Cerberus");
+  // One row of a section, come to by its own address: the keyboard goes to that row's heading.
+  await page.evaluate(() => {
+    window.location.hash = "#/settings/comfort";
+  });
+  await expect(page.getByRole("heading", { name: "Accessibility", exact: true })).toBeFocused();
 
   // Switched off again, the window has its plain name, and the way past the list stays.
   await part(page).getByRole("checkbox", { name: "Find my way without a mouse, or with a screen reader" }).uncheck();
@@ -203,20 +208,21 @@ test("finding your way: a way past the list of pages, the new page's heading tak
   await expect(skip).toHaveCount(1);
 });
 
-test("finding your way on a narrow screen, where one part of Settings is a page by itself: the keyboard goes to the heading that is in sight", async ({ page, request }) => {
+test("finding your way on a narrow screen, where the list of Settings and each section are pages by themselves: the keyboard goes to the heading that is in sight", async ({ page, request }) => {
   await ensureConnected(request);
   await page.setViewportSize({ width: 390, height: 844 });
   await kept(page, { way: true, motion: "less" });
   await page.goto("/#/");
   await expect(page.getByRole("heading", { name: "Worlds", level: 1 })).toBeVisible();
 
-  // The list of parts is a page, under the heading "Settings".
+  // The list of sections is a page, under the heading "Settings".
   await page.getByRole("navigation", { name: "Cerberus" }).getByRole("link", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeFocused();
-  // A part picked from it is a page too. "Settings" stayed behind with the list, so the part's own heading is taken to.
-  await (await settingsPart(page, "Comfort")).click();
-  await expect(page.getByRole("heading", { name: "Comfort", exact: true })).toBeFocused();
-  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeHidden();
+  await expect(page).toHaveTitle("Settings · Cerberus");
+  // A section picked from it is a page too. "Settings" stayed behind with the list, so the section's own heading is taken to.
+  await (await settingsPart(page, "Appearance")).click();
+  await expect(page.getByRole("heading", { name: "Appearance", level: 1 })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toHaveCount(0);
 
   // The same when a part is come to from another page, and by the way past the list of pages.
   await page.goto("/#/");
@@ -224,51 +230,57 @@ test("finding your way on a narrow screen, where one part of Settings is a page 
   await page.evaluate(() => {
     window.location.hash = "#/settings/voices";
   });
-  await expect(page.getByRole("heading", { name: "Voices", exact: true })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Voice", level: 1 })).toBeFocused();
   await page.getByRole("link", { name: "All settings" }).focus();
   await page.getByRole("button", { name: "Skip to the page" }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "Voices", exact: true })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Voice", level: 1 })).toBeFocused();
 });
 
-test("with larger letters Settings keeps its list of parts beside the part only where there is room for both", async ({ page, request }) => {
+test("with larger letters Settings keeps its list beside the page while there is room for both, and nothing is cut off", async ({ page, request }) => {
   await ensureConnected(request);
-  const column = page.getByRole("navigation", { name: "Parts of Settings" });
+  const column = page.getByRole("navigation", { name: "Sections of Settings" });
   const back = page.getByRole("link", { name: "All settings" });
   const fits = (): Promise<string[]> =>
-    page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".frame-index a, .settings-list a")].filter((a) => a.getClientRects().length > 0 && a.scrollWidth > a.clientWidth + 1).map((a) => a.textContent ?? ""));
+    page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".frame-index a")].filter((a) => a.getClientRects().length > 0 && a.scrollWidth > a.clientWidth + 1).map((a) => a.textContent ?? ""));
+  const listWidth = (): Promise<number> => page.locator(".frame-index").evaluate((el) => el.getBoundingClientRect().width);
+  const sideways = (): Promise<number> => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-  // A little larger, in a window a PC might have: the three things still stand side by side, each wider.
+  // A little larger, in a window a PC might have: the list and the page still stand side by side, each wider.
   await page.setViewportSize({ width: 1280, height: 860 });
   await kept(page, { text: 130, motion: "less" });
   await openComfort(page);
   await expect(column).toBeVisible();
   await expect(back).toBeHidden();
-  expect(await page.locator(".settings-side").evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThan(260);
+  expect(await listWidth()).toBeGreaterThan(300);
   expect(await fits()).toEqual([]);
 
-  // Twice the size in the same window: no room for three, so the list is a page and each part is one, as on a phone.
+  // Twice the size in the same window: the list is never more than a third of it, so the page keeps its room.
   await part(page).getByLabel("Size of the letters").selectOption("200");
+  await expect(column).toBeVisible();
+  expect(await listWidth()).toBeLessThanOrEqual(1280 * 0.3 + 1);
+  expect(await fits()).toEqual([]);
+  expect(await sideways()).toBeLessThanOrEqual(1);
+  await expect(part(page).getByLabel("Size of the letters")).toBeVisible();
+
+  // In a narrow window the list is a page and each section is one, as on a phone.
+  await page.setViewportSize({ width: 700, height: 860 });
   await expect(column).toBeHidden();
   await expect(back).toBeVisible();
-  expect(await fits()).toEqual([]);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  expect(await sideways()).toBeLessThanOrEqual(1);
   await back.click();
   await expect(column).toBeVisible();
   await expect(page.locator(".settings-page")).toBeHidden();
-  await (await settingsPart(page, "Comfort")).click();
+  expect(await fits()).toEqual([]);
+  expect(await sideways()).toBeLessThanOrEqual(1);
+  await (await settingsPart(page, "Appearance")).click();
   await expect(part(page).getByLabel("Size of the letters")).toHaveValue("200");
-
-  // In a window wide enough for all three at that size, they are side by side again.
-  await page.setViewportSize({ width: 1920, height: 1000 });
-  await expect(column).toBeVisible();
-  await expect(back).toBeHidden();
 
   // Switched off, the widths are the theme's own once more.
   await page.setViewportSize({ width: 1280, height: 860 });
   await part(page).getByRole("button", { name: "Switch all of this off" }).click();
   await expect(column).toBeVisible();
-  expect(await page.locator(".settings-side").evaluate((el) => el.getBoundingClientRect().width)).toBeLessThan(240);
+  expect(await listWidth()).toBeLessThan(275);
 });
 
 test("finding your way in a story: it is named, Tab moves through the page, and a box that asks for the keyboard keeps it", async ({ page, request }) => {

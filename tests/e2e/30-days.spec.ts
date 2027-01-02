@@ -25,7 +25,7 @@ test("a day written by hand is what the story's page, the narrator and the next 
   await page.goto("/#/settings/days");
   const box = page.locator("[data-days] input[type=checkbox]");
   await expect(box).not.toBeChecked();
-  await expect(page.locator("[data-days]")).toContainText("one request to the note-taker's AI each time you press it");
+  await expect(page.locator("[data-days]")).toContainText("one request to the AI that does Memory each time you press it");
   await box.click();
   await expect(box).toBeChecked();
 

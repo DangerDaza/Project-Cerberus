@@ -84,6 +84,8 @@ export function bugReport(r: ReportInput): string {
       `Whole cards: ${s.narrator.focusMost}`,
       `Newest messages word for word: ${s.narrator.keepMessages || "all"}`,
       `Largest request: ${s.narrator.mostTokens || "no limit"}`,
+      `Relationships: ${yes(s.links)}`,
+      `Inventory: ${yes(s.inventory)}`,
       `A scene moves a number by: ${s.between.step}`,
       `The two heads: ${yes(s.heads.on)}`,
       ...Object.entries(s.heads).flatMap(([key, v]) => (typeof v === "number" ? [`  ${key}: ${v}`] : [])),

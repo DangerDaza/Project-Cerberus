@@ -36,7 +36,7 @@ test.afterAll(async ({ request }) => {
 test("at the PC: set a password, switch it on, and get the address to open elsewhere", async ({ page, request }) => {
   await ensureConnected(request);
   await page.goto("/#/settings/devices");
-  const section = page.locator("section", { has: page.getByRole("heading", { name: "Playing from other devices" }) });
+  const section = page.locator("#settings-devices");
   await expect(section.getByText("Cerberus stays on this PC")).toBeVisible();
 
   // Too short is refused in words.
@@ -55,7 +55,7 @@ test("at the PC: set a password, switch it on, and get the address to open elsew
   // Nothing answers on the other door until it is switched on.
   expect(await request.get(`${OUTSIDE}/api/door`).catch(() => null)).toBeNull();
   await section.getByRole("button", { name: "Switch on" }).click();
-  await expect(section.getByText("let in, with the password")).toBeVisible();
+  await expect(section.getByTestId("phone-link-state")).toContainText("The phone link is on.");
   await expect(section.getByTestId("remote-address")).toHaveText(TUNNEL_ADDRESS);
   expect((await request.get(`${OUTSIDE}/api/door`)).status()).toBe(200);
 });
@@ -87,7 +87,7 @@ test("on the phone: nothing without the password, and wrong ones get locked out"
 
   // The PC is told, and can forget the wrong tries.
   await pc.goto("/#/settings/devices");
-  const section = pc.locator("section", { has: pc.getByRole("heading", { name: "Playing from other devices" }) });
+  const section = pc.locator("#settings-devices");
   await expect(section.getByText("5 wrong passwords in a row. Nobody can try again for")).toBeVisible();
   await section.getByText("What has happened at the door").click();
   await expect(section.getByText("Wrong password from iPhone: a wait began")).toBeVisible();
@@ -220,7 +220,7 @@ test("on the phone: every part of Settings is there, and none sends you to the P
   const { context, page } = await phone(browser);
   await signIn(page);
   await page.goto("/#/settings");
-  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Sections of Settings" })).toBeVisible();
   for (const path of ["/api/prompts", "/api/ai-switches", "/api/services", "/api/remote", "/api/pictures/files"]) expect((await context.request.get(path)).status(), path).toBe(200);
   const refusal = /(only|can(no|')t) be (done|set up|changed|added)[^.]* at the PC|Set up on the PC|stays? with the PC|never leave the PC/i;
   const parts = await page.locator('a[href^="#/settings/"]').evaluateAll((all) => [...new Set(all.map((a) => a.getAttribute("href")!))]);
@@ -240,7 +240,7 @@ test("on the phone: a new password takes the old one, and this phone stays signe
   const { context, page } = await phone(browser);
   await signIn(page);
   await page.goto("/#/settings/devices");
-  const section = page.locator("section", { has: page.getByRole("heading", { name: "Playing from other devices" }) });
+  const section = page.locator("#settings-devices");
   await section.getByRole("button", { name: "Change the password" }).click();
   await section.getByRole("button", { name: "Make one for me" }).click();
   await expect(section.getByLabel("New password")).toHaveValue(/-/);
@@ -259,7 +259,7 @@ test("on the phone: a new password takes the old one, and this phone stays signe
   await section.getByRole("button", { name: "Switch off" }).click();
   await expect(section.getByText("This device is cut off at once")).toBeVisible();
   await section.getByRole("button", { name: "No", exact: true }).click();
-  await expect(section.getByText("let in, with the password")).toBeVisible();
+  await expect(section.getByTestId("phone-link-state")).toContainText("The phone link is on.");
 
   // Signing out on the phone ends it there.
   await page.getByRole("button", { name: "Sign out on this device" }).click();
@@ -277,7 +277,7 @@ test("at the PC: a device can be signed out, and switching off closes the door",
   for (const other of others) await signIn(other.page);
 
   await pc.goto("/#/settings/devices");
-  const section = pc.locator("section", { has: pc.getByRole("heading", { name: "Playing from other devices" }) });
+  const section = pc.locator("#settings-devices");
   const rows = section.locator("li", { hasText: "last here" });
   await expect(section.getByText("Signed in now")).toBeVisible();
   await expect.poll(() => rows.count()).toBeGreaterThan(1);
@@ -293,7 +293,7 @@ test("at the PC: a device can be signed out, and switching off closes the door",
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 
   await section.getByRole("button", { name: "Switch off" }).click();
-  await expect(section.getByText("not let in")).toBeVisible();
+  await expect(section.getByTestId("phone-link-state")).toContainText("The phone link is off.");
   await expect.poll(async () => (await request.get(`${OUTSIDE}/api/door`).catch(() => null)) === null).toBe(true);
   for (const other of others) await other.context.close();
   await context.close();

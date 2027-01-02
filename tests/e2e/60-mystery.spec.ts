@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { json, openElse, openStory } from "./helpers.ts";
+import { json, openElse, openStory, settingSwitch } from "./helpers.ts";
 
 // A mystery: thought up with its answer settled, shown as a question, told only when asked for.
 
@@ -10,7 +10,7 @@ test("a mystery is thought up, keeps its answer, tells it when asked, and is tak
   const { worldId, storyId } = await openStory(page, request);
   await page.goto("/#/settings/mystery");
   await expect(page.locator(".wipe")).toHaveCount(0);
-  const box = page.getByRole("checkbox", { name: "Let a story have a mystery" });
+  const box = settingSwitch(page, "Mystery");
   await expect(box).not.toBeChecked();
   await box.click();
   await expect(box).toBeChecked();

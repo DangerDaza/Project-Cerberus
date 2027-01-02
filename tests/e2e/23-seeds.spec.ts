@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { stateNow, ensureConnected, json, newStreet } from "./helpers.ts";
+import { stateNow, ensureConnected, json, newStreet, settingSwitch } from "./helpers.ts";
 
 // Material to start a world from: a page of every world unless switched off, one request when
 // pressed, and nothing added that was not ticked.
@@ -16,7 +16,7 @@ test("a world offers starting material, and none once that is switched off", asy
   await page.goto(`/#/world/${world.id}/atlas`);
   await expect(page.locator('[data-chapter="start"]')).toBeVisible();
   await page.goto("/#/settings/seeds");
-  await page.locator("[data-seeds]").getByLabel("Offer to fill in a world").click();
+  await settingSwitch(page, "World builder").click();
   await expect.poll(async () => (await stateNow(request, world.id)).seeds).toBe(false);
   await page.goto(`/#/world/${world.id}/atlas`);
   await expect(page.locator('[data-chapter="people"]')).toBeVisible();
