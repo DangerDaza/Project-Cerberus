@@ -15,7 +15,7 @@ import type { DiceRoll } from "../../shared/types.ts";
 import type { AiTool } from "../ai/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
-import { castingView, castSpell, effectOf } from "./cast.ts";
+import { castAndStrike, castingView, castSpell, effectOf } from "./cast.ts";
 import { fightNow } from "./fight.ts";
 import { bookEvents, changeHitPoints, rollCheckNow, sceneIds, standingIn } from "./full.ts";
 import { changeGoods } from "./goods.ts";
@@ -318,7 +318,7 @@ function doCall(world: WorldDb, storyId: number, call: RawSpellCall): void {
   const counted = isSpare(entry.name) ? known.filter((t) => counts(t.id)) : known;
   for (const t of known) if (!counted.includes(t)) others.push(t.name);
   const request = { personId: caster.id, spell: entry.name, ...(call.choice ? { choice: call.choice } : {}) };
-  if (counted.length > 0 || others.length === 0) castSpell(world, storyId, { ...request, targets: counted.map((t) => t.id), ...freely(world, storyId, caster.id, entry.name) }, opts);
+  if (counted.length > 0 || others.length === 0) castAndStrike(world, storyId, { ...request, targets: counted.map((t) => t.id), ...freely(world, storyId, caster.id, entry.name) }, opts);
   else castSpell(world, storyId, { ...request, targets: [], plain: true, ...freely(world, storyId, caster.id, entry.name) }, opts);
   beyond(entry.name);
 }

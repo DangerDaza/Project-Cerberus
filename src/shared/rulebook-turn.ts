@@ -20,6 +20,7 @@ import { turnTakers, type FightEvent } from "./rulebook-fight.ts";
 import type { Sheet } from "./rulebook-play.ts";
 import { actsOf } from "./rulebook-acts.ts";
 import { classLevel } from "./rulebook-multi.ts";
+import type { LegendDone } from "./rulebook-legends.ts";
 
 /**
  * One thing a line cost whoever did it.
@@ -32,7 +33,7 @@ import { classLevel } from "./rulebook-multi.ts";
  * - "haste": the one attack that the action Haste gives is for
  * - "slot": a spell slot was spent, and one is the most a turn may spend
  */
-export type Cost = "action" | "magic" | "bonus" | "reaction" | "attack" | "strike" | "given" | "nick" | "horde" | "cleave" | "haste" | "slot";
+export type Cost = "action" | "magic" | "bonus" | "reaction" | "attack" | "strike" | "given" | "nick" | "horde" | "cleave" | "haste" | "slot" | "parting";
 
 export interface Spends {
   personId: number;
@@ -121,6 +122,9 @@ export interface TurnLeft {
   multi: string[];
   bonus: boolean;
   reaction: boolean;
+  /** Opportunity Attacks made without it, and how many more can be: a Hydra's Reactive Heads (rulebook-heads.ts). */
+  parted?: number;
+  extra?: number;
   /** An action went on magic: whatever Action Surge gives is not for another. */
   magic: boolean;
   slot: boolean;
@@ -142,6 +146,8 @@ export interface TurnLeft {
   cleaved: boolean;
   /** They got up from the ground as the turn began, which takes half their Speed. */
   gotUp: boolean;
+  /** How many feet that took, where it is not half of the Speed they go by: whoever has wings gets up on their feet. */
+  rose?: number;
   /** Someone keeps Haste on them: their Speed is doubled, and `haste` is the action it gives, still there. */
   hasted: boolean;
   haste: boolean;
@@ -168,7 +174,12 @@ export interface TurnLeft {
    * turned. Gone with their next attack or casting, and with the turn.
    */
   turned?: { kind: Turned["kind"]; name: string; from: number[]; slot?: number };
+  /** They act for a Legendary Action alone: which, and what it holds still, a spell or an action of theirs; the share of their Speed they may go and whether that gives nobody an opening, or the feet they may be gone to at once. */
+  legend?: Pick<LegendDone, "name" | "spell" | "act" | "part" | "quiet" | "lands">;
 }
+
+/** What a Legendary Action holds besides one attack, which is `TurnLeft.blow`, and why nothing else is in it (docs/rulebook.md R252). */
+export const legendWhy = (l: NonNullable<TurnLeft["legend"]>): string => `${l.name} is a Legendary Action, and holds no more than its own words say.`;
 
 const FRESH: TurnLeft = { acted: false, actions: 1, attacks: 0, multi: [], bonus: true, reaction: true, magic: false, slot: false, strikes: 0, blow: "", quick: false, light: "", attacked: false, last: null, shot: [], nick: false, horde: false, cleave: null, cleaved: false, gotUp: false, hasted: false, haste: false, feet: 0, dashes: 0, halves: 0, more: 0, still: false, step: false, justBonus: false, hurtBy: [], missedBy: [], late: false, kept: true };
 
@@ -345,8 +356,13 @@ function spend(left: TurnLeft, s: Spends): TurnLeft {
     if (cost === "magic") now.magic = true;
     if (cost === "bonus") now.bonus = false;
     if (cost === "reaction") now.reaction = false;
+    if (cost === "parting") now.parted = (now.parted ?? 0) + 1;
     if (cost === "strike") now.strikes -= 1;
-    if (cost === "given") now.blow = "";
+    if (cost === "given") {
+      // "The dragon moves up to half its Speed, and it makes one Rend attack": the move comes before the blow.
+      if (now.legend) now.legend = { ...now.legend, spell: undefined, act: undefined, ...(now.blow !== "" || now.legend.act !== undefined ? { part: 0 } : {}) };
+      now.blow = "";
+    }
     if (cost === "nick") now.nick = true;
     if (cost === "horde") now.horde = true;
     if (cost === "haste") now.haste = false;
@@ -381,7 +397,7 @@ function spend(left: TurnLeft, s: Spends): TurnLeft {
 }
 
 /** What everyone in the fight has left, by person. Someone not in it is who has done nothing yet. */
-export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends; turned?: Turned; attack?: Partial<AttackRoll>; cast?: Pick<CastRoll, "personId" | "spell" | "dropped"> & { results: readonly { targetId: number }[] }; held?: Pick<Held, "personId" | "spell" | "kept">; book?: { type: string; taken?: number }; gift?: { targetId: number; id: string }; mended?: { personId: number; by?: number; reaction?: true } } | null)[], own?: (personId: number) => readonly string[] | undefined): (personId: number) => TurnLeft {
+export function turnsLeft(lines: readonly ({ fight?: FightEvent; legend?: LegendDone; spends?: Spends; turned?: Turned; attack?: Partial<AttackRoll>; cast?: Pick<CastRoll, "personId" | "spell" | "dropped"> & { results: readonly { targetId: number }[] }; held?: Pick<Held, "personId" | "spell" | "kept">; book?: { type: string; taken?: number }; gift?: { targetId: number; id: string }; mended?: { personId: number; by?: number; reaction?: true } } | null)[], own?: (personId: number) => readonly string[] | undefined, ready?: (personId: number) => boolean): (personId: number) => TurnLeft {
   // What lasts on somebody, without the conditions their own sheet keeps off them (`own`, src/shared/rulebook-proof.ts).
   const lastingIn = (some: readonly unknown[]): Given[] => (own ? takingHold(lastingOf(some as (LastingLine | null)[]), own) : lastingOf(some as (LastingLine | null)[]));
   const left = new Map<number, TurnLeft>();
@@ -446,6 +462,13 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
       const missed = left.get(a.targetId!) ?? FRESH;
       if (missed.reaction && !missed.missedBy.includes(a.personId)) left.set(a.targetId!, { ...missed, missedBy: [...missed.missedBy, a.personId] });
     }
+    // A Legendary Action holds what its words say and nothing of a turn. Their Reaction is as it was.
+    const legend = line?.legend;
+    if (legend) {
+      const was = left.get(legend.personId) ?? FRESH;
+      const { name, spell, act, part, quiet, lands, blow = "" } = legend;
+      left.set(legend.personId, { ...FRESH, reaction: was.reaction, hurtBy: was.hurtBy, missedBy: was.missedBy, late: was.late, kept: was.kept, hasted: was.hasted, actions: 0, bonus: false, blow, legend: { name, spell, act, part, quiet, lands } });
+    }
     const f = line?.fight;
     const begins = takers(f);
     if (f?.type === "start" || f?.type === "end") {
@@ -459,12 +482,15 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
       // "On a turn, you can expend only one spell slot to cast a spell": a turn is anybody's, so a spell slot spent on
       // their own turn leaves them free to spend one on a Reaction in the next one's.
       for (const [who, was] of left) if (was.slot) left.set(who, { ...was, slot: false });
+      for (const [who, was] of left) if (was.legend) left.set(who, { ...was, blow: "", legend: undefined });
+      // "The marilith can take one Reaction on every turn of combat": a turn is anybody's.
+      for (const [who, was] of left) if (!was.reaction && ready?.(who)) left.set(who, { ...was, reaction: true });
       for (const who of begins) {
         const hurtBy = left.get(who)?.hurtBy ?? [];
         const missedBy = left.get(who)?.missedBy ?? [];
         // Someone held stays where they are, on the ground: "If your Speed is 0, you can't right yourself."
         const rises = down.has(who) && !pinned(lastingIn(lines.slice(0, at + 1)), who) && down.delete(who);
-        left.set(who, { ...FRESH, kept: (left.get(who) ?? FRESH).reaction, gotUp: rises, ...([...haste.values()].some((h) => h.to === who) ? { hasted: true, haste: true } : {}), hurtBy, missedBy, late: hurtBy.length + missedBy.length > 0 });
+        left.set(who, { ...FRESH, kept: (left.get(who) ?? FRESH).reaction, gotUp: rises, ...((feet) => (rises && feet !== undefined ? { rose: feet } : {}))(f?.type === "turn" ? f.rises?.find((x) => x.personId === who)?.feet : undefined), ...([...haste.values()].some((h) => h.to === who) ? { hasted: true, haste: true } : {}), hurtBy, missedBy, late: hurtBy.length + missedBy.length > 0 });
       }
     }
   }
@@ -478,6 +504,8 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
     let now = left.get(personId) ?? FRESH;
     const fast = now.hasted ? [...haste.values()].filter((h) => h.to === personId) : [];
     if (fast.length > 0 && fast.every((h) => h.given) && !on(personId, "hasted")) now = { ...now, hasted: false, haste: false };
+    // What limits "its turns" is no part of what comes after somebody else's.
+    if (now.legend) return now;
     // Which of the three the turn has had is read before Slow takes anything out of it.
     const had = thingsHad(now);
     const slowed = on(personId, "slowed");
@@ -524,6 +552,7 @@ export function attackCost(left: TurnLeft, mine: boolean, sheet: Sheet, attack: 
   // spells/spell-descriptions/sanctuary: "either choose a new target or lose the attack or spell". The attack a ward
   // turned is the same attack at somebody else, and was paid for when it was turned.
   if (reaimed(left, "attack", attack.name, targetId === undefined ? [] : [targetId])) return { costs: [] };
+  if (left.legend) return left.blow === attack.name ? { costs: ["given"] } : { problem: legendWhy(left.legend) };
   const monk = classLevel(sheet.character, "monk") > 0;
   const bare = attack.name === UNARMED;
   const light = weaponOf(attack)?.light === true;
@@ -572,6 +601,7 @@ export function attackCost(left: TurnLeft, mine: boolean, sheet: Sheet, attack: 
  */
 export function actCost(left: TurnLeft, mine: boolean, sheet: Sheet, name: string): Omit<Spends, "personId"> | { problem: string } {
   if (!mine) return { problem: "It is not their turn yet." };
+  if (left.legend) return left.legend.act === name ? { costs: ["given"] } : { problem: legendWhy(left.legend) };
   const acts = actsOf(sheet);
   // Printed among its Bonus Actions, it is no part of a Multiattack (docs/rulebook.md R227).
   if (acts.find((a) => a.name === name)?.bonus) return left.bonus ? { costs: ["bonus"] } : { problem: "Their Bonus Action is used this turn." };
@@ -688,8 +718,9 @@ export function useGives(action: string, level: number, what: string, steady = f
   return {};
 }
 
-/** What an Opportunity Attack costs, or why there is none. */
-const openingCost = (left: TurnLeft): Omit<Spends, "personId"> | { problem: string } => (left.reaction ? { costs: ["reaction"] } : { problem: "Their Reaction is used until their next turn begins." });
+/** What an Opportunity Attack costs, or why there is none. One that only such an attack can be made with goes first. */
+const openingCost = (left: TurnLeft): Omit<Spends, "personId"> | { problem: string } => ((left.extra ?? 0) > 0 ? { costs: ["parting"] } : reactionCost(left));
+const reactionCost = (left: TurnLeft): Omit<Spends, "personId"> | { problem: string } => (left.reaction ? { costs: ["reaction"] } : { problem: "Their Reaction is used until their next turn begins." });
 
 /** Whom someone may strike back at with Retaliation, and what it costs: nothing of a turn that began after the blow. */
 export function strikeBack(left: TurnLeft, targetId: number): Omit<Spends, "personId"> | { problem: string } {
@@ -750,7 +781,7 @@ export const STRIKES: Readonly<Record<"opening" | "back" | "miss" | "blow" | "le
   miss: ({ left, targetId }) => strikeAtMiss(left, targetId),
   blow: ({ left, last, me, targetId, free }) => strikeAtBlow(left, last ?? null, me, targetId, free === true),
   led: ({ left, holder }) => ledCost(left, holder ?? ""),
-  readied: ({ left }) => openingCost(left),
+  readied: ({ left }) => reactionCost(left),
 };
 
 /** classes/fighter/fighter-subclass-champion/level-3-remarkable-athlete: "immediately after you score a Critical Hit". On one's own turn. */
@@ -764,5 +795,6 @@ export const stepFeet = (left: TurnLeft, speed: number): number => (left.step &&
 export function feetLeft(left: TurnLeft, speed: number): number {
   if (left.still) return 0;
   const now = left.hasted ? speed * 2 : speed;
-  return stepFeet(left, speed) + Math.max(0, now * (1 + left.dashes) + Math.floor(now / 2) * left.halves + left.more - (left.gotUp ? Math.floor(now / 2) : 0) - left.feet);
+  if (left.legend) return Math.max(0, Math.floor(now * (left.legend.part ?? 0)) - left.feet);
+  return stepFeet(left, speed) + Math.max(0, now * (1 + left.dashes) + Math.floor(now / 2) * left.halves + left.more - (left.gotUp ? (left.rose === undefined ? Math.floor(now / 2) : left.rose * (left.hasted ? 2 : 1)) : 0) - left.feet);
 }

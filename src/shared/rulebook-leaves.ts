@@ -66,7 +66,7 @@ export interface Leaves {
    * with there, against the spell save DC of whoever did it, and what a failed one leaves on them. With
    * `when: "end"` it is the saving throw each of their turns ends with there.
    */
-  enters?: { ability: string; leaves: readonly Leaves[]; when?: "end"; hurts?: AreaHurts & { more?: number }; once?: true; begins?: true; drops?: true; pushes?: number; times?: number; timesMore?: number };
+  enters?: { ability: string; leaves: readonly Leaves[]; when?: "end"; hurts?: AreaHurts & { more?: number }; once?: true; begins?: true; comes?: true; drops?: true; pushes?: number; times?: number; timesMore?: number };
   /** For "within": the feet of movement that take them out of it. */
   out?: number;
   /** For "within": the feet more that it takes for each spell slot level above the spell's own (Fog Cloud). */
@@ -95,6 +95,8 @@ export interface Leaves {
   amountMore?: number;
   /** The dice it takes off a roll, or adds to a damage roll. */
   dice?: { count: number; sides: number };
+  /** It stays until they finish a Long Rest, and adds up (`Given.rest`). */
+  rest?: true;
   /** An attack roll of whoever did it, damage they deal or a saving throw they ask for ends it. "others": only at somebody else, and so does damage from an ally of theirs. */
   fades?: "any" | "others";
   /** On a map it holds only within this many feet of whoever did it. */
@@ -143,6 +145,7 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     // rules-glossary/rules-definitions/round-down: half of a Speed of 25 is 12, so 13 feet come off it.
     ...(l.amount === "half" ? { amount: -(to.speed - Math.floor(to.speed / 2)) } : l.amount === "all" ? { amount: -to.speed } : l.amount !== undefined ? { amount: l.amount + (l.amountMore ?? 0) * (spell?.above ?? 0) } : {}),
     ...(l.dice ? { dice: { ...l.dice, plus: 0 } } : {}),
+    ...(l.rest ? { rest: true as const } : {}),
     ...(l.fades ? { fades: l.fades } : {}),
     ...(l.near !== undefined ? { near: l.near } : {}),
     ...(l.rides ? { rides: true as const } : {}),
@@ -187,6 +190,7 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
             ...(l.enters.times ? { times: l.enters.times + (l.enters.timesMore ?? 0) * (spell?.above ?? 0) } : {}),
             ...(l.enters.once ? { once: true as const } : {}),
             ...(l.enters.begins ? { begins: true as const } : {}),
+            ...(l.enters.comes ? { comes: true as const } : {}),
             ...(l.enters.pushes ? { pushes: l.enters.pushes } : {}),
             ...(l.enters.drops ? { drops: true as const } : {}),
           },

@@ -5539,6 +5539,24 @@ button.fighter[aria-pressed="true"] {
   fill: var(--ground);
   opacity: 0.62;
 }
+/* How light it is: lines over what is dim, and closer ones over what is dark. */
+.map-rule {
+  fill: none;
+  stroke: var(--k4);
+  stroke-width: 0.035;
+}
+.map-dusk {
+  opacity: 0.4;
+}
+.map-night {
+  opacity: 0.6;
+}
+/* A torch or a lantern somebody set down. */
+.map-lamp path {
+  fill: var(--now);
+  stroke: var(--ground);
+  stroke-width: 1.5;
+}
 .map-zone {
   fill: var(--k4);
   opacity: 0.16;
@@ -5672,6 +5690,15 @@ button.fighter[aria-pressed="true"] {
 [data-pictured] .map-dim {
   opacity: 0.45;
 }
+/* Over a picture the light is a shadow, not lines. */
+[data-pictured] .map-dusk {
+  fill: var(--ground);
+  opacity: 0.28;
+}
+[data-pictured] .map-night {
+  fill: var(--ground);
+  opacity: 0.56;
+}
 .map-foot ellipse,
 .map-piece.map-foot path,
 .map-piece.map-foot[data-side="against"] path {
@@ -5717,6 +5744,10 @@ button.fighter[aria-pressed="true"] {
   fill: none;
   stroke: var(--now);
   stroke-width: 3;
+}
+.map-scale > span {
+  display: block;
+  color: var(--k2);
 }
 .map-scale {
   position: absolute;
