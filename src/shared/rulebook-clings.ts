@@ -8,6 +8,7 @@
 // Pure. src/server/rulebook/clings.ts does what comes as turns begin and end.
 
 import type { Given } from "./rulebook-lasting.ts";
+import { fullWhy } from "./rulebook-swallow.ts";
 
 /** What letting go costs something that clings: "can detach itself by spending 5 feet of its movement". */
 export const DETACH_FEET = 5;
@@ -36,11 +37,12 @@ const held = (g: Given): string => (g.what === "attached" ? `clings to ${g.who}`
 /**
  * Why somebody cannot make an attack at all while what it did lasts, or nothing: "While attached, the stirge can't make
  * Proboscis attacks", "While grappling the target, the rug can't take this action". It holds on with all of itself, so
- * there is no Unarmed Strike beside it either (a choice of the app's).
+ * there is no Unarmed Strike beside it either (a choice of the app's). And "it can't use Bite while it has a swallowed
+ * target" (a Giant Toad; docs/rulebook.md R234).
  */
 export function tiedUp(on: readonly Given[], personId: number, attack: string): string {
   const g = on.find((x) => x.ties === "self" && x.by === personId && !x.loose);
-  return g && (attack === g.source || attack === "Unarmed Strike") ? `It ${held(g)}, and makes no ${attack} attack meanwhile. It has to let go first.` : "";
+  return g && (attack === g.source || attack === "Unarmed Strike") ? `It ${held(g)}, and makes no ${attack} attack meanwhile. It has to let go first.` : fullWhy(on, personId, attack);
 }
 
 /** Why an attack cannot be aimed at this one, or nothing. */

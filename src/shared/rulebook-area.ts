@@ -17,6 +17,7 @@
 // of movement take somebody out, wherever in it they stand: with no map the app takes the longest way for everyone.
 
 import { ownDoes } from "./rulebook-own-now.ts";
+import { spillOf } from "./rulebook-spills.ts";
 import type { Given } from "./rulebook-lasting.ts";
 import type { SpellEffect } from "./rulebook-spells.ts";
 
@@ -37,7 +38,12 @@ const AREA_NAMES: Readonly<Record<string, string>> = {
 };
 
 /** "the webs"; for a spell with no name of its own for it, "the area of" the spell. */
-export const areaOf = (source: string): string => AREA_NAMES[source] ?? ownDoes(source)?.areaName ?? `the area of ${source}`;
+export const areaOf = (source: string): string => AREA_NAMES[source] ?? spillOf(source)?.area ?? ownDoes(source)?.areaName ?? `the area of ${source}`;
+
+/** Somebody is in a spell's area, goes into it and comes out of it; what is spilled on the ground they are on. */
+export const inArea = (source: string): string => `${spillOf(source) ? "on" : "in"} ${areaOf(source)}`;
+export const intoArea = (source: string): string => `${spillOf(source) ? "onto" : "into"} ${areaOf(source)}`;
+export const outOfArea = (source: string): string => `${spillOf(source) ? "off" : "out of"} ${areaOf(source)}`;
 
 /** "Web's", "Spirit Guardians'". */
 const whose = (source: string): string => (source.endsWith("s") ? `${source}'` : `${source}'s`);
@@ -137,7 +143,7 @@ export const walkInFeet = (out: number, reach: number, flat = false): number => 
  * What the saving throw of whoever comes into an area is against, as its line says it. `around`: the area moves with
  * its caster, and they are in it whether they walked into it or it came over them.
  */
-export const entersLabel = (source: string, around = false): string => `${source}, as they ${around ? "come into" : "enter"} ${areaOf(source)}`;
+export const entersLabel = (source: string, around = false): string => `${source}, as they ${spillOf(source) ? "come onto" : around ? "come into" : "enter"} ${areaOf(source)}`;
 
 /** The line of somebody who walks in to strike. */
 export const goesInWords = (who: string, target: string, source: string, feet: number, flat = false): string =>

@@ -11,10 +11,13 @@ import type { WorldDb } from "../db/worlddb.ts";
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
 import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
+import { retortsOf } from "../../shared/rulebook-retorts.ts";
 import { ownMenders } from "../../shared/rulebook-subplay.ts";
 import { bookEvents, sceneIds, standingNow } from "./full.ts";
 import { countedConditions } from "./light.ts";
 import { feetNow } from "./react.ts";
+import { retortNow } from "./retorts.ts";
+import { sheetIn } from "./shape.ts";
 import { linesNow, turnLeftNow } from "./stance.ts";
 import { usesNow } from "./used.ts";
 
@@ -53,15 +56,25 @@ export function mendersNow(world: WorldDb, storyId: number, personId: number, at
     const theirs = by === personId ? uses : usesNow(world, storyId, by);
     const ways = theirs ? ownMenders(theirs.cls, { left: leftOf(theirs.resources, theirs.state), on: theirs.state.on }, by === personId).filter((w) => (w.spoils === true) === (at.spoils === true)) : [];
     const counter = theirs && !at.spoils ? counterCharm({ key: "bard", level: levelIn(theirs.cls, "bard") }) : null;
-    if (ways.length === 0 && !counter) continue;
+    const helps = at.spoils ? [] : helpOf(world, storyId, by);
+    if (ways.length === 0 && helps.length === 0 && !counter) continue;
     const stuck = countedConditions(world, storyId, by).some((c) => ATTACK_EFFECTS[bookCondition(c.name)?.key ?? ""]?.noAction);
     const able = standingNow(world, storyId, by).state === "up" && !stuck && (turnLeftNow(world, storyId, by, at.passed ? 1 : 0)?.left.reaction ?? true);
     const from = world.getPerson(by)?.name ?? "";
     // On a fight's map somebody else's is only for whoever is near enough to them.
     const feet = by === personId ? undefined : feetNow(world, storyId, by, personId);
-    for (const w of counter ? [...ways, counter] : ways) if ((!w.reaction || able) && (feet === undefined || w.feet === undefined || feet <= w.feet)) out.push(by === personId ? w : { ...w, by, from });
+    for (const w of [...ways, ...helps, ...(counter ? [counter] : [])]) if ((!w.reaction || able) && (feet === undefined || w.feet === undefined || feet <= w.feet)) out.push(by === personId ? w : { ...w, by, from });
   }
   return out;
+}
+
+/** What of a stat block's helps a check or a saving throw along: a Sphinx of Wonder's Burst of Ingenuity, while it has one left. */
+function helpOf(world: WorldDb, storyId: number, by: number): Mender[] {
+  const has = retortsOf(sheetIn(world, storyId, by)).filter((x) => x.does.is === "helps");
+  return has.flatMap(({ name }): Mender[] => {
+    const does = retortNow(world, storyId, { id: by, name: "" }, name)?.does;
+    return does?.is === "helps" ? [{ id: "burst-of-ingenuity", name, kinds: ["check", "save"], plus: does.plus, reaction: true, feet: does.feet, act: name }] : [];
+  });
 }
 
 /** The fight that is on, read from its lines. */

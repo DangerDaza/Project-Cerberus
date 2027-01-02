@@ -4,10 +4,11 @@
 // What that comes to is kept as it is without a map: a "within" on whoever stands there, which their turns' saving
 // throws, the area's end and Take it back all hang on (area.ts). Only who has it is settled here, by the squares.
 
-import { areaOf, standsIn } from "../../shared/rulebook-area.ts";
+import { areaOf, outOfArea, standsIn } from "../../shared/rulebook-area.ts";
 import { standOf, type Board } from "../../shared/rulebook-board.ts";
 import type { Given, Lift } from "../../shared/rulebook-lasting.ts";
 import type { Stand } from "../../shared/rulebook-map.ts";
+import { spillOf } from "../../shared/rulebook-spills.ts";
 import { tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
 import { bestArea, isIn, spellArea, zonesOf, type AreaMet, type AreaView, type Zone } from "../../shared/rulebook-zone.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -17,6 +18,7 @@ import { areaSave, savedThisTurn, slowed, spared } from "./area.ts";
 import { boardNow } from "./board.ts";
 import { apart } from "./dice.ts";
 import { fightNow, markTell } from "./fight.ts";
+import { mires } from "./nearby.ts";
 import { sceneIds, standingIn } from "./full.ts";
 import { lastingNow } from "./stance.ts";
 import { vitalsNow } from "./used.ts";
@@ -27,22 +29,26 @@ export const zonesNow = (world: WorldDb, storyId: number, board: Board): Zone[] 
 const viewOf = (z: Zone): AreaView => ({ by: z.given.by, source: z.given.source, squares: [...z.squares], rough: !z.given.flat });
 
 /** As the screen draws them. */
-export const zoneViews = (world: WorldDb, storyId: number, board: Board): AreaView[] => zonesNow(world, storyId, board).map(viewOf);
+export const zoneViews = (world: WorldDb, storyId: number, board: Board): AreaView[] => [...zonesNow(world, storyId, board).map(viewOf), ...mires(world, storyId, board)];
 
 /** The areas as somebody who walks meets them. */
 export function areasFor(world: WorldDb, storyId: number, personId: number, board: Board): AreaMet[] {
   const zones = zonesNow(world, storyId, board);
-  if (zones.length === 0) return [];
+  // What is about somebody by a Trait of theirs is no hindrance to themselves.
+  const about = mires(world, storyId, board).filter((a) => a.by !== personId).map((a) => ({ ...a, asks: false, slows: 0 }));
+  if (zones.length === 0) return about;
   const mine = standsIn(lastingNow(world, storyId), personId);
-  return zones.map(({ given: g, squares }) => {
+  const laid = zones.map(({ given: g, squares }) => {
     const left = spared(world, storyId, g, personId);
     const speed = g.around && !left && !mine.some((x) => x.by === g.by && x.source === g.source) ? Math.max(0, vitalsNow(world, storyId, personId).speed) : 0;
-    return { ...viewOf({ given: g, squares }), asks: g.enters !== undefined && !g.enters.begins && !left, slows: speed - Math.floor(speed / 2), ...(g.walks && !left ? { hurts: g.walks } : {}) };
+    const view = viewOf({ given: g, squares });
+    return { ...view, ...(g.source === "Web" && left ? { rough: false } : {}), asks: g.enters !== undefined && !g.enters.begins && !left, slows: speed - Math.floor(speed / 2), ...(g.walks && !left ? { hurts: g.walks } : {}) };
   });
+  return [...laid, ...about];
 }
 
 /** What somebody who comes into an area has on them from then on. */
-function withinOf(world: WorldDb, storyId: number, g: Given, to: { id: number; name: string }): Given[] {
+export function withinOf(world: WorldDb, storyId: number, g: Given, to: { id: number; name: string }): Given[] {
   const { at: _at, passed: _passed, ...rest } = g;
   // An area of a minute has for them only what it has left.
   const within: Given = { ...rest, what: "within", personId: to.id, who: to.name, ...(g.until === "minute" ? { joins: g.personId } : {}), ...(g.around ? { out: spellArea(g.source)?.feet ?? g.out ?? 0 } : {}), ...(g.enters ? { enters: { ...g.enters, then: g.enters.then.map((t) => ({ ...t, personId: to.id, who: to.name })) } } : {}) };
@@ -59,7 +65,8 @@ const liftsOf = (g: Given): Lift[] =>
   [
     "within" as const,
     ...(g.around ? (["speed"] as const) : []),
-    ...(g.enters?.then ?? []).filter((t) => t.what !== "prone" && t.until !== "turn").map((t) => t.what),
+    // Whoever a caltrop or a trap has stopped is stopped wherever somebody drags them (rulebook-spills.ts).
+    ...(spillOf(g.source) ? [] : (g.enters?.then ?? [])).filter((t) => t.what !== "prone" && t.until !== "turn").map((t) => t.what),
   ].map((what) => ({ personId: g.personId, what, by: g.by, source: g.source }));
 
 /** Somebody the squares take into an area, or out of one. */
@@ -137,8 +144,8 @@ export function settleAreas(world: WorldDb, storyId: number, opts: { quiet?: boo
     for (const c of crossings(world, storyId, board)) {
       const mark = c.into[0]?.given ?? c.out[0]!;
       const says = [
-        ...(c.out.length > 0 ? [`${c.who} is out of ${c.out.map((g) => areaOf(g.source)).join(" and ")}.`] : []),
-        ...(c.into.length > 0 ? [`${c.who} is in ${c.into.map((z) => areaOf(z.given.source)).join(" and ")} now.`] : []),
+        ...(c.out.length > 0 ? [`${c.who} is ${c.out.map((g) => outOfArea(g.source)).join(" and ")}.`] : []),
+        ...(c.into.length > 0 ? [`${c.who} is ${c.into.every((z) => spillOf(z.given.source)) ? "on" : "in"} ${c.into.map((z) => areaOf(z.given.source)).join(" and ")} now.`] : []),
       ].join(" ");
       const on = { personId: c.personId, by: mark.by, source: mark.source };
       write({ who: "", you: "", says, ...(c.into.length > 0 ? { into: on } : { out: on }) }, crossed(world, storyId, c));
@@ -174,6 +181,7 @@ export function laidAgain(world: WorldDb, storyId: number, board: Board): Pick<D
     const { who: _who, ...rest } = g;
     gives.push({ ...rest, what: "lays", personId: g.by, who: world.getPerson(g.by)?.name ?? "", passed: true, at });
   }
+  for (const g of lasting) if (g.what === "within" && spillOf(g.source)) lifts.push({ personId: g.personId, what: "within", by: g.by, source: g.source });
   for (const g of lasting) if (g.what === "lays" && !gives.some((x) => x.by === g.by && x.source === g.source)) lifts.push({ personId: g.personId, what: "lays", by: g.by, source: g.source });
   return { ...(gives.length > 0 ? { gives } : {}), ...(lifts.length > 0 ? { lifts } : {}) };
 }

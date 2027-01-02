@@ -4,7 +4,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { RuleBlock } from "../../src/shared/rulebook.ts";
-import { HIDE, HIDE_DC, HIDE_DOES, HIDE_ID, hideAlready, hideCame, hideNowhere, hideTries } from "../../src/shared/rulebook-hide.ts";
+import { HIDE, HIDE_DC, HIDE_ID, hideAlready, hideCame, hideDoes, hideNowhere, hideTries } from "../../src/shared/rulebook-hide.ts";
 import type { Square } from "../../src/shared/rulebook-map.ts";
 import { stanceOf, type StanceLine } from "../../src/shared/rulebook-tell.ts";
 import type { DiceRoll, PlayState } from "../../src/shared/types.ts";
@@ -75,7 +75,7 @@ describe("the words", () => {
   it("says what was tried, how it came out, and why it cannot be done", () => {
     expect(HIDE).toBe("Hide");
     expect(HIDE_ID).toBe("hide");
-    expect(HIDE_DOES).toBe("Their action: a Dexterity (Stealth) check against 15. Hidden, their next attack has Advantage and attacks against them have Disadvantage");
+    expect(hideDoes("action")).toBe("Their action: a Dexterity (Stealth) check against 15. Hidden, their next attack has Advantage and attacks against them have Disadvantage");
     expect(hideTries(SAM)).toBe("Sam Calloway tries to slip out of sight.");
     expect(hideCame(SAM, true)).toBe("Sam Calloway is out of sight, and nobody against them knows quite where.");
     expect(hideCame(SAM, false)).toBe("Sam Calloway is still seen.");

@@ -354,7 +354,7 @@ export const stateSays = (what: readonly GivenCondition[], who: string, by: stri
     })
     .join(" ");
 /** The same, and until when. */
-export const leavesSays = (what: readonly GivenCondition[], until: Until, who: string, by: string): string => `${stateSays(what, who, by)} ${untilSays(until, who, by)}.`;
+export const leavesSays = (what: readonly GivenCondition[], until: Until, who: string, by: string): string => `${`${stateSays(what, who, by)} ${untilSays(until, who, by)}`.trim()}.`;
 const untilSays = (until: Until, who: string, by: string): string => {
   if (until === "start" || until === "end") return `until ${by}'s next turn ${until === "start" ? "begins" : "ends"}`;
   if (until === "minute") return "for a minute";

@@ -7,6 +7,9 @@ import { SLIP_FEET, slipSays, unboundOf } from "../../shared/rulebook-wards.ts";
 import { mustReach } from "./wards.ts";
 import { clingsTo } from "../../shared/rulebook-clings.ts";
 import { detaches } from "./clings.ts";
+import { outSays, swallowedIn } from "../../shared/rulebook-swallow.ts";
+import { climbsOut } from "./swallow.ts";
+import { settleAreas } from "./zones.ts";
 import { douse } from "./fire.ts";
 import { cutWeb } from "./web.ts";
 import { giveOrder, shakeAwake } from "./mind.ts";
@@ -153,6 +156,14 @@ export function grab(world: WorldDb, storyId: number, raw: unknown, opts: { writ
     if (clung && clung.personId === target.id) {
       noTape();
       return write(`${person.name} lets go of ${target.name}.`, {}, detaches(world, storyId, person, clung));
+    }
+    // And whoever was swallowed climbs out of what did it, once that is dead (swallow.ts; docs/rulebook.md R234).
+    const into = swallowedIn(on, person.id);
+    if (into?.by === target.id) {
+      noTape();
+      const line = write(outSays(person.name, target.name, "climbs"), {}, climbsOut(world, storyId, person, into));
+      settleAreas(world, storyId);
+      return line;
     }
     const grips = holding(on, person.id).filter((g) => g.personId === target.id);
     if (grips.length === 0) throw new UserError(`${person.name} is not holding ${target.name}.`, 409);
