@@ -4,25 +4,29 @@
 // does it (inspire.ts): one line in place of another, so Undo and what the
 // narrator reads know nothing of the first.
 
-import { failedWords, mendLabel, testFor, type DieHeld, type Mended, type MendOffer } from "../../shared/rulebook-mend.ts";
+import { failedWords, mendLabel, testFor, type DieHeld, type Mended, type Mender, type MendOffer } from "../../shared/rulebook-mend.ts";
 import type { RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { cardsBack } from "./cards.ts";
 import { withMend } from "./dice.ts";
-import { fightDo } from "./fight.ts";
-import { REMAKE, lastRoll, playViewInspire } from "./inspire.ts";
-import { bookDice } from "./light.ts";
+import { fightDo, fightNow } from "./fight.ts";
+import { REMAKE, lastRoll, playViewInspire, type Last } from "./inspire.ts";
+import { bookDice, getSetting } from "./light.ts";
 import { heldNow, mendersNow } from "./menders.ts";
 
-/** Who could mend which roll of theirs now. Usually nobody. */
-export function mendView(world: WorldDb, storyId: number): MendOffer[] {
+/**
+ * Who could mend which roll of theirs now. Usually nobody. Only what the player's side has is asked about: what an enemy
+ * has for a roll is the app's to take (`mendTheirs`), and comes back here with `theirs`.
+ */
+export function mendView(world: WorldDb, storyId: number, theirs = false): MendOffer[] {
   const last = lastRoll(world, storyId);
   const tests = last?.roll.tape.tests ?? [];
   if (!last || tests.length === 0) return [];
   const actor = last.roll.attack?.personId ?? last.roll.cast?.personId ?? last.roll.use?.personId;
   const out: MendOffer[] = [];
+  const foes = new Set(fightNow(world, storyId)?.fighters.filter((f) => f.side === "against").map((f) => f.personId));
   // Whose roll failed, for what mends it, and whose succeeded, for what the other side can take off it.
   const whose = (ok: boolean) => [...new Set(tests.filter((t) => t.ok === ok).map((t) => t.who))].map((who) => ({ who, spoils: ok }));
   for (const { who, spoils } of [...whose(false), ...whose(true)]) {
@@ -33,6 +37,7 @@ export function mendView(world: WorldDb, storyId: number): MendOffer[] {
       // Seeking Spell is for "an attack roll for a spell": a roll of the line of their own casting.
       if (m.spell && last.roll.cast?.personId !== who) continue;
       if (m.skilled && !((last.roll.check?.proficiency ?? 0) > 0)) continue;
+      if (foes.has(m.by ?? who) !== theirs) continue;
       const at = testFor(tests, who, m);
       if (at >= 0) out.push({ messageId: last.line.id, personId: who, name, how: m.id, ...(m.by === undefined ? {} : { by: m.by }), label: mendLabel(m), words: failedWords(name, tests[at]!) });
     }
@@ -49,14 +54,49 @@ export function playViewMend(world: WorldDb, storyId: number): RulebookPlay | nu
   return mend.length > 0 || bardic.length > 0 ? { ...view, ...(mend.length > 0 ? { mend } : {}), ...(bardic.length > 0 ? { bardic } : {}) } : view;
 }
 
-/** Mends one roll of the last line. */
-export function mendRoll(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): void {
+/**
+ * What an enemy has for a roll that was thrown just now, the app takes by itself, as it takes their Reactions to a blow
+ * (docs/rulebook.md R230): a Fighter's Indomitable, a Bard's Countercharm for somebody beside them. What could still
+ * come out otherwise for it is taken, and what is sure to comes first. In a world where enemies fight plainly they let
+ * it stand. It is for after something was done in the story, and does nothing where there is nothing to mend.
+ */
+export function mendTheirs(world: WorldDb, storyId: number): void {
+  if (getSetting(world).mode !== "full" || getSetting(world).foesPlain) return;
+  const offers = mendView(world, storyId, true);
+  const tests = lastRoll(world, storyId)?.roll.tape.tests ?? [];
+  const ways = offers.flatMap((o) => {
+    const m = wayOf(world, storyId, o, lastRoll(world, storyId)!);
+    const t = m && tests[testFor(tests, o.personId, m)];
+    // Whether to succeed instead was settled as the roll failed (legends.ts).
+    if (!m || !t || m.makes) return [];
+    const most = (m.die ?? 0) * (m.dice ?? 1) + (m.plus ?? 0);
+    const least = (m.die ? (m.dice ?? 1) : 0) + (m.plus ?? 0);
+    // Taken off a roll that succeeded, it has to come to more than the roll had to spare.
+    const needs = m.spoils ? 1 - t.short : t.short;
+    return m.anew || most >= needs ? [{ o, sure: !m.anew && least >= needs }] : [];
+  });
+  const [it] = ways.sort((a, b) => Number(b.sure) - Number(a.sure));
+  if (!it) return;
+  try {
+    mendRoll(world, storyId, it.o, { writing: false }, true);
+  } catch (err) {
+    // A roll that cannot be made again after all stands as it was.
+    if (!(err instanceof UserError)) throw err;
+  }
+}
+
+/** What an offer is for, as whoever has it has it. */
+const wayOf = (world: WorldDb, storyId: number, o: Pick<MendOffer, "personId" | "how" | "by">, last: Last): Mender | undefined =>
+  [false, true].flatMap((spoils) => mendersNow(world, storyId, o.personId, { passed: last.passed !== null, spoils })).find((x) => x.id === o.how && x.by === o.by);
+
+/** Mends one roll of the last line. `theirs`: with what an enemy has for it. */
+export function mendRoll(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }, theirs = false): void {
   if (opts.writing) throw new UserError("The narrator is still writing. Wait for it to finish, or press Stop.", 409);
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const last = lastRoll(world, storyId);
-  const offer = mendView(world, storyId).find((o) => o.messageId === r.messageId && o.personId === r.personId && o.how === r.how && o.by === (typeof r.by === "number" ? r.by : undefined));
+  const offer = mendView(world, storyId, theirs).find((o) => o.messageId === r.messageId && o.personId === r.personId && o.how === r.how && o.by === (typeof r.by === "number" ? r.by : undefined));
   if (!last || !offer) throw new UserError("That is for a roll of theirs that failed just now.", 409);
-  const m = [false, true].flatMap((spoils) => mendersNow(world, storyId, offer.personId, { passed: last.passed !== null, spoils })).find((x) => x.id === offer.how && x.by === offer.by)!;
+  const m = wayOf(world, storyId, offer, last)!;
   const { did, request, dice, tests = [] } = last.roll.tape;
   const test = testFor(tests, offer.personId, m);
   const t = tests[test]!;
@@ -86,7 +126,9 @@ export function mendRoll(world: WorldDb, storyId: number, raw: unknown, opts: { 
       ...(m.spent ? { spent: m.spent } : {}),
       ...(m.by === undefined ? {} : { by: m.by }),
       ...(m.reaction ? { reaction: true as const } : {}),
+      ...(m.act ? { act: m.act } : {}),
       ...(m.better ? { better: true as const } : {}),
+      ...(m.makes ? { makes: true as const } : {}),
     };
     withMend(mended, { dice: changed, ...(last.roll.inspired ? { inspired: last.roll.inspired } : {}), ifMade: m.ifMade === true }, () => REMAKE[did](world, storyId, request, opts, last.roll));
     // Should the line come out without that roll in it, nothing is changed at all: the transaction is taken back.

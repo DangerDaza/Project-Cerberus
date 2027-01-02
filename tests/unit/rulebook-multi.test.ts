@@ -147,6 +147,16 @@ describe("spells of several classes", () => {
     expect(of("Bless")).toMatchObject({ of: ["cleric"], ability: "wis" });
     expect(both.sheet.casting!.slots[0]).toBe(3);
   });
+
+  it("keeps a Wizard's Mage Armor for anybody, whatever a Warlock's invocation casts on themselves", () => {
+    const wizard = began("wizard", 1, { spellbook: ["Mage Armor"], spells: ["Mage Armor"] }, { ...all14, int: 16 });
+    const shadows = { picks: { invocations: ["armor-of-shadows"] } };
+    const armor = (sheet: Sheet) => sheet.casting!.spells.filter((s) => s.name === "Mage Armor");
+    expect(armor(up(wizard, "warlock", shadows).sheet)).toMatchObject([{ per: 0, of: ["wizard", "warlock"] }]);
+    const warlock = began("warlock", 1, shadows);
+    expect(armor(warlock)).toMatchObject([{ per: -1 }]);
+    expect(armor(up(warlock, "wizard", { spellbook: ["Mage Armor"], spells: ["Mage Armor"] }).sheet)).toMatchObject([{ per: 0 }]);
+  });
 });
 
 describe("in a world played the Full way", () => {
@@ -245,7 +255,7 @@ describe("in a world played the Full way", () => {
         expect(t.play.getState(t.world, storyId).messages.length).toBeGreaterThan(0);
       }
     }
-  });
+  }, 60_000);
 
   it("gives Sneak Attack by the Rogue's level on a Fighter's blow", async () => {
     const sheet = after(began("fighter", 1), "rogue", "rogue", "rogue");

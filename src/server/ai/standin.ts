@@ -929,10 +929,12 @@ export function standinTell(req: AiRequest): string {
     answer.says = says(`${turn} kneels beside ${named}.`);
     answer.roll = { who: turn, kind: "check", ability: "Wisdom", skill: "Medicine", difficulty: "easy", for: `keeping ${named} alive`, yes: { says: `The bleeding stops. Only healing would wake ${named}.`, does: [{ do: "first aid", who: named }] }, no: { says: "It does not stop." } };
   } else if (said.includes("potion") && named) answer.does = [{ do: "potion", who: named, from: own, with: "Potion of Healing" }];
+  else if (/\b(?:spread|spill|set)\b.*\b(?:caltrops|ball bearings|hunting trap)\b/.test(said)) answer.does = [{ do: "use", who: turn, with: /\b(?:caltrops|ball bearings|hunting trap)\b/.exec(said)![0] }];
   else if (/\bthrow\b/.test(said) && foe) answer.does = [{ do: "use", who: turn, with: /\bnet\b/.test(said) ? "Net" : (/\b(?:acid|alchemist's fire|holy water|oil)\b/.exec(said)?.[0] ?? ""), target: foe }];
   else if (/\bberr(?:y|ies)\b/.test(said)) answer.does = [{ do: "berry", who: named || turn }];
   else if (/grab|shove down|break free|let go/.test(said) && named) answer.does = [{ do: /grab|shove down|break free|let go/.exec(said)![0], who: turn, target: named }];
-  // A fire put out: the one named, and whoever's turn it is when nobody is.
+  // A wound closed, and a fire put out: the one named, and whoever's turn it is when nobody is.
+  else if (said.includes("stanch the wound")) answer.does = [{ do: "stanch", who: turn, target: named || turn }];
   else if (said.includes("put out the fire")) answer.does = [{ do: "put out", who: turn, target: named || turn }];
   else if (/\bready\b/.test(said)) {
     const has = [...(new RegExp(`^${turn}[^\\n]*(?:\\n(?!\\n)[^\\n]+)*`, "m").exec(text)?.[0] ?? "").matchAll(/^(?:Attacks|Spells): (.+)\.$/gm)].flatMap((m) => (m[1] ?? "").split(", "));

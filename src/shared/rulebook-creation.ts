@@ -155,7 +155,7 @@ function settled(d: Draft, book: MakerBook, opts: MakeOptions): Draft {
       delete c.spellbook;
       break;
     }
-    const theirs = (name: string): boolean => made.always.some((a) => same(a.name, name));
+    const theirs = (name: string): boolean => made.always.some((a) => !a.self && same(a.name, name));
     const entry = (name: string) => spells.list.find((s) => same(s.name, name));
     c.cantrips = c.cantrips.filter((n) => entry(n)?.level === 0 && !theirs(n)).slice(0, made.cantrips);
     if (spells.spellbook) {

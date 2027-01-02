@@ -9,6 +9,7 @@
 // The rules are in src/shared/rulebook-classes.ts. This file gives them the
 // story: who is in the scene, how they stand, and what the dice roll.
 
+import { tetheredIn, tetheredWhy } from "../../shared/rulebook-swallow.ts";
 import { rollLean } from "./lean.ts";
 import { ATTACK_EFFECTS, conditionsFor } from "../../shared/rulebook-attack.ts";
 import {
@@ -37,6 +38,7 @@ import {
   type UsesView,
   type UseOutcome,
   attacksATurn,
+  fastHands,
   fleetSteps,
   levelIn,
   statesOf,
@@ -44,7 +46,6 @@ import {
 import { applyEvent, damageAgainst, endures, eventLine, noneEndured, onceEndured, standingWords, vitalsOf, type BookEvent, type Standing } from "../../shared/rulebook-full.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
 import { abilityModifier, ABILITY_NAME, bookCondition, incapacitated, planCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
-import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
 import { rageAtTurnEnd } from "../../shared/rulebook-rage.ts";
 import { feebleDie, feebleDamageWhy, givenWords, lastingFeeble, gazedBy, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { gapOf } from "../../shared/rulebook-aloft.ts";
@@ -63,14 +64,22 @@ import type { Apart } from "../../shared/rulebook-tell.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
-import { kitsUsed, packFor } from "./goods.ts";
+import { goodsOf, kitsUsed, packFor } from "./goods.ts";
 import { carriesNow } from "./carried.ts";
+import { lampTurned } from "./lamps.ts";
+import { spills } from "./spills.ts";
+import { opensSays, takesOne } from "../../shared/rulebook-packs.ts";
 import { reachesNow } from "./reaches.ts";
-import { CARRIED_ID, FIRST_AID_ID } from "../../shared/rulebook-carried.ts";
+import { CARRIED_ID, FIRST_AID_ID, usable } from "../../shared/rulebook-carried.ts";
+import { hasLamp } from "../../shared/rulebook-lamps.ts";
+import { natureOf } from "../../shared/rulebook-nature.ts";
+import { withPacks } from "../../shared/rulebook-packs.ts";
 import { ACT_ID } from "../../shared/rulebook-acts.ts";
 import { actViews, useAct } from "./acts.ts";
 import { isRetort, retortViews, useRetort } from "./retorts.ts";
+import { isRaise, raiseViews, useRaise } from "./raises.ts";
 import { isRush, rushViews, useRush } from "./rushes.ts";
+import { isVeil, useVeil, veilViews } from "./veils.ts";
 import { bookEvents, hitDiceLeftIn, endureOf, fateOf, pagesNow, requireFull, sceneIds, standingNow } from "./full.ts";
 import { OWN, ownAnswers, ownAttacks, ownAuto, ownRises, ownWants, ownStates, ownSteady, pierced } from "../../shared/rulebook-subplay.ts";
 import { SPARED } from "../../shared/rulebook-hits.ts";
@@ -86,6 +95,7 @@ import { FAMILIAR_FORMS, familiarComes } from "../../shared/rulebook-familiar.ts
 import { PAGE } from "../../shared/rulebook-page.ts";
 import { GAZE } from "../../shared/rulebook-classes.ts";
 import { playViewLevels } from "./levels.ts";
+import { selfIn } from "./curses.ts";
 import { countedConditions, getSetting, keptSheet, setSheet, sheetOf } from "./light.ts";
 import { spellNamed } from "./library.ts";
 import { bookPartRest } from "./rest.ts";
@@ -93,9 +103,12 @@ import { fillSlots } from "../../shared/rulebook-openings.ts";
 import type { Recovered } from "../../shared/rulebook-rest.ts";
 import { justNow, takesOf, type Takes } from "../../shared/rulebook-takes.ts";
 import { feetLeft, missing, useGives, type Cost, type Spends, type TurnLeft } from "../../shared/rulebook-turn.ts";
-import { fightOf } from "../../shared/rulebook-fight.ts";
+import { fightIn } from "../../shared/rulebook-legends.ts";
 import { charge, d4sNow, lastingNow, linesNow, pay, stanceNow, turnLeftNow } from "./stance.ts";
-import { mending } from "./mends.ts";
+import { bodily, isBurst, useBurst } from "./traits.ts";
+import { isNearby, useNearby } from "./nearby.ts";
+import { isSwarm, mending } from "./mends.ts";
+import { swarmKeeps } from "../../shared/rulebook-traits.ts";
 import { breaksSays, charmedWhy, charmersNow, showsSays } from "./charmed.ts";
 import { heldOff } from "./proof.ts";
 import { auraOf, aurasNow, foesOf } from "./aura.ts";
@@ -104,7 +117,7 @@ import { auraKeeps } from "../../shared/rulebook-proof.ts";
 import { checkFor, evenOut } from "./throw.ts";
 import { heldNow } from "./menders.ts";
 import { castsNow } from "./casts.ts";
-import { keptDice, useEvents, usesNow, vitalsNow } from "./used.ts";
+import { handsNow, keptDice, useEvents, usesNow, vitalsNow } from "./used.ts";
 import { wieldable } from "./wield.ts";
 import { beastNamed, shapeWords, shapedSheet } from "../../shared/rulebook-shape.ts";
 import { formOf, sheetIn, shapeNow } from "./shape.ts";
@@ -121,7 +134,7 @@ function peopleOf(world: WorldDb, storyId: number, events: readonly BookEvent[],
   for (const personId of sceneIds(world, storyId)) {
     const person = world.getPerson(personId);
     if (!person) continue;
-    const { hitDice: hd } = vitalsOf(sheetOf(world, personId));
+    const { hitDice: hd } = vitalsOf(selfIn(world, storyId, personId));
     // Their Hit Point maximum as it is now: what a spell added to it counts (Aid).
     const { hpMax: max, resist, immune, vulnerable } = vitalsNow(world, storyId, personId);
     const standing = standingNow(world, storyId, personId, events);
@@ -179,7 +192,7 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
   const holds = spellsHeld(world, storyId).find((h) => h.by === person.id);
   const scene = sceneIds(world, storyId).map((id) => ({ id, name: world.getPerson(id)?.name ?? "", state: standingNow(world, storyId, id, events).state }));
   const foes = foesOf(lines, person.id);
-  const carries = carriesNow(world, storyId, person, pack ?? packFor(world, person.id), scene, fightOf(lines.flatMap((l) => (l.fight ? [l.fight] : [])))?.fighters.map((f) => f.personId), foes);
+  const carries = carriesNow(world, storyId, person, pack ?? packFor(world, person.id), scene, fightIn(lines)?.fighters.map((f) => f.personId), foes);
   return {
     ...(((): boolean => {
       const last = lines.findLast((l) => l.fight?.type === "turn" || l.spends?.personId === person.id);
@@ -198,7 +211,8 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
     slots: casting ? slotsLeft(casting, castingOf(spellEvents(world, storyId), person.id)) : [],
     people: peopleOf(world, storyId, events, lines, wants.hitDice),
     ...(pack ? { ...(pack.kept ? { pack: pack.things } : {}), kits: kitsUsed(world, person.id) } : {}),
-    ...(carries ? { carries } : {}),
+    // classes/rogue/rogue-subclass-thief/level-3-fast-hands: "As a Bonus Action, you can do one of the following." One of them: "Take the Utilize action".
+    ...(carries ? { carries: fastHands(uses.cls) && turn?.left.bonus !== false ? { ...carries, quick: true as const } : carries } : {}),
     did: lastingNow(world, storyId).flatMap((g) => (g.by === person.id ? [{ personId: g.personId, what: g.what }] : [])),
     just: justNow(lines, person.id, waitsFor),
     lastHit: blow?.event.taken ?? lastHitOf(events, person.id),
@@ -221,7 +235,7 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
 export function recoveredNow(world: WorldDb, storyId: number, person: { id: number; name: string }): Recovered[] {
   const uses = usesNow(world, storyId, person.id);
   if (!uses) return [];
-  return recoveries(uses.cls, nowOf(world, storyId, person, sheetOf(world, person.id), uses, bookEvents(world, storyId), linesNow(world, storyId)), fillSlots);
+  return recoveries(uses.cls, nowOf(world, storyId, person, selfIn(world, storyId, person.id), uses, bookEvents(world, storyId), linesNow(world, storyId)), fillSlots);
 }
 
 /** Who stands in a Paladin's aura, and whether the fight's map says so: what the use that says it reads. */
@@ -250,30 +264,46 @@ function companionOf(world: WorldDb, storyId: number, holderId: number, events: 
   if (!c) return {};
   const state = standingNow(world, storyId, c.personId, events).state;
   const left = turnLeftNow(world, storyId, c.personId)?.left;
-  const fighters = fightOf(linesNow(world, storyId).flatMap((l) => (l.fight ? [l.fight] : [])))?.fighters ?? [];
+  const fighters = fightIn(linesNow(world, storyId))?.fighters ?? [];
   const side = fighters.find((f) => f.personId === c.personId)?.side;
   const foes = side === undefined ? [] : fighters.filter((f) => f.side !== side).map((f) => f.personId);
   return { companion: { ...c, foes, up: state === "up", dead: state === "dead", told: left ? left.actions <= 0 : false, quick: left ? !left.bonus : false } };
 }
 
 /** The class features of everyone in the scene who has any to use or to count, the player's own character first. */
-export function usesView(world: WorldDb, storyId: number): UsesView[] {
+/**
+ * Somebody of no class who has a use for their hands all the same: with something in their pack that a button uses, or
+ * with somebody who lies dying and is none of their enemies (docs/rulebook.md R266).
+ */
+function handsFor(world: WorldDb, storyId: number, personId: number, scene: readonly number[], fight: ReturnType<typeof fightIn>, events: readonly BookEvent[]): ReturnType<typeof handsNow> | null {
+  const things = withPacks(goodsOf(world, personId).things);
+  const side = (id: number): string | undefined => fight?.fighters.find((f) => f.personId === id)?.side;
+  const helps = (): boolean => !["beast", "mindless"].includes(natureOf(selfIn(world, storyId, personId))) && scene.some((id) => id !== personId && (side(id) === "against") === (side(personId) === "against") && ["dying", "out"].includes(standingNow(world, storyId, id, events).state));
+  return usable(things) || hasLamp(things) || helps() ? handsNow(world, storyId, personId) : null;
+}
+
+/**
+ * What everybody in the scene can use now. `only`: of one of them, for whoever asks about nobody else. `hands`: with what
+ * somebody of no class carries, which is none of the things a Reaction is made of.
+ */
+export function usesView(world: WorldDb, storyId: number, only?: number, hands = true): UsesView[] {
   const story = world.getStory(storyId);
   if (!story) return [];
   const events = bookEvents(world, storyId);
   const used = useEvents(world, storyId);
   const lines = linesNow(world, storyId);
-  let fight: FightState | null = null;
-  for (const l of lines) if (l.fight) fight = applyFight(fight, l.fight);
+  const fight = fightIn(lines);
   const out: UsesView[] = [];
-  for (const personId of sceneIds(world, storyId)) {
+  const scene = sceneIds(world, storyId);
+  for (const personId of scene) {
+    if (only !== undefined && personId !== only) continue;
     const person = world.getPerson(personId);
-    const uses = usesNow(world, storyId, personId, used);
+    const uses = usesNow(world, storyId, personId, used) ?? (hands ? handsFor(world, storyId, personId, scene, fight, events) : null);
     // What a stat block lets them do, which the Druid who took a beast's form has as well (acts.ts; docs/rulebook.md R225).
-    const acts = person ? [...actViews(world, storyId, person), ...rushViews(world, storyId, person), ...retortViews(world, storyId, person)] : [];
+    const acts = person ? [...actViews(world, storyId, person), ...rushViews(world, storyId, person), ...raiseViews(world, storyId, person), ...veilViews(world, storyId, person), ...retortViews(world, storyId, person)] : [];
     if (person && !uses && acts.length > 0) out.push({ personId, name: person.name, own: personId === story.player_id, title: "", counted: [], on: [], actions: acts });
     if (!person || !uses) continue;
-    const sheet = sheetOf(world, personId);
+    const sheet = selfIn(world, storyId, personId);
     const now = nowOf(world, storyId, person, sheet, uses, events, lines);
     const auras = now.aura && now.aura.length > 0 ? aurasNow(world, storyId, lines) : [];
     const turn = turnLeftNow(world, storyId, personId);
@@ -331,6 +361,10 @@ function costsOf(cls: ClassState, action: string, takes: Takes, left: TurnLeft, 
 // ---- using one ---------------------------------------------------------------------------
 
 const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
+const pointOf = (v: unknown): { x: number; y: number } | undefined => {
+  const p = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  return typeof p.x === "number" && typeof p.y === "number" && Number.isFinite(p.x) && Number.isFinite(p.y) ? { x: p.x, y: p.y } : undefined;
+};
 const ids = (v: unknown, most: number): number[] => [...new Set((Array.isArray(v) ? v : []).map(whole).filter((x) => !Number.isNaN(x)))].slice(0, most);
 
 /** An ally strikes at once on somebody's order, for their Reaction, with what the order adds. The line of the order is written by then, and the blow is a line of its own. */
@@ -348,7 +382,7 @@ function ordered(world: WorldDb, storyId: number, o: NonNullable<UseOutcome["ord
 export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): DiceRoll {
   // What it writes stands or falls together: a companion who comes with it, and the line that says so.
   const act = typeof (raw as { action?: unknown } | null)?.action === "string" && (raw as { action: string }).action.startsWith(ACT_ID);
-  return world.db.transaction(() => (act ? (isRush(world, storyId, raw) ? useRush : isRetort(world, storyId, raw) ? useRetort : useAct)(world, storyId, raw, opts) : useOnce(world, storyId, raw, opts)));
+  return world.db.transaction(() => (act ? (isBurst(world, storyId, raw) ? useBurst : isNearby(world, raw, storyId) ? useNearby : isRush(world, storyId, raw) ? useRush : isRaise(world, storyId, raw) ? useRaise : isVeil(world, storyId, raw) ? useVeil : isRetort(world, storyId, raw) ? useRetort : useAct)(world, storyId, raw, opts) : useOnce(world, storyId, raw, opts)));
 }
 
 /** What the line of a use begins with: whether it came of somebody's training or out of their pack. */
@@ -376,9 +410,12 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
   if (!person) throw new UserError("That person isn't in this world.", 404);
   const inScene = sceneIds(world, storyId);
   if (!inScene.includes(person.id)) throw new UserError(`${person.name} is not in the scene.`);
-  const sheet = sheetOf(world, person.id);
-  const uses = usesNow(world, storyId, person.id);
+  const sheet = selfIn(world, storyId, person.id);
+  const uses = usesNow(world, storyId, person.id) ?? (typeof r.action === "string" && r.action.startsWith(CARRIED_ID) ? handsNow(world, storyId, person.id) : null);
   if (!uses) throw new UserError(`${person.name}'s sheet does not say which class they are. Give them a class on their own page first.`, 409);
+
+  const tether = r.action === "clouds-jaunt" ? tetheredIn(lastingNow(world, storyId), person.id) : undefined;
+  if (tether) throw new UserError(tetheredWhy(person.name, world.getPerson(tether.by)?.name ?? "What holds them", tether), 409);
 
   const events = bookEvents(world, storyId);
   // Their Hit Point maximum as it is now: what a spell added to it counts (Aid).
@@ -414,6 +451,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     ...(typeof r.choice === "string" ? { choice: r.choice.slice(0, 40) } : {}),
     ...(typeof r.other === "string" ? { other: r.other.slice(0, 80) } : {}),
     slots: (Array.isArray(r.slots) ? r.slots : []).map(whole).filter((x) => !Number.isNaN(x)).slice(0, 12),
+    ...(pointOf(r.place) ? { place: pointOf(r.place)! } : {}),
     ...(typeof r.text === "string" ? { text: r.text.replace(/\s+/g, " ").trim().slice(0, 60) } : {}),
   };
   // Whoever is on another plane or shut in a sphere is out of reach (docs/rulebook.md R172).
@@ -502,7 +540,8 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     }
     const max = maxOf(target.id);
     const before = stands(target.id);
-    const event = onceEndured(endured, before, made);
+    const spared = onceEndured(endured, before, made);
+    const event = spared.type === "damage" ? bodily(world, storyId, target, before, spared, [{ kind: spared.kind, total: spared.amount }]) : spared;
     const after = applyEvent(before, event);
     standing.set(target.id, after);
     const stood = { before, after, max };
@@ -617,6 +656,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     if (!target || !inScene.includes(target.id)) throw new UserError("Everyone it is used on has to be in the scene.");
     leave(target, g.leaves);
   }
+  if (out.lays) gives.push(...spills(world, storyId, person, out.lays.name, out.lays.place));
   if (unkept) notes.push("No fight is on, so no turns count how long it lasts: give the card by hand if it should.");
 
   // What it takes off someone: what a line of the fight left on them, and a card that says the same.
@@ -636,6 +676,13 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
       cards.push(c.id);
       notes.push(cardOff(c.name, target.name));
     }
+  }
+
+  // A light of theirs is lit, set down, taken up or put out (lamps.ts; docs/rulebook.md R245).
+  if (out.lamp) {
+    const turned = lampTurned(world, storyId, person, out.lamp);
+    gives.push(...turned.gives);
+    lifts.push(...turned.lifts);
   }
 
   let missed = false;
@@ -686,6 +733,8 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     const before = stands(target.id);
     if (before.state === "dead" && effect.type !== "less" && effect.type !== "turn" && effect.type !== "stand") throw new UserError(`${target.name} is dead. Nothing more happens to their Hit Points unless they are brought back to life.`, 409);
     if (effect.type === "temp") {
+      if (isSwarm(world, storyId, target.id)) notes.push(swarmKeeps(target.name));
+      else
       // "you decide whether to keep the ones you have or to gain the new ones": the app keeps whichever is more.
       if (before.temp >= effect.amount) notes.push(`${target.name} keeps the ${before.temp} Temporary Hit Points they have: the ${effect.amount} this gives are no more.`);
       else touch(target, { type: "temp", personId: target.id, who: target.name, amount: effect.amount });
@@ -777,7 +826,9 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     notes,
   };
   // What it does to what they carry: a kit used up, a thing made.
-  const things = [...(out.emptied ? [{ name: out.kit!, count: -1 }] : []), ...(out.uses ? [{ name: out.uses, count: -1 }] : []), ...(out.made ? [{ name: out.made, count: 1 }] : [])];
+  const usedUp = out.uses ? takesOne(packFor(world, person.id).things, out.uses) : undefined;
+  if (usedUp?.opens) notes.push(opensSays(person.name, usedUp.opens));
+  const things = [...(out.emptied ? [{ name: out.kit!, count: -1 }] : []), ...(usedUp?.things ?? []), ...(out.made ? [{ name: out.made, count: 1 }] : [])];
   if (out.emptied) said.push(`That was the last of the ${out.kit}.`);
   const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...(things.length > 0 ? { goods: { personId: person.id, who: person.name, things, copper: 0 } } : {}), ...paid, ...(gives.length > 0 ? { gives } : {}), ...(away.length > 0 ? { away } : {}), ...(lifts.length > 0 ? { lifts } : {}), ...(cards.length > 0 ? { cards } : {}) };
   // What the line keeps, in words, for the player's screen.

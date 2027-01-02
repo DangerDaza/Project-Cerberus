@@ -36,8 +36,8 @@ export const mayRun = (sheet: Sheet): boolean => {
 
 /** What a beast or a thing without a mind never thinks of, by the first word of what it is. */
 const BEYOND: Readonly<Partial<Record<Nature, ReadonlySet<string>>>> = {
-  mindless: new Set(["potion", "aid", "help", "guard", "back"]),
-  beast: new Set(["potion", "aid", "help", "guard", "back"]),
+  mindless: new Set(["potion", "aid", "help", "guard", "back", "off", "wait", "douse", "steps", "throw"]),
+  beast: new Set(["potion", "aid", "help", "guard", "back", "wait", "throw"]),
 };
 export const thinksOf = (nature: Nature, key: string): boolean => BEYOND[nature]?.has(key.split("/")[0]!) !== true;
 

@@ -257,7 +257,7 @@ describe("the ready-made grounds", () => {
     it(`${g.name}: is square with itself, has room for both sides, and a way from one to the other`, () => {
       for (const row of g.rows) {
         expect(row).toHaveLength(widthOf(g));
-        expect(row).toMatch(/^[.#To~]+$/);
+        expect(row).toMatch(/^[.#To~w]+$/);
       }
       const { with: a, against: b } = g.begins;
       for (const s of [a, b]) expect(terrainAt(g, s)).toBe(".");
@@ -299,6 +299,12 @@ describe("the area of a spell", () => {
               : new RegExp(`${a.feet}-foot(-| )${a.shape}`, "i");
       // The guardian has no area of its own in the book: it is Large, and what it does reaches 10 feet out from it.
       if (name === "Guardian of Faith") expect(text, name).toMatch(/A Large spectral guardian[^]*within 10 feet of the guardian/);
+      // A bolt has no area by name either: it is whoever is that near to where it comes down.
+      else if (name === "Call Lightning") expect(text, name).toContain("Each creature within 5 feet of that point");
+      // The sphere fills one square, and what it does is done to whoever is beside it.
+      else if (name === "Flaming Sphere") expect(text, name).toMatch(/a 5-foot-diameter sphere of fire[^]*within 5 feet of the sphere/);
+      // Four lights, each near another, and not a square in the book: what is lit is R245's to say.
+      else if (name === "Dancing Lights") expect(text, name).toContain("A light must be within 20 feet of another light created by this spell");
       else expect(text, name).toMatch(words);
       expect(/^self/i.test(entry.range), name).toBe(a.self === true);
       expect(/creatures? of your choice (in|that you can see) |Choose up to|designate creatures/i.test(text), name).toBe(a.choose === true);

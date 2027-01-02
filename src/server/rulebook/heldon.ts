@@ -9,7 +9,8 @@ import { abilityModifier } from "../../shared/rulebook-play.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { dieOf } from "./dice.ts";
 import { heldNow } from "./hold.ts";
-import { sheetOf } from "./light.ts";
+import { isSwarm } from "./mends.ts";
+import { selfIn } from "./curses.ts";
 import { linesNow } from "./stance.ts";
 import { abilityFor } from "../../shared/rulebook-spells.ts";
 
@@ -31,7 +32,7 @@ export function easeNow(world: WorldDb, storyId: number, target: { id: number },
 export function heartenAmount(world: WorldDb, storyId: number, personId: number, but: readonly number[] = []): number {
   const by = heartenedBy(heldNow(world, storyId), personId).filter((id) => !but.includes(id));
   return Math.max(0, ...by.map((id) => {
-    const sheet = sheetOf(world, id);
+    const sheet = selfIn(world, storyId, id);
     const ability = abilityFor(sheet, "Heroism");
     return ability ? abilityModifier(sheet.scores[ability]) : 0;
   }));
@@ -44,7 +45,7 @@ export function heartenAmount(world: WorldDb, storyId: number, personId: number,
  */
 export function heartenAtTurn(world: WorldDb, storyId: number, personId: number, standing: Standing, max: number, but: readonly number[] = []): { book: BookEvent; stood: Stood } | null {
   const amount = heartenAmount(world, storyId, personId, but);
-  if (amount <= 0 || standing.state === "dead" || standing.temp >= amount) return null;
+  if (amount <= 0 || isSwarm(world, storyId, personId) || standing.state === "dead" || standing.temp >= amount) return null;
   const book: BookEvent = { type: "temp", personId, who: world.getPerson(personId)?.name ?? "", amount };
   return { book, stood: { before: standing, after: applyEvent(standing, book), max } };
 }

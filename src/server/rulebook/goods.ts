@@ -46,6 +46,7 @@ import { makerPlan } from "../../shared/rulebook-maker.ts";
 import type { RulebookPlay } from "../../shared/rulebook-play.ts";
 import { toolOf } from "../../shared/rulebook-play.ts";
 import { gatherLine, gatherable, type Gather, type Pack, type ShotLine } from "../../shared/rulebook-wield.ts";
+import { spillOf } from "../../shared/rulebook-spills.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
@@ -93,8 +94,19 @@ export function startingGoods(world: WorldDb, personId: number, book: Rulebook =
   );
 }
 
-/** Every change to what people carry in any story of the world that still stands. */
-function changes(world: WorldDb): GoodsChange[] {
+const read = new WeakMap<WorldDb, { at: number; list: readonly GoodsChange[] }>();
+
+/** Every change to what people carry in any story of the world that still stands. It is kept until anything is written. */
+function changes(world: WorldDb): readonly GoodsChange[] {
+  const at = world.db.version();
+  const was = read.get(world);
+  if (was?.at === at) return was.list;
+  const list = readChanges(world);
+  read.set(world, { at, list });
+  return list;
+}
+
+function readChanges(world: WorldDb): GoodsChange[] {
   const out: GoodsChange[] = [];
   for (const m of world.db.things<{ data: string | null }>("Message", "n.kind = 'dice' AND n.undone_at IS NULL AND (n.data CONTAINS '\"goods\"' OR n.data CONTAINS '\"shot\"' OR n.data CONTAINS '\"gone\"')")) {
     const roll = parseJson<DiceRoll>(m.data);
@@ -154,6 +166,15 @@ export function packFor(world: WorldDb, personId: number, book?: Rulebook): Pack
   return pack ? { kept: true, things: heldGoods(pack.sum).things } : { kept: false, things: [] };
 }
 
+/**
+ * What someone carries now, for a spell that asks for a thing of theirs, or null for somebody whose belongings nobody
+ * ever wrote down. What a story alone put in their hands is no list of what they have.
+ */
+export function packKept(world: WorldDb, personId: number): Goods | null {
+  const pack = packOf(world, personId, changes(world));
+  return pack && !noGoods(pack.base) ? heldGoods(pack.sum) : null;
+}
+
 /** What acid or rust does to one thing of somebody's (src/shared/rulebook-eaten.ts). One that falls apart goes from what they carry too, where it is written down there. */
 export function eats(world: WorldDb, who: { id: number; name: string }, thing: string, on: readonly Given[], by: number, source: string): { says: string; given: Given } {
   const bit = bitten(who, thing, on, by, source);
@@ -186,6 +207,10 @@ function shotLines(world: WorldDb, storyId: number): ShotLine[] {
     if (roll?.fight?.type === "start") lines.push({ type: "start" });
     else if (roll?.fight?.type === "end" || (roll?.fight?.type === "leave" && roll.fight.over)) lines.push({ type: "end" });
     if (roll?.attack?.shot && !roll.attack.shotGone) lines.push({ type: "shot", personId: roll.attack.personId, thing: roll.attack.shot });
+    for (const g of roll?.use ? (roll.gives ?? []) : []) {
+      const s = g.what === "lays" ? spillOf(g.source) : undefined;
+      if (s) lines.push({ type: "laid", personId: g.by, thing: s.name, minutes: s.minutes ?? 0 });
+    }
     if (roll?.goods?.gathered) lines.push({ type: "gathered", personId: roll.goods.personId });
   }
   return lines;
@@ -210,7 +235,7 @@ export function gatherShots(world: WorldDb, storyId: number, raw: unknown, opts:
   if (!person) throw new UserError("That person isn't in this world.", 404);
   if (!sceneIds(world, storyId).includes(person.id)) throw new UserError(`${person.name} is not in the scene.`);
   const list = toGather(shotLines(world, storyId), person.id);
-  if (list.length === 0) throw new UserError(`${person.name} has nothing to gather. After a fight, half of what they shot in it can be found again, once.`, 409);
+  if (list.length === 0) throw new UserError(`${person.name} has nothing to gather. After a fight, half of what they shot in it can be found again, and what they laid on the ground, once.`, 409);
   const gains: Goods = { things: list.map((g) => ({ name: g.thing, count: g.back })), copper: 0 };
   within(sumGoods([goodsOf(world, person.id), gains]));
   const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, goods: { personId: person.id, who: person.name, ...gains, gathered: true } };

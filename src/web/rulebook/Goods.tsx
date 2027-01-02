@@ -5,7 +5,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { coinWords, goodsWords, noGoods, thingWords, type Goods, type GoodsOffer, type GoodsRequest, type GoodsView } from "../../shared/rulebook-goods.ts";
 import { fillGoods } from "../../shared/rulebook-openings.ts";
-import { backWords, shotWords } from "../../shared/rulebook-wield.ts";
+import { backWords, gatherAsks } from "../../shared/rulebook-wield.ts";
 import type { Person } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
@@ -75,9 +75,9 @@ export function GoodsForm({
         </ul>
       )}
       {who.gather && onGather && (
-        <div className="goods-gather" role="group" aria-label="Ammunition shot in the fight" data-goods-gather>
+        <div className="goods-gather" role="group" aria-label="What is left lying after the fight" data-goods-gather>
           <p className="fine">
-            In the fight that just ended {who.name} shot {shotWords(who.gather)}. A minute spent looking finds half again, rounded down, and the rest is lost.
+            {gatherAsks(who.name, who.gather)}
           </p>
           <div className="row">
             <Button
@@ -95,7 +95,7 @@ export function GoodsForm({
           </div>
         </div>
       )}
-      <Field label="What changes hands" hint="A comma between things. Money as 12 GP, 5 SP or 3 CP.">
+      <Field label="What changes hands" hint="A comma between things. Money as 12 GP, 5 SP or 3 CP. Some spells ask what a thing is worth: a diamond worth 300 GP.">
         <input type="text" value={what} onChange={(e) => setWhat(e.target.value)} maxLength={1000} placeholder="a silver key, 3 torches, 12 GP" />
       </Field>
       {filled.why && what === filled.what && (
@@ -198,7 +198,7 @@ export function PersonGoods({ worldId, person, onClose }: { worldId: string; per
         {text === null ? (
           !error && <Loading what="what they carry" />
         ) : (
-          <Field label="What they carry" hint="One thing to a line. Money as 12 GP, 5 SP or 3 CP.">
+          <Field label="What they carry" hint="One thing to a line. Money as 12 GP, 5 SP or 3 CP. Some spells ask what a thing is worth: Diamond worth 300 GP.">
             <textarea rows={12} value={text} onChange={(e) => setText(e.target.value)} maxLength={10_000} autoFocus placeholder={"Longsword\n3 Torches\n12 GP"} />
           </Field>
         )}
