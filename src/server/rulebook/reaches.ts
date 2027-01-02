@@ -3,7 +3,7 @@
 // src/shared/rulebook-reach.ts.
 
 import { gapOf } from "../../shared/rulebook-aloft.ts";
-import { standOf, type Board } from "../../shared/rulebook-board.ts";
+import { bodiesOf, standOf, type Board } from "../../shared/rulebook-board.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
 import { coverOf, feetApart } from "../../shared/rulebook-map.ts";
 import type { Reach, Reaches } from "../../shared/rulebook-reach.ts";
@@ -52,7 +52,7 @@ export function reachesNow(world: WorldDb, storyId: number, person: { id: number
       if (!board || !stands) return null;
       const me = { ...stands, ...(from ? { x: from.x, y: from.y } : {}) };
       const here = sceneIds(world, storyId);
-      const bodies = board.stands.filter((s) => s.personId !== person.id && here.includes(s.personId) && standingNow(world, storyId, s.personId).state !== "dead" && !outOfReach(on, person, { id: s.personId, name: "" }));
+      const bodies = bodiesOf(board).filter((s) => s.personId !== person.id && here.includes(s.personId) && standingNow(world, storyId, s.personId).state !== "dead" && !outOfReach(on, person, { id: s.personId, name: "" }));
       // Whoever has no place on the map is where the player says they are.
       const placed = named.filter((id) => id === person.id || standOf(board, id) !== undefined);
       const must = placed.flatMap((id) => standOf(board, id) ?? []);

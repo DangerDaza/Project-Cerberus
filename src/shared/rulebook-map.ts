@@ -74,7 +74,7 @@ export const fits = (g: Ground, at: Square, size: CreatureSize): boolean => squa
 
 type Space = Square & { size: CreatureSize };
 
-const overlap = (a: Space, b: Space): boolean => a.x < b.x + wideOf(b.size) && b.x < a.x + wideOf(a.size) && a.y < b.y + wideOf(b.size) && b.y < a.y + wideOf(a.size);
+export const overlap = (a: Space, b: Space): boolean => a.x < b.x + wideOf(b.size) && b.x < a.x + wideOf(a.size) && a.y < b.y + wideOf(b.size) && b.y < a.y + wideOf(a.size);
 
 // ---- distance ---------------------------------------------------------------------------------
 
@@ -94,6 +94,8 @@ export interface Other extends Stand {
   ally: boolean;
   /** They have the Incapacitated condition, whether by a blow or by a spell. */
   helpless: boolean;
+  /** Whoever goes past them on wings, or they themselves, is high enough over the other to touch nothing of them (docs/rulebook.md R236). */
+  off?: true;
 }
 
 export interface Walker extends Stand {
@@ -134,7 +136,7 @@ export function stepCost(g: Ground, me: Walker, others: readonly Other[], from: 
   // Past the corner of what fills its space nobody cuts across: both ways round it have to be open.
   if (from.x !== to.x && from.y !== to.y && (!fits(g, { x: to.x, y: from.y }, me.size) || !fits(g, { x: from.x, y: to.y }, me.size))) return null;
   const here: Space = { ...to, size: me.size };
-  const met = others.filter((o) => overlap(here, o));
+  const met = others.filter((o) => !o.off && overlap(here, o));
   if (met.some((o) => !passes(me, o))) return null;
   // rules-glossary/rules-definitions/frightened-condition: "You can't willingly move closer to the source of fear."
   if ((me.fears ?? []).some((f) => squaresApart(here, f) < squaresApart({ ...from, size: me.size }, f))) return null;
@@ -188,6 +190,13 @@ export function pathTo(reach: ReadonlyMap<string, Step>, to: Square): Square[] |
     at = reach.get(at.from);
   }
   return path;
+}
+
+/** The squares in a straight line from one to another, without the one it begins on: as many as are between them, corners cut. */
+export function straightTo(from: Square, to: Square): Square[] {
+  const [dx, dy] = [to.x - from.x, to.y - from.y];
+  const n = Math.max(Math.abs(dx), Math.abs(dy));
+  return Array.from({ length: n }, (_, i) => ({ x: from.x + Math.round((dx * (i + 1)) / n), y: from.y + Math.round((dy * (i + 1)) / n) }));
 }
 
 /** What a way costs, step by step, or null when a step of it cannot be made or it ends on somebody. */

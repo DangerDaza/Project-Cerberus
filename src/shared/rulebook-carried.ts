@@ -10,7 +10,9 @@ import type { ActionDef, Ask, ClassState, UseNow, UsePerson } from "./rulebook-c
 import { aKind } from "./rulebook-kind.ts";
 import { BURNS } from "./rulebook-fire.ts";
 import { thingKey, type Thing } from "./rulebook-goods.ts";
+import type { AreaAt } from "./rulebook-map.ts";
 import { abilityModifier, type CreatureSize } from "./rulebook-play.ts";
+import { SPILLS, TRAP } from "./rulebook-spills.ts";
 
 /** What these are listed under, in place of a class feature. */
 export const CARRIED = "Carried";
@@ -90,7 +92,10 @@ const find = (things: readonly Thing[], name: string, also?: readonly string[]):
 
 /** Whether any of these is in a pack at all: where none is, the server asks nothing more of the map or of who sees whom. */
 export const usable = (things: readonly Thing[]): boolean =>
-  things.some((t) => t.count > 0 && POTIONS[thingKey(t.name)] !== undefined) || [ANTITOXIN, HEALERS_KIT, BASIC_POISON].some((n) => find(things, n)) || FLASKS.some((f) => find(things, f.name, f.also));
+  things.some((t) => t.count > 0 && POTIONS[thingKey(t.name)] !== undefined) || [ANTITOXIN, HEALERS_KIT, BASIC_POISON].some((n) => find(things, n)) || FLASKS.some((f) => find(things, f.name, f.also)) || spillable(things);
+
+/** Whether there is anything among them that is laid on the ground (src/shared/rulebook-spills.ts). */
+export const spillable = (things: readonly Thing[]): boolean => SPILLS.some((s) => find(things, s.name, s.also));
 
 // ---- what the server tells of the moment ------------------------------------------------------------
 
@@ -118,6 +123,13 @@ export interface Carrying {
   at: readonly CarriedAt[];
   /** The weapons of theirs that cut or pierce, by the attack's name. `flies`: it fires ammunition. */
   blades: readonly { attack: string; weapon: string; flies: boolean }[];
+  /** Where each thing that is laid on the ground goes when nobody says, by its name, or why nothing can be laid. */
+  lays?: { why: string; at: Readonly<Record<string, AreaAt>> };
+  /**
+   * They take the Utilize action as a Bonus Action, and have that left: a Thief's Fast Hands
+   * (classes/rogue/rogue-subclass-thief/level-3-fast-hands).
+   */
+  quick?: true;
 }
 
 // ---- using them -----------------------------------------------------------------------------------
@@ -135,7 +147,7 @@ const idOf = (name: string): string => `${CARRIED_ID}${name.toLowerCase().replac
 export function carriedNamed(name: string): string | undefined {
   const t: Thing = { name, count: 1 };
   const potion = POTIONS[thingKey(name)];
-  const known = potion?.name ?? FLASKS.find((f) => same(t, f.name, f.also))?.name ?? [ANTITOXIN, HEALERS_KIT, BASIC_POISON].find((n) => same(t, n));
+  const known = potion?.name ?? FLASKS.find((f) => same(t, f.name, f.also))?.name ?? [ANTITOXIN, HEALERS_KIT, BASIC_POISON].find((n) => same(t, n)) ?? SPILLS.find((s) => same(t, s.name, s.also))?.name;
   return known === undefined ? undefined : idOf(known);
 }
 
@@ -154,6 +166,9 @@ export function carriedActions(s: ClassState, now: UseNow): ActionDef[] {
     return first === undefined ? {} : { first };
   };
   const common = { feature: CARRIED, has: () => true };
+  /** What the Utilize action takes of their turn. */
+  const utilize = { takes: c.quick ? ("bonus" as const) : ("action" as const), price: c.quick ? "a Bonus Action" : "an action" };
+  const theirs = c.quick ? "A Bonus Action, by Fast Hands" : "Their action";
 
   for (const t of c.things) {
     const potion = t.count > 0 ? POTIONS[thingKey(t.name)] : undefined;
@@ -268,6 +283,29 @@ export function carriedActions(s: ClassState, now: UseNow): ActionDef[] {
     });
   }
 
+  // docs/rulebook.md R238: laid on the map, and from then on it asks its saving throw of whoever comes into it.
+  for (const s of SPILLS) {
+    const t = find(c.things, s.name, s.also);
+    if (!t) continue;
+    const at = c.lays?.at[s.name];
+    out.push({
+      ...common,
+      ...utilize,
+      id: idOf(s.name),
+      name: s.name,
+      says: () =>
+        `${theirs}: ${s.name === TRAP ? "they set it on a free square" : `it covers a ${s.feet}-foot square`} within ${s.within} feet of them. Whoever comes onto it makes a Dexterity saving throw against DC ${s.dc}, or they ${s.risks}.${s.once ? " It snaps shut once." : " Whoever stands there already makes none for staying."} They carry ${t.count}.`,
+      asks: (): Ask[] => (at ? [{ kind: "place", label: "Where it lies", spill: s.name, at }] : []),
+      blocked: () => c.lays?.why || (at ? "" : `There is no free ground for it within ${s.within} feet of them.`),
+      run: ({ input }) => ({
+        lays: { name: s.name, ...(input.place ? { place: input.place } : {}) },
+        uses: t.name,
+        line: s.laid(now.who),
+        notes: [left(t.count - 1)],
+      }),
+    });
+  }
+
   const vial = find(c.things, BASIC_POISON);
   if (vial)
     out.push({
@@ -332,9 +370,8 @@ export function carriedActions(s: ClassState, now: UseNow): ActionDef[] {
         ...common,
         id: idOf(HEALERS_KIT),
         name: HEALERS_KIT,
-        takes: "action",
-        price: "an action",
-        says: () => `Their action, from within 5 feet: whoever lies there is no longer dying, with no check, and stays unconscious. It takes one of the kit's uses, and ${KIT_USES - used} of ${KIT_USES} are left.`,
+        ...utilize,
+        says: () => `${theirs}, from within 5 feet: whoever lies there is no longer dying, with no check, and stays unconscious. It takes one of the kit's uses, and ${KIT_USES - used} of ${KIT_USES} are left.`,
         asks: who(dying),
         blocked: () => far(dying),
         run: ({ input }) => {

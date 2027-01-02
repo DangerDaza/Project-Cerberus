@@ -18,7 +18,7 @@
 // classes/druid/druid-class-features/level-2-wild-shape unless it says otherwise.
 
 import { featureOf, type FeatureId } from "./rulebook-features.ts";
-import { INITIATIVE_HIGH, vitalsOf } from "./rulebook-full.ts";
+import { flyWords, INITIATIVE_HIGH, vitalsOf } from "./rulebook-full.ts";
 import { ABILITIES, SKILLS, abilityModifier, type BeastShape, type Sheet } from "./rulebook-play.ts";
 
 // ---- the Beasts ----------------------------------------------------------------------------------
@@ -231,7 +231,7 @@ export interface BeastForm extends BeastShape {
 export function shapedSheet(own: Sheet, form: BeastForm): Sheet {
   const beast = form.sheet;
   // Which conditions never take hold is the body's: the Beast's own, and none of theirs.
-  const { proof: _theirOwn, ...mine } = vitalsOf(own);
+  const { proof: _theirOwn, fly: _noWings, ...mine } = vitalsOf(own);
   const theirs = vitalsOf(beast);
   // A feat goes with them: whatever their own sheet adds to Initiative beyond their Dexterity modifier (Alert) is still added.
   const more = Math.max(0, mine.initiative - abilityModifier(own.scores.dex));
@@ -243,7 +243,7 @@ export function shapedSheet(own: Sheet, form: BeastForm): Sheet {
     expertise: own.expertise,
     saves: ABILITIES.filter((a) => own.saves.includes(a) || beast.saves.includes(a)),
     tools: [],
-    vitals: { ...mine, ac: theirs.ac, speed: theirs.speed, initiative: Math.min(INITIATIVE_HIGH, theirs.initiative + more), resist: theirs.resist, immune: theirs.immune, vulnerable: theirs.vulnerable, ...(theirs.proof ? { proof: theirs.proof } : {}) },
+    vitals: { ...mine, ac: theirs.ac, speed: theirs.speed, ...(theirs.fly ? { fly: theirs.fly } : {}), initiative: Math.min(INITIATIVE_HIGH, theirs.initiative + more), resist: theirs.resist, immune: theirs.immune, vulnerable: theirs.vulnerable, ...(theirs.proof ? { proof: theirs.proof } : {}) },
     ...(beast.attacks ? { attacks: beast.attacks } : {}),
     ...(beast.multiattack ? { multiattack: beast.multiattack } : {}),
     ...(beast.acts ? { acts: beast.acts } : {}),
@@ -262,5 +262,5 @@ export function shapedSheet(own: Sheet, form: BeastForm): Sheet {
 export function shapeWords(name: string, shaped: Sheet): string {
   const v = vitalsOf(shaped);
   const attacks = (shaped.attacks ?? []).map((a) => `${a.name} ${a.bonus < 0 ? "\u2212" : "+"}${Math.abs(a.bonus)}`);
-  return `As ${/^[aeiou]/i.test(name) ? "an" : "a"} ${name}: Armor Class ${v.ac}, Speed ${v.speed} feet.${attacks.length > 0 ? ` Attacks: ${attacks.join(", ")}.` : ""}`;
+  return `As ${/^[aeiou]/i.test(name) ? "an" : "a"} ${name}: Armor Class ${v.ac}, Speed ${v.speed} feet${v.fly ? `, ${flyWords(v.fly)}` : ""}.${attacks.length > 0 ? ` Attacks: ${attacks.join(", ")}.` : ""}`;
 }

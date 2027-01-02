@@ -190,6 +190,8 @@ export type ShotLine =
   | { type: "end" }
   /** An attack that took a piece of ammunition. */
   | { type: "shot"; personId: number; thing: string }
+  /** Something laid on the ground out of a pack, and the minutes it takes to have it back (docs/rulebook.md R238). */
+  | { type: "laid"; personId: number; thing: string; minutes: number }
   /** Someone gathered what they had shot. */
   | { type: "gathered"; personId: number };
 
@@ -198,10 +200,13 @@ export interface Gather {
   thing: string;
   shot: number;
   back: number;
+  /** It was laid on the ground and not shot, and comes back whole: the minutes one of them takes. */
+  laid?: number;
 }
 
 /**
- * What someone can gather now: half of each kind of ammunition they shot in the fight that ended last, rounded down.
+ * What someone can gather now: half of each kind of ammunition they shot in the fight that ended last, rounded down,
+ * and all of what they laid on the ground in it: "It takes 10 minutes to recover the Caltrops."
  * Nothing while a fight is on, nothing for a fight they gathered after already, and nothing for a shot outside a
  * fight, which the book's sentence does not speak of.
  */
@@ -218,7 +223,8 @@ export function gatherable(lines: readonly ShotLine[], personId: number): Gather
     else if (fighting) {
       const key = thingKey(line.thing);
       const had = shot.get(key) ?? { thing: line.thing, shot: 0, back: 0 };
-      shot.set(key, { ...had, shot: had.shot + 1, back: Math.floor((had.shot + 1) / 2) });
+      if (line.type === "laid") shot.set(key, { ...had, shot: had.shot + 1, back: had.back + 1, laid: line.minutes });
+      else shot.set(key, { ...had, shot: had.shot + 1, back: Math.floor((had.shot + 1) / 2) });
     }
   }
   return fighting ? [] : [...shot.values()];
@@ -233,7 +239,25 @@ const listed = (parts: readonly string[]): string => (parts.length <= 1 ? parts.
 export const shotWords = (list: readonly Gather[]): string => listed(list.map((g) => pieces(g.shot, g.thing)));
 export const backWords = (list: readonly Gather[]): string => listed(list.map((g) => pieces(g.back, g.thing)));
 
+const apartBy = (list: readonly Gather[]): { shot: Gather[]; laid: Gather[]; minutes: number } => {
+  const laid = list.filter((g) => g.laid !== undefined);
+  return { shot: list.filter((g) => g.laid === undefined), laid, minutes: laid.reduce((n, g) => n + g.shot * g.laid!, 0) };
+};
+
+/** What there is to gather, over the button. */
+export function gatherAsks(who: string, list: readonly Gather[]): string {
+  const { shot, laid, minutes } = apartBy(list);
+  return [
+    ...(shot.length > 0 ? [`In the fight that just ended ${who} shot ${shotWords(shot)}. A minute spent looking finds half again, rounded down, and the rest is lost.`] : []),
+    ...(laid.length > 0 ? [`${shot.length > 0 ? "They" : `In the fight that just ended ${who}`} laid ${shotWords(laid)} on the ground. ${minutes > 0 ? `Picking all of it up takes ${minutes} minutes.` : "It can be picked up again."}`] : []),
+  ].join(" ");
+}
+
 /** The line a gathering leaves in the story. */
 export function gatherLine(who: string, list: readonly Gather[]): string {
-  return `${who} spends a minute gathering what was shot in the fight: of ${shotWords(list)}, ${backWords(list)} can be used again. The rest is lost.`;
+  const { shot, laid, minutes } = apartBy(list);
+  return [
+    ...(shot.length > 0 ? [`${who} spends a minute gathering what was shot in the fight: of ${shotWords(shot)}, ${backWords(shot)} can be used again. The rest is lost.`] : []),
+    ...(laid.length > 0 ? [`${who} ${minutes > 0 ? `spends ${minutes} minutes picking up` : "picks up"} what they laid on the ground in the fight: ${backWords(laid)}.`] : []),
+  ].join(" ");
 }

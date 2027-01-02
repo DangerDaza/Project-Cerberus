@@ -23,6 +23,8 @@ export interface Leaves {
   tries?: "hurt" | "move" | "start";
   /** Damage to them ends it. */
   hurt?: true;
+  /** So does somebody within 5 feet who takes an action to wake them (a stat block's own sleep). */
+  shakes?: true;
   /** Damage to them from whoever did it, or from someone on that one's side of a fight, ends it. */
   allies?: true;
   /** It ends when whoever did it goes down or is kept from acting. */
@@ -64,7 +66,7 @@ export interface Leaves {
    * with there, against the spell save DC of whoever did it, and what a failed one leaves on them. With
    * `when: "end"` it is the saving throw each of their turns ends with there.
    */
-  enters?: { ability: string; leaves: readonly Leaves[]; when?: "end"; hurts?: AreaHurts & { more?: number }; once?: true; begins?: true; drops?: true; pushes?: number; times?: number; timesMore?: number };
+  enters?: { ability: string; leaves: readonly Leaves[]; when?: "end"; hurts?: AreaHurts & { more?: number }; once?: true; begins?: true; comes?: true; drops?: true; pushes?: number; times?: number; timesMore?: number };
   /** For "within": the feet of movement that take them out of it. */
   out?: number;
   /** For "within": the feet more that it takes for each spell slot level above the spell's own (Fog Cloud). */
@@ -160,6 +162,7 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     ...(l.banishes ? { banishes: { ability: l.banishes, dc: spell?.dc ?? save?.dc ?? 0 } } : {}),
     ...(l.tries ? { tries: { ability: save?.ability ?? "wis", dc: spell?.dc ?? save?.dc ?? 0, when: l.tries } } : {}),
     ...(l.hurt ? { hurt: true as const } : {}),
+    ...(l.shakes ? { shakes: true as const } : {}),
     ...(l.allies ? { allies: true as const } : {}),
     ...(l.bound ? { bound: true as const } : {}),
     ...(l.shows ? { shows: true as const } : {}),
@@ -184,6 +187,7 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
             ...(l.enters.times ? { times: l.enters.times + (l.enters.timesMore ?? 0) * (spell?.above ?? 0) } : {}),
             ...(l.enters.once ? { once: true as const } : {}),
             ...(l.enters.begins ? { begins: true as const } : {}),
+            ...(l.enters.comes ? { comes: true as const } : {}),
             ...(l.enters.pushes ? { pushes: l.enters.pushes } : {}),
             ...(l.enters.drops ? { drops: true as const } : {}),
           },

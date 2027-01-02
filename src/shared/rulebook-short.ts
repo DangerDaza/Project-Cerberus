@@ -5,7 +5,7 @@
 // Nothing here is sent to an AI: what the narrator reads is the line itself, unchanged.
 
 import type { AttackRoll } from "./rulebook-attack.ts";
-import { areaOf } from "./rulebook-area.ts";
+import { areaOf, inArea } from "./rulebook-area.ts";
 import { commandShort } from "./rulebook-command.ts";
 import { bloodied, type BookEvent, type Stood } from "./rulebook-full.ts";
 import { eatenTo } from "./rulebook-armor.ts";
@@ -45,6 +45,7 @@ export function givenShort(g: Given): string {
   if (g.what === "ac-least") return `Armor Class at least ${g.amount ?? 0}`;
   if (g.what === "hp-max") return `Hit Point maximum ${signed(g.amount ?? 0)}`;
   if (g.what === "eaten") return allEaten(g) ? `no ${g.word} left` : `${g.word} ${signed(-eatenTo(g.word ?? "", g.amount ?? 0).by)}`;
+  if (g.what === "split") return `${(g.amount ?? 1) > 1 ? `${g.amount} sizes` : "one size"} smaller`;
   if (g.what === "drained") return `${ABILITY_NAME[g.ability as Ability] ?? ""} ${signed(g.amount ?? 0)}`;
   if (g.what === "duplicates") return `${g.amount ?? 0} duplicate${g.amount === 1 ? "" : "s"}`;
   if (g.what === "berries") return `holds ${g.amount ?? 0} ${g.amount === 1 ? "berry" : "berries"}`;
@@ -114,7 +115,7 @@ export function givenShort(g: Given): string {
     blessed: "blessed, +1d4",
     baned: "baned, -1d4",
     enfeebled: "enfeebled, -1d8 damage",
-    within: `in ${areaOf(g.source)}`,
+    within: inArea(g.source),
     emanates: `with ${areaOf(g.source)} around them`,
     lays: `keeps ${areaOf(g.source)}`,
     lit: "outlined, easier to hit",
@@ -122,6 +123,8 @@ export function givenShort(g: Given): string {
     burning: "on fire",
     oiled: "covered in oil",
     attached: "something clings to them",
+    swallowed: g.slain ? "inside what swallowed them, and can climb out" : g.breaks !== undefined ? "engulfed" : "swallowed whole",
+    swept: "swept up",
     choking: g.amount ? `cannot breathe, exhaustion ${g.amount}` : "cannot breathe",
     unhealed: "cannot be healed",
     guarded: "protected from evil and good",
