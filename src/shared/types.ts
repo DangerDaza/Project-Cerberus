@@ -166,6 +166,8 @@ export interface AppState {
   seeds: boolean;
   /** Fresh material: whether worn phrases are cut from what the narrator rereads, and whether each person's own ways are dealt out. Both off until switched on. */
   fresh: { trim: boolean; stock: boolean };
+  /** Whether Evil may offer a bargain when something is lost. */
+  bargains: boolean;
   evil: HeadJob;
   chaos: HeadJob;
   /** Which AI plays the pretend player of a second story. */
@@ -440,7 +442,7 @@ import type { CastRoll, Held } from "./rulebook-spells.ts";
 import type { BookEvent, Stood } from "./rulebook-full.ts";
 import type { PretendJob } from "./world.ts";
 import type { ContextLimits } from "./context.ts";
-import type { Arc, Condition, Cover, HeadMark, HeadsNow, HeadsTuning, Quest, QuestKind, QuestsNow } from "./rules.ts";
+import type { Arc, BargainNow, Condition, Cover, HeadMark, HeadsNow, HeadsTuning, Quest, QuestKind, QuestsNow } from "./rules.ts";
 import type { SceneNow } from "./tracker.ts";
 export type { Arc, Condition, ConditionCard, ConditionInput, ConditionRank, Cover, CoverCard, CoverInput, LiarSkill, PhaseCard, PhaseMove, Quest, QuestEnd, QuestKind, QuestNote, QuestOffer, QuestsNow, Seen, Telling } from "./rules.ts";
 
@@ -892,6 +894,8 @@ export interface PlayState {
   changes: number;
   /** Where the two heads stand in this story. */
   heads: HeadsNow;
+  /** Evil's bargain in this story. */
+  bargain: BargainNow;
   /**
    * Every reply on this screen in which a head's doing was shown, and the words that
    * showed it, so that a screen can tell which part of the story a head caused. Never
