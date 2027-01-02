@@ -1328,8 +1328,10 @@ export interface SpellView {
   quick?: { name: string; left: number | null; often: string; reaction?: true; action?: true; legend?: true; on?: "self" | "other" };
   /** For a spell cast with a spell slot: castings without one that are left before a Long Rest. Left out when it has none at all. */
   free?: number;
-  /** The feature one of those castings comes from, when a class feature counts it (src/shared/rulebook-free.ts). `shared`: it is one for several spells, so it is asked for and not taken by itself. */
-  freeBy?: { feature: string; back: string; shared?: true };
+  /** The feature one of those castings comes from, when a class feature counts it (src/shared/rulebook-free.ts). `shared`: it is one for several spells, so it is asked for and not taken by itself. `self`: it is on themselves alone, as often as they like, and asked for as well. */
+  freeBy?: { feature: string; back: string; shared?: true; self?: true };
+  /** They cast it on themselves and on nobody else: the feature that has it so. */
+  onSelf?: string;
   /** What the app rolls for it; null when it only casts it. */
   effect: SpellEffect | null;
   /** The numbers of a spell that is not cast with the class's ability: one a species or a feat gives. Left out for the rest. */

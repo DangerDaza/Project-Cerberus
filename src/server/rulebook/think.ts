@@ -411,7 +411,7 @@ function deedsOf(m: Mind): Deed[] {
     if (s.how === "day" && s.left <= 0) return null;
     // A second spell to concentrate on would end the first.
     if (s.concentration && casting.holding) return null;
-    const without = (s.free ?? 0) > 0 && !s.freeBy?.shared;
+    const without = (s.free ?? 0) > 0 && (!s.freeBy?.shared || s.freeBy.self === true);
     let level = s.asLevel || s.level;
     if (s.how === "slot" && !without) {
       const slot = pickSlot(book, slotState, s.level, 0);
@@ -427,7 +427,8 @@ function deedsOf(m: Mind): Deed[] {
     const first = targetIds.find((x) => x !== id);
     if (first !== undefined && !stepUp(world, storyId, id, first, spellWants(s.name))) throw new UserError("Not from where they can get to.");
     const choice = more.choice ?? (s.choice && s.choice.none === undefined ? s.choice.options[0] : undefined);
-    const made = castSpell(world, storyId, { personId: id, spell: s.name, targets: targetIds, ...more, ...(choice ? { choice } : {}) }, { writing: false });
+    const own = s.freeBy?.self && targetIds.every((x) => x === id) ? { free: true } : {};
+    const made = castSpell(world, storyId, { personId: id, spell: s.name, targets: targetIds, ...own, ...more, ...(choice ? { choice } : {}) }, { writing: false });
     // A ward turned it from them (docs/rulebook.md R102): it goes to somebody else, or is lost.
     const other = made.turned ? could.find((f) => !targetIds.includes(f.personId)) : undefined;
     if (!other) return;
@@ -562,7 +563,7 @@ function deedsOf(m: Mind): Deed[] {
       if (whats.includes("cudgel")) return cudgelGain(sheet, casting.modifier + sheet.proficiency, casting.modifier, bestBlows, targets[0] ? vitals.get(targets[0].personId)!.ac : 12) * lasts;
       return 0;
     };
-    const list = after.on === "self" ? [me] : [...mine].sort((a, b) => gains(b.personId) - gains(a.personId)).slice(0, after.most ?? 1);
+    const list = after.on === "self" || s.onSelf || s.freeBy?.self ? [me] : [...mine].sort((a, b) => gains(b.personId) - gains(a.personId)).slice(0, after.most ?? 1);
     const worth = list.reduce((sum, f) => sum + gains(f.personId), 0);
     // A Shillelagh is on a Club or a Quarterstaff, and is no use to whoever has neither.
     if (whats.includes("cudgel") && !attacksOf(sheet).some((a) => /^(?:club|quarterstaff)\b/i.test(a.name))) continue;

@@ -83,7 +83,7 @@ import { FightForm } from "./Fight.tsx";
 import { isDungeonGround } from "../../shared/dungeon.ts";
 import { FightMap, GroundForm, LightForm, shortNames, type Lit, type Token } from "./FightMap.tsx";
 import { useSpellWords } from "./spellWords.ts";
-import { MASTERY_WORDS } from "../../shared/rulebook-picks.ts";
+import { MASTERY_WORDS, selfCastWhy } from "../../shared/rulebook-picks.ts";
 
 /** Whether a finger does the pressing. */
 const FINGERS = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
@@ -809,6 +809,8 @@ export function FightScreen({
   const pointed = !!spell && !moving && !steering && !repeating && forPoints(spell);
   const free = !!spell && !moving && !steering && !repeating && onFree(spell) && !pointed;
   const bySlot = !!spell && takesSlot(spell);
+  /** An invocation that casts it on its caster and on nobody else (docs/rulebook.md R255). */
+  const onSelf = spell && !moving && !steering && !repeating ? (spell.onSelf ?? (free && spell.freeBy?.self ? spell.freeBy.feature : undefined)) : undefined;
   const levels = spell && bySlot ? slotsFor(spell) : [];
   const slotNow = levels.includes(slot) ? slot : (levels[0] ?? 0);
   const rolls = spell?.effect && (spell.effect.when === "cast" || going) ? spell.effect : null;
@@ -1021,6 +1023,7 @@ export function FightScreen({
     if (laid && !areaStops) castAt(sparing ? caughtIn.map((f) => f.personId) : [], laid.at.to ?? laid.at.from);
   };
   const castProblem = (id: number): string => {
+    if (onSelf && id !== caster1) return selfCastWhy(nameOf(caster1), onSelf, spell!.name);
     const [me, to] = [placed(caster1), placed(id)];
     return map && spell?.far && me && to ? castWhy(map.ground, me, to, spellRange, spell.far.area, nameOf(id), gapOf(lasting, caster1, id)) : "";
   };
@@ -1688,7 +1691,7 @@ export function FightScreen({
           {spell && canFree(spell) && !moving && !steering && !repeating && !left.slot && slotsFor(spell).length > 0 && (
             <button type="button" className="fight-choice" aria-pressed={free} onClick={() => setOnSlot(free)} data-cast-free>
               <b>{spell.freeBy ? spell.freeBy.feature : "Without a spell slot"}</b>
-              <span>{spell.freeBy ? `No spell slot, once before ${spell.freeBy.back}` : `${spell.free} left`}</span>
+              <span>{spell.freeBy?.self ? "On themselves, no spell slot" : spell.freeBy ? `No spell slot, once before ${spell.freeBy.back}` : `${spell.free} left`}</span>
             </button>
           )}
           {turns && (
@@ -1754,7 +1757,7 @@ export function FightScreen({
                 </select>
               )}
               {!atOnce && !area && (
-                <Button look="primary" disabled={held || castStops !== "" || (!!strike && hitWaits(spell) !== "") || (!strike && (!!rolls || !!spell.named) && picked.length === 0 && !(repeating && (heated || isBead(spell.name) || isPhantasm(spell.name)))) || (moving ? picked.length !== 1 : !strike && most > 0 && picked.length > most) || (needsChoice && !choiceNow && !spell.choice!.none) || !!meta?.problem} onClick={() => castAt(strike ? [] : picked)}>
+                <Button look="primary" disabled={held || castStops !== "" || (!!strike && hitWaits(spell) !== "") || (!strike && !onSelf && (!!rolls || !!spell.named) && picked.length === 0 && !(repeating && (heated || isBead(spell.name) || isPhantasm(spell.name)))) || (moving ? picked.length !== 1 : !strike && most > 0 && picked.length > most) || (needsChoice && !choiceNow && !spell.choice!.none) || !!meta?.problem} onClick={() => castAt(strike ? [] : picked)}>
                   {moving || steering ? "Move" : going ? going.press : repeating ? (isBead(spell.name) ? "Explode" : isPhantasm(spell.name) ? "Strike with" : looking ? "Look again with" : "Burn again with") : "Cast"} {spell.name}
                 </Button>
               )}

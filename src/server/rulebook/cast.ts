@@ -78,7 +78,7 @@ import { allSpells, spellNamed, spellText, srd } from "./library.ts";
 import { allConditions, countedConditions, getSetting, sheetOf } from "./light.ts";
 import { armorNamed, hindersOf } from "../../shared/rulebook-armor.ts";
 import { SUBCLASS_LEVEL, classKeyOf, classStateOf, leftOf, resourcesOf, type ClassState, type UseEvent, type UseRoll, levelIn, stateIn, statesOf } from "../../shared/rulebook-classes.ts";
-import { AFFINITIES, blastIsFor, fartherBy, hurtsBy, spearRange } from "../../shared/rulebook-picks.ts";
+import { AFFINITIES, blastIsFor, dimCastWhy, fartherBy, hurtsBy, selfCasting, selfCastWhy, spearRange } from "../../shared/rulebook-picks.ts";
 import { againCost, isLong, legendWhy, missing, cantripCost, reaimed, spellCost, warcastCost, type Cost, type Turned } from "../../shared/rulebook-turn.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { bodily } from "./traits.ts";
@@ -89,6 +89,7 @@ import { imageKept, imageOn, imageThrow, unfooled } from "./image.ts";
 import { unfooledWhy } from "../../shared/rulebook-image.ts";
 import { heldOff } from "./proof.ts";
 import { cannotSee, unseenNow } from "./sight.ts";
+import { lightWhere } from "./lit.ts";
 import { setOffNow } from "./react.ts";
 import { reactionSpell } from "../../shared/rulebook-reactions.ts";
 import { lessWhy, lessened, meantWhy, type HitAnswer } from "../../shared/rulebook-answers.ts";
@@ -431,6 +432,14 @@ function notInForm(entry: SpellEntry, caster: string, sheet: Sheet): string {
 /** How often a spell is cast without a spell slot: in a Beast's form, not as often as their species adds. */
 const freeOf = (sheet: Sheet, spell: NonNullable<Sheet["casting"]>["spells"][number], shaped: boolean): number => Math.max(0, (spell.free ?? 0) - (shaped ? spellOfSpecies(sheet, spell).free : 0));
 
+/** What lets a Warlock cast it on themselves without a spell slot, and why it does not where they stand (docs/rulebook.md R255). */
+function selfGift(world: WorldDb, storyId: number, personId: number, sheet: Sheet, entry: SpellEntry): { feature: string; why: string } | undefined {
+  const cls = classStateOf(sheet);
+  const mine = cls ? selfCasting(levelIn(cls, "warlock"), stateIn(cls, "warlock")?.picks ?? {}, entry.name) : undefined;
+  // "While you're in an area of Dim Light or Darkness". Where the app keeps no light it is the story's to say.
+  return mine && { feature: mine.feature, why: mine.dim && ["bright", "sun"].includes(lightWhere(world, storyId, personId) ?? "") ? dimCastWhy(mine.feature) : "" };
+}
+
 /** A casting without a spell slot that a feature of their class has left for this very spell. */
 function giftNow(uses: ReturnType<typeof usesNow>, entry: SpellEntry): (FreeCasting & { left: number }) | null {
   if (!uses || entry.level < 1 || !uses.resources.some((x) => FREE_CASTINGS.has(x.id))) return null;
@@ -440,7 +449,8 @@ function giftNow(uses: ReturnType<typeof usesNow>, entry: SpellEntry): (FreeCast
 }
 
 /** The same for the play screen: how many castings without a spell slot are left, whoever counts them. */
-function freeView(own: number, used: number, gift: ReturnType<typeof giftNow>): Pick<SpellView, "free" | "freeBy"> {
+function freeView(own: number, used: number, gift: ReturnType<typeof giftNow>, mine?: ReturnType<typeof selfGift>): Pick<SpellView, "free" | "freeBy"> {
+  if (mine && !mine.why && own <= used && !gift?.left) return { free: 1, freeBy: { feature: mine.feature, back: "", shared: true, self: true } };
   if (own <= 0 && !gift) return {};
   const left = Math.max(0, own - used);
   return { free: left + (gift?.left ?? 0), ...(gift && gift.left > 0 && left === 0 ? { freeBy: { feature: gift.feature, back: gift.back, ...(gift.shared ? { shared: true as const } : {}) } } : {}) };
@@ -526,6 +536,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
       const entry = spellNamed(s.name);
       if (!entry) continue;
       const quick = s.quick ? casting.quick?.find((q) => q.name === s.quick) : undefined;
+      const mine = quick ? undefined : selfGift(world, storyId, personId, sheet, entry);
       const how: SpellView["how"] = entry.level === 0 ? "cantrip" : s.per === -1 ? "will" : s.per > 0 ? "day" : "slot";
       spells.push({
         name: entry.name,
@@ -539,7 +550,8 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         how,
         left: how === "day" ? Math.max(0, s.per - (state.used[entry.name.toLowerCase()] ?? 0)) : 0,
         asLevel: how === "will" || how === "day" ? s.asLevel || entry.level : 0,
-        ...(how === "slot" ? freeView(freeOf(sheet, s, shaped), state.used[entry.name.toLowerCase()] ?? 0, giftNow(counted, entry)) : {}),
+        ...(how === "slot" ? freeView(freeOf(sheet, s, shaped), state.used[entry.name.toLowerCase()] ?? 0, giftNow(counted, entry), mine) : {}),
+        ...(how === "will" && mine ? { onSelf: mine.feature } : {}),
         effect: effectOf(entry),
         ...farOf(entry, reachFor(sheet, entry)),
         ...goingOf(entry, personId, state.holding),
@@ -561,7 +573,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         ...(purse && how === "slot" ? pointsView(purse, entry) : {}),
         ...unfitView(metaView, entry, casting.level),
         ...(quick ? { quick: quickView(quick, quickSpent) } : {}),
-        ...(shaped && notInForm(entry, person.name, sheet) ? { barred: notInForm(entry, person.name, sheet) } : quick && quickWhy(quick, quickSpent) ? { barred: quickWhy(quick, quickSpent), reacts: undefined } : {}),
+        ...(shaped && notInForm(entry, person.name, sheet) ? { barred: notInForm(entry, person.name, sheet) } : quick && quickWhy(quick, quickSpent) ? { barred: quickWhy(quick, quickSpent), reacts: undefined } : how === "will" && mine?.why ? { barred: mine.why } : {}),
       });
     }
     /** A spell that is not one of those on their sheet, as it is cast all the same. */
@@ -907,6 +919,13 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   if (!(asked >= 0 && asked <= 9)) throw new UserError("A spell slot has a level from 1 to 9.");
   let how: CastHow;
   let slot = 0;
+  // An invocation that casts it on themselves without a spell slot, and whether this casting is that one.
+  const mine = quick || divine || lent || fromBook ? undefined : selfGift(world, storyId, caster.id, sheet, entry);
+  /** Another casting without a spell slot is left for it, which is for anybody. */
+  const elsewhere = (): boolean => freeOf(sheet, known, isOn(world, storyId, caster.id, "wild-shape")) > (state.used[entry.name.toLowerCase()] ?? 0) || (giftNow(usesNow(world, storyId, caster.id), entry)?.left ?? 0) > 0;
+  const alone = aimedAt.length > 0 && aimedAt.every((t) => t === caster.id);
+  const onSelf = !!mine && r.again !== true && !reaim && (known.per === -1 || (known.per === 0 && r.free === true && !opts.releases && ((alone && !mine.why) || !elsewhere())));
+  if (onSelf && mine.why && !opts.releases) throw new UserError(mine.why, 409);
   // What a subclass of the world's own does to the casting, kept beside it: what it spent, and what goes once a turn.
   const owns: OwnDone = { personId: caster.id, who: caster.name, spent: [], done: [] };
   // A Reaction spell waits for what sets it off, on their own turn as on any other (docs/rulebook.md R148).
@@ -967,6 +986,9 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     slot = entry.level;
     owns.spent.push({ id: by.id, by: entry.level });
     owns.done.push({ id: "own-points", name: by.feature, says: `${by.feature}: ${entry.level} spent, and no spell slot.` });
+  } else if (onSelf) {
+    how = "will";
+    slot = entry.level;
   } else if (r.free === true) {
     // "You can cast it without expending a spell slot, but you must finish a Long Rest before you can cast it in this way again."
     const free = freeOf(sheet, known, isOn(world, storyId, caster.id, "wild-shape"));
@@ -1262,6 +1284,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   if (entry.name === AURA && how !== "again" && r.plain !== true && !targetIds.includes(caster.id)) targetIds.unshift(caster.id);
   // "The oni casts Invisibility on itself", and the unicorn "touches another creature with its horn".
   if (quick?.on === "self" && targetIds.length === 0) targetIds.push(caster.id);
+  if (onSelf && targetIds.length === 0 && !opts.readies) targetIds.push(caster.id);
+  if (onSelf && targetIds.some((t) => t !== caster.id)) throw new UserError(selfCastWhy(caster.name, mine.feature, entry.name), 409);
   if (quick?.on && targetIds.some((t) => (t === caster.id) !== (quick.on === "self"))) throw new UserError(quick.on === "self" ? `${caster.name} casts ${entry.name} on themselves, and on nobody else.` : `${quick.name} is for another creature, and not for ${caster.name}.`, 409);
   if (targetIds.length > CAST_TARGETS_MOST) throw new UserError(`A casting takes at most ${CAST_TARGETS_MOST} targets at once.`);
   const targets = targetIds.map((t) => {

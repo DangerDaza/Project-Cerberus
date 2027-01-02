@@ -202,7 +202,9 @@ export function CastForm({
   const strike = spell && !again && !plain ? onHit(spell.name) : undefined;
   // A Reaction spell set off by damage is for whoever dealt it, and with one to name nobody has to be (R148).
   const answers = way?.at?.length === 1;
-  const aimed = strike || answers ? [] : targets.filter((t) => people.some((p) => p.personId === t) && !((effect?.attack || onOther) && t === caster.personId));
+  // An invocation casts it on its caster and on nobody else (docs/rulebook.md R255).
+  const onSelf = !again && !plain && (!!spell?.onSelf || (free && spell?.freeBy?.self === true));
+  const aimed = onSelf ? [caster.personId] : strike || answers ? [] : targets.filter((t) => people.some((p) => p.personId === t) && !((effect?.attack || onOther) && t === caster.personId));
   const spent = bySlot && levels.length === 0;
   const noneLeft = !!spell && spell.how === "day" && spell.left <= 0 && !again;
   // Metamagic changes a spell as it is cast: there is none for one cast before.
@@ -386,7 +388,7 @@ export function CastForm({
                       : points
                         ? `Cast for ${spell.points!.cost} of ${spell.points!.name}: no spell slot.`
                         : free
-                      ? spell.freeBy ? `Cast without a spell slot: ${spell.freeBy.feature}, once before ${spell.freeBy.back}.` : `Cast without a spell slot: ${freeLeft === 1 ? "once more" : `${freeLeft} more times`} before a Long Rest.`
+                      ? spell.freeBy?.self ? `Cast without a spell slot: ${spell.freeBy.feature}.` : spell.freeBy ? `Cast without a spell slot: ${spell.freeBy.feature}, once before ${spell.freeBy.back}.` : `Cast without a spell slot: ${freeLeft === 1 ? "once more" : `${freeLeft} more times`} before a Long Rest.`
                       : payWords(spell)}
               </p>
             )}
@@ -444,12 +446,12 @@ export function CastForm({
               )}
             </span>
             <div className="row hp-ticks">
-              {(strike ? [] : people).map((p) => (
+              {(strike ? [] : onSelf ? people.filter((p) => p.personId === caster.personId) : people).map((p) => (
                 <label className="check" key={p.personId}>
                   <input
                     type="checkbox"
-                    checked={targets.includes(p.personId)}
-                    disabled={(!!effect?.attack || onOther) && p.personId === caster.personId}
+                    checked={onSelf || targets.includes(p.personId)}
+                    disabled={onSelf || (!!effect?.attack || onOther) && p.personId === caster.personId}
                     onChange={(e) => setTargets(e.target.checked ? [...targets, p.personId] : targets.filter((t) => t !== p.personId))}
                   />
                   <span>{p.name}</span>
@@ -525,7 +527,7 @@ export function CastForm({
             {freeLeft > 0 && (
               <label className="check">
                 <input type="checkbox" checked={withSlot} onChange={(e) => setAsksSlot(e.target.checked)} disabled={again} data-cast-with-slot />
-                <span>{spell.freeBy ? `Spend a spell slot, and keep ${spell.freeBy.feature}` : "Spend a spell slot instead"}</span>
+                <span>{spell.freeBy?.self ? "With a spell slot, on whoever they like" : spell.freeBy ? `Spend a spell slot, and keep ${spell.freeBy.feature}` : "Spend a spell slot instead"}</span>
               </label>
             )}
             {spell.effect && (

@@ -318,7 +318,8 @@ function doCall(world: WorldDb, storyId: number, call: RawSpellCall): void {
   const counted = isSpare(entry.name) ? known.filter((t) => counts(t.id)) : known;
   for (const t of known) if (!counted.includes(t)) others.push(t.name);
   const request = { personId: caster.id, spell: entry.name, ...(call.choice ? { choice: call.choice } : {}) };
-  if (counted.length > 0 || others.length === 0) castAndStrike(world, storyId, { ...request, targets: counted.map((t) => t.id), ...freely(world, storyId, caster.id, entry.name) }, opts);
+  if (counted.length > 0 || others.length === 0) castAndStrike(world, storyId, { ...request, targets: counted.map((t) => t.id), ...freely(world, storyId, caster.id, entry.name, counted.every((t) => t.id === caster.id) && others.length === 0) }, opts);
+  else if (castingView(world, storyId).some((c) => c.personId === caster.id && c.spells.some((s) => s.name === entry.name && s.onSelf))) throw new UserError(`${who} casts ${entry.name} on nobody but themselves.`);
   else castSpell(world, storyId, { ...request, targets: [], plain: true, ...freely(world, storyId, caster.id, entry.name) }, opts);
   beyond(entry.name);
 }
@@ -363,9 +364,9 @@ function doRest(world: WorldDb, storyId: number, call: RawRestCall): void {
 }
 
 /** A casting that costs no spell slot is taken before one that does. */
-function freely(world: WorldDb, storyId: number, personId: number, spell: string): { free?: true } {
+function freely(world: WorldDb, storyId: number, personId: number, spell: string, onSelf = false): { free?: true } {
   const view = castingView(world, storyId).find((c) => c.personId === personId)?.spells.find((s) => s.name === spell);
-  return view && (view.free ?? 0) > 0 && !view.freeBy?.shared ? { free: true } : {};
+  return view && (view.free ?? 0) > 0 && (!view.freeBy?.shared || (onSelf && view.freeBy.self)) ? { free: true } : {};
 }
 
 /** What is left of somebody's Lay On Hands, or nothing when they have none. */

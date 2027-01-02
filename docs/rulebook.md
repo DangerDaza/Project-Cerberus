@@ -15608,3 +15608,31 @@ the blow that took it, and takes those that grew with the turn they grew in.
 
 Code: `src/shared/rulebook-heads.ts`, and `settleHeads` and `growsHeads` in `src/server/rulebook/heads.ts`; `sheetIn` has its
 Multiattack say how many. No new kind of event. Tests: `tests/unit/rulebook-heads.test.ts`. With the stand-in only.
+
+## R255. Invocations that cast on yourself
+
+Five Eldritch Invocations let a Warlock cast a spell with no spell slot, as often as they like, and only on themselves: “You can
+cast *Mage Armor* on yourself without expending a spell slot.” Ascendant Step says it of *Levitate*, Fiendish Vigor of *False
+Life* and Otherworldly Leap of *Jump*. The app used to let all of them go on anybody.
+
+- Cast by the invocation, the spell goes on the Warlock with nobody named, and at anybody else it is refused, with the
+  invocation’s name. Both casting screens say so before it is pressed.
+- “While you’re in an area of Dim Light or Darkness, you can cast *Invisibility* on yourself without expending a spell slot.”
+  In brighter light One with Shadows waits. That is asked where the Warlock stands, so a torch in a friend’s hand counts, and it
+  is asked only as the spell is cast: walking into the light ends nothing.
+- The same spell can be chosen as one of the Warlock’s own as well, or come from another class, and then it is cast on anybody
+  with a spell slot and on themselves for nothing. On the fight’s screen the invocation’s name is a choice beside the spell slot,
+  and it is not offered in bright light. Before, *Invisibility* could not be chosen by a Warlock who had One with Shadows.
+
+A party member who would turn Invisible uses the invocation before a spell slot. A spell two classes give, once a day from one
+and with a spell slot from the other, keeps both ways (R205).
+
+What the book leaves open, and what was picked:
+
+- Outside a fight the app keeps no light, so One with Shadows waits for nothing there, and how dark it is is the story’s to say
+  (pick 1608).
+- A spell that is the Warlock’s own as well, told in the story as cast on themselves, is the invocation’s and takes no spell slot
+  (pick 1609).
+
+Code: `selfCasting` in `src/shared/rulebook-picks.ts`, `selfGift` and `castSpell` in `src/server/rulebook/cast.ts`. No new kind of
+event. Tests: `tests/unit/rulebook-selfcast.test.ts`, `tests/e2e/13-rulebook-selfcast.spec.ts`. With the stand-in only.

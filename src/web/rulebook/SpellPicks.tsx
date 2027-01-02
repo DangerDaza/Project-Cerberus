@@ -41,7 +41,7 @@ export function SpellPicks({
   /** The start of what the book says a spell does, by its id: shown under it before it is chosen. Left out, it is a press away. */
   about?: ReadonlyMap<string, string>;
 }) {
-  const theirs = (name: string): boolean => always.some((a) => a.name.toLowerCase() === name.toLowerCase());
+  const theirs = (name: string): boolean => always.some((a) => !a.self && a.name.toLowerCase() === name.toLowerCase());
   const spells = { ...asked, cantrips: cantripCount ?? asked.cantrips, list: asked.list.filter((s) => !theirs(s.name)) };
   // The spells whose own words are open, each right under its row. A spell of the book has a row in two lists. Opening
   // one closes no other: only the player closes what they opened.
@@ -111,7 +111,7 @@ export function SpellPicks({
       </p>
       {always.length > 0 && (
         <p className="maker-sum" data-maker-always>
-          Always prepared, and counted against nothing: {always.map((a) => `${a.name} (${a.from}${a.free > 0 ? `, ${a.free === 1 ? "once" : `${a.free} times`} without a spell slot before a Long Rest` : a.per === -1 ? ", without a spell slot" : ""})`).join(", ")}.
+          Always prepared, and counted against nothing: {always.map((a) => `${a.name} (${a.from}${a.free > 0 ? `, ${a.free === 1 ? "once" : `${a.free} times`} without a spell slot before a Long Rest` : a.self ? ", on themselves, without a spell slot" : a.per === -1 ? ", without a spell slot" : ""})`).join(", ")}.
         </p>
       )}
       {spells.cantrips > 0 && (
