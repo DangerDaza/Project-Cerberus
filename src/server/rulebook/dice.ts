@@ -37,6 +37,7 @@ import { settleBeads } from "./bead.ts";
 import { settleFalls } from "./height.ts";
 import { settleLights } from "./lamps.ts";
 import { settleHolds } from "./hold.ts";
+import { settleDoused } from "./water.ts";
 import { chained, chainedSays } from "../../shared/rulebook-spills.ts";
 
 let open: { did: Tape["did"]; request: unknown; dice: Rolled[]; tests: Tested[]; once?: true } | null = null;
@@ -191,6 +192,8 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
     settleBursts(world, line.storyId);
     // And whoever a spell held up in the air falls when the line ended it (R159).
     settleFalls(world, line.storyId);
+    // And whoever burns and is under water now burns no longer (R284).
+    settleDoused(world, line.storyId);
     // And whoever a Dominate holds makes its saving throw again when the line hurt them (R163).
     settleMinds(world, line.storyId);
     // And whoever lies in something dead, or in something that has another shape now, comes out of it (R234).

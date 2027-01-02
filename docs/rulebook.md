@@ -12563,8 +12563,9 @@ moved. Where everyone stands is read back from those lines, so "Take it
 back" takes a step back with its line, and a drawing changed in a later
 version changes no fight that was fought on it.
 
-**The grounds** (`src/shared/rulebook-grounds.ts`). Six ready-made ones:
-open ground, a yard, a road through trees, a tavern room, a ford, a cave.
+**The grounds** (`src/shared/rulebook-grounds.ts`). Eight ready-made ones:
+open ground, a yard, a road through trees, a tavern room, a ford, a cave,
+and since R284 a shore and one that is under water whole.
 
 - **A fight had no map until one was picked** (807, changed by R180): on the form that
   begins it under "Where it is fought", or at any time in the fight with
@@ -16359,3 +16360,106 @@ Picks:
 
 Code: `trainedIn` in `src/shared/rulebook-traits.ts`, `traitRolls` in `src/server/rulebook/tilts.ts`. Tests: `tests/unit/rulebook-hearts.test.ts`.
 With the stand-in only, all of R277 to R282.
+
+## R283. Dispel Evil and Good
+
+The book: “For the duration, Celestials, Elementals, Fey, Fiends, and Undead have Disadvantage on attack rolls against you. You can end the
+spell early by using either of the following special functions.”
+
+While somebody holds the spell, every attack roll of such a creature against them has Disadvantage and says why, by hand or with a spell.
+Nobody beside them is covered. Among their features stand *Break Enchantment* and *Dismissal*, a Magic action each, and each offers only
+those it can be for.
+
+- *Break Enchantment* is for somebody they touch, and for themselves: “The target is no longer possessed, Charmed, or Frightened by such
+  creatures.” A ghost it drives out stands beside the body again, as at the end of its own Possession (R276).
+- *Dismissal* is for such a creature they can see within 5 feet. It makes a Charisma saving throw against the DC the spell was cast with, and
+  one that fails is out of the fight.
+
+The app’s own casters use both: they free a friend, and send home whoever would hurt most.
+
+Picks:
+
+- 1722: a function ends the spell whatever comes of it, a saving throw that succeeds among it.
+- 1723: a creature sent home is taken out of the scene and the fight as one that left. The app does not know who is on their home plane
+  already, so whoever fails goes.
+- 1724: that saving throw is one against a spell, so a creature with Magic Resistance has Advantage on it.
+- 1725: kinds are read off the sheet (R129). Somebody of no kind is a Humanoid and is not one of the five.
+
+Code: `src/shared/rulebook-dismiss.ts`, `src/server/rulebook/dismiss.ts`. Tests: `tests/unit/rulebook-dismiss.test.ts`.
+
+## R284. Deep water, and a fight under it
+
+Until now the maps knew water that is waded through (R259). Now a square can be water over everybody’s head, and a map can be under water
+whole.
+
+**What swimming costs.** “While you’re swimming, each foot of movement costs 1 extra foot (2 extra feet in Difficult Terrain). You ignore
+this extra cost if you have a Swim Speed and use it to swim.” The way on the map counts it square by square. A Swim Speed is on the sheet: a
+stat block brings its own, *Swim Speed* takes one by hand, and a Ranger’s Roving, a Warlock’s Gift of the Depths, Freedom of Movement and
+Alter Self give one as fast as the Speed. Whoever swims faster than they walk goes as far on land as they walk, and the other way round.
+
+**Weapons.** “When making a melee attack roll with a weapon underwater, a creature that lacks a Swim Speed has Disadvantage on the attack
+roll unless the weapon deals Piercing damage.” Of a shot or a throw: “the attack roll has Disadvantage against a target within normal
+range.” The map says so before the roll, and the roll says it among its reasons. Past the normal range it “automatically misses”, so the app
+refuses the shot and says why.
+
+**Fire.** “Anything underwater has Resistance to Fire damage (explained in “Damage and Healing”).” It counts with every hit, spell and burn.
+Steam is an exception the stat blocks name themselves: “Being underwater doesn’t grant Resistance to this Fire damage.” Whoever burns and goes
+under burns no longer, by the book’s “The fire also goes out if it is doused, submerged, or suffocated.”
+
+**Breath.** “A creature can hold its breath for a number of minutes equal to 1 plus its Constitution modifier (minimum of 30 seconds) before
+suffocation begins.” On a map that is under water whole, whoever breathes air holds their breath from the end of their first turn, and a line
+says for how long. Once it has run out each of their turns ends with a level of Exhaustion, and all of those go when they can breathe again.
+A shark and its like hold theirs out of the water.
+
+**The sea’s own rushes.** A Sahuagin Warrior’s Aquatic Charge swims straight at somebody, through deep water only. A Giant Seahorse’s Bubble
+Dash swims half its Swim Speed with no Opportunity Attacks, and the small one’s the whole of it for its action.
+
+**Maps.** Two ready ones, a shore and one under water. A fight at a lake, on a beach or at a pier begins on the first and one on the sea
+floor on the second, and a map drawn from the story’s words knows both. In the editor *Deep water* is a tool beside *Water*, and a tick puts
+the whole map under. Every map drawn before this plays as it did.
+
+Picks:
+
+- 1726: who is under water is asked of whoever attacks, not of whom they strike: the book says “with a weapon underwater”, and the weapon is
+  where its bearer is.
+- 1727: a shot that could only miss is refused, and costs neither the action nor the arrow.
+- 1728: breath counts only on a map that is under water whole. In deep water with air over it swimmers come up for air.
+- 1729: fists, claws, teeth and spells are no weapons, and the water drags none of them.
+- 1730: whoever breathes only water holds its breath on land by the same rule, turned round, and begins a fight in deep water where the map has
+  some.
+- 1731: whoever takes no Exhaustion needs no air.
+- 1732: a breath of ten minutes or more, as a crocodile’s, outlasts every fight and is not counted.
+- 1733: water that fills a whole side of a map is a lake or the sea and does not run, for a Vampire that running water hurts (R275).
+- 1734: what was only told in the story puts no fight under water. The place, or what the fight is called, has to say so.
+- 1735: without a map nobody is under water, and the two rushes through water are refused there.
+- 1736: somebody is in deep water once every square they take up is, and nobody who flies over it is.
+- 1737: rough water stays with whoever tells the story: “At the GM’s option, moving any distance in rough water might require a successful
+  DC 15 Strength (Athletics) check.” The narrator can ask for one, and the map never does.
+
+Code: `src/shared/rulebook-water.ts`, `src/shared/rulebook-map.ts`, `src/server/rulebook/water.ts`, `src/shared/rulebook-rushes.ts`. Tests:
+`tests/unit/rulebook-water.test.ts`, `tests/unit/rulebook-rushes.test.ts`, `tests/e2e/13-rulebook-water.spec.ts`.
+
+## R285. Alter Self and Water Breathing
+
+*Alter Self* asks for its option as it is cast, and the app plays each.
+
+- *Aquatic Adaptation*: “You can breathe underwater and gain a Swim Speed equal to your Speed.”
+- *Claws*, *Fangs*, *Horns* and *Hooves*: “it deals 1d6 damage of the type in parentheses instead of dealing the normal damage for your Unarmed
+  Strike, and you use your spellcasting ability modifier for the attack and damage rolls rather than using Strength.” The Unarmed Strike on
+  the sheet is that one for as long as it lasts.
+- *Change Appearance*: how they look is the player’s to tell, and “none of your statistics change”.
+
+While it lasts *Another form* stands among the caster’s features: “you can take a Magic action to replace the option you chose with a different
+one.”
+
+*Water Breathing* is for up to ten people, for a day, and nobody holds their breath under water while they have it. “Affected creatures also
+retain their normal mode of respiration.”
+
+Picks:
+
+- 1738: claws for fangs is the same option and not a different one, so *Another form* does not offer it. Change Appearance can be taken again,
+  as its own words say.
+- 1739: with Alter Self on them the Unarmed Strike always uses what they grew.
+
+Code: `src/shared/rulebook-alter.ts`, `src/shared/rulebook-gills.ts`, `src/server/rulebook/alter.ts`. Tests: `tests/unit/rulebook-alter.test.ts`.
+With the stand-in only, all of R283 to R285.

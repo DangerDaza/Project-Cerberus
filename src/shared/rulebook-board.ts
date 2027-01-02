@@ -12,9 +12,10 @@ import { isDungeonGround } from "./dungeon.ts";
 import type { Jump } from "./rulebook-classes.ts";
 import { blinksWith } from "./rulebook-lasting.ts";
 import type { LightView, Lighting } from "./rulebook-lit.ts";
-import { SQUARE_FEET, costOf, coverOf, drawnTo, drivenFrom, feetApart, freeNear, leavesReach, passes, pathTo, reachOf, sameSquare, squaresApart, straightTo, wideOf, type AreaAt, type Ground, type Other, type Square, type Stand, type Step, type Walker } from "./rulebook-map.ts";
+import { SQUARE_FEET, costOf, coverOf, deepAt, drawnTo, drivenFrom, feetApart, freeNear, leavesReach, passes, pathTo, reachOf, sameSquare, squaresApart, squaresOf, straightTo, wideOf, type AreaAt, type Ground, type Other, type Square, type Stand, type Step, type Walker } from "./rulebook-map.ts";
 import type { Apart } from "./rulebook-tell.ts";
 import type { Cost } from "./rulebook-turn.ts";
+import { dragsWhy, shortWhy, type Armed, type Swimmer } from "./rulebook-water.ts";
 import { isIn, walkedGround, type AreaMet, type AreaView } from "./rulebook-zone.ts";
 
 /** What a line of a fight says of the map. */
@@ -265,10 +266,12 @@ export interface Aim {
   close: boolean;
   longRange: boolean;
   cover: Cover;
+  /** Why the water they strike from gives the roll Disadvantage (rulebook-water.ts; docs/rulebook.md R284). Left out where it does not. */
+  drags?: string;
 }
 
 /** What the map says of an attack from one place at another. `bodies`: everyone else who could stand in the way. */
-export function aimAt(ground: Ground, from: Stand, to: Stand, attack: { span: string }, how: "melee" | "ranged", bodies: readonly Stand[], names: { target: string }, gap = 0): Aim {
+export function aimAt(ground: Ground, from: Swimmer, to: Stand, attack: Armed, how: "melee" | "ranged", bodies: readonly Stand[], names: { target: string }, gap = 0): Aim {
   // How much higher one of them is than the other counts as far as the squares between them do (rulebook-aloft.ts).
   const flat = feetApart(from, to);
   const feet = Math.max(flat, gap);
@@ -284,8 +287,11 @@ export function aimAt(ground: Ground, from: Stand, to: Stand, attack: { span: st
         : `${names.target} is ${feet} feet away, and this reaches ${most} feet at the most.`
       : cover === "total"
         ? `${names.target} is behind Total Cover, and cannot be aimed at from there.`
-        : "";
-  return { problem, feet, close: feet <= SQUARE_FEET, longRange: range !== null && feet > range.normal, cover };
+        : range
+          ? shortWhy(ground, from, attack, range.normal, feet, names.target)
+          : "";
+  const drags = dragsWhy(ground, from, attack, how);
+  return { problem, feet, close: feet <= SQUARE_FEET, longRange: range !== null && feet > range.normal, cover, ...(drags ? { drags } : {}) };
 }
 
 // ---- a walk ---------------------------------------------------------------------------------------
@@ -338,6 +344,11 @@ export interface WalkView {
   blink?: Blink;
   /** How high up they are, and how many feet they have to go up or come down with. Left out for whoever does not fly. */
   wings?: Wings;
+  /**
+   * For whoever has a Swim Speed that is another than their Speed, on a ground with deep water: the feet they have left on
+   * land and in the water, each as they are and with the Dash action (docs/rulebook.md R284). `feet` and `dashed` are the larger.
+   */
+  gaits?: { land: readonly [number, number]; water: readonly [number, number] };
 }
 
 export interface Wings {
@@ -409,7 +420,7 @@ export interface Way {
   rise?: { to: number; feet: number };
 }
 
-type Walks = Pick<WalkView, "walker" | "others" | "strikers"> & Partial<Pick<WalkView, "areas" | "feet" | "slip">>;
+type Walks = Pick<WalkView, "walker" | "others" | "strikers"> & Partial<Pick<WalkView, "areas" | "feet" | "slip" | "gaits">>;
 
 /** The squares in reach: by a way that goes into no area, through none that hurts and gives nobody an opening, by one that gives nobody an opening, and at all. */
 export interface Ways {
@@ -428,14 +439,17 @@ export function waysOf(ground: Ground, w: Walks, feet: number): Ways {
   const on = (s: Square): Stand => ({ personId: w.walker.personId, size: w.walker.size, x: s.x, y: s.y });
   // With the Dash action the Speed that was halved counts a second time.
   const slows = areas.filter((a) => a.slows > 0).map((a) => ({ in: a.in, most: feet - a.slows * (feet > (w.feet ?? feet) ? 2 : 1) }));
-  const slowed = (to: Square, spent: number): boolean => slows.some((a) => spent > a.most && isIn(a.in, on(to)));
+  // rules-glossary/rules-definitions/speed: "Whenever you switch, subtract the distance already moved from the new speed."
+  const n = feet > (w.feet ?? feet) ? 1 : 0;
+  const over = (to: Square, spent: number): boolean => w.gaits !== undefined && spent > w.gaits[squaresOf(to, w.walker.size).some((s) => deepAt(ground, s)) ? "water" : "land"][n];
+  const slowed = (to: Square, spent: number): boolean => over(to, spent) || slows.some((a) => spent > a.most && isIn(a.in, on(to)));
   const asks = areas.filter((a) => a.asks);
   // spells/spell-descriptions/spike-growth: "When a creature moves into or within the area". Every step onto a square
   // of it counts, so the way that is taken first goes onto none.
   const hurts = areas.filter((a) => a.hurts || a.shun);
   const enters = (from: Square, to: Square): boolean => asks.some((a) => isIn(a.in, on(to)) && !isIn(a.in, on(from))) || hurts.some((a) => isIn(a.in, on(to)));
   const opens = (from: Square, to: Square, spent: number): boolean => spent > (w.slip ?? 0) && leavesReach({ ...w.walker, ...from }, [to], w.strikers).length > 0;
-  const any = reachOf(walked, w.walker, w.others, feet, slows.length > 0 ? (_, to, spent) => slowed(to, spent) : undefined);
+  const any = reachOf(walked, w.walker, w.others, feet, slows.length > 0 || w.gaits ? (_, to, spent) => slowed(to, spent) : undefined);
   const safe = w.strikers.length === 0 ? any : reachOf(walked, w.walker, w.others, feet, (from, to, spent) => opens(from, to, spent) || slowed(to, spent));
   const clean = asks.length + hurts.length === 0 ? safe : reachOf(walked, w.walker, w.others, feet, (from, to, spent) => enters(from, to) || (w.strikers.length > 0 && opens(from, to, spent)) || slowed(to, spent));
   return { clean, safe, any };
@@ -562,8 +576,8 @@ const HALF_HIDDEN = 10;
  * from the nearest place their feet get them to. A shot is taken from where they stand: where else to shoot from is
  * theirs to choose. `foes`: who is on the other side.
  */
-export function strikePlan(ground: Ground, w: WalkView, ways: Ways, target: Stand, attack: { span: string }, how: "melee" | "ranged", foes: ReadonlySet<number>, names: { target: string }, gap = 0): StrikePlan {
-  const from = (at: Stand): Aim => aimAt(ground, at, target, attack, how, w.bodies, names, gap);
+export function strikePlan(ground: Ground, w: WalkView, ways: Ways, target: Stand, attack: Armed, how: "melee" | "ranged", foes: ReadonlySet<number>, names: { target: string }, gap = 0): StrikePlan {
+  const from = (at: Stand): Aim => aimAt(ground, { ...at, ...(w.walker.dry ? { dry: true as const } : {}), ...(w.walker.swims ? { swims: true as const } : {}) }, target, attack, how, w.bodies, names, gap);
   const crowded = how === "ranged" && w.others.some((o) => foes.has(o.personId) && !o.helpless && squaresApart(w.walker, o) <= 1);
   const here = from(w.walker);
   if (!here.problem) return { problem: "", way: null, aim: here, crowded };

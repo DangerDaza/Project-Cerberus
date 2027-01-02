@@ -257,7 +257,7 @@ describe("the ready-made grounds", () => {
     it(`${g.name}: is square with itself, has room for both sides, and a way from one to the other`, () => {
       for (const row of g.rows) {
         expect(row).toHaveLength(widthOf(g));
-        expect(row).toMatch(/^[.#To~w]+$/);
+        expect(row).toMatch(/^[.#To~wD]+$/);
       }
       const { with: a, against: b } = g.begins;
       for (const s of [a, b]) expect(terrainAt(g, s)).toBe(".");
@@ -277,6 +277,11 @@ describe("the ready-made grounds", () => {
     expect(groundFor("a brawl in the tavern").id).toBe("room");
     expect(groundFor("wolves on the forest road").id).toBe("road");
     expect(groundFor("a sudden attack").id).toBe("open");
+    expect(groundFor("raiders on the beach").id).toBe("shore");
+    expect(groundFor("sharks under the water").id).toBe("under");
+    expect(groundFor("something at the bottom of the lake").id).toBe("under");
+    // Words that only begin like one of the sea's.
+    expect(groundFor("a fight at the end of the season").id).toBe("open");
   });
   it("give no clear line through a wall", () => {
     expect(clearLine(plain(["..#.."]), { x: 0.5, y: 0.5 }, { x: 4.5, y: 0.5 })).toBe(false);

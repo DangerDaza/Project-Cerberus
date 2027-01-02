@@ -23,15 +23,15 @@ const entry = (name: string): CreatureEntry => book.ofKind("creature").find((x) 
 const beast = (name: string): Sheet => sheetFromStatBlock(entry(name), book.entry(entry(name).id)!.statBlock!).sheet as Sheet;
 const quiet = { writing: false };
 const printed = book.ofKind("creature").flatMap((c) =>
-  (book.entry(c.id)!.statBlock?.sections ?? []).filter((s) => s.title === "Bonus Actions").flatMap((s) => s.entries.map((e) => ({ creature: c.name, name: plain(e.name), text: plain(e.text) }))),
+  (book.entry(c.id)!.statBlock?.sections ?? []).filter((s) => ["Actions", "Bonus Actions"].includes(s.title)).flatMap((s) => s.entries.map((e) => ({ creature: c.name, name: plain(e.name), text: plain(e.text) }))),
 );
 
 describe("what the book says", () => {
   it("is read for every creature that has one of them, and for no other", () => {
     const all = book.ofKind("creature").flatMap((c) => rushesOf(beast(c.name)).map((r) => `${c.name}: ${r.name}`)).sort();
     expect(all).toEqual([
-      "Balor: Teleport", "Blink Dog: Teleport", "Bulette: Leap", "Clay Golem: Hasten", "Dryad: Tree Stride", "Ettercap: Reel", "Giant Ape: Leap", "Giant Hyena: Rampage", "Gnoll Warrior: Rampage",
-      "Half-Dragon: Leap", "Hezrou: Leap", "Lamia: Leap", "Marilith: Teleport", "Roper: Reel", "Troll: Charge", "Weretiger: Prowl", "Xorn: Charge",
+      "Balor: Teleport", "Blink Dog: Teleport", "Bulette: Leap", "Clay Golem: Hasten", "Dryad: Tree Stride", "Ettercap: Reel", "Giant Ape: Leap", "Giant Hyena: Rampage", "Giant Seahorse: Bubble Dash", "Gnoll Warrior: Rampage",
+      "Half-Dragon: Leap", "Hezrou: Leap", "Lamia: Leap", "Marilith: Teleport", "Roper: Reel", "Sahuagin Warrior: Aquatic Charge", "Seahorse: Bubble Dash", "Troll: Charge", "Weretiger: Prowl", "Xorn: Charge",
     ]);
     // None of them is among what asks for a saving throw, and none is left out of the sheet.
     for (const c of ["Blink Dog", "Troll", "Ettercap"]) expect(actsOf(beast(c)).some((a) => rushesOf(beast(c)).some((r) => r.name === a.name))).toBe(false);
@@ -47,6 +47,9 @@ describe("what the book says", () => {
     ["Gnoll Warrior", "Rampage", "Immediately after dealing damage to a creature that is already Bloodied, the gnoll moves up to half its Speed, and it makes one Rend attack.", { does: { is: "rampages", attack: "Rend" }, limit: { is: "day", times: 1 } }],
     ["Giant Hyena", "Rampage", "Immediately after dealing damage to a creature that was already Bloodied, the hyena can move up to half its Speed, and it makes one Bite attack.", { does: { is: "rampages", attack: "Bite" } }],
     ["Ettercap", "Reel", "The ettercap pulls one creature within 30 feet of itself that is Restrained by its Web Strand up to 25 feet straight toward itself.", { does: { is: "reels", within: 30, feet: 25, by: "Web Strand" } }],
+    ["Giant Seahorse", "Bubble Dash", "While underwater, the seahorse moves up to half its Swim Speed without provoking Opportunity Attacks.", { does: { is: "darts", half: true } }],
+    ["Seahorse", "Bubble Dash", "While underwater, the seahorse moves up to its Swim Speed without provoking Opportunity Attacks.", { does: { is: "darts", half: false }, action: true }],
+    ["Sahuagin Warrior", "Aquatic Charge", "The sahuagin swims up to its Swim Speed straight toward an enemy it can see.", { does: { is: "charges", half: false, swims: true } }],
     ["Clay Golem", "Hasten", "The golem takes the Dash and Disengage actions.", { does: { is: "hastens" }, limit: { is: "recharge", from: 5 } }],
   ];
   it.each(each)("%s: %s", (creature, name, sentence, is) => {
@@ -108,6 +111,56 @@ describe("in a fight", () => {
   const feet = (who: number): number => walkOf(f.t.world, f.storyId, who)!.feet;
   const mine = (who = f.walter): DiceRoll[] => f.lines().map((l) => l.dice).filter((d) => d.attack?.personId === who || d.use?.personId === who || d.spends?.personId === who);
   const struckBy = (who: number): boolean => f.lines().some((l) => l.dice.attack?.personId === who);
+
+  it("Bubble Dash goes half a Swim Speed with no opening for anyone, and under water only", async () => {
+    await ours("Giant Seahorse", "shore");
+    f.put(f.sam, 13, 8);
+    f.put(f.walter, 14, 8);
+    expect(view("Bubble Dash", f.sam).why).toBe("They do that under water only.");
+    f.put(f.sam, 3, 5, "large");
+    f.put(f.walter, 5, 5);
+    expect(view("Bubble Dash", f.sam)).toMatchObject({ why: "", takes: "bonus" });
+    expect(feet(f.sam)).toBe(40);
+    use("Bubble Dash", f.sam);
+    expect([feet(f.sam), walkOf(f.t.world, f.storyId, f.sam)!.slip, f.left(f.sam).bonus]).toEqual([60, 20, false]);
+    walkTo(f.t.world, f.storyId, { personId: f.sam, to: { x: 1, y: 5 } }, quiet);
+    expect([feet(f.sam), struckBy(f.walter)]).toEqual([40, false]);
+  });
+
+  it("a small Seahorse's takes its action, for its whole Swim Speed", async () => {
+    await ours("Seahorse", "shore");
+    f.put(f.sam, 3, 5, "tiny");
+    f.put(f.walter, 4, 5);
+    expect(view("Bubble Dash", f.sam)).toMatchObject({ why: "", takes: "action" });
+    use("Bubble Dash", f.sam);
+    expect([f.left(f.sam).actions, f.left(f.sam).bonus, feet(f.sam), walkOf(f.t.world, f.storyId, f.sam)!.slip]).toEqual([0, true, 40, 20]);
+    expect(f.left(f.sam).prowls).toBeUndefined();
+  });
+
+  it("Aquatic Charge swims straight at somebody, and no farther than the water goes", async () => {
+    await ours("Sahuagin Warrior", "shore");
+    f.put(f.sam, 1, 5);
+    f.put(f.sarah, 0, 14);
+    f.put(f.walter, 12, 5);
+    expect(view("Aquatic Charge", f.sam).asks).toMatchObject([{ label: "Who they swim at", only: [f.walter] }]);
+    use("Aquatic Charge", f.sam, f.walter);
+    // Deep water ends at the sixth square of that row.
+    expect(at(f.sam)).toEqual([5, 5]);
+    expect([f.left(f.sam).bonus, feet(f.sam)]).toEqual([false, 40]);
+    f.put(f.sam, 7, 5);
+    f.next();
+    f.until(f.sam);
+    expect(view("Aquatic Charge", f.sam).why).toBe("They do that under water only.");
+  });
+
+  it("the app's own sahuagin charges through the water to strike", async () => {
+    await begun("Sahuagin Warrior", { ground: "under" });
+    f.put(f.walter, 9, 15);
+    f.put(f.sam, 9, 0);
+    f.put(f.sarah, 8, 0);
+    f.play();
+    expect(mine().some((d) => d.use?.name === "Aquatic Charge")).toBe(true);
+  });
 
   it("a Blink Dog is somewhere else for its Bonus Action, with its feet and its action left, and nobody strikes at it", async () => {
     await ours("Blink Dog");

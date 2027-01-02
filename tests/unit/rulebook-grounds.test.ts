@@ -20,9 +20,9 @@ describe("a map from words", () => {
     expect(says("The forest road, a fallen tree across it")).toBe("Drawn from the story's words: a way through trees, with a fallen tree.");
   });
   it("then from what the fight is called, then from the last place that was told of", () => {
-    expect(says({ place: "Dunmarch", why: "Ambush at the ford" })).toContain("water across it");
-    expect(says({ place: "Dunmarch", told: "They left the tavern and stopped in an alley. A cart stood there." })).toContain("a street between walls, with carts");
-    expect(says({ place: "Dunmarch" })).toContain("open ground");
+    expect(says({ place: "Larkhollow", why: "Ambush at the ford" })).toContain("water across it");
+    expect(says({ place: "Larkhollow", told: "They left the tavern and stopped in an alley. A cart stood there." })).toContain("a street between walls, with carts");
+    expect(says({ place: "Larkhollow" })).toContain("open ground");
   });
   it("is as large as the words say", () => {
     const wide = (place: string): number => groundFromWords({ place }, 1).rows[0]!.length;

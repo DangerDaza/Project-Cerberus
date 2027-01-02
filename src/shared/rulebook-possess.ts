@@ -30,9 +30,9 @@ export const seizeGives = (base: Pick<Given, "personId" | "who" | "by" | "source
 export function inBody(sheet: Sheet, body: Sheet): Sheet {
   const scores = { ...sheet.scores, str: body.scores.str, dex: body.scores.dex, con: body.scores.con };
   if (!sheet.vitals) return { ...sheet, scores };
-  const { fly: _fly, afoot: _afoot, ...rest } = sheet.vitals;
-  const { speed, fly, afoot } = vitalsOf(body);
-  return { ...sheet, scores, vitals: { ...rest, speed, ...(fly ? { fly } : {}), ...(afoot !== undefined ? { afoot } : {}) } };
+  const { fly: _fly, swim: _swim, afoot: _afoot, ...rest } = sheet.vitals;
+  const { speed, fly, swim, afoot } = vitalsOf(body);
+  return { ...sheet, scores, vitals: { ...rest, speed, ...(fly ? { fly } : {}), ...(swim ? { swim } : {}), ...(afoot !== undefined ? { afoot } : {}) } };
 }
 
 /** What a body does nothing with, whoever is in it, by the book's name for it. */

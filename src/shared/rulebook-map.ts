@@ -27,9 +27,10 @@ export interface Square {
  * "." open; "#" a wall and "T" a large tree, which fill their space; "o" something low, a table, a cart or a boulder:
  * "Furniture that is sized for creatures of your size or larger" is Difficult Terrain, and it gives cover; "~" rubble,
  * undergrowth or mud, Difficult Terrain and no cover. The letter w is shallow water, which is as hard to walk in; in a
- * fight begun before water had a letter of its own it is drawn as rubble is.
+ * fight begun before water had a letter of its own it is drawn as rubble is. The letter D is water over everybody's
+ * head, in which they swim (docs/rulebook.md R284), and a small d the same with something in it that is Difficult Terrain.
  */
-export type Terrain = "." | "#" | "T" | "o" | "~" | "w";
+export type Terrain = "." | "#" | "T" | "o" | "~" | "w" | "D" | "d";
 
 /** A ground to fight on, row by row from the top. Every row is as long as the first. */
 export interface Ground {
@@ -39,6 +40,8 @@ export interface Ground {
   rows: string[];
   /** About where each side begins, on a ground that is none of the ready-made ones: whoever joins later comes there. */
   begins?: Record<"with" | "against", Square>;
+  /** All of it is under water: everybody there swims, whatever the square is besides (docs/rulebook.md R284). */
+  deep?: true;
   /** How light it is there (rulebook-lit.ts, docs/rulebook.md R244). Left out of a fight begun before the app asked. */
   light?: Lighting;
 }
@@ -65,16 +68,22 @@ export const heightOf = (g: Ground): number => g.rows.length;
 export const terrainAt = (g: Ground, s: Square): Terrain => (g.rows[s.y]?.[s.x] as Terrain | undefined) ?? "#";
 /** Whether something fills the square: nobody stands there, and nothing passes through it. */
 export const solidAt = (g: Ground, s: Square): boolean => "#T".includes(terrainAt(g, s));
-const roughAt = (g: Ground, s: Square): boolean => "o~w".includes(terrainAt(g, s));
+const roughAt = (g: Ground, s: Square): boolean => "o~wd".includes(terrainAt(g, s));
+/** Whether the water there is over everybody's head. */
+export const deepAt = (g: Ground, s: Square): boolean => (g.deep === true ? !solidAt(g, s) : "Dd".includes(terrainAt(g, s)));
+/** Whether any of the ground is water that somebody swims in. */
+export const hasDeep = (g: Ground): boolean => g.deep === true || g.rows.some((row) => /d/i.test(row));
+/** Whether somebody who takes up a space there is in over their head with all of it. */
+export const allDeep = (g: Ground, at: Square, size: CreatureSize): boolean => squaresOf(at, size).every((s) => deepAt(g, s));
 /** Every square that is water, by its key. */
-export const waterOf = (g: Ground): string[] => g.rows.flatMap((row, y) => [...row].flatMap((c, x) => (c === "w" ? [keyOf({ x, y })] : [])));
+export const waterOf = (g: Ground): string[] => g.rows.flatMap((row, y) => [...row].flatMap((c, x) => (c === "w" || deepAt(g, { x, y }) ? [keyOf({ x, y })] : [])));
 
 /** As far across as a pool is drawn at the most. */
 const POOL_MOST = 4;
 
-/** Every square of water that runs, by its key: what goes on past the edge of the ground, and is more than a pool there. */
+/** Every square of water that runs, by its key: what goes on past the edge of the ground, and is more than a pool there. What fills a whole side of it is a lake or the sea, and stands. */
 export function runningOf(g: Ground): ReadonlySet<string> {
-  const water = new Set(waterOf(g));
+  const water = new Set(g.deep ? [] : waterOf(g));
   const runs = new Set<string>();
   const seen = new Set<string>();
   for (const first of water) {
@@ -94,7 +103,8 @@ export function runningOf(g: Ground): ReadonlySet<string> {
     }
     const along = ([0, 1] as const).map((axis) => pool.map((key) => Number(key.split(",")[axis])));
     const past = along.some((at, axis) => at.includes(0) || at.includes((axis === 0 ? widthOf(g) : heightOf(g)) - 1));
-    if (past && along.some((at) => Math.max(...at) - Math.min(...at) >= POOL_MOST)) for (const key of pool) runs.add(key);
+    const fills = along.some((at, axis) => [0, (axis === 0 ? widthOf(g) : heightOf(g)) - 1].some((side) => at.filter((n) => n === side).length === (axis === 0 ? heightOf(g) : widthOf(g))));
+    if (past && !fills && along.some((at) => Math.max(...at) - Math.min(...at) >= POOL_MOST)) for (const key of pool) runs.add(key);
   }
   return runs;
 }
@@ -147,6 +157,10 @@ export interface Walker extends Stand {
   drags?: boolean;
   /** They are in the air: no ground is Difficult Terrain to them. */
   flies?: true;
+  /** They are over whatever water there is, on wings or held up by a spell. */
+  dry?: true;
+  /** They have a Swim Speed and go by it where the water is over their head. Whoever has none pays 1 foot more for each there. */
+  swims?: true;
   /** Whom they cannot willingly come closer to: what they are Frightened of. */
   fears?: readonly Stand[];
   /** Other creatures and what fills a space stop them no more than Difficult Terrain does (docs/rulebook.md R243). */
@@ -182,6 +196,8 @@ const AROUND: readonly Square[] = [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((x) =
 /**
  * What one step from a square to the one beside it costs in feet, or null when it cannot be made. "Every foot of
  * movement in Difficult Terrain costs 1 extra foot, even if multiple things in a space count as Difficult Terrain."
+ * rules-glossary/rules-definitions/swimming: "While you're swimming, each foot of movement costs 1 extra foot (2 extra
+ * feet in Difficult Terrain). You ignore this extra cost if you have a Swim Speed and use it to swim."
  */
 export function stepCost(g: Ground, me: Walker, others: readonly Other[], from: Square, to: Square): number | null {
   const solid = !fits(g, to, me.size);
@@ -194,7 +210,8 @@ export function stepCost(g: Ground, me: Walker, others: readonly Other[], from: 
   // rules-glossary/rules-definitions/frightened-condition: "You can't willingly move closer to the source of fear."
   if ((me.fears ?? []).some((f) => squaresApart(here, f) < squaresApart({ ...from, size: me.size }, f))) return null;
   const rough = solid || (!me.flies && squaresOf(to, me.size).some((s) => roughAt(g, s))) || met.some((o) => !o.ally && o.size !== "tiny");
-  return SQUARE_FEET * (1 + (rough ? 1 : 0) + (me.crawls ? 1 : 0) + (me.drags ? 1 : 0));
+  const swims = !me.dry && !me.swims && squaresOf(to, me.size).some((s) => deepAt(g, s));
+  return SQUARE_FEET * (1 + (rough ? 1 : 0) + (swims ? 1 : 0) + (me.crawls ? 1 : 0) + (me.drags ? 1 : 0));
 }
 
 /**

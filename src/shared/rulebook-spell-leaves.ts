@@ -17,6 +17,7 @@ import { hiddenKeeps, hidesKeeps, isObscured } from "./rulebook-sight.ts";
 import { UNTIL_DISPELLED } from "./rulebook-lamps.ts";
 import { GIVEN_CONDITIONS, givenWords, type GivenId } from "./rulebook-lasting.ts";
 import { givenFrom, type Leaves } from "./rulebook-leaves.ts";
+import { ALTERS, ALTER_KEEPS, ALTER_SELF, AQUATIC } from "./rulebook-alter.ts";
 import { DISPEL_EVIL, DISPEL_KEEPS, DISPEL_KINDS } from "./rulebook-dismiss.ts";
 import { GUARDED_KINDS } from "./rulebook-kind.ts";
 import { FLY, FLY_FEET, FLY_KEEPS, LEVITATE, LEVITATE_KEEPS, LIFT_FEET } from "./rulebook-aloft.ts";
@@ -119,6 +120,9 @@ const enhanceLeaves = (name = ""): readonly Leaves[] => [long("enhanced", 60, { 
 /** What the form says the app keeps of it, before an ability is chosen. */
 export const ENHANCE_KEEPS =
   "The target has Advantage on ability checks with the ability chosen with the casting, for an hour at most, while Enhance Ability is held: the app rolls those checks with Advantage by itself, Initiative among them where the ability is Dexterity. Saving throws and attack rolls are no ability checks, and gain nothing.";
+
+/** Alter Self with the option chosen: "Concentration, up to 1 hour". */
+const alterLeaves = (word: string = AQUATIC): readonly Leaves[] => [long("altered", 60, { word })];
 
 /** Fire Shield: "a warm shield or a chill shield, as you choose." */
 const shieldLeaves = (word = ""): readonly Leaves[] => [long("flames", 10, { word }), long("resists", 10, { kinds: word ? [shieldKeeps(word)] : [] })];
@@ -225,6 +229,8 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // "You touch a creature and choose Strength, Dexterity, Intelligence, Wisdom, or Charisma. For the duration, the
   // target has Advantage on ability checks using the chosen ability." The ability is chosen with the casting, and
   // "You can target one additional creature for each spell slot level above 2." Cast on nobody, it is its caster's.
+  // "You alter your physical form. Choose one of the following options."
+  [ALTER_SELF]: { on: "self", leaves: alterLeaves(), choice: { what: "form", options: ALTERS, leaves: alterLeaves }, says: ALTER_KEEPS },
   "Enhance Ability": { on: "target", leaves: enhanceLeaves(), most: 1, more: true, choice: { what: "ability", options: ENHANCES, leaves: enhanceLeaves }, says: ENHANCE_KEEPS },
   "Mirror Image": { on: "self", leaves: [minute("duplicates", { amount: 3 })] },
   // "A silvery beam of pale light shines down in a 5-foot-radius, 40-foot-high Cylinder centered on a point within
@@ -345,6 +351,8 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // "For the duration, the willing creature you touch has Resistance to one damage type of your choice: Acid, Cold,
   // Fire, Lightning, or Thunder." The type is chosen with the casting. Cast on nobody, it is its caster's.
   "Protection from Energy": { on: "target", leaves: energyLeaves(), most: 1, choice: { what: "damage type", options: ENERGIES, leaves: energyLeaves }, says: ENERGY_KEEPS },
+  // "This spell grants up to ten willing creatures of your choice within range the ability to breathe underwater until the spell ends."
+  "Water Breathing": { on: "target", leaves: [long("breathes", 1440)], most: 10 },
   Slow: { on: "fail", leaves: [minute("speed", { amount: "half", again: true }), minute("ac", { amount: -2, again: true }), minute("no-reaction", { again: true }), minute("slowed", { again: true })], most: 6 },
   // "For the duration, each target has Advantage on Wisdom saving throws and Death Saving Throws and regains the
   // maximum number of Hit Points possible from any healing."
@@ -360,6 +368,7 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   [FLAMES]: { on: "self", leaves: shieldLeaves(), choice: { what: "shield", options: SHIELDS, leaves: shieldLeaves }, says: FLAMES_KEEPS },
   // "the target’s movement is unaffected by Difficult Terrain, and spells and other magical effects can neither reduce
   // the target’s Speed nor cause the target to have the Paralyzed or Restrained conditions."
+  // "The target also has a Swim Speed equal to its Speed."
   [UNBOUND]: { on: "target", leaves: [long("unbound", 60)], most: 1, more: true, says: UNBOUND_KEEPS },
   // "An unwilling creature must succeed on a Dexterity saving throw or be enclosed for the duration."
   [SPHERE]: { on: "fail", leaves: [minute("enclosed")], most: 1, endsSaved: true, says: SPHERE_KEEPS },

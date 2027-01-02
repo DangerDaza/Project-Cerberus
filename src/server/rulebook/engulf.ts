@@ -7,10 +7,8 @@
 
 import { ACT_ID, type Act } from "../../shared/rulebook-acts.ts";
 import { listed } from "../../shared/rulebook-aura.ts";
-import { classStateOf } from "../../shared/rulebook-classes.ts";
 import { standOf, waysOf, wayTo, type Board, type Way } from "../../shared/rulebook-board.ts";
 import { asideOf, bulk, swathsOf, type Swath } from "../../shared/rulebook-engulf.ts";
-import { hasFeature } from "../../shared/rulebook-features.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
 import { freeNear, overlap, type Square, type Stand } from "../../shared/rulebook-map.ts";
 import type { CreatureSize } from "../../shared/rulebook-play.ts";
@@ -24,7 +22,7 @@ import { boardNow, walkOf, walkWay } from "./board.ts";
 import { markTell } from "./fight.ts";
 import { standingNow } from "./full.ts";
 import { sizedSheet } from "./grapple.ts";
-import { sheetOf } from "./light.ts";
+import { lungsOf } from "./water.ts";
 import { keptOff } from "./proof.ts";
 import { sheetIn } from "./shape.ts";
 import { lastingNow, stanceNow } from "./stance.ts";
@@ -60,8 +58,7 @@ export function overSpares(world: WorldDb, storyId: number, person: Person, act:
 /** Whether somebody who has the air kept from them is the worse for it. `water`: it is water that does. */
 export function chokesIn(world: WorldDb, storyId: number, personId: number, by: number, water: boolean): boolean {
   if (keptOff(world, storyId, personId, "exhaustion", by)) return false;
-  // classes/warlock/eldritch-invocation-options/gift-of-the-depths: "You can breathe underwater".
-  return !water || !(hasFeature(sheetIn(world, storyId, personId).features, "breathes-water") || classStateOf(sheetOf(world, personId))?.picks?.invocations?.includes("gift-of-the-depths"));
+  return !water || !lungsOf(world, storyId, personId).water;
 }
 
 // ---- the way there ---------------------------------------------------------------------------------

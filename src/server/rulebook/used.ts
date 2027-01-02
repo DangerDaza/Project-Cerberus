@@ -30,6 +30,8 @@ import { selfIn } from "./curses.ts";
 import { countedConditions } from "./light.ts";
 import { sheetIn } from "./shape.ts";
 import { silencedNow } from "./hush.ts";
+import { depthsNow } from "./water.ts";
+import { swimsAsWalks } from "../../shared/rulebook-gills.ts";
 import { lastingNow, openingNow } from "./stance.ts";
 import { shrinks } from "./tilts.ts";
 
@@ -183,9 +185,9 @@ export function vitalsNow(world: WorldDb, storyId: number, personId: number, eve
   // "it uses the possessed target's Speed" (monsters-a-z/ghost): on its feet or its wings, as that body can move now.
   const body = bodyOf(lastingNow(world, storyId), personId);
   if (!body) return mine;
-  const { fly: _fly, afoot: _afoot, ...rest } = mine;
-  const { speed, fly, afoot } = vitalsNow(world, storyId, body.personId, events, ungripped);
-  return { ...rest, speed, ...(fly ? { fly } : {}), ...(afoot !== undefined ? { afoot } : {}) };
+  const { fly: _fly, swim: _swim, afoot: _afoot, ...rest } = mine;
+  const { speed, fly, swim, afoot } = vitalsNow(world, storyId, body.personId, events, ungripped);
+  return { ...rest, speed, ...(fly ? { fly } : {}), ...(swim ? { swim } : {}), ...(afoot !== undefined ? { afoot } : {}) };
 }
 
 function ownVitals(world: WorldDb, storyId: number, personId: number, events: UseEvent[] | undefined, ungripped: boolean): Vitals {
@@ -218,7 +220,6 @@ function ownVitals(world: WorldDb, storyId: number, personId: number, events: Us
   }
   // rules-glossary/rules-definitions/petrified-condition: "You have Resistance to all damage."
   if (countedConditions(world, storyId, personId).some((c) => bookCondition(c.name)?.key === "petrified")) for (const kind of DAMAGE_TYPES) more.add(kind);
-  const added = [...more].filter((kind) => !vitals.resist.includes(kind));
   // character-origins/character-species/species-descriptions/goliath, Large Form: "your Speed increases by 10 feet".
   // "Your Speed is 0 and can't increase": Grappled, Restrained, and whoever cannot move at all.
   const counted = countedConditions(world, storyId, personId);
@@ -234,9 +235,18 @@ function ownVitals(world: WorldDb, storyId: number, personId: number, events: Us
   const walks = vitals.speed + (on.includes("large-form") ? 10 : 0) + own.speed + lastingAmount(given, personId, "speed") - tired - stiff;
   // rules-glossary/rules-definitions/fly-speed. They go by whichever takes them farther, on the ground or off it
   // (docs/rulebook.md R236). Held, they have wings still, and no feet to go on them.
-  const flight = flightOf(given, personId, vitals.fly, on, vitals.speed, walks - vitals.speed);
+  // Nobody flies on a ground that is under water whole, and over deep water whoever goes on wings is not in it (R284).
+  const depth = depthsNow(world, storyId).get(personId);
+  const flight = depth === "under" ? undefined : flightOf(given, personId, vitals.fly, on, vitals.speed, walks - vitals.speed);
   const by = goesBy(walks, flight);
-  const speed = held ? 0 : by.speed;
+  const sunk = depth !== undefined && !by.wings;
+  const swims = Math.max(0, (vitals.swim ?? 0) > 0 ? vitals.swim! + walks - vitals.speed : 0, swimsAsWalks(sheet, given, personId) ? walks : 0);
+  const swim = held ? 0 : swims;
+  const speed = held ? 0 : sunk && swims > 0 ? swims : by.speed;
+  // playing-the-game/combat/underwater-combat/fire-resistance: "Anything underwater has Resistance to Fire damage".
+  const doused = sunk && !more.has("Fire") && !vitals.resist.includes("Fire");
+  if (sunk) more.add("Fire");
+  const added = [...more].filter((kind) => !vitals.resist.includes(kind));
   const fly = flight && { ...flight, feet: held ? 0 : flight.feet };
   const afoot = held ? 0 : by.afoot;
   // "Any creature or object entirely inside the Sphere has Immunity to Thunder damage" (Silence; docs/rulebook.md R268).
@@ -245,10 +255,13 @@ function ownVitals(world: WorldDb, storyId: number, personId: number, events: Us
   // spells/spell-descriptions/aid: "Each target's Hit Point maximum and current Hit Points increase by 5 for the duration."
   // And a Specter's Life Drain takes from it.
   const hpMax = vitals.hpMax + moved(vitals.hpMax, given, personId);
-  return added.length > 0 || quiet || weak.length > 0 || speed !== vitals.speed || ac !== vitals.ac || hpMax !== vitals.hpMax || fly || vitals.fly
-    ? { ...vitals, hpMax, ac, speed, ...(fly ? { fly } : {}), ...(afoot !== speed ? { afoot } : {}), resist: [...vitals.resist, ...added], ...(quiet ? { immune: [...vitals.immune, "Thunder" as const] } : {}), vulnerable: [...vitals.vulnerable, ...weak] }
+  return added.length > 0 || quiet || weak.length > 0 || speed !== vitals.speed || ac !== vitals.ac || hpMax !== vitals.hpMax || fly || vitals.fly || sunk || swim !== (vitals.swim ?? 0)
+    ? { ...grounded(vitals), hpMax, ac, speed, ...(fly ? { fly } : {}), ...(swim > 0 ? { swim } : {}), ...(sunk ? { sunk: true as const } : {}), ...(doused ? { doused: true as const } : {}), ...(afoot !== speed ? { afoot } : {}), resist: [...vitals.resist, ...added], ...(quiet ? { immune: [...vitals.immune, "Thunder" as const] } : {}), vulnerable: [...vitals.vulnerable, ...weak] }
     : vitals;
 }
+
+/** Somebody's vitals without the special Speeds, which are worked out as they are now. */
+const grounded = ({ fly: _fly, swim: _swim, ...rest }: Vitals): Vitals => rest;
 
 /** What a rest brings back of someone's class features, in words for the player's screen. */
 export function restBrings(world: WorldDb, storyId: number, personId: number, kind: "short" | "long", events?: UseEvent[]): string[] {

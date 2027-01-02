@@ -12,7 +12,7 @@ import { ConfirmDelete } from "../deleting.tsx";
 import { Button, Field, Fold, Modal, Notice, NumberInput } from "../ui.tsx";
 import { Drawn } from "./FightMap.tsx";
 
-type Drawing = Pick<OwnGround, "rows" | "begins">;
+type Drawing = Pick<OwnGround, "rows" | "begins" | "deep">;
 
 const TOOLS = [
   { id: ".", name: "Floor", about: "Floor: free to walk over." },
@@ -21,6 +21,7 @@ const TOOLS = [
   { id: "o", name: "Low cover", about: "Low cover: a table or a crate. Climbing over costs double, and it covers half of whoever is behind it." },
   { id: "~", name: "Rough", about: "Rough ground: mud, undergrowth or rubble. Every foot costs 1 extra." },
   { id: "w", name: "Water", about: "Shallow water. Every foot costs 1 extra, and it hurts a creature that is fire." },
+  { id: "D", name: "Deep water", about: "Deep water: whoever is in it swims. Every foot costs 1 extra without a Swim Speed, and most weapons strike with Disadvantage." },
   { id: "with", name: "Your side begins", about: "Press the square your side begins around." },
   { id: "against", name: "Their side begins", about: "Press the square the other side begins around." },
   { id: "look", name: "Look around", about: "A finger moves the map and draws nothing." },
@@ -30,9 +31,9 @@ type Tool = (typeof TOOLS)[number]["id"];
 const empty = (w: number, h: number): Drawing => ({ rows: Array.from({ length: h }, () => ".".repeat(w)), begins: { with: { x: Math.floor(w / 2), y: h - 3 }, against: { x: Math.floor(w / 2), y: 2 } } });
 
 /** The same drawing on a sheet of another size: what is beyond the right and the lower edge is cut off. */
-function sized({ rows, begins }: Drawing, w: number, h: number): Drawing {
+function sized({ rows, begins, ...rest }: Drawing, w: number, h: number): Drawing {
   const inside = (s: Square): Square => ({ x: Math.min(s.x, w - 1), y: Math.min(s.y, h - 1) });
-  return { rows: Array.from({ length: h }, (_, y) => (rows[y] ?? "").slice(0, w).padEnd(w, ".")), begins: { with: inside(begins.with), against: inside(begins.against) } };
+  return { ...rest, rows: Array.from({ length: h }, (_, y) => (rows[y] ?? "").slice(0, w).padEnd(w, ".")), begins: { with: inside(begins.with), against: inside(begins.against) } };
 }
 
 /** The squares from one to another in a straight line, so that a quick finger leaves no gaps. */
@@ -61,7 +62,7 @@ const Begins = ({ at, side }: { at: Square; side: "with" | "against" }) => (
   </g>
 );
 
-const asGround = (d: Drawing): Ground => ({ id: "", name: "", rows: d.rows });
+const asGround = (d: Drawing): Ground => ({ id: "", name: "", rows: d.rows, ...(d.deep ? { deep: true } : {}) });
 
 export function GroundsSection({ worldId, grounds, onChanged }: { worldId: string; grounds: OwnGround[]; onChanged: (view: RulebookWorldView) => void }) {
   const [open, setOpen] = useState<OwnGround | "new" | null>(null);
@@ -73,7 +74,7 @@ export function GroundsSection({ worldId, grounds, onChanged }: { worldId: strin
           Draw a map
         </Button>
       </div>
-      <p className="muted">A fight can be on one of six ready maps, on one drawn from the story's words, or on a map of your own. Yours are offered wherever a fight begins.</p>
+      <p className="muted">A fight can be on one of eight ready maps, on one drawn from the story's words, or on a map of your own. Yours are offered wherever a fight begins.</p>
       {grounds.length === 0 ? (
         <div className="empty">
           <p>This world has no maps of its own yet.</p>
@@ -228,8 +229,8 @@ function GroundEditor({ worldId, ground, onChanged, onClose }: { worldId: string
             <Button
               disabled={!words.trim()}
               onClick={() => {
-                const { rows, begins } = groundFromWords({ place: words }, Math.random());
-                change({ rows, begins });
+                const { rows, begins, deep } = groundFromWords({ place: words }, Math.random());
+                change({ rows, begins, ...(deep ? { deep } : {}) });
               }}
             >
               Draw it from these words
@@ -239,7 +240,7 @@ function GroundEditor({ worldId, ground, onChanged, onClose }: { worldId: string
                 An empty sheet
               </button>
               {GROUNDS.map((g) => (
-                <button key={g.id} type="button" onClick={() => change({ rows: [...g.rows], begins: { with: { ...g.begins.with }, against: { ...g.begins.against } } })}>
+                <button key={g.id} type="button" onClick={() => change({ rows: [...g.rows], begins: { with: { ...g.begins.with }, against: { ...g.begins.against } }, ...(g.deep ? { deep: true as const } : {}) })}>
                   {g.name}
                 </button>
               ))}
@@ -253,6 +254,10 @@ function GroundEditor({ worldId, ground, onChanged, onClose }: { worldId: string
               <NumberInput value={h} min={GROUND_LEAST} max={GROUND_MOST} onChange={(n) => change(sized(drawing, w, n))} />
             </Field>
           </div>
+          <label className="check">
+            <input type="checkbox" checked={drawing.deep === true} onChange={(e) => change({ rows: drawing.rows, begins: drawing.begins, ...(e.target.checked ? { deep: true as const } : {}) })} data-ground-deep />
+            <span>All of it is under water: everybody swims, and whoever breathes air holds their breath</span>
+          </label>
           <div className="paper-tools" role="group" aria-label="What to draw">
             {TOOLS.map((t) => (
               <button key={t.id} type="button" aria-pressed={tool === t.id} onClick={() => setTool(t.id)}>

@@ -25,6 +25,7 @@ export interface Form {
   /** Its own Speeds. Nothing said of them: what they have anyway. */
   speed?: number;
   fly?: FlySpeed;
+  swim?: number;
   /** It has no wings: "its Fly Speed is available only in its true form". */
   grounded?: true;
   /** Their Multiattack is for another form. */
@@ -90,7 +91,7 @@ const READS: readonly { says: RegExp; reads: (m: RegExpExecArray) => Read | unde
       const each = /^(?:or )?an? (\w+) \((?:Speed )?(\d+) ft\.(?:, (Fly|Climb|Swim) (\d+) ft\.)?\)$/;
       const forms = m[1]!.split(/(?<=\)),? /).map((said): Form | undefined => {
         const f = each.exec(said);
-        return f ? { id: f[1]!, tag: f[1]!, as: a(f[1]!), speed: Number(f[2]), ...(f[3] === "Fly" ? { fly: { feet: Number(f[4]) } } : { grounded: true as const }) } : undefined;
+        return f ? { id: f[1]!, tag: f[1]!, as: a(f[1]!), speed: Number(f[2]), ...(f[3] === "Fly" ? { fly: { feet: Number(f[4]) } } : { grounded: true as const }), ...(f[3] === "Swim" ? { swim: Number(f[4]) } : {}) } : undefined;
       });
       return forms.every((f): f is Form => f !== undefined) ? { forms, own: OWN } : undefined;
     },
@@ -185,9 +186,11 @@ export function asForm(sheet: Sheet, shift: Shift, form: Form): Sheet {
 }
 
 function formVitals(vitals: Vitals, form: Form): Vitals {
-  const { fly, ...rest } = vitals;
+  const { fly, swim: swam, ...rest } = vitals;
   const wings = form.fly ?? (form.grounded || form.speed !== undefined ? undefined : fly);
-  return { ...rest, speed: form.speed ?? vitals.formSpeeds?.[form.tag] ?? vitals.speed, ...(wings ? { fly: wings } : {}), ...(form.mist ? { resist: [...DAMAGE_TYPES] } : {}) };
+  // A form with Speeds of its own has those alone.
+  const swim = form.swim ?? (form.speed !== undefined ? undefined : swam);
+  return { ...rest, speed: form.speed ?? vitals.formSpeeds?.[form.tag] ?? vitals.speed, ...(wings ? { fly: wings } : {}), ...(swim ? { swim } : {}), ...(form.mist ? { resist: [...DAMAGE_TYPES] } : {}) };
 }
 
 /**

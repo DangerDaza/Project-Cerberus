@@ -37,6 +37,7 @@ import { spellNamed, spellText } from "./library.ts";
 import { countedConditions } from "./light.ts";
 import { sheetIn } from "./shape.ts";
 import { lastingNow, linesNow, pay, stanceNow, turnLeftNow } from "./stance.ts";
+import { swimmerAt } from "./water.ts";
 import { wieldable } from "./wield.ts";
 
 const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
@@ -247,7 +248,7 @@ function reachOn(world: WorldDb, storyId: number, board: Board, ready: Readied, 
   if (!from || !(attack || entry)) return undefined;
   return (to) =>
     attack
-      ? aimAt(board.ground, from, to, attack, w.kind === "attack" ? w.how : "melee", board.stands, { target: by.name }, gap).problem === ""
+      ? aimAt(board.ground, swimmerAt(world, storyId, from), to, attack, w.kind === "attack" ? w.how : "melee", board.stands, { target: by.name }, gap).problem === ""
       : castWhy(board.ground, from, to, reachFor(sheet, entry!), 0, by.name, gap) === "";
 }
 

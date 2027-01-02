@@ -149,6 +149,7 @@ const planWords = (p: StrikePlan, nameOf: (id: number) => string): string => {
     p.way ? `Walks ${p.way.feet} feet, then strikes` : p.aim.close ? "Within reach" : `${p.aim.feet} feet away`,
     COVER_SAYS[p.aim.cover],
     p.aim.longRange ? "long range: Disadvantage" : "",
+    p.aim.drags ? "under water: Disadvantage" : "",
     p.crowded ? "an enemy is beside them: Disadvantage" : "",
   ]
     .filter(Boolean)
@@ -704,14 +705,16 @@ export function FightScreen({
   const turnedOn = (book.uses ?? []).find((u) => u.personId === fight.turn)?.on.map((o) => o.id) ?? [];
   const walks = vitalsOf(sheet).speed - tired + (turnedOn.includes("large-form") ? 10 : 0) + ownGiven(classStateOf(sheet), turnedOn).speed + lastingAmount(lasting, fight.turn, "speed");
   // Whoever flies has the feet of that, as the app counts them (src/server/rulebook/used.ts).
-  const flight = flightOf(lasting, fight.turn, vitalsOf(sheet).fly, turnedOn, vitalsOf(sheet).speed, walks - vitalsOf(sheet).speed);
+  const flight = book.map?.ground.deep ? undefined : flightOf(lasting, fight.turn, vitalsOf(sheet).fly, turnedOn, vitalsOf(sheet).speed, walks - vitalsOf(sheet).speed);
+  // Whoever has a Swim Speed where there is deep water goes by either, as the app counts them (src/server/rulebook/board.ts).
+  const gaits = book.map?.walks.find((w) => w.personId === fight.turn)?.gaits;
   const pace = pinned ? 0 : Math.max(0, goesBy(walks, flight).speed - slowedBy(stance, fight.turn));
   const airs = [...(flight && !grounded(fight.turn) && floats?.personId !== fight.turn ? [{ id: fight.turn, wings: true }] : []), ...(floats ? [{ id: floats.personId, wings: false }] : [])];
-  const feet = feetLeft(left, pace);
+  const feet = gaits ? Math.max(gaits.land[0], gaits.water[0]) : feetLeft(left, pace);
   /** Expeditious Retreat is on them and their Bonus Action is there: that takes the Dash action (docs/rulebook.md R144). */
   const sprint = left.bonus && (lastingSprint(lasting, fight.turn) || quickOf(sheet).dash);
   /** What the Dash action would make of it, for the way out of a spell's area. */
-  const feetRunning = left.actions > 0 || sprint ? feetLeft({ ...left, dashes: left.dashes + 1 }, pace) : feet;
+  const feetRunning = left.actions > 0 || sprint ? (gaits ? Math.max(gaits.land[1], gaits.water[1]) : feetLeft({ ...left, dashes: left.dashes + 1 }, pace)) : feet;
   /** A plan for a blow without what does not trouble it: the world's own rule, or a feat of theirs. */
   const passedBy = (p: StrikePlan): StrikePlan => {
     const { input } = ownShot(pet ? null : classStateOf(sheet), { close: false, longRange: p.aim.longRange, crowded: p.crowded === true, closeFree: book.shotsFree === true, cover: p.aim.cover }, { ranged: how === "ranged" && !grabbing, weapon: isRangedWeapon(attack), crossbow: isCrossbow(attack) });

@@ -31,7 +31,7 @@ import { SPEED_ZERO, lastingSprint, type Given } from "../../shared/rulebook-las
 import { listed } from "../../shared/rulebook-aura.ts";
 import { unboundOf, walksThere } from "../../shared/rulebook-wards.ts";
 import { isIn, walkedGround, zonesOf, type AreaMet, type Zone } from "../../shared/rulebook-zone.ts";
-import { SQUARE_FEET, costOf, coverOf, feetApart, freeNear, keyOf, overlap, reachOf, runningOf, sameSquare, squaresApart, squaresOf, terrainAt, waterOf, wideOf, type Ground, type Other, type Square, type Stand, type Step } from "../../shared/rulebook-map.ts";
+import { SQUARE_FEET, costOf, coverOf, feetApart, allDeep, freeNear, hasDeep, keyOf, overlap, reachOf, runningOf, sameSquare, squaresApart, squaresOf, terrainAt, waterOf, wideOf, type Ground, type Other, type Square, type Stand, type Step } from "../../shared/rulebook-map.ts";
 import { bookCondition, type Sheet } from "../../shared/rulebook-play.ts";
 import { traitOf } from "../../shared/rulebook-traits.ts";
 import { quickOf } from "../../shared/rulebook-quick.ts";
@@ -55,6 +55,7 @@ import { charge, lastingNow, linesNow, stanceNow, turnLeftNow } from "./stance.t
 import { meets, metOn, readiedNow, settleReady } from "./ready.ts";
 import { opening } from "./tell.ts";
 import { vitalsNow } from "./used.ts";
+import { settleDoused } from "./water.ts";
 import { wieldable } from "./wield.ts";
 import { areasFor, crossed, crossings, laidAgain, savesIn, settleAreas, zoneViews, zonesNow } from "./zones.ts";
 import { pursues, shrieksAt } from "./vanish.ts";
@@ -72,7 +73,7 @@ const keyed = (names: readonly { name: string }[]): string[] => names.map((c) =>
 // ---- putting a fight on a ground
 
 /** What of a ready-made ground a line keeps. */
-const drawn = (g: ReadyGround, light: Lighting): Ground => ({ id: g.id, name: g.name, rows: [...g.rows], ...(groundOf(g.id) ? {} : { begins: g.begins }), light });
+const drawn = (g: ReadyGround, light: Lighting): Ground => ({ id: g.id, name: g.name, rows: [...g.rows], ...(g.deep ? { deep: true as const } : {}), ...(groundOf(g.id) ? {} : { begins: g.begins }), light });
 
 /**
  * How light it is on a ground (src/shared/rulebook-lit.ts, docs/rulebook.md R244): as the narrator or the player said,
@@ -92,13 +93,16 @@ export function lightThere(world: WorldDb, storyId: number, ground: ReadyGround,
 }
 
 const sizeOf = (world: WorldDb, storyId: number, personId: number): Stand["size"] => sizedSheet(world, storyId, personId).size ?? "medium";
+const gillsOf = (world: WorldDb, storyId: number, personId: number): { gills?: true } => (hasFeature(sizedSheet(world, storyId, personId).features, "water-only") ? { gills: true } : {});
 
 /** A free place for somebody who comes to a ground: near where their side begins, and beside nobody they fight. */
-function placeFor(ground: Ground, side: Side, me: Pick<Stand, "personId" | "size">, there: readonly Stand[], foes: readonly number[]): Stand | null {
+function placeFor(ground: Ground, side: Side, me: Pick<Stand, "personId" | "size"> & { gills?: true }, there: readonly Stand[], foes: readonly number[]): Stand | null {
   const from = (ground.begins ?? groundOf(ground.id)?.begins)?.[side] ?? there.find((s) => !foes.includes(s.personId)) ?? { x: 0, y: 0 };
   const apart = (at: Square): boolean => there.every((s) => !foes.includes(s.personId) || squaresApart({ ...at, size: me.size }, s) > 1);
   const open = (at: Square): boolean => apart(at) && terrainAt(ground, at) === ".";
-  const at = freeNear(ground, from, me.size, there, open) ?? freeNear(ground, from, me.size, there);
+  // Whoever breathes only water begins in it where it is deep.
+  const pool = me.gills && !ground.deep && hasDeep(ground) ? freeNear(ground, from, me.size, there, (at) => apart(at) && allDeep(ground, at, me.size)) : undefined;
+  const at = pool ?? freeNear(ground, from, me.size, there, open) ?? freeNear(ground, from, me.size, there);
   return at ? { personId: me.personId, x: at.x, y: at.y, size: me.size } : null;
 }
 
@@ -120,7 +124,7 @@ export function layOut(world: WorldDb, storyId: number, ground: ReadyGround, fig
     }
     const beside = stands.find((s) => near.get(f.personId)?.has(s.personId));
     const at = beside && freeNear(ground, beside, size, stands, (s) => squaresApart({ ...s, size }, beside) === 1);
-    const place = at ? { personId: f.personId, x: at.x, y: at.y, size } : placeFor(ground, f.side, { personId: f.personId, size }, stands, foes);
+    const place = at ? { personId: f.personId, x: at.x, y: at.y, size } : placeFor(ground, f.side, { personId: f.personId, size, ...gillsOf(world, storyId, f.personId) }, stands, foes);
     if (place) stands.push(place);
   }
   return { ground: drawn(ground, light), stands };
@@ -129,7 +133,7 @@ export function layOut(world: WorldDb, storyId: number, ground: ReadyGround, fig
 /** Where somebody who joins a fight on a map comes to stand. Nothing for a fight on none. */
 export function joinsAt(world: WorldDb, storyId: number, state: FightState, f: Fighter): OnMap | undefined {
   const board = boardNow(world, storyId);
-  const place = board && placeFor(board.ground, f.side, { personId: f.personId, size: sizeOf(world, storyId, f.personId) }, board.stands, state.fighters.filter((o) => o.side !== f.side).map((o) => o.personId));
+  const place = board && placeFor(board.ground, f.side, { personId: f.personId, size: sizeOf(world, storyId, f.personId), ...gillsOf(world, storyId, f.personId) }, board.stands, state.fighters.filter((o) => o.side !== f.side).map((o) => o.personId));
   return place ? { stands: [place] } : undefined;
 }
 
@@ -229,7 +233,10 @@ export function writeMove(world: WorldDb, storyId: number, tell: FightTell, more
   const scene = world.currentScene(storyId);
   if (!scene) throw new UserError("That story has no scene to fight in.", 404);
   const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, tell, ...more };
-  return world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: tellLine(tell), data: roll }).id;
+  const { id } = world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: tellLine(tell), data: roll });
+  // Whoever burns and comes under water burns no longer (docs/rulebook.md R284).
+  if (more.board?.stands || more.gives) settleDoused(world, storyId);
+  return id;
 }
 
 // ---- what somebody can do with their feet
@@ -260,7 +267,7 @@ export function runsOver(world: WorldDb, storyId: number, personId: number): boo
 }
 
 /** Whether what they go by now is their wings: whoever can fly does, as long as it takes them as far as their feet (docs/rulebook.md R236). */
-const onWings = (v: Vitals): boolean => v.fly !== undefined && v.fly.feet > 0 && v.speed === v.fly.feet;
+const onWings = (v: Vitals): boolean => v.fly !== undefined && v.fly.feet > 0 && v.speed === v.fly.feet && !v.sunk;
 
 /**
  * How high somebody of the fight is and what they have to go up or come down with now, or nothing for whoever does not
@@ -302,7 +309,7 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
   const prone = stance.prone.has(feetOf) || keyed(mine).includes("prone");
   const high = heightOf(lasting, feetOf);
   // Whoever lies on the ground crawls on what they have on their feet, whatever they fly.
-  const speed = Math.max(0, (prone && high === 0 ? (vitals.afoot ?? vitals.speed) : vitals.speed) - slowedBy(stance, feetOf));
+  const speed = Math.max(0, (prone && high === 0 && !vitals.sunk ? (vitals.afoot ?? vitals.speed) : vitals.speed) - slowedBy(stance, feetOf));
   const wings = !prone && onWings(vitals);
   const held = holding(lasting, personId);
   // "the Grappled target moves with it, costing it no extra movement": a Shambling Mound's (docs/rulebook.md R235).
@@ -332,8 +339,12 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
           ? `${me.name} follows a command this turn, and does nothing else.`
           : "";
   const left = turn?.left;
-  const feet = left && !cannot ? feetLeft(left, speed) : 0;
-  const dashed = left && !cannot ? feetLeft({ ...left, dashes: left.dashes + 1 }, speed) : 0;
+  const pace = (by: number): [number, number] => (left && !cannot ? [feetLeft(left, by), feetLeft({ ...left, dashes: left.dashes + 1 }, by)] : [0, 0]);
+  // Whoever has a Swim Speed goes by it in deep water, and by what they have on their feet out of it (docs/rulebook.md R284).
+  const dry = high > 0 || wings;
+  const fins = dry ? 0 : Math.max(0, (vitals.swim ?? 0) - slowedBy(stance, feetOf));
+  const gaits = fins > 0 && hasDeep(board.ground) ? { land: pace(Math.max(0, (vitals.afoot ?? vitals.speed) - slowedBy(stance, feetOf))), water: pace(fins) } : undefined;
+  const [feet, dashed] = gaits ? [Math.max(gaits.land[0], gaits.water[0]), Math.max(gaits.land[1], gaits.water[1])] : pace(speed);
   // Running or slipping away for a Bonus Action is a Rogue's Cunning Action and a Monk's from level 2, and some stat
   // blocks' (src/shared/rulebook-quick.ts). A companion does it at a word of its holder's, under Features.
   const quick = quickOf(sheetIn(world, storyId, personId));
@@ -368,7 +379,7 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
   const blink = turn?.mine && up(personId) ? board.blinks.get(personId) : undefined;
   return {
     personId,
-    walker: { ...at, ...(prone ? { crawls: true } : {}), ...(high > 0 || wings || unboundOf(lasting, personId) ? { flies: true as const } : {}), ...(drags ? { drags: true } : {}), ...(fears.length > 0 ? { fears } : {}), ...(traitOf(sheet, "passes") ? { through: true as const } : {}), ...(space ? { shares: space.foes ? ("foes" as const) : ("all" as const) } : {}) },
+    walker: { ...at, ...(prone ? { crawls: true } : {}), ...(high > 0 || wings || unboundOf(lasting, personId) ? { flies: true as const } : {}), ...(dry ? { dry: true as const } : {}), ...(fins > 0 ? { swims: true as const } : {}), ...(drags ? { drags: true } : {}), ...(fears.length > 0 ? { fears } : {}), ...(traitOf(sheet, "passes") ? { through: true as const } : {}), ...(space ? { shares: space.foes ? ("foes" as const) : ("all" as const) } : {}) },
     others,
     feet,
     dashed,
@@ -378,6 +389,7 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
     strikers: strikersAt(world, storyId, fight, me, board, up, along, wings),
     // A Champion's step after a Critical Hit gives no opening, and a Weretiger's prowl none: the first feet they walk.
     ...(left && stepFeet(left, speed) > 0 ? { slip: stepFeet(left, speed) } : {}),
+    ...(gaits && gaits.land[0] !== gaits.water[0] ? { gaits } : {}),
     bodies: board.stands.filter((s) => s.personId !== personId && s.personId !== body && !["dead", "gone"].includes(stateOf(s.personId))),
     cannot,
     areas: [...areasFor(world, storyId, feetOf, board), ...(wings ? [] : watersOf(body === undefined ? sheet : sheetIn(world, storyId, body), feetOf, board.ground))],
@@ -823,11 +835,11 @@ export function spotFor(world: WorldDb, storyId: number, personId: number, targe
   const good = (at: Stand): number | null => {
     if (personId === targetId) return 0;
     if ("spell" in wants && wants.spell.space && !overlap(at, target)) return null;
-    const aim = aimAt(board.ground, at, target, { span: "attack" in wants ? wants.attack.span : "" }, ranged || "spell" in wants ? "ranged" : "melee", v.bodies, names, gap);
+    const aim = aimAt(board.ground, { ...at, ...(v.walker.dry ? { dry: true as const } : {}), ...(v.walker.swims ? { swims: true as const } : {}) }, target, "attack" in wants ? wants.attack : { span: "" }, ranged || "spell" in wants ? "ranged" : "melee", v.bodies, names, gap);
     if (aim.problem || (most !== null && aim.feet > most + ("spell" in wants ? wants.spell.area : 0))) return null;
     // A spell that goes out from its caster reaches as far as its area does.
     if ("spell" in wants && most === null && wants.spell.area > 0 && aim.feet > wants.spell.area) return null;
-    const spoilt = ranged && (aim.longRange || foes.some((f) => squaresApart(at, f) <= 1));
+    const spoilt = aim.drags !== undefined || (ranged && (aim.longRange || foes.some((f) => squaresApart(at, f) <= 1)));
     return (spoilt ? SPOILT : 0) + (aim.cover === "none" ? 0 : COVERED);
   };
   const flat = bestSpot(waysOf(board.ground, v, v.feet - (rise?.feet ?? 0)), v, good, false);

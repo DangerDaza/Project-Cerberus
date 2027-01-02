@@ -119,6 +119,8 @@ import { wieldingNow } from "./wield.ts";
 import { eats } from "./goods.ts";
 import { isMagic } from "../../shared/rulebook-spell-weapons.ts";
 import { aimAt, ranAt, standOf, type Aim } from "../../shared/rulebook-board.ts";
+import type { Armed } from "../../shared/rulebook-water.ts";
+import { swimmerAt } from "./water.ts";
 import { feetApart } from "../../shared/rulebook-map.ts";
 import { chained } from "../../shared/rulebook-spills.ts";
 import { boardNow } from "./board.ts";
@@ -250,14 +252,14 @@ function byHand(world: WorldDb, storyId: number, raw: unknown): { attacker: { id
 }
 
 /** What the map says of an attack: how far, past what, and why not. Null when the fight is on none. */
-export function mapAim(world: WorldDb, storyId: number, by: number, target: { id: number; name: string }, attack: Pick<Attack, "span">, how: "melee" | "ranged"): Aim | null {
+export function mapAim(world: WorldDb, storyId: number, by: number, target: { id: number; name: string }, attack: Armed, how: "melee" | "ranged"): Aim | null {
   const board = boardNow(world, storyId);
   const from = board && standOf(board, by);
   const to = board && standOf(board, target.id);
   if (!board || !from || !to) return null;
   const events = bookEvents(world, storyId);
   const bodies = board.stands.filter((s) => standingNow(world, storyId, s.personId, events).state !== "dead");
-  return aimAt(board.ground, from, to, attack, how, bodies, { target: target.name }, gapOf(lastingNow(world, storyId), by, target.id));
+  return aimAt(board.ground, swimmerAt(world, storyId, from), to, attack, how, bodies, { target: target.name }, gapOf(lastingNow(world, storyId), by, target.id));
 }
 
 function attackOnce(world: WorldDb, storyId: number, raw: unknown, opts: AttackOpts): DiceRoll {
@@ -593,6 +595,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       targetFeatures: sheetIn(world, storyId, target.id).features,
       untrained: hindersOf(sheet).untrained,
       ...(wield.heavy ? { heavy: wield.heavy } : {}),
+      ...(aim?.drags ? { drags: aim.drags } : {}),
       ...(strike.advantage || mark?.advantage ? { advantage: strike.advantage ?? mark!.advantage! } : {}),
       ...(strike.forgo ? { forgo: true } : {}),
       ...(plainly ? { plain: plainly } : {}),

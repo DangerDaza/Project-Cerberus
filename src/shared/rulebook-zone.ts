@@ -393,7 +393,7 @@ export interface AreaMet extends AreaView {
 export function walkedGround(ground: Ground, areas: readonly AreaView[]): Ground {
   const rough = new Set(areas.filter((a) => a.rough).flatMap((a) => a.squares));
   if (rough.size === 0) return ground;
-  return { ...ground, rows: ground.rows.map((row, y) => [...row].map((c, x) => (c === "." && rough.has(`${x},${y}`) ? "~" : c)).join("")) };
+  return { ...ground, rows: ground.rows.map((row, y) => [...row].map((c, x) => (!rough.has(`${x},${y}`) ? c : c === "." ? "~" : c === "D" ? "d" : c)).join("")) };
 }
 
 export const samePlace = (a: AreaAt, b: AreaAt): boolean => sameSquare(a.from, b.from);

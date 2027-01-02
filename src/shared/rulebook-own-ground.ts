@@ -12,13 +12,15 @@ export interface OwnGround {
   name: string;
   rows: string[];
   begins: Record<Side, Square>;
+  /** All of it is under water (docs/rulebook.md R284). */
+  deep?: true;
 }
 
 export const OWN_GROUNDS_MOST = 40;
 /** How many squares a side of one has, at the least and at the most. 30 squares are 150 feet. */
 export const GROUND_LEAST = 6;
 export const GROUND_MOST = 30;
-const LETTERS = /^[.#To~w]+$/;
+const LETTERS = /^[.#To~wD]+$/;
 
 /** One as it was sent or kept, or why it cannot be one. */
 export function readOwnGround(raw: unknown): { ground: OwnGround; error?: undefined } | { ground?: undefined; error: string } {
@@ -40,7 +42,7 @@ export function readOwnGround(raw: unknown): { ground: OwnGround; error?: undefi
   if (mine.x === theirs.x && mine.y === theirs.y) return { error: "The two sides begin on the same square. Put them apart." };
   if (!reaches(rows, mine, theirs)) return { error: "There is no way from one side to the other. Leave a gap in the walls." };
   const id = typeof r.id === "string" && /^own-\d{1,6}$/.test(r.id) ? r.id : "";
-  return { ground: { id, name, rows: [...rows], begins: { with: mine, against: theirs } } };
+  return { ground: { id, name, rows: [...rows], begins: { with: mine, against: theirs }, ...(r.deep === true ? { deep: true as const } : {}) } };
 }
 
 /** As a fight is put on it. */

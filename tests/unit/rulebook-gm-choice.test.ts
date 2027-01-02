@@ -123,7 +123,7 @@ describe("what hurts a Fire Elemental", () => {
     expect(traitOf(beast("Fire Elemental"), "douses")).toMatchObject({ name: "Water Susceptibility", does: { part: { count: 1, sides: 6, kind: "Cold" }, feet: 5 } });
     const ford = GROUNDS.find((g) => g.id === "ford")!;
     expect(waterOf(ford).length).toBeGreaterThan(40);
-    expect(GROUNDS.filter((g) => waterOf(g).length > 0).map((g) => g.id)).toEqual(["ford"]);
+    expect(GROUNDS.filter((g) => waterOf(g).length > 0).map((g) => g.id)).toEqual(["ford", "shore", "under"]);
     expect(waterOf(groundFromWords({ place: "The riverbank below the mill" }, 1)).length).toBeGreaterThan(20);
     expect(waterOf(groundFromWords({ place: "A garden with a pond" }, 1)).length).toBeGreaterThan(0);
     const own = { name: "The weir", rows: ["......", "..ww..", "..ww..", "......", "......", "......"], begins: { with: { x: 0, y: 0 }, against: { x: 5, y: 5 } } };

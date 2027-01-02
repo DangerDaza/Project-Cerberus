@@ -12,7 +12,9 @@ export type Does =
   /** A jump this far, for so many feet of their movement. */
   | { is: "leaps"; feet: number; costs: number }
   /** Straight at an enemy they can see, as far as their Speed or half of it takes them. */
-  | { is: "charges"; half: boolean }
+  | { is: "charges"; half: boolean; /** It swims there: as far as its Swim Speed, and only through deep water (docs/rulebook.md R284). */ swims?: true }
+  /** Under water, as far as its Swim Speed or half of it with no opening for anyone. */
+  | { is: "darts"; half: boolean }
   /** Right after damage to somebody Bloodied: half their Speed to move, and one attack more, with this one. */
   | { is: "rampages"; attack: string }
   /** Somebody held by what another of their actions left is drawn toward them. */
@@ -24,12 +26,14 @@ export type Does =
   /** Everybody they have hold of is drawn toward them: an action, and one of those a Multiattack holds (a Roper's Reel; docs/rulebook.md R273). */
   | { is: "hauls"; feet: number };
 
-/** Whether it is an action, and no Bonus Action. */
+/** Whether it draws in everybody they hold, which a Multiattack has in it. */
 export const isHaul = (rush: Pick<Rush, "does">): boolean => rush.does.is === "hauls";
 
 export interface Rush {
   /** Its name, without how often it can be used. */
   name: string;
+  /** It takes the action, and no Bonus Action. */
+  action?: true;
   limit?: ActLimit;
   does: Does;
   /** What of it is for the story to tell. */
@@ -39,6 +43,7 @@ export interface Rush {
 }
 
 const IT = "[\\w -]+?";
+const DARTS = `^While underwater, the ${IT} moves up to (half )?its Swim Speed without provoking Opportunity Attacks\\.$`;
 
 const READS: readonly { says: RegExp; reads: (m: RegExpExecArray) => { does: Does; yours?: string } }[] = [
   {
@@ -53,6 +58,10 @@ const READS: readonly { says: RegExp; reads: (m: RegExpExecArray) => { does: Doe
   { says: new RegExp(`^The ${IT} jumps up to (\\d+) feet by spending (\\d+) feet of movement\\.$`), reads: (m) => ({ does: { is: "leaps", feet: Number(m[1]), costs: Number(m[2]) } }) },
   // "or Burrow Speed": through the earth there is no map.
   { says: new RegExp(`^The ${IT} moves up to (half )?its Speed(?: or Burrow Speed)? straight toward an enemy it can (?:see|sense)\\.$`), reads: (m) => ({ does: { is: "charges", half: m[1] !== undefined } }) },
+  // monsters-a-z/sahuagin-warrior
+  { says: new RegExp(`^The ${IT} swims up to its Swim Speed straight toward an enemy it can see\\.$`), reads: () => ({ does: { is: "charges", half: false, swims: true } }) },
+  // animals/giant-seahorse
+  { says: new RegExp(DARTS), reads: (m) => ({ does: { is: "darts", half: m[1] !== undefined } }) },
   {
     says: new RegExp(`^Immediately after dealing damage to a creature that (?:is|was) already Bloodied, the ${IT} (?:moves|can move) up to half its Speed, and it makes one (${IT}) attack\\.$`),
     reads: (m) => ({ does: { is: "rampages", attack: m[1]! } }),
@@ -74,8 +83,12 @@ const HAULS = new RegExp(`^The ${IT} pulls each creature Grappled by it up to (\
 export function readRush(act: ActWords): Rush | undefined {
   const text = words(act.text);
   if (!act.bonus) {
-    const m = act.trait || act.legend || act.reaction ? null : HAULS.exec(text);
-    return m ? { ...limitOf(act.name), does: { is: "hauls", feet: Number(m[1]) }, yours: "", text } : undefined;
+    if (act.trait || act.legend || act.reaction) return undefined;
+    const m = HAULS.exec(text);
+    if (m) return { ...limitOf(act.name), action: true, does: { is: "hauls", feet: Number(m[1]) }, yours: "", text };
+    // animals/seahorse: the small one's takes its action.
+    const darts = new RegExp(DARTS).exec(text);
+    return darts ? { ...limitOf(act.name), action: true, does: { is: "darts", half: darts[1] !== undefined }, yours: "", text } : undefined;
   }
   for (const { says, reads } of READS) {
     const m = says.exec(text);

@@ -18,6 +18,7 @@ import { drainedOf, type Given } from "../../shared/rulebook-lasting.ts";
 import { formFromStatBlock } from "../../shared/rulebook-sheet.ts";
 import { beastNamed, shapedSheet, type BeastForm } from "../../shared/rulebook-shape.ts";
 import type { UseEvent } from "../../shared/rulebook-classes.ts";
+import { grown } from "../../shared/rulebook-gills.ts";
 import { headsOf, withHeads } from "../../shared/rulebook-heads.ts";
 import { inForm, shiftOf } from "../../shared/rulebook-forms.ts";
 import { bodyOf, inBody } from "../../shared/rulebook-possess.ts";
@@ -98,7 +99,9 @@ export const hasAnother = (world: WorldDb, storyId: number, personId: number, th
  * equipment/adventuring-gear/torch-1-cp: "you can attack with the Torch, using it as a Simple Melee weapon. On a hit,
  * the target takes 1 Fire damage." So it is there for as long as one burns in their hand.
  */
-function torchIn(sheet: Sheet, on: readonly Given[], personId: number): Sheet {
+function torchIn(plain: Sheet, on: readonly Given[], personId: number): Sheet {
+  // And what Alter Self has them strike with (docs/rulebook.md R285).
+  const sheet = grown(plain, on, personId);
   const own = sheet.attacks ?? [];
   if (!inHand(on, personId).some((g) => g.source === TORCH_NAME) || own.some((a) => a.name === TORCH_NAME)) return sheet;
   return { ...sheet, attacks: [...own, { name: TORCH_NAME, reach: "melee", span: "reach 5 ft.", bonus: abilityModifier(sheet.scores.str) + sheet.proficiency, damage: [{ count: 0, sides: 0, plus: 1, kind: "Fire" }], rider: "" }] };
@@ -106,7 +109,7 @@ function torchIn(sheet: Sheet, on: readonly Given[], personId: number): Sheet {
 
 /** What has taken from somebody's scores in this story until a Long Rest, and from what they wear and wield until it is mended, the torches that burn, how many heads a Hydra has, which form a Werewolf is in, and whose body a Ghost has. Nearly no story has any, so its lines are read only where one does. */
 const takes = (world: WorldDb, storyId: number): Given[] =>
-  world.listMessages(storyId).some((m) => m.kind === "dice" && m.data && /"what":"(?:drained|eaten|glows|heads|formed|possessed)"/.test(m.data)) ? lastingNow(world, storyId).filter((g) => g.what === "formed" || g.what === "possessed" || g.what === "drained" || g.what === "eaten" || g.what === "glows" || g.what === "heads") : [];
+  world.listMessages(storyId).some((m) => m.kind === "dice" && m.data && /"what":"(?:drained|eaten|glows|heads|formed|possessed|altered)"/.test(m.data)) ? lastingNow(world, storyId).filter((g) => g.what === "formed" || g.what === "possessed" || g.what === "drained" || g.what === "eaten" || g.what === "glows" || g.what === "heads" || g.what === "altered") : [];
 
 /** Everyone's sheets as a story plays them now. */
 export function sheetsIn(world: WorldDb, storyId: number): Record<number, Sheet> {

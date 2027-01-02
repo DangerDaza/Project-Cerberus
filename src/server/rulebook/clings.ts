@@ -108,7 +108,7 @@ export function chokesAtTurnEnd(world: WorldDb, storyId: number, state: FightSta
       tells(world, storyId, wardSays(g.who), { lifts: [{ personId, what: "deathward", by: ward.by, source: ward.source }] });
       continue;
     }
-    tells(world, storyId, chokesSays(g.who, level - others, dies), { gives: [{ what: "choking", personId, who: g.who, by: g.by, source: g.source, until: "fight", upon: g.upon!, amount: (g.amount ?? 0) + 1 }] });
+    tells(world, storyId, chokesSays(g.who, level - others, dies), { gives: [{ what: "choking", personId, who: g.who, by: g.by, source: g.source, until: "fight", ...(g.upon !== undefined ? { upon: g.upon } : {}), amount: (g.amount ?? 0) + 1 }] });
     if (dies) apart(() => void changeHitPoints(world, storyId, { personId, action: "dead" }, { writing: false, began: true }));
   }
 }

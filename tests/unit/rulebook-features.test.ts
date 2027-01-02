@@ -92,6 +92,8 @@ const SENTENCES: Record<FeatureId, string> = {
   "magic-resistance": "",
   "pack-tactics": "",
   "breathes-water": "",
+  "water-only": "",
+  "long-breath": "",
   flyby: "",
   corrosive: "",
   stinging: "",
@@ -106,12 +108,12 @@ const SENTENCES: Record<FeatureId, string> = {
 
 describe("what the book says of each feature", () => {
   it("has the sentence the code follows, in the section the feature names", () => {
-    expect(all).toHaveLength(34);
-    expect(FEATURES_MOST).toBe(34);
-    expect(new Set(all.map((f) => f.id)).size).toBe(34);
+    expect(all).toHaveLength(36);
+    expect(FEATURES_MOST).toBe(36);
+    expect(new Set(all.map((f) => f.id)).size).toBe(36);
     for (const f of all) {
       // Printed in each stat block that has it, which the next test but one reads.
-      if (["magic-resistance", "pack-tactics", "breathes-water", "flyby", "corrosive", "stinging", "quick-dash", "quick-slip", "quick-hide", "gloom-hide"].includes(f.id)) continue;
+      if (["magic-resistance", "pack-tactics", "breathes-water", "water-only", "long-breath", "flyby", "corrosive", "stinging", "quick-dash", "quick-slip", "quick-hide", "gloom-hide"].includes(f.id)) continue;
       expect(words(f.section), f.name).toContain(SENTENCES[f.id as FeatureId]);
       expect(f.does.length, f.name).toBeGreaterThan(10);
     }

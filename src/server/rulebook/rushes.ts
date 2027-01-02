@@ -42,18 +42,20 @@ export function isRush(world: WorldDb, storyId: number, raw: unknown): boolean {
 /** How far a charge goes: their Speed, or half of it. */
 const chargeFeet = (speed: number, half: boolean): number => (half ? Math.floor(speed / 2) : speed);
 
-/** The way a charge takes at somebody on the map: undefined when the fight is on none, null when no step of it goes there. */
-export function chargeAt(world: WorldDb, storyId: number, person: Person, half: boolean, targetId: number): Way | null | undefined {
+/** The way a charge takes at somebody on the map: undefined when the fight is on none, null when no step of it goes there. `swims`: only through deep water. */
+export function chargeAt(world: WorldDb, storyId: number, person: Person, half: boolean, targetId: number, swims = false): Way | null | undefined {
   const board = boardNow(world, storyId);
   const v = walkOf(world, storyId, person.id, board);
   const target = board && standOf(board, targetId);
   if (!board || !v || !target) return undefined;
-  return straightWay(board.ground, v, target, chargeFeet(vitalsNow(world, storyId, person.id).speed, half));
+  const now = vitalsNow(world, storyId, person.id);
+  const ground = swims && !board.ground.deep ? { ...board.ground, rows: board.ground.rows.map((r) => r.replace(/[^Dd]/g, "#")) } : board.ground;
+  return straightWay(ground, v, target, chargeFeet(swims ? (now.sunk ? now.speed : 0) : now.speed, half));
 }
 
 /** What one of them takes of a turn, or why it cannot be paid. */
 const costOf = (left: TurnLeft, mine: boolean, sheet: Sheet, rush: Rush): Omit<Spends, "personId"> | { problem: string } =>
-  isHaul(rush) ? actCost(left, mine, sheet, rush.name) : ((lacks) => (lacks ? { problem: lacks } : { costs: ["bonus"] as const }))(missing(left, mine, ["bonus"]));
+  rush.action ? actCost(left, mine, sheet, rush.name) : ((lacks) => (lacks ? { problem: lacks } : { costs: ["bonus"] as const }))(missing(left, mine, ["bonus"]));
 
 /** Whom they have hold of. */
 const heldNow = (world: WorldDb, storyId: number, by: number): number[] => [...new Set(lastingNow(world, storyId).filter((g) => g.what === "grappled" && g.by === by).map((g) => g.personId))];
@@ -72,7 +74,7 @@ function marks(world: WorldDb, storyId: number, person: Person, rush: Rush): num
   const side = fight.fighters.find((f) => f.personId === person.id)?.side;
   return sceneIds(world, storyId).filter((id) => {
     if (!fight.fighters.some((f) => f.personId === id && f.side !== side) || standingNow(world, storyId, id).state !== "up") return false;
-    return reaches.far(id, { feet: Number.POSITIVE_INFINITY, sees: true }) === "" && chargeAt(world, storyId, person, does.half, id) !== null;
+    return reaches.far(id, { feet: Number.POSITIVE_INFINITY, sees: true }) === "" && chargeAt(world, storyId, person, does.half, id, does.swims) !== null;
   });
 }
 
@@ -85,7 +87,9 @@ function rushWhy(world: WorldDb, storyId: number, person: Person, rush: Rush): s
   const cost = turn ? costOf(turn.left, turn.mine, sheetIn(world, storyId, person.id), rush) : undefined;
   if (cost && "problem" in cost) return cost.problem;
   if (does.is === "hauls") return heldNow(world, storyId, person.id).length > 0 ? "" : "They have hold of nobody.";
-  const { speed } = vitalsNow(world, storyId, person.id);
+  const { speed, sunk, swim } = vitalsNow(world, storyId, person.id);
+  // Without a map nobody is known to be under water.
+  if ((does.is === "darts" || (does.is === "charges" && does.swims)) && !(sunk && swim)) return "They do that under water only.";
   if (does.is === "leaps" || does.is === "charges") {
     if (countedConditions(world, storyId, person.id).some((c) => bookCondition(c.name)?.key === "prone")) return `They are on the ground, and ${does.is === "leaps" ? "do not jump" : "charge nobody"} from there.`;
     if (speed <= 0 || turn?.left.still) return "They cannot move from where they are.";
@@ -101,9 +105,9 @@ function rushWhy(world: WorldDb, storyId: number, person: Person, rush: Rush): s
     if (!attacksOf(sheetIn(world, storyId, person.id)).some((a) => a.name === does.attack)) return `Their sheet has no ${does.attack}.`;
     if (!turn || bloodOn(linesNow(world, storyId), person.id) === undefined) return "It comes right after they damage somebody who was Bloodied already.";
   }
-  if (does.is === "prowls" && turn && (speed <= 0 || turn.left.still)) return "They cannot move from where they are.";
+  if ((does.is === "prowls" || does.is === "darts") && turn && (speed <= 0 || turn.left.still)) return "They cannot move from where they are.";
   if ((does.is === "hastens" || does.is === "prowls") && !turn) return "It is for a fight, where feet are counted.";
-  if (does.is === "charges" && marks(world, storyId, person, rush).length === 0) return "There is no enemy they can see and run straight at.";
+  if (does.is === "charges" && marks(world, storyId, person, rush).length === 0) return `There is no enemy they can see and ${does.swims ? "swim" : "run"} straight at.`;
   if (does.is === "reels" && marks(world, storyId, person, rush).length === 0) return `Nobody within ${does.within} feet of them is held by their ${does.by}.`;
   return "";
 }
@@ -117,9 +121,9 @@ export function rushViews(world: WorldDb, storyId: number, person: Person): Acti
       name: rush.name,
       feature: rush.name,
       says: rush.text,
-      takes: isHaul(rush) ? "action" : "bonus",
-      costs: isHaul(rush) ? "" : "a Bonus Action",
-      asks: aims ? [{ kind: "target", label: rush.does.is === "charges" ? "Who they run at" : "Who they pull closer", self: false, others: true, only: marks(world, storyId, person, rush) }] : [],
+      takes: rush.action ? "action" : "bonus",
+      costs: rush.action ? "" : "a Bonus Action",
+      asks: aims ? [{ kind: "target", label: rush.does.is === "charges" ? (rush.does.swims ? "Who they swim at" : "Who they run at") : "Who they pull closer", self: false, others: true, only: marks(world, storyId, person, rush) }] : [],
       why: rushWhy(world, storyId, person, rush),
     };
   });
@@ -137,7 +141,7 @@ export function useRush(world: WorldDb, storyId: number, raw: unknown, opts: { w
   if (does.is === "charges" || does.is === "reels") {
     if (!target) throw new UserError(`Say who ${rush.name} is for.`);
     mustReach(world, storyId, person, target);
-    if (!marks(world, storyId, person, rush).includes(target.id)) throw new UserError(does.is === "charges" ? `${person.name} cannot run straight at ${target.name} from where they are.` : `${target.name} is not held by ${person.name}'s ${does.by}, or is more than ${does.within} feet away.`, 409);
+    if (!marks(world, storyId, person, rush).includes(target.id)) throw new UserError(does.is === "charges" ? `${person.name} cannot ${does.swims ? "swim" : "run"} straight at ${target.name} from where they are.` : `${target.name} is not held by ${person.name}'s ${does.by}, or is more than ${does.within} feet away.`, 409);
   }
   const tether = does.is === "teleports" ? tetheredIn(lastingNow(world, storyId), person.id) : undefined;
   if (tether) throw new UserError(tetheredWhy(person.name, world.getPerson(tether.by)?.name ?? "What holds them", tether), 409);
@@ -156,10 +160,13 @@ export function useRush(world: WorldDb, storyId: number, raw: unknown, opts: { w
     spends = { costs: ["bonus"], feet: does.costs };
     says = `${person.name} springs, and can come down anywhere within ${does.feet} feet.`;
   } else if (does.is === "charges") {
-    way = chargeAt(world, storyId, person, does.half, target!.id);
+    way = chargeAt(world, storyId, person, does.half, target!.id, does.swims);
     // On a map the run is made at once: it takes as many feet as it gives, and nothing of their own.
     spends = { costs: ["bonus"], gives: { feet: way ? way.feet : chargeFeet(vitalsNow(world, storyId, person.id).speed, does.half) } };
-    says = `${person.name} charges straight at ${target!.name}.`;
+    says = `${person.name} ${does.swims ? "shoots through the water" : "charges"} straight at ${target!.name}.`;
+  } else if (does.is === "darts") {
+    spends = { costs: ["bonus"], gives: { step: does.half ? true : "whole" } };
+    says = `${person.name} is off in a burst of bubbles: up to ${does.half ? "half their" : "their whole"} Swim Speed, with no opening for anyone.`;
   } else if (does.is === "rampages") {
     spends = { costs: ["bonus"], gives: { half: true, blow: does.attack } };
     says = `The sight of blood drives ${person.name} on: up to half their Speed, and one ${does.attack} more.`;
@@ -178,7 +185,7 @@ export function useRush(world: WorldDb, storyId: number, raw: unknown, opts: { w
     spends = { costs: ["bonus"], dash: true };
     says = `${person.name} moves twice as fast, and nobody gets an opening at them.`;
   }
-  const paid = charge(world, storyId, person, ({ left, mine }) => ((cost) => ("problem" in cost || isHaul(rush) ? cost : spends))(costOf(left, mine, sheet, rush)));
+  const paid = charge(world, storyId, person, ({ left, mine }) => ((cost) => ("problem" in cost || isHaul(rush) ? cost : rush.action ? { ...cost, ...(spends.gives ? { gives: spends.gives } : {}) } : spends))(costOf(left, mine, sheet, rush)));
   const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...paid, ...(away.length > 0 ? { away } : {}) };
   const first = writeRoll(world, { storyId, sceneId: scene.id, text: `Special action. ${person.name} uses ${rush.name}. ${says}`, data: roll }).id;
   if (way) {

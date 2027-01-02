@@ -12,6 +12,7 @@ import { ownDoes } from "./rulebook-own-now.ts";
 import { DAMAGE_TYPES } from "./rulebook-full.ts";
 import { armorNamed, eatenTo } from "./rulebook-armor.ts";
 import { BOND_PLUS, ETHEREAL, bondOf, bondShared, outside, owesFor, shieldBurns, takenIn, unboundOf, wardSpent, whereGone } from "./rulebook-wards.ts";
+import { AQUATIC, LOOKS } from "./rulebook-alter.ts";
 import { RIDES } from "./rulebook-mind.ts";
 import { isSung } from "./rulebook-song.ts";
 import { bondOn, bondStands } from "./rulebook-bonds.ts";
@@ -327,6 +328,12 @@ export const GIVEN_IDS = [
   "attached",
   /** They cannot breathe: a level of Exhaustion as each of their turns ends, `amount` of them so far, all gone when they can breathe again. It is no condition. */
   "choking",
+  /** They hold their breath where there is no air for them: `amount` is the last round of the fight it lasts (src/shared/rulebook-water.ts; docs/rulebook.md R284). It is no condition. */
+  "breath",
+  /** They breathe under water as they do in the air (Water Breathing). It is no condition. */
+  "breathes",
+  /** Their Alter Self: `word` is the option they have now (src/shared/rulebook-alter.ts; docs/rulebook.md R285). It is no condition. */
+  "altered",
   /** They are inside whoever did it, who swallowed them whole (docs/rulebook.md R234): nothing outside gets to them, and they at nothing outside. It is no condition; what goes with it rides on it. */
   "swallowed",
   /** Whoever did it is inside them and has their body (a Ghost's Possession; src/shared/rulebook-possess.ts; docs/rulebook.md R276). `as`: that one's name. It is no condition; Incapacitated rides on it. */
@@ -1552,6 +1559,9 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   possessed: (g) => `${g.as ?? "somebody"} is inside ${g.who} and has their body`,
   swept: (g) => `${g.who} is in the space of whoever holds them, and goes where that one goes`,
   choking: (g) => `${g.who} cannot breathe, and takes a level of Exhaustion as each of their turns ends${g.amount ? ` (${g.amount} so far)` : ""}`,
+  breath: (g) => `${g.who} holds their breath, which lasts to the end of round ${g.amount ?? 0}`,
+  breathes: (g) => `${g.who} breathes under water`,
+  altered: (g) => (g.word === AQUATIC ? `${g.who} breathes under water and swims as fast as they walk` : g.word === LOOKS ? `${g.who} looks like somebody else` : `${g.who} has ${(g.word ?? "claws").toLowerCase()} to strike with`),
   eaten: (g) => (allEaten(g) ? `nothing is left of ${g.who}'s ${g.word}` : `${g.who}'s ${g.word} gives ${eatenTo(g.word ?? "", g.amount ?? 0).by} less to ${armorNamed(g.word ?? "") ? "their Armor Class" : "its attack rolls"}`),
   split: (g) => `${g.who} came apart, and is ${(g.amount ?? 1) > 1 ? `${g.amount} sizes` : "one size"} smaller`,
   limbs: (g) => `${g.who} is short of ${(g.amount ?? 1) > 1 ? `${g.amount} limbs` : "a limb"}, with a level of Exhaustion for ${(g.amount ?? 1) > 1 ? "each" : "it"}`,

@@ -109,6 +109,7 @@ import { nearbyEnds } from "./nearby.ts";
 import { settleBeads } from "./bead.ts";
 import { liesProne, settleFalls } from "./height.ts";
 import { settleHolds } from "./hold.ts";
+import { breathsAtTurnEnd, settleDoused } from "./water.ts";
 import { ownGrounds } from "./grounds.ts";
 
 /** Everything a fight has done in a story as it stands, oldest first. A new scene ends a fight. */
@@ -311,6 +312,7 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   settleWards(world, storyId);
   settleBeads(world, storyId);
   settleFalls(world, storyId);
+  settleDoused(world, storyId);
   settleMinds(world, storyId);
   if (!legend) {
     mindEnds(world, storyId, state.turn);
@@ -354,6 +356,8 @@ function turnEnds(world: WorldDb, storyId: number, sceneId: number, state: Fight
   ragesAtTurnEnd(world, storyId, sceneId, state);
   // A saving throw that is made again as a turn ends is made now (lasting.ts).
   savesAtTurnEnd(world, storyId, state);
+  // Whoever has no air where they are holds their breath, for as long as it lasts (water.ts; docs/rulebook.md R284).
+  breathsAtTurnEnd(world, storyId, state);
   // Whoever has no breath is a level of Exhaustion worse as their turn ends (clings.ts; docs/rulebook.md R222).
   chokesAtTurnEnd(world, storyId, state);
   // What is inside somebody is digested as that one's turn ends, or let out again (swallow.ts; docs/rulebook.md R234).

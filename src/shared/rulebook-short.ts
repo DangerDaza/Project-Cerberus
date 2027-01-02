@@ -4,6 +4,7 @@
 //
 // Nothing here is sent to an AI: what the narrator reads is the line itself, unchanged.
 
+import { AQUATIC, LOOKS } from "./rulebook-alter.ts";
 import { headCount } from "./rulebook-heads.ts";
 import { curseShort } from "./rulebook-curses.ts";
 import type { AttackRoll } from "./rulebook-attack.ts";
@@ -145,6 +146,9 @@ export function givenShort(g: Given): string {
     possessed: `possessed by ${g.as ?? "somebody"}`,
     swept: "swept up",
     choking: g.amount ? `cannot breathe, exhaustion ${g.amount}` : "cannot breathe",
+    breath: `holding their breath, to round ${g.amount ?? 0}`,
+    breathes: "breathes under water",
+    altered: g.word === AQUATIC ? "gills and webbed fingers" : g.word === LOOKS ? "changed looks" : (g.word ?? "claws").toLowerCase(),
     unhealed: "cannot be healed",
     guarded: "protected from evil and good",
     shunned: "harder to hit for fey, fiends and the like",

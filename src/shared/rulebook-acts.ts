@@ -100,6 +100,8 @@ export interface Act {
   feeds?: DamagePart;
   /** Their Hit Point maximum is lower by the damage they took, or by what they took of one type. `heals`: whoever did it regains as much. `either`: on a success too. */
   drains?: { kind?: DamageType; heals?: true; either?: true };
+  /** "Being underwater doesn't grant Resistance to this Fire damage." (docs/rulebook.md R284). */
+  scalds?: true;
   /** What a failure leaves on them that ends by itself or by a saving throw. */
   leaves: Leaves[];
   grip?: ActGrip;
@@ -466,8 +468,8 @@ export function readAct(act: ActWords): Act | undefined {
   if (either !== undefined) {
     const drains = failOf(either)?.read.drains;
     if (drains) read.drains = { ...drains, either: true };
-    // "Being underwater doesn't grant Resistance to this Fire damage": nobody here has it for that, so there is nothing to say.
-    else if (!/^Being underwater doesn[\u2019']t grant Resistance to this \w+ damage\.?$/.test(either)) yours.push(either);
+    else if (/^Being underwater doesn[\u2019']t grant Resistance to this Fire damage\.?$/.test(either)) read.scalds = true;
+    else yours.push(either);
   }
   const success = said.get("Success") ?? "";
   const half = /^Half damage(?: only)?\.$/.test(success);

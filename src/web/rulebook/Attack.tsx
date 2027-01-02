@@ -190,7 +190,8 @@ export function AttackForm({
   const under = (key: string): boolean => own.some((n) => bookCondition(n)?.key === key);
   // On a map the squares say all of this, as the app will measure it when it rolls (src/server/rulebook/attack.ts).
   const [here, there] = [attacker, target].map((x) => (book.map && x ? standOf(book.map, x.personId) : undefined));
-  const measured = book.map && here && there && target ? aimAt(book.map.ground, here, there, attack, how, book.map.walks.find((w) => w.personId === attacker?.personId)?.bodies ?? [], { target: target.name }, Math.abs((book.map.heights?.[attacker?.personId ?? 0] ?? 0) - (book.map.heights?.[target.personId] ?? 0))) : null;
+  const walk = book.map?.walks.find((w) => w.personId === attacker?.personId);
+  const measured = book.map && here && there && target ? aimAt(book.map.ground, { ...here, ...(walk?.walker.dry ? { dry: true as const } : {}), ...(walk?.walker.swims ? { swims: true as const } : {}) }, there, attack, how, walk?.bodies ?? [], { target: target.name }, Math.abs((book.map.heights?.[attacker?.personId ?? 0] ?? 0) - (book.map.heights?.[target.personId] ?? 0))) : null;
   const aimed: AttackInput = {
     ...PLAIN_ATTACK,
     how,
@@ -217,6 +218,7 @@ export function AttackForm({
         targetFeatures: sheetOf(target.personId).features,
         untrained: attacker ? hindersOf(sheetOf(attacker.personId)).untrained : "",
         ...(wield?.heavy ? { heavy: wield.heavy } : {}),
+        ...(measured?.drags ? { drags: measured.drags } : {}),
         ...(strike.advantage ? { advantage: strike.advantage } : {}),
         ...(strike.forgo ? { forgo: true } : {}),
       })

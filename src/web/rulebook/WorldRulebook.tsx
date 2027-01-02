@@ -852,6 +852,7 @@ function SheetPage({
   // The feet of their wings, when they have any: left empty by nearly everybody (docs/rulebook.md R236).
   const [fly, setFly] = useState(startVitals.fly ? String(startVitals.fly.feet) : "");
   const [hovers, setHovers] = useState(startVitals.fly?.hover === true);
+  const [swim, setSwim] = useState(startVitals.swim ? String(startVitals.swim) : "");
   const [night, setNight] = useState(startVitals.darkvision ? String(startVitals.darkvision.feet) : "");
   const [nightMagic, setNightMagic] = useState(startVitals.darkvision?.magic === true);
   const [initiative, setInitiative] = useState(String(startVitals.initiative));
@@ -957,6 +958,7 @@ function SheetPage({
     setSpeed(String(v.speed));
     setFly(v.fly ? String(v.fly.feet) : "");
     setHovers(v.fly?.hover === true);
+    setSwim(v.swim ? String(v.swim) : "");
     setNight(v.darkvision ? String(v.darkvision.feet) : "");
     setNightMagic(v.darkvision?.magic === true);
     setInitiative(String(v.initiative));
@@ -1067,6 +1069,7 @@ function SheetPage({
     if (full) {
       sheet.vitals = { hpMax: numberOf(hpMax), ac: numberOf(ac), speed: numberOf(speed), initiative: signedOf(initiative), resist, immune, vulnerable, deathSaves };
       if (fly.trim() !== "" && numberOf(fly) !== 0) sheet.vitals.fly = { feet: numberOf(fly), ...(hovers ? { hover: true } : {}) };
+      if (swim.trim() !== "" && numberOf(swim) !== 0) sheet.vitals.swim = numberOf(swim);
       if (night.trim() !== "" && numberOf(night) !== 0) sheet.vitals.darkvision = { feet: numberOf(night), ...(nightMagic ? { magic: true } : {}) };
       if (proof.length > 0) sheet.vitals.proof = CONDITION_KEYS.filter((k) => proof.includes(k));
       const pool = hitKinds && pooledDice(hitKinds);
@@ -1095,7 +1098,7 @@ function SheetPage({
     if (!typedSheet()) return null;
     const sheet = sheetNow();
     const v = sheet.vitals;
-    if (full && v && [v.hpMax, v.ac, v.speed, v.fly?.feet ?? 0, v.darkvision?.feet ?? 0, v.initiative, v.hitDice?.count ?? 0].some((x) => Number.isNaN(x))) return null;
+    if (full && v && [v.hpMax, v.ac, v.speed, v.fly?.feet ?? 0, v.swim ?? 0, v.darkvision?.feet ?? 0, v.initiative, v.hitDice?.count ?? 0].some((x) => Number.isNaN(x))) return null;
     return sheet;
   }
 
@@ -1636,6 +1639,9 @@ function SheetPage({
               </Field>
               <Field label="Fly Speed, in feet">
                 <input type="number" value={fly} onChange={(e) => setFly(e.target.value)} min={0} max={SPEED_HIGH} step={5} placeholder="none" data-sheet-fly />
+              </Field>
+              <Field label="Swim Speed, in feet">
+                <input type="number" value={swim} onChange={(e) => setSwim(e.target.value)} min={0} max={SPEED_HIGH} step={5} placeholder="none" data-sheet-swim />
               </Field>
               <Field label="Darkvision, in feet">
                 <input type="number" value={night} onChange={(e) => setNight(e.target.value)} min={0} max={DARKVISION_HIGH} step={10} placeholder="their species'" data-sheet-darkvision />

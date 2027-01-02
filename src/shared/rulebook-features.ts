@@ -220,7 +220,23 @@ export const FEATURES = [
     name: "Breathes water",
     from: "A stat block's trait",
     section: "",
-    does: "Water keeps no air from them: a Water Elemental that has them does not suffocate them.",
+    does: "Water keeps no air from them: a Water Elemental that has them does not suffocate them, and in a fight under water their breath never runs out.",
+    full: true,
+  },
+  {
+    id: "water-only",
+    name: "Breathes only water",
+    from: "A stat block's trait",
+    section: "",
+    does: "In a fight on a map it holds its breath out of the water, and suffocates when that has run out.",
+    full: true,
+  },
+  {
+    id: "long-breath",
+    name: "Holds its breath",
+    from: "A stat block's trait",
+    section: "",
+    does: "It holds its breath for so long that no fight outlasts it.",
     full: true,
   },
   {
@@ -360,6 +376,10 @@ export function featuresFromStatBlock(block: { sections: readonly { title?: stri
   if (names.has("Pack Tactics")) out.push("pack-tactics");
   // "The dragon can breathe air and water." "The shark can breathe only underwater."
   if (["Amphibious", "Limited Amphibiousness", "Water Breathing"].some((n) => names.has(n))) out.push("breathes-water");
+  // "It can hold its breath for 1 hour outside water": an octopus' is part of what it breathes, and a hippopotamus' is a trait of its own.
+  const breath = entries.filter((e) => e.name === "Water Breathing" || e.name === "Hold Breath").map((e) => e.text ?? "");
+  if (breath.some((t) => /\bcan breathe only underwater\./.test(t))) out.push("water-only");
+  if (breath.some((t) => /\bcan hold its breath for (?:\d+ minutes|\d+ hours?)\b/.test(t))) out.push("long-breath");
   // "The owl doesn't provoke an Opportunity Attack when it flies out of an enemy's reach."
   if (names.has("Flyby")) out.push("flyby");
   // monsters-a-z/black-pudding and gray-ooze. Only the pudding's says what touching it does: "A creature that hits the

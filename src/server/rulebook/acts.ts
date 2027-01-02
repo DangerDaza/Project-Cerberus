@@ -561,7 +561,9 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
     if (evades) save.because.push(save.success ? "Evasion: no damage on a success." : "Evasion: half the damage on a failure.");
     const part = evades ? (save.success ? 0 : 0.5) : save.success ? (act!.half ? 0.5 : 0) : 1;
     if (part === 0 && !fells) return nothing;
-    const vitals = vitalsNow(world, storyId, target.id);
+    const own = vitalsNow(world, storyId, target.id);
+    // The Resistance to Fire that is the water's alone does nothing against steam.
+    const vitals = act!.scalds && own.doused ? { ...own, resist: own.resist.filter((kind) => kind !== "Fire") } : own;
     // rules-glossary/rules-definitions/round-down. Half of each kind of it, since each meets their defences by itself.
     const lot = rolled.map((d) => ({ ...d, total: part === 1 ? d.total : Math.floor(d.total / 2) }));
     const took = damageTaken(lot, vitals);

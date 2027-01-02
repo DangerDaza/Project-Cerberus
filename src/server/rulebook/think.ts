@@ -22,7 +22,8 @@ import { criesOf } from "../../shared/rulebook-cries.ts";
 import { isToggle, veiledBy, veilsOf } from "../../shared/rulebook-veils.ts";
 import { bestOf, holds, readMultiattack } from "../../shared/rulebook-multiattack.ts";
 import { canSlip, rangeOf, standOf, wayTo, waysOf, type Way } from "../../shared/rulebook-board.ts";
-import { coverOf, drawnTo, feetApart, SQUARE_FEET, type Stand } from "../../shared/rulebook-map.ts";
+import { coverOf, drawnTo, feetApart, hasDeep, SQUARE_FEET, type Stand } from "../../shared/rulebook-map.ts";
+import { dragsWhy, shortWhy } from "../../shared/rulebook-water.ts";
 import { ROLLING, reachFeet } from "../../shared/rulebook-area.ts";
 import { spellArea } from "../../shared/rulebook-zone.ts";
 import { ATTACK_EFFECTS, PLAIN_ATTACK, attacksOf, averageOf, conditionsFor, planAttack, type Attack, type DamagePart } from "../../shared/rulebook-attack.ts";
@@ -100,6 +101,7 @@ import { lastingNow, leanNow, linesNow, pay, stanceNow, turnLeftNow } from "./st
 import { cryFor, cryWhy } from "./cries.ts";
 import { useFeature, usesView } from "./uses.ts";
 import { vitalsNow } from "./used.ts";
+import { swimmerAt } from "./water.ts";
 import { cutters, limbsCut, planCut } from "./web.ts";
 import { wieldable } from "./wield.ts";
 
@@ -251,8 +253,16 @@ function deedsOf(m: Mind): Deed[] {
     return list.reduce<Fighter | undefined>((b, f) => (b && feet(b) <= feet(f) ? b : f), undefined);
   };
 
+  const board = m.onMap ? boardNow(world, storyId) : null;
+  const placeOf = (x: number): Stand | undefined => (board ? standOf(board, x) : undefined);
+
   // ---- odds
 
+  /** Whether the water somebody is in drags on that attack of theirs (docs/rulebook.md R284). */
+  const dragged = (by: number, a: Attack): boolean => {
+    const from = board && hasDeep(board.ground) ? placeOf(by) : undefined;
+    return from !== undefined && dragsWhy(board!.ground, swimmerAt(world, storyId, from), a, a.reach === "ranged" ? "ranged" : "melee") !== "";
+  };
   /** How likely an attack of somebody's hits, and what it deals to them. */
   const blowOf = (by: number, at: number, a: Attack): Blow => once(`blow ${by} ${at} ${a.name} ${a.reach}`, () => {
     const lean = leanAt(by, at);
@@ -263,7 +273,7 @@ function deedsOf(m: Mind): Deed[] {
     const asks = readRider(a.rider).flatMap((p) => p.does ?? []);
     const scene: RiderScene = asks.length === 0 ? {} : { worn: bloodied(stands.get(by)!, vitals.get(by)!.hpMax), bloodied: bloodied(stands.get(at)!, vitals.get(at)!.hpMax), hurt: stands.get(at)!.hp < vitals.get(at)!.hpMax, held: heldBy(lasting, at).some((g) => g.by === by), opening: state.round === 1 };
     const better = asks.some((d) => d.does === "better" && riderHolds(d.if, scene));
-    const plan = planAttack(a, conditions(by), conditions(at), vitals.get(at)!.ac, { ...LEAN, how: shot ? "ranged" : "melee", advantage: better || lean.better.length > 0, disadvantage: lean.worse.length > 0, close: !shot, crowded: shot && pressed(by), onGrappler: grips.length > 0 && grips.every((g) => g.by === at) }, { features: sheets.get(by)!.features, targetFeatures: sheets.get(at)!.features });
+    const plan = planAttack(a, conditions(by), conditions(at), vitals.get(at)!.ac, { ...LEAN, how: shot ? "ranged" : "melee", advantage: better || lean.better.length > 0, disadvantage: lean.worse.length > 0 || dragged(by, a), close: !shot, crowded: shot && pressed(by), onGrappler: grips.length > 0 && grips.every((g) => g.by === at) }, { features: sheets.get(by)!.features, targetFeatures: sheets.get(at)!.features });
     scene.advantage = plan.mode === "advantage";
     const own = asks.flatMap((d) => (d.does === "instead" && riderHolds(d.if, scene) ? [d.dice] : [])).at(-1);
     const more = asks.flatMap((d) => (d.does === "more" && riderHolds(d.if, scene) ? [d.dice] : []));
@@ -305,8 +315,6 @@ function deedsOf(m: Mind): Deed[] {
     return out;
   };
   /** What may land on one of theirs before their next turn: whoever holds or struck an enemy last is who it turns on. */
-  const board = m.onMap ? boardNow(world, storyId) : null;
-  const placeOf = (x: number): Stand | undefined => (board ? standOf(board, x) : undefined);
   const highOf = (x: number): number => once(`high ${x}`, () => heightOf(lasting, x));
   /** Whether an attack of somebody's gets that high before their turn is over, and on a map to a place, walking first. */
   const gets = (by: number, a: Attack, to: Stand | undefined, high: number): boolean => {
@@ -314,7 +322,7 @@ function deedsOf(m: Mind): Deed[] {
     const from = placeOf(by);
     if (!from || !to) return true;
     const feet = feetApart(from, to);
-    if (a.reach === "ranged") return feet <= (rangeOf(a.span)?.long ?? 60);
+    if (a.reach === "ranged") return feet <= (rangeOf(a.span)?.long ?? 60) && shortWhy(board!.ground, swimmerAt(world, storyId, from), a, rangeOf(a.span)?.normal ?? 60, feet, "") === "";
     return feet <= reachFeet(a.span) + (heldBy(lasting, by).length > 0 ? 0 : vitals.get(by)!.speed);
   };
   const incomingOf = (x: number, at: Stand | undefined = placeOf(x), high: number = highOf(x)): Blow[] =>
@@ -1150,7 +1158,7 @@ function deedsOf(m: Mind): Deed[] {
   }
 
   // What their stat block has to get at somebody, or away from them, for a Bonus Action (rushes.ts; docs/rulebook.md R229).
-  for (const rush of free(["bonus"]) ? rushesOf(sheet) : []) {
+  for (const rush of free(["bonus"]) ? rushesOf(sheet).filter((r) => !r.action) : []) {
     const { does } = rush;
     const press = (more: Record<string, unknown> = {}): void => void useFeature(world, storyId, { personId: id, action: `${ACT_ID}${rush.name}`, ...more }, { writing: false });
     const held = spentWhy(rush, actSpent) !== "";
@@ -1178,9 +1186,9 @@ function deedsOf(m: Mind): Deed[] {
         if (!to) continue;
         const near = (there: Stand): number => -feetApart(there, to) - feetApart(there, from) / 1000;
         const jump = does.is === "teleports" || does.is === "leaps" ? jumpSpot(board, feet, does.feet, near, does.is === "teleports" && does.trees ? { trees: does.trees, unseen: true } : {})?.at : undefined;
-        const run = does.is === "charges" ? chargeAt(world, storyId, { id, name: me.name }, does.half, at.personId) : undefined;
+        const run = does.is === "charges" ? chargeAt(world, storyId, { id, name: me.name }, does.half, at.personId, does.swims) : undefined;
         const walks = does.is === "leaps" ? feet.feet - does.costs : feet.feet;
-        const worth = jump && walks >= 0 ? worthFrom(at.personId, jump, walks) : run ? worthFrom(at.personId, { ...from, ...run.to }, walks) : does.is === "hastens" ? worthFrom(at.personId, from, feet.dashed) : does.is === "prowls" ? worthFrom(at.personId, from, feet.feet + vitals.get(id)!.speed) : 0;
+        const worth = jump && walks >= 0 ? worthFrom(at.personId, jump, walks) : run ? worthFrom(at.personId, { ...from, ...run.to }, walks) : does.is === "hastens" ? worthFrom(at.personId, from, feet.dashed) : does.is === "prowls" || (does.is === "darts" && vitals.get(id)!.sunk === true && vitals.get(id)!.swim !== undefined) ? worthFrom(at.personId, from, feet.feet + Math.floor(vitals.get(id)!.speed / (does.is === "darts" && does.half ? 2 : 1))) : 0;
         if (worth <= 0) continue;
         add({ key: `rush/${at.personId}`, first: true, worth, takes: "bonus", says: goesFor(at), run: () => {
           press(run ? { target: at.personId } : {});
