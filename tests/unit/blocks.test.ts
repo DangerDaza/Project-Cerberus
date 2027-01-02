@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { drawnLabel, drawnMark, parseBlocks, rowsOf, speakersIn } from "../../src/shared/blocks.ts";
+import { drawnLabel, drawnMark, pageBlocks, parseBlocks, rowsOf, speakersIn } from "../../src/shared/blocks.ts";
 import { countsFromItsDay, formatStoryTime, sameStoryDay } from "../../src/shared/time.ts";
 
 describe("reading the narrator's text", () => {
@@ -190,5 +190,47 @@ describe("something written inside the story", () => {
     expect(drawnLabel({ kind: "text", from: "Hanne Lund", to: "" })).toBe("Message from Hanne Lund");
     expect(drawnLabel({ kind: "letter", from: "", to: "Piet Oduya" })).toBe("Letter to Piet Oduya");
     expect(drawnLabel({ kind: "sign", from: "", to: "" })).toBe("A sign");
+  });
+});
+
+describe("only what is said stands in a person's own row", () => {
+  /** Each piece as "Name: words", or "-: words" for the narrator. */
+  const page = (text: string, streaming = false) => pageBlocks(text, { streaming }).map((b) => `${b.type === "speech" ? b.speaker : "-"}: ${b.text}`);
+
+  it("gives what follows the quote to the narrator, even when it is about them", () => {
+    expect(page('[Bruna] "Here\'s one from me, and it\'s taken." She taps the page.')).toEqual(['Bruna: "Here\'s one from me, and it\'s taken."', "-: She taps the page."]);
+    expect(page("[Bruna] \u201cIt\u2019s taken.\u201d She taps the page.")).toEqual(["Bruna: \u201cIt\u2019s taken.\u201d", "-: She taps the page."]);
+  });
+
+  it("does the same before and between the quotes", () => {
+    expect(page('[Bruna] She shuts the book. "Well," she says, "that\'s that."')).toEqual(["-: She shuts the book.", 'Bruna: "Well,"', "-: she says,", 'Bruna: "that\'s that."']);
+  });
+
+  it("joins the narration to the paragraph after it, and the next speech starts a new row", () => {
+    const blocks = pageBlocks('[Bruna] "It\'s taken." She waits.\n\nThe lamp gutters.\n\n[Bruna] "Well?"');
+    expect(rowsOf(blocks)).toEqual([
+      { speaker: "Bruna", blocks: [0] },
+      { speaker: null, blocks: [1, 2] },
+      { speaker: "Bruna", blocks: [3] },
+    ]);
+  });
+
+  it("leaves speech whole that only has quotes inside it, no quotes, or no end", () => {
+    for (const said of ['"He said "go" to me."', "\u201cHe said \u2018go\u2019 to me.\u201d", "You came back.", '"It goes on in the next paragraph.', 'You call that a "plan"?', '"I\u2014" \u2014 "No."', '**"Stop!"**']) {
+      expect(page(`[Bruna] ${said}`), said).toEqual([`Bruna: ${said}`]);
+    }
+  });
+
+  it("does not take a word the narrator only names for speech", () => {
+    expect(page('[Bruna] "Not there." She calls it "the pit" and spits.')).toEqual(['Bruna: "Not there."', '-: She calls it "the pit" and spits.']);
+  });
+
+  it("holds while the reply is still being written", () => {
+    expect(page('[Bruna] "It\'s ta', true)).toEqual(['Bruna: "It\'s ta']);
+    expect(page('[Bruna] "It\'s taken." She', true)).toEqual(['Bruna: "It\'s taken."', "-: She"]);
+  });
+
+  it("leaves the records their whole paragraph", () => {
+    expect(parseBlocks('[Bruna] "It\'s taken." She waits.')).toEqual([{ type: "speech", speaker: "Bruna", text: '"It\'s taken." She waits.' }]);
   });
 });

@@ -12,7 +12,7 @@
 //
 // Pure: lines and a few typed words in, what was found out.
 
-import { EMPHASIS, parseBlocks } from "./blocks.ts";
+import { EMPHASIS, pageBlocks } from "./blocks.ts";
 import { withoutGoodsTags } from "./rulebook-goods.ts";
 import { withoutCheckTag } from "./rulebook-play.ts";
 import type { StoryMessage } from "./types.ts";
@@ -68,7 +68,7 @@ export interface Passage {
 export function passagesOf(m: StoryMessage, opts: { knownNames?: readonly string[]; playerName?: string } = {}): Passage[] {
   if (m.role === "player") return m.text.trim() ? [{ who: opts.playerName ?? "You", text: m.text }] : [];
   if (m.role === "narrator") {
-    return parseBlocks(withoutCheckTag(withoutGoodsTags(m.text)), { knownNames: opts.knownNames }).map((b) => ({
+    return pageBlocks(withoutCheckTag(withoutGoodsTags(m.text)), { knownNames: opts.knownNames }).map((b) => ({
       who: b.type === "speech" ? b.speaker : b.type === "drawn" && b.from ? b.from : null,
       text: plainWords(b.text),
     }));
