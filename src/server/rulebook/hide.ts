@@ -101,6 +101,8 @@ export function hideOut(world: WorldDb, storyId: number, raw: unknown, opts: { w
   const quick = hidesQuick(world, storyId, person.id);
   const paid = charge(world, storyId, person, ({ left, mine }) => {
     const cost = hideCost(left, quick);
+    // What ends a prowl says so, and nobody tries it twice.
+    if (cost === "") return mine ? { costs: [], gives: {} } : { problem: missing(left, mine, ["action"]) };
     const problem = missing(left, mine, [cost]);
     return problem ? { problem } : { costs: [cost] };
   });

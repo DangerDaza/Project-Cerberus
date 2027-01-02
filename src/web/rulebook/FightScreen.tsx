@@ -558,7 +558,7 @@ export function FightScreen({
   const noHelp = missing(left, true, ["action"]);
   /** The Hide action, for whoever stands where they can hide: their action, a goblin's Bonus Action, or the one Haste gives when theirs is gone (docs/rulebook.md R143, R227). */
   const hides = hideCost(left, book.hide?.personId === fight.turn && book.hide.quick === true);
-  const noHide = missing(left, true, [hides]);
+  const noHide = hides === "" ? "" : missing(left, true, [hides]);
   /** The Search action, while somebody against them is hidden: their own action, and not the one Haste gives (docs/rulebook.md R202). */
   const noSearch = missing(left, true, ["action"]);
   /**

@@ -53,8 +53,9 @@ export interface Spends {
   still?: boolean;
   /** What it gave: an action (Action Surge), Unarmed Strikes (Flurry of Blows), an action spell for a Bonus Action (Quickened Spell), half their Speed to move (Tactical Shift), and
    * the same at once and with no opening for anyone (`step`: Remarkable Athlete). `feet`: so many feet to move on top of
-   * their Speed (a Troll's Charge). `blow`: one attack with the attack of this name (a gnoll's Rampage). */
-  gives?: { action?: number; attacks?: number; strikes?: number; quick?: boolean; half?: boolean; step?: boolean; feet?: number; blow?: string };
+   * their Speed (a Troll's Charge). `blow`: one attack with the attack of this name (a gnoll's Rampage). `prowl`: all
+   * of their Speed at once and with no opening for anyone, and the Hide action after it (a Weretiger's Prowl). */
+  gives?: { action?: number; attacks?: number; strikes?: number; quick?: boolean; half?: boolean; step?: boolean; prowl?: true; feet?: number; blow?: string };
   /**
    * What it had a companion do in this turn: strike so often, run, or something else, with its action or with its own
    * Bonus Action. `reaction`: a familiar's attack in place of one of its Warlock's, which takes the familiar's Reaction
@@ -158,8 +159,10 @@ export interface TurnLeft {
   /** Feet they were given on top of their Speed. */
   more: number;
   still: boolean;
-  /** The last thing they did was a Critical Hit that lets them move half their Speed at once. */
+  /** The last thing they did was a Critical Hit that lets them move half their Speed at once, or the start of a prowl, which is all of it. */
   step: boolean;
+  /** They prowl: nothing but walking since it began, so that the Hide action is theirs for nothing more (docs/rulebook.md R257). */
+  prowls?: "begins" | "goes";
   /** The last thing they did took their Bonus Action and was not Step of the Wind: what a Monk's Fleet Step follows. */
   justBonus: boolean;
   /** Who hurt them from close by while their Reaction was there, for a Barbarian's Retaliation. `late`: their own turn began since. */
@@ -347,7 +350,7 @@ export function limitWhy(left: TurnLeft, fits: (left: TurnLeft) => boolean): str
 export const limitMissing = (left: TurnLeft, s: { costs: readonly Cost[]; feet?: number }): string => toldMissing(left, s) || noneMissing(left, s) || lessMissing(left, s) || oneMissing(left, s) || slowMissing(left, s);
 
 function spend(left: TurnLeft, s: Spends): TurnLeft {
-  const now = { ...left, feet: left.feet + (s.feet ?? 0), dashes: left.dashes + (s.dash ? 1 : 0), still: left.still || s.still === true, step: s.gives?.step === true, justBonus: s.costs.includes("bonus") && !s.dash, hurtBy: [], missedBy: [], late: false };
+  const now: TurnLeft = { ...left, feet: left.feet + (s.feet ?? 0), dashes: left.dashes + (s.dash ? 1 : 0), still: left.still || s.still === true, step: s.gives?.step === true || s.gives?.prowl === true, prowls: s.gives?.prowl ? "begins" : left.prowls && s.costs.length === 0 && !s.gives && !s.dash ? "goes" : undefined, justBonus: s.costs.includes("bonus") && !s.dash, hurtBy: [], missedBy: [], late: false };
   if (s.costs.some((c) => ACTION_COSTS.has(c))) now.acted = true;
   // What takes the place of two attacks of a Multiattack is one thing made in it.
   let told = false;
@@ -789,7 +792,7 @@ export const critStep = (spends: Spends | undefined, crit: boolean, features: re
   !!spends && crit && !spends.costs.includes("reaction") && features?.includes("remarkable-athlete") === true;
 
 /** The feet that step holds, which cost nothing of the turn's own moving. */
-export const stepFeet = (left: TurnLeft, speed: number): number => (left.step && !left.still ? Math.floor((left.hasted ? speed * 2 : speed) / 2) : 0);
+export const stepFeet = (left: TurnLeft, speed: number): number => (left.step && !left.still ? Math.floor((left.hasted ? speed * 2 : speed) / (left.prowls ? 1 : 2)) : 0);
 
 /** How many feet someone can still move this turn. */
 export function feetLeft(left: TurnLeft, speed: number): number {

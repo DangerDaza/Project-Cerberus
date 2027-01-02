@@ -336,6 +336,8 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
     ...(sprint ? { sprint: true as const } : {}),
     ...(slinks ? { slinks: true as const } : {}),
     strikers: strikersAt(world, storyId, fight, me, board, up, along, wings),
+    // A Champion's step after a Critical Hit gives no opening, and a Weretiger's prowl none: the first feet they walk.
+    ...(left && stepFeet(left, speed) > 0 ? { slip: stepFeet(left, speed) } : {}),
     bodies: board.stands.filter((s) => s.personId !== personId && !["dead", "gone"].includes(stateOf(s.personId))),
     cannot,
     areas: areasFor(world, storyId, personId, board),
@@ -369,15 +371,14 @@ export function slipsBy(world: WorldDb, storyId: number, personId: number, wings
 function strikersAt(world: WorldDb, storyId: number, fight: FightState, me: Fighter, board: Board, up: (id: number) => boolean, dragged: readonly number[], wings: boolean): WalkView["strikers"] {
   const stance = stanceNow(world, storyId);
   const turn = turnLeftNow(world, storyId, me.personId);
-  const speed = vitalsNow(world, storyId, me.personId).speed;
   const unseen = stance.hidden.has(me.personId) || keyed(countedConditions(world, storyId, me.personId)).includes("invisible");
-  // A Champion's step after a Critical Hit gives no opening, and neither does something that flies by: "The owl doesn't
-  // provoke an Opportunity Attack when it flies out of an enemy's reach."
+  // Something that flies by gives no opening: "The owl doesn't provoke an Opportunity Attack when it flies out of an
+  // enemy's reach."
   if (slipsBy(world, storyId, me.personId, wings)) return [];
   // "The unicorn moves up to half its Speed without provoking Opportunity Attacks" (docs/rulebook.md R252).
   if (turn?.left.legend?.quiet) return [];
   if (walksThere(lastingNow(world, storyId), me.personId)) return [];
-  if (unseen || stance.slips.has(me.personId) || (turn && stepFeet(turn.left, speed) > 0) || sheetOf(world, me.personId).companion?.flyby) return [];
+  if (unseen || stance.slips.has(me.personId) || sheetOf(world, me.personId).companion?.flyby) return [];
   const lasting = lastingNow(world, storyId);
   const familiars = familiarLinks(world);
   return fight.fighters.flatMap((f) => {

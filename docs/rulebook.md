@@ -15661,3 +15661,24 @@ What the book leaves open, and what was picked:
 
 Code: `crosses` and `burns` in `src/shared/rulebook-veils.ts`, `src/server/rulebook/veils.ts`, `walksThere` in
 `src/shared/rulebook-wards.ts`. No new kind of event. Tests: `tests/unit/rulebook-jaunt.test.ts`. With the stand-in only.
+
+## R257. A Weretiger prowls
+
+“The weretiger moves up to its Speed without provoking Opportunity Attacks. At the end of this movement, the weretiger can take the
+Hide action.” Prowl is a Bonus Action, under *Features*.
+
+- It gives their whole Speed once more, and those feet are walked first. Nobody strikes at them as they go.
+- Where they stand behind something after it, *Hide* takes nothing more. They try it once, and it is gone when they do anything but
+  walk first.
+- Whoever goes farther than such feet take them is struck at again. That holds for a Champion’s step after a Critical Hit too, which
+  used to cover the whole of a longer walk.
+
+A Weretiger the app plays strikes first, and then prowls to where nobody sees it, if there is such a place.
+
+What the book leaves open, and what was picked:
+
+- The app does not keep which form a shape-shifter is in. It counts as the hybrid, which has every attack and the Prowl (pick 1614).
+- Hiding stays theirs until they do something else, so a walk in two parts ends in it as well (pick 1615).
+
+Code: `prowls` in `src/shared/rulebook-rushes.ts` and `src/shared/rulebook-turn.ts`, `slip` in `src/shared/rulebook-board.ts`. No
+new kind of event. Tests: `tests/unit/rulebook-prowl.test.ts`. With the stand-in only.

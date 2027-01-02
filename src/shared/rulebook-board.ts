@@ -304,6 +304,8 @@ export interface WalkView {
   slinks?: true;
   /** Who would strike at them as they leave their reach, and how far that is. */
   strikers: (Stand & { reach: number })[];
+  /** The first so many feet of their way give nobody an opening: a Champion's step, a Weretiger's prowl (docs/rulebook.md R257). */
+  slip?: number;
   /** Whoever's space or line counts in the way of a shot: everyone who is not dead. */
   bodies: Stand[];
   /** Why they cannot walk at all. */
@@ -383,7 +385,7 @@ export interface Way {
   rise?: { to: number; feet: number };
 }
 
-type Walks = Pick<WalkView, "walker" | "others" | "strikers"> & Partial<Pick<WalkView, "areas" | "feet">>;
+type Walks = Pick<WalkView, "walker" | "others" | "strikers"> & Partial<Pick<WalkView, "areas" | "feet" | "slip">>;
 
 /** The squares in reach: by a way that goes into no area, through none that hurts and gives nobody an opening, by one that gives nobody an opening, and at all. */
 export interface Ways {
@@ -408,10 +410,10 @@ export function waysOf(ground: Ground, w: Walks, feet: number): Ways {
   // of it counts, so the way that is taken first goes onto none.
   const hurts = areas.filter((a) => a.hurts);
   const enters = (from: Square, to: Square): boolean => asks.some((a) => isIn(a.in, on(to)) && !isIn(a.in, on(from))) || hurts.some((a) => isIn(a.in, on(to)));
-  const opens = (from: Square, to: Square): boolean => leavesReach({ ...w.walker, ...from }, [to], w.strikers).length > 0;
+  const opens = (from: Square, to: Square, spent: number): boolean => spent > (w.slip ?? 0) && leavesReach({ ...w.walker, ...from }, [to], w.strikers).length > 0;
   const any = reachOf(walked, w.walker, w.others, feet, slows.length > 0 ? (_, to, spent) => slowed(to, spent) : undefined);
-  const safe = w.strikers.length === 0 ? any : reachOf(walked, w.walker, w.others, feet, (from, to, spent) => opens(from, to) || slowed(to, spent));
-  const clean = asks.length + hurts.length === 0 ? safe : reachOf(walked, w.walker, w.others, feet, (from, to, spent) => enters(from, to) || (w.strikers.length > 0 && opens(from, to)) || slowed(to, spent));
+  const safe = w.strikers.length === 0 ? any : reachOf(walked, w.walker, w.others, feet, (from, to, spent) => opens(from, to, spent) || slowed(to, spent));
+  const clean = asks.length + hurts.length === 0 ? safe : reachOf(walked, w.walker, w.others, feet, (from, to, spent) => enters(from, to) || (w.strikers.length > 0 && opens(from, to, spent)) || slowed(to, spent));
   return { clean, safe, any };
 }
 
@@ -430,7 +432,7 @@ export function entersOf(w: Walks, path: readonly Square[]): Way["into"] {
 export function wayTo(ways: Ways, w: Walks, to: Square): Way | null {
   for (const reach of [ways.clean, ways.safe, ways.any]) {
     const path = pathTo(reach, to);
-    if (path && path.length > 0) return { to, path, feet: reach.get(`${to.x},${to.y}`)!.feet, past: leavesReach(w.walker, path, w.strikers), into: entersOf(w, path), hurts: hurtsOf(w, path) };
+    if (path && path.length > 0) return { to, path, feet: reach.get(`${to.x},${to.y}`)!.feet, past: leavesReach(w.walker, path, w.strikers, (n) => reach.get(`${path[n]!.x},${path[n]!.y}`)!.feet > (w.slip ?? 0)), into: entersOf(w, path), hurts: hurtsOf(w, path) };
   }
   return null;
 }

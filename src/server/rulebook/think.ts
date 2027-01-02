@@ -1023,7 +1023,7 @@ function deedsOf(m: Mind): Deed[] {
         const jump = does.is === "teleports" || does.is === "leaps" ? jumpSpot(board, feet, does.feet, near)?.at : undefined;
         const run = does.is === "charges" ? chargeAt(world, storyId, { id, name: me.name }, does.half, at.personId) : undefined;
         const walks = does.is === "leaps" ? feet.feet - does.costs : feet.feet;
-        const worth = jump && walks >= 0 ? worthFrom(at.personId, jump, walks) : run ? worthFrom(at.personId, { ...from, ...run.to }, walks) : does.is === "hastens" ? worthFrom(at.personId, from, feet.dashed) : 0;
+        const worth = jump && walks >= 0 ? worthFrom(at.personId, jump, walks) : run ? worthFrom(at.personId, { ...from, ...run.to }, walks) : does.is === "hastens" ? worthFrom(at.personId, from, feet.dashed) : does.is === "prowls" ? worthFrom(at.personId, from, feet.feet + vitals.get(id)!.speed) : 0;
         if (worth <= 0) continue;
         add({ key: `rush/${at.personId}`, first: true, worth, takes: "bonus", says: goesFor(at), run: () => {
           press(run ? { target: at.personId } : {});
@@ -1106,7 +1106,7 @@ function deedsOf(m: Mind): Deed[] {
   // (docs/rulebook.md R236). No higher than that takes, so that they come down again the turn after.
   const wings = spent && left.blow === "" && grips.length === 0 ? wingsNow(world, storyId, id) : undefined;
   if (wings && wings.feet > 0) {
-    const watched = feet ? feet.strikers.some((f) => feetApart(f, feet.walker) <= f.reach) : (stance.near.get(id)?.size ?? 0) > 0;
+    const watched = feet ? !feet.slip && feet.strikers.some((f) => feetApart(f, feet.walker) <= f.reach) : (stance.near.get(id)?.size ?? 0) > 0;
     const hands = enemies.filter((f) => acts(f.personId)).map((f) => highOf(f.personId) + strikesFar(world, storyId, f.personId));
     const to = Math.floor(Math.max(0, ...hands) / SQUARE_FEET) * SQUARE_FEET + SQUARE_FEET;
     const gain = to > wings.height && to - wings.height <= wings.feet ? dealt(incomingOf(id)) - dealt(incomingOf(id, placeOf(id), to)) : 0;
@@ -1114,13 +1114,16 @@ function deedsOf(m: Mind): Deed[] {
   }
 
   // Whoever hides for a Bonus Action does it once their blows are struck: what comes at them has Disadvantage until
-  // they strike again, and that next blow has Advantage.
+  // they strike again, and that next blow has Advantage. A Weretiger prowls there first, which takes the Bonus Action and
+  // gives nobody an opening, and hides at the end of it for nothing more (docs/rulebook.md R257).
+  const prowl = quick.hides ? undefined : rushesOf(sheet).find((r) => r.does.is === "prowls" && spentWhy(r, actSpent) === "");
   const watch = enemies.filter((f) => acts(f.personId));
-  if (quick.hides && spent && free(["bonus"]) && grips.length === 0 && watch.length > 0 && !stance.hidden.has(id)) {
+  if ((quick.hides || prowl) && spent && free(["bonus"]) && grips.length === 0 && watch.length > 0 && !stance.hidden.has(id)) {
     const plan = planCheck(sheet, conditions(id), {
       kind: "check", ability: "dex", skill: "stealth", tool: "", disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false, advantage: false, against: [],
       lean: rollLean(world, storyId, id, { kind: "check", ability: "dex", skill: "stealth", against: [] }),
     });
+    const begins = (): void => void (prowl && useFeature(world, storyId, { personId: id, action: `${ACT_ID}${prowl.name}` }, { writing: false }));
     const hide = (): void => {
       if (levelIn(classStateOf(sheet), "rogue") >= 2) useFeature(world, storyId, { personId: id, action: "cunning-action", choice: "Hide" }, { writing: false });
       else grab(world, storyId, { personId: id, targetId: id, does: "hide" }, { writing: false });
@@ -1131,11 +1134,16 @@ function deedsOf(m: Mind): Deed[] {
       return now - then + chanceOf(plan, HIDE_DC) * (0.35 * then + 0.3 * Math.max(0, ...could.map((f) => dealt(turnOf(id, f.personId, () => true).slice(0, 1).map((a) => blowOf(id, f.personId, a))))));
     };
     const says = `${me.name} looks to drop out of sight.`;
-    if (hideSpot(world, storyId, id)) add({ key: "hide", worth: gain(placeOf(id)), takes: "bonus", says, run: hide });
-    else if (board && feet && !feet.cannot && feet.feet > 0) {
+    if (hideSpot(world, storyId, id)) add({ key: "hide", worth: gain(placeOf(id)), takes: "bonus", says, run: () => {
+      begins();
+      hide();
+    } });
+    else if (board && feet && !feet.cannot && (feet.feet > 0 || prowl)) {
+      const pace = prowl ? vitals.get(id)!.speed : 0;
+      const on = prowl ? { ...feet, feet: feet.feet + pace, slip: pace } : feet;
       const from = placeOf(id)!;
       const behind = (at: Stand): boolean => watch.every((f) => ((p) => !p || ["three-quarters", "total"].includes(coverOf(board.ground, p, at)))(placeOf(f.personId)));
-      const ways = waysOf(board.ground, feet, feet.feet);
+      const ways = waysOf(board.ground, on, on.feet);
       // The nearest such place, and near enough to somebody against them to be at them again next turn.
       let best: { at: Stand; feet: number } | null = null;
       for (const s of ways.clean.values()) {
@@ -1143,8 +1151,9 @@ function deedsOf(m: Mind): Deed[] {
         if (s.taken || s.inside || s.from === null || (best && best.feet <= s.feet) || !behind(at) || !watch.some((f) => ((p) => p && feetApart(p, at) <= 60)(placeOf(f.personId)))) continue;
         best = { at, feet: s.feet };
       }
-      const way = best && wayTo(ways, feet, best.at);
+      const way = best && wayTo(ways, on, best.at);
       if (best && way) add({ key: "hide", worth: gain(best.at) - best.feet * 0.02, takes: "bonus", says, run: () => {
+        begins();
         if (walkWay(world, storyId, id, way)) hide();
       } });
     }
@@ -1177,7 +1186,7 @@ function deedsOf(m: Mind): Deed[] {
     // A goblin slips away from whoever it struck, hurt or not: it costs it nothing it would use otherwise (docs/rulebook.md R227).
     const sly = spent && hasFeature(sheet.features, "quick-slip") && free(["bonus"]);
     if (here > 1 && (afar || badly(w) || sly)) {
-      const slip = feet.strikers.some((f) => feetApart(f, feet.walker) <= f.reach);
+      const slip = !feet.slip && feet.strikers.some((f) => feetApart(f, feet.walker) <= f.reach);
       const takes = feet.slinks || feet.hurry[0] === "bonus" ? "bonus" : "action";
       // With somebody at arm's length it takes the Disengage action, which is worth it to somebody badly hurt.
       if (slip && canSlip(feet) && (takes === "bonus" ? spent : badly(w))) {

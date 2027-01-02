@@ -238,12 +238,12 @@ export function costOf(g: Ground, me: Walker, others: readonly Other[], path: re
  * leaves your reach. [...] The attack occurs right before it leaves your reach." `step` is the one that leaves it, so
  * the blow lands on the square before.
  */
-export function leavesReach(me: Stand, path: readonly Square[], foes: readonly (Stand & { reach: number })[]): { personId: number; step: number }[] {
+export function leavesReach(me: Stand, path: readonly Square[], foes: readonly (Stand & { reach: number })[], /** Whether a step gives an opening at all. */ counts: (step: number) => boolean = () => true): { personId: number; step: number }[] {
   const out: { personId: number; step: number }[] = [];
   let from: Square = me;
   path.forEach((to, step) => {
     for (const f of foes) {
-      if (out.some((x) => x.personId === f.personId)) continue;
+      if (!counts(step) || out.some((x) => x.personId === f.personId)) continue;
       if (feetApart({ ...from, size: me.size }, f) <= f.reach && feetApart({ ...to, size: me.size }, f) > f.reach) out.push({ personId: f.personId, step });
     }
     from = to;
