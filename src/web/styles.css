@@ -2350,6 +2350,13 @@ details[open] > summary {
   text-decoration: underline;
 }
 
+/* A name that is pressed with a finger is as tall as a finger. */
+.pressable .cast-page {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
 .cast-away .cast-name {
   font-weight: var(--weight);
   color: var(--k3);

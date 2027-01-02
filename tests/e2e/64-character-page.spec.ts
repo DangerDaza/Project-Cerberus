@@ -90,15 +90,15 @@ test("Inventory is what they wear, carry and own, and a thing is given there", a
   const { worldId } = await filled(page, request);
   const person = await openPerson(page, worldId, "Sarah", "Inventory");
   const things = person.locator("[data-things-of]");
-  await expect(things.locator('[data-held="wears"]')).toContainText("silver ring");
-  await expect(things.locator('[data-held="carries"]')).toContainText("ring of house keys");
+  await expect(things.locator('[data-held="Wearing"]')).toContainText("silver ring");
+  await expect(things.locator('[data-held="Carrying"]')).toContainText("ring of house keys");
   // What somebody else has is not here.
   await expect(things).not.toContainText("dented van");
 
   await things.getByLabel("How they have it").selectOption("owns");
   await things.getByLabel("What it is").fill("a blue hatchback");
   await things.getByRole("button", { name: "Add it" }).click();
-  await expect(things.locator('[data-held="owns"]')).toContainText("blue hatchback");
+  await expect(things.locator('[data-held="Owns"]')).toContainText("blue hatchback");
   await expect(count(person, "inventory")).toHaveText("3");
 });
 
@@ -134,7 +134,7 @@ test("Memory is every note about them, with what they told you and what they kno
   // A note added here is about them from the start.
   await about.getByRole("button", { name: "Add a note" }).click();
   const form = page.getByRole("dialog", { name: /note/i }).last();
-  await expect(form.getByLabel(/About/).first()).toHaveValue(/Sarah/);
+  await expect(form.getByLabel("Who or what it is about")).toHaveValue("Sarah");
 });
 
 test("Knives sit beside their secrets, and one is added from their page", async ({ page, request }) => {
@@ -209,4 +209,38 @@ test("on a phone the tabs are a list of parts, a part opens in its place, and Ba
   await page.waitForTimeout(150);
   await page.goBack();
   await expect(person).toBeHidden();
+});
+
+test("opened from the world, the tabs speak of every story, each under its story's name", async ({ page, request }) => {
+  const { worldId } = await filled(page, request);
+  await page.goto(`/#/world/${worldId}`);
+  const sam = await openPerson(page, worldId, "Sam Calloway", "Quests");
+  const quests = sam.locator("[data-quests-of]");
+  await expect(quests).toHaveCount(1);
+  await expect(quests.getByRole("heading", { name: "In “A quiet night”" })).toBeVisible();
+  await expect(quests).toContainText("new clutch");
+  // Over the world there is no scene, so the scene tracker has no line about them.
+  await expect(sam.locator("[data-person-now]")).toHaveCount(0);
+});
+
+test.describe("Reputation", () => {
+  test.afterEach(async ({ request }) => {
+    // Off again, so no other test meets it.
+    await request.put("/api/word", { data: { on: false } });
+  });
+
+  test("is a tab of the character you play, once it is switched on, and of nobody else", async ({ page, request }) => {
+    const { worldId } = await filled(page, request);
+    const off = await openPerson(page, worldId, "Sam Calloway");
+    await expect(off.getByRole("tab", { name: "Reputation" })).toHaveCount(0);
+    await off.getByRole("button", { name: "Close" }).first().click();
+
+    await json(await request.put("/api/word", { data: { on: true }, headers: { "x-cerberus-world": worldId } }));
+    await page.reload();
+    const sam = await openPerson(page, worldId, "Sam Calloway", "Reputation");
+    await expect(sam.locator('[data-pane="word"] [data-page="word"]')).toBeVisible();
+    await sam.getByRole("button", { name: "Close" }).first().click();
+    const sarah = await openPerson(page, worldId, "Sarah");
+    await expect(sarah.getByRole("tab", { name: "Reputation" })).toHaveCount(0);
+  });
 });
