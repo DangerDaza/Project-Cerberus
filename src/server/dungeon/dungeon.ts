@@ -71,6 +71,9 @@ function visitOf(messages: readonly MessageRow[]): { run: DungeonRun; entered: n
   return run && d ? { run, d, entered: deeds.findLast((x) => x.deed.do === "enter")!.id } : null;
 }
 
+/** Whether the story's party is down in a dungeon. */
+export const inDungeon = (world: WorldDb, storyId: number): boolean => visitOf(world.listMessages(storyId)) !== null;
+
 const keptOf = <T extends Kept>(world: WorldDb, key: string, entered: number): T | null => {
   const kept = parseJson<T>(world.getMeta(key) || null);
   return kept?.entered === entered ? kept : null;
