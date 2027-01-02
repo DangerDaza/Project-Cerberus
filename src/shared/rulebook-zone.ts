@@ -385,6 +385,8 @@ export interface AreaMet extends AreaView {
    * round it where they can.
    */
   hurts?: Walks;
+  /** They would rather not end a turn there, and go round it where they can (docs/rulebook.md R275). */
+  shun?: true;
 }
 
 /** The ground as whoever walks finds it: with the areas that are Difficult Terrain laid over it. */

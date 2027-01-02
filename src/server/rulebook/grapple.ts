@@ -35,6 +35,8 @@ import { toHeight } from "./height.ts";
 import { hideOut } from "./hide.ts";
 import { beginRoll, dieOf, noTape, writeRoll } from "./dice.ts";
 import { fightNow } from "./fight.ts";
+import { stuckBy } from "./forms.ts";
+import { sticksSays } from "../../shared/rulebook-traits.ts";
 import { bookEvents, requireFull, sceneIds, standingNow } from "./full.ts";
 import { rollLean } from "./lean.ts";
 import { searchOut } from "./search.ts";
@@ -246,6 +248,9 @@ export function grab(world: WorldDb, storyId: number, raw: unknown, opts: { writ
   const away: Apart[] = [];
   if (!save.success) {
     if (way.id === "grapple") gives.push({ what: "grappled", personId: target.id, who: target.name, by: person.id, source: GRAPPLE, until: "fight", bound: true, escape: dc });
+    const stuck = way.id === "grapple" ? stuckBy(world, storyId, person, target) : undefined;
+    if (stuck) gives.push(stuck);
+    if (stuck) said[1] += ` ${sticksSays(person.name, target.name)}`;
     if (way.id === "prone") gives.push({ what: "prone", personId: target.id, who: target.name, by: person.id, source: way.name, until: "fight" });
     if (way.id === "push") away.push({ personId: target.id, feet: 5 });
   }

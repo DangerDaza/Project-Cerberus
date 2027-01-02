@@ -91,6 +91,8 @@ export interface Vitals {
    * whether they can hover. A stat block prints it behind the walking Speed: "5 ft., Fly 40 ft. (hover)".
    */
   fly?: FlySpeed;
+  /** Walking Speeds that are for one of their forms: "40 ft. (wolf form only)", as { wolf: 40 } (src/shared/rulebook-forms.ts; docs/rulebook.md R274). */
+  formSpeeds?: Record<string, number>;
   /** How far they see in the dark (rulebook-lit.ts, docs/rulebook.md R244): a stat block's, or one written by hand. What a species gives is beside it. */
   darkvision?: Darkvision;
   /** As it is now: what they have on their feet, where they go by another speed. Never kept on a sheet. */
@@ -243,6 +245,7 @@ export function readVitals(raw: unknown): { vitals: Vitals } | { problem: string
   const night = (r.darkvision && typeof r.darkvision === "object" ? r.darkvision : null) as Record<string, unknown> | null;
   if (night && !whole(night.feet, 0, DARKVISION_HIGH)) return { problem: `Darkvision should be a whole number of feet from 0 to ${DARKVISION_HIGH}.` };
   if (wings && !whole(wings.feet, 0, SPEED_HIGH)) return { problem: `Fly Speed should be a whole number of feet from 0 to ${SPEED_HIGH}.` };
+  const gaits = Object.entries((r.formSpeeds && typeof r.formSpeeds === "object" ? r.formSpeeds : {}) as Record<string, unknown>).filter((x): x is [string, number] => /^[a-z]{1,20}$/.test(x[0]) && whole(x[1], 0, SPEED_HIGH)).slice(0, 4);
   const dice = readHitDice(r.hitDice);
   if ("problem" in dice) return dice;
   const types = (v: unknown): DamageType[] => {
@@ -257,6 +260,7 @@ export function readVitals(raw: unknown): { vitals: Vitals } | { problem: string
       ac: r.ac,
       speed: r.speed,
       ...(wings && (wings.feet as number) > 0 ? { fly: { feet: wings.feet as number, ...(wings.hover === true ? { hover: true as const } : {}) } } : {}),
+      ...(gaits.length > 0 ? { formSpeeds: Object.fromEntries(gaits) } : {}),
       ...(night && (night.feet as number) > 0 ? { darkvision: { feet: night.feet as number, ...(night.magic === true ? { magic: true as const } : {}) } } : {}),
       initiative: r.initiative,
       resist: types(r.resist),
@@ -272,7 +276,7 @@ export function readVitals(raw: unknown): { vitals: Vitals } | { problem: string
 /** Vitals in a sentence or two, for a list of sheets. */
 export function vitalsWords(v: Vitals): string {
   return [
-    `Hit Points ${v.hpMax}, Armor Class ${v.ac}, speed ${v.speed} feet${v.fly ? `, ${flyWords(v.fly)}` : ""}, Initiative ${signed(v.initiative)}.`,
+    `Hit Points ${v.hpMax}, Armor Class ${v.ac}, speed ${v.speed} feet${Object.entries(v.formSpeeds ?? {}).map(([form, feet]) => ` (${feet} as a ${form})`).join("")}${v.fly ? `, ${flyWords(v.fly)}` : ""}, Initiative ${signed(v.initiative)}.`,
     v.resist.length > 0 ? `Resists ${v.resist.join(", ")}.` : "",
     v.immune.length > 0 ? `Immune to ${v.immune.join(", ")}.` : "",
     v.vulnerable.length > 0 ? `Vulnerable to ${v.vulnerable.join(", ")}.` : "",
@@ -283,6 +287,12 @@ export function vitalsWords(v: Vitals): string {
   ]
     .filter(Boolean)
     .join(" ");
+}
+
+/** "40 ft. (wolf form only)", of a stat block's Speed: the walking Speeds that are for one form. */
+export function readFormSpeeds(speed: string): Record<string, number> | undefined {
+  const all = [...speed.matchAll(/(?:^|, )(\d+) ft\. \((\w+) form only\)/g)].map((m): [string, number] => [m[2]!, Number(m[1])]);
+  return all.length > 0 ? Object.fromEntries(all) : undefined;
 }
 
 /** "Fly Speed 40 feet (hover)", for a sheet's own lines. */
@@ -345,6 +355,7 @@ export function vitalsFromStatBlock(block: StatBlockVitals): { vitals: Vitals; n
   if (flies.partly) {
     notes.push(`The rule book gives ${block.name} a Fly Speed that depends on something else (“${flies.partly}”). This sheet leaves it out: write it under “Fly Speed” when it holds.`);
   }
+  const gaits = readFormSpeeds(block.fields.Speed ?? "");
   const night = readDarkvision(block.fields.Senses ?? "");
   const hitDice = hitDiceFromStatBlock(block);
   // "Immunities Poison; Exhaustion, Poisoned": the damage types, and the conditions that never take hold of it.
@@ -359,6 +370,7 @@ export function vitalsFromStatBlock(block: StatBlockVitals): { vitals: Vitals; n
       ac,
       speed,
       ...(flies.fly ? { fly: flies.fly } : {}),
+      ...(gaits ? { formSpeeds: gaits } : {}),
       ...(night ? { darkvision: night } : {}),
       initiative,
       resist: readDamageTypes(block.fields.Resistances ?? ""),

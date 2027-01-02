@@ -12,13 +12,14 @@ import { ledBy, type FightState } from "../../shared/rulebook-fight.ts";
 import { BURNS } from "../../shared/rulebook-fire.ts";
 import { heldBy, holding } from "../../shared/rulebook-grapple.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
-import { babble, babbleKept, babbleSays, dousedWhy, glowSays, nearSays, searsWhy, staresSays, stuckWhy, sunWhy, traitOf, traitsOf, type Does, type Trait } from "../../shared/rulebook-traits.ts";
+import { babble, babbleKept, babbleSays, dousedWhy, glowSays, nearSays, runsWhy, searsWhy, staresSays, stuckWhy, sunWhy, traitOf, traitsOf, type Does, type Trait } from "../../shared/rulebook-traits.ts";
 import { retortsOf } from "../../shared/rulebook-retorts.ts";
 import { squaresIn, standsAround, type AreaView } from "../../shared/rulebook-zone.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { useAct } from "./acts.ts";
+import { runsOver } from "./board.ts";
 import { deals } from "./clings.ts";
 import { apart, dieOf } from "./dice.ts";
 import { fightNow } from "./fight.ts";
@@ -205,11 +206,12 @@ export function nearbyBegins(world: WorldDb, storyId: number, personId: number):
       deals(world, storyId, g, { ...pricks.does.part }, "begins");
     }
   }
-  // monsters-a-z/vampire-spawn: "The vampire takes 20 Radiant damage if it starts its turn in sunlight."
+  // monsters-a-z/vampire-spawn: "The vampire takes 20 Radiant damage if it starts its turn in sunlight." As mist it resists
+  // everything but that.
   const wilts = traitOf(sheetIn(world, storyId, personId), "wilts");
   const takes = wilts?.does.takes;
   if (wilts && takes && standingNow(world, storyId, personId).state !== "dead" && inSun(world, storyId, personId)) {
-    quietly(() => changeHitPoints(world, storyId, { personId, action: "damage", amount: takes.amount, kind: takes.kind }, { writing: false, why: [sunWhy(wilts.name)], began: true, from: wilts.name }));
+    quietly(() => changeHitPoints(world, storyId, { personId, action: "damage", amount: takes.amount, kind: takes.kind }, { writing: false, why: [sunWhy(wilts.name)], began: true, from: wilts.name, bare: true }));
   }
   for (const f of fight.fighters) {
     if (f.personId === personId || !here.includes(f.personId)) continue;
@@ -271,6 +273,10 @@ export function nearbyEnds(world: WorldDb, storyId: number, state: FightState): 
     const by = world.getPerson(id);
     if (!by || !sceneIds(world, storyId).includes(id) || standingNow(world, storyId, id).state !== "up") continue;
     stuckIn(world, storyId, by);
+    // "The vampire takes 20 Acid damage if it ends its turn in running water."
+    const wilts = traitOf(sheetIn(world, storyId, id), "wilts");
+    const wet = wilts?.does.water;
+    if (wilts && wet && runsOver(world, storyId, id)) quietly(() => changeHitPoints(world, storyId, { personId: id, action: "damage", amount: wet.amount, kind: wet.kind }, { writing: false, why: [runsWhy(wilts.name)], began: true, from: wilts.name }));
     for (const t of nearsOf(world, storyId, id)) {
       if (t.does.is !== "glows" || (t.does.idle && !canAct(world, storyId, id)) || cameNow(world, storyId, id, `${ACT_ID}${t.name}`)) continue;
       const foes = t.does.foes === true;

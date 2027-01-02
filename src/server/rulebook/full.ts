@@ -27,6 +27,7 @@ import {
   DAMAGE_TYPES,
 } from "../../shared/rulebook-full.ts";
 import { bondOn, bondTold } from "../../shared/rulebook-bonds.ts";
+import { formTold } from "../../shared/rulebook-forms.ts";
 import { turnedNow } from "../../shared/rulebook-curses.ts";
 import { HARM_ABILITIES } from "../../shared/rulebook-harm.ts";
 import { conditionsFor } from "../../shared/rulebook-attack.ts";
@@ -325,11 +326,11 @@ function damageTo(
   before: Standing,
   amount: number,
   kind: DamageType | "",
-  more: { why?: readonly string[]; from?: string; crit?: boolean; knockOut?: boolean; bled?: boolean; beside?: { amount: number; kind: DamageType | "" } },
+  more: { why?: readonly string[]; from?: string; crit?: boolean; knockOut?: boolean; bled?: boolean; bare?: boolean; beside?: { amount: number; kind: DamageType | "" } },
 ): BookEvent {
   // Hit Points lost to a wound are no damage: nothing of theirs resists them, and no Trait answers them (docs/rulebook.md R262).
   if (more.bled) return { type: "damage", personId: person.id, who: person.name, amount, kind: "", taken: amount, bled: true, crit: false, knockOut: false, max: vitals.hpMax, fate: fateOf(world, storyId, person.id), because: [...(more.why ?? [])], ...(more.from ? { from: more.from } : {}), ...endureOf(world, storyId, person.id) };
-  const dealt = damageAgainst(vitals, amount, kind);
+  const dealt = damageAgainst(more.bare ? { ...vitals, resist: [] } : vitals, amount, kind);
   // Resistance held on them takes 1d4 off damage of the type chosen with it (src/shared/rulebook-held.ts).
   const ease = kind ? easeNow(world, storyId, person, [{ sides: 0, kind, plus: amount, dice: [], total: amount }], dealt.taken) : null;
   // Damage of a second type in the same blow, against what they resist of that one.
@@ -392,6 +393,8 @@ export function changeHitPoints(
     settled?: Settled;
     /** For damage: Hit Points they lose to a wound, which is no damage (wound.ts). */
     bled?: boolean;
+    /** For damage: no Resistance of theirs is any help against it. */
+    bare?: boolean;
   },
   was?: DiceRoll,
 ): DiceRoll {
@@ -437,7 +440,7 @@ export function changeHitPoints(
         if (!named) throw new UserError(`"${r.kind}" is not one of the rule book's damage types.`);
         kind = named;
       }
-      event = damageTo(world, storyId, person, vitals, before, amount, kind, { ...(opts.why ? { why: opts.why } : {}), ...(opts.from ? { from: opts.from } : {}), crit: r.crit === true, knockOut: r.knockOut === true, ...(opts.bled ? { bled: true } : {}) });
+      event = damageTo(world, storyId, person, vitals, before, amount, kind, { ...(opts.why ? { why: opts.why } : {}), ...(opts.from ? { from: opts.from } : {}), crit: r.crit === true, knockOut: r.knockOut === true, ...(opts.bled ? { bled: true } : {}), ...(opts.bare ? { bare: true } : {}) });
       break;
     }
     case "heal":
@@ -533,6 +536,8 @@ export function hurtLines(world: WorldDb, storyId: number): string {
     if (!tied || g.breaks === undefined || !sceneIds(world, storyId).includes(g.personId)) continue;
     lines.push(`- ${world.getPerson(g.personId)?.name ?? g.who}: ${bondTold(tied, lasting.some((x) => x.what === "restrained" && x.personId === g.personId && x.source === g.source && x.by === g.by))}.`);
   }
+  // And whoever is in another shape of theirs (docs/rulebook.md R274).
+  for (const g of lasting) if (g.what === "formed" && sceneIds(world, storyId).includes(g.personId)) lines.push(`- ${world.getPerson(g.personId)?.name ?? g.who}: ${formTold(g)}.`);
   // A familiar that was struck down is in no scene, but the scene's own list still names it: the narrator is told it is gone.
   lines.push(...vanished(world, storyId).map((v) => `- ${v.name}: ${familiarGone(v.holder)}.`));
   if (lines.length === 0) return "";

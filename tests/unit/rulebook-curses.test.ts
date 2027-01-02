@@ -13,6 +13,8 @@ import { srd } from "../../src/server/rulebook/library.ts";
 import { attackWith } from "../../src/server/rulebook/attack.ts";
 import { useAct } from "../../src/server/rulebook/acts.ts";
 import { ACT_ID } from "../../src/shared/rulebook-acts.ts";
+import { inForm } from "../../src/shared/rulebook-forms.ts";
+import { useFeature } from "../../src/server/rulebook/uses.ts";
 import { takeRest } from "../../src/server/rulebook/rest.ts";
 import { sheetIn } from "../../src/server/rulebook/shape.ts";
 import { vitalsNow } from "../../src/server/rulebook/used.ts";
@@ -42,6 +44,8 @@ async function against(name: string, sheets: Partial<Record<"sam" | "sarah", Rec
   x.put(x.sam, 6, 5);
   x.put(x.sarah, 5, 6);
   x.until(x.walter);
+  // No werewolf bites as a person (docs/rulebook.md R274).
+  if (name.startsWith("Were")) useFeature(x.t.world, x.storyId, { personId: x.walter, action: `${ACT_ID}Shape-Shift`, choice: name.slice(4) }, quiet);
   return x;
 }
 const given = (x: SpellFight, who: number, what = "accursed") => x.held(who).filter((g) => g.what === what);
@@ -90,7 +94,7 @@ describe("a werewolf's bite", () => {
     expect(x.last().text).toContain("The curse takes them: Sarah is a Werewolf now, no longer themselves");
     expect(given(x, x.sarah)).toMatchObject([{ turned: true }]);
     // The stat block is the Werewolf's, on the other side, and what comes after counts against it.
-    expect(sheetIn(x.t.world, x.storyId, x.sarah)).toEqual(beast("Werewolf"));
+    expect(sheetIn(x.t.world, x.storyId, x.sarah)).toEqual(inForm(beast("Werewolf"), [], x.sarah));
     expect(vitalsNow(x.t.world, x.storyId, x.sarah)).toMatchObject({ hpMax: 71, ac: 15, speed: 30 });
     expect(fightNow(x.t.world, x.storyId)!.fighters.find((p) => p.personId === x.sarah)).toMatchObject({ side: "against", own: false });
     changeHitPoints(x.t.world, x.storyId, { personId: x.sarah, action: "heal", amount: 30 }, quiet);

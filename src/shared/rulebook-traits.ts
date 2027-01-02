@@ -9,7 +9,7 @@
 import { limitOf, words, type ActLimit, type ActWords } from "./rulebook-actwords.ts";
 import type { DamagePart } from "./rulebook-attack.ts";
 import { WINDS } from "./rulebook-mind.ts";
-import { ABILITIES } from "./rulebook-play.ts";
+import { ABILITIES, type CreatureSize } from "./rulebook-play.ts";
 import { goneAs, type Gone } from "./rulebook-remains.ts";
 import type { Ability } from "./rulebook.ts";
 
@@ -72,7 +72,7 @@ export type Does =
    * In the sun, or in any Bright Light, they have Disadvantage on attack rolls, and on ability checks and saving throws
    * where it says so. `takes`: so much damage as a turn of theirs begins in it.
    */
-  | { is: "wilts"; in: "sun" | "bright"; checks?: true; saves?: true; takes?: { amount: number; kind: string } }
+  | { is: "wilts"; in: "sun" | "bright"; checks?: true; saves?: true; takes?: { amount: number; kind: string }; /** And where their turn ends in water that runs. */ water?: { amount: number; kind: string } }
   /** A turn, anybody's, that ends with them Bloodied and that dealt them so much damage of this kind takes a limb off them, which fights on as one of these (src/server/rulebook/limbs.ts). */
   | { is: "sheds"; least: number; kind: string; into: string }
   /** So many heads: `least` damage in one turn and one of them dies, and as its own turn ends it grows `grows` for each that did and regains `amount` Hit Points, unless damage of one of these kinds got to it. */
@@ -83,6 +83,8 @@ export type Does =
   | { is: "raves" }
   /** A saving throw they fail they can succeed on instead, so many times a day (src/server/rulebook/legends.ts). */
   | { is: "defies" }
+  /** Whatever touches them sticks to them: whoever is this large at the most is in a grip that is hard to get out of. */
+  | { is: "sticks"; size: CreatureSize; dc: number }
   /** Dead away from home they leave no body (rulebook-remains.ts). */
   | { is: "parts"; gone: Gone; home: string };
 
@@ -226,15 +228,22 @@ const READS: readonly { says: RegExp; reads: (m: RegExpExecArray) => Does }[] = 
   },
   { says: new RegExp(`^The ${IT} can take one Reaction on every turn of combat\\.$`), reads: () => ({ is: "reactive" }) },
   { says: new RegExp(`^If the ${IT} fails a saving throw, it can choose to succeed instead\\.$`), reads: () => ({ is: "defies" }) },
+  {
+    says: new RegExp(`^The ${IT} adheres to anything that touches it\\. A (\\w+) or smaller creature adhered to the ${IT} has the Grappled condition \\(escape DC (\\d+)\\)\\. Ability checks made to escape this grapple have Disadvantage\\.$`),
+    reads: (m) => ({ is: "sticks", size: m[1]!.toLowerCase() as CreatureSize, dc: Number(m[2]) }),
+  },
   // That it lives on with a new body, at home, is the story's to tell.
   {
     says: new RegExp(`^If the ${IT} dies outside (.+?), its body (disappears[^,]*|dissolves into \\w+|turns to \\w+), and it gains a new body (?:instantly|in 1d4 days), reviving with all its Hit Points somewhere (?:in|on) .+\\.$`),
     reads: (m) => ({ is: "parts", gone: goneAs(m[2]!), home: m[1]! }),
   },
-  // One of several weaknesses under one name. Of running water, a stake and a threshold the app keeps nothing.
+  // Two of several weaknesses under one name. Of a stake and a threshold the app keeps nothing.
   {
     says: new RegExp(`Sunlight\\. The ${IT} takes (\\d+) (\\w+) damage if it starts its turn in sunlight\\. While in sunlight, it has Disadvantage on attack rolls and ability checks\\.`),
-    reads: (m) => ({ is: "wilts", in: "sun", checks: true, takes: { amount: Number(m[1]), kind: m[2]! } }),
+    reads: (m) => {
+      const runs = /Running Water\. The [\w ]+? takes (\d+) (\w+) damage if it ends its turn in running water\./.exec(m.input);
+      return { is: "wilts", in: "sun", checks: true, takes: { amount: Number(m[1]), kind: m[2]! }, ...(runs ? { water: { amount: Number(runs[1]), kind: runs[2]! } } : {}) };
+    },
   },
 ];
 
@@ -292,7 +301,9 @@ export const babbleKept = (who: string): string => `${who} keeps their head.`;
 
 /** Under a roll somebody makes in light they cannot bear. */
 export const wiltsWhy = (name: string, light: "sun" | "bright"): string => `${name}: they are in ${light === "sun" ? "the sun" : "bright light"}. Disadvantage.`;
+export const sticksSays = (who: string, to: string): string => `${who} sticks fast to ${to}.`;
 export const sunWhy = (name: string): string => `${name}: their turn begins in the sun.`;
+export const runsWhy = (name: string): string => `${name}: their turn ends in running water.`;
 
 /** What keeps a swarm from being healed, as the line that says so has it. */
 export const SWARM = "being a swarm";

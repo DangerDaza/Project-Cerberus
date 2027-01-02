@@ -16,6 +16,7 @@ import { raisesOf } from "../../shared/rulebook-raises.ts";
 import { bloodOn, isHaul, rushesOf } from "../../shared/rulebook-rushes.ts";
 import { bodiesFor, raiseWhy, risenBlow } from "./raises.ts";
 import { chargeAt } from "./rushes.ts";
+import { betterForm, formNow, shiftOf } from "../../shared/rulebook-forms.ts";
 import { isToggle, veiledBy, veilsOf } from "../../shared/rulebook-veils.ts";
 import { bestOf, holds, readMultiattack } from "../../shared/rulebook-multiattack.ts";
 import { canSlip, rangeOf, standOf, wayTo, waysOf, type Way } from "../../shared/rulebook-board.ts";
@@ -81,6 +82,7 @@ import { dieOf } from "./dice.ts";
 import { heldNow, spellEvents } from "./hold.ts";
 import { spellNamed, spellText } from "./library.ts";
 import { selfIn } from "./curses.ts";
+import { shiftWhy } from "./forms.ts";
 import { countedConditions, getSetting, sheetOf } from "./light.ts";
 import { lampTurned, lampsNow } from "./lamps.ts";
 import { inGloom } from "./lit.ts";
@@ -1207,6 +1209,15 @@ function deedsOf(m: Mind): Deed[] {
     if (body === undefined || raiseWhy(world, storyId, { id, name: me.name }, raise) !== "") continue;
     const worth = RISEN_TURNS * Math.max(0, ...could.map((f) => harmWorth(weigh(f.personId), [{ chance: 0.5, deals: takenOf(risenBlow(raise), f.personId) }])));
     if (worth > 0) add({ key: `raise/${body}`, worth, takes: "action", says: `${me.name} calls a spirit out of the dead.`, run: () => void useFeature(world, storyId, { personId: id, action: `${ACT_ID}${raise.name}`, target: body }, { writing: false }) });
+  }
+
+  // A Werewolf that came as a person has no Bite, and as a wolf no bow: an enemy takes the shape in which it has most of
+  // what is its own, before anything else (forms.ts; docs/rulebook.md R274). Nobody beside the player gives themselves
+  // away like that unasked.
+  const shift = me.side === "against" && enemies.length > 0 ? shiftOf(sheet) : undefined;
+  if (shift?.bonus && free(["bonus"]) && shiftWhy(world, storyId, { id, name: me.name }, shift) === "") {
+    const to = betterForm(selfIn(world, storyId, id), shift, formNow(shift, lasting, id));
+    if (to) add({ key: `shape/${to.id}`, first: true, worth: HAD_ENOUGH, takes: "bonus", says: `${me.name} will not fight in this shape.`, run: () => void useFeature(world, storyId, { personId: id, action: `${ACT_ID}${shift.name}`, choice: to.id }, { writing: false }) });
   }
 
   // What it puts about itself and keeps its mind on (veils.ts; docs/rulebook.md R249): blows at it with Disadvantage and

@@ -69,6 +69,36 @@ const roughAt = (g: Ground, s: Square): boolean => "o~w".includes(terrainAt(g, s
 /** Every square that is water, by its key. */
 export const waterOf = (g: Ground): string[] => g.rows.flatMap((row, y) => [...row].flatMap((c, x) => (c === "w" ? [keyOf({ x, y })] : [])));
 
+/** As far across as a pool is drawn at the most. */
+const POOL_MOST = 4;
+
+/** Every square of water that runs, by its key: what goes on past the edge of the ground, and is more than a pool there. */
+export function runningOf(g: Ground): ReadonlySet<string> {
+  const water = new Set(waterOf(g));
+  const runs = new Set<string>();
+  const seen = new Set<string>();
+  for (const first of water) {
+    if (seen.has(first)) continue;
+    const pool = [first];
+    seen.add(first);
+    for (const key of pool) {
+      const [x, y] = key.split(",").map(Number) as [number, number];
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const next = keyOf({ x: x + dx, y: y + dy });
+          if (water.has(next) && !seen.has(next)) {
+            seen.add(next);
+            pool.push(next);
+          }
+        }
+    }
+    const along = ([0, 1] as const).map((axis) => pool.map((key) => Number(key.split(",")[axis])));
+    const past = along.some((at, axis) => at.includes(0) || at.includes((axis === 0 ? widthOf(g) : heightOf(g)) - 1));
+    if (past && along.some((at) => Math.max(...at) - Math.min(...at) >= POOL_MOST)) for (const key of pool) runs.add(key);
+  }
+  return runs;
+}
+
 /** The squares a space covers. */
 export function squaresOf(at: Square, size: CreatureSize): Square[] {
   const wide = wideOf(size);

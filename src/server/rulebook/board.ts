@@ -29,7 +29,7 @@ import { SPEED_ZERO, lastingSprint, type Given } from "../../shared/rulebook-las
 import { listed } from "../../shared/rulebook-aura.ts";
 import { unboundOf, walksThere } from "../../shared/rulebook-wards.ts";
 import { isIn, walkedGround, zonesOf, type AreaMet, type Zone } from "../../shared/rulebook-zone.ts";
-import { SQUARE_FEET, costOf, coverOf, feetApart, freeNear, keyOf, overlap, reachOf, sameSquare, squaresApart, terrainAt, waterOf, wideOf, type Ground, type Other, type Square, type Stand, type Step } from "../../shared/rulebook-map.ts";
+import { SQUARE_FEET, costOf, coverOf, feetApart, freeNear, keyOf, overlap, reachOf, runningOf, sameSquare, squaresApart, squaresOf, terrainAt, waterOf, wideOf, type Ground, type Other, type Square, type Stand, type Step } from "../../shared/rulebook-map.ts";
 import { bookCondition, type Sheet } from "../../shared/rulebook-play.ts";
 import { traitOf } from "../../shared/rulebook-traits.ts";
 import { quickOf } from "../../shared/rulebook-quick.ts";
@@ -237,11 +237,24 @@ const actsNow = (world: WorldDb, storyId: number, personId: number): boolean => 
 
 /** The water of the ground, for whoever it hurts to move in it (docs/rulebook.md R259): an area like any that hurts whoever travels in it. */
 function watersOf(sheet: Sheet, personId: number, ground: Ground): AreaMet[] {
+  if (traitOf(sheet, "wilts")?.does.water) {
+    const runs = runningOf(ground);
+    return runs.size > 0 ? [{ by: personId, source: WATER, squares: [...runs], rough: false, asks: false, slows: 0, shun: true }] : [];
+  }
   const trait = traitOf(sheet, "douses");
   const squares = trait ? waterOf(ground) : [];
   if (!trait || squares.length === 0) return [];
   const { count, sides, kind } = trait.does.part;
   return [{ by: personId, source: WATER, squares, rough: false, asks: false, slows: 0, hurts: { count, sides, kind, per: trait.does.feet } }];
+}
+
+/** Whether somebody stands in water that runs, and does not fly over it. */
+export function runsOver(world: WorldDb, storyId: number, personId: number): boolean {
+  const board = boardNow(world, storyId);
+  const at = board && standOf(board, personId);
+  if (!board || !at || onWings(vitalsNow(world, storyId, personId))) return false;
+  const runs = runningOf(board.ground);
+  return runs.size > 0 && squaresOf(at, at.size).some((s) => runs.has(keyOf(s)));
 }
 
 /** Whether what they go by now is their wings: whoever can fly does, as long as it takes them as far as their feet (docs/rulebook.md R236). */

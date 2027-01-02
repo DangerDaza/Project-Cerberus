@@ -5,6 +5,7 @@
 // Nothing of it is counted by hand. Every line of a fight that costs something carries what it cost, and what is left is
 // read back from those lines, so Undo gives it back with the line.
 
+import { mistWhy } from "./rulebook-forms.ts";
 import { confusedWhy, cowedWhy } from "./rulebook-mind.ts";
 import { martialArtsEnded } from "./rulebook-armor.ts";
 import { classStateOf, attacksOf } from "./rulebook-classes.ts";
@@ -503,7 +504,7 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; legend?: Legend
   // What limits a turn is read from what lasts on them now: held to one of the three (Abjure Foes), slowed (Slow),
   // a Haste that has run out with its minute, which the lines above do not see, a command they follow this turn, and
   // a turn that holds no action and no Bonus Action (Stinking Cloud).
-  const limits: ReadonlySet<string> = new Set(["one-thing", "numbed", "slowed", "either", "hasted", "commanded", "no-action", "confused", "cowed"]);
+  const limits: ReadonlySet<string> = new Set(["one-thing", "numbed", "slowed", "either", "hasted", "commanded", "no-action", "confused", "cowed", "formed"]);
   const lasting = lines.some((l) => ((l as LastingLine | null)?.gives ?? []).some((g) => limits.has(g.what))) ? lastingIn(lines).filter((g) => limits.has(g.what)) : [];
   const on = (personId: number, what: string): Given | undefined => lasting.find((g) => g.what === what && g.personId === personId);
   return (personId) => {
@@ -530,6 +531,9 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; legend?: Legend
     if (confused) now = heldLess(now, "bonus", confusedWhy(confused.source));
     const cowed = on(personId, "cowed");
     if (cowed) now = heldLess(now, "action", cowedWhy(cowed.source));
+    // A Vampire that is mist. What brings it back is a Bonus Action.
+    const mist = on(personId, "formed");
+    if (mist?.word === "mist") now = heldLess(now, "action", mistWhy);
     const told = lasting.find((g) => g.what === "commanded" && g.personId === personId && g.until === "turn");
     return told ? heldCommand(now, told.source, told.word ?? "") : now;
   };

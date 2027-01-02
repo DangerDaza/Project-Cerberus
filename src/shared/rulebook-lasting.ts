@@ -282,6 +282,8 @@ export const GIVEN_IDS = [
   "enclosed",
   /** A d6 as each of their turns ends says whether they are gone until the next begins (Blink). */
   "blinks",
+  /** They are in another form of theirs: `word` is which (a Werewolf's Shape-Shift; src/shared/rulebook-forms.ts; docs/rulebook.md R274). It is no condition. */
+  "formed",
   /** Whoever did it perceives through their senses, and can cast from their space (a Warlock's Gaze of Two Minds; docs/rulebook.md R190). It is no condition. */
   "gazed",
   // Left by spells of the world's own (docs/rulebook.md R200).
@@ -552,6 +554,8 @@ export interface Given {
   coat?: { with: string; left: number; flies?: true };
   /** For "commanded": the word they follow, one of the book's five. For "honed": the weapon it is on, by the book's name. For "heated": the weapon or the armor. */
   word?: string;
+  /** For "formed": what that is in words ("a wolf"). */
+  as?: string;
   /** For "eaten": nothing is left of it with this, and it was among what they carry, where it is one less from then on. */
   gone?: true;
   /**
@@ -1465,6 +1469,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   braced: (g) => `${g.who} has Advantage on saving throws to avoid or end the ${conditionName(g.against ?? "")} condition`,
   seared: (g) => `${g.source}'s fire is on ${g.who}`,
   distracted: (g) => `${g.who} is distracted: the next attack roll against them by an ally of whoever did it has Advantage`,
+  formed: (g) => `${g.who} has the shape of ${g.as ?? "something else"}`,
   gazed: (g) => `somebody perceives through ${g.who}'s senses`,
   sprints: (g) => `${g.who} can take the Dash action as a Bonus Action`,
   enhanced: (g) => (g.ability === "any" ? `${g.who} has Advantage on ability checks` : `${g.who} has Advantage on ${ABILITY_WORDS[g.ability ?? ""] ?? "some"} checks`),

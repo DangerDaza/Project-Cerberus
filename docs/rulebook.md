@@ -15677,7 +15677,7 @@ A Weretiger the app plays strikes first, and then prowls to where nobody sees it
 
 What the book leaves open, and what was picked:
 
-- The app does not keep which form a shape-shifter is in. It counts as the hybrid, which has every attack and the Prowl (pick 1614).
+- The Prowl is for its tiger and its hybrid form, which the app keeps since R274. (It counted everybody as the hybrid until then, pick 1614.)
 - Hiding stays theirs until they do something else, so a walk in two parts ends in it as well (pick 1615).
 
 Code: `prowls` in `src/shared/rulebook-rushes.ts` and `src/shared/rulebook-turn.ts`, `slip` in `src/shared/rulebook-board.ts`. No
@@ -16129,3 +16129,57 @@ Code: `src/shared/rulebook-grapple.ts`, `src/shared/rulebook-web.ts`, `src/serve
 `src/shared/rulebook-remains.ts`, `src/server/rulebook/remains.ts`. No new kind of event and nothing beside the story: how a body went
 is on the damage, and what will rise on the line of the blow. Tests: `tests/unit/rulebook-roper.test.ts` and
 `tests/unit/rulebook-remains.test.ts`. With the stand-in only.
+
+## R274. Monsters that change their shape
+
+Thirteen creatures of the book have a *Shape-Shift*: the five lycanthropes, a Doppelganger, an Imp, a Quasit, a Mimic, a Night Hag, a
+Succubus, a Vampire, and one that can be a giant. The app read it and did nothing with it: a Werewolf bit as a person, and a Vampire
+had no bat.
+
+“The werewolf shape-shifts into a Large wolf-humanoid hybrid or a Medium wolf, or it returns to its true humanoid form. Its game
+statistics, other than its size, are the same in each form.”
+
+- *Shape-Shift* is a button that asks into what, in a fight and out of one. It takes what the book says it takes: a Bonus Action for
+  most, an action for an Imp, a Quasit and the giant.
+- What can be done in a form is what the stat block marks with it. “Bite (Wolf or Hybrid Form Only)” is not there as a person, and a
+  blow with it is refused with the reason. A Werewolf has its longbow as a person and as the hybrid, a Weretiger its Prowl as a tiger
+  and as the hybrid.
+- A form has its own size and, where the book gives one, its own Speed: a wolf 40 feet, a raven a Fly Speed of 60 feet. A Succubus keeps
+  “its Fly Speed is available only in its true form”.
+- **A Vampire** becomes a bat or a cloud of mist. “While in bat form, the vampire can’t speak.” “While in mist form, the vampire can’t take
+  any actions, speak, or manipulate objects.” “It has Resistance to all damage, except the damage it takes from sunlight.” It does not
+  change in sunlight or in running water.
+- **A Mimic** is a thing until it says otherwise. “The mimic adheres to anything that touches it. A Huge or smaller creature adhered to
+  the mimic has the Grappled condition (escape DC 13). Ability checks made to escape this grapple have Disadvantage.” Whoever strikes it
+  with a hand, a claw or a bite, or takes hold of it, sticks. In its true form nobody does.
+- The narrator is told of a shape for as long as it lasts.
+
+Picks:
+
+- With nothing said, somebody is in their true form, a lycanthrope as a person, and a Mimic is a thing (pick 1688). The player can press the
+  button before the fight for whoever comes as a wolf.
+- An enemy takes the shape in which most of what is its own can be done, first thing in its turn: a lycanthrope the hybrid. Somebody
+  beside the player never does so unasked, since it gives them away (pick 1689).
+- A shape stands until it is changed, through fights, scenes and rests. The book gives it no other end (pick 1690).
+- On the map somebody who grows takes up the larger space where there is room within 5 feet, and keeps the one they had where there is
+  not (pick 1691).
+- A weapon does not stick whoever holds it to a Mimic (pick 1692). The book names whatever touches it, and the weapon is what does.
+
+Not done: a Vampire’s Misty Escape at 0 Hit Points, which is the story’s to tell; mist that stops in somebody’s space; and the disguise
+itself, which is between the narrator and whoever looks.
+
+Code: `src/shared/rulebook-forms.ts`, `src/server/rulebook/forms.ts`. Which form it is stands on the line that changed it, and no new
+kind of event was needed. Tests: `tests/unit/rulebook-forms.test.ts`. With the stand-in only.
+
+## R275. A vampire in running water
+
+“The vampire takes 20 Acid damage if it ends its turn in running water.” The app kept the vampire’s sunlight and not its water. On a
+map it now takes that as its turn ends in the water of a river, and goes round one where it can.
+
+The maps draw a river and a pool with the same squares. Water that goes on past the edge of the map and is more than a pool there counts
+as running (pick 1693). With no map, or over the water on its wings, a vampire takes nothing.
+
+Not done: “The vampire can’t enter a residence without an invitation from an occupant.” and the stake, which stay the story’s.
+
+Code: `runningOf` in `src/shared/rulebook-map.ts`, `runsOver` in `src/server/rulebook/board.ts`, `nearbyEnds` in
+`src/server/rulebook/nearby.ts`. Tests: in `tests/unit/rulebook-forms.test.ts`. With the stand-in only.

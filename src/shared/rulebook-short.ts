@@ -102,6 +102,7 @@ export function givenShort(g: Given): string {
     hindered: "next attack worse",
     helped: "next attack better",
     distracted: "distracted",
+    formed: `as ${g.as ?? "something else"}`,
     gazed: "shares their senses",
     sprints: "runs for a Bonus Action",
     "no-reaction": "no Reaction",

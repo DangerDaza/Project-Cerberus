@@ -6,6 +6,7 @@
 
 import { classLevel } from "../../shared/rulebook-multi.ts";
 import { asksOf, focusWhy, provide, type Provided } from "../../shared/rulebook-costly.ts";
+import { muteWhy } from "../../shared/rulebook-forms.ts";
 import { freeHands, holding, GRAPPLE } from "../../shared/rulebook-grapple.ts";
 import { inHand } from "../../shared/rulebook-lamps.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
@@ -62,6 +63,8 @@ export function partsOf(world: WorldDb, storyId: number, person: { id: number; n
       const c = entry.components;
       if (c.verbal && !how.subtle) {
         if (hush) return `${person.name} casts no spell with a Verbal component: ${hush.source}.`;
+        const mute = muteWhy(sheet, on, person.id, person.name);
+        if (mute) return mute;
         const silence = silencedNow(world, storyId).get(person.id);
         if (silence) return `${person.name} is in ${silence.by === person.id ? "their own" : "a"} Silence, and no spell with a Verbal component is cast there. They have to be out of it first.`;
       }

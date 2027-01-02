@@ -408,7 +408,7 @@ export function waysOf(ground: Ground, w: Walks, feet: number): Ways {
   const asks = areas.filter((a) => a.asks);
   // spells/spell-descriptions/spike-growth: "When a creature moves into or within the area". Every step onto a square
   // of it counts, so the way that is taken first goes onto none.
-  const hurts = areas.filter((a) => a.hurts);
+  const hurts = areas.filter((a) => a.hurts || a.shun);
   const enters = (from: Square, to: Square): boolean => asks.some((a) => isIn(a.in, on(to)) && !isIn(a.in, on(from))) || hurts.some((a) => isIn(a.in, on(to)));
   const opens = (from: Square, to: Square, spent: number): boolean => spent > (w.slip ?? 0) && leavesReach({ ...w.walker, ...from }, [to], w.strikers).length > 0;
   const any = reachOf(walked, w.walker, w.others, feet, slows.length > 0 ? (_, to, spent) => slowed(to, spent) : undefined);

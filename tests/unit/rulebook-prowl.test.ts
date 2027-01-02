@@ -43,6 +43,11 @@ describe("a Weretiger's Prowl", () => {
     f.sheet("walter", { vitals: vitals(200, { initiative: 0 }) });
     await f.begin(ground);
     f.put(f.sarah, 1, 13);
+    // As a person there is no prowling (docs/rulebook.md R274): that took the Bonus Action of the turn before.
+    f.until(f.sam);
+    useFeature(f.t.world, f.storyId, { personId: f.sam, action: `${ACT_ID}Shape-Shift`, choice: "hybrid" }, quiet);
+    f.next();
+    f.until(f.sam);
   };
 
   it("is the book's, and read from its words", () => {
@@ -106,6 +111,9 @@ describe("a Weretiger's Prowl", () => {
     f.sheet("sarah", {});
     f.sheet("walter", { ...tiger(0) });
     await f.begin("yard");
+    f.until(f.walter);
+    useFeature(f.t.world, f.storyId, { personId: f.walter, action: `${ACT_ID}Shape-Shift`, choice: "hybrid" }, quiet);
+    f.next();
     f.until(f.walter);
     f.put(f.sam, 11, 5);
     f.put(f.sarah, 9, 4);

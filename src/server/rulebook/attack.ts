@@ -12,6 +12,9 @@ import { inAura, mustReach } from "./wards.ts";
 import { gapOf, tooHigh } from "../../shared/rulebook-aloft.ts";
 import { outside } from "../../shared/rulebook-wards.ts";
 import { fightNow } from "./fight.ts";
+import { stuckBy } from "./forms.ts";
+import { barredWhy } from "../../shared/rulebook-forms.ts";
+import { sticksSays } from "../../shared/rulebook-traits.ts";
 import { rollLean } from "./lean.ts";
 import {
   ATTACK_EFFECTS,
@@ -345,6 +348,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   if (chain?.cannot) throw new UserError(chain.cannot, 409);
   const wanted = typeof r.attack === "string" ? r.attack.trim().toLowerCase() : "";
   const onSheet = attacksOf(sheet).find((a) => a.name.toLowerCase() === wanted);
+  const barred = onSheet ? "" : barredWhy(selfIn(world, storyId, attacker.id), lastingNow(world, storyId), attacker, wanted);
+  if (barred) throw new UserError(barred, 409);
   if (!onSheet) throw new UserError(`${attacker.name} has no attack by that name. Their attacks are on their sheet, which opens from their own page under Characters.`);
 
   const has = usesNow(world, storyId, attacker.id);
@@ -1115,9 +1120,12 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const pits = metal ? eats(world, attacker, metal, lastingHere, target.id, CORROSIVE) : undefined;
   if (pits) gives.push(pits.given);
   if (skin("stinging") && how === "melee") gives.push(stings(attacker, target.id));
+  // And what sticks to whoever lays a hand on it (docs/rulebook.md R274).
+  const stuck = turn && thrown.hit && how === "melee" && !weaponOf(onSheet) ? stuckBy(world, storyId, attacker, target) : undefined;
+  if (stuck) gives.push(stuck);
   const dissolved = skin("corrosive") && dealtAny && wield.shot !== undefined && !isMagic({ name: wield.shot.thing });
   if (dissolved) made.shotGone = true;
-  const laysSays = [riderSays, pits?.says ?? "", dissolved ? shotGoneSays(target.name) : ""].filter((x) => x !== "").join(" ");
+  const laysSays = [riderSays, pits?.says ?? "", dissolved ? shotGoneSays(target.name) : "", stuck ? sticksSays(attacker.name, target.name) : ""].filter((x) => x !== "").join(" ");
   if (laysSays) made.lays = laysSays;
   const done: OwnDone["done"] = [];
   for (const x of riders) {
