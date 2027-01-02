@@ -66,6 +66,33 @@ test("a connection can do the reading, and Settings says what it did before the 
   await expect(section(page).getByLabel("What does the reading")).toHaveValue("connection");
 });
 
+test("changes made one straight after another end as they were chosen, even when the first answer comes back last", async ({ page, request }) => {
+  await ensureConnected(request);
+  // The answer to the first change is held back until the others have been made and answered.
+  let first = true;
+  await page.route("**/api/meaning", async (route) => {
+    if (route.request().method() !== "PUT" || !first) return route.continue();
+    first = false;
+    const answer = await route.fetch();
+    await new Promise((done) => setTimeout(done, 1200));
+    await route.fulfill({ response: answer });
+  });
+  await page.goto("/#/settings/meaning");
+  await more(page);
+  await section(page).getByLabel("What does the reading").selectOption("connection");
+  await section(page).getByLabel("Which connection").selectOption({ label: "Stand-in" });
+  await onOff(page).check();
+  // Long enough for the held answer to have landed.
+  await page.waitForTimeout(2000);
+  await expect(onOff(page)).toBeChecked();
+  await expect(section(page).getByLabel("Which connection")).not.toHaveValue("");
+  await expect(state(page)).toHaveAttribute("data-meaning-state", /starting|on/);
+  const kept = await json<MeaningStatus>(await request.get("/api/meaning"));
+  expect(kept.job.enabled).toBe(true);
+  expect(kept.job.engine).toBe("connection");
+  expect(kept.job.connectionId).not.toBeNull();
+});
+
 test("the Memory page's search box finds a note that has none of the words typed", async ({ page, request }) => {
   await ensureConnected(request);
   const app = await json<{ connections: { id: number; name: string }[] }>(await request.get("/api/state"));

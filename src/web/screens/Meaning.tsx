@@ -1,6 +1,6 @@
 // The row of Settings, under Memory, about finding memory notes by what they mean.
 
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { MeaningJob, MeaningStatus } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { useApp } from "../App.tsx";
@@ -28,10 +28,22 @@ export function MeaningRow() {
   const [model, setModel] = useState("");
   const [error, setError] = useState<string | null>(null);
 
+  // Changes are sent one after another, in the order they were made, and only the answer to the newest one is
+  // shown. Two made quickly could otherwise cross on the way: the older answer, or a look that was already out,
+  // would land last and show the switch as it was before, and the second change was built on the page as it
+  // stood before the first.
+  const wanted = useRef<MeaningJob | null>(null);
+  const turn = useRef(0);
+  const sending = useRef<Promise<unknown>>(Promise.resolve());
+
   const load = useCallback(() => {
+    const at = turn.current;
     api
       .meaning()
-      .then(setStatus)
+      .then((answer) => {
+        // A change was made since this look went out: its own answer says how things stand.
+        if (at === turn.current && wanted.current === null) setStatus(answer);
+      })
       .catch((err: unknown) => setError(messageOf(err)));
   }, []);
 
@@ -59,13 +71,24 @@ export function MeaningRow() {
   }
 
   const job = status.job;
-  const save = (next: MeaningJob): void => {
+  const save = (change: Partial<MeaningJob>): void => {
+    // Built on what was last asked for, which the page may not have drawn yet.
+    const next = { ...(wanted.current ?? job), ...change };
+    wanted.current = next;
+    const mine = ++turn.current;
     setError(null);
     setStatus({ ...status, job: next });
-    api
-      .setMeaning(next)
-      .then(setStatus)
+    const newest = (): boolean => mine === turn.current;
+    sending.current = sending.current
+      .then(() => api.setMeaning(next))
+      .then((answer) => {
+        if (!newest()) return;
+        wanted.current = null;
+        setStatus(answer);
+      })
       .catch((err: unknown) => {
+        if (!newest()) return;
+        wanted.current = null;
         setError(messageOf(err));
         load();
       });
@@ -83,7 +106,7 @@ export function MeaningRow() {
       every
       labelFor={id}
       line={`${LINE}${builtin && !chosen.downloaded ? ` It needs a download of ${chosen.megabytes} MB, once.` : ""}`}
-      control={<Switch id={id} checked={job.enabled} onSet={(enabled) => save({ ...job, enabled })} />}
+      control={<Switch id={id} checked={job.enabled} onSet={(enabled) => save({ enabled })} />}
       data-meaning
       more={
         <>
@@ -95,7 +118,7 @@ export function MeaningRow() {
           <p>It is not one of your AIs. Nothing is sent to the narrator's service, it costs nothing to use, and it opens no window of its own.</p>
           <div className="form">
             <Field label="What does the reading">
-              <select value={job.engine} onChange={(e) => save({ ...job, engine: e.target.value === "connection" ? "connection" : "builtin" })}>
+              <select value={job.engine} onChange={(e) => save({ engine: e.target.value === "connection" ? "connection" : "builtin" })}>
                 <option value="builtin">A small model inside Cerberus</option>
                 <option value="connection">An AI connection, such as Ollama or LM Studio</option>
               </select>
@@ -105,13 +128,13 @@ export function MeaningRow() {
                 label="Which model"
                 options={status.models.map((m) => ({ id: m.id, name: `${m.label}, ${m.megabytes} MB${m.downloaded ? "" : " (not downloaded)"}`, about: `${m.about} Licence: ${m.licence}.` }))}
                 value={chosen.id}
-                onPick={(builtinModel) => save({ ...job, builtinModel })}
+                onPick={(builtinModel) => save({ builtinModel })}
               />
             )}
             {job.engine === "connection" && (
               <div className="form-two">
                 <Field label="Which connection" hint="One that speaks the OpenAI way. Claude offers no fingerprints.">
-                  <select value={job.connectionId ?? ""} onChange={(e) => save({ ...job, connectionId: e.target.value === "" ? null : Number(e.target.value) })}>
+                  <select value={job.connectionId ?? ""} onChange={(e) => save({ connectionId: e.target.value === "" ? null : Number(e.target.value) })}>
                     <option value="">Choose one</option>
                     {usable.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -125,7 +148,7 @@ export function MeaningRow() {
                     type="text"
                     value={model}
                     onChange={(e) => setModel(e.target.value)}
-                    onBlur={() => model.trim() !== job.connectionModel && save({ ...job, connectionModel: model.trim() })}
+                    onBlur={() => model.trim() !== job.connectionModel && save({ connectionModel: model.trim() })}
                     spellCheck={false}
                     autoComplete="off"
                   />
