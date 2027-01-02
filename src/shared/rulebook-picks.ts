@@ -213,21 +213,21 @@ export interface Invocation {
    * deals damage and has a range of 10 feet or more (docs/rulebook.md R190).
    */
   cantrip?: "damage" | "attack" | "far";
-  /** A spell it lets them cast without a spell slot: at will (-1), or so many times before a Long Rest. */
-  spell?: { name: string; per: number };
+  /** A spell it lets them cast without a spell slot: at will (-1), or so many times before a Long Rest. `self`: on themselves alone, and `dim`: where the light is no better than dim (docs/rulebook.md R255). */
+  spell?: { name: string; per: number; self?: true; dim?: true };
 }
 
 /** classes/warlock/eldritch-invocation-options. */
 export const INVOCATIONS: readonly Invocation[] = [
   { id: "agonizing-blast", name: "Agonizing Blast", from: 2, cantrip: "damage", does: "One of their Warlock cantrips that deals damage adds their Charisma modifier to its damage rolls. It can be taken again for another cantrip. The app adds it." },
-  { id: "armor-of-shadows", name: "Armor of Shadows", from: 1, does: "Mage Armor on themselves without a spell slot.", spell: { name: "Mage Armor", per: -1 } },
-  { id: "ascendant-step", name: "Ascendant Step", from: 5, does: "Levitate on themselves without a spell slot.", spell: { name: "Levitate", per: -1 } },
+  { id: "armor-of-shadows", name: "Armor of Shadows", from: 1, does: "Mage Armor on themselves without a spell slot.", spell: { name: "Mage Armor", per: -1, self: true } },
+  { id: "ascendant-step", name: "Ascendant Step", from: 5, does: "Levitate on themselves without a spell slot.", spell: { name: "Levitate", per: -1, self: true } },
   { id: "devils-sight", name: "Devil's Sight", from: 2, does: "They see normally in Dim Light and Darkness, magical or not, within 120 feet." },
   { id: "devouring-blade", name: "Devouring Blade", from: 12, needs: "thirsting-blade", does: "Thirsting Blade gives two more attacks with the pact weapon in place of one." },
   { id: "eldritch-mind", name: "Eldritch Mind", from: 1, does: "Advantage on Constitution saving throws to keep Concentration. The app gives it to the throw it rolls for them when they are hurt while they concentrate." },
   { id: "eldritch-smite", name: "Eldritch Smite", from: 5, needs: "pact-of-the-blade", does: "Once a turn on a hit with the pact weapon, a Pact Magic slot deals 1d8 Force damage and 1d8 more for each level of the slot, and can knock a Huge or smaller target Prone. A tick beside the attack while a slot is left: the app rolls it, spends the slot on a hit and holds it to once a turn." },
   { id: "eldritch-spear", name: "Eldritch Spear", from: 2, cantrip: "far", does: "One of their Warlock cantrips that deals damage reaches 30 feet farther for each Warlock level. It can be taken again for another cantrip. The app reckons with it on a map." },
-  { id: "fiendish-vigor", name: "Fiendish Vigor", from: 2, does: "False Life on themselves without a spell slot, for the highest number its die can show.", spell: { name: "False Life", per: -1 } },
+  { id: "fiendish-vigor", name: "Fiendish Vigor", from: 2, does: "False Life on themselves without a spell slot, for the highest number its die can show.", spell: { name: "False Life", per: -1, self: true } },
   { id: "gaze-of-two-minds", name: "Gaze of Two Minds", from: 5, does: "As a Bonus Action they touch a willing creature and perceive through its senses until the end of their next turn, and another Bonus Action keeps it up. Within 60 feet of it they can cast spells from its space. It is under Features, and a tick beside Cast in a fight." },
   { id: "gift-of-the-depths", name: "Gift of the Depths", from: 5, does: "They breathe underwater and swim as fast as they walk. Water Breathing once before a Long Rest without a spell slot.", spell: { name: "Water Breathing", per: 1 } },
   { id: "gift-of-the-protectors", name: "Gift of the Protectors", from: 9, needs: "pact-of-the-tome", does: "A creature whose name is in their Book of Shadows drops to 1 Hit Point in place of 0, once before a Long Rest. Names are written and erased under Features, as many as their Charisma modifier, and the app answers the blow." },
@@ -237,8 +237,8 @@ export const INVOCATIONS: readonly Invocation[] = [
   { id: "mask-of-many-faces", name: "Mask of Many Faces", from: 2, does: "Disguise Self without a spell slot.", spell: { name: "Disguise Self", per: -1 } },
   { id: "master-of-myriad-forms", name: "Master of Myriad Forms", from: 5, does: "Alter Self without a spell slot.", spell: { name: "Alter Self", per: -1 } },
   { id: "misty-visions", name: "Misty Visions", from: 2, does: "Silent Image without a spell slot.", spell: { name: "Silent Image", per: -1 } },
-  { id: "one-with-shadows", name: "One with Shadows", from: 5, does: "In Dim Light or Darkness, Invisibility on themselves without a spell slot.", spell: { name: "Invisibility", per: -1 } },
-  { id: "otherworldly-leap", name: "Otherworldly Leap", from: 2, does: "Jump on themselves without a spell slot.", spell: { name: "Jump", per: -1 } },
+  { id: "one-with-shadows", name: "One with Shadows", from: 5, does: "In Dim Light or Darkness, Invisibility on themselves without a spell slot.", spell: { name: "Invisibility", per: -1, self: true, dim: true } },
+  { id: "otherworldly-leap", name: "Otherworldly Leap", from: 2, does: "Jump on themselves without a spell slot.", spell: { name: "Jump", per: -1, self: true } },
   { id: "pact-of-the-blade", name: "Pact of the Blade", from: 1, does: "As a Bonus Action they conjure a pact weapon, a Simple or Martial Melee weapon they are proficient with while it is theirs. The weapon is chosen in the steps, and its attack is written with their Charisma modifier where that is the better one, in the damage type chosen with it." },
   { id: "pact-of-the-chain", name: "Pact of the Chain", from: 1, does: "Find Familiar as a Magic action without a spell slot, with special forms to choose from at its casting. In their turn the familiar makes one attack in place of one of theirs, with its Reaction.", spell: { name: "Find Familiar", per: -1 } },
   { id: "pact-of-the-tome", name: "Pact of the Tome", from: 1, does: "A Book of Shadows with three cantrips and two level 1 Ritual spells from any class's list, chosen in the steps and always prepared. A Short or a Long Rest lets them be chosen again." },
@@ -758,7 +758,17 @@ export interface AlwaysSpell {
   per: number;
   /** Castings without a spell slot before a Long Rest, for a spell that is otherwise cast with one. */
   free: number;
+  /** It is cast on themselves alone, so choosing the same spell to cast on anybody is no waste (docs/rulebook.md R255). */
+  self?: true;
 }
+
+/** The invocation that lets a Warlock cast this spell on themselves without a spell slot, when they have it. */
+export function selfCasting(level: number, picks: Picks, spell: string): { feature: string; dim: boolean } | undefined {
+  const i = INVOCATIONS.find((x) => x.spell?.self && x.spell.name.toLowerCase() === spell.toLowerCase() && level >= x.from && has(picks, "invocations", x.id));
+  return i && { feature: i.name, dim: i.spell!.dim === true };
+}
+export const selfCastWhy = (who: string, feature: string, spell: string): string => `${feature} casts ${spell} on ${who} and on nobody else.`;
+export const dimCastWhy = (feature: string): string => `${feature} waits for Dim Light or Darkness, and it is brighter than that where they are.`;
 
 /**
  * The spells someone has prepared whatever they choose: "You always have the
@@ -772,8 +782,8 @@ export function alwaysPrepared(input: Pick<PickInput, "cls" | "level" | "sub" | 
   const L = Math.min(20, Math.max(1, Math.trunc(input.level)));
   const sub = input.sub && L >= SUBCLASS_LEVEL;
   const out: AlwaysSpell[] = [];
-  const add = (name: string, from: string, per = 0, free = 0): void => {
-    if (!out.some((s) => s.name === name)) out.push({ name, from, per, free });
+  const add = (name: string, from: string, per = 0, free = 0, self = false): void => {
+    if (!out.some((s) => s.name === name)) out.push({ name, from, per, free, ...(self ? { self: true as const } : {}) });
   };
   // classes/druid/druid-class-features/level-1-druidic
   if (key === "druid") add("Speak with Animals", "Druidic");
@@ -809,7 +819,7 @@ export function alwaysPrepared(input: Pick<PickInput, "cls" | "level" | "sub" | 
   }
   if (key === "warlock") {
     for (const i of INVOCATIONS) {
-      if (i.spell && L >= i.from && has(input.picks, "invocations", i.id)) add(i.spell.name, i.name, i.spell.per);
+      if (i.spell && L >= i.from && has(input.picks, "invocations", i.id)) add(i.spell.name, i.name, i.spell.per, 0, i.spell.self);
     }
     // classes/warlock/eldritch-invocation-options/pact-of-the-tome: "While the book is on your person, you have the
     // chosen spells prepared, and they function as Warlock spells for you."

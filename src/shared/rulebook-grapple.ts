@@ -8,6 +8,7 @@
 // Who holds whom is read back from the lines like everything else a fight leaves on somebody (rulebook-lasting.ts):
 // `escape` on what was given says that it is a grip, and what getting out of it is rolled against.
 
+import { inHand } from "./rulebook-lamps.ts";
 import { firesOf } from "./rulebook-wield.ts";
 import { martialArtsEnded, type Worn } from "./rulebook-armor.ts";
 import { weaponOf } from "./rulebook-mastery.ts";
@@ -41,13 +42,14 @@ export interface GrabRequest {
    * "order": a word to somebody they rule, or the way everybody their Compulsion has is to go. "wake": they shake somebody
    * out of a spell's sleep (src/shared/rulebook-mind.ts). Neither rolls anything.
    * "douse": they put out the fire on themselves, or on somebody beside them (src/shared/rulebook-fire.ts), which rolls nothing.
+   * "stanch": they close a wound that bleeds on, their own or that of somebody beside them (src/shared/rulebook-wound.ts).
    * "cut": an attack at the web that holds them, or somebody beside them (src/shared/rulebook-web.ts); `attack` is what they
    * strike it with, and left out it is whichever of theirs harms it most.
    * "hide": the Hide action (src/shared/rulebook-hide.ts): a Dexterity (Stealth) check, done to nobody.
    * "search": the Search action (src/shared/rulebook-search.ts): a Wisdom (Perception) check for every enemy who is hidden.
    * "ready": the Ready action (src/shared/rulebook-ready.ts), which rolls nothing until what it waits for happens.
    */
-  does: Grab | "break" | "leave" | "help" | "hide" | "search" | "ready" | "height" | "order" | "wake" | "douse" | "cut";
+  does: Grab | "break" | "leave" | "help" | "hide" | "search" | "ready" | "height" | "order" | "wake" | "douse" | "stanch" | "cut";
   /** For "ready": what they wait for, the one enemy it is about (left out: any), and what they do then: an attack of theirs, or a spell. */
   on?: ReadyOn;
   of?: number;
@@ -94,21 +96,23 @@ export const holding = (on: readonly Given[], personId: number): Given[] => on.f
 
 // ---- hands ---------------------------------------------------------------------------------------
 
-const freeHands = (worn: Worn | undefined, on: readonly Given[], personId: number): number => 2 - (worn?.shield ? 1 : 0) - holding(on, personId).filter((g) => g.source === GRAPPLE).length;
+/** A shield takes a hand, and so does everybody they hold and every light they carry (docs/rulebook.md R245). */
+export const freeHands = (worn: Worn | undefined, on: readonly Given[], personId: number): number => 2 - (worn?.shield ? 1 : 0) - holding(on, personId).filter((g) => g.source === GRAPPLE).length - inHand(on, personId).length;
 
-/** Why somebody has no hand for a weapon while they hold somebody, or nothing. A blow with the body needs none. */
+/** Why somebody has no hand for a weapon while they hold somebody or a light, or nothing. A blow with the body needs none. */
 export function handsWhy(sheet: Pick<Sheet, "worn">, on: readonly Given[], personId: number, attack: Pick<Attack, "name" | "damage">, how: "melee" | "ranged"): string {
   // What clings to somebody, or has closed around them, can make no such attack meanwhile (docs/rulebook.md R222).
   const tied = tiedUp(on, personId, attack.name);
   if (tied) return tied;
   const held = holding(on, personId).filter((g) => g.source === GRAPPLE);
+  const lamps = inHand(on, personId);
   const weapon = weaponOf(attack);
-  if (held.length === 0 || !weapon) return "";
+  if ((held.length === 0 && lamps.length === 0) || !weapon) return "";
   // A shot takes both: "you need a free hand to load a one-handed weapon" (R81).
   const needs = twoHands(attack, how) || firesOf(attack, how) ? 2 : 1;
   const free = freeHands(sheet.worn, on, personId);
   if (needs <= free) return "";
-  return `${attack.name} takes ${needs === 2 ? "two hands" : "a hand"}, and ${free <= 0 ? "none is" : "only one is"} free while they hold ${held.map((g) => g.who).join(" and ")}. Let go first, or use something else.`;
+  return `${attack.name} takes ${needs === 2 ? "two hands" : "a hand"}, and ${free <= 0 ? "none is" : "only one is"} free while they hold ${[...held.map((g) => g.who), ...lamps.map((g) => (g.cast ? g.source : `a lit ${g.source.toLowerCase()}`))].join(" and ")}. ${held.length > 0 ? "Let go first" : lamps[0]!.cast ? "End it first" : "Set it down first"}, or use something else.`;
 }
 
 /** Why a Grapple or a Shove cannot be tried on somebody, or nothing. */
@@ -142,6 +146,8 @@ export interface RiderDone {
   restrained?: true;
   /** The attack of its own that it cannot aim at them meanwhile: "can't be targeted by the crocodile's Tail" (docs/rulebook.md R222). */
   bars?: string;
+  /** "Until the grapple ends, the target has the Restrained condition and can't teleport" (the Tarrasque's; docs/rulebook.md R263). */
+  stays?: true;
   /** How many it can hold so at once: "from one of two claws". */
   most?: number;
 }
@@ -163,11 +169,12 @@ export function riderDone(rider: string): { does: RiderDone; left: string; words
   const after = rider.slice(m.index + m[0].length).trim();
   const fast = grip ? HELD_FAST.exec(after) : null;
   const bars = fast?.[2] ? BARS.exec(fast[2])?.[1] : undefined;
-  const rest = fast ? `${fast[2] && !bars ? `${fast[1]}, the target ${fast[2]}.` : ""}${after.slice(fast[0].length)}` : after;
+  const stays = /^can[\u2019']t teleport$/.test(fast?.[2] ?? "");
+  const rest = fast ? `${fast[2] && !bars && !stays ? `${fast[1]}, the target ${fast[2]}.` : ""}${after.slice(fast[0].length)}` : after;
   const count = NUMBERS[/\b(two|four|eight)\b/.exec(m[0].split(" from ")[1] ?? "")?.[1] ?? ""];
   return {
-    does: { what: grip ? "grappled" : "prone", ...(size ? { size } : {}), ...(grip ? { escape: Number(m[2]) } : {}), ...(m[3] || fast ? { restrained: true as const } : {}), ...(bars ? { bars } : {}), ...(m[4] ? { most: m[4] === "one of" ? (count ?? 1) : 1 } : {}) },
+    does: { what: grip ? "grappled" : "prone", ...(size ? { size } : {}), ...(grip ? { escape: Number(m[2]) } : {}), ...(m[3] || fast ? { restrained: true as const } : {}), ...(bars ? { bars } : {}), ...(stays ? { stays: true as const } : {}), ...(m[4] ? { most: m[4] === "one of" ? (count ?? 1) : 1 } : {}) },
     left: `${rider.slice(0, m.index)} ${rest}`.replace(/\s+/g, " ").trim(),
-    words: `${m[0]}${fast ? (bars ? ` ${fast[0]}` : ` ${fast[1]}, the target has the Restrained condition.`) : ""}`,
+    words: `${m[0]}${fast ? (bars || stays ? ` ${fast[0]}` : ` ${fast[1]}, the target has the Restrained condition.`) : ""}`,
   };
 }

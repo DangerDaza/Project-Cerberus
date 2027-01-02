@@ -108,8 +108,8 @@ export function slotWorth(level: number, foesLeft: number): number {
 }
 
 /** What getting out of a grip or a spell's hold is worth, once it works. */
-export function freeWorth(at: { restrained: boolean; /** What whoever holds them may deal them, and how likely that brings them down. */ grip: number; danger: number; loss: number; /** How much better their turn would be with their feet and hands free. */ better: number }): number {
-  return 2 + (at.restrained ? 4 : 0) + 0.4 * at.grip + 0.5 * at.danger * at.loss + ROUNDS_AHEAD * Math.max(0, at.better);
+export function freeWorth(at: { restrained: boolean; /** What whoever holds them may deal them, and how likely that brings them down. */ grip: number; danger: number; loss: number; /** How much better their turn would be with their feet and hands free. */ better: number; /** What it takes from them every round for as long as they are in it, whatever anybody rolls. */ sure?: number }): number {
+  return 2 + (at.restrained ? 4 : 0) + 0.4 * at.grip + 0.5 * at.danger * at.loss + ROUNDS_AHEAD * (Math.max(0, at.better) + 0.5 * (at.sure ?? 0));
 }
 
 /** What each thing a spell can leave on an enemy keeps them from, in turns of theirs. */
@@ -130,6 +130,13 @@ export const bindWorth = (whats: readonly string[], target: Pick<Weighed, "outpu
  * what whoever is hidden does.
  */
 export const findWorth = (chance: number, own: number, others: number, theirs: number): number => chance * (ROUNDS_AHEAD * 0.5 * own + 0.4 * others + 0.25 * theirs);
+
+/**
+ * What a light is worth in the dark (docs/rulebook.md R245), for everyone on their side who cannot see those who see
+ * them: what they do lands as it should, and what comes at them lands less. `share`: how many of those against them the
+ * light would show.
+ */
+export const lightWorth = (blind: readonly { share: number; own: number; comes: number }[]): number => blind.reduce((sum, b) => sum + b.share * ROUNDS_AHEAD * (0.5 * b.own + 0.25 * b.comes), 0);
 
 /** One thing somebody could do now. */
 export interface Choice {

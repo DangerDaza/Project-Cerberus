@@ -1,6 +1,6 @@
 // The Bonus Actions of a stat block that move somebody, or follow a blow with another (src/shared/rulebook-rushes.ts;
 // docs/rulebook.md R229): a Blink Dog's Teleport, a Bulette's Leap, a Troll's Charge, a gnoll's Rampage, an Ettercap's
-// Reel, a Clay Golem's Hasten. Each is a button beside the actions of acts.ts and makes one line, which pays for it and
+// Reel, a Clay Golem's Hasten, a Weretiger's Prowl. Each is a button beside the actions of acts.ts and makes one line, which pays for it and
 // says what it gives. Where it moves somebody on a map, the steps are walked and the reach they leave is struck at as
 // for any walk (board.ts).
 
@@ -10,6 +10,7 @@ import { standOf, straightWay, type Way } from "../../shared/rulebook-board.ts";
 import type { ActionView, UseRoll } from "../../shared/rulebook-classes.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
 import { bloodOn, rushesOf, type Rush } from "../../shared/rulebook-rushes.ts";
+import { tetheredIn, tetheredWhy } from "../../shared/rulebook-swallow.ts";
 import type { Apart } from "../../shared/rulebook-tell.ts";
 import { feetLeft, missing, type Spends } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -85,7 +86,8 @@ function rushWhy(world: WorldDb, storyId: number, person: Person, rush: Rush): s
     if (!attacksOf(sheetIn(world, storyId, person.id)).some((a) => a.name === does.attack)) return `Their sheet has no ${does.attack}.`;
     if (!turn || bloodOn(linesNow(world, storyId), person.id) === undefined) return "It comes right after they damage somebody who was Bloodied already.";
   }
-  if (does.is === "hastens" && !turn) return "It is for a fight, where feet are counted.";
+  if (does.is === "prowls" && turn && (speed <= 0 || turn.left.still)) return "They cannot move from where they are.";
+  if ((does.is === "hastens" || does.is === "prowls") && !turn) return "It is for a fight, where feet are counted.";
   if (does.is === "charges" && marks(world, storyId, person, rush).length === 0) return "There is no enemy they can see and run straight at.";
   if (does.is === "reels" && marks(world, storyId, person, rush).length === 0) return `Nobody within ${does.within} feet of them is held by their ${does.by}.`;
   return "";
@@ -122,6 +124,8 @@ export function useRush(world: WorldDb, storyId: number, raw: unknown, opts: { w
     mustReach(world, storyId, person, target);
     if (!marks(world, storyId, person, rush).includes(target.id)) throw new UserError(does.is === "charges" ? `${person.name} cannot run straight at ${target.name} from where they are.` : `${target.name} is not held by ${person.name}'s ${does.by}, or is more than ${does.within} feet away.`, 409);
   }
+  const tether = does.is === "teleports" ? tetheredIn(lastingNow(world, storyId), person.id) : undefined;
+  if (tether) throw new UserError(tetheredWhy(person.name, world.getPerson(tether.by)?.name ?? "What holds them", tether), 409);
 
   beginRoll("use", raw);
   const use: UseRoll = { personId: person.id, who: person.name, action: `${ACT_ID}${rush.name}`, name: rush.name, spent: [], notes: rush.yours ? [`For the story to tell: ${rush.yours}`] : [] };
@@ -147,6 +151,9 @@ export function useRush(world: WorldDb, storyId: number, raw: unknown, opts: { w
   } else if (does.is === "reels") {
     away.push({ personId: target!.id, near: person.id, feet: does.feet });
     says = `${person.name} pulls ${target!.name} up to ${does.feet} feet closer.`;
+  } else if (does.is === "prowls") {
+    spends = { costs: ["bonus"], gives: { prowl: true } };
+    says = `${person.name} prowls: up to their whole Speed at once, with no opening for anyone, and out of sight at the end of it where there is somewhere to hide.`;
   } else {
     use.what = "Disengage";
     spends = { costs: ["bonus"], dash: true };

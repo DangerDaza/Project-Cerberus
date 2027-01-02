@@ -39,7 +39,7 @@ describe("a map from words", () => {
     for (const place of places)
       for (let seed = 0; seed < 100; seed++) {
         const g = groundFromWords({ place }, seed);
-        expect(g.rows.every((r) => r.length === g.rows[0]!.length && /^[.#To~]+$/.test(r))).toBe(true);
+        expect(g.rows.every((r) => r.length === g.rows[0]!.length && /^[.#To~w]+$/.test(r))).toBe(true);
         for (const b of [g.begins.with, g.begins.against]) expect("#T").not.toContain(g.rows[b.y]![b.x]);
         expect(reaches(g.rows, g.begins.with, g.begins.against), `${place} ${seed}`).toBe(true);
       }

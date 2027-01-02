@@ -13,6 +13,8 @@ export interface ReadyGround extends Ground {
   begins: Record<Side, Square>;
   /** Words of the narrator's that call for it. */
   words: RegExp;
+  /** The squares where something burns and gives light (rulebook-lit.ts). */
+  fires?: readonly Square[];
 }
 
 export const GROUNDS: readonly ReadyGround[] = [
@@ -125,10 +127,10 @@ export const GROUNDS: readonly ReadyGround[] = [
       "..................",
       "............o.....",
       "..................",
-      "~~~.....~~~~~~~~~~",
-      "~~~~~~..~~~~~~~~~~",
-      "~~~~~~..~~~~~~~~~~",
-      "~~~~~~..~~~~~...~~",
+      "www.....wwwwwwwwww",
+      "wwwwww..wwwwwwwwww",
+      "wwwwww..wwwwwwwwww",
+      "wwwwww..wwwww...ww",
       "..................",
       "....o.........o...",
       "..................",
