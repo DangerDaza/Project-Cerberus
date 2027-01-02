@@ -18,7 +18,7 @@
 //     says so.
 
 import type { Context, Hono } from "hono";
-import { parseBlocks } from "../../shared/blocks.ts";
+import { pageBlocks } from "../../shared/blocks.ts";
 import {
   BUILTIN_PIECE_MAX,
   BUILTIN_VOICES,
@@ -378,7 +378,7 @@ export function voiceRoutes(hono: Hono, deps: VoiceRouteDeps): void {
 
     const people = w.listPeople();
     // The same split the screen makes, so a paragraph's number means the same on both sides.
-    const blocks = parseBlocks(message.text, { knownNames: people.map((p) => p.name) });
+    const blocks = pageBlocks(message.text, { knownNames: people.map((p) => p.name) });
     const block = blocks[blockIndex];
     if (!block) throw new UserError("That line is not in this reply any more.", 404);
 

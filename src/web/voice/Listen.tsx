@@ -17,7 +17,7 @@
 // replies after it, to the story's newest words.
 
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
-import { parseBlocks, type Block } from "../../shared/blocks.ts";
+import { pageBlocks, type Block } from "../../shared/blocks.ts";
 import { lettersOf, readFrom, readsByItself, replyAfter, type AskedReply, type ReadableMessage } from "../../shared/voice.ts";
 import { href } from "../App.tsx";
 import { Button, Notice } from "../ui.tsx";
@@ -114,7 +114,7 @@ export function ReadingScope({
     const parts = messages
       .filter((m) => m.role === "narrator" && m.id >= (asked.from ?? asked.messageId) && m.id <= asked.messageId)
       .map((m) => {
-        const blocks = parseBlocks(m.text, { knownNames: names });
+        const blocks = pageBlocks(m.text, { knownNames: names });
         return { id: m.id, blocks, which: readFrom(blocks, 0) };
       })
       .filter((p) => p.which.length > 0);

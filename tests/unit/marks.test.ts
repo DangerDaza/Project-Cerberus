@@ -2,7 +2,7 @@
 // where sentences end, and how the blocks of a reply are cut.
 
 import { describe, expect, it } from "vitest";
-import { parseBlocks } from "../../src/shared/blocks.ts";
+import { pageBlocks, parseBlocks } from "../../src/shared/blocks.ts";
 import { cutBlock, markBlocks, sentenceSpans } from "../../src/shared/marks.ts";
 import { containsQuote, flatten, locateQuote } from "../../src/shared/quote.ts";
 
@@ -202,5 +202,14 @@ describe("the part of a reply a head caused", () => {
     const m = markBlocks(blocks, []);
     expect(m).toEqual({ spans: [[], [], [], []], lost: 0 });
     expect(markBlocks([], [{ head: "evil", quote: "the back door" }])).toEqual({ spans: [], lost: 1 });
+  });
+});
+
+describe("a paragraph the page cuts into speech and narration", () => {
+  it("still finds words that run from one into the other", () => {
+    const blocks = pageBlocks('[Bruna] "It is taken." She spits. "Go home."');
+    const { spans, lost } = markBlocks(blocks, [{ head: "evil", quote: 'taken." She spits. "Go' }]);
+    expect(lost).toBe(0);
+    expect(spans.map((s) => s.length)).toEqual([1, 1, 1]);
   });
 });

@@ -7469,6 +7469,17 @@ name, so no page is made for them until they have one.
 Lines already written stay as they are. Editing one and putting the name in
 square brackets at its start gives it a row.
 
+**Sp3. A person's row holds only what they say.** 2027-01-02. The owner: "when
+a character talks, that should be the only thing in their bubble", and what
+comes after the closing quote "needs to go under the narrator", "even if it's
+about her". So whatever a paragraph tells before, between or after its quotes
+is drawn as narration, in all three looks and in the dungeon and fight logs,
+and is read aloud in the Narrator's voice. The page does the cutting, so it
+holds for every line already written, and the narrator's rules and the records
+are as they were. My choices: a paragraph with no quotation marks stays in the
+person's row, since nothing says which of it is spoken, and a word the narrator
+only names (she calls it "the pit") is not taken for speech.
+
 `npm run faces-test` plays one scene among strangers with the rules as they
 were and as they are, after six replies that do it wrong, and counts.
 
