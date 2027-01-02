@@ -71,6 +71,7 @@ import { GIANT, classStateOf, levelIn, retaliates, saveTotal, useSaveLine, type 
 import { STRIKES, attackCost, attacksWith, barelyWhy, cantripCost, critStep, loadingWhy, missing, lastStriker, reaimed, spellCost, spent as loadSpent, type Spends } from "../../shared/rulebook-turn.ts";
 import { madeWith } from "../../shared/rulebook-on-hit.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, openingNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
+import { bodily, type Firm } from "./traits.ts";
 import { mending } from "./mends.ts";
 import { metComing, readiedNow, settleReady } from "./ready.ts";
 import { comesOver, reachInside, walkIn } from "./area.ts";
@@ -954,6 +955,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const perishes = sapped !== undefined && lower >= score;
   /** What of it they took of one type, for a hit that goes by that (a Clay Golem's Acid). */
   let tookOf: (kind: string) => number = () => 0;
+  const firm: Firm = {};
   const struck = (all: readonly DamageRolled[]): { event: BookEvent; stood: Stood } => {
     const soaked = ownSoaks(classStateOf(worn), hindersOf(worn).heavy !== "", all);
     const rolls = soaked.rolls;
@@ -970,7 +972,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     const taken = ease.taken;
     const because = [...(soaked.why ? [soaked.why] : []), ...(through_.why ? [through_.why] : []), ...through.because, ...ease.because];
     const kinds = new Set(rolls.map((d) => d.kind));
-    const event: BookEvent = {
+    const made: BookEvent = {
       type: "damage",
       personId: target.id,
       who: target.name,
@@ -988,6 +990,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       ...endureOf(world, storyId, target.id),
       ...(ease.eased > 0 ? { eased: ease.eased } : {}),
     };
+    // What their own Traits make of it (traits.ts).
+    const event = bodily(world, storyId, target, before, made, rolls, firm);
     return { event, stood: { before, after: applyEvent(before, event), max } };
   };
   if (hurt.length > 0) ({ event, stood } = struck(hurt));
@@ -1424,7 +1428,8 @@ function sweep(world: WorldDb, storyId: number, sceneId: number, by: { id: numbe
   const off = feeble ? dieOf(by.id, feebleDie(feeble)) : 0;
   const amount = Math.max(0, dice.reduce((a, b) => a + b, 0) + x.dice!.plus - off);
   const { taken, because } = damageAgainst(v, amount, kind);
-  const event: BookEvent = { type: "damage", personId: second.id, who: second.name, amount, kind, taken, crit: false, knockOut: false, max: v.hpMax, fate: fateOf(world, storyId, second.id), because, ...endureOf(world, storyId, second.id) };
+  const made: BookEvent = { type: "damage", personId: second.id, who: second.name, amount, kind, taken, crit: false, knockOut: false, max: v.hpMax, fate: fateOf(world, storyId, second.id), because, ...endureOf(world, storyId, second.id) };
+  const event = bodily(world, storyId, second, before, made, [{ kind, total: amount }]);
   const stood = { before, after: applyEvent(before, event), max: v.hpMax };
   const held = holdCheck(world, storyId, second, taken, stood.after, undefined, [], by.id);
   start(`${by.name}'s swing carries on into ${second.name}. ${feeble ? `${feebleDamageWhy(feeble, off)} ` : ""}${eventLine(event, stood)}${held ? ` ${heldLine(held)}` : ""}`, [{ book: event, stood, ...(held ? { held } : {}) }], dice, amount);

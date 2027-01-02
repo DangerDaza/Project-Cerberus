@@ -14987,3 +14987,45 @@ Code: `src/shared/rulebook-spills.ts` (the three), `src/shared/rulebook-packs.ts
 `src/server/rulebook/area.ts`, `src/shared/rulebook-breakfree.ts`, `chained` in `src/server/rulebook/dice.ts`, and the
 `lay` move in `src/web/rulebook/FightScreen.tsx`. Tests: `tests/unit/rulebook-spills.test.ts` and
 `tests/e2e/13-rulebook-spills.spec.ts`. With the stand-in only: no real AI has told a fight with one.
+
+## R239. What a monster’s Traits do by themselves: staying up, wounds that close, lightning drunk in, and a last burst
+
+Most of what stands under *Traits* in a stat block did nothing in a fight. The app played Magic Resistance, Evasion, Pack
+Tactics, Flyby and a few more, and a Zombie fell like anybody else. These are the first of the rest, and nobody presses
+anything for them.
+
+**Undead Fortitude** (Zombie, Ogre Zombie): “If damage reduces the zombie to 0 Hit Points, it makes a Constitution saving
+throw (DC 5 plus the damage taken) unless the damage is Radiant or from a Critical Hit. On a successful save, the zombie
+drops to 1 Hit Point instead.” The throw is in the line of the blow. Where only part of a blow is Radiant there is no
+throw either (pick 1532).
+
+**Regeneration**, a line of its own as their turn begins.
+
+- Troll and Troll Limb: “If the troll takes Acid or Fire damage, this trait doesn’t function on the troll’s next turn. The
+  troll dies only if it starts its turn with 0 Hit Points and doesn’t regenerate.” So a Troll that is cut down is not
+  beaten. Its card says *Unconscious, and not dead*, the fight goes on, and no blow does it more harm there. As its turn
+  comes it gets up with 15 Hit Points, or dies if acid or fire got at it since its last one. The line that fells it says
+  so, for the player and the narrator alike (pick 1533).
+- Something that keeps anybody from being healed (Chill Touch) keeps its wounds open too, and it dies of them the same way.
+  What kills with no damage at all, as Power Word Kill does, kills it at once (pick 1534).
+- Oni and Shield Guardian: only “if it has at least 1 Hit Point”. Knocked out, they come round by it.
+
+**Absorption** (Clay Golem Acid, Flesh Golem and Shambling Mound Lightning, Iron Golem Fire): “Whenever the golem is
+subjected to Lightning damage, it regains a number of Hit Points equal to the Lightning damage dealt.” A saving throw that
+halves the damage halves that. The rest of the same blow comes first: if that kills it, it drinks in nothing (pick 1535).
+
+**Death Burst** (Magmin, the Dust, Ice, Magma and Steam Mephits) and a Balor’s **Death Throes**: “The mephit explodes when
+it dies.” It is a line of its own after the one that killed it, with a saving throw for everybody within its feet, friend
+or foe; one burst can set off the next. In a fight with no map it catches whoever is hand to hand with it (pick 1536).
+Where the roll that killed it could still be mended it waits for that, and comes at the latest before anybody walks away
+(pick 1537). *Take it back* goes past it to the blow.
+
+They are on the sheet beside its actions, by the book’s words (`trait` in `ActWords`), so a sheet filled from a stat
+block before this has none: fill it again. A sheet keeps twelve of these in place of eight.
+
+Not done: a Troll’s *Loathsome Limbs*; friends and enemies who act by themselves do not go for a Troll that lies there
+with the fire it would take; and outside a fight there are no turns for wounds to close in.
+
+Code: `src/shared/rulebook-traits.ts` (what is read), `src/server/rulebook/traits.ts` (`bodily`, `regrows`, `wakes`,
+`settleBursts`), and `harmed` in `src/shared/rulebook-full.ts`. Tests: `tests/unit/rulebook-traits.test.ts` and
+`tests/e2e/13-rulebook-traits.spec.ts`. With the stand-in only: no real AI has told a fight with one.

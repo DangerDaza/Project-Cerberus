@@ -14,13 +14,14 @@ import { limitOf, words, type ActLimit, type ActWords } from "./rulebook-actword
 import { readOver, type Engulfs, type Over, type Sweeps } from "./rulebook-engulf.ts";
 import { readRetort } from "./rulebook-retorts.ts";
 import { readRush } from "./rulebook-rushes.ts";
+import { readTrait } from "./rulebook-traits.ts";
 import { ABILITIES, ABILITY_NAME, type CreatureSize } from "./rulebook-play.ts";
 import type { Ability } from "./rulebook.ts";
 import type { Swallows } from "./rulebook-swallow.ts";
 import type { SpellArea } from "./rulebook-zone.ts";
 
 export type { ActLimit, ActWords } from "./rulebook-actwords.ts";
-export const ACTS_MOST = 8;
+export const ACTS_MOST = 12;
 export const ACT_NAME_MOST = 60;
 export const ACT_TEXT_MOST = 1400;
 
@@ -421,6 +422,13 @@ export function actsFromStatBlock(block: { sections: readonly { title: string; e
   const acts: ActWords[] = [];
   const unplayed: string[] = [];
   for (const section of block.sections) {
+    // A Trait that does something by itself (rulebook-traits.ts).
+    if (section.title === "Traits") {
+      for (const entry of section.entries) {
+        const act: ActWords = { name: words(entry.name).slice(0, ACT_NAME_MOST), text: words(entry.text).slice(0, ACT_TEXT_MOST), trait: true };
+        if (readTrait(act) && acts.length < ACTS_MOST) acts.push(act);
+      }
+    }
     // A Reaction that turns a blow aside (rulebook-retorts.ts).
     if (section.title === "Reactions") {
       for (const entry of section.entries) {
@@ -450,9 +458,9 @@ export function readActs(raw: unknown): ActWords[] {
   return (Array.isArray(raw) ? raw : [])
     .flatMap((a: unknown): ActWords[] => {
       const r = (a && typeof a === "object" ? a : {}) as Record<string, unknown>;
-      return typeof r.name === "string" && typeof r.text === "string" ? [{ name: words(r.name).slice(0, ACT_NAME_MOST), text: words(r.text).slice(0, ACT_TEXT_MOST), ...(r.bonus === true ? { bonus: true as const } : r.reaction === true ? { reaction: true as const } : {}) }] : [];
+      return typeof r.name === "string" && typeof r.text === "string" ? [{ name: words(r.name).slice(0, ACT_NAME_MOST), text: words(r.text).slice(0, ACT_TEXT_MOST), ...(r.bonus === true ? { bonus: true as const } : r.reaction === true ? { reaction: true as const } : r.trait === true ? { trait: true as const } : {}) }] : [];
     })
-    .filter((a) => a.name !== "" && (readAct(a) ?? readRush(a) ?? readRetort(a)) !== undefined)
+    .filter((a) => a.name !== "" && (a.trait ? readTrait(a) : (readAct(a) ?? readRush(a) ?? readRetort(a))) !== undefined)
     .slice(0, ACTS_MOST);
 }
 
@@ -460,6 +468,7 @@ const known = new Map<string, Act | undefined>();
 /** The actions of a sheet that the app plays. Read once for each, since a fight asks often. */
 export function actsOf(sheet: { acts?: readonly ActWords[] }): Act[] {
   return (sheet.acts ?? []).flatMap((a) => {
+    if (a.trait) return [];
     const key = `${a.bonus ? "bonus/" : ""}${a.name}/${a.text}`;
     if (!known.has(key)) known.set(key, readAct(a));
     return known.get(key) ?? [];

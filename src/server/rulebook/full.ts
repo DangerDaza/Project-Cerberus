@@ -52,6 +52,7 @@ import { eatBerry } from "./berries.ts";
 import { lastingSaves, unhealedBy, type Given, type Lift, type Settled } from "../../shared/rulebook-lasting.ts";
 import { BOND_PLUS, bondOf } from "../../shared/rulebook-wards.ts";
 import { lastingNow } from "./stance.ts";
+import { bodily, wakes } from "./traits.ts";
 import { mending } from "./mends.ts";
 import { inAura } from "./wards.ts";
 
@@ -199,7 +200,8 @@ export function standingView(world: WorldDb, storyId: number): StandingView[] {
     const person = world.getPerson(personId);
     if (!person) continue;
     const { standing, max } = standingIn(world, storyId, personId, events);
-    out.push({ personId, name: person.name, max, standing, words: standingWords(standing, max), own: personId === story.player_id, fate: fateOf(world, storyId, personId) });
+    const lies = wakes(world, storyId, personId, standing);
+    out.push({ personId, name: person.name, max, standing, words: lies ? "down: unconscious, and not dead" : standingWords(standing, max), own: personId === story.player_id, fate: fateOf(world, storyId, personId), ...(lies ? { wakes: true as const } : {}) });
   }
   return out;
 }
@@ -314,10 +316,11 @@ function damageTo(
   storyId: number,
   person: { id: number; name: string },
   vitals: ReturnType<typeof vitalsNow>,
+  before: Standing,
   amount: number,
   kind: DamageType | "",
   more: { why?: readonly string[]; from?: string; crit?: boolean; knockOut?: boolean; beside?: { amount: number; kind: DamageType | "" } },
-): Extract<BookEvent, { type: "damage" }> {
+): BookEvent {
   const dealt = damageAgainst(vitals, amount, kind);
   // Resistance held on them takes 1d4 off damage of the type chosen with it (src/shared/rulebook-held.ts).
   const ease = kind ? easeNow(world, storyId, person, [{ sides: 0, kind, plus: amount, dice: [], total: amount }], dealt.taken) : null;
@@ -325,7 +328,7 @@ function damageTo(
   const second = more.beside && more.beside.amount > 0 ? damageAgainst(vitals, more.beside.amount, more.beside.kind) : null;
   const taken = (ease?.taken ?? dealt.taken) + (second?.taken ?? 0);
   const because = [...(more.why ?? []), ...dealt.because, ...(ease?.because ?? []), ...(second?.because ?? [])];
-  return {
+  const event: BookEvent = {
     type: "damage",
     personId: person.id,
     who: person.name,
@@ -341,6 +344,7 @@ function damageTo(
     ...(more.from ? { from: more.from } : {}),
     ...endureOf(world, storyId, person.id),
   };
+  return bodily(world, storyId, person, before, event, [{ kind, total: amount }, ...(more.beside ? [{ kind: more.beside.kind, total: more.beside.amount }] : [])]);
 }
 
 /**
@@ -354,9 +358,9 @@ export function hurtNow(world: WorldDb, storyId: number, personId: number, amoun
   const max = vitals.hpMax;
   const before = standingNow(world, storyId, person.id);
   if (before.state === "dead") return null;
-  const book = damageTo(world, storyId, person, vitals, amount, kind, more);
+  const book = damageTo(world, storyId, person, vitals, before, amount, kind, more);
   const after = applyEvent(before, book);
-  const held = holdCheck(world, storyId, person, book.taken, after);
+  const held = holdCheck(world, storyId, person, book.type === "damage" ? book.taken : 0, after);
   return { book, stood: { before, after, max }, ...(held ? { held } : {}) };
 }
 
@@ -423,7 +427,7 @@ export function changeHitPoints(
         if (!named) throw new UserError(`"${r.kind}" is not one of the rule book's damage types.`);
         kind = named;
       }
-      event = damageTo(world, storyId, person, vitals, amount, kind, { ...(opts.why ? { why: opts.why } : {}), ...(opts.from ? { from: opts.from } : {}), crit: r.crit === true, knockOut: r.knockOut === true });
+      event = damageTo(world, storyId, person, vitals, before, amount, kind, { ...(opts.why ? { why: opts.why } : {}), ...(opts.from ? { from: opts.from } : {}), crit: r.crit === true, knockOut: r.knockOut === true });
       break;
     }
     case "heal":

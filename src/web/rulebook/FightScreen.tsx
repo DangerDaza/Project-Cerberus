@@ -269,7 +269,8 @@ export function FightScreen({
   const own = fight.fighters.find((f) => f.own);
   const mine = now?.side === "with";
   const canMove = mine && up(fight.turn);
-  const fallen = (side: Side): boolean => !fight.fighters.some((f) => f.side === side && up(f.personId));
+  // Whoever gets up again by themselves (a Troll) is down and not beaten.
+  const fallen = (side: Side): boolean => !fight.fighters.some((f) => f.side === side && (up(f.personId) || stands(f.personId)?.wakes));
   // A hit that a Reaction can still answer waits for the player, and nothing is over until it is answered or taken:
   // Shield may turn the very blow that would have ended the fight.
   const offer = book.answer;

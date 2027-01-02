@@ -520,6 +520,17 @@ export type BookEvent =
       eased?: number;
       /** What dealt it, where the app did so by itself and no attack or spell stands in the same line: a spell's name. */
       from?: string;
+      /**
+       * A Trait of theirs asked for a saving throw as it would have brought them to 0 Hit Points: a Zombie's Undead
+       * Fortitude, "On a successful save, the zombie drops to 1 Hit Point instead" (docs/rulebook.md R239). `says`: the roll.
+       */
+      firm?: { name: string; ok: boolean; says: string };
+      /** A Trait gives them as many Hit Points as they were dealt damage of this kind: a Flesh Golem's Lightning Absorption. */
+      drinks?: { name: string; kind: string; amount: number };
+      /** 0 Hit Points alone do not kill them: a Troll's Regeneration has them up again as their turn comes, or else they die then. `stops`: the damage that keeps it from them. */
+      lasts?: { name: string; stops: string[] };
+      /** It was such damage: their Regeneration does nothing on their next turn. */
+      burnt?: true;
     }
   /**
    * With `raised`, it is no healing: a spell raised their Hit Point maximum by that much and their Hit Points with
@@ -687,6 +698,47 @@ export function deathSaveTotal(e: { rolled: number; off?: number; plus?: { amoun
 /** Whether it succeeded: "If the roll is 10 or higher, you succeed." A 1 on the die never does, whatever is added: "you suffer two failures". */
 const deathSaved = (e: { rolled: number; off?: number; plus?: { amount: number }; bond?: number }): boolean => e.rolled !== 1 && deathSaveTotal(e) >= 10;
 
+/** What damage does to them: the one event with more than a line to it. */
+function harmed(s: Standing, e: Extract<BookEvent, { type: "damage" }>): Standing {
+  // The line's maximum is theirs as it stood then. Where a spell had raised it and has ended since, they kept no
+  // more Hit Points than that (Aid: the increase is "for the duration"), and the damage comes off what was left.
+  if (e.max >= 1 && s.hp > e.max) s = { ...s, hp: e.max };
+  // "If you have Temporary Hit Points and take damage, those points are lost first."
+  const fromTemp = Math.min(s.temp, e.taken);
+  const left = e.taken - fromTemp;
+  const temp = s.temp - fromTemp;
+  // A Shadow's Draining Swipe: "The target dies if this reduces that score to 0", however many Hit Points they have.
+  if (e.spent && !e.ward) return wouldDie({ ...s, temp }, e.fate === "dies" ? "saves" : e.fate);
+  if (left <= 0) return { ...s, temp };
+  if (s.hp > 0) {
+    if (left < s.hp) return { ...s, temp, hp: s.hp - left };
+    // "You can instead reduce the creature to 1 Hit Point. The creature then has the Unconscious condition."
+    // Someone knocked out already has that 1 Hit Point, and the choice is there for the next blow too.
+    if (e.knockOut) return { ...s, temp, hp: 1, state: "out" };
+    // Relentless Endurance: "you can drop to 1 Hit Point instead."
+    if (endures(s, e)) return { ...s, temp, hp: 1 };
+    // Undead Fortitude: "On a successful save, the zombie drops to 1 Hit Point instead."
+    if (e.firm?.ok) return { ...s, temp, hp: 1 };
+    // "The troll dies only if it starts its turn with 0 Hit Points and doesn't regenerate." Until then it lies there.
+    if (e.lasts) return down({ ...s, temp }, { state: "stable", spared: false });
+    // A hit that says how it ends (docs/rulebook.md R219): "The target dies if it is reduced to 0 Hit Points by this
+    // attack", or "the target becomes Stable", which is so of a monster as of anybody.
+    if (e.at0 === "dies") return wouldDie({ ...s, temp }, e.fate === "dies" ? "saves" : e.fate);
+    if (e.at0 === "stable" && left - s.hp < e.max) return down({ ...s, temp }, { state: "stable", spared: false });
+    if (e.fate === "dies") return down({ ...s, temp }, { state: "dead", temp: 0 });
+    // Massive Damage: "the character dies if the remainder equals or exceeds their Hit Point maximum".
+    if (left - s.hp >= e.max) return wouldDie({ ...s, temp }, e.fate);
+    return down({ ...s, temp }, { state: "dying", spared: false });
+  }
+  // Damage at 0 Hit Points.
+  if (e.lasts) return { ...s, temp };
+  if (e.fate === "dies" || left >= e.max) return wouldDie({ ...s, temp }, e.fate === "dies" ? "saves" : e.fate);
+  // "If the creature takes damage, it stops being Stable and starts making Death Saving Throws again."
+  const failures = (s.state === "stable" ? 0 : s.failures) + (e.crit ? 2 : 1);
+  if (failures >= 3) return wouldDie({ ...s, temp }, e.fate);
+  return { ...s, temp, state: "dying", successes: s.state === "stable" ? 0 : s.successes, failures, spared: false };
+}
+
 /**
  * How someone stands after one more thing has happened to them. Every branch
  * is a sentence of playing-the-game/damage-and-healing.
@@ -697,38 +749,9 @@ export function applyEvent(s: Standing, e: BookEvent): Standing {
   if (s.state === "dead") return s;
   switch (e.type) {
     case "damage": {
-      // The line's maximum is theirs as it stood then. Where a spell had raised it and has ended since, they kept no
-      // more Hit Points than that (Aid: the increase is "for the duration"), and the damage comes off what was left.
-      if (e.max >= 1 && s.hp > e.max) s = { ...s, hp: e.max };
-      // "If you have Temporary Hit Points and take damage, those points are lost first."
-      const fromTemp = Math.min(s.temp, e.taken);
-      const left = e.taken - fromTemp;
-      const temp = s.temp - fromTemp;
-      // A Shadow's Draining Swipe: "The target dies if this reduces that score to 0", however many Hit Points they have.
-      if (e.spent && !e.ward) return wouldDie({ ...s, temp }, e.fate === "dies" ? "saves" : e.fate);
-      if (left <= 0) return { ...s, temp };
-      if (s.hp > 0) {
-        if (left < s.hp) return { ...s, temp, hp: s.hp - left };
-        // "You can instead reduce the creature to 1 Hit Point. The creature then has the Unconscious condition."
-        // Someone knocked out already has that 1 Hit Point, and the choice is there for the next blow too.
-        if (e.knockOut) return { ...s, temp, hp: 1, state: "out" };
-        // Relentless Endurance: "you can drop to 1 Hit Point instead."
-        if (endures(s, e)) return { ...s, temp, hp: 1 };
-        // A hit that says how it ends (docs/rulebook.md R219): "The target dies if it is reduced to 0 Hit Points by this
-        // attack", or "the target becomes Stable", which is so of a monster as of anybody.
-        if (e.at0 === "dies") return wouldDie({ ...s, temp }, e.fate === "dies" ? "saves" : e.fate);
-        if (e.at0 === "stable" && left - s.hp < e.max) return down({ ...s, temp }, { state: "stable", spared: false });
-        if (e.fate === "dies") return down({ ...s, temp }, { state: "dead", temp: 0 });
-        // Massive Damage: "the character dies if the remainder equals or exceeds their Hit Point maximum".
-        if (left - s.hp >= e.max) return wouldDie({ ...s, temp }, e.fate);
-        return down({ ...s, temp }, { state: "dying", spared: false });
-      }
-      // Damage at 0 Hit Points.
-      if (e.fate === "dies" || left >= e.max) return wouldDie({ ...s, temp }, e.fate === "dies" ? "saves" : e.fate);
-      // "If the creature takes damage, it stops being Stable and starts making Death Saving Throws again."
-      const failures = (s.state === "stable" ? 0 : s.failures) + (e.crit ? 2 : 1);
-      if (failures >= 3) return wouldDie({ ...s, temp }, e.fate);
-      return { ...s, temp, state: "dying", successes: s.state === "stable" ? 0 : s.successes, failures, spared: false };
+      const after = harmed(s, e);
+      // What they drink in comes on top of what the rest of the blow took, where that left them standing.
+      return e.drinks && e.drinks.amount > 0 && after.hp > 0 ? { ...after, state: "up", hp: Math.max(after.hp, Math.min(e.max, after.hp + e.drinks.amount)) } : after;
     }
     case "heal": {
       if (e.amount <= 0) return s;
@@ -828,6 +851,8 @@ export interface StandingView {
   own: boolean;
   /** What reaching 0 Hit Points means for them now. */
   fate: Fate;
+  /** They are down, and not out of it: what they are has them up again as their turn comes, or dead then (docs/rulebook.md R239). */
+  wakes?: true;
 }
 
 /** What was so before and after an event, kept beside it for the screen. The story is never read from this. */
@@ -886,14 +911,23 @@ export function eventLine(e: BookEvent, stood: Stood): string {
   switch (e.type) {
     case "damage": {
       const what = e.kind ? `${e.kind} damage` : "damage";
-      if (e.taken <= 0) return `${e.who} takes ${what} and is not harmed by it at all. ${e.who} is ${now}.`;
-      const head = `${e.who} takes ${what}: ${blowWords(e.taken, max)}${e.crit ? ", from a Critical Hit" : ""}.${e.because.length > 0 ? ` ${e.because.join(" ")}` : ""}`;
+      // What a Trait of theirs drinks in: "regains a number of Hit Points equal to the Lightning damage dealt".
+      const drunk = !e.drinks || after.hp <= 0 ? "" : ` ${e.drinks.name}: ${e.who} drinks the ${e.drinks.kind} in${after.hp > before.hp || (e.taken > 0 && e.drinks.amount > 0) ? ", and it mends them" : ""}.`;
+      if (e.taken <= 0) return `${e.who} takes ${what} and is not harmed by it at all.${drunk} ${e.who} is ${now}.`;
+      const head = `${e.who} takes ${what}: ${blowWords(e.taken, max)}${e.crit ? ", from a Critical Hit" : ""}.${e.because.length > 0 ? ` ${e.because.join(" ")}` : ""}${drunk}${e.firm ? ` ${e.firm.name}. ${e.firm.says}` : ""}`;
       // Asked before "no worse than before": someone held at 1 Hit Point who was at 1 already has still spent what held them.
       if (enduredBy(before, e) === "ward") return `${head} It should have brought ${e.who} down, and it does not: Death Ward holds them at the last of their strength, and is over. ${e.who} is now ${now}.`;
       if (endures(before, e) && e.page) {
         return `${head} It should have brought ${e.who} down, and it does not: their name is written in ${pageWords(e)}, and its magic holds them at the last of their strength, once until ${e.page.by === e.personId ? "they have" : `${e.page.who} has`} had a long rest. ${e.who} is now ${now}.`;
       }
       if (endures(before, e)) return `${head} It should have brought ${e.who} down, and it does not: Relentless Endurance holds them at the last of their strength, once until they have had a long rest. ${e.who} is now ${now}.`;
+      if (e.firm?.ok && after.state === "up") return `${head} It should have brought ${e.who} down, and it does not: they stay on their feet, at the last of their strength. ${e.who} is now ${now}.`;
+      if (e.lasts && after.state === "stable") {
+        const { name, stops } = e.lasts;
+        const ends = `${stops.join(" or ")} damage`;
+        if (before.hp > 0) return `${head} ${e.who} falls, and is not dead. ${e.burnt ? `${name}: the ${ends} keeps their wounds open, and they die of them as their next turn comes.` : `${name}: they get up again as their next turn comes, unless ${ends} gets at them first.`}`;
+        return `${head} ${e.who} was already down. ${e.burnt ? `${name}: the ${ends} keeps their wounds open, and they die of them as their next turn comes.` : `${name}: it makes no difference to them. Only ${ends} keeps them from getting up again.`}`;
+      }
       if (after.hp === before.hp && after.state === before.state && after.failures === before.failures && !(e.knockOut && after.state === "out")) {
         return `${e.who} takes ${what}, and it does not get through to them. ${e.who} is ${now}, no worse than before.`;
       }

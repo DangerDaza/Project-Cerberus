@@ -32,6 +32,7 @@ import { spellEvents } from "./hold.ts";
 import { mapAim } from "./attack.ts";
 import { countedConditions } from "./light.ts";
 import { lastingNow, pay, turnLeftNow } from "./stance.ts";
+import { regrows } from "./traits.ts";
 
 const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
 
@@ -140,6 +141,8 @@ export function turnBegins(world: WorldDb, storyId: number): void {
     actsBegin(world, storyId, personId);
     // What clings to somebody hurts them as its own turn begins (clings.ts; docs/rulebook.md R222).
     clingsBegins(world, storyId, personId);
+    // And a Troll's wounds close, or it dies of them (traits.ts; docs/rulebook.md R239).
+    regrows(world, storyId, personId);
     // And a companion climbs out of what swallowed it, once that is dead (swallow.ts; docs/rulebook.md R234).
     if (personId !== fight.turn) climbsByItself(world, storyId, personId);
     for (const g of lastingNow(world, storyId).filter((x) => x.personId === personId && x.starts !== undefined && !(x.what === "lays" || x.what === "emanates" || x.safe))) {

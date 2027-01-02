@@ -80,6 +80,7 @@ import { SUBCLASS_LEVEL, classKeyOf, classStateOf, leftOf, resourcesOf, type Cla
 import { AFFINITIES, blastIsFor, fartherBy, hurtsBy, spearRange } from "../../shared/rulebook-picks.ts";
 import { againCost, isLong, missing, cantripCost, reaimed, spellCost, warcastCost, type Cost, type Turned } from "../../shared/rulebook-turn.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
+import { bodily } from "./traits.ts";
 import { mending } from "./mends.ts";
 import { fillsArea, passedWhy, turnedWhy, wardOn, wardSave } from "./ward.ts";
 import { imageKept, imageOn, imageThrow, unfooled } from "./image.ts";
@@ -2210,7 +2211,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
       if (gain === 0) saying(result, `${target.name} has as much from it already, and is no hardier for this.`);
     }
     if (event) {
-      event = onceEndured(endured, before, event);
+      event = bodily(world, storyId, target, before, onceEndured(endured, before, event), swapped ?? result.damage);
       const stood: Stood = { before, after: applyEvent(before, event), max: eventMax };
       result.book = event;
       result.stood = stood;

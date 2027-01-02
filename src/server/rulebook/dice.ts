@@ -29,6 +29,7 @@ import { clingersOf } from "../../shared/rulebook-clings.ts";
 import { usesNow } from "./used.ts";
 import { answersNow, theirChoice } from "./answer.ts";
 import { settleAreas } from "./zones.ts";
+import { settleBursts } from "./traits.ts";
 import { settleBeads } from "./bead.ts";
 import { settleFalls } from "./height.ts";
 import { chained, chainedSays } from "../../shared/rulebook-spills.ts";
@@ -159,6 +160,8 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
     // What a ward answers a blow with (R168, R169).
     settleWards(world, line.storyId);
     settleBeads(world, line.storyId);
+    // And whoever bursts as they die does it (R239).
+    settleBursts(world, line.storyId);
     // And whoever a spell held up in the air falls when the line ended it (R159).
     settleFalls(world, line.storyId);
     // And whoever a Dominate holds makes its saving throw again when the line hurt them (R163).

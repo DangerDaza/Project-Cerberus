@@ -93,6 +93,7 @@ import { wieldable } from "./wield.ts";
 import { NO_GROUND, beginsOn, boardNow, groundAsked, groundBefore, joinsAt, mapView, risesFor, runsNearer, setGround, spotFor, stepUp, walkOf, walkWay } from "./board.ts";
 import { areaFeet, type OnMap } from "../../shared/rulebook-board.ts";
 import { settleAreas } from "./zones.ts";
+import { settleBursts, wakes } from "./traits.ts";
 import { settleBeads } from "./bead.ts";
 import { liesProne, settleFalls } from "./height.ts";
 import { ownGrounds } from "./grounds.ts";
@@ -139,7 +140,8 @@ function noTurnIn(world: WorldDb, storyId: number, fighters: readonly Fighter[])
     const { standing } = standingIn(world, storyId, personId, events);
     if (standing.state === "dead") return "dead";
     // Knocked out or no longer dying: unconscious, with no Death Saving Throw to make.
-    if (standing.state === "out" || standing.state === "stable") return "down";
+    // But whoever gets up again by themselves does it as their turn comes, or dies then (traits.ts; docs/rulebook.md R239).
+    if (standing.state === "out" || standing.state === "stable") return wakes(world, storyId, personId, standing) ? "" : "down";
     const of = fighters.find((f) => f.personId === personId)?.of;
     if (of !== undefined && acts(of)) return "led";
     return "";
@@ -269,6 +271,7 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   // Whoever a blow drove into a spell's area while a Reaction to it was waited for (docs/rulebook.md R132).
   settleAreas(world, storyId);
   settleSplits(world, storyId);
+  settleBursts(world, storyId);
   settleSwallows(world, storyId);
   // And the bead of a Delayed Blast Fireball whose spell a blow ended while a roll of that could still be mended (R154).
   settleWards(world, storyId);

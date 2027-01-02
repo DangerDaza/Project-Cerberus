@@ -50,6 +50,7 @@ import { opening } from "./tell.ts";
 import { vitalsNow } from "./used.ts";
 import { wieldable } from "./wield.ts";
 import { areasFor, crossed, crossings, laidAgain, savesIn, settleAreas, zoneViews, zonesNow } from "./zones.ts";
+import { settleBursts } from "./traits.ts";
 
 const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
 
@@ -581,6 +582,8 @@ export function walkTo(world: WorldDb, storyId: number, raw: unknown, opts: { wr
   const me = fight?.fighters.find((f) => f.personId === person.id);
   if (!fight || !me) throw new UserError(`${person.name} is not in a fight.`, 409);
   if (me.side !== "with") throw new UserError(`${person.name} is not on the player's side: the app plays their turn.`, 409);
+  // What bursts as it dies does so before anybody walks away from it (traits.ts; docs/rulebook.md R239).
+  settleBursts(world, storyId);
   const board = boardNow(world, storyId);
   const v = walkOf(world, storyId, person.id, board);
   if (!board || !v) throw new UserError("This fight is on no map.", 409);

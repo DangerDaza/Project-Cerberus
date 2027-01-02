@@ -1,6 +1,7 @@
 // An action of a stat block as the book prints it, before anything is read out of it: its name, with how often it can
 // be used, and its words. What asks for a saving throw is read in rulebook-acts.ts, and what moves somebody for a Bonus
-// Action in rulebook-rushes.ts. What answers a blow is read in rulebook-retorts.ts.
+// Action in rulebook-rushes.ts. What answers a blow is read in rulebook-retorts.ts, and
+// what a Trait does by itself in rulebook-traits.ts.
 
 /** An action as a sheet keeps it: its name as the book prints it, with how often it can be used, and its words. */
 export interface ActWords {
@@ -10,6 +11,8 @@ export interface ActWords {
   bonus?: true;
   /** It is printed among its Reactions, and waits for what sets it off (docs/rulebook.md R230). */
   reaction?: true;
+  /** It is printed among its Traits, and does what it does by itself (docs/rulebook.md R239). */
+  trait?: true;
 }
 
 /** How often it can be used: "Recharge 5-6" comes back on a 5 or a 6, "1/Day" after a Long Rest. */
