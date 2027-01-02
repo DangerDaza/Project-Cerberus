@@ -146,7 +146,7 @@ import { readyHeld, type Readied } from "../../shared/rulebook-ready.ts";
 import { boardNow } from "./board.ts";
 import { DOOR, DOOR_KEEPS, areaFeet, bodiesOf, castWhy, insideOf, spellFeet, standOf, type Board } from "../../shared/rulebook-board.ts";
 import { SQUARE_FEET, coverFrom, feetApart, type AreaAt, type Stand } from "../../shared/rulebook-map.ts";
-import { areaAt, areaWhy, areaWords, bestArea, isIn, spellArea, squaresIn } from "../../shared/rulebook-zone.ts";
+import { areaAt, areaWhy, areaWords, bestArea, isCaught, isIn, spellArea, squaresIn } from "../../shared/rulebook-zone.ts";
 import { familiarComes, familiarForms, familiarTime, formAsked, isFamiliarSpell } from "../../shared/rulebook-familiar.ts";
 import { familiarArrives, makeFamiliar } from "./familiar.ts";
 import { hitsOf } from "./hits.ts";
@@ -2800,7 +2800,7 @@ function putArea(world: WorldDb, storyId: number, caster: { id: number; name: st
   if (!area.self && moved > STEERS_FEET) throw new UserError(`That is ${moved} feet from where it is, and it moves up to ${STEERS_FEET} feet at a time.`, 409);
   const squares = squaresIn(board.ground, at);
   // Whoever casts it inside somebody has it go off in there: on that one, on whoever else is inside, and on themselves (docs/rulebook.md R234).
-  const there = bodies.filter((s) => (insideOf(board, caster.id) === undefined ? isIn(squares, s) : !area.self || s.personId !== caster.id)).map((s) => s.personId);
+  const there = bodies.filter((s) => (insideOf(board, caster.id) === undefined ? isCaught(at, squares, s, caster.id) : !area.self || s.personId !== caster.id)).map((s) => s.personId);
   // An area around its caster leaves their own side alone (area.ts, `spared`), whoever comes into it later as well.
   if (area.shape === "emanation") return { board, at, there, for: there.filter((x) => side(x) !== side(caster.id)), bodies };
   // "Creatures of your choice": those who were named, and they have to be in it.

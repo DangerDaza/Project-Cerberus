@@ -4,11 +4,13 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { CreatureEntry } from "../../src/shared/rulebook.ts";
 import { ACT_ID, actsOf } from "../../src/shared/rulebook-acts.ts";
-import { standOf, waysOf, wayTo } from "../../src/shared/rulebook-board.ts";
+import { standOf, waysOf, wayTo, type Board } from "../../src/shared/rulebook-board.ts";
 import { costOf, drivenFrom, keyOf, overlap, reachOf, type Ground, type Other, type Stand, type Walker } from "../../src/shared/rulebook-map.ts";
 import type { Sheet } from "../../src/shared/rulebook-play.ts";
 import { sheetFromStatBlock } from "../../src/shared/rulebook-sheet.ts";
 import { traitOf, type Does } from "../../src/shared/rulebook-traits.ts";
+import { isCaught, squaresIn, standsAround, zonesOf } from "../../src/shared/rulebook-zone.ts";
+import type { Given } from "../../src/shared/rulebook-lasting.ts";
 import { actWants } from "../../src/server/rulebook/acts.ts";
 import { boardNow, spotFor, walkOf, walkTo, walkWay } from "../../src/server/rulebook/board.ts";
 import { changeHitPoints, standingView } from "../../src/server/rulebook/full.ts";
@@ -112,6 +114,24 @@ describe("a way over squares", () => {
   it("and whoever is driven out of a space they share goes where there is room", () => {
     const to = drivenFrom(wall, { ...me, x: 3 }, { ...me, personId: 2, x: 3 }, [], 10);
     expect(to).toEqual({ x: 1, y: 4 });
+  });
+});
+
+describe("an area around somebody", () => {
+  it("has whoever is in their space in it, and not themself", () => {
+    const ground: Ground = { name: "", rows: Array.from({ length: 6 }, () => "........") };
+    const who = (personId: number, x: number, y: number, size: Stand["size"] = "medium"): Stand => ({ personId, x, y, size });
+    const big = who(1, 2, 2, "large");
+    const around = { shape: "emanation" as const, feet: 5, from: { x: 2, y: 2, size: "large" as const } };
+    const squares = squaresIn(ground, around);
+    expect(isCaught(around, squares, big, 1)).toBe(false);
+    for (const s of [who(2, 3, 3), who(2, 1, 1), who(2, 4, 4)]) expect(isCaught(around, squares, s, 1)).toBe(true);
+    expect(isCaught(around, squares, who(2, 5, 5), 1)).toBe(false);
+    const board: Board = { ground, stands: [big, who(2, 3, 3)], blinks: new Map() };
+    expect(standsAround(board, [], big, board.stands[1]!, 5)).toBe(true);
+    // The same of one that goes along with its caster.
+    const [zone] = zonesOf([{ what: "emanates", personId: 1, who: "", by: 1, source: "Spirit Guardians", until: "minute", out: 20 } as Given], board);
+    expect(zone!.squares.has("3,3")).toBe(true);
   });
 });
 
@@ -292,6 +312,21 @@ describe("in a fight", () => {
       goes(f.walter, 8, 4);
       goes(f.walter, 6, 4);
       expect(f.hp(f.sam)).toBe(hp - 7);
+    });
+
+    // "An Emanation's origin (creature or object) isn't included in the area of effect": whoever stands in its space is.
+    it("and its heat gets to whoever it stands over as its turn ends", async () => {
+      is("walter", "Fire Elemental");
+      await f.begin("open");
+      f.put(f.sam, 6, 4);
+      f.put(f.walter, 3, 4, "large");
+      f.put(f.sarah, 15, 13);
+      f.until(f.walter);
+      goes(f.walter, 6, 4);
+      expect(overlap(at(f.walter), at(f.sam))).toBe(true);
+      f.next();
+      expect(words()).toContain("Fire Aura. Walter Brask's turn ends, and it reaches everybody near them.");
+      expect(f.whats(f.sam)).toContain("burning");
     });
 
     it("the app's own does it once its blows are struck, and never to its own side", async () => {

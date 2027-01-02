@@ -15176,6 +15176,11 @@ Points or gain Temporary Hit Points.” It stops on top of somebody, and somebod
 Water Elemental and the stalker in an enemy’s alone. Of the Fire Elemental: “The first time it enters a creature’s space on
 a turn, that creature takes 5 (1d10) Fire damage.”
 
+Whoever shares a space with somebody is also in what goes out around that one: “An Emanation’s origin (creature or object)
+isn’t included in the area of effect unless its creator decides otherwise”, and the origin is the creature, not the ground
+under it. So a Fire Elemental’s heat burns whoever it stands over as its turn ends, and a Spirit Guardians gets to a swarm on
+top of its caster.
+
 With that, three actions are for exactly whom the book says. An Air Elemental’s Whirlwind, an Invisible Stalker’s Vortex and
 a Swarm of Ravens’ Cacophony are for one creature in its own space, and were for whoever stood within 5 feet. Now it comes
 over them first.

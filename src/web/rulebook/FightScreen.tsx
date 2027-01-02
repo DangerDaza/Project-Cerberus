@@ -31,7 +31,7 @@ import { SEARCH, searchDoes } from "../../shared/rulebook-search.ts";
 import { READY, READY_DOES, readyNote } from "../../shared/rulebook-ready.ts";
 import { ReadyChoices, type ReadyAsk } from "./ReadyChoices.tsx";
 import { areaOf, hurtsDice, standsIn, walkCosts, walkShort } from "../../shared/rulebook-area.ts";
-import { areaAt, areaWhy, areaWords, bestArea, isAimed, isIn, spellArea, spillArea, spillWhy, squaresIn } from "../../shared/rulebook-zone.ts";
+import { areaAt, areaWhy, areaWords, bestArea, isAimed, isCaught, spellArea, spillArea, spillWhy, squaresIn } from "../../shared/rulebook-zone.ts";
 import { spillOf } from "../../shared/rulebook-spills.ts";
 import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
 import { breakAsks, breakButton, breakable, breakRule, freeable, midst } from "../../shared/rulebook-breakfree.ts";
@@ -980,7 +980,7 @@ export function FightScreen({
   /** Everyone alive in it, and whom of them it is for. */
   const within = !!swallowedIn(lasting, caster1);
   // Cast inside what swallowed them it goes off in there, and nothing outside is in it (docs/rulebook.md R234).
-  const inIt = laid && map ? fight.fighters.filter((f) => !dead(f.personId) && !!placed(f.personId) && !outOfReach(lasting, { id: caster1, name: "" }, { id: f.personId, name: "" }) && (within ? !area?.self || f.personId !== caster1 : isIn(laid.squares, placed(f.personId)!))) : [];
+  const inIt = laid && map ? fight.fighters.filter((f) => !dead(f.personId) && !!placed(f.personId) && !outOfReach(lasting, { id: caster1, name: "" }, { id: f.personId, name: "" }) && (within ? !area?.self || f.personId !== caster1 : isCaught(laid.at, laid.squares, placed(f.personId)!, caster1))) : [];
   const meant = (f: Fighter): boolean => ((f.side === now?.side) === heals) !== other.includes(f.personId);
   const sparing = !!area?.choose && isAimed(area);
   const caughtIn = !area || spill ? [] : area.shape === "emanation" ? inIt.filter((f) => f.side !== now?.side) : sparing ? inIt.filter(meant) : inIt;

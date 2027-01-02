@@ -8,7 +8,7 @@ import type { Given } from "../../shared/rulebook-lasting.ts";
 import { coverOf, feetApart, overlap } from "../../shared/rulebook-map.ts";
 import type { Reach, Reaches } from "../../shared/rulebook-reach.ts";
 import { outOfReach } from "../../shared/rulebook-wards.ts";
-import { areaWords, bestArea, isIn, squaresIn, standsAround } from "../../shared/rulebook-zone.ts";
+import { areaWords, bestArea, isCaught, squaresIn, standsAround } from "../../shared/rulebook-zone.ts";
 import { listed } from "../../shared/rulebook-aura.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { boardNow } from "./board.ts";
@@ -62,7 +62,7 @@ export function reachesNow(world: WorldDb, storyId: number, person: { id: number
       const at = bestArea(board.ground, me, area, most, must, bodies.filter((s) => side(s.personId) !== side(person.id)), bodies.filter((s) => side(s.personId) === side(person.id)));
       if (!at) return { problem: `It is ${areaWords(area)}${most === null ? "" : ` within ${most} feet`}, and from where ${person.name} stands none catches ${listed(placed.map(nameOf))}${placed.length === 2 ? " together" : placed.length > 2 ? " all at once" : ""}.` };
       const squares = squaresIn(board.ground, at);
-      return { ids: [...named.filter((id) => !placed.includes(id)), ...bodies.filter((s) => isIn(squares, s)).map((s) => s.personId)] };
+      return { ids: [...named.filter((id) => !placed.includes(id)), ...bodies.filter((s) => isCaught(at, squares, s, person.id)).map((s) => s.personId)] };
     },
   };
 }
