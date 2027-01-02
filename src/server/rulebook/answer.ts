@@ -23,6 +23,7 @@ import { effectDice, type CastingView, type CastResult, type SpellView } from ".
 import { FROM_HIDING } from "../../shared/rulebook-tell.ts";
 import { missing, spellCost, type TurnLeft } from "../../shared/rulebook-turn.ts";
 import type { RulebookPlay } from "../../shared/rulebook-play.ts";
+import type { UsesView } from "../../shared/rulebook-classes.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
@@ -209,7 +210,11 @@ function waysOf(world: WorldDb, storyId: number, waits: Waiting, fighters: reado
   const remakes = roll.attack ? remakeOf(waits) !== null : since.length === 0 && !roll.answered && !roll.mended;
   if ((roll.attack || since.length > 0) && done.length === 0) return null;
 
-  const uses = usesView(world, storyId);
+  const asked = new Map<number, UsesView | undefined>();
+  const usesOf = (personId: number): UsesView | undefined => {
+    if (!asked.has(personId)) asked.set(personId, usesView(world, storyId, personId, false)[0]);
+    return asked.get(personId);
+  };
   const casters = castingView(world, storyId);
   const has = (personId: number, key: string): boolean => countedConditions(world, storyId, personId).some((c) => bookCondition(c.name)?.key === key);
   /** Whoever can take a Reaction now. */
@@ -223,7 +228,7 @@ function waysOf(world: WorldDb, storyId: number, waits: Waiting, fighters: reado
   const unseen = has(doer.personId, "invisible") || roll.attack?.because.includes(FROM_HIDING) === true;
   const sees = (personId: number): boolean => !unseen && !has(personId, "blinded") && unseenNow(world, storyId, personId, doer.personId) === undefined;
   const near = (personId: number, feet: number): boolean => (feetNow(world, storyId, personId, doer.personId) ?? 0) <= feet;
-  const can = (personId: number, action: string): boolean => uses.find((u) => u.personId === personId)?.actions.some((x) => x.id === action && (x.why === "" || x.why === HELD)) === true;
+  const can = (personId: number, action: string): boolean => usesOf(personId)?.actions.some((x) => x.id === action && (x.why === "" || x.why === HELD)) === true;
   const wasUp = (personId: number): boolean => done.find((d) => d.f.personId === personId)?.up ?? usable(world, storyId, personId);
 
   // Counterspell: "you see a creature within 60 feet of yourself casting a spell with Verbal, Somatic, or Material components".
@@ -301,7 +306,7 @@ function waysOf(world: WorldDb, storyId: number, waits: Waiting, fighters: reado
   // What a subclass of the world's own has for a blow like this one: whatever its use says can be used now, on whoever took it.
   for (const f of side === "with" ? ours : []) {
     const theirs = ownAnswerUses(classStateOf(selfIn(world, storyId, f.personId)));
-    const actions = theirs.length > 0 ? (uses.find((u) => u.personId === f.personId)?.actions ?? []) : [];
+    const actions = theirs.length > 0 ? (usesOf(f.personId)?.actions ?? []) : [];
     for (const { id, reaction } of theirs) {
       // A spell that hurt several of them is not one blow: then nobody is asked for whom.
       const use = actions.find((x) => x.id === id && x.why === "");

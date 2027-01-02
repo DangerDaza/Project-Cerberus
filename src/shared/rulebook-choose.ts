@@ -100,6 +100,19 @@ export function guardWorth(w: Weighed): number {
   return ((dealt(w.incoming) - dealt(less)) * 0.6 + (dangerOf(w) - fellChance(w.hp, less)) * lossOf(w)) * 0.45;
 }
 
+/**
+ * What ending something is worth that takes so many Hit Points from them every round, a fire or a wound that bleeds:
+ * what it would still take while the fight lasts, and how much likelier it brings them down. Fire on somebody who is
+ * down already is a Death Saving Throw failed every round, so there it is worth what steadying them is.
+ */
+export function stopWorth(w: Weighed, deals: number, rounds: number): number {
+  if (deals <= 0) return 0;
+  if (w.hp <= 0) return steadyWorth(w);
+  const sooner = fellChance(w.hp, [...w.incoming, { chance: 1, deals }]) - dangerOf(w);
+  const later = deals * rounds >= w.hp ? 0.5 * lossOf(w) : 0;
+  return Math.min(w.hp, deals * rounds) * 0.8 + Math.max(sooner * lossOf(w), later);
+}
+
 /** What a spell slot is worth keeping. The higher it is the more: a big one is not spent on what is nearly over. */
 export function slotWorth(level: number, foesLeft: number): number {
   if (level <= 0) return 0;

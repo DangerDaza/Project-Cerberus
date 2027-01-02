@@ -778,7 +778,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
    * two who stand together, which the app does not know, so it is the player's to press. `more`: the turn had
    * attacks in it before, so only what it still holds is tried, a Multiattack's own remainder among it.
    */
-  function strike(target: Fighter | undefined, more: boolean, planned: readonly Attack[] = [], bonus = true): string {
+  function strike(target: Fighter | undefined, more: boolean, planned: readonly Attack[] = [], bonus = true, once = false): string {
     const id = me!.personId;
     if (!target) return more ? "" : spares() || `${me!.name} has nobody left standing to attack.`;
     const sheet = sheetIn(world, storyId, id);
@@ -821,6 +821,8 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
         return n === 0 && !more ? `${me!.name} cannot attack this turn.` : "";
       }
       if (answersNow(world, storyId)) return WAITS;
+      // What goes with a hit is cast before the next blow (docs/rulebook.md R265).
+      if (once) return "";
     }
     return "";
   }

@@ -122,6 +122,30 @@ function reaches(world: WorldDb, storyId: number, by: Person, t: Near, act: Act,
   return act.leaves.some((l) => !keptOff(world, storyId, to.id, l.what, by.id));
 }
 
+/**
+ * What is about others that comes to somebody for being near them, wherever they stand now (unsafe.ts): who it is of, how
+ * far it reaches, what it does, and whether they are that near. What is a Reaction of somebody's is not reckoned with.
+ */
+export function reeksOn(world: WorldDb, storyId: number, me: Person): { by: number; feet: number; act: Act; close: boolean }[] {
+  const here = sceneIds(world, storyId);
+  const on = lastingNow(world, storyId);
+  return (fightNow(world, storyId)?.fighters ?? []).flatMap((f) => {
+    if (f.personId === me.id || !here.includes(f.personId) || standingNow(world, storyId, f.personId).state === "dead") return [];
+    return nearsOf(world, storyId, f.personId).flatMap((t) => {
+      const act = actOf(t);
+      const { feet, foes } = t.does;
+      if (!act || (foes && !against(world, storyId, f.personId, me.id)) || (t.does.idle && !canAct(world, storyId, f.personId))) return [];
+      if (t.does.is === "glows" && standingNow(world, storyId, f.personId).state !== "up") return [];
+      if (t.does.is === "reeks") {
+        const { kinds, answers } = t.does;
+        if (answers || (kinds && !kinds.includes(kindOf(sheetIn(world, storyId, me.id)) ?? ""))) return [];
+        if (act.immune && on.some((g) => g.what === "unmoved" && g.personId === me.id && g.by === f.personId && g.source === act.name)) return [];
+      }
+      return [{ by: f.personId, feet, act, close: nearTo(world, storyId, f.personId, feet).includes(me.id) }];
+    });
+  });
+}
+
 const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
 
 /** Which of somebody's own a request is for. */

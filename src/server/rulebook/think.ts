@@ -26,16 +26,24 @@ import { breakable, breakRule, freeable, midst } from "../../shared/rulebook-bre
 import { LEAST_WORTH, bindWorth, choose, closeTo, d20Chance, dangerOf, dealt, fellChance, findWorth, freeWorth, guardWorth, harmWorth, healWorth, lightWorth, lossOf, slotWorth, steadyWorth, type Blow, type Choice, type Weighed } from "../../shared/rulebook-choose.ts";
 import { classStateOf, rageDamage, levelIn } from "../../shared/rulebook-classes.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
+import { onFire } from "../../shared/rulebook-fire.ts";
 import type { FightState, Fighter } from "../../shared/rulebook-fight.ts";
 import { pickTarget } from "../../shared/rulebook-fight.ts";
 import { bloodied, canAct } from "../../shared/rulebook-full.ts";
-import { thingKey } from "../../shared/rulebook-goods.ts";
+import { listed, thingKey } from "../../shared/rulebook-goods.ts";
 import { freeHands, handsWhy, heldBy } from "../../shared/rulebook-grapple.ts";
 import { goesOn } from "../../shared/rulebook-goes-on.ts";
 import { isMark } from "../../shared/rulebook-held.ts";
+import { type Knows, breaksIt, helps, holdsOn, keepsDown, liesThere, mightOf, soakWorth, soaksSay } from "./helps.ts";
+import { castingsOf, keepsWorth, smiteAt } from "./spellhelps.ts";
+import { throwsOf } from "./flasks.ts";
+import { HEALERS_KIT, carriedId, kitIn } from "../../shared/rulebook-carried.ts";
+import { withPacks } from "../../shared/rulebook-packs.ts";
+import { soaksFor } from "./unsafe.ts";
 import { HIDE_DC } from "../../shared/rulebook-hide.ts";
+import { onHit } from "../../shared/rulebook-on-hit.ts";
 import { LAMPS, TINDERBOX, lampIn, lampLine, lampsOf } from "../../shared/rulebook-lamps.ts";
-import type { Given } from "../../shared/rulebook-lasting.ts";
+import { unhealedBy, type Given } from "../../shared/rulebook-lasting.ts";
 import { GRUDGE, hasEnough, mayRun, natureOf, seenHp, thinksOf, turnsBack } from "../../shared/rulebook-nature.ts";
 import { bookCondition, chanceOf, planCheck, type Sheet } from "../../shared/rulebook-play.ts";
 import { quickOf } from "../../shared/rulebook-quick.ts";
@@ -99,8 +107,8 @@ export interface Mind {
   /** Whether an attack of theirs gets to somebody this turn, and whether a spell does. */
   reaches: (a: Attack, id: number) => boolean;
   spellSpot: (id: number, spell: string) => boolean;
-  /** Attacks as often as the turn holds, at somebody and then at whoever is next, with the Bonus Action too when `bonus` says so. Answers `waits` when a Reaction can answer a hit. */
-  strike: (target: Fighter, more: boolean, planned: readonly Attack[], bonus: boolean) => string;
+  /** Attacks as often as the turn holds, at somebody and then at whoever is next, with the Bonus Action too when `bonus` says so. Answers `waits` when a Reaction can answer a hit. `once`: one blow alone, for what goes with a hit. */
+  strike: (target: Fighter, more: boolean, planned: readonly Attack[], bonus: boolean, once?: boolean) => string;
   /** What `strike` answers when the turn has to stop for a Reaction. */
   waits: string;
   /** Whom the player told them to go for. */
@@ -129,6 +137,8 @@ const AGED_WORTH = 1.2;
 const NEARER_WORTH = 0.5;
 /** Setting itself ablaze where it is dark is worth a Bonus Action that is good for nothing else. */
 const BLAZE_WORTH = 1;
+/** Misty Step: "you teleport up to 30 feet to an unoccupied space you can see". */
+const MIST_FEET = 30;
 /** How many turns of what it raises it reckons on, whose blows land half the time. */
 const RISEN_TURNS = 4;
 /** Having had enough is not weighed against one more blow. */
@@ -365,11 +375,26 @@ function deedsOf(m: Mind): Deed[] {
     const spared = dangerOf(theirs) * lossOf(theirs) - dangerOf(own) * lossOf(own);
     if (theirs.hp * 2 <= theirs.max && own.hp * 2 > own.max && spared > 0) wards.set(at.personId, { worth: 0.35 * spared, of });
   }
+  const freesSays = (at: Fighter): string => `${me.name} goes for ${at.name}, to break what holds ${listed(bonds.get(at.personId)!.on.map((f) => (f.personId === id ? "them" : f.name)))}.`;
+  const finishSays = (at: Fighter): string => `${me.name} sees to it that ${at.name} does not get up again.`;
   /** Between two worth the same, whoever is at them already. */
   const nearer = (at: number): number => (at === lastBy ? GRUDGE[nature ?? "clever"] : 0) + (wards.get(at)?.worth ?? 0);
 
   const deeds: Deed[] = [];
   const add = (d: Deed): void => void (d.worth >= LEAST_WORTH && deeds.push(d));
+
+  // ---- what goes on by itself (docs/rulebook.md R264)
+
+  const k: Knows = {
+    world, storyId, me, fighters: state.fighters, friends, enemies, here, lasting, rounds, free, takenOf, conditions, weigh, acts, add,
+    standing: (x) => stands.get(x)!, sheet: (x) => sheets.get(x)!, max: (x) => vitals.get(x)!.hpMax, ac: (x) => vitals.get(x)!.ac,
+    handy: (x) => handy(x), goTo: (x) => goTo(x), dull: nature === "beast" || nature === "mindless",
+  };
+  const foesDeal = enemies.reduce((sum, f) => sum + outputOf(f.personId), 0);
+  const bonds = new Map(targets.flatMap((f) => ((h) => (h ? [[f.personId, h] as const] : []))(holdsOn(k, f.personId, foesDeal))));
+  /** What these blows are worth besides, at somebody whose spell holds a friend of theirs: it may end with one of them. */
+  const loosens = (at: number, blows: readonly Blow[]): number => ((h) => (h ? h.worth * breaksIt(k, at, blows) : 0))(bonds.get(at));
+  const lying = liesThere(k);
 
   // ---- attacks
 
@@ -390,10 +415,18 @@ function deedsOf(m: Mind): Deed[] {
     const list = planned.length > 0 ? planned : more.flatMap((a) => Array.from({ length: Math.max(1, left.attacks, left.strikes) }, () => a));
     if (list.length === 0) continue;
     const blows = list.map((a) => blowOf(id, at.personId, a));
-    const worth = harmWorth(weigh(at.personId), blows) + nearer(at.personId);
+    const loose = loosens(at.personId, blows);
+    const worth = harmWorth(weigh(at.personId), blows) + nearer(at.personId) + loose;
     bestBlows = Math.max(bestBlows, dealt(blows));
     const costs = costOf(list[0]!) ?? [];
-    add({ key: `attack/${at.personId}`, worth, takes: costs.includes("bonus") ? "bonus" : planned.length > 0 ? "action" : "free", says: goesFor(at), run: () => m.strike(at, strikes(), list, costs.includes("bonus")) });
+    add({ key: `attack/${at.personId}`, worth, takes: costs.includes("bonus") ? "bonus" : planned.length > 0 ? "action" : "free", says: loose >= 1 && at.personId !== m.told ? freesSays(at) : goesFor(at), run: () => m.strike(at, strikes(), list, costs.includes("bonus"), follows()) });
+  }
+  // Somebody who lies there and gets up again is struck at once more, with what keeps them down.
+  for (const l of lying) {
+    const way = attacksOf(sheet).filter((a) => keepsDown(a.damage, l) && costOf(a) !== null && m.reaches(a, l.at.personId) && wieldable(world, { id, name: me.name }, sheet, a)).sort((a, b) => blowOf(id, l.at.personId, b).chance - blowOf(id, l.at.personId, a).chance)[0];
+    if (!way) continue;
+    const costs = costOf(way) ?? [];
+    add({ key: `finish/${l.at.personId}`, worth: blowOf(id, l.at.personId, way).chance * l.worth, takes: costs.includes("bonus") ? "bonus" : strikes() ? "free" : "action", says: finishSays(l.at), run: () => m.strike(l.at, true, [way], costs.includes("bonus")) });
   }
   if (grips.length > 0) {
     // Out of the grip a shot has nobody at arm's length, and a blow at anybody is as good as it was before.
@@ -414,8 +447,8 @@ function deedsOf(m: Mind): Deed[] {
     // What a Legendary Action casts is that one spell and takes nothing of a turn; what only such an action casts waits for one (R252).
     if (left.legend) return left.legend.spell === s.name && !(s.how === "day" && s.left <= 0) && !(s.concentration && casting.holding) ? { level: s.asLevel || s.level, slot: false, free: false, takes: "free" } : null;
     if (s.quick?.legend) return null;
-    // "Bonus Action, which you take immediately after hitting": that one waits for a hit, and is the player's to press.
-    if (!/^(?:Action|Bonus Action)(?: or Ritual)?$/.test(time)) return null;
+    // "Bonus Action, which you take immediately after hitting": that one goes with a hit of theirs (docs/rulebook.md R265).
+    if (!/^(?:Action|Bonus Action)(?: or Ritual)?$/.test(time) && !onHit(s.name)) return null;
     if (s.how === "day" && s.left <= 0) return null;
     // A second spell to concentrate on would end the first.
     if (s.concentration && casting.holding) return null;
@@ -430,6 +463,11 @@ function deedsOf(m: Mind): Deed[] {
     if (!free(spellCost(left, time, slot))) return null;
     return { level, slot, free: without, takes: time.startsWith("Bonus") ? "bonus" : "action" };
   };
+  /** How likely they still hold a spell after a round of what comes at them, and how much of its good is left by that. */
+  const keep = once(`keep ${id}`, () => 1 - breaksIt(k, id, weigh(id).incoming));
+  const heldShare = (s: SpellView): number => (s.concentration ? (1 + keep + keep * keep) / 3 : 1);
+  /** Whether a blow that lands could be followed by a spell that goes with it: then their blows are struck one at a time. */
+  const follows = (): boolean => (casting?.spells ?? []).some((s) => onHit(s.name)?.dice !== undefined && priceOf(s) !== null);
   /** Casts it, from where it can be cast. */
   const casts = (s: SpellView, targetIds: number[], more: Partial<CastRequest> = {}): void => {
     const first = targetIds.find((x) => x !== id);
@@ -499,6 +537,11 @@ function deedsOf(m: Mind): Deed[] {
     const more: Partial<CastRequest> = price.free ? { free: true } : {};
     const base = { takes, ...(price.slot ? { slot: true as const } : {}) };
     const e = s.effect;
+    if (onHit(s.name)) {
+      const hit = smiteAt(k, s, level);
+      if (hit) add({ ...base, key: `smite/${s.name}/${hit.at.personId}`, first: true, worth: hit.worth - cost, says: "", run: () => casts(s, [hit.at.personId], more) });
+      continue;
+    }
     // What is only taken in hand now, and strikes with an action of its own (docs/rulebook.md R246).
     if (goesOn(s.name)?.waits) {
       const at = targets[0];
@@ -506,8 +549,24 @@ function deedsOf(m: Mind): Deed[] {
       if (!s.going && at && freeHands(sheet.worn, lasting, id) > 0) add({ ...base, key: `hand/${s.name}`, first: true, worth: (s.level === 0 ? Math.min(4, 1 + more1) : more1 * Math.min(rounds, 3)) - cost, says: s.level === 0 ? `${me.name} calls up a flame to throw.` : `${me.name} calls up ${s.name}.`, run: () => casts(s, [], more) });
       continue;
     }
+    // What its dice do not tell the whole good of (spellhelps.ts; docs/rulebook.md R265).
+    const quiet = castingsOf(k, s, casting, level, {
+      spot: (x) => x === id || m.spellSpot(x, s.name), caught: (x) => caughtBy(s, level, x), beside, foesDeal, sideDeals,
+      around: (feet) => enemies.filter((f) => ((a, b) => (a && b ? feetApart(a, b) <= feet : stance.near.get(id)?.has(f.personId) === true))(placeOf(id), placeOf(f.personId))).map((f) => f.personId),
+    });
+    if (quiet) {
+      for (const c of quiet) add({ ...base, key: `keeps/${s.name}/${c.key}`, ...(c.first ? { first: true as const } : {}), worth: c.worth * heldShare(s) - cost, says: c.says, run: () => casts(s, c.targets, { ...more, ...c.more }) });
+      continue;
+    }
     if (e && e.when === "cast" && e.damage.length > 0) {
       const wide = areaOf(s);
+      for (const l of lying) {
+        const x = l.at.personId;
+        if (!keepsDown(e.damage.map((d) => ({ ...d, plus: d.plus ?? 0, kind: d.kind as DamagePart["kind"] })), l) || !m.spellSpot(x, s.name)) continue;
+        const caught = caughtBy(s, level, x);
+        if (caught === null || caught?.some(isMine)) continue;
+        add({ ...base, key: `finish/${s.name}/${x}`, worth: Math.max(...spellBlows(s, casting, x, level).map((b) => (e.save && e.half ? 1 : b.chance))) * l.worth - cost, says: finishSays(l.at), run: () => casts(s, [x], more) });
+      }
       for (const at of targets) {
         if (!m.spellSpot(at.personId, s.name)) continue;
         const laid = caughtBy(s, level, at.personId);
@@ -517,7 +576,7 @@ function deedsOf(m: Mind): Deed[] {
         const caught = laid ? laid.filter(isMine) : wide >= 10 ? beside(at.personId) : [];
         const bound = leftBy(s.name);
         const worth = list.reduce((sum, f) => sum + harmWorth(weigh(f.personId), spellBlows(s, casting, f.personId, level)) + (bound.length > 0 ? failOrHit(s, casting, f.personId) * bindWorth(fresh(bound, f.personId), weigh(f.personId), sideDeals) * 0.6 : 0), 0) - caught.reduce((sum, x) => sum + (laid || wide >= 20 ? 2 : 0.7) * harmWorth(weigh(x), spellBlows(s, casting, x, level)), 0);
-        add({ ...base, key: `cast/${s.name}/${at.personId}`, worth: worth - cost + nearer(at.personId), says: list.length > 1 ? `${me.name} sees a chance to catch more than one of them with ${s.name}.` : `${me.name} turns ${s.name} on ${at.name}: it does more than a blow would.`, run: () => casts(s, laid ? [at.personId] : list.map((f) => f.personId), more) });
+        add({ ...base, key: `cast/${s.name}/${at.personId}`, worth: worth - cost + nearer(at.personId) + list.reduce((n, f) => n + loosens(f.personId, spellBlows(s, casting, f.personId, level)), 0), says: list.length > 1 ? `${me.name} sees a chance to catch more than one of them with ${s.name}.` : `${me.name} turns ${s.name} on ${at.name}: it does more than a blow would.`, run: () => casts(s, laid ? [at.personId] : list.map((f) => f.personId), more) });
       }
       continue;
     }
@@ -548,7 +607,7 @@ function deedsOf(m: Mind): Deed[] {
         const list = laid ? enemies.filter((f) => laid.includes(f.personId)) : [at, ...targets.filter((f) => f !== at && (wide === 0 || beside(f.personId).length === 0))].slice(0, wide > 0 ? (wide >= 20 && !m.onMap ? 3 : wide >= 10 && !m.onMap ? 2 : 1) : Math.max(1, after.most ?? 1));
         if (!m.spellSpot(at.personId, s.name) || (!laid && wide >= 10 && beside(at.personId).length > 0)) continue;
         const worth = list.reduce((sum, f) => sum + failOf(s, casting, f.personId) * bindWorth(fresh(leftBy(s.name), f.personId), weigh(f.personId), sideDeals), 0);
-        add({ ...base, key: `bind/${s.name}/${at.personId}`, worth: worth * (lasts / 2) - cost, says: `${me.name} means to keep ${list.length > 1 ? "them" : at.name} from doing worse, with ${s.name}.`, run: () => casts(s, laid ? [at.personId] : list.map((f) => f.personId), more) });
+        add({ ...base, key: `bind/${s.name}/${at.personId}`, worth: worth * (lasts / 2) * heldShare(s) - cost, says: `${me.name} means to keep ${list.length > 1 ? "them" : at.name} from doing worse, with ${s.name}.`, run: () => casts(s, laid ? [at.personId] : list.map((f) => f.personId), more) });
       }
       continue;
     }
@@ -562,6 +621,7 @@ function deedsOf(m: Mind): Deed[] {
     if (late && !spent) continue;
     const gains = (x: number): number => {
       if (lasting.some((g) => g.personId === x && whats.includes(g.what))) return 0;
+      if (whats.includes("hasted")) return keepsWorth(k, whats, x, after.leaves, lasts, level - s.level);
       const danger = dealt(weigh(x).incoming);
       if (whats.includes("blessed")) return 0.12 * outputOf(x) * 1.6 * lasts;
       if (whats.includes("ac")) return 0.08 * (after.leaves.find((l) => l.what === "ac")!.amount as number) * danger * lasts;
@@ -569,13 +629,16 @@ function deedsOf(m: Mind): Deed[] {
       if (fades) return x === id ? 0.45 * danger + 0.25 * outputOf(x) : 0;
       if (whats.includes("favored")) return 2.5 * 0.6 * attacksWith(sheet, attacksOf(sheet)[0]!) * lasts;
       if (whats.includes("cudgel")) return cudgelGain(sheet, casting.modifier + sheet.proficiency, casting.modifier, bestBlows, targets[0] ? vitals.get(targets[0].personId)!.ac : 12) * lasts;
-      return 0;
+      return keepsWorth(k, whats, x, after.leaves, lasts, level - s.level);
     };
-    const list = after.on === "self" || s.onSelf || s.freeBy?.self ? [me] : [...mine].sort((a, b) => gains(b.personId) - gains(a.personId)).slice(0, after.most ?? 1);
+    const list = after.on === "self" || s.onSelf || s.freeBy?.self ? [me] : [...(whats.includes("hp-max") ? friends : mine)].map((x) => ({ x, n: gains(x.personId) })).filter(({ n }, _, all) => n > 0 || all.every((o) => o.n <= 0)).sort((a, b) => b.n - a.n).slice(0, after.most ?? 1).map(({ x }) => x);
     const worth = list.reduce((sum, f) => sum + gains(f.personId), 0);
+    // "When the spell ends, the target is Incapacitated and has a Speed of 0 until the end of its next turn": a Haste that
+    // is knocked out of their hands costs more than it gave.
+    const spoils = whats.includes("hasted") ? list.reduce((n, f) => n + (1 - keep ** Math.ceil(lasts)) * mightOf(k, f.personId), 0) : 0;
     // A Shillelagh is on a Club or a Quarterstaff, and is no use to whoever has neither.
     if (whats.includes("cudgel") && !attacksOf(sheet).some((a) => /^(?:club|quarterstaff)\b/i.test(a.name))) continue;
-    add({ ...base, key: `buff/${s.name}`, ...(late ? {} : { first: true as const }), ...(whats.includes("cudgel") || whats.includes("favored") ? { arms: true as const } : {}), worth: worth - cost, says: after.on === "self" || (list.length === 1 && list[0]!.personId === id) ? `${me.name} makes ready with ${s.name}.` : `${me.name} helps the others with ${s.name}.`, run: () => casts(s, after.on === "self" ? [] : list.map((f) => f.personId), more) });
+    add({ ...base, key: `buff/${s.name}`, ...(late ? {} : { first: true as const }), ...(whats.includes("cudgel") || whats.includes("favored") ? { arms: true as const } : {}), worth: worth * heldShare(s) - spoils - cost, says: after.on === "self" || (list.length === 1 && list[0]!.personId === id) ? `${me.name} makes ready with ${s.name}.` : `${me.name} helps the others with ${s.name}.`, run: () => casts(s, after.on === "self" ? [] : list.map((f) => f.personId), more) });
   }
 
   // What a spell cast before still does: a beam moved onto somebody, a blade that strikes again, a flame in hand.
@@ -606,7 +669,7 @@ function deedsOf(m: Mind): Deed[] {
 
   function healable(x: number): boolean {
     const state = stands.get(x)!.state;
-    return state !== "dead" && stands.get(x)!.hp < vitals.get(x)!.hpMax && traitOf(sheets.get(x)!, "shares")?.does.swarm !== true;
+    return state !== "dead" && stands.get(x)!.hp < vitals.get(x)!.hpMax && unhealedBy(lasting, x) === undefined && traitOf(sheets.get(x)!, "shares")?.does.swarm !== true;
   }
   function healSays(f: Fighter): string {
     const w = weigh(f.personId);
@@ -638,9 +701,27 @@ function deedsOf(m: Mind): Deed[] {
       }
     }
   }
+  helps(k);
+  throwsOf(k, {
+    targets, lying, sideDeals, reaches: m.reaches, loosens,
+    rest: (x) => {
+      const blows = strikes() ? attacksOf(sheet).filter((a) => m.reaches(a, x)).map((a) => blowOf(id, x, a)).sort((a, b) => dealt([b]) - dealt([a])).slice(0, 1) : turnOf(id, x, (a) => m.reaches(a, x) && wieldable(world, { id, name: me.name }, sheet, a)).map((a) => blowOf(id, x, a));
+      const left1 = strikes() ? left.attacks - 1 : attacksWith(sheet, { name: "" }) - 1;
+      return blows.length === 0 ? [] : Array.from({ length: Math.max(0, left1) }, (_, i) => blows[Math.min(i, blows.length - 1)]!);
+    },
+  });
   if (free(["action"])) {
     for (const f of friends) {
-      if (stands.get(f.personId)!.state !== "dying" || !handy(f.personId)) continue;
+      // While they burn, steadying them holds only until the fire gets to them again.
+      if (stands.get(f.personId)!.state !== "dying" || !handy(f.personId) || onFire(lasting, f.personId)) continue;
+      // What is in a healer's kit asks no roll of anybody.
+      if (kitIn(withPacks(goodsOf(world, id).things))) {
+        add({ key: `aid/${f.personId}`, worth: steadyWorth(weigh(f.personId)), takes: "action", says: `${me.name} kneels by ${f.name}, who is dying.`, run: () => {
+          goTo(f.personId);
+          useFeature(world, storyId, { personId: id, action: carriedId(HEALERS_KIT), target: f.personId }, { writing: false });
+        } });
+        continue;
+      }
       const chance = bestWay(world, storyId, { id, name: me.name }, "check", 10, "", id, [{ ability: "wis", skill: "medicine" }]).chance;
       add({ key: `aid/${f.personId}`, worth: chance * steadyWorth(weigh(f.personId)), takes: "action", says: `${me.name} kneels by ${f.name}, who is dying.`, run: () => {
         goTo(f.personId);
@@ -717,7 +798,7 @@ function deedsOf(m: Mind): Deed[] {
 
   // ---- what their stat block lets them do besides attack (docs/rulebook.md R225)
 
-  const uses = usesView(world, storyId).find((u) => u.personId === id);
+  const uses = usesView(world, storyId, id)[0];
   const theirActs = left.legend ? (left.legend.lands && board ? [] : actsNamed(sheet, left.legend.act)) : actsOf(sheet);
   const multi = theirActs.length > 0 ? readMultiattack(sheet.multiattack, sheet.attacks ?? [], theirActs) : [];
   const actSpent = actsSpent(world, storyId, id);
@@ -983,6 +1064,28 @@ function deedsOf(m: Mind): Deed[] {
 
   const badly = (w: Weighed): boolean => w.hp * 2 <= w.max && dangerOf(w) >= 0.15;
   const feet = board ? walkOf(world, storyId, id, board) : null;
+  // Gone in a mist, out of somebody's grip or from beside whoever could bring them down (docs/rulebook.md R265). It
+  // comes last: whatever else is worth their action is done first, where they stand.
+  const mist = casting?.spells.find((s) => s.name === "Misty Step");
+  const step = mist && board && feet && placeOf(id) && left.blow === "" && (grips.length > 0 || badly(weigh(id))) ? priceOf(mist) : null;
+  if (mist && step && board && feet) {
+    const w = weigh(id);
+    const from = placeOf(id)!;
+    const risk = (at: Stand): number => ((blows) => 0.6 * dealt(blows) + fellChance(w.hp, blows) * lossOf(w))(incomingOf(id, at));
+    const now = risk(from);
+    const loose = grips.length > 0 ? freeWorth({ restrained: keys(id).includes("restrained"), grip: 0, danger: 0, loss: 0, better: freeBlows - bestBlows, sure: grips.reduce((n, g) => n + gnawed(g), 0) }) : 0;
+    // As far from all of them as it carries, and on foot from there: the spell takes none of their own feet.
+    const foes = enemies.flatMap((f) => (acts(f.personId) ? (placeOf(f.personId) ?? []) : []));
+    const to = jumpSpot(board, feet, MIST_FEET, (at) => ((n) => (n <= 60 ? n - feetApart(at, from) * 0.02 : null))(Math.min(...foes.map((p) => feetApart(p, at)))));
+    const pace = grips.length > 0 ? (sheet.vitals?.speed ?? 0) : feet.feet;
+    const on = to && waysOf(board.ground, { ...feet, walker: { ...feet.walker, x: to.at.x, y: to.at.y }, strikers: [] }, pace);
+    const gain = to && on ? now - Math.min(risk(to.at), ...[...on.clean.values()].flatMap((s) => (s.taken || s.inside ? [] : [risk({ ...from, x: s.x, y: s.y })]))) : 0;
+    const good = loose + Math.max(0, gain) - (step.slot ? slotWorth(step.level, foesLeft) : 0);
+    if (to) add({ key: "mist", worth: spent ? good : Math.min(good, LEAST_WORTH), takes: step.takes, ...(step.slot ? { slot: true as const } : {}), says: grips.length > 0 ? `${me.name} slips out of the grip in a silvery mist.` : `${me.name} is gone in a silvery mist: another blow could bring them down.`, run: () => {
+      casts(mist, [], step.free ? { free: true } : {});
+      landAt(world, storyId, { id, name: me.name }, to.at);
+    } });
+  }
   const quick = quickOf(sheet, inGloom(world, storyId, id));
 
   // Whoever runs for a Bonus Action gets at somebody their own feet would not reach, and has their action still
@@ -1180,7 +1283,10 @@ function deedsOf(m: Mind): Deed[] {
     const mineBy = attacksOf(sheet);
     const casts = (casting?.spells ?? []).some((s) => s.level === 0 && s.effect && s.effect.damage.length > 0 && !/^(?:Self|Touch)/.test(spellNamed(s.name)?.range ?? ""));
     const afar = casts && best(mineBy) < 9 ? true : best(mineBy.filter((a) => a.reach === "ranged")) > best(mineBy.filter((a) => a.reach !== "ranged"));
-    const cost = (at: Stand): number => ((blows) => 0.6 * dealt(blows) + fellChance(w.hp, blows) * lossOf(w))(incomingOf(id, at));
+    // What it does to them only to be there counts with what may come at them (docs/rulebook.md R264).
+    const soaks = soaksFor(world, storyId, { id, name: me.name }, board);
+    const soaked = (at: Stand): number => (soaks.length > 0 ? soakWorth(k, soaks, foesDeal, at) : 0);
+    const cost = (at: Stand): number => ((blows) => 0.6 * dealt(blows) + fellChance(w.hp, blows) * lossOf(w))(incomingOf(id, at)) + soaked(at);
     const here = cost(feet.walker);
     /** The place they can get to where the least can come at them, and how much less that is. */
     const back = (slips: boolean): { way: Way; gain: number } | null => {
@@ -1213,6 +1319,21 @@ function deedsOf(m: Mind): Deed[] {
         const to = back(false);
         if (to && to.gain >= 1) add({ key: "back", worth: to.gain, takes: "free", says, run: () => void walkWay(world, storyId, id, to.way) });
       }
+    }
+    // Whoever fights hand to hand stays at whom they fight, and steps out of what hurts them to stand in where nobody
+    // strikes at them for it.
+    const bad = soaked(feet.walker);
+    if (spent && deeds.length === 0 && !afar && !badly(w) && bad >= 1) {
+      const ways = waysOf(board.ground, feet, feet.feet);
+      let most: { to: Stand; less: number } | null = null;
+      for (const s of ways.clean.values()) {
+        const at = { ...placeOf(id)!, x: s.x, y: s.y };
+        if (s.taken || s.inside || s.from === null) continue;
+        const less = bad - soaked(at) - s.feet * 0.02;
+        if (less > (most?.less ?? 1)) most = { to: at, less };
+      }
+      const way = most && wayTo(ways, feet, most.to);
+      if (way && most) add({ key: "steps", worth: most.less, takes: "free", says: soaksSay(k, soaks, feet.walker), run: () => void walkWay(world, storyId, id, way) });
     }
   }
 

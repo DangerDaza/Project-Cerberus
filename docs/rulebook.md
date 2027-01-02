@@ -15861,3 +15861,91 @@ creature is brought into the fight (R258). A test counts them.
 
 Code: the shapes in `src/shared/rulebook-rider.ts`, `tetheredIn` in `src/shared/rulebook-swallow.ts`, `numbed` in
 `src/shared/rulebook-turn.ts`. No new kind of event. Tests: `tests/unit/rulebook-last-hits.test.ts`. With the stand-in only.
+
+## R264. What goes on by itself is seen to
+
+Whoever the app plays weighed blows, spells, potions and their own skin. Nobody thought of what goes on without anybody doing
+anything: a friend burned to the ground beside a companion with their hands free. In a fight in a Full world these are now part of
+what every turn weighs (R179, R210), for the party and for enemies alike.
+
+- **A fire** on them or on a friend is put out (R182). It is worth what it would still take from them in the rounds the fight is
+  likely to go on, and the more the nearer that brings them to the ground. Somebody whole who has somebody to strike lets it burn
+  (pick 1645). A friend who lies dying in it is seen to before they are steadied, since steadying them would last until the fire got
+  to them again.
+- **A wound that bleeds on** (R262) is closed, by whoever has it or by a friend, as likely as their Wisdom (Medicine) makes it.
+- **A friend asleep** by a spell that shaking ends (*Sleep*) is shaken awake.
+- **An enemy whose wounds close while it lies there.** “The troll regains 15 Hit Points at the start of each of its turns. If
+  the troll takes Acid or Fire damage, this trait doesn’t function on the troll’s next turn.” Whoever has seen that happen in this fight sees to
+  it that it does not get up again, with whatever they have that burns (pick 1646). Somebody who has not seen it knows nothing of it.
+- **An enemy whose held spell has a friend in it.** A blow at it may end its Concentration, and is worth that much more.
+- **A place where it hurts to be**: the area of a spell that is kept (*Moonbeam*, *Web*), and being near a creature whose Traits do
+  harm to whoever is (the stench of a Ghast, the heat of a Fire Elemental). They step out of it, by ways that give nobody an opening
+  (pick 1647), and do not fall back into another.
+
+An animal sees to a fire on itself and to nothing of a friend’s. A thing without a mind burns on, and stands where it stands (pick
+1648).
+
+**Picks.**
+
+- What a friend could do for themselves counts a little less than what they cannot, so that two do not run to put out one fire (1649).
+
+Code: `src/server/rulebook/helps.ts` (what each is worth, and the doing of it), `src/server/rulebook/unsafe.ts` (what it costs to
+stand somewhere), `stopWorth` in `src/shared/rulebook-choose.ts`, both put to use in `src/server/rulebook/think.ts`. Each goes through
+what its button uses. No new kind of event. Tests: `tests/unit/rulebook-helps.test.ts`. With the stand-in only.
+
+## R265. Spells whose good is not in their dice, and one that goes with a hit
+
+A companion cast what hurts, what heals, and what binds. A spell whose good is in its words stayed on their list for the player to
+press. The app’s own now weigh these too, each against the slot it takes:
+
+- **Divine Smite** and the other smites, “immediately after hitting a target with a Melee weapon or an Unarmed Strike”. Whoever has one,
+  with a Bonus Action and a slot left for it, strikes one blow at a time, and casts it on the blow that lands before they strike the
+  next (pick 1650). It is cast where its dice are worth the slot: hardly ever on somebody who is nearly down.
+- **Spare the Dying**: “Choose a creature within range that has 0 Hit Points and isn’t dead. The creature becomes Stable.” It goes
+  before first aid, which takes a roll and being beside them.
+- **Revivify**, on a friend who died in the last minute (R140).
+- **Aid**: “Each target’s Hit Point maximum and current Hit Points increase by 5 for the duration.” So it has somebody who is down up
+  again, and two more with them.
+- **Lesser Restoration** and **Greater Restoration** on whoever is kept from fighting by what it ends, the worst of it first.
+- **Heroism**, **False Life**, **Mage Armor** (on whoever wears no armor), **Barkskin**, **Haste**, **Protection from Evil and Good**
+  against who is there, **Protection from Energy** against what they deal, **Blink**, **Death Ward**, and **Sanctuary** on a friend
+  who is badly hurt (pick 1651).
+- **Ground that is held**: *Web*, *Stinking Cloud*, *Sleet Storm*, laid so that no friend is in it or not at all (pick 1652), and
+  *Spirit Guardians* once somebody is near enough to be in it. It counts for the rounds it is likely to go on, not only for the first.
+- **Misty Step**, out of somebody’s grip or from beside whoever could bring them down: “you teleport up to 30 feet to an unoccupied
+  space you can see.” It takes none of their own feet, so they walk on from there. Whatever else they can do is done first, where they
+  stand (pick 1653).
+
+A spell that is held counts for as much of its good as is likely to be left once what comes at its caster has had a round at them: whoever
+stands beside an ogre does not begin one that the next blow would end. A Haste counts for the one blow it gives, and against it stands this:
+“When the spell ends, the target is Incapacitated and has a Speed of 0 until the end of its next turn”. And nobody spends a potion, a
+spell or a use on somebody whose wounds nothing closes.
+
+Picks: nobody casts them outside a fight by themselves, as with every other spell (1654). Fog Cloud, Silence and the like, whose good
+is in what the player means to do next, stay the player’s to press (1655).
+
+Code: `src/server/rulebook/spellhelps.ts`, `once` in `strike` (`src/server/rulebook/fight.ts`), `follows` and `mist` in
+`src/server/rulebook/think.ts`. Tests: `tests/unit/rulebook-spell-helps.test.ts`. With the stand-in only.
+
+## R266. What is carried is used, and by somebody of no class as well
+
+**By themselves.** Acid, Alchemist’s Fire, Holy Water and a Net lay in the packs of those the app plays and were never thrown. “When you
+take the Attack action, you can replace one of your attacks with throwing a vial of Acid”, and so with each: a throw is now weighed in
+place of one blow, with the others of that action still to strike. They walk to where it reaches, as they do for a blow.
+
+- It is thrown where it does more than the blow would, or where no blow gets to anybody, and each counts for something to whoever
+  carries it: what is thrown is gone (pick 1656).
+- Holy Water is thrown at a Fiend or an Undead and at nobody else. A Net is not thrown at somebody who is Restrained already, nor at
+  one who is Huge.
+- On a troll that lies there (R264) a vial of acid does what fire does, and whoever lies there gets out of nothing’s way.
+- Oil stays the player’s to throw, since its good waits for a fire (pick 1657). So do a Basic Poison and an Antitoxin.
+- A Healer’s Kit steadies somebody who is dying with no roll: “you can expend one of its uses to stabilize an Unconscious creature that
+  has 0 Hit Points without needing to make a Wisdom (Medicine) check.”
+
+**By a button.** What somebody carries had its buttons among those of their class, so a guard or a healer whose sheet names none could
+not be handed a potion and drink it. Nothing in the book asks for a class there. Whoever carries
+a thing that a button uses now has that button under *Items* in a fight, and first aid while one of their own lies dying. An animal has no hands for
+first aid (pick 1658), and enemies are offered it for nobody but their own.
+
+Code: `src/server/rulebook/flasks.ts`, `handsNow` in `src/server/rulebook/used.ts`, `handsFor` in `src/server/rulebook/uses.ts`. No new
+kind of event. Tests: `tests/unit/rulebook-throws.test.ts`. With the stand-in only.

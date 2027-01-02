@@ -91,6 +91,11 @@ const NAMES: Readonly<Record<string, readonly string[]>> = {
 const same = (t: Thing, name: string, also: readonly string[] = NAMES[name] ?? []): boolean => t.count > 0 && [name, ...also].some((n) => thingKey(n) === thingKey(t.name.replace(/\u2019/g, "'")));
 const find = (things: readonly Thing[], name: string, also?: readonly string[]): Thing | undefined => things.find((t) => same(t, name, also));
 
+/** The flask of that name among their things, or the net, by whichever of its names it is there. */
+export const flaskIn = (things: readonly Thing[], name: string): Thing | undefined => find(things, name, FLASKS.find((f) => f.name === name)?.also);
+/** The healer's kit among their things. */
+export const kitIn = (things: readonly Thing[]): Thing | undefined => find(things, HEALERS_KIT);
+
 /** Whether any of these is in a pack at all: where none is, the server asks nothing more of the map or of who sees whom. */
 export const usable = (things: readonly Thing[]): boolean =>
   things.some((t) => t.count > 0 && POTIONS[thingKey(t.name)] !== undefined) || [ANTITOXIN, HEALERS_KIT, BASIC_POISON].some((n) => find(things, n)) || FLASKS.some((f) => find(things, f.name, f.also)) || spillable(things);
@@ -144,6 +149,8 @@ const words = (dice: readonly number[], sides: number, plus = 0): string => `${d
 /** "DC 8 plus your Dexterity modifier and Proficiency Bonus" */
 export const throwDc = (s: Pick<ClassState, "scores" | "proficiency">): number => 8 + abilityModifier(s.scores.dex) + s.proficiency;
 
+/** What the button for a carried thing is called: "carried-acid". */
+export const carriedId = (name: string): string => idOf(name);
 const idOf = (name: string): string => `${CARRIED_ID}${name.toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-+|-+$/g, "")}`;
 
 /** Which of these a name means, however it is written ("a vial of acid", "healing potion"): the id its button has. */

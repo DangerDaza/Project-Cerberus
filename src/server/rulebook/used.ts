@@ -136,6 +136,15 @@ export function usesNow(world: WorldDb, storyId: number, personId: number, event
   return { state: usesOf(events, personId, resources, ownStates(cls)), resources, cls };
 }
 
+/**
+ * What somebody whose sheet names no class has to go by for what they carry: their scores and their Proficiency Bonus,
+ * and nothing to spend. A healing potion, a flask and first aid ask for no class (docs/rulebook.md R266).
+ */
+export function handsNow(world: WorldDb, storyId: number, personId: number): { state: UseState; resources: Resource[]; cls: ClassState } {
+  const sheet = selfIn(world, storyId, personId);
+  return { state: usesOf([], personId, []), resources: [], cls: { cls: "", level: 1, sub: false, scores: sheet.scores, proficiency: sheet.proficiency } };
+}
+
 /** What someone has to pay with now for something of a subclass of the world's own. */
 export function purseNow(world: WorldDb, storyId: number, personId: number): { cls: ClassState; purse: Purse } | null {
   const now = usesNow(world, storyId, personId);

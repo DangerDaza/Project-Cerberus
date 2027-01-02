@@ -133,6 +133,17 @@ function burntSince(world: WorldDb, storyId: number, personId: number): boolean 
   return false;
 }
 
+/** The same of somebody whose next turn is still to come: whether it got to them since the last of theirs began. */
+export function burntNow(world: WorldDb, storyId: number, personId: number): boolean {
+  const lines = linesNow(world, storyId);
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const l = lines[i]!;
+    if (eventsOf(l).some((e) => e.type === "damage" && e.personId === personId && e.burnt)) return true;
+    if (l.fight?.type === "end" || l.fight?.type === "start" || (l.fight && "turn" in l.fight && l.fight.turn === personId)) return false;
+  }
+  return false;
+}
+
 /** As a turn of theirs begins: their wounds close, or are kept open; and whoever lies at 0 Hit Points gets up again, or dies. */
 export function regrows(world: WorldDb, storyId: number, personId: number): void {
   const scene = world.currentScene(storyId);
