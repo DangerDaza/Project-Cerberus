@@ -85,7 +85,7 @@ test("in a story, Your character opens the page of whoever is played and says ho
   await page.reload();
   await openElse(page, "Who is here");
   const word = elseList(page).getByRole("link", { name: /^Your character/ });
-  await expect(word).toContainText("1 open");
+  await expect(word).toContainText("1 quest open");
   await openElse(page, "Quests");
   await expect(yourPage(page).getByRole("heading", { name: "Sam Calloway" })).toBeVisible();
   await expect(yourPage(page).getByText("Sam owes the garage for the van's new clutch.")).toBeVisible();

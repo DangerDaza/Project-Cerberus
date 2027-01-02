@@ -1028,7 +1028,7 @@ function PlayPages({
   const questNote =
     quests.open === 0 && quests.asking.length === 0
       ? undefined
-      : `${quests.open} open${quests.asking.length > 0 ? ", one is waiting for your answer" : ""}`;
+      : `${plural(quests.open, "quest", "quests")} open${quests.asking.length > 0 ? ", one is waiting for your answer" : ""}`;
   const changeNote = state.changes > 0 ? `${plural(state.changes, "big change is", "big changes are")} waiting for your answer` : undefined;
   const word = (s: StorySection, text: string, note?: string): IndexWord => ({ to: at(s), word: text, current: section === s, note });
   const notes = { changes: changeNote };

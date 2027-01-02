@@ -52,7 +52,7 @@ test("a paid debt is asked about over the line you write on, and closes only on 
   await expectOpen(page, "");
 
   await say(page, `${DEBT} ${PROMISE} ${GOAL} The streetlight is out.`);
-  await expectOpen(page, "3 open");
+  await expectOpen(page, "3 quests open");
   await expect(popup(page)).toHaveCount(0);
 
   // The story shows the debt paid. Nothing closes: the question is put, with the line.
@@ -62,31 +62,31 @@ test("a paid debt is asked about over the line you write on, and closes only on 
   await expect(popup(page)).toContainText("The story shows this done. Mark it done?");
   await expect(popup(page)).toContainText(DEBT);
   await expect(popup(page).locator("blockquote")).toHaveText(PAID);
-  await expectOpen(page, "3 open, one is waiting for your answer");
+  await expectOpen(page, "3 quests open, one is waiting for your answer");
   const waiting = await json<QuestsView>(await request.get(`${base}/quests`));
   expect(waiting.quests.find((q) => q.text === DEBT)).toMatchObject({ state: "open", closed: null, offer: { how: "done", quote: PAID } });
 
   // Not yet: it stays open, and the question goes away.
   await popup(page).getByRole("button", { name: "Not yet" }).click();
   await expect(popup(page)).toHaveCount(0);
-  await expectOpen(page, "3 open");
+  await expectOpen(page, "3 quests open");
 
   // The line that was turned down does not ask again.
   await say(page, `Walter puts the kettle on. ${PAID}`);
   await expect(popup(page)).toHaveCount(0);
-  await expectOpen(page, "3 open");
+  await expectOpen(page, "3 quests open");
 
   // The story shows it with a new line, and this time the answer is yes.
   await say(page, `Walter folds the notes into his wallet. ${PAID_AGAIN}`);
   await popup(page).getByRole("button", { name: "Mark done" }).click();
   await expect(popup(page)).toHaveCount(0);
-  await expectOpen(page, "2 open");
+  await expectOpen(page, "2 quests open");
   const after = await json<QuestsView>(await request.get(`${base}/quests`));
   expect(after.quests.find((q) => q.text === DEBT)).toMatchObject({ state: "done", offer: null, closed: { by: "story", quote: PAID_AGAIN } });
 
   // Undo takes the reply back, and with it the question and the yes.
   await page.getByRole("button", { name: "Undo" }).click();
-  await expectOpen(page, "3 open");
+  await expectOpen(page, "3 quests open");
   const undone = await json<PlayState>(await request.get(base));
   expect(undone.quests).toMatchObject({ open: 3, asking: [] });
 });
@@ -94,7 +94,7 @@ test("a paid debt is asked about over the line you write on, and closes only on 
 test("a debt that someone only says is paid is asked about with whose word it is", async ({ page, request }) => {
   const { base } = await open(page, request);
   await say(page, DEBT);
-  await expectOpen(page, "1 open");
+  await expectOpen(page, "1 quest open");
 
   // Nothing is shown. Callum only says so, and the question says that.
   await say(page, "Callum says it is done: Callum owes Walter forty pounds.");
@@ -107,13 +107,13 @@ test("a debt that someone only says is paid is asked about with whose word it is
   // It is the player's call. Not yet leaves the debt standing.
   await popup(page).getByRole("button", { name: "Not yet" }).click();
   await expect(popup(page)).toHaveCount(0);
-  await expectOpen(page, "1 open");
+  await expectOpen(page, "1 quest open");
 });
 
 test("a moved van asks nothing, and a promise that falls through says so", async ({ page, request }) => {
   const { base } = await open(page, request);
   await say(page, "Sam's van is parked on Mill Lane. Walter promised to mend the fence by Friday.");
-  await expectOpen(page, "1 open");
+  await expectOpen(page, "1 quest open");
 
   // An ordinary changed fact is closed quietly.
   await say(page, "It is no longer true that Sam's van is parked on Mill Lane.");
