@@ -8,6 +8,7 @@ import { hasExtras } from "../../shared/personfile.ts";
 import { readCardFile, type CardRead } from "../../shared/stcard.ts";
 import type { Person, WorldDetail } from "../../shared/types.ts";
 import { href } from "../App.tsx";
+import { storyFor } from "../atlas/Atlas.tsx";
 import { api, messageOf } from "../api.ts";
 import { ConfirmDelete, DeletedList } from "../deleting.tsx";
 import { loreApi } from "../lore/api.ts";
@@ -46,10 +47,15 @@ export function People({
   // afterwards: Back closes the page, and a second Back leaves, as for any page that was opened by a press.
   const people = useRef(world.people);
   people.current = world.people;
+  const worldNow = useRef(world);
+  worldNow.current = world;
   useEffect(() => {
     const read = (): void => {
       const named = personInAddress(window.location.hash);
-      const person = named && people.current.find((p) => p.id === named.id);
+      // "you" is whoever is played in the story the address is in, or in the one played last.
+      const played = named?.id === null ? (storyFor(worldNow.current, named.storyId)?.id ?? null) : null;
+      const id = named?.id ?? worldNow.current.stories.find((s) => s.id === played)?.playerId;
+      const person = named && people.current.find((p) => p.id === id);
       if (!named || !person) return;
       setOpenAt({ tab: named.tab, told: named.told });
       setEditing(person);

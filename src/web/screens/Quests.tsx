@@ -11,7 +11,6 @@ import type { QuestsView } from "../../shared/types.ts";
 import { formatStoryTime } from "../../shared/time.ts";
 import { api, messageOf } from "../api.ts";
 import { PageError } from "../App.tsx";
-import { chapterWord } from "../atlas/chapters.ts";
 import { TakeAway } from "../deleting.tsx";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
 
@@ -135,7 +134,7 @@ export function Quests({
         ) : (
           <div className="page-head">
             <div>
-              <h1>{chapterWord("quests")}</h1>
+              <h1>Quests</h1>
               <p>
                 What is owed, promised and aimed for in this story, by {player} and by everyone else. Each one is a note in the story's memory. When the story shows one finished you are asked, with the
                 line that shows it, and nothing is closed until you say yes.

@@ -59,7 +59,7 @@ function GoingIn({ state, busy, act, storyHref, notices }: DungeonScreenProps) {
       <main className="page page-alone">
         {notices}
         <h1>A dungeon</h1>
-        <p>A dungeon needs a world played by the full rules. That is set on the world's Rule book page.</p>
+        <p>A dungeon needs a world played by the full rules. That is set in Settings, under Rules.</p>
         <a href={storyHref}>The story</a>
       </main>
     );

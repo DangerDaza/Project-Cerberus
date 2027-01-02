@@ -390,6 +390,8 @@ export interface WorldDetail extends World {
   now: string;
   /** For a world made from a starter with its secrets kept: how many things it keeps out of sight. */
   kept: KeptCount | null;
+  /** Whether this world is played by the rule book, in either way. */
+  byBook: boolean;
 }
 
 /** How many things a world keeps from whoever plays it. Only the counts: never what they are. */

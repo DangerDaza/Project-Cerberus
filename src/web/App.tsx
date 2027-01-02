@@ -30,7 +30,7 @@ import { WIPE_COVER_MS, WIPE_REVEAL_MS, wipeSlab } from "./wipe.ts";
 // ---- which screen -------------------------------------------------------------
 
 /** The pages of a world. All but its stories are the Atlas and its chapters (atlas/chapters.ts). */
-export const WORLD_SECTIONS = ["stories", "atlas", "people", "places", "web", "things", "revenge", "days", "happened", "plots", "talk", "material", "rulebook", "lore", "sibyl", "start", "about", "memory"] as const;
+export const WORLD_SECTIONS = ["stories", "atlas", "people", "places", "maps", "web", "tags", "revenge", "days", "happened", "plots", "talk", "chance", "rulebook", "lore", "sibyl", "start", "about", "memory"] as const;
 export type WorldSection = (typeof WORLD_SECTIONS)[number];
 
 /** Pages of the world that open inside a story too, with the story still there behind them. Its Memory there is the story's own. */
@@ -38,7 +38,7 @@ const WORLD_IN_STORY = WORLD_SECTIONS.filter((s): s is Exclude<WorldSection, "st
 type WorldInStory = (typeof WORLD_IN_STORY)[number];
 
 /** Everything a story has besides its words. "reply", "time" and "log" are the three leaves of the prompt inspector. */
-export const STORY_SECTIONS = ["who", "now", "hour", "reply", "time", "log", "memory", "quests", "heard", "changes", "word", "mystery", "find", "extensions", "fight", "dungeon", ...WORLD_IN_STORY] as const;
+export const STORY_SECTIONS = ["who", "now", "reply", "time", "log", "memory", "changes", "mystery", "find", "extensions", "fight", "dungeon", ...WORLD_IN_STORY] as const;
 export type StorySection = (typeof STORY_SECTIONS)[number];
 
 /** The page of the world a story's page is, or null when it is the story's own. */
@@ -65,6 +65,19 @@ export type Route =
   | { screen: "play"; worldId: string; storyId: number; section: StorySection | null; index: boolean };
 
 /**
+ * Pages the Atlas had, and where what they held is now. What was about one character is on that
+ * character's own page, and "you" in an address is whoever is played (people/tabs.ts).
+ */
+const GONE_TO = {
+  things: "people",
+  material: "chance",
+  hour: "days",
+  quests: "people/you/quests",
+  heard: "people/you/told",
+  word: "people/you/reputation",
+} as const;
+
+/**
  * Where an address that has moved leads now. Settings was once a page inside
  * every story as well, and the two heads were another; both are in the one
  * Settings. The phone link was a page of its own beside Settings, and is one
@@ -72,6 +85,11 @@ export type Route =
  */
 function movedTo(hash: string): string | null {
   if (/^#\/phone\/?$/.test(hash)) return href.phone();
+  const gone = /^(#\/world\/[^/]+)(\/story\/\d+)?\/(things|material|hour|quests|heard|word)\/?$/.exec(hash);
+  if (gone) {
+    const [, world, story = "", page] = gone;
+    return `${world}${story}/${GONE_TO[page as keyof typeof GONE_TO]}`;
+  }
   const old = /^#\/world\/([^/]+)\/story\/(\d+)\/(settings|heads)(\/[a-z-]+)?\/?$/.exec(hash);
   if (!old) return null;
   const [, worldId, storyId, page, part] = old;
@@ -145,8 +163,8 @@ export const href = {
   story: (worldId: string, storyId: number, section?: StorySection): string => `${world(worldId)}/story/${storyId}${section ? `/${section}` : ""}`,
   /** Everything a story has besides its words, starting from the list of it. */
   storyElse: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/else`,
-  heard: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/heard`,
-  quests: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/quests`,
+  /** The page of whoever is played in a story, at one of its tabs. */
+  you: (worldId: string, storyId: number, tab = ""): string => `${world(worldId)}/story/${storyId}/people/you${tab ? `/${tab}` : ""}`,
   changes: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/changes`,
   now: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/now`,
   /** Settings, or one place in it by the id it has in screens/settingsOrder.ts: a section ("memory"), or one row of a section ("voices", "presets"). One address, from wherever it is opened. */
@@ -275,8 +293,12 @@ export interface IndexWord {
   /** The word saves a file instead of going somewhere. */
   download?: boolean;
   title?: string;
-  /** It belongs under the word above it: a chapter under "Atlas". */
+  /** It belongs under the word above it. */
   under?: boolean;
+  /** The name of the group of words it is the first of, shown over it. */
+  over?: string;
+  /** It is the way back out of this list, to the one it was opened from. */
+  back?: boolean;
   /** What a plain press does instead of going there. The address still works: in a new tab, or come to from elsewhere. */
   onPick?: () => void;
 }
@@ -368,7 +390,8 @@ export function Frame({
         ) : (
           <nav className="frame-index" aria-label={name}>
             {words.map((group, i) => (
-              <div key={i} className="frame-words">
+              <div key={i} className="frame-words" role={group[0]?.over ? "group" : undefined} aria-label={group[0]?.over}>
+                {group[0]?.over && <p className="frame-over">{group[0].over}</p>}
                 {group.map((w) => (
                   <a
                     key={w.to}
@@ -377,6 +400,7 @@ export function Frame({
                     download={w.download}
                     title={w.title}
                     data-under={w.under || undefined}
+                    data-way-back={w.back || undefined}
                     onClick={(e) => {
                       if (!w.onPick || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
                       e.preventDefault();

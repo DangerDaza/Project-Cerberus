@@ -44,11 +44,17 @@ export function Hour({
   worldId,
   storyId,
   stamp,
+  inset,
+  storyTitle,
 }: {
   worldId: string;
   storyId: number;
   /** Changes whenever the story does, so the page is worked out again. */
   stamp: string;
+  /** It stands at the top of the Schedules page and is not a page of its own. */
+  inset?: boolean;
+  /** Said when the story is not the one that is open: the one played last. */
+  storyTitle?: string | undefined;
 }) {
   const [view, setView] = useState<HourView | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -66,14 +72,17 @@ export function Hour({
     void load();
   }, [load, stamp]);
 
-  if (error) return <PageError message={error} onRetry={() => void load()} />;
+  if (error) return inset ? <Notice>{error}</Notice> : <PageError message={error} onRetry={() => void load()} />;
   if (!view) {
-    return (
+    return inset ? (
+      <Loading what="this hour" />
+    ) : (
       <main className="page">
         <Loading what="this hour" />
       </main>
     );
   }
+  const Page = inset ? "div" : "main";
 
   const here = view.people.filter((p) => p.here || p.present);
   const away = view.people.filter((p) => !p.here && !p.present && p.line);
@@ -81,17 +90,18 @@ export function Hour({
   const daysPage = <a href={href.world(worldId, "days")}>Schedules</a>;
 
   return (
-    <main className="page" data-page="hour">
-      <div className="page-head">
+    <Page className={inset ? "hour-inset" : "page"} data-page="hour">
+      <div className={inset ? "section" : "page-head"}>
         <div>
-          <h1>At this hour</h1>
-          <p>
+          {inset ? <h2>At this hour</h2> : <h1>At this hour</h1>}
+          <p className={inset ? "muted" : undefined}>
+            {storyTitle ? `In “${storyTitle}”, the story played last. ` : ""}
             {view.tells ? `${formatStoryTime(view.clock)}. ` : ""}Where people would be by the days written for them, if nothing had happened. The narrator is told what bears on the scene, as habit
             and not as fact: what the story shows always wins.
           </p>
         </div>
       </div>
-      {!view.on && (
+      {!view.on && !inset && (
         <Notice kind="info">
           The narrator is not told any of this now. You can switch it on in <a href={href.settings("days")}>Settings</a>, under Extras.
         </Notice>
@@ -102,7 +112,7 @@ export function Hour({
         </Notice>
       ) : view.people.length === 0 ? (
         <div className="empty">
-          <p>Nobody here has a day written yet. They are written under {daysPage}.</p>
+          <p>Nobody here has a day written yet. {inset ? "They are written below." : <>They are written under {daysPage}.</>}</p>
         </div>
       ) : (
         <>
@@ -160,6 +170,6 @@ export function Hour({
           Days are written and changed under {daysPage}.
         </p>
       )}
-    </main>
+    </Page>
   );
 }

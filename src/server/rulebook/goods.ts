@@ -201,7 +201,7 @@ const toGather = (lines: readonly ShotLine[], personId: number): Gather[] => gat
 export function gatherShots(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
   const story = world.getStory(storyId);
   if (!story) throw new UserError("That story doesn't exist in this world.", 404);
-  if (getSetting(world).mode === "off") throw new UserError("This world is not played by the rule book. It can be switched on on the world's Rule book page.", 409);
+  if (getSetting(world).mode === "off") throw new UserError("This world is not played by the rule book. It can be switched on in Settings, under Rules.", 409);
   if (opts.writing) throw new UserError("The narrator is still writing. Wait for it to finish, or press Stop.", 409);
   const scene = world.currentScene(storyId);
   if (!scene) throw new UserError("That story has no scene to do it in.", 404);
@@ -246,7 +246,7 @@ export function setGoods(world: WorldDb, personId: number, text: unknown): void 
 export function changeGoods(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
   const story = world.getStory(storyId);
   if (!story) throw new UserError("That story doesn't exist in this world.", 404);
-  if (getSetting(world).mode === "off") throw new UserError("This world is not played by the rule book. It can be switched on on the world's Rule book page.", 409);
+  if (getSetting(world).mode === "off") throw new UserError("This world is not played by the rule book. It can be switched on in Settings, under Rules.", 409);
   if (opts.writing) throw new UserError("The narrator is still writing. Wait for it to finish, or press Stop.", 409);
   const scene = world.currentScene(storyId);
   if (!scene) throw new UserError("That story has no scene to do it in.", 404);

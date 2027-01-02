@@ -901,7 +901,24 @@ dialog.modal.modal-sheet::backdrop {
   font-weight: var(--strong);
 }
 
-/* A chapter of the Atlas, under its word. */
+/* The way back out of a list that was opened from another: "‹ Atlas" over the Atlas's pages. */
+.frame-index a[data-way-back]::before {
+  content: "\2039\00a0";
+}
+
+/* The name of a group of words, over the first of them. */
+.frame-over {
+  margin: 0;
+  font-family: var(--type);
+  font-size: var(--small);
+  font-weight: var(--weight);
+  font-stretch: normal;
+  letter-spacing: var(--track);
+  text-transform: none;
+  color: var(--k4);
+}
+
+/* A word under the word above it. */
 .frame-index a[data-under] {
   padding-left: 14px;
   font-size: 0.82em;
@@ -10554,4 +10571,18 @@ dialog.modal > .modal-box:has(> .modal-body > .workshop) {
 }
 .ext-row input[type="number"] {
   width: 6rem;
+}
+
+/* At this hour, on top of the Schedules page. */
+.hour-inset {
+  margin-bottom: 40px;
+}
+
+/* The Tags page: one kind of tag, under its name. */
+.tag-rank + .tag-rank {
+  margin-top: 22px;
+}
+
+.tag-rank h4 {
+  margin: 0 0 10px;
 }

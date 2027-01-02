@@ -43,7 +43,8 @@ import { recallForNotes } from "./recall.ts";
 import { isUnreadScene, unreadSteps, type OldStep } from "./unread.ts";
 import { UserError } from "../errors.ts";
 import { openedWithIntro } from "../intros.ts";
-import { STARTER_CONDITIONS, type HeadName, type Luck } from "../../shared/rules.ts";
+import type { HeadName, Luck } from "../../shared/rules.ts";
+import { tagCards } from "../rules/tagcards.ts";
 import { bargainAsked, bargainOwed, buildBargainPrompt, getBargains, mayLook, readBargain, recordBargainResult, recordLook, recordOffer, whoPays, type BargainAsk } from "../rules/bargain.ts";
 import { standingIn } from "../rulebook/full.ts";
 import { getSetting as getRulebook } from "../rulebook/light.ts";
@@ -977,7 +978,8 @@ export class Notes {
         });
       }
       for (const b of checked.body) {
-        const card = STARTER_CONDITIONS.find((c) => c.name === b.name);
+        // As this world has the tag: with its own words if they were changed, and not at all if it was taken off the list.
+        const card = tagCards(world).find((c) => c.name === b.name);
         if (!card) continue;
         const given = giveCondition(
           world,

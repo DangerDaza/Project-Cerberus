@@ -19,8 +19,12 @@ const READ_LABEL: Record<InsightRead, string> = {
   unclear: "Could not be read",
 };
 
-/** `of` makes it one speaker's, on their own page: what they told your character, with the button that reads them. */
-export function Heard({ worldId, storyId, of, storyTitle, quiet }: { worldId: string; storyId: number; of?: { id: number; name: string }; storyTitle?: string; quiet?: boolean }) {
+/**
+ * `of` makes it one speaker's, on their own page: what they told your character, with the button that reads them.
+ * `mine` is everything your character was told, by anyone, on your character's own page.
+ */
+export function Heard({ worldId, storyId, of, mine, storyTitle, quiet }: { worldId: string; storyId: number; of?: { id: number; name: string }; mine?: boolean; storyTitle?: string; quiet?: boolean }) {
+  const inset = of !== undefined || mine === true;
   const [state, setState] = useState<PlayState | null>(null);
   const [heard, setHeard] = useState<HeardLine[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -43,10 +47,10 @@ export function Heard({ worldId, storyId, of, storyTitle, quiet }: { worldId: st
   }, [load]);
 
   if (error) {
-    return of ? <Notice>{error}</Notice> : <PageError message={error} onRetry={() => void load()} />;
+    return inset ? <Notice>{error}</Notice> : <PageError message={error} onRetry={() => void load()} />;
   }
   if (!state || !heard) {
-    return of ? (
+    return inset ? (
       quiet ? null : <Loading what="what you have heard" />
     ) : (
       <main className="page">
@@ -71,13 +75,13 @@ export function Heard({ worldId, storyId, of, storyTitle, quiet }: { worldId: st
   const nameOf = (id: number): string => state.people.find((p) => p.id === id)?.name ?? "Someone";
   // Newest first, under whoever said it.
   const speakers = [...new Set([...heard].reverse().map((l) => l.saidById))].filter((id) => !of || id === of.id);
-  if (of && quiet && speakers.length === 0) return null;
-  const Frame = of ? "div" : "main";
+  if (inset && quiet && speakers.length === 0) return null;
+  const Frame = inset ? "div" : "main";
 
   return (
     <>
-      <Frame className={of ? "heard-of" : "page"} data-heard-of={of?.name}>
-        {!of && (
+      <Frame className={inset ? "heard-of" : "page"} data-heard-of={of?.name} data-heard-mine={mine || undefined}>
+        {!inset && (
           <div className="page-head">
             <div>
               <h1>What you have heard</h1>
@@ -97,7 +101,7 @@ export function Heard({ worldId, storyId, of, storyTitle, quiet }: { worldId: st
           speakers.map((id) => (
             <section key={id} className="section" data-speaker={nameOf(id)}>
               <div className="section-head">
-                {of ? storyTitle && <h4>In “{storyTitle}”</h4> : <h3>{nameOf(id)}</h3>}
+                {of ? storyTitle && <h4>In “{storyTitle}”</h4> : mine ? <h4>{storyTitle ? `${nameOf(id)}, in “${storyTitle}”` : nameOf(id)}</h4> : <h3>{nameOf(id)}</h3>}
               </div>
               <ul className="memory-list">
                 {[...heard]

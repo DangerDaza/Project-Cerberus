@@ -19,6 +19,8 @@ import { DAYS } from "../../shared/time.ts";
 import type { WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { href } from "../App.tsx";
+import { storyFor } from "../atlas/Atlas.tsx";
+import { Hour } from "./Hour.tsx";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
 import { lineWords, listed } from "./words.ts";
 
@@ -37,7 +39,11 @@ function Lines({ lines }: { lines: readonly DayLineInput[] }) {
   );
 }
 
-export function Days({ world }: { world: WorldDetail }) {
+/** `storyId` is the story the page lies over, when it was opened from inside one. */
+export function Days({ world, storyId = null }: { world: WorldDetail; storyId?: number | null }) {
+  // Who would be where right now stands on top: in the story that is open, or in the one played last.
+  const story = storyFor(world, storyId);
+  const hour = story && <Hour worldId={world.id} storyId={story.id} stamp="" inset storyTitle={storyId === null ? story.title : undefined} />;
   const [view, setView] = useState<DaysView | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** Whose day is open to be written, and the lines it opens with. */
@@ -67,6 +73,14 @@ export function Days({ world }: { world: WorldDetail }) {
   }, [load]);
 
   if (!view) return error ? <Notice>{error}</Notice> : <Loading what="schedules" />;
+  const top = hour && (
+    <>
+      {hour}
+      <div className="section">
+        <h2>Everyone's schedule</h2>
+      </div>
+    </>
+  );
 
   const none = view.people.filter((p) => p.lines.length === 0 && !p.gone && !drafts.some((d) => d.personId === p.id));
   // Everyone who has none is ticked to begin with, as far as one request goes. Whoever you can play is left for you to tick.
@@ -110,6 +124,8 @@ export function Days({ world }: { world: WorldDetail }) {
   const open = editing ? view.people.find((p) => p.id === editing.id) : undefined;
 
   return (
+    <>
+    {top}
     <section className="section" data-days-page>
       <p className="muted">
         Where each person usually is, and what they are at. In a story the narrator is told who would be where at its hour, who has somewhere else to be, and when a place is empty. It is habit, not
@@ -248,6 +264,7 @@ export function Days({ world }: { world: WorldDetail }) {
         />
       )}
     </section>
+    </>
   );
 }
 

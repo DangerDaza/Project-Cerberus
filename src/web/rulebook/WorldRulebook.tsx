@@ -128,25 +128,33 @@ function levelWords(sheet: Sheet | undefined): string {
   return sheet.character ? `${classesWords(sheet.character)}. ${xp}` : xp;
 }
 
-export function WorldRulebook({ world }: { world: WorldDetail }) {
+/** What a world has set and made for the rule book, read once and kept as it changes. */
+function useBookView(worldId: string): { view: RulebookWorldView | null; error: string | null; setView: (view: RulebookWorldView) => void } {
   const [view, setView] = useState<RulebookWorldView | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      setView(await api.worldRulebook(world.id));
+      setView(await api.worldRulebook(worldId));
       setError(null);
     } catch (err) {
       setError(messageOf(err));
     }
-  }, [world.id]);
+  }, [worldId]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
+  return { view, error, setView };
+}
+
+/** Homebrew: what this world has made for the rule book beyond what the book itself holds. */
+export function WorldRulebook({ world }: { world: WorldDetail }) {
+  const { view, error, setView } = useBookView(world.id);
+
   if (!view) {
-    return <section className="section">{error ? <Notice>{error}</Notice> : <Loading what="the rule book setting" />}</section>;
+    return <section className="section">{error ? <Notice>{error}</Notice> : <Loading what="this world's homebrew" />}</section>;
   }
   const mode = RULE_MODES.find((m) => m.id === view.setting.mode)!;
 
@@ -154,14 +162,8 @@ export function WorldRulebook({ world }: { world: WorldDetail }) {
     <>
       <section className="section" data-rules-moved>
         <p className="muted">
-          This world is played {mode.id === "off" ? "without the rule book" : mode.name.replace(/^By/, "by")}. That, and how fights are run, is chosen in{" "}
-          <a href={href.settings("rules")}>Settings, under Rules</a>.
-          {mode.id !== "off" && (
-            <>
-              {" "}
-              Everyone's class, level and sheet are on their own page, under <a href={href.world(world.id, "people")}>Characters</a>.
-            </>
-          )}
+          Species, subclasses, backgrounds, feats and spells of this world's own, offered beside the book's wherever a character is made. This world is played{" "}
+          {mode.id === "off" ? "without the rule book" : mode.name.replace(/^By/, "by")}: that is chosen in <a href={href.settings("rules")}>Settings, under Rules</a>.
         </p>
       </section>
 
@@ -174,15 +176,32 @@ export function WorldRulebook({ world }: { world: WorldDetail }) {
       <OwnFeatsSection worldId={world.id} feats={view.feats} onChanged={setView} />
       <SpellsSection worldId={world.id} spells={view.spells} onChanged={setView} />
 
-      <GroundsSection worldId={world.id} grounds={view.grounds ?? []} onChanged={setView} />
-
       <section className="section">
         <p className="muted">
-          The rules themselves can be read and searched on <a href={href.rulebook()}>the Rule book page</a>.
+          The rules themselves can be read and searched on <a href={href.rulebook()}>the Rule book page</a>. The maps a fight can be on are under <a href={href.world(world.id, "maps")}>Maps</a>.
         </p>
         <Credit />
       </section>
+    </>
+  );
+}
 
+/** Maps: the maps of this world's own that a fight can be on. */
+export function WorldMaps({ world }: { world: WorldDetail }) {
+  const { view, error, setView } = useBookView(world.id);
+  if (!view) {
+    return <section className="section">{error ? <Notice>{error}</Notice> : <Loading what="this world's maps" />}</section>;
+  }
+  return (
+    <>
+      <GroundsSection worldId={world.id} grounds={view.grounds ?? []} onChanged={setView} />
+      {view.setting.mode !== "full" && (
+        <section className="section" data-maps-idle>
+          <p className="muted">
+            A fight is on a map only in a world played by the full rules. That is chosen in <a href={href.settings("rules")}>Settings, under Rules</a>.
+          </p>
+        </section>
+      )}
     </>
   );
 }

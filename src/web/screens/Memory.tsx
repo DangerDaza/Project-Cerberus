@@ -48,7 +48,8 @@ export function Memory({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [about, setAbout] = useState<number | "">(of?.by === "about" ? of.id : "");
+  /** "none" is the notes about no one: what is so of the world itself. */
+  const [about, setAbout] = useState<number | "none" | "">(of?.by === "about" ? of.id : "");
   const [knownBy, setKnownBy] = useState<number | "">(of?.by === "knows" ? of.id : "");
   const [story, setStory] = useState<number | "world" | "">("");
   const [show, setShow] = useState<MemoryShow>("true");
@@ -131,7 +132,7 @@ export function Memory({
       if (show === "true" && (f.removed || f.ended)) return false;
       if (show === "ended" && (f.removed || !f.ended)) return false;
       if (show === "removed" && !f.removed) return false;
-      if (about !== "" && !f.aboutIds.includes(about)) return false;
+      if (about === "none" ? f.aboutIds.length > 0 : about !== "" && !f.aboutIds.includes(about)) return false;
       if (knownBy !== "" && !f.knowerIds.includes(knownBy)) return false;
       if (story === "world" && f.source !== null) return false;
       if (typeof story === "number" && f.source?.storyId !== story) return false;
@@ -169,10 +170,12 @@ export function Memory({
         {!of && (
           <div className="page-head">
             <div>
-              <h1>What this world remembers</h1>
+              <h1>Memory</h1>
               <p>
                 After each reply, the note-taker writes down what must not be forgotten, with the words it came from. The
-                narrator is reminded of these notes when they matter. If one is wrong, fix it here.
+                narrator is reminded of these notes when they matter. If one is wrong, fix it here. Every note is on this
+                page. The ones about a character are on that character's own page too, and the ones about nobody in
+                particular are under “About no one”.
               </p>
             </div>
             <div className="row">
@@ -189,8 +192,9 @@ export function Memory({
             <input type="text" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search the notes" />
           </label>
           {!of && (
-            <select aria-label="About whom" value={about} onChange={(e) => setAbout(e.target.value === "" ? "" : Number(e.target.value))}>
+            <select aria-label="About whom" value={about} onChange={(e) => setAbout(e.target.value === "" || e.target.value === "none" ? e.target.value : Number(e.target.value))}>
               <option value="">About anyone</option>
+              <option value="none">About no one: the world</option>
               {view.people.map((p) => (
                 <option key={p.id} value={p.id}>
                   About {p.name}

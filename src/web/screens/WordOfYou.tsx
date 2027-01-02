@@ -12,7 +12,6 @@ import { travels, type WordHeard, type WordHow, type WordLine, type WordPerson, 
 import type { HappeningSeen } from "../../shared/world.ts";
 import { api, messageOf } from "../api.ts";
 import { href, PageError } from "../App.tsx";
-import { chapterWord } from "../atlas/chapters.ts";
 import { Button, Loading, Notice } from "../ui.tsx";
 
 const HOW: Record<WordHow, string> = {
@@ -89,7 +88,7 @@ export function WordOfYou({ worldId, storyId, stamp, bare }: { worldId: string; 
       ) : (
         <div className="page-head">
           <div>
-            <h1>{chapterWord("word")}</h1>
+            <h1>Reputation</h1>
             <p>
               What the people in {you}'s way could have heard by now. It is worked out from what your stories have shown, and no AI is asked. What people make of what they hear is up to who they
               are. Anything {you} could not know of yet is left out.

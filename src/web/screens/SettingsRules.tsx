@@ -186,7 +186,7 @@ export function RulesRows() {
       )}
       <p className="fine set-foot">
         {on ? "Everyone's class, level and sheet are on their own page, under Characters. " : ""}
-        This world's own species, subclasses, backgrounds, feats and spells are on its <a href={href.world(worldId, "rulebook")}>Rule book page</a>.
+        This world's own species, subclasses, backgrounds, feats and spells are on its <a href={href.world(worldId, "rulebook")}>Homebrew page</a>, in the Atlas.
       </p>
     </div>
   );

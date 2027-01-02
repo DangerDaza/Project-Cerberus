@@ -65,7 +65,7 @@ export const PROMPT_LIST: readonly Listed[] = [
     id: "noteTaker",
     name: "The note-taker's rules",
     about: "How a reply is turned into memory notes.",
-    leansOn: `${JSON_SHAPE} A note that rests on someone's word must read "NAME said that ...": talk between people and the "What you have heard" page are built from that wording. Quotes are checked word for word against the story.`,
+    leansOn: `${JSON_SHAPE} A note that rests on someone's word must read "NAME said that ...": talk between people and what a character's page says they were told are built from that wording. Quotes are checked word for word against the story.`,
     theDefault: NOTE_RULES,
   },
   {
@@ -262,7 +262,7 @@ export const PROMPT_LIST: readonly Listed[] = [
   {
     id: "fightPick",
     name: "The rules for a close call in a fight",
-    about: "How an AI picks between moves that are about as good as each other for somebody who fights beside you. Only in a world played the Full way where that is switched on, on the world's Rule book page.",
+    about: "How an AI picks between moves that are about as good as each other for somebody who fights beside you. Only in a world played the Full way where that is switched on, in Settings under Rules.",
     leansOn: "The answer must be one number inside <pick></pick>. Anything else, or a number that is not on the list, is not used, and the app does what it thinks best.",
     theDefault: PICK_RULES,
   },

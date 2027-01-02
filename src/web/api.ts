@@ -57,6 +57,7 @@ import type {
   Arc,
   Condition,
   ConditionInput,
+  ConditionCard,
   Cover,
   CoverInput,
   HeadName,
@@ -72,6 +73,7 @@ import type {
   QuestKind,
   Rumour,
   RumourInput,
+  TagCardsView,
 } from "../shared/rules.ts";
 import type { StoryUsage } from "../shared/usage.ts";
 import type { WordView } from "../shared/wordof.ts";
@@ -597,6 +599,10 @@ export const api = {
 
   /** Everyone's tags in a world. A sealed one is never among them: the server does not hand it over. */
   conditions: (worldId: string) => call<{ conditions: Condition[] }>("GET", `${worldPath(worldId)}/conditions`),
+  /** The cards a tag is given from in this world. */
+  tags: (worldId: string) => call<TagCardsView>("GET", `${worldPath(worldId)}/tags`),
+  setTags: (worldId: string, cards: readonly ConditionCard[]) => call<TagCardsView>("PUT", `${worldPath(worldId)}/tags`, { cards }),
+  resetTags: (worldId: string) => call<TagCardsView>("DELETE", `${worldPath(worldId)}/tags`),
   giveCondition: (worldId: string, personId: number, input: ConditionInput) =>
     call<{ conditions: Condition[] }>("POST", `${worldPath(worldId)}/people/${personId}/conditions`, input),
   endCondition: (worldId: string, conditionId: number, reason: string, storyId: number | null) =>

@@ -42,6 +42,12 @@ export async function readAtlas(world: WorldDetail, storyId: number | null): Pro
   ]);
   const nameOf = (id: number): string => world.people.find((p) => p.id === id)?.name ?? "Someone";
   const find = (id: Chapter["id"], to: string, name: string, text = "", also = ""): AtlasFind => ({ name, where: chapterWord(id), text, to, also });
+  // What is on a character's own page, under the name of the tab it is on.
+  const onPage = (where: string, to: string, name: string, text = "", also = ""): AtlasFind => ({ name, where, text, to, also });
+  const pageOf = (name: string, tab: string): string => {
+    const person = world.people.find((p) => p.name === name);
+    return person ? href.person(at, person.id, tab) : page("people");
+  };
   const page = (id: Extract<Chapter, { of: "world" }>["id"]): string => href.world(at, id);
   const memoryAt = storyId === null ? page("memory") : href.story(at, storyId, "memory");
   return [
@@ -50,12 +56,12 @@ export async function readAtlas(world: WorldDetail, storyId: number | null): Pro
     ...(web?.items ?? []).map((i) => {
       const held = web!.bonds.find((b) => !b.ended && (b.type === "HOLDS") && (b.from.name === i.name || b.to.name === i.name));
       const who = held ? (held.from.name === i.name ? held.to.name : held.from.name) : "";
-      return find("things", page("things"), i.name, who ? `With ${who}` : "");
+      return onPage("Inventory", pageOf(who, "inventory"), i.name, who ? `With ${who}` : "");
     }),
     ...(web?.factions ?? []).map((f) => find("web", page("web"), f.name, f.about)),
     ...(web?.deaths ?? []).map((d) => find("revenge", page("revenge"), d.who.name, d.how)),
-    ...quests.map((q) => find("quests", href.quests(at, storyId!), q.text, q.state === "open" ? "Open" : "Over", q.aboutIds.map(nameOf).join(" "))),
-    ...heard.map((h) => find("heard", href.heard(at, storyId!), h.claim, `Said by ${nameOf(h.saidById)}`)),
+    ...quests.map((q) => onPage("Quests", href.you(at, storyId!, "quests"), q.text, q.state === "open" ? "Open" : "Over", q.aboutIds.map(nameOf).join(" "))),
+    ...heard.map((h) => onPage("What you were told", href.person(at, h.saidById, "told"), h.claim, `Said by ${nameOf(h.saidById)}`)),
     ...(moves?.happenings ?? []).filter((h) => h.state === "true").map((h) => find("happened", page("happened"), h.what, [h.who, h.where].filter(Boolean).join(", "))),
     ...(moves?.plots ?? []).map((p) => find("plots", page("plots"), p.title, `Behind it: ${p.who}`, p.steps.slice(0, p.state === "waiting" ? p.done - 1 : p.done).map((s) => s.what).join(" "))),
     ...rumours.map((r) => find("talk", page("talk"), r.about, r.versions[0]?.text ?? "")),

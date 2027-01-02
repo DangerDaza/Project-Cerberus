@@ -20,19 +20,20 @@ import { Material } from "./Material.tsx";
 import { Memory } from "./Memory.tsx";
 import { Happened, Plots, SecondStory } from "./Moves.tsx";
 import { Rumours } from "./Rumours.tsx";
-import { WorldRulebook } from "../rulebook/WorldRulebook.tsx";
+import { WorldMaps, WorldRulebook } from "../rulebook/WorldRulebook.tsx";
+import { Tags } from "./Tags.tsx";
 import { ago } from "../lib.ts";
 import { startingAt } from "../../shared/time.ts";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
 import { newCharacter } from "../newCharacter.ts";
 import { leaveSafely, useUnsaved } from "../leaving.tsx";
 import { storyLeft } from "../play/left.ts";
-import { Atlas, atlasWords, storyFor } from "../atlas/Atlas.tsx";
+import { Atlas, atlasList, atlasWord, storyFor } from "../atlas/Atlas.tsx";
 import { chapterWord } from "../atlas/chapters.ts";
 import { KeptLine } from "../starters.tsx";
 import { inWords, PlaceForm } from "./PlaceForm.tsx";
 import { Start } from "./Start.tsx";
-import { Belongings, PastOf, Revenge, Visited, Web } from "./Web.tsx";
+import { PastOf, Revenge, Visited, Web } from "./Web.tsx";
 import { storyBegunHere } from "../voice/byItself.ts";
 
 /** The pages wanted most, which a narrow screen keeps in sight above every other. */
@@ -100,11 +101,15 @@ export function World({
   const from = storyLeft();
   const left = from?.worldId === worldId && world?.stories.some((s) => s.id === from.storyId) ? href.story(worldId, from.storyId) : undefined;
 
-  const words: IndexWord[][] = [
+  // She stands beside the page where there is room for both, and has a page of her own where there is not.
+  const sibylWord: IndexWord =
+    room && section !== "sibyl" ? { to: href.world(worldId, "sibyl"), word: "Sibyl", current: sibylHere, onPick: () => setBeside(!beside) } : { to: href.world(worldId, "sibyl"), word: "Sibyl", current: section === "sibyl" };
+  // Inside one of the Atlas's pages the list is the Atlas's own: the way back on top, then its pages.
+  const ofAtlas = atlasList(app, { byBook: world?.byBook ?? false }, worldId, null, world ? (storyFor(world, null)?.id ?? null) : null, section);
+  const words: IndexWord[][] = ofAtlas ? [...ofAtlas, [sibylWord]] : [
     [{ to: href.world(worldId), word: "Stories", current: section === "stories" }],
-    ...atlasWords(app, worldId, null, world ? (storyFor(world, null)?.id ?? null) : null, section),
-    // She stands beside the page where there is room for both, and has a page of her own where there is not.
-    [room && section !== "sibyl" ? { to: href.world(worldId, "sibyl"), word: "Sibyl", current: sibylHere, onPick: () => setBeside(!beside) } : { to: href.world(worldId, "sibyl"), word: "Sibyl", current: section === "sibyl" }],
+    [atlasWord(worldId, section)],
+    [sibylWord],
     [
       ...(left ? [{ to: left, word: "Back to the story" }] : []),
       { to: href.settings(), word: "Settings" },
@@ -207,12 +212,13 @@ function WorldPage({
       {section === "plots" && <Plots world={world} />}
       {section === "people" && <People world={world} storyId={storyId} onChange={onChange} onWorld={onWorld} />}
       {section === "web" && <Web world={world} onWorld={onWorld} />}
-      {section === "things" && <Belongings world={world} />}
       {section === "revenge" && <Revenge world={world} />}
       {section === "places" && <Places world={world} onChange={onWorld} />}
-      {section === "days" && <Days world={world} />}
+      {section === "days" && <Days world={world} storyId={storyId} />}
+      {section === "maps" && <WorldMaps world={world} />}
+      {section === "tags" && <Tags world={world} />}
       {section === "talk" && <Rumours world={world} />}
-      {section === "material" && <Material world={world} />}
+      {section === "chance" && <Material world={world} only="cards" />}
       {section === "rulebook" && <WorldRulebook world={world} />}
       {section === "sibyl" && <Sibyl worldId={world.id} onKept={onKept} />}
       {section === "start" && <Start world={world} onChange={onWorld} />}

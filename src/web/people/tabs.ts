@@ -41,11 +41,15 @@ export const PERSON_TABS: readonly PersonTab[] = [...PERSON_WHO, ...PERSON_STORY
 /** Words an address may use for a tab, beside the tab's own. */
 const TAB_WORDS: Record<string, PersonTab> = { relationships: "between", reputation: "word", knives: "secrets", told: "memory" };
 
-/** Who the address names, and at which tab: `…/people/<their number>/<tab>`. */
-export function personInAddress(hash: string): { id: number; tab: PersonTab | undefined; told: boolean } | null {
-  const found = /\/people\/(\d+)(?:\/([a-z]+))?/.exec(hash);
+/**
+ * Who the address names, and at which tab: `…/people/<their number>/<tab>`. "you" in the place of
+ * the number is whoever is played in the story the address is in: null for `id`, for the page to work out.
+ */
+export function personInAddress(hash: string): { id: number | null; storyId: number | null; tab: PersonTab | undefined; told: boolean } | null {
+  const found = /\/people\/(\d+|you)(?:\/([a-z]+))?/.exec(hash);
   if (!found) return null;
   const word = found[2] ?? "";
   const tab = TAB_WORDS[word] ?? PERSON_TABS.find((t) => t === word);
-  return { id: Number(found[1]), tab, told: word === "told" };
+  const story = /\/story\/(\d+)\//.exec(hash);
+  return { id: found[1] === "you" ? null : Number(found[1]), storyId: story ? Number(story[1]) : null, tab, told: word === "told" };
 }

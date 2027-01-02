@@ -120,6 +120,7 @@ export function PersonTags({ worldId, person, storyId, onChanged }: { worldId: s
   };
   const actions: ConditionActions = {
     give: (personId, input) => run(() => api.giveCondition(worldId, personId, { ...input, storyId })),
+    cards: () => api.tags(worldId).then((t) => t.cards),
     end: (conditionId, reason) => run(() => api.endCondition(worldId, conditionId, reason, storyId)),
     remove: (conditionId) => run(() => api.removeCondition(worldId, conditionId)),
     said: error,
@@ -248,6 +249,8 @@ export function PersonMemory({
 }) {
   const stories = storiesOf(world, storyId);
   const of = { id: person.id, name: person.name };
+  // The stories they are played in: there, what they were told is theirs to look through.
+  const mine = stories.filter((s) => s.playerId === person.id);
   return (
     <>
       <Memory worldId={world.id} of={{ ...of, by: "about" }} onChanged={onChanged} />
@@ -260,6 +263,17 @@ export function PersonMemory({
           ) : (
             stories.map((s) => <Heard key={s.id} worldId={world.id} storyId={s.id} of={of} storyTitle={s.title} quiet />)
           )}
+        </Fold>
+      )}
+      {mine.length > 0 && (
+        <Fold name={`What ${person.name} has been told`} id="told" open={told}>
+          <p className="fine">
+            Everything someone told {person.name}. It is their word, not a fact. You can read a person once, as they say it, while they are still in the scene: the app rolls, and tells you only how
+            they seemed.
+          </p>
+          {mine.map((s) => (
+            <Heard key={s.id} worldId={world.id} storyId={s.id} mine storyTitle={mine.length > 1 ? s.title : undefined} quiet={mine.length > 1} />
+          ))}
         </Fold>
       )}
       <Fold name={`What ${person.name} knows`} id="knows">

@@ -382,7 +382,7 @@ export function HeadsPanel({
           {heads.material.low && (
             <Notice kind="info">
               The heads are running low on things to work from. A head with nothing left makes something up, and what it makes up is more alike from one time to the next. Evil has {plural(heads.material.evil.fresh, "piece", "pieces")} it has not used, and Chaos has{" "}
-              {plural(heads.material.chaos.fresh, "chance card", "chance cards")}. <a href={href.world(worldId, "material")}>Write more under Knives and chance</a>, in the Atlas.
+              {plural(heads.material.chaos.fresh, "chance card", "chance cards")}. <a href={href.world(worldId, "chance")}>Write more under Random events</a>, in the Atlas.
             </Notice>
           )}
 
