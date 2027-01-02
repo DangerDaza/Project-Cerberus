@@ -13,6 +13,7 @@ import { NARRATOR_RULES } from "./narrator/rules.ts";
 import { PRETEND_RULES } from "./pretend.ts";
 import { SUGGEST_RULES } from "./suggest.ts";
 import { CHAOS_RULES, EVIL_RULES } from "./rules/heads.ts";
+import { BARGAIN_RULES } from "./rules/bargain.ts";
 import { MYSTERY_CHECK, MYSTERY_RULES } from "./rules/truth.ts";
 import { KEEPER_RULES } from "./rules/keeper.ts";
 import { NEWCOMER_RULES } from "./newcomers/newcomers.ts";
@@ -175,6 +176,13 @@ export const PROMPT_LIST: readonly Listed[] = [
     about: "How the head called Evil offers its ideas.",
     leansOn: JSON_SHAPE,
     theDefault: EVIL_RULES,
+  },
+  {
+    id: "bargain",
+    name: "Evil's bargain",
+    about: "How Evil tells that your character has lost something, and makes its two offers.",
+    leansOn: JSON_SHAPE,
+    theDefault: BARGAIN_RULES,
   },
   {
     id: "chaos",

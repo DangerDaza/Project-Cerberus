@@ -9,6 +9,7 @@ import { spanWords } from "../../shared/time.ts";
 import type { Person, PlayState, SinceScene, TakenBack } from "../../shared/types.ts";
 import { sameSquare } from "../../shared/rulebook-map.ts";
 import { api, ApiError } from "../api.ts";
+import { useBargain } from "../bargain/useBargain.tsx";
 import { Frame, go, href, PageError, useApp, worldPageOf, type IndexWord, type StorySection } from "../App.tsx";
 import { ExtensionHost, ExtensionsPage, useExtensions } from "../extensions/Host.tsx";
 import { PersonForm } from "../people/PersonForm.tsx";
@@ -449,6 +450,8 @@ function PlayPages({
     [act, takeBack, worldId, storyId, setDraft],
   );
 
+  const bargain = useBargain({ worldId, storyId, offer: state?.bargain.offer ?? null, ready: atStory && !busy && editing === null, act });
+
   const closeTellings = useCallback(() => setTelling(false), []);
   // With nothing left to list, the list is shut, so that it does not open by itself the next time there is.
   const noTellings = (state?.tellings.length ?? 0) === 0;
@@ -797,6 +800,13 @@ function PlayPages({
           {state.sinceScene && !busy && (
             <SceneSince since={state.sinceScene} waiting={state.changes} people={state.people} memoryTo={href.story(worldId, storyId, "memory")} changesTo={href.changes(worldId, storyId)} />
           )}
+          {bargain.recall && (
+            <p className="waiting-line">
+              <button type="button" className="btn btn-quiet btn-small" onClick={bargain.recall}>
+                Something is still waiting in the smoke.
+              </button>
+            </p>
+          )}
           {state.changes > 0 && (
             <p className="waiting-line">
               <a href={href.changes(worldId, storyId)} data-changes-link>
@@ -1007,6 +1017,7 @@ function PlayPages({
             <ExperienceForm worldId={worldId} view={book.experience} onAdd={(input) => act(() => api.addExperience(worldId, storyId, input))} />
           </OverStory>
         )}
+        {bargain.screen}
         {ending && <EndScene state={state} onClose={() => setEnding(false)} onEnd={sceneActions.endScene} />}
       </div>
       </RulebookContext.Provider>

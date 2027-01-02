@@ -872,6 +872,8 @@ export interface HappensLine {
   text: string;
   /** The event alone, as the reader of the reply is told it. */
   idea: string;
+  /** Set when it follows from a secret that came out, which waits for nothing else. */
+  exposed: boolean;
 }
 
 /**
@@ -884,7 +886,7 @@ export function happensFor(world: WorldDb, storyId: number, turnId: number, tuni
   const line = (entry: Entry<EventBody>): HappensLine | null => {
     const idea = entry.body.chosen === null ? undefined : entry.body.ideas[entry.body.chosen];
     const note = noteOf(entry.body);
-    return idea && note ? { eventId: entry.id, text: `<happens>\n${note}\n</happens>`, idea: idea.text } : null;
+    return idea && note ? { eventId: entry.id, text: `<happens>\n${note}\n</happens>`, idea: idea.text, exposed: entry.body.exposed === true } : null;
   };
   const before = ledger.list(GIVEN, { storyId, turnId }).at(-1);
   if (before?.refId != null) {
