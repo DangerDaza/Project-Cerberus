@@ -1,4 +1,4 @@
-// The Reactions of a stat block that answer a blow (src/shared/rulebook-retorts.ts; docs/rulebook.md R230, R232): what
+// The Reactions of a stat block that answer a blow (src/shared/rulebook-retorts.ts; docs/rulebook.md R230, R232, R233): what
 // each looks like among somebody's features, whom it could be done with, and the line one makes. When it is taken, and
 // what it does to the blow, is the business of whatever answers a blow (answer.ts).
 
@@ -21,6 +21,7 @@ import { standingNow } from "./full.ts";
 import { sizedSheet } from "./grapple.ts";
 import { feetNow } from "./react.ts";
 import { sheetIn } from "./shape.ts";
+import { canSplit, comesApart } from "./split.ts";
 import { charge, lastingNow } from "./stance.ts";
 import { opening } from "./tell.ts";
 import { vitalsNow } from "./used.ts";
@@ -44,6 +45,7 @@ export function retortNow(world: WorldDb, storyId: number, person: Person, name:
   const sheet = sheetIn(world, storyId, person.id);
   const retort = retortsOf(sheet).find((x) => x.name === name);
   if (!retort || spentWhy(retort, actsSpent(world, storyId, person.id))) return undefined;
+  if (retort.does.is === "splits") return canSplit(world, storyId, person.id, retort.does) ? retort : undefined;
   if (retort.does.is !== "parries") return retort;
   const on = lastingNow(world, storyId);
   const armed = attacksOf(sheet).some((a) => a.reach !== "ranged" && !droppedFor(on, person.id, a) && wieldable(world, person, sheet, a));
@@ -131,6 +133,8 @@ export function useRetort(world: WorldDb, storyId: number, raw: unknown, opts: {
     use.notes.push(`${count}d${sides} + ${plus}: ${dice.join(" + ")} + ${plus}, ${less} off its damage.`);
     return write(`${person.name} snatches at what flies at them.`);
   }
+
+  if (does.is === "splits") return comesApart(world, storyId, person, use, write);
 
   const ally = world.getPerson(Number(r.target));
   const board = boardNow(world, storyId);

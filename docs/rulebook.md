@@ -14567,9 +14567,9 @@ A Parry or a Riposte on the sheet of somebody on the player’s side is offered 
 
 In a world where enemies fight plainly they do none of it (pick 1486).
 
-An enemy’s answer to a spell is R231, and a Goblin Boss, a Rust Monster and a Stone Giant are R232. Not
-done: a Parry against a melee spell attack; and the other Reactions of stat blocks: an Ochre Jelly’s
-Split, a Shield Guardian’s Protection and the like. A sheet saved before this keeps what it had; filled in
+An enemy’s answer to a spell is R231, a Goblin Boss, a Rust Monster and a Stone Giant are R232, and an
+Ochre Jelly’s Split is R233. Not done: a Parry against a melee spell attack; and the other Reactions of
+stat blocks, a Shield Guardian’s Protection and the like. A sheet saved before this keeps what it had; filled in
 from the rule book again it has these too.
 
 Code: `src/shared/rulebook-retorts.ts` reads them, `src/server/rulebook/retorts.ts` uses them,
@@ -14664,3 +14664,45 @@ done with and uses them, `passed` in `src/shared/rulebook-reactions.ts` says wha
 and `carryOut` in `src/server/rulebook/answer.ts` has the same roll land on somebody else. Tests:
 `tests/unit/rulebook-redirect.test.ts`, `tests/e2e/13-rulebook-redirect.spec.ts`. With the stand-in only:
 no real AI has told a fight with one of these.
+
+## R233. An ooze that comes apart in two
+
+An Ochre Jelly and a Black Pudding have a Reaction that makes two of them: “While the jelly is Large or Medium
+and has 10+ Hit Points, it becomes Bloodied or is subjected to Lightning or Slashing damage.” Then “Each new
+jelly is one size smaller than the original jelly and acts on its Initiative.” and “The original jelly’s Hit
+Points are divided evenly between the new jellies (round down).”
+
+Both are immune to those two kinds of damage, and come apart all the same: what matters is what struck them, not
+what it did. It makes no difference whether that was a blow, a spell, a breath or an area they stand in. The app
+looks once the line that did it is written and nothing can change it any more.
+
+The other half is a person of the world made for it, kept off the People list as any opponent is, with the same
+stat block. It has a card, a token and a turn of its own.
+
+**How many Hit Points (pick 1494).** The 10 are counted once the harm is done, and what is left is halved. Only the
+Hit Points are divided: the book says nothing of their maximum, so it stays, and each half is Bloodied from the
+start. It comes apart a second time by a blade or by lightning, and no longer by being worn down. A Small one is as small
+as they get.
+
+**Which is which (pick 1495).** The one it was goes on as one of the two, with whatever is on it: a spell, a mark,
+a grip. The other starts with nothing on it and with a Reaction of its own. It acts straight after the first, and
+so does a half of a half. What one half is hurt by after that is its own.
+
+**Where they stand (pick 1496).** On the squares it was on: the one it was where it is, and the other as near as
+can be to whoever struck it, so that they still have one within reach. Where those squares are taken it stands
+beside them. With no room at all, or 24 in the fight, it does not come apart.
+
+**What they are worth (pick 1497).** The experience of one, whether it came apart or not.
+
+**An enemy’s comes by itself (pick 1498)**, whenever it can. On the player’s side it is offered as an answer, to an
+enemy’s blow or spell. In a world where enemies fight plainly none of them does it.
+
+*Take it back* takes the blow and what came of it together, and the same other half is used again the next time.
+Whoever came apart stays smaller when the fight is over.
+
+Not done: on the player’s side, a split set off by an area or by anything of their own side’s.
+
+Code: `src/shared/rulebook-split.ts` says when and how much, `src/server/rulebook/split.ts` makes the other half and
+has an enemy’s come by itself, and `halfJoins` in `src/server/rulebook/fight.ts` puts it into the fight. Tests:
+`tests/unit/rulebook-split.test.ts`, `tests/e2e/13-rulebook-split.spec.ts`. With the stand-in only: no real AI has
+told a fight with one of these.

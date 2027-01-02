@@ -15,8 +15,8 @@ import { deflects, shieldWould, type ANSWER_IDS } from "./rulebook-answers.ts";
 import { bardicDie } from "./rulebook-classes.ts";
 import { signed } from "./rulebook-play.ts";
 
-/** What sets a Reaction off: an attack roll that hit (or Magic Missile), damage taken, or a spell being cast. */
-export type Trigger = "hit" | "hurt" | "cast";
+/** What sets a Reaction off: an attack roll that hit (or Magic Missile), damage taken, harm that got at them whether it did anything or not, or a spell being cast. */
+export type Trigger = "hit" | "hurt" | "met" | "cast";
 
 /** What has just been done to somebody, as a Reaction reads it. */
 export interface Moment {
@@ -57,6 +57,8 @@ export interface Reactor {
   guard?: number;
   /** What it takes off the damage, in dice: "1d10 + 6". */
   off?: string;
+  /** What was done has them come apart. */
+  parts?: true;
   /** Whom it is done with or to. For an ally who takes the blow: their Armor Class, the Hit Points they have, and whether somebody strikes as the two change places. */
   mark?: { who: string; ac?: number; hp?: number; opens?: true };
 }
@@ -174,6 +176,8 @@ export const REACTIONS: readonly ReactionRule[] = [
   { id: "redirect-attack", name: "Redirect Attack", on: "hit", who: "target", is: "act", order: "before", sees: true, fits: (m, r) => m.hits.length > 0 && r.mark !== undefined, would: (m, r) => `${r.mark!.who} changes places with ${m.to} and is the target instead, with an Armor Class of ${r.mark!.ac}.`, worth: passed },
   { id: "reflexive-antennae", name: "Reflexive Antennae", on: "hit", who: "target", is: "act", order: "after", fits: (_, r) => r.mark !== undefined, would: (_, r) => `The hit stands, and rust may take what metal ${r.mark!.who} has.`, worth: () => 6 },
   { id: "deflect-missile", name: "Deflect Missile", on: "hit", who: "target", is: "act", order: "before", harm: true, fits: (m, r) => m.shot === true && r.off !== undefined && deflects(m.kinds, 0), would: (m, r) => `${r.off} would come off its ${m.dealt} damage.`, worth: (m) => (m.dealt >= 5 ? Math.min(m.dealt, 11.5) : 0) },
+  // An enemy's comes by itself, whatever did it harm (src/server/rulebook/split.ts): the app weighs nothing here.
+  { id: "split", name: "Split", on: "met", who: "target", is: "act", order: "after", fits: (_, r) => r.parts === true, would: (m) => `${m.to} comes apart in two, each one size smaller and with half the Hit Points.` },
 ];
 
 export const reactionNamed = (id: string): ReactionRule | undefined => REACTIONS.find((r) => r.id === id);

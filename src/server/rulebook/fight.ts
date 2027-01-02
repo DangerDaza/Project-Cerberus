@@ -6,7 +6,9 @@
 // reply written again need nothing more. A new scene ends whatever fight was
 // on.
 
+import { settleSplits } from "./split.ts";
 import { banishedForGood, blinksAtTurnEnd, settleWards } from "./wards.ts";
+import type { Stand } from "../../shared/rulebook-map.ts";
 import { goneFrom, outOfReach } from "../../shared/rulebook-wards.ts";
 import { awayNow, mindEnds, settleMinds } from "./mind.ts";
 import { atPeace, sidesNow } from "../../shared/rulebook-mind.ts";
@@ -209,6 +211,13 @@ function calledBy(world: WorldDb, storyId: number, holder: Fighter, but: readonl
   });
 }
 
+/** The other half of an ooze that came apart is in the fight, on the same side, and acts right after the one it was (split.ts). */
+export function halfJoins(world: WorldDb, storyId: number, half: { id: number; name: string }, whole: Fighter, at?: Stand): void {
+  // "Each new jelly [...] acts on its Initiative": what a half comes apart into acts on that of the first one too.
+  const fighter: Fighter = { personId: half.id, name: half.name, side: whole.side, own: false, dice: [], mode: "normal", bonus: 0, penalty: 0, total: whole.total, surprised: false, after: whole.half ? whole.after! : whole.personId, half: true, because: [`It came apart from ${whole.name}, and acts on the same Initiative.`] };
+  write(world, storyId, world.currentScene(storyId)!.id, { type: "join", fighter }, null, [], at ? { stands: [at] } : undefined);
+}
+
 /**
  * Put one thing a fight did into the story. When it hands the turn to someone
  * who is dying, their Death Saving Throw is rolled with it, as the book has
@@ -258,6 +267,7 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   // Passing it is a line of its own, whatever the turn held.
   // Whoever a blow drove into a spell's area while a Reaction to it was waited for (docs/rulebook.md R132).
   settleAreas(world, storyId);
+  settleSplits(world, storyId);
   // And the bead of a Delayed Blast Fireball whose spell a blow ended while a roll of that could still be mended (R154).
   settleWards(world, storyId);
   settleBeads(world, storyId);

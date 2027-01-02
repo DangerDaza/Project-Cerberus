@@ -32,7 +32,7 @@ describe("what the book says", () => {
     plain(book.entry(entry(creature).id)!.statBlock!.sections.find((s) => s.title === "Reactions")!.entries.find((e) => plain(e.name).startsWith(name))!.text);
 
   it("a Goblin Boss, a Rust Monster and a Stone Giant have one each, and nobody else has any of them", () => {
-    const all = book.ofKind("creature").flatMap((c) => retortsOf(beast(c.name)).filter((r) => r.does.is !== "parries").map((r) => `${c.name}: ${r.name}`)).sort();
+    const all = book.ofKind("creature").flatMap((c) => retortsOf(beast(c.name)).filter((r) => r.does.is !== "parries" && r.does.is !== "splits").map((r) => `${c.name}: ${r.name}`)).sort();
     expect(all).toEqual(["Goblin Boss: Redirect Attack", "Rust Monster: Reflexive Antennae", "Stone Giant: Deflect Missile"]);
   });
 

@@ -309,7 +309,12 @@ export const GIVEN_IDS = [
   "eaten",
   /** They hit something by hand that burns whoever does, `dice` of damage of the kind in `kinds`, which the app deals as soon as the blow is done. It is no condition. */
   "stung",
+  // What an ooze's Split leaves on the half it was (docs/rulebook.md R233).
+  /** They came apart in two and are `amount` sizes smaller, for good. It is no condition. */
+  "split",
 ] as const;
+/** What stays after a fight and a scene without any time to run, and adds up when it is given again. */
+const STAYS: ReadonlySet<GivenId> = new Set(["eaten", "split"]);
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
 export type GivenId = (typeof GIVEN_IDS)[number];
@@ -805,7 +810,7 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
       // where it does not, only what lasts longer than an hour. What has ended stays ended, whatever a later clock says.
       const began = l === "scene" ? "" : l.newScene;
       on = on.filter((g) => {
-        if (g.rest || g.what === "eaten") return true;
+        if (g.rest || STAYS.has(g.what)) return true;
         if (g.minutes === undefined || g.spell !== undefined) return false;
         const gone = hours && g.since && began ? hours(g.since, began) : null;
         return gone === null ? g.minutes > 60 : gone * 60 <= g.minutes;
@@ -817,7 +822,7 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
       continue;
     }
     const f = l.fight;
-    if (f?.type === "start" || f?.type === "end" || (f?.type === "leave" && f.over)) on = on.filter((g) => g.minutes !== undefined || g.rest || g.what === "eaten");
+    if (f?.type === "start" || f?.type === "end" || (f?.type === "leave" && f.over)) on = on.filter((g) => g.minutes !== undefined || g.rest || STAYS.has(g.what));
     if (f?.type === "start") fighting = true;
     if (f?.type === "end" || (f?.type === "leave" && f.over)) fighting = false;
     sidesAfter(sides, f);
@@ -936,7 +941,7 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
     // The same thing given again by the same person with the same means takes the place of the first.
     {
       for (const g of l.gives ?? []) {
-        const adds = g.rest || g.what === "eaten";
+        const adds = g.rest || STAYS.has(g.what);
         if (!fighting && !FOR_A_ROLL.has(g.what) && g.what !== "stung" && g.minutes === undefined && !adds) continue;
         // What only a Long Rest gives back, or only mending, adds up, whoever took it.
         const before = adds ? on.find((x) => x.rest === g.rest && x.what === g.what && x.personId === g.personId && x.ability === g.ability && x.word === g.word) : undefined;
@@ -1333,6 +1338,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   attached: (g) => `something clings to ${g.who} and goes where they go`,
   choking: (g) => `${g.who} cannot breathe, and takes a level of Exhaustion as each of their turns ends${g.amount ? ` (${g.amount} so far)` : ""}`,
   eaten: (g) => (allEaten(g) ? `nothing is left of ${g.who}'s ${g.word}` : `${g.who}'s ${g.word} gives ${eatenTo(g.word ?? "", g.amount ?? 0).by} less to ${armorNamed(g.word ?? "") ? "their Armor Class" : "its attack rolls"}`),
+  split: (g) => `${g.who} came apart, and is ${(g.amount ?? 1) > 1 ? `${g.amount} sizes` : "one size"} smaller`,
   stung: (g) => `${g.who} is burned for ${diceOf(g)} ${g.kinds?.[0] ?? ""} damage`,
   drained: (g) => `${g.who}'s ${ABILITY_WORDS[g.ability ?? ""] ?? ""} is ${Math.abs(g.amount ?? 0)} lower`,
   berries: (g) => `${g.who} holds ${g.amount ?? 0} ${g.amount === 1 ? "berry" : "berries"} (eating one takes a Bonus Action and restores 1 Hit Point)`,
@@ -1427,7 +1433,7 @@ export function givenWords(g: Given): string {
   }
   // What is gone altogether is never whole again: whoever had it has to come by another.
   if (allEaten(g)) return `${what[0]!.toUpperCase()}${what.slice(1)}.`;
-  const s = `${what} ${condition === "prone" ? "until their next turn begins" : g.rest ? "until they finish a Long Rest" : g.what === "eaten" ? "until it is mended" : g.minutes !== undefined ? minutesWords(g.minutes) : UNTIL_WORDS[g.until]}${ends.length > 0 ? `, ${ends.join(", ")}` : ""}.`;
+  const s = `${what} ${condition === "prone" ? "until their next turn begins" : g.rest ? "until they finish a Long Rest" : g.what === "eaten" ? "until it is mended" : g.what === "split" ? "for good" : g.minutes !== undefined ? minutesWords(g.minutes) : UNTIL_WORDS[g.until]}${ends.length > 0 ? `, ${ends.join(", ")}` : ""}.`;
   return s[0]!.toUpperCase() + s.slice(1);
 }
 

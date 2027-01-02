@@ -42,6 +42,7 @@ import { unseenNow } from "./sight.ts";
 import { playViewUses, useFeature, usesView } from "./uses.ts";
 import type { BookEvent } from "../../shared/rulebook-full.ts";
 import { HELD } from "../../shared/rulebook-takes.ts";
+import { comesApartAt } from "../../shared/rulebook-split.ts";
 import { classLevel, totalLevel } from "../../shared/rulebook-multi.ts";
 import type { Fighter } from "../../shared/rulebook-fight.ts";
 import { ACT_ID } from "../../shared/rulebook-acts.ts";
@@ -246,6 +247,7 @@ function waysOf(world: WorldDb, storyId: number, waits: Waiting, fighters: reado
     if (rule.is === "act" && !retort) return;
     if (retort?.does.is === "parries") me.guard = retort.does.guard;
     if (retort?.does.is === "catches") me.off = `${retort.does.off.count}d${retort.does.off.sides} + ${retort.does.off.plus}`;
+    if (retort?.does.is === "splits" && comesApartAt(roll, personId, retort.does)) me.parts = true;
     const choice = { id: rule.id, personId, who: who.name, name: rule.name };
     if (order === "before" && !usable(world, storyId, personId)) me.down = true;
     // One that is done with somebody, or to somebody, is a way of its own for each of them.
@@ -283,7 +285,7 @@ function waysOf(world: WorldDb, storyId: number, waits: Waiting, fighters: reado
       continue;
     }
     for (const d of done) {
-      if (rule.on === "hit" ? !d.hit : !d.hurt) continue;
+      if (rule.on === "hit" ? !d.hit : rule.on === "hurt" && !d.hurt) continue;
       // Magic Missile is no attack roll: of what answers a hit, only Shield speaks of it.
       if (d.m.darts && rule.on === "hit" && rule.id !== "shield") continue;
       // A Warlock's Investment of the Chain Master, for their familiar: "When the familiar takes damage, you can take a
