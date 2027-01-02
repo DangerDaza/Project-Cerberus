@@ -114,7 +114,7 @@ export function deletingRoutes(hono: Hono, d: DeletingDeps): void {
   hono.delete("/api/worlds/:world/places/:id", (c) => {
     const w = d.world(c);
     const placeId = d.id(c, "id");
-    if (!w.listPlaces().some((p) => p.id === placeId)) throw new UserError("That place doesn't exist.", 404);
+    if (!w.allPlaces().some((p) => p.id === placeId)) throw new UserError("That place doesn't exist.", 404);
     w.setDeleted("places", placeId, true);
     return c.json(d.fullWorld(w));
   });

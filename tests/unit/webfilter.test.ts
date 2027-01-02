@@ -17,7 +17,8 @@ const bond = (type: BondType, kind: string, a: End, z: End, more: Partial<Bond> 
 
 const web: WebView = {
   people: [ANN, BEN, CAL, DOT].map((p) => ({ id: p.id, name: p.name, summary: "", picture: "", dead: p.id === 4 })),
-  places: [{ id: 1, name: "The Mill", area: "" }],
+  places: [{ id: 1, name: "The Mill", area: "", size: "", inside: null }],
+  name: "Testland",
   factions: [{ id: 1, name: "The Guild", about: "" }],
   items: [{ id: 1, name: "mace", sort: "mace" }],
   bonds: [bond("TIE", "family", ANN, BEN), bond("MEMBER", "leads", BEN, GUILD, { storyId: 7 }), bond("MEMBER", "against", CAL, GUILD), bond("HOLDS", "wields", CAL, MACE), bond("TIE", "friend", ANN, CAL, { ended: true })],
@@ -32,15 +33,22 @@ const names = (f: Partial<Filter>, chosen: string | null = null): string[] => no
 
 describe("the web's filters", () => {
   it("start with people, factions and places, and nothing that is over", () => {
-    expect(names({})).toEqual(["Ann", "Ben", "Cal", "Dot", "The Guild"]);
+    expect(names({})).toEqual(["Ann", "Ben", "Cal", "Dot", "Testland", "The Guild", "The Mill"]);
     expect(sift(lines, START).some((l) => l.ended)).toBe(false);
     expect(sift(lines, { ...START, over: true }).some((l) => l.ended)).toBe(true);
   });
   it("leave out a sort of thing, a sort of link, or what another story showed", () => {
     expect(names({ kinds: new Set(["person"]) })).toEqual(["Ann", "Ben", "Cal", "Dot"]);
-    expect(names({ without: new Set(["bad"]) })).toEqual(["Ann", "Ben", "The Guild"]);
+    expect(names({ without: new Set(["bad", "inside"]) })).toEqual(["Ann", "Ben", "The Guild"]);
     expect(names({ story: 7 })).toEqual(["Ben", "Cal", "Dot", "The Guild"]);
-    expect(names({ story: "world" })).toEqual(["Ann", "Ben", "Cal", "The Guild"]);
+    expect(names({ story: "world" })).toEqual(["Ann", "Ben", "Cal", "Testland", "The Guild", "The Mill"]);
+  });
+  it("draw each place in the next bigger one, and the outermost in the world", () => {
+    const at = (id: number, name: string, inside: number | null): WebView["places"][number] => ({ id, name, area: "", size: "", inside });
+    const up = linesOf({ ...web, places: [at(1, "The sick room", 2), at(2, "The Foundry", 3), at(3, "Dunmarch", null), at(4, "A hut", 99)] }).filter((l) => l.sort === "inside");
+    expect(up.map((l) => `${l.from.name} ${l.word} ${l.to.name}`)).toEqual(["The sick room is in The Foundry", "The Foundry is in Dunmarch", "Dunmarch is in Testland", "A hut is in Testland"]);
+    expect(sift(up, START)).toHaveLength(4);
+    expect(wayTo(up, "place-1", "world-0")!.map(({ line }) => line.to.name)).toEqual(["The Foundry", "Dunmarch", "Testland"]);
   });
   it("put whatever is chosen there, and only it", () => {
     expect(names({}, "item-1")).toContain("mace");

@@ -28,8 +28,9 @@ export const DRAWN_KINDS = ["text", "letter", "note", "sign"] as const;
 export type DrawnKind = (typeof DRAWN_KINDS)[number];
 
 export type Block =
-  | { type: "narration"; text: string }
-  | { type: "speech"; speaker: string; text: string }
+  /** `joined` is set where the narrator wrote it in one paragraph with the block before it: see `pageBlocks`. */
+  | { type: "narration"; text: string; joined?: true }
+  | { type: "speech"; speaker: string; text: string; joined?: true }
   /** `from` and `to` are empty when the mark names nobody. Lines inside `text` are kept as written. */
   | { type: "drawn"; kind: DrawnKind; from: string; to: string; text: string };
 
@@ -121,6 +122,81 @@ export function parseBlocks(
     blocks.push({ type: "narration", text: p });
   });
   return blocks;
+}
+
+const CLOSED_BY: Record<string, string> = { "\u201c": "\u201d", "\u201e": "\u201c\u201d", "\u00ab": "\u00bb" };
+
+/** The stretches of a text that stand in quotation marks, marks included. One that is never closed runs to the end. */
+function quotedSpans(text: string): { start: number; end: number }[] {
+  const out: { start: number; end: number }[] = [];
+  const open: string[] = [];
+  let start = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!;
+    const inner = open.at(-1);
+    let closes = false;
+    if (c === '"') {
+      // Inside speech, a plain mark after a space and before a word opens a quote within it: "He said "go" to me."
+      const opens = inner === undefined || (/\s/.test(text[i - 1] ?? "") && /[^\s"]/.test(text[i + 1] ?? ""));
+      closes = !opens;
+    } else if (inner !== undefined && (CLOSED_BY[inner] ?? "\u201d").includes(c)) closes = true;
+    else if (!(c in CLOSED_BY)) continue;
+    if (closes) {
+      open.pop();
+      if (open.length === 0) out.push({ start, end: i + 1 });
+    } else {
+      if (open.length === 0) start = i;
+      open.push(c);
+    }
+  }
+  if (open.length > 0) out.push({ start, end: text.length });
+  return out;
+}
+
+/** What someone's paragraph holds, cut into what they say and what is told around it. */
+function spokenAndTold(text: string): { said: boolean; text: string }[] {
+  const hasWords = (t: string): boolean => /[\p{L}\p{N}]/u.test(t);
+  // Words the narrator only names, as in `He calls it "the pit" and leaves.`, are not said:
+  // they stand in the middle of a sentence and end without a mark of their own.
+  const spoken = quotedSpans(text).filter((s) => {
+    const before = text.slice(0, s.start).trimEnd();
+    const words = text.slice(s.start + 1, s.end).replace(/["\u201c\u201d\u00bb]$/, "");
+    return !hasWords(before) || /[.,:;!?\u2026\u2013\u2014\-"\u201d\u00bb*]$/.test(before) || /[.,!?\u2026\u2013\u2014\-*]\s*$/.test(words);
+  });
+  const whole = [{ said: true, text }];
+  // Without quotation marks there is no telling speech from a gesture, so it stays theirs.
+  if (spoken.length === 0) return whole;
+  const cuts = [...new Set([0, ...spoken.flatMap((s) => [s.start, s.end]), text.length])];
+  const pieces: { said: boolean; from: number; to: number }[] = [];
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    const [from, to] = [cuts[i]!, cuts[i + 1]!];
+    // A dash or an asterisk between two quotes is nobody's words, and stays with what is said.
+    const said = spoken.some((s) => s.start === from) || !hasWords(text.slice(from, to));
+    const last = pieces.at(-1);
+    if (last?.said === said) last.to = to;
+    else pieces.push({ said, from, to });
+  }
+  // *Emphasis* that runs across a cut would leave half a pair of asterisks on either side.
+  for (const m of text.matchAll(new RegExp(EMPHASIS, "g"))) {
+    if (pieces.some((p) => m.index < p.from && p.from < m.index + m[0].length)) return whole;
+  }
+  return pieces.map((p) => ({ said: p.said, text: text.slice(p.from, p.to).trim() })).filter((p) => p.text);
+}
+
+/**
+ * The blocks of a reply as a screen shows them and a voice reads them: a
+ * person's own hold only what they say, and whatever the narrator tells in the
+ * same paragraph, before, between or after the quotes, is narration. The
+ * records go by `parseBlocks`, where a paragraph is whole.
+ */
+export function pageBlocks(text: string, opts: { knownNames?: readonly string[]; streaming?: boolean } = {}): Block[] {
+  return parseBlocks(text, opts).flatMap((b): Block[] => {
+    if (b.type !== "speech") return [b];
+    return spokenAndTold(b.text).map((p, i): Block => {
+      const joined = i > 0 ? ({ joined: true } as const) : {};
+      return p.said ? { type: "speech", speaker: b.speaker, text: p.text, ...joined } : { type: "narration", text: p.text, ...joined };
+    });
+  });
 }
 
 /** A run of blocks that stand together on the page: narration, or one person speaking. */

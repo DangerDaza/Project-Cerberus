@@ -177,7 +177,7 @@ export interface FoundLinks {
 
 const list = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x)) : []);
 
-function parse(answer: string): Record<string, unknown> | null {
+export function parse(answer: string): Record<string, unknown> | null {
   const from = answer.indexOf("{");
   const to = answer.lastIndexOf("}");
   if (from < 0 || to <= from) return null;

@@ -15,7 +15,7 @@ import { ExtensionHost, ExtensionsPage, useExtensions } from "../extensions/Host
 import { PersonForm } from "../people/PersonForm.tsx";
 import { QUEST_KIND_LABEL, type QuestsNow } from "../../shared/rules.ts";
 import { patternFor } from "../../shared/find.ts";
-import { parseBlocks } from "../../shared/blocks.ts";
+import { pageBlocks } from "../../shared/blocks.ts";
 import { inColour } from "../../shared/storylook.ts";
 import { DungeonScreen } from "../dungeon/DungeonScreen.tsx";
 import { themeOf } from "../../shared/theme-list.ts";
@@ -153,7 +153,7 @@ function PlayPages({
   const speaking = useMemo(() => {
     if (!withCast) return null;
     for (const text of [liveText, newestText]) {
-      const said = text ? parseBlocks(text, { knownNames: names, streaming: text === liveText }).findLast((b) => b.type === "speech") : undefined;
+      const said = text ? pageBlocks(text, { knownNames: names, streaming: text === liveText }).findLast((b) => b.type === "speech") : undefined;
       if (said?.type === "speech") return said.speaker;
     }
     return null;

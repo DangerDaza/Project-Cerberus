@@ -31,6 +31,7 @@ import { storyLeft } from "../play/left.ts";
 import { Atlas, atlasWords, storyFor } from "../atlas/Atlas.tsx";
 import { chapterWord } from "../atlas/chapters.ts";
 import { KeptLine } from "../starters.tsx";
+import { inWords, PlaceForm } from "./PlaceForm.tsx";
 import { Start } from "./Start.tsx";
 import { Belongings, PastOf, Revenge, Visited, Web } from "./Web.tsx";
 import { storyBegunHere } from "../voice/byItself.ts";
@@ -206,7 +207,7 @@ function WorldPage({
       {section === "happened" && <Happened world={world} />}
       {section === "plots" && <Plots world={world} />}
       {section === "people" && <People world={world} onChange={onChange} onWorld={onWorld} />}
-      {section === "web" && <Web world={world} />}
+      {section === "web" && <Web world={world} onWorld={onWorld} />}
       {section === "things" && <Belongings world={world} />}
       {section === "revenge" && <Revenge world={world} />}
       {section === "places" && <Places world={world} onChange={onWorld} />}
@@ -651,12 +652,43 @@ function Places({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDe
   const [editing, setEditing] = useState<Place | "new" | null>(null);
   const [deleting, setDeleting] = useState<Place | null>(null);
   const [past, setPast] = useState<Place | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
+
+  async function workOut(): Promise<void> {
+    setBusy(true);
+    setError(null);
+    setSaid(null);
+    try {
+      const r = await api.placeWorld(world.id);
+      const added = r.made.length > 0 ? ` Added to hold them: ${r.made.join(", ")}.` : "";
+      setSaid(r.placed + r.made.length === 0 ? "Nothing new was found in what is written about this world." : `${r.placed} ${r.placed === 1 ? "place was" : "places were"} put inside another.${added}${r.backup ? " A backup of the world was kept first." : ""}`);
+      onChange(r.world);
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <section className="section">
       <div className="section-head">
         <h3>Places the narrator knows</h3>
         <Button onClick={() => setEditing("new")}>Add a place</Button>
+        {world.places.length > 0 && (
+          <Button onClick={() => void workOut()} disabled={busy}>
+            {busy ? "Working it out" : "Work out what is inside what"}
+          </Button>
+        )}
       </div>
+      {error && <Notice onDismiss={() => setError(null)}>{error}</Notice>}
+      {said && (
+        <Notice kind="ok" onDismiss={() => setSaid(null)}>
+          {said}
+        </Notice>
+      )}
       {world.places.length === 0 ? (
         <div className="empty">
           <p>No places yet. A scene can still happen anywhere you name.</p>
@@ -669,7 +701,7 @@ function Places({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDe
                 <div className="list-row-main">
                   <div className="list-row-title">
                     {p.name}
-                    {p.area && <span className="fine"> in {p.area}</span>}
+                    {inWords(world.places, p) && <span className="fine"> in {inWords(world.places, p)}</span>}
                   </div>
                   <div className="list-row-sub">{p.description || "No description yet."}</div>
                 </div>
@@ -684,7 +716,7 @@ function Places({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDe
       {editing && (
         <PlaceForm
           worldId={world.id}
-          areas={[...new Set(world.places.map((p) => p.area).filter(Boolean))]}
+          places={world.places}
           existing={editing === "new" ? undefined : editing}
           onClose={() => setEditing(null)}
           onSaved={(w) => {
@@ -722,79 +754,6 @@ function Places({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDe
         </ConfirmDelete>
       )}
     </section>
-  );
-}
-
-function PlaceForm({
-  worldId,
-  areas,
-  existing,
-  onSaved,
-  onClose,
-  onDelete,
-}: {
-  worldId: string;
-  /** The parts of the world already in use, offered while typing. */
-  areas: string[];
-  existing?: Place;
-  onSaved: (w: WorldDetail) => void;
-  onClose: () => void;
-  /** Asks first: nothing is deleted by pressing it. */
-  onDelete?: () => void;
-}) {
-  const [name, setName] = useState(existing?.name ?? "");
-  const [description, setDescription] = useState(existing?.description ?? "");
-  const [area, setArea] = useState(existing?.area ?? "");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function save(e: FormEvent): Promise<void> {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      const input = { name, description, area };
-      onSaved(existing ? await api.updatePlace(worldId, existing.id, input) : await api.createPlace(worldId, input));
-    } catch (err) {
-      setError(messageOf(err));
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Modal
-      title={existing ? existing.name : "A new place"}
-      onClose={onClose}
-      footer={
-        <>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button look="primary" type="submit" form="place-form" disabled={busy || !name.trim()}>
-            Save
-          </Button>
-          {existing && onDelete && <Button onClick={onDelete}>Delete this place</Button>}
-        </>
-      }
-    >
-      <form id="place-form" className="form" onSubmit={(e) => void save(e)}>
-        <Field label="Name">
-          <input type="text" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} required autoFocus={!existing} />
-        </Field>
-        <Field label="What it is like" hint="What someone standing there would notice. The narrator reads this before every reply.">
-          <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={4} />
-        </Field>
-        <Field
-          label="The part of the world it is in"
-          hint="A town, a district, a country. Places that share one are close: what happens in one is the talk of the others within hours. Leave it empty and the place counts as part of one neighbourhood with every other place left empty."
-        >
-          <input type="text" list="place-areas" value={area} onChange={(e) => setArea(e.target.value)} maxLength={120} />
-        </Field>
-        <datalist id="place-areas">
-          {areas.map((a) => (
-            <option key={a} value={a} />
-          ))}
-        </datalist>
-        {error && <Notice>{error}</Notice>}
-      </form>
-    </Modal>
   );
 }
 

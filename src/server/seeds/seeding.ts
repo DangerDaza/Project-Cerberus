@@ -40,7 +40,7 @@ export async function suggestSeeds(app: AppDb, world: WorldDb, raw: { line: unkn
   const model = resolveModel(row, notes.model.trim() || (connectionId === narrator.connectionId ? narrator.model : ""));
 
   const people = world.listPeople().map((p) => p.name);
-  const places = world.listPlaces().map((p) => p.name);
+  const places = world.allPlaces().map((p) => p.name);
   const prompt = buildSeedPrompt({
     worldName: world.getMeta("name"),
     premise: world.getMeta("premise"),
@@ -100,7 +100,7 @@ export function keepSeeds(app: AppDb, world: WorldDb, raw: Partial<Record<keyof 
   for (const [at, p] of items(raw.places).slice(0, SEED_LIMITS.places).entries()) {
     const name = text(p.name, 120);
     if (!name) leave("places", at, "A place with no name was left out.");
-    else if (world.listPlaces().some((x) => same(x.name, name))) leave("places", at, `${name} was left out: this world already has a place of that name.`);
+    else if (world.allPlaces().some((x) => same(x.name, name))) leave("places", at, `${name} was left out: this world already has a place of that name.`);
     else {
       world.createPlace({ name, description: text(p.description, 4000), area: text(p.area, 120) });
       kept.places += 1;

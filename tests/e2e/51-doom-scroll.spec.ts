@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { atRest, composer, drawnAs, finished, json, openStory, replies, say, told } from "./helpers.ts";
+import { atRest, composer, drawnAs, editLast, finished, json, openStory, replies, say, told } from "./helpers.ts";
 
 // The story page as the Doom Scroll: rows in everyone's own colour, the buttons
 // under the newest reply, the box at the bottom, and Cast View beside it.
@@ -36,6 +36,21 @@ test("someone's words, the edge of their row and their card in Cast View are in 
   await expect(column(page).getByRole("button", { name: "About Sarah" })).toHaveCSS("--who", "#7fd1ae");
   // The narrator's words have nobody's colour.
   await expect(newest(page).locator(".beat:not([data-speaker]) p").first()).not.toHaveCSS("color", mine);
+});
+
+test("only what someone says is in their row: what is told round it is the narrator's", async ({ page, request }) => {
+  await openStory(page, request);
+  await editLast(page);
+  await page
+    .getByRole("textbox", { name: "Edit the text" })
+    .fill('[Sarah] "Here\'s one from me: see the lanterns go out once the book is taken, and it\'s taken." She shuts the book and looks at the door.\n\nRain ticks on the glass.\n\n[Sarah] She lowers her voice. "So," she says, "we had better go."');
+  await page.getByRole("button", { name: "Save" }).click();
+
+  const rows = newest(page).locator(".beat");
+  await expect(rows).toHaveCount(5);
+  const hers = newest(page).locator('.beat[data-speaker="Sarah"] .beat-words p');
+  await expect(hers).toHaveText(['"Here\'s one from me: see the lanterns go out once the book is taken, and it\'s taken."', '"So,"', '"we had better go."']);
+  await expect(newest(page).locator(".beat-tell p")).toHaveText(["She shuts the book and looks at the door.", "Rain ticks on the glass.", "She lowers her voice.", "she says,"]);
 });
 
 test("the arrows under the newest reply go between its versions, and past the last one a new one is written", async ({ page, request }) => {
