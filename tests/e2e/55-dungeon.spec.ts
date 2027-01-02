@@ -279,10 +279,15 @@ test.describe("on a phone", () => {
     // A quick tap that slips is a tap still. A finger that stays down and drags looks around, and nobody walks.
     const finger = await page.context().newCDPSession(page);
     const drags = async ([x, y]: [number, number], dx: number, hold: number): Promise<void> => {
-      await finger.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+      // The touches carry their own times, so a slow machine makes no quick tap a slow one.
+      const from = Date.now() / 1000;
+      const touch = (type: "touchStart" | "touchMove" | "touchEnd", ms: number, at?: number) =>
+        finger.send("Input.dispatchTouchEvent", { type, timestamp: from + ms / 1000, touchPoints: at === undefined ? [] : [{ x: at, y }] });
+      await touch("touchStart", 0, x);
       await page.waitForTimeout(hold);
-      for (const part of [0.5, 1]) await finger.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + dx * part, y }] });
-      await finger.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await touch("touchMove", hold + 20, x + dx / 2);
+      await touch("touchMove", hold + 40, x + dx);
+      await touch("touchEnd", hold + 60);
     };
     await drags(await spotOf(page, 2, 0, 52, { x: 17, y: 22 }), 24, 0);
     await stands(page, "19,22");
