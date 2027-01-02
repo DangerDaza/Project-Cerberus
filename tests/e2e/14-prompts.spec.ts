@@ -40,6 +40,16 @@ test("a prompt is changed, reaches the narrator, and is restored", async ({
   request,
 }) => {
   await ensureConnected(request);
+  const story = await newStory(request);
+  const base = `/api/worlds/${story.worldId}/stories/${story.storyId}`;
+  const done = async (): Promise<number> =>
+    (await json<PlayState>(await request.get(base))).messages.filter(
+      (m) => m.role === "narrator" && m.variant?.status === "done",
+    ).length;
+  await expect.poll(done).toBe(1);
+  // Settings opens on the world that was open last.
+  await page.goto(`/#/world/${story.worldId}`);
+  await expect(page.getByText("A quiet night")).toBeVisible();
   await page.goto("/#/settings/prompts");
   await section(page).getByRole("button", { name: "Open the prompts" }).click();
   await dialog(page).getByRole("button", { name: "Let me in" }).click();
@@ -62,13 +72,8 @@ test("a prompt is changed, reaches the narrator, and is restored", async ({
   await expect(section(page)).toContainText(`1 of ${prompts.length} is your own version.`);
 
   // The next reply is written with it.
-  const story = await newStory(request);
-  const base = `/api/worlds/${story.worldId}/stories/${story.storyId}`;
-  const done = async (): Promise<number> =>
-    (await json<PlayState>(await request.get(base))).messages.filter(
-      (m) => m.role === "narrator" && m.variant?.status === "done",
-    ).length;
-  await expect.poll(done).toBe(1);
+  await json(await request.post(`${base}/send`, { data: { text: "I listen.", note: "" } }));
+  await expect.poll(done).toBe(2);
   const state = await json<PlayState>(await request.get(base));
   const reply = state.messages.filter((m) => m.role === "narrator").at(-1)!;
   const sent = await json<PromptView>(

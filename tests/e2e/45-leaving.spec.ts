@@ -73,11 +73,11 @@ test("words not saved are asked about by Esc, Cancel, Close and Back, and stayin
 test("a page's own form asks before a link or Back leaves it", async ({ page, request }) => {
   const { worldId } = await openStory(page, request);
   await page.goto(`/#/world/${worldId}/people`);
-  await page.getByRole("link", { name: "About", exact: false }).first().click();
+  await page.locator(".frame-index").getByRole("link", { name: "About this world" }).click();
   const words = page.getByLabel("What is this world");
   await words.fill("A street where it always rains.");
 
-  await page.getByRole("link", { name: "Places", exact: false }).first().click();
+  await page.locator(".frame-index").getByRole("link", { name: "Places" }).click();
   await question(page).getByRole("button", { name: "Keep writing" }).click();
   await expect(words).toHaveValue("A street where it always rains.");
   await back(page);
@@ -92,7 +92,7 @@ test("a page's own form asks before a link or Back leaves it", async ({ page, re
   await expect(words).toHaveCount(0);
 
   // Saved, there is nothing to ask, and Back is one press.
-  await page.getByRole("link", { name: "About", exact: false }).first().click();
+  await page.locator(".frame-index").getByRole("link", { name: "About this world" }).click();
   await expect(words).not.toHaveValue("A street where it always rains.");
   await words.fill("A street where it never rains.");
   await page.getByRole("button", { name: "Save changes" }).click();
@@ -103,9 +103,9 @@ test("a page's own form asks before a link or Back leaves it", async ({ page, re
   await expect(words).toHaveCount(0);
 
   // A link takes the form's place, so Back from there leads to the form's page.
-  await page.getByRole("link", { name: "About", exact: false }).first().click();
+  await page.locator(".frame-index").getByRole("link", { name: "About this world" }).click();
   await words.fill("Something else.");
-  await page.getByRole("link", { name: "Places", exact: false }).first().click();
+  await page.locator(".frame-index").getByRole("link", { name: "Places" }).click();
   await question(page).getByRole("button", { name: "Throw it away" }).click();
   await expect(page).toHaveURL(/\/places$/);
   await back(page);

@@ -7411,6 +7411,34 @@ The rules as they were: 6 words in the middle sentence, 43% of sentences under
 five words. As they are: 11 words, 18%. With cards and style reworded as well:
 20.5 words, 2%. One short scene played once each way, so the numbers are rough.
 
+## Who gets a row of their own
+
+**Sp1. Everyone who speaks is marked, in the cast or not.** 2027-01-01. The
+owner: people the narrator makes up no longer came up as speakers of their
+own. The page had not changed: it draws a row for any name the narrator marks.
+The narrator had stopped marking them. In a long story every line by someone in
+the cast was marked, and 43 paragraphs by a landlord, a boy, and women met in a
+bathhouse were not, named or unnamed. The rules asked for the name "spelled
+exactly as in the cast" and said nothing of anyone else. They now say that it
+holds for everyone who speaks. It fed itself too: each such line in the story
+was an example for the next reply, and somebody who is never marked is never
+kept as a person (N1). So it is said once more at the very end of each request.
+
+**Sp2. Someone with no name yet is "The ferryman".** 2027-01-01. My choice. A
+few words beginning with "The", kept the same. Such a mark is not taken for a
+name, so no page is made for them until they have one.
+
+Lines already written stay as they are. Editing one and putting the name in
+square brackets at its start gives it a row.
+
+`npm run faces-test` plays one scene among strangers with the rules as they
+were and as they are, after six replies that do it wrong, and counts.
+
+Tried twice with a real AI, on 1 January 2027 (Opus 5.6, 20 replies, $0.33).
+The rules as they were: 2 of 15 lines by strangers stood in the narration, both
+in one of the two runs. As they are: none of 17. The long story did much worse
+than this short scene, so the proof is in longer play.
+
 ## The story page as the Doom Scroll
 
 **Ds1. A story is drawn like the Doom Scroll.** 2026-12-29. The owner: "We
@@ -7999,6 +8027,46 @@ enlarged. She breathes and blinks while she waits, and her orb flares while she
 works, which the words beside Stop say too: the figure is only to look at, and
 a screen reader passes it by. With less motion asked for she stands still. The
 sheet is one file, `src/web/sibyl/figure.webp`, made with Pixel Lab.
+
+## One Settings, and the Atlas
+
+**At1. One Settings, in two halves.** 2027-01-01. The owner: "it's so difficult
+to understand what the fuck is going on in these settings. So get it cleaned
+up. Make it easy to read." Settings was a different menu inside a story than
+outside one. It is one page at one address (`#/settings`), and an address that
+was a story's leads there. Its column is two halves, This world and Every
+world, of a few groups with a line on each; a group opens its parts when
+pressed. Parts keep their ids, so links, the search and Sibyl still find them.
+
+**At2. Each world has settings of its own.** The owner asked for it, with a
+clear line between a world's and the app's, and an easy way to copy them. A
+world keeps only what was set in it (`db/ownsettings.ts`, in the world's own
+file, so a backup has it); everything else falls through to what Cerberus was
+set to before. So nobody's world changed when this came in. Which AI a world
+uses is kept by connection, and where that connection is gone, or the world
+has come from another PC, the job goes back to Cerberus's own AI. The look,
+comfort, voices, pictures, presets, connections and this PC hold everywhere.
+The page says beside each request which world it is showing
+(`x-cerberus-world`); what a request sets going goes by its world
+(`atworld.ts`), so two worlds played at once never mix.
+
+**At3. The Atlas.** The owner: "All the things should have a place. Everything
+should have a place in the atlas. And it should be easily found and utilized
+by a player." Every page about a world is a chapter, in four groups, listed
+once (`src/web/atlas/chapters.ts`). From a story they open over it, at the
+story's own address, and the story stays as it was behind them.
+
+**At4. What the Atlas's search holds back.** It asks for nothing but what the
+chapters are given, so what is sealed is not in it. It also leaves out what a
+chapter shows only to whoever opens it: what is really so behind a rumour, the
+steps of a plot still to come, Knives, and what a person wants.
+
+**At5. Where things went.** Picks. The two heads are a part of Settings, with
+their sliders and what they have been doing in the story Settings was opened
+from. Sibyl has a word of her own after the Atlas, since she is someone to ask
+and not a place where a thing is kept. The last reply, everything sent and time
+and cost are three leaves of one prompt inspector. "Material to start from" is called "Fill in this world"
+and is the last chapter of the Atlas.
 
 ## Assumed, not yet confirmed by the owner
 

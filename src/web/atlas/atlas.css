@@ -1,0 +1,146 @@
+/* The Atlas's own page. Every colour and size is a theme's. */
+
+.atlas-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: end;
+  gap: 20px;
+}
+
+.atlas-world {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.atlas-world label {
+  font-size: var(--small);
+  color: var(--k3);
+}
+
+.atlas-world select,
+.atlas-top input {
+  width: 100%;
+  min-height: 44px;
+}
+
+.atlas {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+
+.atlas .section {
+  margin: 0;
+}
+
+.atlas-group h2 {
+  font-family: var(--type-head);
+  font-size: var(--size-head);
+  font-weight: var(--weight-head);
+  font-stretch: var(--stretch-head);
+  letter-spacing: var(--track-head);
+  text-transform: var(--case-head);
+  line-height: 1.3;
+}
+
+.atlas-chapters,
+.atlas-found {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.atlas-chapters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 32px;
+}
+
+.atlas-chapters a,
+.atlas-found a {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 44px;
+  padding: 10px 0;
+  border-top: var(--rule) solid var(--hair);
+  color: var(--k1);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.atlas-chapters a:hover .atlas-word,
+.atlas-found a:hover .atlas-found-name {
+  color: var(--now);
+}
+
+.atlas-word,
+.atlas-found-name {
+  font-weight: var(--strong);
+}
+
+.atlas-count,
+.atlas-about,
+.atlas-found small,
+.atlas-found-text {
+  font-size: var(--small);
+  font-weight: var(--weight);
+  color: var(--k3);
+}
+
+.atlas-note {
+  font-size: var(--small);
+  color: var(--now);
+}
+
+/* A long description is a taste of it: the page it leads to has the rest. */
+.atlas-found-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+@media (max-width: 760px) {
+  .atlas-top,
+  .atlas-chapters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The three leaves of the prompt inspector. */
+.inspector-leaves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  margin-bottom: 28px;
+  border-bottom: var(--rule) solid var(--hair);
+}
+
+.inspector-leaves a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  border-bottom: calc(var(--rule) * 2) solid transparent;
+  color: var(--k3);
+  text-decoration: none;
+}
+
+.inspector-leaves a:hover,
+.inspector-leaves a[aria-current="page"] {
+  color: var(--now);
+}
+
+.inspector-leaves a[aria-current="page"] {
+  border-bottom-color: var(--now);
+  font-weight: var(--strong);
+}
+
+@media (max-width: 760px) {
+  .inspector-leaves {
+    justify-content: space-between;
+    gap: 4px 12px;
+    font-size: var(--small);
+  }
+}

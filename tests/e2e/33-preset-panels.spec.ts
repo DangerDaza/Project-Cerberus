@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import type { AppState, PlayState, PromptView, WorldDetail } from "../../src/shared/types.ts";
-import { ensureConnected, json, newStory, told } from "./helpers.ts";
+import type { PlayState, PromptView, WorldDetail } from "../../src/shared/types.ts";
+import { stateNow, ensureConnected, json, newStory, told } from "./helpers.ts";
 
 // A preset as a list of panels: each has a switch, opens to show what is
 // inside, and can be moved to another position, by its arrows and by
@@ -21,7 +21,7 @@ async function open(row: Locator): Promise<Locator> {
 }
 
 test.afterEach(async ({ request }) => {
-  const app = await json<AppState>(await request.get("/api/state"));
+  const app = await stateNow(request);
   for (const p of app.presets.filter((x) => !x.builtin)) await json(await request.delete(`/api/presets/${p.id}`));
 });
 
@@ -84,7 +84,7 @@ test("every part of a preset is a panel with a switch, opens, and moves; the nar
   expect(await idsIn(page, "last")).toEqual(["sw:noEcho"]);
   await dialog(page).getByRole("button", { name: "Cancel" }).click();
 
-  const app = await json<AppState>(await request.get("/api/state"));
+  const app = await stateNow(request);
   const story = await newStory(request);
   const world0 = await json<WorldDetail>(await request.get(`/api/worlds/${story.worldId}`));
   await json(await request.put(`/api/worlds/${story.worldId}`, { data: { name: world0.name, premise: world0.premise, style: world0.style, presetId: app.presets.find((p) => p.name === "Shuffled")!.id } }));

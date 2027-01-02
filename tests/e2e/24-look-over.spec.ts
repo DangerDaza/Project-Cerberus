@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import type { AppState } from "../../src/shared/types.ts";
-import { elseList, elseWord, ensureConnected, json, openElse, openStory, say, drawnAs } from "./helpers.ts";
+import { stateNow, composer, elseList, ensureConnected, json, openElse, openStory, part, say, drawnAs } from "./helpers.ts";
 
 // The look-over of the whole app, once every part had its screens: Settings
 // in a clear order with a column that opens one part at a time, the words under the line in three
@@ -12,44 +11,55 @@ const shown = (page: Page) => page.locator('section[id^="settings-"]:visible').e
 
 test.afterEach(({ request }) => drawnAs(request, "rows"));
 
-test("Settings has a column that lists its parts in five groups, and every word of it opens its own part and no other", async ({ page, request }) => {
+test("Settings is one list in two halves, shows only its groups at first, and every word of it opens its own part and no other", async ({ page, request }) => {
   await ensureConnected(request);
   await page.goto("/#/settings");
 
-  await expect(parts(page).locator(".settings-group-name")).toHaveText(["To begin with", "How the story is written", "What the app keeps", "More in a story", "This PC"]);
+  await expect(parts(page).getByRole("heading", { level: 2 })).toHaveText(["This world", "Every world"]);
+  const world = parts(page).getByRole("group", { name: "This world" });
+  const every = parts(page).getByRole("group", { name: "Every world" });
+  await expect(world.locator(".settings-group-name")).toHaveText(["How the story is written", "What is remembered", "The two heads", "Extras", "Advanced"]);
+  await expect(every.locator(".settings-group-name")).toHaveText(["AI connections", "How it looks", "Shared by every world", "This PC"]);
+  // Nothing but the groups to read, until one is pressed.
+  await expect(parts(page).getByRole("link")).toHaveText(["The two heads", "AI connections"]);
+  await expect.poll(() => shown(page)).toEqual(["narrator"]);
+
+  // A group opens and shuts by its name, and never by itself.
+  const shut = parts(page).locator('.settings-group-name[aria-expanded="false"]');
+  while ((await shut.count()) > 0) await shut.first().click();
   const words = parts(page).getByRole("link");
   await expect(words).toHaveText([
-    "AI connections",
-    "The look",
-    "The story page",
-    "Comfort",
     "The narrator",
     "Thinking",
-    "Presets",
     "Fresh material",
-    "The AI's own switches",
-    "The prompts",
-    "The prompt log",
-    "Cerberus Core",
     "The note-taker",
     "The tracker",
     "Links",
     "How people get on",
     "Made-up people",
-    "Material to start from",
-    "Sibyl",
-    "Search by meaning",
     "The two heads",
-    "The pretend player",
-    "A mystery",
     "Ideas",
     "Word of you",
     "Days of their own",
+    "A mystery",
     "The telling you left",
     "Where you left off",
+    "Fill in a world",
+    "The pretend player",
+    "The AI's own switches",
+    "The prompts",
+    "Cerberus Core",
+    "AI connections",
+    "The look",
+    "The story page",
+    "Comfort",
+    "Presets",
     "Voices",
     "Pictures",
+    "Search by meaning",
+    "Sibyl",
     "Extensions",
+    "The prompt log",
     "Backups",
     "Other devices",
     "In the background",
@@ -57,9 +67,6 @@ test("Settings has a column that lists its parts in five groups, and every word 
     "Report a bug",
     "Spent so far",
   ]);
-
-  // With nothing picked yet, the first part is open.
-  await expect.poll(() => shown(page)).toEqual(["connections"]);
   for (const word of await words.all()) {
     const id = (await word.getAttribute("href"))!.split("/").pop()!;
     await word.click();
@@ -70,6 +77,8 @@ test("Settings has a column that lists its parts in five groups, and every word 
     // One part is not a long page: its heading is in sight as it opens.
     await expect(page.locator(`#settings-${id} h3`).first()).toBeInViewport();
   }
+  await parts(page).getByRole("button", { name: "This PC" }).click();
+  await expect(parts(page).getByRole("link", { name: "Spent so far" })).toBeHidden();
 });
 
 test("a part of Settings is as you left it after a look at another, and Back goes back a part", async ({ page, request }) => {
@@ -78,7 +87,7 @@ test("a part of Settings is as you left it after a look at another, and Back goe
   await page.getByRole("button", { name: /^Show all \d+ themes$/ }).click();
   const themes = page.getByRole("list", { name: "Themes" }).locator(".look-item");
   await expect(themes).toHaveCount(12);
-  await parts(page).getByRole("link", { name: "Voices" }).click();
+  await (await part(page, "Voices")).click();
   await expect(themes.first()).toBeHidden();
   await page.goBack();
   await expect(themes.first()).toBeVisible();
@@ -88,19 +97,19 @@ test("a part of Settings is as you left it after a look at another, and Back goe
 test("going Back from under an open dialog closes it, so the page can still be used", async ({ page, request }) => {
   await ensureConnected(request);
   await page.goto("/#/settings/look");
-  await parts(page).getByRole("link", { name: "Presets" }).click();
+  await (await part(page, "Presets")).click();
   await page.getByRole("button", { name: "New preset" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.goBack();
   await expect(page.locator("dialog[open]")).toHaveCount(0);
-  await parts(page).getByRole("link", { name: "Voices" }).click();
+  await (await part(page, "Voices")).click();
   await expect.poll(() => shown(page)).toEqual(["voices"]);
 });
 
 test("an address that names no part of Settings opens the first one", async ({ page, request }) => {
   await ensureConnected(request);
   await page.goto("/#/settings/nothing-of-the-kind");
-  await expect.poll(() => shown(page)).toEqual(["connections"]);
+  await expect.poll(() => shown(page)).toEqual(["narrator"]);
 });
 
 test("on a phone the column is a page, each part is a page, and one word leads back", async ({ browser, request }) => {
@@ -110,7 +119,7 @@ test("on a phone the column is a page, each part is a page, and one word leads b
   await page.goto("/#/settings");
   await expect(parts(page)).toBeVisible();
   expect(await shown(page)).toEqual([]);
-  await parts(page).getByRole("link", { name: "The narrator" }).tap();
+  await (await part(page, "The narrator")).tap();
   await expect.poll(() => shown(page)).toEqual(["narrator"]);
   await expect(parts(page)).toBeHidden();
   // Nothing sticks out at the side.
@@ -121,21 +130,22 @@ test("on a phone the column is a page, each part is a page, and one word leads b
   await context.close();
 });
 
-test("inside a story, Settings has the same column, and its parts stay among the story's pages", async ({ page, request }) => {
+test("from a story, Settings is the same menu, with its world already picked and a way back to the story", async ({ page, request }) => {
   const story = await openStory(page, request);
   await openElse(page, "Settings");
-  await parts(page).getByRole("link", { name: "The tracker" }).click();
-  await expect(page).toHaveURL(new RegExp(`/story/${story.storyId}/settings/tracker$`));
+  await expect(page).toHaveURL(/#\/settings$/);
+  await expect(page.locator("[data-settings-world]")).toHaveValue(story.worldId);
+  await (await part(page, "The tracker")).click();
+  await expect(page).toHaveURL(/#\/settings\/tracker$/);
   await expect(page.getByRole("heading", { name: "The tracker", exact: true })).toBeInViewport();
-  await expect(elseWord(page, "Settings")).toHaveAttribute("aria-current", "page");
-  // The way back to the story is still one key away.
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("textbox", { name: /does or says/ })).toBeVisible();
+  await page.getByRole("link", { name: "Back to the story" }).click();
+  await expect(composer(page)).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/story/${story.storyId}$`));
 });
 
 test("in Settings a button has a line round it, and a remark beside a name has none", async ({ page, request }) => {
   await ensureConnected(request);
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/connections");
   const buttons = page.locator(".settings .btn");
   await expect(page.getByRole("button", { name: "Add a connection" })).toBeVisible();
   const bare = await buttons.evaluateAll((all) => all.filter((b) => getComputedStyle(b).borderTopStyle === "none").map((b) => b.textContent));
@@ -163,7 +173,7 @@ test("picking an AI for a job leaves the drop-down in place, with the keyboard s
 test("the model is picked from a drop-down of everything the AI offers, or typed by name", async ({ page, request }) => {
   await ensureConnected(request);
   await page.route("**/api/connections/*/models", (route) => route.fulfill({ json: { models: ["first-model", "second-model"] } }));
-  const saved = async (): Promise<string> => (await json<AppState>(await request.get("/api/state"))).pretend.model;
+  const saved = async (): Promise<string> => (await stateNow(request)).pretend.model;
   await page.goto("/#/settings/pretend");
   const model = page.locator("#settings-pretend").getByLabel("Model", { exact: true });
   await expect(model.locator("option")).toHaveText([/^The usual one/, "first-model", "second-model", /typed by name/]);
@@ -210,32 +220,23 @@ test("the words under the line come in three groups, and the first keeps a row t
   expect(Math.abs(third.y - second.y)).toBeLessThan(2);
 });
 
-test("a story's other pages are listed in groups, and the page of big changes is called that", async ({ page, request }) => {
+test("a story's other pages are a short list, and the Atlas shows its chapters only while it is open", async ({ page, request }) => {
   await openStory(page, request);
   await openElse(page, "Who is here");
-  const groups = elseList(page).locator(".frame-words");
-  await expect(groups).toHaveCount(5);
-  await expect(groups.nth(0).getByRole("link")).toHaveText(["Who is here", "The world now", "Big changes"]);
-  await expect(groups.nth(1).getByRole("link")).toHaveText([/^Memory/, /^Owed and promised/, "What you have heard", "Find in the story"]);
-  await expect(groups.nth(2).getByRole("link")).toHaveText(["The two heads", "The last reply", "Time and cost"]);
-  await expect(groups.nth(3).getByRole("link")).toHaveText([/^People/, "Places", /^Sibyl/]);
-  await expect(groups.nth(4).getByRole("link")).toHaveText(["Settings", "Guide", "Leave the story"]);
-  // Nothing is called "The world" beside "The world now" any more.
-  await expect(elseList(page).getByRole("link", { name: "The world", exact: true })).toHaveCount(0);
+  await expect(elseList(page).getByRole("link")).toHaveText(["Atlas", "Sibyl", "Who is here", "Find in the story", "Prompt inspector", "Settings", "Guide", "Leave the story"]);
 
+  await elseList(page).getByRole("link", { name: /^Atlas/ }).click();
+  await expect(elseList(page).getByRole("link", { name: "People", exact: true })).toBeVisible();
+  // Nothing is called "The world" beside "The world now".
+  await expect(elseList(page).getByRole("link", { name: "The world", exact: true })).toHaveCount(0);
   await openElse(page, "Big changes");
   await expect(page.getByRole("heading", { name: "Big changes", level: 1 })).toBeVisible();
 });
 
-test("a world's pages are listed in groups: what it is made of, what is moving, how it is run", async ({ page, request }) => {
+test("a world's pages are a short list, and its Atlas holds the rest", async ({ page, request }) => {
   const story = await openStory(page, request);
   await page.goto(`/#/world/${story.worldId}`);
-  const list = page.locator(".frame-index");
-  await expect(list.locator(".frame-words")).toHaveCount(4);
-  await expect(list.locator(".frame-words").nth(0).getByRole("link")).toHaveText(["Stories", "People", "Places", "The web", "Who has what", "Revenge", "Lorebooks", "Sibyl", "Material to start from"]);
-  await expect(list.locator(".frame-words").nth(1).getByRole("link")).toHaveText(["What has happened", "Plots", "What people are saying", "Memory"]);
-  await expect(list.locator(".frame-words").nth(2).getByRole("link")).toHaveText(["Knives and chance", "Rule book", "About this world"]);
-  await expect(list.locator(".frame-words").nth(3).getByRole("link")).toHaveText(["Back to the story", "Save a backup", "All worlds", "Guide", "Settings"]);
+  await expect(page.locator(".frame-index").getByRole("link")).toHaveText(["Stories", "Atlas", "Sibyl", "Back to the story", "Settings", "Guide", "Save a backup", "All worlds"]);
 });
 
 test("the list of pages beside a page starts level with the page's heading, and stays in sight as the page scrolls", async ({ page, request }) => {

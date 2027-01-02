@@ -133,6 +133,10 @@ export class Graph {
   private taken = 0;
   private depth = 0;
   private closed = false;
+  /** Closed for good: nothing can be asked of it any more. Resting is not this. */
+  get isClosed(): boolean {
+    return this.closed;
+  }
 
   constructor(path: string) {
     this.path = path;

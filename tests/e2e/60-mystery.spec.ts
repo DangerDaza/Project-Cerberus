@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { ensureConnected, json, openElse, openStory } from "./helpers.ts";
+import { json, openElse, openStory } from "./helpers.ts";
 
 // A mystery: thought up with its answer settled, shown as a question, told only when asked for.
 
@@ -7,7 +7,7 @@ const PICTURES = process.env.CERBERUS_PICTURES;
 test.afterEach(async ({ request }) => void (await request.put("/api/truth", { data: { on: false } })));
 
 test("a mystery is thought up, keeps its answer, tells it when asked, and is taken out", async ({ page, request }) => {
-  await ensureConnected(request);
+  const { worldId, storyId } = await openStory(page, request);
   await page.goto("/#/settings/mystery");
   await expect(page.locator(".wipe")).toHaveCount(0);
   const box = page.getByRole("checkbox", { name: "Let a story have a mystery" });
@@ -16,7 +16,6 @@ test("a mystery is thought up, keeps its answer, tells it when asked, and is tak
   await expect(box).toBeChecked();
   if (PICTURES) await page.screenshot({ path: `${PICTURES}/mystery-settings.png` });
 
-  const { worldId, storyId } = await openStory(page, request);
   await openElse(page, "A mystery");
   await expect(page.getByRole("heading", { name: "A mystery", level: 1 })).toBeVisible();
   if (PICTURES) await page.screenshot({ path: `${PICTURES}/mystery-before.png` });

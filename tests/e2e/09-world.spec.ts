@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
 import type { ChangesPage, WorldMoves } from "../../src/shared/world.ts";
-import { backToStory, elseWord, finished, json, openElse, openStory, replies, say, told, who, yesTakeAway } from "./helpers.ts";
+import { chapter, backToStory, elseWord, finished, json, openElse, openStory, replies, say, told, who, yesTakeAway } from "./helpers.ts";
 
 // The world beyond the scene: plots that move by the story's clock, big
 // changes that ask when a scene ends, the dated list of what has happened,
@@ -13,7 +13,7 @@ import { backToStory, elseWord, finished, json, openElse, openStory, replies, sa
 // page "Big changes", and a world's own pages are links, not tabs.
 
 const changesLink = (page: Page) => page.locator("[data-changes-link]");
-const tab = (page: Page, name: string) => page.getByRole("link", { name, exact: true });
+const tab = (page: Page, name: string) => page.locator(".frame-index").getByRole("link", { name, exact: true });
 
 /** From the story: end the scene on the page "Who is here", and come back to the story. */
 async function endScene(page: Page, n: number): Promise<void> {
@@ -32,7 +32,7 @@ test("a plot moves by the story's clock, and its big step asks when the scene en
 
   // Written on the world's page.
   await page.goto(`/#/world/${worldId}`);
-  await tab(page, "Plots").click();
+  await chapter(page, "Plots");
   // Each of a world's pages has an address of its own, and the list says which one is open.
   await expect(page).toHaveURL(new RegExp(`#/world/${worldId}/plots$`));
   await expect(tab(page, "Plots")).toHaveAttribute("aria-current", "page");
@@ -94,12 +94,12 @@ test("a plot moves by the story's clock, and its big step asks when the scene en
   await say(page, "Sam goes out for milk.");
   await expect(replies(page).last()).toContainText(`Word reaches you: ${MENDED}`);
   await page.goto(`/#/world/${worldId}`);
-  await tab(page, "What has happened").click();
+  await chapter(page, "What has happened");
   const line = page.locator("[data-happening]");
   await expect(line).toContainText(MENDED);
   await expect(line).toContainText("A plot moved");
   await expect(line).toContainText("A big change");
-  await tab(page, "Plots").click();
+  await chapter(page, "Plots");
   await expect(page.locator("[data-plot]")).toContainText("Played out");
 });
 
@@ -110,7 +110,7 @@ test("what is written by hand reaches a story only when it would have, and far-o
 
   // A place in another part of the world.
   await page.goto(`/#/world/${worldId}`);
-  await tab(page, "Places").click();
+  await chapter(page, "Places");
   await page.getByRole("button", { name: "Add a place" }).click();
   const place = page.getByRole("dialog", { name: "A new place" });
   await place.getByRole("textbox", { name: "Name" }).fill("Kyoto");
@@ -127,7 +127,7 @@ test("what is written by hand reaches a story only when it would have, and far-o
     await form.getByRole("button", { name: "Save" }).click();
     await expect(page.locator("[data-happening]").filter({ hasText: what })).toContainText("Written by hand");
   }
-  await tab(page, "What has happened").click();
+  await chapter(page, "What has happened");
   await add(FAR, "Tobias Wren", "Kyoto");
   await add(NEAR, "The baker", "Hollin's corner shop");
 
@@ -147,7 +147,7 @@ test("what is written by hand reaches a story only when it would have, and far-o
 
   // Taken off the record, it is gone.
   await page.goto(`/#/world/${worldId}`);
-  await tab(page, "What has happened").click();
+  await chapter(page, "What has happened");
   await page.locator("[data-happening]").filter({ hasText: FAR }).getByRole("button", { name: "Change" }).click();
   await page.getByRole("dialog", { name: "Change what happened" }).getByRole("button", { name: "Take it off the record" }).click();
   await yesTakeAway(page);

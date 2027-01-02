@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { ensureConnected, finished, json, newStreet } from "./helpers.ts";
+import { ensureConnected, finished, json, newStreet, doorsOpen } from "./helpers.ts";
 
 // On a phone, what has happened in a fight on a map is a panel that is swiped in from the right (docs/rulebook.md R191).
 
@@ -50,6 +50,7 @@ async function fight(page: Page, request: APIRequestContext, at: At, ground?: st
   );
   await page.goto(`/#/world/${at.worldId}/story/${at.storyId}/fight`);
   await expect(screen(page)).toBeVisible({ timeout: 15_000 });
+  await doorsOpen(page);
   await expect(turn(page)).toHaveText("Your turn");
   await expect(page.locator(".wipe")).toHaveCount(0);
   return state;
