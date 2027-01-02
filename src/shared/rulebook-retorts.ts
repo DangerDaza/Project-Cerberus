@@ -1,6 +1,7 @@
 // The Reactions of a stat block that answer a blow: a Bandit Captain's Parry, a Pirate Captain's Riposte (docs/rulebook.md
 // R230), a Goblin Boss's Redirect Attack, a Rust Monster's Reflexive Antennae, a Stone Giant's Deflect Missile (R232),
-// and an ooze's Split, which answers whatever harm was done to it (R233).
+// and an ooze's Split, which answers whatever harm was done to it (R233). One answers no blow at all but a roll that
+// somebody makes, and mends it where it failed (rulebook-mend.ts): a Sphinx of Wonder's Burst of Ingenuity (R237).
 // They are kept on the sheet beside its other actions, by their words, and each is a row of the table every Reaction to
 // a hit is in (rulebook-reactions.ts), so they are offered, paid for and carried out as Shield and Uncanny Dodge are.
 
@@ -16,7 +17,9 @@ export type Answers =
   /** A missile loses this much of its damage. With all of it gone it goes to somebody else, in words an action is read from (rulebook-acts.ts). */
   | { is: "catches"; off: { count: number; sides: number; plus: number }; back: string }
   /** It comes apart in two while it is of one of these sizes and has so many Hit Points: once it becomes Bloodied, or damage of one of these kinds gets at it. */
-  | { is: "splits"; sizes: string[]; least: number; kinds: string[] };
+  | { is: "splits"; sizes: string[]; least: number; kinds: string[] }
+  /** An ability check or a saving throw of theirs, or of anybody no farther off than this, is so much the better. */
+  | { is: "helps"; plus: number; feet: number };
 
 export interface Retort {
   /** Its name, without how often it can be used. */
@@ -53,6 +56,10 @@ const READS: readonly { says: RegExp; reads: (m: RegExpExecArray) => Answers }[]
       `^Trigger: While the ${IT} is (\\w+) or (\\w+) and has (\\d+)\\+ Hit Points, it becomes Bloodied or is subjected to (\\w+) or (\\w+) damage\\. Response: The ${IT} splits into two new [\\w -]+?\\. Each new ${IT} is one size smaller than the original ${IT} and acts on its Initiative\\. The original ${IT}'s Hit Points are divided evenly between the new [\\w -]+? \\(round down\\)\\.$`,
     ),
     reads: (m) => ({ is: "splits", sizes: [m[1]!.toLowerCase(), m[2]!.toLowerCase()], least: Number(m[3]), kinds: [m[4]!, m[5]!] }),
+  },
+  {
+    says: new RegExp(`^Trigger: The ${IT} or another creature within (\\d+) feet makes an ability check or a saving throw\\. Response: The ${IT} adds (\\d+) to the roll\\.$`),
+    reads: (m) => ({ is: "helps", plus: Number(m[2]), feet: Number(m[1]) }),
   },
 ];
 

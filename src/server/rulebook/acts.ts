@@ -85,8 +85,10 @@ export function actsSpent(world: WorldDb, storyId: number, personId: number): { 
       if (d.rest.kind === "long") day.clear();
     }
     if (d.recharged?.personId === personId) for (const name of d.recharged.acts) recharge.delete(name);
-    if (d.use?.personId !== personId || !d.use.action.startsWith(ACT_ID)) continue;
-    const act = acts.find((a) => a.name === d.use!.action.slice(ACT_ID.length));
+    // One that mended a roll goes with the line of that roll (mend.ts).
+    const name = d.mended?.act && (d.mended.by ?? d.mended.personId) === personId ? d.mended.act : d.use?.personId === personId && d.use.action.startsWith(ACT_ID) ? d.use.action.slice(ACT_ID.length) : "";
+    if (name === "") continue;
+    const act = acts.find((a) => a.name === name);
     if (act?.limit?.is === "recharge" && fighting) recharge.add(act.name);
     if (act?.limit?.is === "day") day.set(act.name, (day.get(act.name) ?? 0) + 1);
   }

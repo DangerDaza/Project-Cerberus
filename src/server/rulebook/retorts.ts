@@ -31,6 +31,9 @@ import { settleAreas } from "./zones.ts";
 type Person = { id: number; name: string };
 
 const WAITS = "It answers a blow: the fight stops as one lands, and offers it there.";
+const HELPS = "It is for a roll that fails by no more than it adds, and is offered there.";
+/** Why there is nothing to press for one of them. */
+const waitsFor = (x: Retort): string => (x.does.is === "helps" ? HELPS : WAITS);
 
 const askedFor = (raw: unknown): string => ((id) => (typeof id === "string" && id.startsWith(ACT_ID) ? id.slice(ACT_ID.length) : ""))((raw as { action?: unknown } | null)?.action);
 
@@ -94,7 +97,7 @@ export function marksNow(world: WorldDb, storyId: number, person: Person, retort
 
 /** What each of them looks like on the screen where class features are used. None is pressed there. */
 export function retortViews(world: WorldDb, storyId: number, person: Person): ActionView[] {
-  return retortsOf(sheetIn(world, storyId, person.id)).map((x) => ({ id: `${ACT_ID}${x.name}`, name: x.name, feature: x.name, says: x.text, takes: "reaction", costs: "a Reaction", asks: [], why: WAITS }));
+  return retortsOf(sheetIn(world, storyId, person.id)).map((x) => ({ id: `${ACT_ID}${x.name}`, name: x.name, feature: x.name, says: x.text, takes: "reaction", costs: "a Reaction", asks: [], why: waitsFor(x) }));
 }
 
 /**
@@ -104,8 +107,9 @@ export function retortViews(world: WorldDb, storyId: number, person: Person): Ac
  */
 export function useRetort(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean; answering?: true }): DiceRoll {
   const { scene, r, person } = askedOf(world, storyId, raw, opts);
-  if (!opts.answering) throw new UserError(`${person.name}: ${WAITS}`, 409);
-  const back = r.back === true ? retortsOf(sheetIn(world, storyId, person.id)).find((x) => x.name === askedFor(raw)) : undefined;
+  const asked = retortsOf(sheetIn(world, storyId, person.id)).find((x) => x.name === askedFor(raw));
+  if (!opts.answering || asked?.does.is === "helps") throw new UserError(`${person.name}: ${asked ? waitsFor(asked) : WAITS}`, 409);
+  const back = r.back === true ? asked : undefined;
   if (back?.does.is === "catches") return useAct(world, storyId, { personId: person.id, target: r.target }, { writing: opts.writing, answers: { act: readAct({ name: back.name, text: back.does.back })!, paid: true, asked: raw } });
   const retort = retortNow(world, storyId, person, askedFor(raw));
   if (!retort) throw new UserError(`${person.name} cannot do that now.`, 409);

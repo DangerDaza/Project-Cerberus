@@ -7628,7 +7628,8 @@ saving throws made as one turn ends, the last alone can be answered, and
 a roll mended once is not mended again, so a Countercharm and a Bardic
 Inspiration die do not both go on one roll. An enemy's failed saving
 throw with a Bard on its side is offered to the player like any other,
-who lets it stand or not. The Roll screen's line of what a saving throw
+who lets it stand or not. (Since R237 it is not: the app takes
+what an enemy has.) The Roll screen's line of what a saving throw
 will add, shown before it is rolled, knows nothing of it. "within 30
 feet" was not measured here. (Since R221 it is, on a fight's map.)
 
@@ -14906,3 +14907,35 @@ Code: `flightOf`, `goesBy` and `fallsNow` in `src/shared/rulebook-aloft.ts`, `re
 (up, down and the fall), `walkOf`, `walkWay` and `spotFor` in `src/server/rulebook/board.ts`, `metHigher` in
 `src/server/rulebook/ready.ts`. Tests: `tests/unit/rulebook-wings.test.ts`,
 `tests/e2e/13-rulebook-wings.spec.ts`. With the stand-in only: no real AI has told a fight with a flier.
+
+## R237. A Sphinx of Wonder helps a roll along, and enemies mend their own
+
+Two things about a roll that has just failed (R72).
+
+**Burst of Ingenuity.** A Sphinx of Wonder is small enough to be met early, and can be the familiar of a Warlock with
+Pact of the Chain. Its Reaction was words on its sheet. It is set off where “The sphinx or another creature within 30
+feet makes an ability check or a saving throw”, and then “The sphinx adds 2 to the roll.” It is now one more way to
+mend a roll, offered where the others are, as *Burst of Ingenuity: add 2, Sarah’s Reaction*. It costs the sphinx its
+Reaction and one of its two a day, and reaches 30 feet on a fight’s map.
+
+- It is offered once the roll is known to have failed, and only where 2 is enough (pick 1522). The book has it set off
+  by the roll and does not say whether how it came out is known. A button that could change nothing would only cost
+  somebody the Reaction by mistake. What throws a die is offered whatever is missing, as before.
+- Attack rolls are none of its business.
+
+**What an enemy has for a roll is the app’s to take** (pick 1523). Until now an enemy’s failed saving throw with
+something to answer it (a Fighter’s Indomitable, a Bard’s Countercharm, a Bardic Inspiration die it holds) was
+offered to the player, who would hardly press it. Since R230 the app takes an enemy’s Reactions to a blow by itself,
+and now it does so with these: right after the roll, whatever can still change it, and first what is sure to. What is
+offered to the player is what their own side has. Where enemies fight plainly they let the roll stand, and nobody is
+asked. Outside a fight there are no sides, and it stays with the player.
+
+*Take it back* takes the spell and what answered it off together, since the line is made again in place.
+
+Not done: two things on one roll, as before (R97). A roll made while the narrator tells a turn of a fight is left as
+it fell.
+
+Code: `helps` in `src/shared/rulebook-retorts.ts`, `enough` in `src/shared/rulebook-mend.ts`, `helpOf` in
+`src/server/rulebook/menders.ts`, `mendTheirs` in `src/server/rulebook/mend.ts`, called where a request has done
+something in a story (`src/server/rulebook/routes.ts`). Tests: `tests/unit/rulebook-ingenuity.test.ts`. With the
+stand-in only: no real AI has told a fight with one.
