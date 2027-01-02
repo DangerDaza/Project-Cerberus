@@ -45,9 +45,18 @@ export function Quests({
   worldId,
   storyId,
   onChanged,
+  of,
+  storyTitle,
+  quiet,
 }: {
   worldId: string;
   storyId: number;
+  /** On a character's own page: only what is between you and them. On the page of the character you play, all of it. */
+  of?: { id: number; name: string };
+  /** Said above the list there, when more than one story is listed. */
+  storyTitle?: string;
+  /** Nothing at all is drawn there while the story has nothing for them. */
+  quiet?: boolean;
   /** Told after anything here changed, so that a page around this one can keep up. */
   onChanged?: () => void;
 }) {
@@ -72,12 +81,12 @@ export function Quests({
   }, [load]);
 
   if (error) {
-    return (
-      <PageError message={error} onRetry={() => void load()} />
-    );
+    return of ? <Notice>{error}</Notice> : <PageError message={error} onRetry={() => void load()} />;
   }
   if (!view) {
-    return (
+    return of ? (
+      quiet ? null : <Loading what="the quests" />
+    ) : (
       <main className="page">
         <Loading what="the quests" />
       </main>
@@ -100,29 +109,47 @@ export function Quests({
     }
   }
 
-  const open = view.quests.filter((q) => q.state === "open");
-  const closed = view.quests.filter((q) => q.state !== "open").reverse();
+  /** The character you play has every quest of the story: each is theirs to pay, keep or reach. */
+  const own = of !== undefined && of.id === view.story.playerId;
+  const theirs = !of || own ? view.quests : view.quests.filter((q) => q.aboutIds.includes(of.id) || q.saidById === of.id);
+  const open = theirs.filter((q) => q.state === "open");
+  const closed = theirs.filter((q) => q.state !== "open").reverse();
   const player = view.people.find((p) => p.id === view.story.playerId)?.name ?? "your character";
+  if (of && quiet && theirs.length === 0) return null;
+  const Frame = of ? "section" : "main";
 
   return (
     <>
-      <main className="page">
-        <div className="page-head">
-          <div>
-            <h1>{chapterWord("quests")}</h1>
-            <p>
-              What is owed, promised and aimed for in this story, by {player} and by everyone else. Each one is a note in the story's memory. When the story shows one finished you are asked, with the
-              line that shows it, and nothing is closed until you say yes.
-            </p>
+      <Frame className={of ? "section" : "page"} data-quests-of={of?.name}>
+        {of ? (
+          (storyTitle || own) && (
+            <div className="section-head">
+              <h4>{storyTitle ? `In “${storyTitle}”` : ""}</h4>
+              {own && (
+                <Button small onClick={() => setEditing("new")}>
+                  Add one by hand
+                </Button>
+              )}
+            </div>
+          )
+        ) : (
+          <div className="page-head">
+            <div>
+              <h1>{chapterWord("quests")}</h1>
+              <p>
+                What is owed, promised and aimed for in this story, by {player} and by everyone else. Each one is a note in the story's memory. When the story shows one finished you are asked, with the
+                line that shows it, and nothing is closed until you say yes.
+              </p>
+            </div>
+            <div className="row">
+              <Button onClick={() => setEditing("new")}>Add one by hand</Button>
+            </div>
           </div>
-          <div className="row">
-            <Button onClick={() => setEditing("new")}>Add one by hand</Button>
-          </div>
-        </div>
+        )}
         {problem && <Notice onDismiss={() => setProblem(null)}>{problem}</Notice>}
 
         {/* With nothing on the page at all, the line at its foot says so once. */}
-        {view.quests.length > 0 && (
+        {theirs.length > 0 && (
           <div className="quest-columns">
             {QUEST_KINDS.map((kind) => {
               const mine = open.filter((q) => q.kind === kind);
@@ -191,12 +218,16 @@ export function Quests({
           </details>
         )}
 
-        {view.quests.length === 0 && (
+        {theirs.length === 0 && (
           <div className="empty">
-            <p>Nothing is owed, promised or aimed for yet. When the story has someone owe, promise or set out to do something, it is listed here.</p>
+            <p>
+              {of && !own
+                ? `Nothing is owed, promised or aimed for between ${player} and ${of.name} yet.`
+                : "Nothing is owed, promised or aimed for yet. When the story has someone owe, promise or set out to do something, it is listed here."}
+            </p>
           </div>
         )}
-      </main>
+      </Frame>
 
       {editing && (
         <QuestForm

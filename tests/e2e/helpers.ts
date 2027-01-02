@@ -241,7 +241,12 @@ export async function openPerson(page: Page, worldId: string, name: string, tab?
     await tile.locator(".person-open").click();
     await expect(person).toBeVisible();
   }
-  if (tab) await person.getByRole("tab", { name: tab }).click();
+  // On a narrow screen the tabs are a list of their own and a part opens in its place: the way to another part is back through the list.
+  const all = person.locator("[data-all-parts]");
+  if (tab && (await all.isVisible())) await all.click();
+  // Without a tab asked for, they are opened on Identity there too, as on a wide screen.
+  const want = tab ?? ((await person.locator('.workshop-editor[data-at="list"]').count()) > 0 ? "Identity" : undefined);
+  if (want) await person.getByRole("tab", { name: want }).click();
   return person;
 }
 

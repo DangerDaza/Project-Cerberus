@@ -118,14 +118,15 @@ export function Material({ world }: { world: WorldDetail }) {
 
 interface FormProps<T> {
   world: WorldDetail;
-  existing?: T;
+  existing?: T | undefined;
   onSaved: (next: MaterialView) => void;
   onClose: () => void;
 }
 
-function KnifeForm({ world, existing, onSaved, onClose }: FormProps<Blade>) {
-  const cast = world.people.filter((p) => !isOnlyEnemy(p) || p.id === existing?.personId);
-  const [personId, setPersonId] = useState<number>(existing?.personId ?? cast.find((p) => p.role === "cast")?.id ?? cast[0]?.id ?? 0);
+/** `on` is whose it is, when it is written on their own page. */
+export function KnifeForm({ world, existing, on, onSaved, onClose }: FormProps<Blade> & { on?: number }) {
+  const cast = world.people.filter((p) => !isOnlyEnemy(p) || p.id === existing?.personId || p.id === on);
+  const [personId, setPersonId] = useState<number>(existing?.personId ?? on ?? cast.find((p) => p.role === "cast")?.id ?? cast[0]?.id ?? 0);
   const [text, setText] = useState(existing?.text ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -166,7 +167,7 @@ function KnifeForm({ world, existing, onSaved, onClose }: FormProps<Blade>) {
     >
       <form id="knife-form" className="form" onSubmit={save}>
         <Field label="Who it is on" hint={existing ? "A Knife stays on the person it was written for." : undefined}>
-          <select value={personId} onChange={(e) => setPersonId(Number(e.target.value))} disabled={existing !== undefined}>
+          <select value={personId} onChange={(e) => setPersonId(Number(e.target.value))} disabled={existing !== undefined || on !== undefined}>
             {cast.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}

@@ -130,6 +130,8 @@ export const href = {
   worlds: (): string => "#/",
   /** A page of a world: over the story while one of its stories is open, and the world's own otherwise. Its stories are always the world's own. */
   world: (worldId: string, section: WorldSection = "stories"): string => worldPage(worldId, section),
+  /** One character's page, opened over the list of them, at one of its tabs. */
+  person: (worldId: string, personId: number, tab = ""): string => `${worldPage(worldId, "people")}/${personId}${tab ? `/${tab}` : ""}`,
   /** The list of a world's pages, for a screen too narrow to show it beside one of them. */
   worldPages: (worldId: string): string => `${world(worldId)}/pages`,
   /**

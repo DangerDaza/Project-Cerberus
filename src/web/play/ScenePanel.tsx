@@ -110,6 +110,7 @@ export function ScenePanel({ state, busy, actions, said }: { state: PlayState; b
               <CastRow
                 key={c.personId}
                 person={person}
+                page={href.person(state.world.id, person.id)}
                 member={c}
                 isPlayer={isPlayer}
                 busy={busy}
@@ -213,6 +214,7 @@ export function ScenePanel({ state, busy, actions, said }: { state: PlayState; b
 
 function CastRow({
   person,
+  page,
   member,
   isPlayer,
   busy,
@@ -227,6 +229,8 @@ function CastRow({
   onLeave,
 }: {
   person: Person;
+  /** The address of their own page. */
+  page: string;
   member: CastMember;
   isPlayer: boolean;
   busy: boolean;
@@ -257,7 +261,10 @@ function CastRow({
     <li className="cast-item">
       <div className="cast-main">
         <div className="cast-name">
-          <span>{person.name}</span>
+          {/* Their name leads to their own page, which lies over the story. */}
+          <a className="cast-page" href={page} data-their-page={person.name}>
+            {person.name}
+          </a>
           {isPlayer && <span className="badge badge-accent">you</span>}
           {hurt && (
             <span className="badge" data-stands={stands?.standing.state}>

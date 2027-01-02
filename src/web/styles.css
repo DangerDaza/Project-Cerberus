@@ -2341,6 +2341,15 @@ details[open] > summary {
   font-weight: var(--strong);
 }
 
+.cast-page {
+  color: inherit;
+  text-decoration: none;
+}
+
+.cast-page:hover {
+  text-decoration: underline;
+}
+
 .cast-away .cast-name {
   font-weight: var(--weight);
   color: var(--k3);
@@ -9919,17 +9928,146 @@ dialog.modal > .modal-box:has(> .modal-body > .workshop) {
   padding-bottom: 32px;
 }
 
+/* The fields that are saved with Save are one form; its tabs lie among the others. */
+.workshop-form {
+  display: contents;
+}
+
 /* The tabs and the words that save stay in reach while a long tab goes by between them. */
-.workshop-tabs {
+.workshop-rows {
   position: sticky;
   top: 0;
   z-index: 1;
   display: flex;
-  flex-wrap: wrap;
-  gap: 0 20px;
+  flex-direction: column;
   padding-top: 6px;
   border-bottom: var(--rule) solid var(--hair);
   background: var(--ground);
+}
+
+/* Two rows, each under its name: what you write about them, and what the story has made of them. */
+.workshop-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.workshop-row:has(> .workshop-row-name) {
+  grid-template-columns: 7.5em minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 14px;
+}
+
+.workshop-row-name {
+  margin: 0;
+  font-size: var(--small);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--k3);
+}
+
+.workshop-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+/* How much a tab of the story holds. */
+.tab-count {
+  margin-left: 5px;
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+  color: var(--k3);
+}
+
+/* What is in a tab, said only where the tabs are a list. */
+.tab-about,
+.workshop-all {
+  display: none;
+}
+
+/* On a narrow screen the tabs are a list of their own: each part with a line of what is in it. */
+.workshop-editor[data-at="list"] .workshop-pane,
+.workshop-editor[data-at="part"] .workshop-rows {
+  display: none;
+}
+
+.workshop-editor[data-at="list"] .workshop-rows {
+  position: static;
+  gap: 18px;
+  border-bottom: 0;
+}
+
+.workshop-editor[data-at="list"] .workshop-row {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 2px;
+}
+
+.workshop-editor[data-at="list"] .workshop-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.workshop-editor[data-at="list"] .workshop-tabs button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+  padding: 10px 0;
+  border-bottom: var(--rule) solid var(--hair);
+  color: var(--k1);
+  font-size: inherit;
+  text-align: left;
+}
+
+.workshop-editor[data-at="list"] .tab-count {
+  grid-area: 1 / 2;
+  margin: 0;
+}
+
+.workshop-editor[data-at="list"] .tab-about {
+  display: block;
+  grid-area: 2 / 1 / 3 / 3;
+  font-size: var(--small);
+  color: var(--k3);
+}
+
+.workshop-editor[data-at="part"] .workshop-all {
+  display: block;
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--k2);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* What the scene tracker has of them now. */
+.workshop-stage-words .workshop-now {
+  font-size: var(--small);
+  color: var(--k2);
+}
+
+/* What they wear, carry and own, each under its word. */
+.held {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.held h4,
+.heard-of h4 {
+  margin: 0;
+}
+
+.person-fold > summary {
+  padding: 8px 0;
+  cursor: pointer;
+}
+
+.person-fold[open] > summary {
+  margin-bottom: 12px;
 }
 
 .workshop-pane {
@@ -10046,6 +10184,14 @@ dialog.modal > .modal-box:has(> .modal-body > .workshop) {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(calc(84px * var(--text-scale)), 1fr));
     gap: 0 8px;
+  }
+
+  .workshop-row:has(> .workshop-row-name) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workshop-row + .workshop-row {
+    margin-top: 6px;
   }
 
   .workshop-tabs button {

@@ -595,6 +595,8 @@ export const api = {
   /** Asks an AI once which stat blocks the latest of the story calls for, and how many. Nobody is brought in by it. */
   bookOpponentsFill: (worldId: string, storyId: number) => call<OpponentsFilled>("POST", `${storyPath(worldId, storyId)}/book/opponents/fill`, {}),
 
+  /** Everyone's tags in a world. A sealed one is never among them: the server does not hand it over. */
+  conditions: (worldId: string) => call<{ conditions: Condition[] }>("GET", `${worldPath(worldId)}/conditions`),
   giveCondition: (worldId: string, personId: number, input: ConditionInput) =>
     call<{ conditions: Condition[] }>("POST", `${worldPath(worldId)}/people/${personId}/conditions`, input),
   endCondition: (worldId: string, conditionId: number, reason: string, storyId: number | null) =>

@@ -205,7 +205,7 @@ function WorldPage({
       {section === "atlas" && <Atlas world={world} storyId={storyId} notes={notes} />}
       {section === "happened" && <Happened world={world} />}
       {section === "plots" && <Plots world={world} />}
-      {section === "people" && <People world={world} onChange={onChange} onWorld={onWorld} />}
+      {section === "people" && <People world={world} storyId={storyId} onChange={onChange} onWorld={onWorld} />}
       {section === "web" && <Web world={world} onWorld={onWorld} />}
       {section === "things" && <Belongings world={world} />}
       {section === "revenge" && <Revenge world={world} />}
