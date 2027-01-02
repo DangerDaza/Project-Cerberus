@@ -28,8 +28,26 @@ import { upFrom } from "../db/places.ts";
 import { keepNewPlaces, placeMade } from "./newplaces.ts";
 import { addPlot } from "../rules/plots.ts";
 
+/** Whether who is what to whom is kept from what stories show: Relationships, in Settings. */
 export const getLinks = (app: AppDb): boolean => app.getSetting<boolean>("links.on", true) === true;
-export const setLinks = (app: AppDb, on: boolean): void => app.setSetting("links.on", on);
+/**
+ * Whether what people have on them is kept from what stories show: Inventory,
+ * in Settings. The two were one switch once, so a world that has never set
+ * this one goes by the other, which is how it stood.
+ */
+export const getThings = (app: AppDb): boolean => app.getSetting<boolean | null>("links.things", null) ?? getLinks(app);
+export function setLinks(app: AppDb, on: boolean): void {
+  // The first time one of the two is set, the other is written down as it stood: neither moves with the other.
+  if (app.getSetting<boolean | null>("links.things", null) === null) app.setSetting("links.things", getLinks(app));
+  app.setSetting("links.on", on);
+}
+export const setThings = (app: AppDb, on: boolean): void => app.setSetting("links.things", on);
+/** Whether a reply is read for either at all. One request answers for both, and for the places a story makes up. */
+export const linksRead = (app: AppDb): boolean => getLinks(app) || getThings(app);
+/** What of a reading is kept: ties while Relationships is on, belongings while Inventory is. A death and a new place are kept either way. */
+export function keptOf(found: FoundLinks, on: { ties: boolean; things: boolean }): FoundLinks {
+  return { ...found, ...(on.ties ? {} : { factions: [], links: [], ended: [] }), ...(on.things ? {} : { things: [], gone: [] }) };
+}
 
 /** How much is told of one person's own ties, and how much of what they have on them. */
 const TIES_EACH = 5;
@@ -220,7 +238,8 @@ export const workedOut = (world: WorldDb): string => world.getMeta(WORKED_OUT);
  * many links are new.
  */
 export async function workOut(app: AppDb, world: WorldDb): Promise<number> {
-  if (!getLinks(app)) throw new UserError("Links are switched off. Switch them on in Settings.", 409);
+  const [ties, things] = [getLinks(app), getThings(app)];
+  if (!ties && !things) throw new UserError("Relationships and Inventory are both switched off. Switch one on in Settings, under Memory.", 409);
   if (working.has(world.id)) throw new UserError("The links of this world are being worked out right now.", 409);
   const job = linksJob(app);
   if (!job) throw new UserError("No AI is set up to work anything out. Add a connection in Settings.", 409);
@@ -235,8 +254,9 @@ export async function workOut(app: AppDb, world: WorldDb): Promise<number> {
     if (costUsd) app.addCost(costUsd);
     if (result.problem === "refusal") throw new UserError("The AI declined to work out this world's links.", 502);
     const text = [pages.world, ...pages.people.map((p) => p.text), ...pages.places.map((p) => p.text), ...pages.lore].join("\n");
-    const found = readLinkStart(result.text, { people, places: world.listPlaces(), factions: listFactions(world) }, text);
-    if (!found) throw new UserError("The AI wrote nothing that could be read. Nothing was changed. Try again.", 502);
+    const read = readLinkStart(result.text, { people, places: world.listPlaces(), factions: listFactions(world) }, text);
+    if (!read) throw new UserError("The AI wrote nothing that could be read. Nothing was changed. Try again.", 502);
+    const found = { ...read, ...(ties ? {} : { factions: [], links: [] }), ...(things ? {} : { things: [] }) };
     return world.db.transaction(() => {
       let added = 0;
       for (const f of found.factions) factionNamed(world, f.name, f.about);
@@ -256,7 +276,7 @@ export async function workOut(app: AppDb, world: WorldDb): Promise<number> {
 
 /** As a story begins or goes on in a world whose links were never worked out: once, in the background, and never in anything's way. */
 export async function workOutOnce(app: AppDb, world: WorldDb): Promise<void> {
-  if (tried.has(world.id) || !getLinks(app) || workedOut(world) || working.has(world.id) || !linksJob(app) || world.listPeople().length < 2) return;
+  if (tried.has(world.id) || !linksRead(app) || workedOut(world) || working.has(world.id) || !linksJob(app) || world.listPeople().length < 2) return;
   tried.add(world.id);
   try {
     await workOut(app, world);
@@ -296,7 +316,19 @@ export function wayBetween(bonds: readonly Held[], from: number, to: number): He
 }
 
 /** How those who are here hang together, what they have on them, and who among them has a death to answer. Empty when there is nothing. */
-export function linkLines(world: WorldDb, storyId: number, presentIds: readonly number[], opts: { /** Kinds of entry that say how far one trusts another by now, in place of a tie that says so. */ trustIn?: string } = {}): string {
+export function linkLines(
+  world: WorldDb,
+  storyId: number,
+  presentIds: readonly number[],
+  opts: {
+    /** Kinds of entry that say how far one trusts another by now, in place of a tie that says so. */
+    trustIn?: string;
+    /** Left out when Relationships is switched off: how people are tied, and who has a death to answer. */
+    ties?: boolean;
+    /** Left out when Inventory is switched off: what they have on them. */
+    things?: boolean;
+  } = {},
+): string {
   const story = world.getStory(storyId);
   if (!story) return "";
   syncPacks(world);
@@ -349,7 +381,8 @@ export function linkLines(world: WorldDb, storyId: number, presentIds: readonly 
     }
   }
   const part = (head: string, list: string[]): string => (list.length > 0 ? `${head}\n${list.join("\n")}` : "");
-  return [part("How the people here are tied:", lines), part("What they have on them:", things), part("Who has a death to answer:", grudges.slice(0, 6))].filter(Boolean).join("\n");
+  const [ties, has] = [opts.ties !== false, opts.things !== false];
+  return [ties ? part("How the people here are tied:", lines) : "", has ? part("What they have on them:", things) : "", ties ? part("Who has a death to answer:", grudges.slice(0, 6)) : ""].filter(Boolean).join("\n");
 }
 
 /** Around the lines above, so that the narrator knows what to do with them. */
@@ -436,6 +469,7 @@ export function webView(app: AppDb, world: WorldDb, storyId: number | null = nul
     deaths: at === null ? [] : deathViews(world, at),
     stories: storiesShown(world),
     on: getLinks(app),
+    has: getThings(app),
     workedOut: workedOut(world),
     working: working.has(world.id),
   };

@@ -1,19 +1,15 @@
 // Which world Settings is showing, and having it set as another world is.
 
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import type { WorldSummary } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { useApp } from "../App.tsx";
 import { Button, Field, Modal, Notice } from "../ui.tsx";
 
-export function SettingsWorld({ onCopied }: { onCopied: () => void }) {
+export function SettingsWorld({ worlds, onCopied }: { /** Every world there is: Settings asks once, for this and for the name over each page. */ worlds: WorldSummary[]; onCopied: () => void }) {
   const { app, setApp } = useApp();
-  const [worlds, setWorlds] = useState<WorldSummary[]>([]);
   const [copying, setCopying] = useState(false);
   const id = useId();
-  useEffect(() => {
-    void api.worlds().then((w) => setWorlds(w.worlds), () => undefined);
-  }, []);
   const here = worlds.find((w) => w.id === app.settingsOf);
   if (!here) return null;
   const others = worlds.filter((w) => w.id !== here.id);

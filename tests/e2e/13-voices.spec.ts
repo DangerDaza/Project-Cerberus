@@ -219,7 +219,7 @@ test("when a voice service lets a line down, the reading ends and says why in th
   await page.route("**/speak", async (route) => {
     asked++;
     if ((route.request().postDataJSON() as { block: number }).block === 1) {
-      await route.fulfill({ status: 424, contentType: "application/json", body: JSON.stringify({ error: "Hum refused the key. It said: “This request exceeds your quota.” Check the key in Settings, under Voices." }) });
+      await route.fulfill({ status: 424, contentType: "application/json", body: JSON.stringify({ error: "Hum refused the key. It said: “This request exceeds your quota.” Check the key in Settings, under Voice." }) });
     } else await route.continue();
   });
   await press(rows(page).first(), "Listen from here");

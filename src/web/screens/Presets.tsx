@@ -143,7 +143,9 @@ export function PresetsSection() {
   return (
     <section className="section" id="settings-presets" data-presets>
       <div className="section-head">
-        <h3>Presets</h3>
+        <h3>
+          Manage presets <span className="badge">Every world</span>
+        </h3>
         <div className="row">
           <Button
             onClick={() =>
@@ -168,8 +170,9 @@ export function PresetsSection() {
       </div>
       <p className="muted">
         A preset is a set of switches for how the story is written, saved under
-        a name, with room for your own notes. Each world picks one on its About
-        page. What the narrator's job is stays the same whichever is picked.
+        a name, with room for your own notes. Every world shares the list, and
+        each picks one of them above, as its preset. What the narrator's job is
+        stays the same whichever is picked.
         "Open a preset file" also takes a SillyTavern chat preset and shows you
         what of it can come over.
       </p>

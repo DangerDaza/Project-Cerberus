@@ -4,14 +4,21 @@
 
 import { CORE_PIECES, type CoreId, type CoreView } from "../shared/core.ts";
 import type { AppDb } from "./db/appdb.ts";
-import { getLinks, setLinks } from "./links/web.ts";
+import { linksRead, setLinks, setThings } from "./links/web.ts";
 import { getNewcomers, setNewcomers } from "./newcomers/keeping.ts";
 import { getBetween, setBetween } from "./rules/between.ts";
 
 const SWITCH: Record<CoreId, { get: (app: AppDb) => boolean; set: (app: AppDb, on: boolean) => void }> = {
   notes: { get: (app) => app.getNoteTaker().enabled, set: (app, on) => app.setNoteTaker({ ...app.getNoteTaker(), enabled: on }) },
   tracker: { get: (app) => app.getTracker().enabled, set: (app, on) => app.setTracker({ ...app.getTracker(), enabled: on }) },
-  links: { get: getLinks, set: setLinks },
+  // One piece here, two switches in Settings (Relationships and Inventory): on while either is, and turned together.
+  links: {
+    get: linksRead,
+    set: (app, on) => {
+      setLinks(app, on);
+      setThings(app, on);
+    },
+  },
   between: { get: (app) => getBetween(app).on, set: (app, on) => void setBetween(app, { on }) },
   newcomers: { get: getNewcomers, set: setNewcomers },
 };

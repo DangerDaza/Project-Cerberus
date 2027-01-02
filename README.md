@@ -1163,7 +1163,9 @@ for each place, over every story, and a person's page has the same.
 
 Nothing from a sealed story, and no private note, is on any of them.
 
-It is on. Settings, under "Links", switches it off. People the narrator makes
+Both halves are on, and each has a switch of its own in Settings, under
+Memory: **Relationships** for who is what to whom, and **Inventory** for who
+has what. Either works with the other off. People the narrator makes
 up now get a page of their own unless you switch that off, and talk passes
 only between people who have something to do with each other.
 

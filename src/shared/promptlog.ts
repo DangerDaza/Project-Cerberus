@@ -11,7 +11,7 @@ export const LOG_JOBS: Record<LogJob, string> = {
   notes: "Notes on a reply",
   scene: "The account of a scene",
   tracker: "The scene tracker",
-  links: "Links",
+  links: "Relationships and Inventory",
   heads: "One of the two heads",
   pretend: "The pretend player",
   ideas: "Ideas for what to do next",

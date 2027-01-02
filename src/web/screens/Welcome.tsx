@@ -202,7 +202,7 @@ function LookStep() {
           );
         })}
       </ul>
-      <p className="fine">The look can be changed at any time in Settings, under The look, where you can also make one of your own.</p>
+      <p className="fine">The look can be changed at any time in Settings, under Appearance, where you can also make one of your own.</p>
     </section>
   );
 }

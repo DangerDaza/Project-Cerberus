@@ -10,7 +10,7 @@ export const CORE_PIECES = [
     id: "notes",
     name: "The story's memory",
     does: "Writes down what matters from each reply, so that a long story is not forgotten.",
-    breaks: "Nothing new will be remembered. Once a scene is long past, the narrator won't know what happened in it. The world's clock, the links and how people get on all rest too.",
+    breaks: "Nothing new will be remembered. Once a scene is long past, the narrator won't know what happened in it. The world's clock, Relationships, Inventory and how people get on all rest too.",
   },
   {
     id: "tracker",
@@ -20,9 +20,9 @@ export const CORE_PIECES = [
   },
   {
     id: "links",
-    name: "Links",
-    does: "Keeps who is tied to whom, and to which places and groups.",
-    breaks: "New ties between people, places and groups won't be kept, so somebody may not know their own sister's new husband. Ties already kept stay.",
+    name: "Relationships and Inventory",
+    does: "Keeps who is tied to whom, to which places and groups, and who has what. Each has a switch of its own under Memory, and this one turns both.",
+    breaks: "New ties between people, places and groups won't be kept, so somebody may not know their own sister's new husband. Nor will what anybody picks up or hands on. What is already kept stays.",
   },
   {
     id: "between",

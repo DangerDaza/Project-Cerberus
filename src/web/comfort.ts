@@ -211,9 +211,9 @@ export function skipToPage(): void {
   to.scrollIntoView({ block: "start" });
 }
 
-/** One part of Settings was opened from its list: take the keyboard to its heading. */
+/** One section of Settings, or one row of it, was opened from a list: take the keyboard to its heading. */
 export function takeToPart(part: HTMLElement): void {
   if (!now.way) return;
-  const head = part.querySelector<HTMLElement>("h2, h3");
+  const head = part.querySelector<HTMLElement>("h1, h2, h3, h4");
   if (head) takeTo(head);
 }

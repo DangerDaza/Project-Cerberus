@@ -20,3 +20,8 @@ export function storyBefore(): { worldId: string; storyId: number } | null {
   const found = /^#\/world\/([^/]+)\/story\/(\d+)(\/|$)/.exec(beforeSettings);
   return found ? { worldId: decodeURIComponent(found[1]!), storyId: Number(found[2]) } : null;
 }
+
+/** The page Settings was opened from: an address, or nothing when Settings was the first page opened. */
+export function placeBeforeSettings(): string {
+  return beforeSettings;
+}

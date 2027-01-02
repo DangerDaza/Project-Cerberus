@@ -86,7 +86,7 @@ export function PicturesSection() {
       <div className="form">
         {pick("portrait", "Draw portraits with", "Drawn on a person's own page, with Draw a picture.")}
         {pick("scene", "Draw scenes with", "Drawn in a story, with Picture this beside a reply. Draw again, under a picture, can use another way for that one.")}
-        <Field label="Draw scenes by themselves" hint="The note-taker's AI describes the moment first, which is one more request to it for each picture.">
+        <Field label="Draw scenes by themselves" hint="The AI that does Memory describes the moment first, which is one more request to it for each picture.">
           <select value={job.every} onChange={(e) => save({ every: Number(e.target.value) })}>
             {EVERY_CHOICES.map((n) => (
               <option key={n} value={n}>
