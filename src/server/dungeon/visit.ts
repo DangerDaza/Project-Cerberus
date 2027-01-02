@@ -202,3 +202,6 @@ function farIn(d: Dungeon, ground: Ground, at: Square): Square {
   const far = (s: Square): number => Math.hypot(s.x - at.x, s.y - at.y);
   return all.sort((a, b) => far(b) - far(a))[0] ?? at;
 }
+
+/** Whether the story's party is down in a dungeon. */
+export const inDungeon = (world: WorldDb, storyId: number): boolean => visitOf(world.listMessages(storyId)) !== null;

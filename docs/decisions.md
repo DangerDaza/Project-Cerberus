@@ -7765,6 +7765,14 @@ story's page.
 moved the map when the mouse slipped. The right button looks around now. A
 finger still does both, and a quick tap that slipped is a tap.
 
+**Du11. Undo on the map never reaches the story.** 2027-01-02. The owner's,
+after it took about 25 lines of their story while the map seemed to stand
+still. Undo down there stops at the line the party went in with, says what it
+took back, and has *Put it back* beside it. Going in is not undone there: the
+stairs lead out. What was done on the map before something was said used to
+come off with those words, all at once. It comes off a step at a time now, on
+the story's page too.
+
 ## The test scenes
 
 **Ts1. Five scenes, played again after each change.** 2027-01-01. The five are

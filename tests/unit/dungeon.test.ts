@@ -258,6 +258,47 @@ describe("in a story", () => {
     does({ do: "leave" });
   });
 
+  it("never takes the story back with the map's Undo, however often it is pressed, and gives back a step at a time what was done before something was said", async () => {
+    const words = () => t.play.getState(t.world, storyId).messages.map((m) => m.text);
+    const says = async (text: string): Promise<void> => {
+      t.play.send(t.world, storyId, { text, note: "" });
+      await t.play.settled(t.world, storyId);
+    };
+    await says("We need a light.");
+    await says("And some rope.");
+    const before = words();
+    does({ do: "enter", dungeon: "crypt", party: [] });
+    await linesCame();
+    const entered = t.play.getState(t.world, storyId).messages.findLast((m) => m.deed?.do === "enter")!;
+    use("hall-door");
+    await says("Is anyone there?");
+    does({ do: "move", to: { x: 17, y: 14 } });
+    const all = words();
+    const took: string[] = [];
+    let refused = 0;
+    for (let i = 0; i < 25; i++) {
+      try {
+        took.push(t.play.undo(t.world, storyId, entered.id).took);
+      } catch (err) {
+        expect(String(err)).toContain("nothing more to take back in here");
+        refused++;
+      }
+    }
+    expect(took).toEqual([all.at(-1), "Is anyone there?", CRYPT.doors.find((d) => d.id === "hall-door")!.tells, all[before.length + 1]]);
+    expect(refused).toBe(21);
+    expect(words()).toEqual([...before, entered.text]);
+    expect(now().open).toEqual([]);
+    // All of it can be put back, and what was done before the words belongs to them again.
+    for (const _ of took) t.play.redo(t.world, storyId);
+    expect(words()).toEqual(all);
+    expect(t.world.pendingEvents(storyId)).toHaveLength(1);
+    // On the story's own page the words come off by themselves too, and then Undo goes on as it always did.
+    for (const _ of [1, 2, 3, 4, 5]) t.play.undo(t.world, storyId);
+    expect(words()).toEqual(before);
+    t.play.undo(t.world, storyId);
+    expect(words().length).toBeLessThan(before.length);
+  });
+
   it("tells the narrator where they stand and what they do not know yet, and only while they are down there", async () => {
     does({ do: "enter", dungeon: "crypt", party: [sarah] });
     use("hall-door");

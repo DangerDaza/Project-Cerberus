@@ -838,6 +838,13 @@ export interface SinceScene {
   moreNews: number;
 }
 
+/** What Undo took off a story: what the player had written, to be put back on the line, and the words of what came off. */
+export interface TakenBack {
+  text: string;
+  note: string;
+  took: string;
+}
+
 export interface PlayState {
   /** The dungeon the party is in, or those it could go into. Null in a world that is not played the Full way. */
   dungeon: DungeonView | null;
