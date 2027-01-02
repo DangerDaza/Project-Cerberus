@@ -15,13 +15,13 @@ export interface Quick {
   hides: boolean;
 }
 
-/** Which of the three somebody's sheet, as it is now, takes for a Bonus Action. */
-export function quickOf(sheet: Sheet): Quick {
+/** Which of the three somebody's sheet, as it is now, takes for a Bonus Action. `gloom`: they stand out of Bright Light (rulebook-lit.ts). */
+export function quickOf(sheet: Sheet, gloom = false): Quick {
   const s = classStateOf(sheet);
   const rogue = levelIn(s, "rogue") >= 2;
   const both = rogue || levelIn(s, "monk") >= 2;
   const own = (id: FeatureId): boolean => hasFeature(sheet.features, id);
-  return { dash: both || own("quick-dash"), slips: both || own("quick-slip"), hides: rogue || own("quick-hide") };
+  return { dash: both || own("quick-dash"), slips: both || own("quick-slip"), hides: rogue || own("quick-hide") || (gloom && own("gloom-hide")) };
 }
 
 /** "Running or slipping away takes only their Bonus Action, and so does hiding.", for the narrator. Empty for whoever has none of them. */

@@ -22,6 +22,7 @@ import {
   type PickedOpponent,
   type Sided,
 } from "../../shared/rulebook-encounter.ts";
+import { gmChoice } from "../../shared/rulebook-gm-choice.ts";
 import type { RuleHit } from "../../shared/rulebook.ts";
 import { api, messageOf } from "../api.ts";
 import { Button, Field, Notice, NumberInput } from "../ui.tsx";
@@ -169,7 +170,7 @@ export function Opponents({
 
   function bring(): void {
     if (picked.length === 0) return;
-    void onBring({ list: picked.map((p) => ({ id: p.id, count: p.count })) }).then((ok) => {
+    void onBring({ list: picked.map((p) => ({ id: p.id, count: p.count, ...(p.choice ? { choice: p.choice } : {}) })) }).then((ok) => {
       if (ok) setPicked([]);
     });
   }
@@ -247,6 +248,22 @@ export function Opponents({
                 <Button look="quiet" small aria-label={`Leave ${p.name} out`} onClick={() => setPicked((list) => list.filter((x) => x.id !== p.id))}>
                   Leave out
                 </Button>
+                {gmChoice(p.id) && (
+                  <select
+                    className="opponents-choice"
+                    aria-label={`${gmChoice(p.id)!.label}, for ${p.name}`}
+                    value={p.choice ?? ""}
+                    onChange={(e) => setPicked((list) => list.map((x) => (x.id === p.id ? { ...x, choice: e.target.value } : x)))}
+                    data-opponent-choice
+                  >
+                    <option value="">{gmChoice(p.id)!.label}: the app picks</option>
+                    {gmChoice(p.id)!.options.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
             ))}
           </div>

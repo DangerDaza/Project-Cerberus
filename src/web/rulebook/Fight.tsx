@@ -18,7 +18,10 @@ import { cx } from "../lib.ts";
 import { Button, Field, Fold } from "../ui.tsx";
 import type { OwnGround } from "../../shared/rulebook-own-ground.ts";
 import { STORY_GROUND } from "../../shared/rulebook-ground-make.ts";
-import { GroundPick, groundName } from "./FightMap.tsx";
+import { NO_MAP, GroundPick, LightPicks, groundName } from "./FightMap.tsx";
+import { LIGHT_NAME, type LightPick } from "../../shared/rulebook-lit.ts";
+import { hasLair } from "../../shared/rulebook-actwords.ts";
+import { listed } from "../../shared/rulebook-rest.ts";
 import { HowHard, Opponents } from "./Opponents.tsx";
 
 const SIDE_NAME: Record<Side, string> = { with: "With you", against: "Against you" };
@@ -174,6 +177,10 @@ function FightStart({
   ground: string;
 }) {
   const [ground, setGround] = useState(before);
+  /** How light it is there, once the player says. */
+  const [light, setLight] = useState<LightPick | null>(null);
+  /** Whether it is in the lair of whoever in it has one. */
+  const [lair, setLair] = useState(false);
   const living = standing.filter((s) => s.standing.state !== "dead");
   /** Whose companion somebody is, when that person is here as well: they act in that one's turn, and come with them. */
   const holderOf = (s: StandingView): StandingView | undefined => living.find((x) => x.personId === sheets[s.personId]?.companion?.of);
@@ -191,6 +198,7 @@ function FightStart({
   };
   const set = (s: StandingView, change: Partial<Chosen>): void => setChosen((c) => ({ ...c, [s.personId]: { ...of(s), ...change } }));
   const fighters = alive.filter((s) => of(s).inIt);
+  const denned = fighters.filter((s) => hasLair(sheets[s.personId]));
   /** Those in it whose side nobody has said. */
   const unsaid = fighters.filter((s) => of(s).side === undefined);
   const ready = fighters.length >= 2 && unsaid.length === 0;
@@ -205,7 +213,7 @@ function FightStart({
   function submit(e: FormEvent): void {
     e.preventDefault();
     if (!ready) return;
-    send({ do: "start", fighters: fighters.map((s) => ({ personId: s.personId, side: of(s).side!, surprised: of(s).surprised })), ground });
+    send({ do: "start", fighters: fighters.map((s) => ({ personId: s.personId, side: of(s).side!, surprised: of(s).surprised })), ground, ...(light && ground !== NO_MAP ? { light } : {}), ...(lair && denned.length > 0 ? { lair: true as const } : {}) });
   }
 
   if (alive.length < 2) {
@@ -292,6 +300,18 @@ function FightStart({
         <summary>Where it is fought: {groundName(ground, grounds)}</summary>
         <GroundPick own={grounds} value={ground} onPick={setGround} disabled={working} />
       </Fold>
+      {ground !== NO_MAP && (
+        <Fold startsOpen={false} className="roll-fold" data-fight-light>
+          <summary>How light it is: {light ? LIGHT_NAME[light].toLowerCase() : "as the story has it"}</summary>
+          <LightPicks value={light} onPick={setLight} story disabled={working} />
+        </Fold>
+      )}
+      {denned.length > 0 && (
+        <label className="check" data-fight-lair>
+          <input type="checkbox" checked={lair} disabled={working} onChange={(e) => setLair(e.target.checked)} />
+          <span>It is fought in the lair of {listed(denned.map((s) => s.name))}, who can do more there</span>
+        </label>
+      )}
       {onClose && (
         <div className="row">
           {begin}

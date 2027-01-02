@@ -450,7 +450,7 @@ function meetFoes(world: WorldDb, storyId: number, sceneId: number, v: Visit, at
     const group = groupFor(world, party, foes);
     const kept = keptOf<KeptFoes>(world, foesKey(storyId), v.entered)?.rooms ?? {};
     const same = kept[foes.room]?.filter((f) => world.getPerson(f.personId)) ?? [];
-    who = same.length === group.length && same.every((f, i) => f.look === group[i]!.look) ? same : group.map((f) => ({ personId: makeOpponents(world, srd().entry(f.creature)!, 1)[0]!.id, look: f.look }));
+    who = same.length === group.length && same.every((f, i) => f.look === group[i]!.look) ? same : group.map((f) => ({ personId: makeOpponents(world, srd(), srd().entry(f.creature)!, 1)[0]!.id, look: f.look }));
     who.forEach((f, i) => places.set(f.personId, group[i]!));
     world.setMeta(foesKey(storyId), JSON.stringify({ entered: v.entered, rooms: { ...kept, [foes.room]: who } } satisfies KeptFoes));
   }

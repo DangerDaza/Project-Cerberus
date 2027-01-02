@@ -4,8 +4,10 @@
 //
 // Nothing here is sent to an AI: what the narrator reads is the line itself, unchanged.
 
+import { headCount } from "./rulebook-heads.ts";
+import { curseShort } from "./rulebook-curses.ts";
 import type { AttackRoll } from "./rulebook-attack.ts";
-import { areaOf } from "./rulebook-area.ts";
+import { areaOf, inArea } from "./rulebook-area.ts";
 import { commandShort } from "./rulebook-command.ts";
 import { bloodied, type BookEvent, type Stood } from "./rulebook-full.ts";
 import { eatenTo } from "./rulebook-armor.ts";
@@ -22,6 +24,7 @@ export function afterWords(stood: Stood): string {
   if (after.state === "dead") return before.state === "dead" ? "is dead" : "dies";
   // Somebody dying whom first aid or Spare the Dying reached: still down, and making no more Death Saving Throws.
   if (before.state === "dying" && after.state === "stable") return "is Stable, no longer dying";
+  if (after.turned) return `does not fall, and is ${/^[aeiou]/i.test(after.turned) ? "an" : "a"} ${after.turned} now`;
   if (after.state !== "up") return before.state === "up" ? "goes down" : after.state === "dying" ? "is down and dying" : "is down";
   const how = after.hp >= max ? "unhurt" : bloodied(after, max) ? "badly hurt" : "hurt";
   if (before.state === "dead") return `comes back to life, ${how}`;
@@ -32,6 +35,7 @@ export function afterWords(stood: Stood): string {
 export function didWords(e: BookEvent): string {
   if (e.type === "heal") return e.barred ? "cannot be healed" : e.raised ? `Hit Points and their maximum ${e.raised} higher` : `${e.amount} healed`;
   if (e.type !== "damage") return "";
+  if (e.bled) return `${e.taken} Hit Points lost`;
   return `${e.taken <= 0 ? "no harm" : `${e.taken}${e.kind ? ` ${e.kind}` : ""} damage`}${e.from ? ` from ${e.from}` : ""}`;
 }
 
@@ -45,6 +49,11 @@ export function givenShort(g: Given): string {
   if (g.what === "ac-least") return `Armor Class at least ${g.amount ?? 0}`;
   if (g.what === "hp-max") return `Hit Point maximum ${signed(g.amount ?? 0)}`;
   if (g.what === "eaten") return allEaten(g) ? `no ${g.word} left` : `${g.word} ${signed(-eatenTo(g.word ?? "", g.amount ?? 0).by)}`;
+  if (g.what === "split") return `${(g.amount ?? 1) > 1 ? `${g.amount} sizes` : "one size"} smaller`;
+  if (g.what === "accursed") return curseShort(g.curse, g.turned === true);
+  if (g.what === "aged") return `exhaustion ${g.amount ?? 1}`;
+  if (g.what === "limbs") return `${(g.amount ?? 1) > 1 ? `${g.amount} limbs` : "a limb"} short, exhaustion ${g.amount ?? 1}`;
+  if (g.what === "heads") return `${headCount(g.amount ?? 1)} head${g.amount === 1 ? "" : "s"}`;
   if (g.what === "drained") return `${ABILITY_NAME[g.ability as Ability] ?? ""} ${signed(g.amount ?? 0)}`;
   if (g.what === "duplicates") return `${g.amount ?? 0} duplicate${g.amount === 1 ? "" : "s"}`;
   if (g.what === "berries") return `holds ${g.amount ?? 0} ${g.amount === 1 ? "berry" : "berries"}`;
@@ -57,6 +66,7 @@ export function givenShort(g: Given): string {
   if (g.what === "falls") return `falls ${g.amount ?? 0} feet`;
   const words: Partial<Record<Given["what"], string>> = {
     flies: "can fly",
+    berserk: "berserk",
     deathward: "warded against death",
     bonded: "bonded, shares harm",
     flames: g.word === SHIELDS[1] ? "chill flames" : "warm flames",
@@ -69,6 +79,7 @@ export function givenShort(g: Given): string {
     ruled: g.word === "stay" ? "ruled, stands still" : g.word === "leave" ? "ruled, goes away" : "ruled, fights for the other side",
     swayed: g.word ? `told to ${g.word[0]!.toLowerCase()}${g.word.slice(1)}` : "swayed",
     driven: g.word === "toward" ? "drawn near next turn" : "driven off next turn",
+    lured: "walks to the song",
     confused: "confused",
     panicked: "runs each turn",
     calmed: "calm",
@@ -100,12 +111,14 @@ export function givenShort(g: Given): string {
     fended: "harder to hit",
     rattled: "next saving throw less",
     muddled: "rolls less",
+    unsettled: "worse Concentration",
     charged: g.coat ? "poison on a weapon" : "hits harder",
     barbed: "barbed",
     proofed: "proof against spells",
     hushed: "no Verbal spells",
     sundered: "next attack against them +5",
     "one-thing": "one thing a turn",
+    numbed: "numb with cold",
     slowed: "slowed",
     either: "an action or a Bonus Action",
     unmoved: `proof against ${g.source}`,
@@ -114,14 +127,19 @@ export function givenShort(g: Given): string {
     blessed: "blessed, +1d4",
     baned: "baned, -1d4",
     enfeebled: "enfeebled, -1d8 damage",
-    within: `in ${areaOf(g.source)}`,
+    within: inArea(g.source),
     emanates: `with ${areaOf(g.source)} around them`,
     lays: `keeps ${areaOf(g.source)}`,
     lit: "outlined, easier to hit",
+    glows: g.glow ? "ablaze" : g.cast ? `sheds light, ${g.source}` : g.word === "down" ? `lit ${g.source.toLowerCase()} set down` : `holds a lit ${g.source.toLowerCase()}${g.word === "low" ? ", hood lowered" : ""}`,
+    darksight: `sees ${g.amount ?? 0} feet in the dark`,
     seared: "seared, burns each turn",
     burning: "on fire",
+    bleeding: "bleeding",
     oiled: "covered in oil",
     attached: "something clings to them",
+    swallowed: g.slain ? "inside what swallowed them, and can climb out" : g.breaks !== undefined ? "engulfed" : "swallowed whole",
+    swept: "swept up",
     choking: g.amount ? `cannot breathe, exhaustion ${g.amount}` : "cannot breathe",
     unhealed: "cannot be healed",
     guarded: "protected from evil and good",
