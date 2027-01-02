@@ -4,9 +4,11 @@
 // words what does it and how bad it is. The dice, the difficulty and what
 // becomes of everybody are the app's.
 
-import { DAMAGE_TYPES, damageTypeFrom } from "../../shared/rulebook-full.ts";
+import type { Ability } from "../../shared/rulebook.ts";
+import { DAMAGE_TYPES, damageTypeFrom, type DamageType } from "../../shared/rulebook-full.ts";
 import { fallDice } from "../../shared/rulebook-aloft.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
+import type { Given } from "../../shared/rulebook-lasting.ts";
 import { harmDice, HARMS, HARM_ABILITIES, WATER_DC, type RawHarmCall } from "../../shared/rulebook-harm.ts";
 import { abilityModifier, incapacitated } from "../../shared/rulebook-play.ts";
 import type { AiTool } from "../ai/types.ts";
@@ -50,7 +52,7 @@ export const HARM_TOOL: AiTool = {
 
 type Someone = { id: number; name: string };
 
-const helpless = (world: WorldDb, storyId: number, id: number): boolean =>
+export const helpless = (world: WorldDb, storyId: number, id: number): boolean =>
   incapacitated(conditionsFor(countedConditions(world, storyId, id).map((c) => c.name), standingIn(world, storyId, id).standing));
 
 /** Deals one harm to everybody it reaches. `find` knows people by the names the narrator gives; `say` writes a line of the app's own. */
@@ -123,21 +125,52 @@ function strike(world: WorldDb, storyId: number, p: Someone, call: RawHarmCall, 
     changeHitPoints(world, storyId, { personId: p.id, action: "damage", amount: rolled, ...(kind ? { kind } : {}) }, { writing: false, from: call.by, why: [`From ${call.by}.`] });
     return;
   }
+  harmSaved(world, storyId, p, { by: call.by, save: call.save, dc: size.dc, thrown, sides: size.sides, kind, halves: true });
+}
+
+/** Harm a saving throw is made against: what it is, and what a success does to it. */
+export interface SavedHarm {
+  by: string;
+  save: Ability;
+  dc: number;
+  /** The dice as they fell, and what kind of dice. */
+  thrown: readonly number[];
+  sides: number;
+  kind: DamageType | "";
+  /** A success halves it. False: it is then not hurt at all. */
+  halves: boolean;
+  /** The conditions the saving throw is made to avoid, by key. */
+  against?: string[];
+  /** What a failure leaves on them, and what is said of it. */
+  leaves?: { gives: Given[]; says: string };
+}
+
+/** Somebody's saving throw against harm, with what it does to them, in one line. Answers whether they made it. */
+export function harmSaved(world: WorldDb, storyId: number, p: Someone, h: SavedHarm): boolean {
+  const rolled = h.thrown.reduce((a, b) => a + b, 0);
   // classes/rogue/rogue-class-features/level-7-evasion: no damage on a success and half on a failure, and not while Incapacitated.
-  const evades = call.save === "dex" && hasFeature(sheetIn(world, storyId, p.id).features, "evasion") && !helpless(world, storyId, p.id);
-  rollCheckNow(
+  // It is for what "allows you to make a Dexterity saving throw to take only half damage".
+  const evades = h.halves && h.save === "dex" && hasFeature(sheetIn(world, storyId, p.id).features, "evasion") && !helpless(world, storyId, p.id);
+  const made = h.halves ? Math.floor(rolled / 2) : 0;
+  const roll = rollCheckNow(
     world,
     storyId,
-    { personId: p.id, kind: "save", ability: call.save, dc: size.dc, label: call.by },
+    { personId: p.id, kind: "save", ability: h.save, dc: h.dc, label: h.by, ...(h.against ? { against: h.against } : {}) },
     {
       writing: false,
       settles: true,
+      ...(h.leaves ? { gives: (success: boolean) => (success ? [] : h.leaves!.gives) } : {}),
       hurts: (success) => {
-        const amount = evades ? (success ? 0 : Math.floor(rolled / 2)) : success ? Math.floor(rolled / 2) : rolled;
-        const says = [`${call.by[0]!.toUpperCase()}${call.by.slice(1)}: ${size.count}d${size.sides}, ${thrown.join(" + ")}${amount === rolled ? "" : `, and ${amount} of it reaches them`}.`, ...(evades ? ["Evasion."] : [])];
-        const hurt = amount > 0 ? hurtNow(world, storyId, p.id, amount, kind, { from: call.by }) : null;
+        const amount = evades ? (success ? 0 : Math.floor(rolled / 2)) : success ? made : rolled;
+        const says = [
+          `${h.by[0]!.toUpperCase()}${h.by.slice(1)}: ${h.thrown.length}d${h.sides}, ${h.thrown.join(" + ")}${amount === rolled ? "" : `, and ${amount} of it reaches them`}.`,
+          ...(evades ? ["Evasion."] : []),
+          ...(!success && h.leaves ? [h.leaves.says] : []),
+        ];
+        const hurt = amount > 0 ? hurtNow(world, storyId, p.id, amount, h.kind, { from: h.by }) : null;
         return { ...(hurt ?? {}), says };
       },
     },
   );
+  return roll.check?.success === true;
 }

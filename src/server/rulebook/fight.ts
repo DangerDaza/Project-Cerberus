@@ -749,6 +749,8 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
   // The narrator's call it begins at is kept with what was asked, should the line be made again.
   const called = opts.called ?? (r.called as typeof opts.called);
   beginRoll("fight", called ? { ...r, called } : raw);
+  /** What it is about, in the narrator's words or a dungeon's. */
+  const why = called?.why ?? (typeof r.why === "string" ? r.why.slice(0, 200) : "");
 
   if (r.do === "start") {
     if (state) throw new UserError("A fight is already on. End it before another begins.", 409);
@@ -762,7 +764,7 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
       const person = holder && here.includes(id) && !list.some((f) => f.personId === id) && list.length < FIGHTERS_MOST ? world.getPerson(id) : undefined;
       if (holder && person) list.push({ personId: id, name: person.name, side: holder.side, surprised: holder.surprised });
     }
-    const ground = groundAsked(world, storyId, r.ground, called?.why);
+    const ground = groundAsked(world, storyId, r.ground, why);
     if (list.length < 2) throw new UserError("A fight needs at least two people in it.");
     if (list.length > FIGHTERS_MOST) throw new UserError(`A fight holds ${FIGHTERS_MOST} people at most.`);
     const owns: OwnDone[] = [];
@@ -774,7 +776,7 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
     if (rolled.length < 2) throw new UserError("A fight needs at least two people in it.");
     const first = nextUp(fighters, -1, 1, noTurnIn(world, storyId, fighters));
     if (!first) throw new UserError("Nobody named for the fight can take a turn.", 409);
-    write(world, storyId, scene.id, { type: "start", fighters, turn: first.turn, skipped: first.skipped, ...(called ? { called: called.id, why: called.why } : {}) }, first.turn, owns, ground ? beginsOn(world, storyId, ground, fighters, called?.why) : r.ground === NO_GROUND ? { ground: null } : undefined);
+    write(world, storyId, scene.id, { type: "start", fighters, turn: first.turn, skipped: first.skipped, ...(called ? { called: called.id, why } : why ? { why } : {}) }, first.turn, owns, ground ? beginsOn(world, storyId, ground, fighters, why) : r.ground === NO_GROUND ? { ground: null } : undefined);
     return;
   }
 

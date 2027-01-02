@@ -7,6 +7,7 @@
 
 import type { DungeonDeed } from "../shared/dungeon.ts";
 import { dungeonLines, dungeonView, saidOnMap, wordsOnMap } from "./dungeon/dungeon.ts";
+import { inDungeon } from "./dungeon/visit.ts";
 import { Sibyl } from "./sibyl/sibyl.ts";
 import { randomInt } from "node:crypto";
 import { speakersIn } from "../shared/blocks.ts";
@@ -56,6 +57,7 @@ import { listArcs, movePhase, phaseLines, removeArc, setArc, takeBackMove, toArc
 import { getTruth, inStory, truthLines } from "./rules/truth.ts";
 import { coverBackIn, coverLines, coverOut, hereLines, listCovers, recordOffers, removeCover, setCovers, strainFrom, toCover, touches, unplant } from "./rules/covers.ts";
 import { untakeSteps } from "./rules/knife.ts";
+import { answerBargain, bargainAsked, bargainFor, bargainNow, bargainShownIn, bargainStruck, getBargains, recordBargainGiven, type BargainLine } from "./rules/bargain.ts";
 import { unreturn } from "./rules/returns.ts";
 import { settleMeetings } from "./meetings.ts";
 import { addBlade, addCard, answerEarned, fixScore, happensFor, headsNow, listBlades, listCards, recordGiven, removeBlade, removeCard, setVerdict, shownIn, updateBlade, updateCard, type ScoreOf } from "./rules/heads.ts";
@@ -84,7 +86,7 @@ import { nextSceneClock } from "./rules/worldclock.ts";
 import { trackHistory } from "./rules/tracker-history.ts";
 import type { LineInput, LockInput, OwnField, SceneNow, TrackHistory, WorldNow } from "../shared/tracker.ts";
 import { aiOptions } from "./ai/inforce.ts";
-import { hurtLines } from "./rulebook/full.ts";
+import { changeHitPoints, hurtLines, standingIn } from "./rulebook/full.ts";
 import { spellLines } from "./rulebook/cast.ts";
 import { playViewMend } from "./rulebook/mend.ts";
 import { bookPartUses } from "./rulebook/uses.ts";
@@ -107,6 +109,7 @@ import { draftOf, dropDraft, keepDraft } from "./drafts.ts";
 import { getThinking, keepThought } from "./thoughts.ts";
 import { getLeftOff, leftOffOf } from "./leftoff.ts";
 import { canPutBack, keepStack, standing, undoneStack, type CastBefore, type Undone } from "./putback.ts";
+import type { TakenBack } from "../shared/types.ts";
 import { describeTelling, getTellings, keepLeft, keepStaleStack, MOST_TURNS, newestLine, tellingsInReach } from "./tellings.ts";
 
 export { UserError };
@@ -457,7 +460,7 @@ export class Play {
     });
 
     // Which replies a head changed. A mark is sent only for a reply that still holds its words.
-    const marks: HeadMark[] = shownIn(world, storyId).flatMap((s) => {
+    const marks: HeadMark[] = [...shownIn(world, storyId), ...bargainShownIn(world, storyId)].flatMap((s) => {
       const reply = messages.find((m) => m.role === "narrator" && m.turnId === s.turnId && containsQuote(m.text, s.quote));
       return reply ? [{ messageId: reply.id, eventId: s.eventId, head: s.head, quote: s.quote }] : [];
     });
@@ -493,6 +496,7 @@ export class Play {
       sinceScene: sinceScene(world, storyId, messages, scenes, scene),
       changes: waitingChanges(world, storyId),
       heads: headsNow(world, storyId, this.app.getTuning(), { evil: this.app.getHead("evil").enabled, chaos: this.app.getHead("chaos").enabled }, this.notes.headThinking(world, storyId)),
+      bargain: bargainNow(world, storyId, this.app.getTuning().on && this.app.getHead("evil").enabled && getBargains(this.app)),
       marks,
       now: this.sceneNow(world, storyId),
       rulebook: withForced(world, storyId, withGoods(world, storyId, playViewMend(world, storyId))),
@@ -591,7 +595,7 @@ export class Play {
       /** Another version of a reply that was already written once. */
       again?: boolean;
     },
-  ): { prompt: Prompt; saved: SavedPrompt; offered: number[]; heardOffered: HeardOffer[]; happensId: number | null; newsOffered: number[]; wordOffered: WordFor["offered"]; hourOffered: HourFor["offered"]; leftOut: string[]; hidesTurn: boolean; lore: LoreForReply | null } {
+  ): { prompt: Prompt; saved: SavedPrompt; offered: number[]; heardOffered: HeardOffer[]; happensId: number | null; bargain: BargainLine | null; newsOffered: number[]; wordOffered: WordFor["offered"]; hourOffered: HourFor["offered"]; leftOut: string[]; hidesTurn: boolean; lore: LoreForReply | null } {
     const story = this.requireStory(world, storyId);
     const scenes = world.listScenes(storyId);
     const scene = scenes.at(-1)!;
@@ -756,7 +760,12 @@ export class Play {
     const insight = insightLines(world, storyId, presentIds);
     // One thing a head has chosen to happen now. Nothing sealed is in it.
     const replyTurnId = world.getMessage(opts.beforeMessageId)?.turn_id ?? null;
-    const happens = replyTurnId === null ? null : happensFor(world, storyId, replyTurnId, this.app.getTuning());
+    // What was won in a bargain with Evil, or what it cost, comes before that: they are never both in one reply.
+    // Only what follows from a secret that came out goes ahead of it, and the bargain then waits a reply.
+    const brought = replyTurnId === null ? null : happensFor(world, storyId, replyTurnId, this.app.getTuning());
+    const first = brought?.exposed === true && bargainAsked(world, storyId, replyTurnId!) === null;
+    const bargain = replyTurnId === null || first ? null : bargainFor(world, storyId, replyTurnId);
+    const happens = bargain ? null : brought;
     // What has changed in the world outside this story and has reached this scene.
     const news = newsFor(world, storyId, replyTurnId, { facts: allFacts, recentText: [newest, opts.note].join("\n"), forScreen: opts.forScreen });
     // What the people here could have heard of the player's character, when that is switched on.
@@ -807,7 +816,7 @@ export class Play {
             {
               present: others.filter((id) => presentIds.includes(id)).flatMap((id) => people.find((p) => p.id === id) ?? []),
               said: [spoken.at(-1)?.role === "player" ? newest : "", opts.note].join("\n"),
-              happens: happens?.text ?? "",
+              happens: bargain?.text ?? happens?.text ?? "",
               replies: history.filter((m) => m.role === "narrator" && m.text.trim()).slice(-LOOK_BACK).reverse().map((m) => m.text),
             },
             job.focusMost,
@@ -840,7 +849,7 @@ export class Play {
       heard,
       insight,
       conditions,
-      happens: happens?.text ?? "",
+      happens: bargain?.text ?? happens?.text ?? "",
       truth: getTruth(this.app) ? truthLines(world, storyId) : "",
       news,
       word: word?.text ?? "",
@@ -881,6 +890,7 @@ export class Play {
       offered: opts.forScreen ? [] : here.offered,
       heardOffered: opts.forScreen ? [] : heard.offered,
       happensId: opts.forScreen ? null : (happens?.eventId ?? null),
+      bargain: opts.forScreen ? null : bargain,
       newsOffered: opts.forScreen ? [] : news.offered,
       wordOffered: opts.forScreen ? [] : (word?.offered ?? []),
       hourOffered: opts.forScreen ? [] : (hour?.offered ?? []),
@@ -902,7 +912,7 @@ export class Play {
     // The part of the world this story is in moves as story time passes, not
     // only when a scene ends: a plot's step that has come due close by happens now.
     if (linked(world)) advancePlots(world, world.currentScene(storyId)?.storyTime ?? "", { area: storyArea(world, storyId, world.listPlaces()) });
-    const { prompt, saved, offered, heardOffered, happensId, newsOffered, wordOffered, hourOffered, leftOut, hidesTurn, lore } = this.buildFor(world, storyId, {
+    const { prompt, saved, offered, heardOffered, happensId, bargain, newsOffered, wordOffered, hourOffered, leftOut, hidesTurn, lore } = this.buildFor(world, storyId, {
       beforeMessageId: message.id,
       action,
       note: turn.note,
@@ -916,6 +926,7 @@ export class Play {
     recordHeardOffers(world.rules.all, turn.id, heardOffered);
     // What a head had the narrator bring in is written down too, so its reader can check that it was.
     if (happensId !== null) recordGiven(world.rules.open, storyId, turn.id, happensId);
+    if (bargain) recordBargainGiven(world, storyId, turn.id, bargain);
     // And so is the news it was handed, so its reader can say whether the reply told it.
     recordNewsGiven(world, storyId, turn.id, newsOffered);
     // What it was told people had heard of the player's character is counted, so the same thing is not pushed for ever.
@@ -1172,6 +1183,7 @@ export class Play {
   /** A reply whose roll has been made is not written again, or left for another version: that would be a way out of the roll. */
   private requireNotRolled(world: WorldDb, storyId: number): void {
     if (this.rollsAtOnce && rolledSince(world, storyId)) throw new UserError("What this reply called for has been rolled or cast. Take it back with Undo first, or go on from here.", 409);
+    if (bargainStruck(world, storyId)) throw new UserError("You struck a bargain over what happened in this reply. Take it back with Undo first, or go on from here.", 409);
   }
 
   /**
@@ -1322,6 +1334,11 @@ export class Play {
       unpass(world.rules.all, data.sceneId);
       // The scene is open again, so the account of it no longer covers it.
       world.memory.clearSceneNote(data.prevSceneId);
+    } else if (m.kind === "dungeon") {
+      // Enemies come into a scene, and go out of it, with the dungeon's own line.
+      const deed = parseJson<DungeonDeed>(m.data);
+      if (deed?.do === "fight") for (const id of deed.brings) world.removeCastMember(m.scene_id, id);
+      if (deed?.do === "leave") for (const id of deed.takes ?? []) world.setCastMember(m.scene_id, id, true, "");
     } else if (m.kind === "dice") {
       // A card the line ended stands again: a card is kept apart from the story's lines (rulebook/cards.ts).
       cardsBack(world, m);
@@ -1519,9 +1536,12 @@ export class Play {
    *
    * What is taken off is remembered, so `redo` can put it back while nothing
    * else has happened to the story.
+   *
+   * With `since`, a line of the story, nothing comes off but what was written
+   * after it: Undo on a dungeon's map gives the line the party went in with.
    */
-  undo(world: WorldDb, storyId: number): { text: string; note: string } {
-    return this.undoWhile(world, storyId, () => false);
+  undo(world: WorldDb, storyId: number, since?: number): TakenBack {
+    return this.undoWhile(world, storyId, () => false, since);
   }
 
   /**
@@ -1529,64 +1549,80 @@ export class Play {
    * line is off the story. An exchange comes off whole, so a reply takes what
    * was written to get it along. Each Undo can be put back like any other.
    */
-  cutFrom(world: WorldDb, storyId: number, messageId: number): { text: string; note: string } {
+  cutFrom(world: WorldDb, storyId: number, messageId: number): TakenBack {
     const message = world.getMessage(messageId);
     if (!message || message.story_id !== storyId || newestLine(world, storyId) < messageId) throw new UserError("That line is not in this story any more.", 404);
     return this.undoWhile(world, storyId, () => newestLine(world, storyId) >= messageId);
   }
 
   /** One Undo, and more for as long as `more` says so. All of them or none. Answers with what the earliest of them hands back. */
-  private undoWhile(world: WorldDb, storyId: number, more: () => boolean): { text: string; note: string } {
+  private undoWhile(world: WorldDb, storyId: number, more: () => boolean, since?: number): TakenBack {
     this.requireStory(world, storyId);
     this.requireIdle(world, storyId);
     return world.db.transaction(() => {
-      let line = this.undoOnce(world, storyId);
+      let line = this.undoOnce(world, storyId, since);
       while (more()) line = this.undoOnce(world, storyId);
       return line;
     });
   }
 
-  private undoOnce(world: WorldDb, storyId: number): { text: string; note: string } {
+  private undoOnce(world: WorldDb, storyId: number, since?: number): TakenBack {
     // Only Undos made one straight after another can be put back, newest first.
     const earlier = undoneStack(world, storyId);
     const fresh = earlier.at(-1)?.mark === standing(world, storyId);
     // The story moved on from what an earlier Undo took off. Where tellings are kept, that is one.
     if (!fresh && getTellings(this.app)) keepStaleStack(world, storyId, earlier);
     const stack = fresh ? earlier : [];
-    const took = this.takeOff(world, storyId);
+    const took = this.takeOff(world, storyId, since);
     keepStack(world, storyId, took.cast === null ? [] : [...stack, { kind: took.kind, id: took.id, cast: took.cast, line: took.line, mark: standing(world, storyId) }]);
-    return took.line;
+    return { ...took.line, took: took.words };
   }
 
   /**
    * Takes the newest thing off a story. Things done since the last reply (a
    * roll, someone joining, a new scene) come off one at a time, newest first;
    * with none of those, the last exchange comes off whole. `cast` is null when
-   * what came off began a new scene, which cannot be put back.
+   * what came off began a new scene, which cannot be put back. Nothing comes
+   * off that is not newer than the line `since`.
    */
-  private takeOff(world: WorldDb, storyId: number): { kind: Undone["kind"]; id: number; cast: CastBefore[] | null; line: { text: string; note: string } } {
+  private takeOff(world: WorldDb, storyId: number, since = 0): { kind: Undone["kind"]; id: number; cast: CastBefore[] | null; line: { text: string; note: string }; words: string } {
+    const only = (m: MessageRow): void => {
+      if (m.id <= since) throw new UserError("There is nothing more to take back in here. What came before you went in is taken back on the story's page.", 409);
+    };
     const latest = world.pendingEvents(storyId).at(-1);
     if (latest) {
+      only(latest);
       const cast = this.castBefore(world, [latest]);
       this.revertEvent(world, latest);
       world.markMessageUndone(latest.id);
-      return { kind: "event", id: latest.id, cast, line: { text: "", note: "" } };
+      return { kind: "event", id: latest.id, cast, line: { text: "", note: "" }, words: latest.text };
     }
     const turn = world.lastTurn(storyId);
     if (!turn || turn.kind === "opening") throw new UserError("There is nothing to undo. The opening of a story stays.");
-    const messages = world.turnMessages(turn.id);
+    const all = world.turnMessages(turn.id);
+    // What was done on a dungeon's map before this was said came one step at a time, and comes off so: it waits again
+    // for the next reply, and the next Undo takes the newest of it.
+    const spoke = all.findIndex((m) => m.role !== "event");
+    const steps = all.slice(0, Math.max(0, spoke));
+    const walked = steps.some((m) => m.kind === "dungeon") || (steps.length > 0 && inDungeon(world, storyId));
+    const messages = walked ? all.slice(spoke) : all;
+    if (messages[0]) only(messages[0]);
+    if (walked) world.releaseEvents(steps.map((m) => m.id));
     const cast = this.castBefore(world, messages);
     for (const m of [...messages].reverse()) {
       if (m.role === "event") this.revertEvent(world, m);
     }
     world.markTurnUndone(turn.id);
-    return { kind: "turn", id: turn.id, cast, line: { text: messages.find((m) => m.role === "player")?.text ?? "", note: turn.note } };
+    const text = messages.find((m) => m.role === "player")?.text ?? "";
+    return { kind: "turn", id: turn.id, cast, line: { text, note: turn.note }, words: text || (messages.findLast((m) => m.role === "narrator")?.text ?? "") };
   }
 
   /** Puts one thing Undo took off back on the story, and sets the people it moved as they stood. False when it is no longer there. */
   private putOn(world: WorldDb, u: Undone): boolean {
     const back = u.kind === "turn" ? world.restoreTurn(u.id) : world.restoreMessage(u.id);
     if (!back) return false;
+    // The steps on a dungeon's map that Undo let go of when it took this off belong to it again.
+    if (u.kind === "turn") world.adoptPendingEvents(world.getTurn(u.id)!.story_id, u.id);
     // A line that ended a card ends it again, oldest first, as it did when it was written (rulebook/cards.ts).
     const lines = u.kind === "turn" ? world.turnMessages(u.id) : [world.getMessage(u.id)];
     for (const m of lines) if (m?.role === "event") endCards(world, m);
@@ -1664,13 +1700,15 @@ export class Play {
         const data = parseJson<SceneEventData>(m.data);
         if (!data || data.prevSceneId !== null) return null;
       }
-      if (m.kind !== "cast") continue;
-      const data = parseJson<CastEventData>(m.data);
-      if (!data) continue;
-      const key = `${m.scene_id}:${data.personId}`;
-      if (out.has(key)) continue;
-      const now = world.rawCastMember(m.scene_id, data.personId);
-      out.set(key, { sceneId: m.scene_id, personId: data.personId, here: now ? { present: now.present, state: now.state } : null });
+      const deed = m.kind === "dungeon" ? parseJson<DungeonDeed>(m.data) : null;
+      const cast = m.kind === "cast" ? parseJson<CastEventData>(m.data)?.personId : undefined;
+      const moved = deed?.do === "fight" ? deed.brings : deed?.do === "leave" ? (deed.takes ?? []) : cast === undefined ? [] : [cast];
+      for (const personId of moved) {
+        const key = `${m.scene_id}:${personId}`;
+        if (out.has(key)) continue;
+        const now = world.rawCastMember(m.scene_id, personId);
+        out.set(key, { sceneId: m.scene_id, personId, here: now ? { present: now.present, state: now.state } : null });
+      }
     }
     return [...out.values()];
   }
@@ -2078,6 +2116,22 @@ export class Play {
   judgeHead(world: WorldDb, storyId: number, eventId: number, verdict: string | null): void {
     this.requireStory(world, storyId);
     setVerdict(world, storyId, eventId, verdict as HeadVerdict | null);
+  }
+
+  /** Takes one of Evil's two offers and answers with what it costs, or with null walks away from both. */
+  answerBargain(world: WorldDb, storyId: number, id: number, which: 0 | 1 | null): { price: string } | null {
+    this.requireStory(world, storyId);
+    this.requireIdle(world, storyId);
+    return world.db.transaction(() =>
+      answerBargain(world, storyId, id, which, () => {
+        const playerId = world.getStory(storyId)!.player_id;
+        const { standing, max } = standingIn(world, storyId, playerId);
+        // Healed meanwhile, or beyond healing: then there is no line to write.
+        if (standing.state === "dead" || standing.hp >= max) return null;
+        changeHitPoints(world, storyId, { personId: playerId, action: "heal", amount: max - standing.hp }, { writing: false });
+        return world.pendingEvents(storyId).at(-1)?.id ?? null;
+      }),
+    );
   }
 
   answerEarned(world: WorldDb, storyId: number, earnedId: number, yes: boolean): void {

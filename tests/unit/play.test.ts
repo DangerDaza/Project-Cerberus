@@ -183,7 +183,7 @@ describe("undo", () => {
     t.play.send(t.world, storyId, { text: "I ask about the dog.", note: "slowly" });
     await t.play.settled(t.world, storyId);
     const restored = t.play.undo(t.world, storyId);
-    expect(restored).toEqual({ text: "I ask about the dog.", note: "slowly" });
+    expect(restored).toEqual({ text: "I ask about the dog.", note: "slowly", took: "I ask about the dog." });
     const state = t.play.getState(t.world, storyId);
     expect(state.messages.map((m) => m.role)).toEqual(["event", "narrator"]);
     expect(state.canUndo).toBe(false);

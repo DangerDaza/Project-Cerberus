@@ -58,6 +58,7 @@ import { KEEPER_RULES_LABEL } from "../rules/keeper.ts";
 import { MYSTERY_CHECK_LABEL, MYSTERY_RULES_LABEL } from "../rules/truth.ts";
 import { HAND_RULES_LABEL } from "../rules/knife.ts";
 import { GRAPEVINE_RULES_LABEL } from "../rules/rumours.ts";
+import { BARGAIN_RULES_LABEL } from "../rules/bargain.ts";
 import { BETWEEN_RULES_LABEL, MANNERS_RULES_LABEL } from "../rules/between.ts";
 import { RETURN_RULES_LABEL } from "../rules/returns.ts";
 import { STILL_RULES_LABEL } from "../rules/exposed.ts";
@@ -750,6 +751,25 @@ export function standinHead(req: AiRequest): string {
   return `My ideas.\n${JSON.stringify({ ideas })}`;
 }
 
+/**
+ * The scripted Evil with something to sell. It sees a loss only in a line that
+ * says "has lost" something, and the first two people on its list pay for it.
+ */
+export function standinBargain(req: AiRequest): string {
+  const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
+  const quote = /[^.\n"]*\bhas lost (?:the |a |his |her |their )?([^.\n"]+)/.exec(text);
+  const names = [...(/# Who the player's character knows\n([\s\S]*?)(?:\n\n# |$)/.exec(text)?.[1] ?? "").matchAll(/^- ([^:(\n]+)/gm)].map((m) => m[1]!.trim());
+  if (!quote || names.length === 0) return JSON.stringify({ lost: null });
+  const offer = (gain: string, becomes: string, who: string, heals: boolean) => ({ gain, becomes: `(Stand-in Evil) ${becomes}`, ...(heals ? { heals: true } : {}), who, price: `${who} breaks a leg. It will never be right.`, event: `(Stand-in Evil) ${who} falls on the stairs and breaks a leg badly.` });
+  return JSON.stringify({
+    lost: { what: `You have lost ${quote[1]!.trim()}.`, weight: 4, quote: quote[0].trim() },
+    offers: [
+      offer("You get up whole, as if nothing had touched you.", "All that was lost is back as it was.", names[0]!, true),
+      offer("Whoever beat you loses more than you did.", "Whoever won it loses it all again.", names[1] ?? names[0]!, false),
+    ],
+  });
+}
+
 /** The scripted grapevine. It has no ear for talk: it tacks one fixed ending onto the telling it was given. */
 export function standinBend(req: AiRequest): string {
   const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
@@ -778,13 +798,15 @@ export function standinIdeas(req: AiRequest): string {
   return JSON.stringify({ moves: moves.map((move) => ({ leaves: "what comes of it", move })) });
 }
 
-/** One line for each moment from everyone in the party, each naming who says it and when. */
+/** How each room is told of, and one line for each moment from everyone in the party, each naming who says it and when. */
 export function standinBanter(req: AiRequest): string {
   const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
   const party = /# The party\n[^\n]*\n\n([\s\S]*?)(?=\n\n# )/.exec(text)?.[1] ?? "";
-  const who = party.split("\n\n").map((p) => p.split(":")[0]!.trim()).filter(Boolean);
-  const moments = [...(/# The moments\n([\s\S]*?)\n\n/.exec(text)?.[1] ?? "").matchAll(/^(\w+): /gm)].map((m) => m[1]!);
-  return JSON.stringify({ lines: moments.flatMap((when) => who.map((name) => ({ who: name, when, line: `${name.split(" ")[0]} has something to say (${when}).` }))) });
+  const who = party.startsWith("Nobody else") ? [] : party.split("\n\n").map((p) => p.split(":")[0]!.trim()).filter(Boolean);
+  const moments = [...(text.split("# The moments\n")[1] ?? "").matchAll(/^(\S+) \((told of)?[^)]*\): (.*)$/gm)];
+  return JSON.stringify({
+    parts: moments.flatMap(([, at, tells, says]) => [...(tells ? [{ at, tell: `(Stand-in) As ${says!.split(" To be seen in it")[0]}` }] : []), ...who.map((name) => ({ at, who: name, line: `${name.split(" ")[0]} has something to say (${at}).` }))]),
+  });
 }
 
 /** The scripted account of a scene: what the player wrote in it, and nothing else. */
@@ -1024,6 +1046,10 @@ export class StandinConnector implements Connector {
       }
       if (job === LINK_RULES_LABEL || job === LINK_START_RULES_LABEL) {
         const answer = req.model === "stand-in-unreadable-notes" ? "Nothing in the form you asked for." : standinLinks(req);
+        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
+      }
+      if (job === BARGAIN_RULES_LABEL) {
+        const answer = standinBargain(req);
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
       const isHead = job === EVIL_RULES_LABEL || job === CHAOS_RULES_LABEL || job === BLANK_RULES_LABEL || job === DONE_RULES_LABEL || job === STILL_RULES_LABEL || Object.values(MADE_RULES_LABEL).includes(job ?? "");

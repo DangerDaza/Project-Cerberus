@@ -77,7 +77,7 @@ describe("putting back what Undo took off", () => {
     expect(reply.role).toBe("narrator");
 
     // A reply takes what was written to get it along: the two are one exchange.
-    expect(t.play.cutFrom(t.world, storyId, reply.id)).toEqual({ text: "Second.", note: "quietly" });
+    expect(t.play.cutFrom(t.world, storyId, reply.id)).toEqual({ text: "Second.", note: "quietly", took: "Second." });
     expect(state(storyId).messages.at(-1)!.role).toBe("narrator");
     expect(lines(storyId)).toEqual(whole.slice(0, all.findIndex((m) => m.text === "Second.")));
     expect(() => t.play.cutFrom(t.world, storyId, reply.id)).toThrow(/not in this story any more/);
