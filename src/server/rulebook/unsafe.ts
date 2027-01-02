@@ -13,9 +13,11 @@ import type { Ability } from "../../shared/rulebook.ts";
 import { isIn, standsAround } from "../../shared/rulebook-zone.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { spared } from "./area.ts";
+import { isHushed, silences } from "./hush.ts";
 import { rollLean } from "./lean.ts";
 import { countedConditions } from "./light.ts";
 import { reeksOn } from "./nearby.ts";
+import { spellNamed } from "./library.ts";
 import { keptOff } from "./proof.ts";
 import { sheetIn } from "./shape.ts";
 import { lastingNow } from "./stance.ts";
@@ -82,5 +84,8 @@ export function soaksFor(world: WorldDb, storyId: number, me: { id: number; name
       return from && there ? standsAround(board, on, from, there, feet) : close;
     },
   }));
-  return [...areas, ...near.filter((s) => s.damage.length > 0 || s.leaves.length > 0)];
+  // A Silence does nothing to them but take their voice, and only who casts with it minds that (docs/rulebook.md R268).
+  const speaks = sheet.casting?.spells.some((s) => spellNamed(s.name)?.components.verbal) === true;
+  const quiet = (board && speaks ? silences(on, board) : []).map(({ given, squares }): Soak => ({ source: given.source, chance: 1, damage: [], half: false, leaves: ["hushed"], at: (there) => there !== undefined && isHushed(squares, there) }));
+  return [...areas, ...quiet, ...near.filter((s) => s.damage.length > 0 || s.leaves.length > 0)];
 }

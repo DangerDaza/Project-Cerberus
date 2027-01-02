@@ -127,7 +127,7 @@ export function freeWorth(at: { restrained: boolean; /** What whoever holds them
 
 /** What each thing a spell can leave on an enemy keeps them from, in turns of theirs. */
 const KEEPS_FROM: Readonly<Record<string, number>> = {
-  petrified: 3, unconscious: 2.4, paralyzed: 2.4, stunned: 2, incapacitated: 1.8, ruled: 2.4, "no-action": 1, blinded: 0.9, restrained: 0.9, frightened: 0.7, slowed: 0.7, either: 0.4, poisoned: 0.6, enfeebled: 0.5, charmed: 0.4, prone: 0.3, baned: 0.4, hindered: 0.4, "no-reaction": 0.1, addled: 0.1,
+  petrified: 3, unconscious: 2.4, paralyzed: 2.4, stunned: 2, incapacitated: 1.8, ruled: 2.4, "no-action": 1, blinded: 0.9, restrained: 0.9, frightened: 0.7, slowed: 0.7, either: 0.4, poisoned: 0.6, enfeebled: 0.5, charmed: 0.4, prone: 0.3, hushed: 0.6, baned: 0.4, hindered: 0.4, "no-reaction": 0.1, addled: 0.1,
 };
 /** Whom blows land on more easily: what the side of whoever did it gains, as a share of what it deals in a round. */
 const LAYS_OPEN: Readonly<Record<string, number>> = { petrified: 0.4, unconscious: 0.6, paralyzed: 0.6, stunned: 0.4, blinded: 0.3, restrained: 0.3, lit: 0.45, marked: 0.1, prone: 0.15 };

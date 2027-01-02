@@ -559,7 +559,9 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
     return can;
   };
   // On a map, somebody none of theirs gets at but by going into an area for it, or through one that hurts for it.
-  const guarded = (id: number): boolean => (onMap ? gets(id) && !attacksOf(sheetIn(world, storyId, me.personId)).some((a) => ((way) => way?.into.length === 0 && way.hurts.length === 0)(spotFor(world, storyId, me.personId, id, { attack: a }, viewNow()))) : byHand !== undefined && waysIn(world, storyId, me.personId, id, reachFeet(byHand.span)).length > 0);
+  // A spell that gets there from outside counts as much as a blow that does.
+  const clear = (id: number, wants: Parameters<typeof spotFor>[4]): boolean => ((way) => way?.into.length === 0 && way.hurts.length === 0)(spotFor(world, storyId, me.personId, id, wants, viewNow()));
+  const guarded = (id: number): boolean => (onMap ? gets(id) && !attacksOf(sheetIn(world, storyId, me.personId)).some((a) => clear(id, { attack: a })) && !castable(world, storyId, me.personId, "harm").some((s) => clear(id, spellWants(s.spell))) : byHand !== undefined && waysIn(world, storyId, me.personId, id, reachFeet(byHand.span)).length > 0);
   const open = state.fighters.some((f) => f.side !== me.side && free(f.personId) && (!close || near.has(f.personId)) && (!onMap || gets(f.personId)) && !guarded(f.personId));
   // spells/spell-descriptions/spike-growth: "it takes 2d4 Piercing damage for every 5 feet it travels". A way in
   // that could bring them down is not taken (docs/rulebook.md R119): somebody else is struck, and with nobody else

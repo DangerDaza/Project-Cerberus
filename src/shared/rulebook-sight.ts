@@ -209,6 +209,11 @@ export const SEEN_SPELLS: ReadonlySet<string> = new Set([
 /** Whether a spell is cast at somebody its caster has to see. */
 export const needsSight = (spell: string): boolean => SEEN_SPELLS.has(spell.replace(/\u2019/g, "'")) || ownDoes(spell)?.sees === true;
 
+/** spells/spell-descriptions/suggestion and mass-suggestion: "that can hear and understand you" (docs/rulebook.md R268). */
+const HEARD_SPELLS: ReadonlySet<string> = new Set(["Mass Suggestion", "Suggestion"]);
+/** Whether a spell is cast only at somebody who can hear its caster. */
+export const needsHearing = (spell: string): boolean => HEARD_SPELLS.has(spell);
+
 /** Why its caster cannot see somebody, apart from fog: with no full stop, for a sentence that goes on. */
 export const blindedWhy = (looker: string): string => `${looker} is Blinded`;
 export const invisibleWhy = (seen: string): string => `${seen} is Invisible`;

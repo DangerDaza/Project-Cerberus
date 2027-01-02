@@ -98,6 +98,7 @@ import { lastingConditions, type Given, type Lift } from "../../shared/rulebook-
 import { agedLevels, chokedLevels, limbsMissing } from "../../shared/rulebook-clings.ts";
 import { exhaustionName } from "../../shared/rulebook-rest.ts";
 import type { SpellEntry } from "../../shared/rulebook.ts";
+import { silencedNow } from "./hush.ts";
 import { d4sNow, lastingNow } from "./stance.ts";
 import { heldNow } from "./hold.ts";
 import { guided } from "../../shared/rulebook-held.ts";
@@ -742,6 +743,8 @@ export function allConditions(world: WorldDb, storyId: number, personId: number)
   // What a line of the fight left on them until a turn comes round. A card that says the same already says it.
   const lasting = getSetting(world).mode === "full" ? lastingNow(world, storyId) : [];
   const lines = lastingConditions(lasting, personId);
+  // "creatures have the Deafened condition while entirely inside it" (Silence; docs/rulebook.md R268).
+  if (lasting.length > 0 && !lines.includes("deafened") && silencedNow(world, storyId).has(personId)) lines.push("deafened");
   const more = lines.filter((key) => !cards.some((c) => bookCondition(c.name)?.key === key)).map((key) => ({ name: `${key[0]!.toUpperCase()}${key.slice(1)}` }));
   // The levels of Exhaustion a fight's lines have on them for want of breath come on top of a card's: "This condition is
   // cumulative" (docs/rulebook.md R222).

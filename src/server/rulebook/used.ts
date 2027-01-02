@@ -28,6 +28,7 @@ import { traitOf } from "../../shared/rulebook-traits.ts";
 import { selfIn } from "./curses.ts";
 import { countedConditions } from "./light.ts";
 import { sheetIn } from "./shape.ts";
+import { silencedNow } from "./hush.ts";
 import { lastingNow, openingNow } from "./stance.ts";
 import { shrinks } from "./tilts.ts";
 
@@ -227,12 +228,14 @@ export function vitalsNow(world: WorldDb, storyId: number, personId: number, eve
   const speed = held ? 0 : by.speed;
   const fly = flight && { ...flight, feet: held ? 0 : flight.feet };
   const afoot = held ? 0 : by.afoot;
+  // "Any creature or object entirely inside the Sphere has Immunity to Thunder damage" (Silence; docs/rulebook.md R268).
+  const quiet = !vitals.immune.includes("Thunder") && silencedNow(world, storyId).has(personId);
   const weak = own.vulnerable.filter((kind) => !vitals.vulnerable.includes(kind));
   // spells/spell-descriptions/aid: "Each target's Hit Point maximum and current Hit Points increase by 5 for the duration."
   // And a Specter's Life Drain takes from it.
   const hpMax = vitals.hpMax + moved(vitals.hpMax, given, personId);
-  return added.length > 0 || weak.length > 0 || speed !== vitals.speed || ac !== vitals.ac || hpMax !== vitals.hpMax || fly || vitals.fly
-    ? { ...vitals, hpMax, ac, speed, ...(fly ? { fly } : {}), ...(afoot !== speed ? { afoot } : {}), resist: [...vitals.resist, ...added], vulnerable: [...vitals.vulnerable, ...weak] }
+  return added.length > 0 || quiet || weak.length > 0 || speed !== vitals.speed || ac !== vitals.ac || hpMax !== vitals.hpMax || fly || vitals.fly
+    ? { ...vitals, hpMax, ac, speed, ...(fly ? { fly } : {}), ...(afoot !== speed ? { afoot } : {}), resist: [...vitals.resist, ...added], ...(quiet ? { immune: [...vitals.immune, "Thunder" as const] } : {}), vulnerable: [...vitals.vulnerable, ...weak] }
     : vitals;
 }
 

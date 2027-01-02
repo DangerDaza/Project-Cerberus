@@ -94,8 +94,19 @@ export function startingGoods(world: WorldDb, personId: number, book: Rulebook =
   );
 }
 
-/** Every change to what people carry in any story of the world that still stands. */
-function changes(world: WorldDb): GoodsChange[] {
+const read = new WeakMap<WorldDb, { at: number; list: readonly GoodsChange[] }>();
+
+/** Every change to what people carry in any story of the world that still stands. It is kept until anything is written. */
+function changes(world: WorldDb): readonly GoodsChange[] {
+  const at = world.db.version();
+  const was = read.get(world);
+  if (was?.at === at) return was.list;
+  const list = readChanges(world);
+  read.set(world, { at, list });
+  return list;
+}
+
+function readChanges(world: WorldDb): GoodsChange[] {
   const out: GoodsChange[] = [];
   for (const m of world.db.things<{ data: string | null }>("Message", "n.kind = 'dice' AND n.undone_at IS NULL AND (n.data CONTAINS '\"goods\"' OR n.data CONTAINS '\"shot\"' OR n.data CONTAINS '\"gone\"')")) {
     const roll = parseJson<DiceRoll>(m.data);
@@ -153,6 +164,15 @@ export function packs(world: WorldDb): Map<number, Goods> {
 export function packFor(world: WorldDb, personId: number, book?: Rulebook): Pack {
   const pack = packOf(world, personId, changes(world), book);
   return pack ? { kept: true, things: heldGoods(pack.sum).things } : { kept: false, things: [] };
+}
+
+/**
+ * What someone carries now, for a spell that asks for a thing of theirs, or null for somebody whose belongings nobody
+ * ever wrote down. What a story alone put in their hands is no list of what they have.
+ */
+export function packKept(world: WorldDb, personId: number): Goods | null {
+  const pack = packOf(world, personId, changes(world));
+  return pack && !noGoods(pack.base) ? heldGoods(pack.sum) : null;
 }
 
 /** What acid or rust does to one thing of somebody's (src/shared/rulebook-eaten.ts). One that falls apart goes from what they carry too, where it is written down there. */

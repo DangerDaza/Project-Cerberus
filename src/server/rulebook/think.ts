@@ -39,6 +39,7 @@ import { castingsOf, keepsWorth, smiteAt } from "./spellhelps.ts";
 import { throwsOf } from "./flasks.ts";
 import { HEALERS_KIT, carriedId, kitIn } from "../../shared/rulebook-carried.ts";
 import { withPacks } from "../../shared/rulebook-packs.ts";
+import { isHushed, silencedNow, silences } from "./hush.ts";
 import { soaksFor } from "./unsafe.ts";
 import { HIDE_DC } from "../../shared/rulebook-hide.ts";
 import { onHit } from "../../shared/rulebook-on-hit.ts";
@@ -1281,12 +1282,30 @@ function deedsOf(m: Mind): Deed[] {
     // Whoever fights from afar keeps away from whoever does not, and whoever is badly hurt keeps away from everybody.
     const best = (list: readonly Attack[]): number => Math.max(0, ...list.map((a) => averageOf(a.damage[0] ?? { count: 0, sides: 0, plus: 0, kind: "" })));
     const mineBy = attacksOf(sheet);
-    const casts = (casting?.spells ?? []).some((s) => s.level === 0 && s.effect && s.effect.damage.length > 0 && !/^(?:Self|Touch)/.test(spellNamed(s.name)?.range ?? ""));
+    const cantrips = (casting?.spells ?? []).filter((s) => s.level === 0 && s.effect && s.effect.damage.length > 0 && !/^(?:Self|Touch)/.test(spellNamed(s.name)?.range ?? ""));
+    const casts = cantrips.length > 0;
     const afar = casts && best(mineBy) < 9 ? true : best(mineBy.filter((a) => a.reach === "ranged")) > best(mineBy.filter((a) => a.reach !== "ranged"));
     // What it does to them only to be there counts with what may come at them (docs/rulebook.md R264).
     const soaks = soaksFor(world, storyId, { id, name: me.name }, board);
     const soaked = (at: Stand): number => (soaks.length > 0 ? soakWorth(k, soaks, foesDeal, at) : 0);
     const cost = (at: Stand): number => ((blows) => 0.6 * dealt(blows) + fellChance(w.hp, blows) * lossOf(w))(incomingOf(id, at)) + soaked(at);
+    // Somebody who fights with spells, in a Silence, walks out of it before anything else (docs/rulebook.md R268).
+    const hush = casts && !spent ? silencedNow(world, storyId).get(id) : undefined;
+    if (hush) {
+      const quiet = silences(lasting, board).map((x) => x.squares);
+      const ways = waysOf(board.ground, feet, feet.feet);
+      const outs = [...ways.clean.values()]
+        .filter((s) => !s.taken && !s.inside && s.from !== null)
+        .map((s) => ({ ...placeOf(id)!, x: s.x, y: s.y, feet: s.feet }))
+        .filter((at) => !quiet.some((q) => isHushed(q, at)))
+        .map((at) => ({ at, cost: at.feet * 0.02 + cost(at) }))
+        .sort((x, y) => x.cost - y.cost);
+      // Out of it where somebody against them can be cast at, or else wherever the least comes at them.
+      const sees = ({ at }: { at: Stand }): boolean => enemies.some((f) => cantrips.some((s) => spotFor(world, storyId, id, f.personId, spellWants(s.name), { ...feet, walker: { ...feet.walker, x: at.x, y: at.y }, feet: 0 })));
+      const out = outs.find(sees) ?? outs[0];
+      const way = out && wayTo(ways, feet, out.at);
+      if (way) add({ key: "hush", first: true, worth: LEAST_WORTH + 6, takes: "free", says: `${me.name} gets out of the silence, to cast again.`, run: () => void walkWay(world, storyId, id, way) });
+    }
     const here = cost(feet.walker);
     /** The place they can get to where the least can come at them, and how much less that is. */
     const back = (slips: boolean): { way: Way; gain: number } | null => {

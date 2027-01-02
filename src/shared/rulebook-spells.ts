@@ -210,6 +210,8 @@ export interface QuickCast {
   legend?: true;
   /** Only ever on themselves, or only ever on another. */
   on?: "self" | "other";
+  /** "requiring no spell components": no voice, no hand and no thing. */
+  still?: true;
   /** What its words say besides, which only the story can tell. */
   yours?: string;
 }
@@ -229,6 +231,7 @@ export function readQuickCasts(raw: unknown): QuickCast[] {
       ...(day ? { day } : from ? { from } : q.rest === true ? { rest: true as const } : {}),
       ...(q.reaction === true ? { reaction: true as const } : q.action === true ? { action: true as const } : q.legend === true ? { legend: true as const } : {}),
       ...(q.on === "self" || q.on === "other" ? { on: q.on } : {}),
+      ...(q.still === true ? { still: true as const } : {}),
       ...(typeof q.yours === "string" && q.yours.trim() !== "" ? { yours: q.yours.trim().slice(0, 600) } : {}),
     });
   }
@@ -439,6 +442,7 @@ export function quickFromStatBlock(block: Pick<RuleStatBlock, "sections">): { ca
         ...(day ? { day: Number(day[1]) } : again ? { from: Number(again[1]) } : /Recharge after a Short or Long Rest/.test(name) ? { rest: true } : {}),
         ...(entry.reaction ? { reaction: true } : entry.action ? { action: true } : entry.legend ? { legend: true } : {}),
         ...(/\* on itself\b/.test(said[1]!) ? { on: "self" } : /^The [\w ]+? touches another creature/.test(entry.text) ? { on: "other" } : {}),
+        ...(/\brequiring no spell components\b/.test(said[1]!) ? { still: true } : {}),
         ...(yours !== "" ? { yours } : {}),
       },
     ]);
@@ -1376,8 +1380,10 @@ export interface SpellView {
   points?: { cost: number; name: string; left: number };
   /** For a caster with Metamagic: why an option of theirs cannot change this spell, by the option's id. An option not named here can. */
   unfit?: Record<string, string>;
-  /** Why this one spell is not cast now, in words: in a Beast's form, one whose Material component has a price or is used up. */
+  /** Why this one spell is not cast now, in words: in a Beast's form, one whose Material component has a price or is used up; or for want of a component. */
   barred?: string;
+  /** What goes with it of their belongings, for a spell that asks for a thing with a price: "Diamond worth 300 GP, used up". */
+  asks?: string;
   /** It is a Reaction that nothing has set off, which is why it is not cast now (src/shared/rulebook-reactions.ts). */
   reacts?: true;
   /** In a Wizard's spellbook and not prepared: Ritual Adept casts it as a Ritual, and no other way. */
