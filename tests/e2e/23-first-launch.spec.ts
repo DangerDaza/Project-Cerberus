@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import type { AppState, WorldDetail, WorldSummary } from "../../src/shared/types.ts";
+import { freePair } from "../helpers/free-ports.ts";
 import { chapter, elseList, finished, json, openElse, openStory, replies } from "./helpers.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -25,8 +26,8 @@ interface Copy {
 
 /** Start a Cerberus of its own. `data` left out is a folder nobody has used; `welcome` false starts it without the first launch. */
 async function startCopy(opts: { data?: string; welcome?: boolean } = {}): Promise<Copy> {
-  const port = nextPort;
-  nextPort += 2;
+  const port = await freePair(nextPort);
+  nextPort = port + 2;
   const data = opts.data ?? mkdtempSync(join(tmpdir(), "cerberus-first-"));
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) if (value !== undefined) env[key] = value;

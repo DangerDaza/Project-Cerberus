@@ -7661,6 +7661,46 @@ word in the row. Each is written once, in `Play.tsx`, with the part of the
 sheet it belongs to; a new one is a line there, and is on the sheet unless it
 is marked `front`.
 
+## Evil's bargain
+
+The owner's idea of 2026-12-30: when something goes wrong for the player, smoke
+fills the screen and a shadow figure offers two ways to recover what was lost,
+at a terrible price that is shown only after the choice and falls on other
+people. The figure is a demon from the waist up; the colours are purple and sky
+blue. How it works is mine where it says so.
+
+**Sm1. The price is made with the offer, and sealed.** 2027-01-01. It was always
+the price, so choosing again after Undo is the only way round it. Until it is
+taken it is in no answer to the page, no log and no readable file: the request
+is kept out of the prompt log, and the body is scrambled on disk.
+
+**Sm2. Only somebody the character knows can pay.** 2027-01-01. The owner asked
+whether it checks that the player has a brother. Code makes the list: whoever
+shared a scene of this story with the character, or is tied to them in the
+world's web; never an enemy, the dead, or the character. An answer that names
+anyone else, or gives the character kin the record knows nothing of, is thrown
+out whole.
+
+**Sm3. A loss needs its words.** 2027-01-01. Evil is asked only after a tense
+reply, or at no Hit Points, and must quote the loss from the story and call it
+3 or more of 5. Mine.
+
+**Sm4. It stays rare, and walking away keeps the loss.** 2027-01-01. At least
+twelve replies between two offers. An offer goes when the story goes on without
+an answer. Esc only looks away. The switch is each world's own. All mine, told
+to the owner.
+
+**Sm5. First the gain, then the price.** 2027-01-01. The gain is in the next
+reply, the price one to three replies later, by dice. Either is told again if
+the reader of the reply did not find it there: the gain twice at most, the price
+four times. Meanwhile the two heads bring in nothing of their own. Only what
+follows from a secret that came out goes ahead of it, and the bargain then
+waits a reply.
+
+**Sm6. A reply a bargain was struck over stands.** 2027-01-01. It cannot be
+written again or swapped, or what was won would rest on words that are gone. Undo
+takes the reply and the bargain off together.
+
 ## Tags, length, echoes and the prompt log
 
 From the owner's session notes of 2026-12-31; they said on 2027-01-01 to start

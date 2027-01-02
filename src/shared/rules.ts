@@ -720,6 +720,15 @@ export interface HeadMark {
   quote: string;
 }
 
+/** Evil's bargain, as the screen may know it. What an offer costs is not in here until it has been taken, nor that anything is kept back. */
+export interface BargainNow {
+  on: boolean;
+  /** An offer that waits for an answer. It goes when the story goes on. */
+  offer: { id: number; loss: string; offers: [string, string] } | null;
+  /** The last one taken. */
+  taken: { loss: string; gain: string; price: string; /** Nothing of it is still to come. */ paid: boolean } | null;
+}
+
 /** A debt left unpaid or a promise broken, offered to Evil as a Knife. It is not used until you say yes. */
 export interface EarnedKnife {
   id: number;

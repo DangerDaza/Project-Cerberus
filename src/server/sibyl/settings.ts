@@ -16,6 +16,7 @@ import type { Effort, FullScenes } from "../../shared/types.ts";
 import { VOICE_SPEEDS, type VoiceJob } from "../../shared/voice.ts";
 import { useThinking } from "../ai/inforce.ts";
 import { inWorld } from "../atworld.ts";
+import { getBargains, setBargains } from "../rules/bargain.ts";
 import type { AppDb } from "../db/appdb.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { getFresh, setFresh } from "../fresh/freshening.ts";
@@ -147,6 +148,7 @@ const LIST: readonly Setting[] = [
   onOff("newcomers", "Keep the people the narrator makes up", "newcomers", "whether someone new in a story joins People", ({ app }) => getNewcomers(app), ({ app }, on) => setNewcomers(app, on)),
   onOff("material", "Offer to fill in a world", "seeds", "suggested people, places and plots", ({ app }) => getSeeds(app), ({ app }, on) => setSeeds(app, on)),
   onOff("heads", "The two heads", "heads", "both Evil and Chaos together: whether they change what happens in stories at all", ({ app }) => app.getTuning().on, ({ app }, on) => void app.setTuning({ on })),
+  onOff("bargains", "Evil may offer a bargain", "heads", "two ways out of a loss, each at a price somebody else pays", ({ app }) => getBargains(app), ({ app }, on) => setBargains(app, on)),
   head("evil", "turns something true about a person against them, once enough calm has gone by"),
   head("chaos", "brings in luck, good or bad"),
   tuning("evilFrom", "how well things must go for the player's character before Evil starts counting: lower and Evil acts more often"),
