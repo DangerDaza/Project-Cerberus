@@ -659,7 +659,6 @@ function PlayPages({
       offer(true, "Edit", () => setEditing(lastNarrator.id));
       offer(true, "Continue", transcriptActions.continueStory);
     }
-    offer(!!place && !inDungeon && !book?.fight, "Go into a dungeon", () => go(href.story(worldId, storyId, "dungeon")), { opens: true });
     offer(state.canUndo && state.messages.length > 0, "Undo", transcriptActions.undo);
     offer(state.canRedo, "Put it back", putBack);
     offer(state.messages.some((m) => m.role === "narrator"), "End the scene", () => setEnding(true), {

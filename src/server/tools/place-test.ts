@@ -75,9 +75,11 @@ const scripted = (name: string, more: string): string => (standIn ? ` This comes
 
 async function say(what: string, text: string, brings: boolean): Promise<void> {
   const before = lines();
+  const heard = new Set(play.getState(world, storyId).messages.map((m) => m.id));
   play.send(world, storyId, { text, note: "" });
   await play.settled(world, storyId);
-  const said = play.getState(world, storyId).messages.filter((m) => m.role === "narrator").at(-1)?.text ?? "";
+  // All of it: a rest or a roll in the middle makes two messages of one reply.
+  const said = play.getState(world, storyId).messages.filter((m) => m.role === "narrator" && !heard.has(m.id)).map((m) => m.text).join("\n\n");
   const came = lines() > before;
   const wrong = !said || came !== brings || /<\/?dungeon/i.test(said);
   if (wrong) problems++;
