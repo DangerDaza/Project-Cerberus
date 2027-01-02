@@ -5,6 +5,7 @@ import { standinHeard } from "../../src/server/ai/standin.ts";
 import { createApp } from "../../src/server/app.ts";
 import { allBonds } from "../../src/server/links/bonds.ts";
 import { isNamed, NEW_PLACE_RULES_LABEL, placeCalled, setNewPlaces } from "../../src/server/links/newplaces.ts";
+import { placeOnce } from "../../src/server/links/placing.ts";
 import { keepVisited, placePast, setLinks, visited } from "../../src/server/links/web.ts";
 import type { Place } from "../../src/shared/types.ts";
 import { makeTestApp, startStory, type TestApp } from "../helpers/app.ts";
@@ -82,6 +83,16 @@ describe("a place a story makes up", () => {
     await t.play.settled(t.world, s);
     expect(called(LANTERN)?.id).toBe(first);
     expect(allBonds(t.world).filter((b) => b.type === "HOME" && !b.ended).map((b) => b.to.name)).toEqual([LANTERN]);
+  });
+
+  it("does not keep an older world's own places from being sorted once", async () => {
+    for (const name of ["Dunholt", "The sick room"]) t.world.createPlace({ name, description: name === "Dunholt" ? "" : "The sick room is inside the city of Dunholt." });
+    const s = await startStory(t);
+    await say(s, `We are at ${LANTERN} inside Dunholt.`);
+    expect(called(LANTERN)?.inside).toBe(called("Dunholt")!.id);
+    await placeOnce(t.app, t.world, () => {});
+    expect(called("The sick room")?.part).toBe("Dunholt");
+    expect(called(LANTERN)?.part).toBe("Dunholt");
   });
 
   it("stays deleted", async () => {

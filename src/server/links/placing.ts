@@ -207,7 +207,8 @@ export async function placeWorld(app: AppDb, world: WorldDb, keep: ((world: Worl
 /** For a world whose places are on no ladder yet: once, in the background, and never in anything's way. */
 export async function placeOnce(app: AppDb, world: WorldDb, keep: (world: WorldDb) => void): Promise<void> {
   if (tried.has(world.id) || !getLinks(app) || world.getMeta(DONE) || working.has(world.id) || !linksJob(app)) return;
-  const places = world.allPlaces();
+  // One that a story made up was put where it is as it was found, and says nothing about the rest.
+  const places = world.allPlaces().filter((p) => world.placeFrom(p.id).length === 0);
   if (places.length < 2 || places.some((p) => p.inside !== null)) return;
   tried.add(world.id);
   try {
