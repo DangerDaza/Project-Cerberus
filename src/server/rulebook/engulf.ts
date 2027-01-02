@@ -138,7 +138,7 @@ export function oversFrom(world: WorldDb, storyId: number, person: Person, act: 
     // A charge from somewhere else is straight at one of them: there are too many lines to try every one from everywhere.
     const at = act.who.moves === "through" ? v.others.filter((o) => !o.ally && !o.off) : undefined;
     for (const s of ways.clean.values()) {
-      const way = s.taken || s.from === null ? null : wayTo(ways, v, s);
+      const way = s.taken || s.inside || s.from === null ? null : wayTo(ways, v, s);
       if (way) takes(swathsNow(world, storyId, person, act, s, { walked: s.feet, ...(at ? { at } : {}) }) ?? [], way);
     }
   }

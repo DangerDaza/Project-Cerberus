@@ -100,7 +100,8 @@ import { fightOf } from "../../shared/rulebook-fight.ts";
 import { charge, d4sNow, lastingNow, linesNow, pay, stanceNow, turnLeftNow } from "./stance.ts";
 import { bodily, isBurst, useBurst } from "./traits.ts";
 import { isNearby, useNearby } from "./nearby.ts";
-import { mending } from "./mends.ts";
+import { isSwarm, mending } from "./mends.ts";
+import { swarmKeeps } from "../../shared/rulebook-traits.ts";
 import { breaksSays, charmedWhy, charmersNow, showsSays } from "./charmed.ts";
 import { heldOff } from "./proof.ts";
 import { auraOf, aurasNow, foesOf } from "./aura.ts";
@@ -699,6 +700,8 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     const before = stands(target.id);
     if (before.state === "dead" && effect.type !== "less" && effect.type !== "turn" && effect.type !== "stand") throw new UserError(`${target.name} is dead. Nothing more happens to their Hit Points unless they are brought back to life.`, 409);
     if (effect.type === "temp") {
+      if (isSwarm(world, storyId, target.id)) notes.push(swarmKeeps(target.name));
+      else
       // "you decide whether to keep the ones you have or to gain the new ones": the app keeps whichever is more.
       if (before.temp >= effect.amount) notes.push(`${target.name} keeps the ${before.temp} Temporary Hit Points they have: the ${effect.amount} this gives are no more.`);
       else touch(target, { type: "temp", personId: target.id, who: target.name, amount: effect.amount });

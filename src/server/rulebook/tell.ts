@@ -51,9 +51,9 @@ import { packsHold } from "../../shared/rulebook-packs.ts";
 import { healsFor, POTIONS, thrown } from "./potions.ts";
 import { sheetIn } from "./shape.ts";
 import { wieldable } from "./wield.ts";
-import { boardNow, walkOf, walkWay } from "./board.ts";
+import { traitOf } from "../../shared/rulebook-traits.ts";
+import { boardNow, slipsBy, walkOf, walkWay } from "./board.ts";
 import { bestSpot, standOf, waysOf, type Way } from "../../shared/rulebook-board.ts";
-import { hasFeature } from "../../shared/rulebook-features.ts";
 import { squaresApart } from "../../shared/rulebook-map.ts";
 
 const TELL_MS = 60_000;
@@ -218,7 +218,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     if (inside) throw new UserError(moveFirst(goes, inside.source, inside.out ?? 0, inside.flat), 409);
     // Whoever they hold comes with them, and every foot costs another one.
     const drags = mover && read.feet > 0 ? holding(lasting, mover.personId) : [];
-    const each = mover && drags.length > 0 ? dragCost(sizedSheet(world, storyId, mover.personId), drags.map((g) => sizedSheet(world, storyId, g.personId)), ownDrags(classStateOf(sheetIn(world, storyId, mover.personId)))) : 1;
+    const each = mover && drags.length > 0 && !traitOf(sheetIn(world, storyId, mover.personId), "hauls") ? dragCost(sizedSheet(world, storyId, mover.personId), drags.map((g) => sizedSheet(world, storyId, g.personId)), ownDrags(classStateOf(sheetIn(world, storyId, mover.personId)))) : 1;
     const reach = feetLeft(read.dash ? { ...its, dashes: its.dashes + 1 } : its, pace);
     if (each > 1 && read.feet * each > reach) {
       throw new UserError(`${goes} drags ${drags.map((g) => g.who).join(" and ")} along, so ${read.feet} feet cost ${read.feet * each}, and ${feetLeft(its, pace)} are left. Let go first, or go less far.`, 409);
@@ -268,7 +268,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     const moved = mover && read.feet > 0 ? { moved: { personId: mover.personId, left: leaves, near } } : {};
     const slips = now && read.slips ? { slips: { personId: now.personId, who: name } } : {};
     // "The owl doesn't provoke an Opportunity Attack when it flies out of an enemy's reach."
-    const flies = (other !== undefined && sheetOf(world, other.personId).companion?.flyby === true) || (mover !== undefined && hasFeature(sheetIn(world, storyId, mover.personId).features, "flyby"));
+    const flies = (other !== undefined && sheetOf(world, other.personId).companion?.flyby === true) || (mover !== undefined && slipsBy(world, storyId, mover.personId, true));
     // "A creature that you can see": whoever is Invisible gives nobody an opening as they leave.
     const unseen = mover !== undefined && countedConditions(world, storyId, mover.personId).some((c) => bookCondition(c.name)?.key === "invisible");
     // Nor to somebody who cannot see them through the fog one of them stands in (docs/rulebook.md R116).

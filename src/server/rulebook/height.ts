@@ -6,7 +6,6 @@ import { fallDice, fallSays, FLY, HEIGHT_ID, heightOf, HIGHEST, fallsNow, LEVITA
 import { standsIn } from "../../shared/rulebook-area.ts";
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
 import { clingsTo } from "../../shared/rulebook-clings.ts";
-import { hasFeature } from "../../shared/rulebook-features.ts";
 import { swallowedIn } from "../../shared/rulebook-swallow.ts";
 import type { Given, Lift } from "../../shared/rulebook-lasting.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
@@ -15,7 +14,7 @@ import { feetLeft, missing } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
-import { boardNow, strikesFar } from "./board.ts";
+import { boardNow, slipsBy, strikesFar } from "./board.ts";
 import { apart, beginRoll, dieOf, writeRoll } from "./dice.ts";
 import { fightNow, markTell } from "./fight.ts";
 import { changeHitPoints, requireFull, sceneIds, standingIn } from "./full.ts";
@@ -98,7 +97,7 @@ export function toHeight(world: WorldDb, storyId: number, raw: unknown, opts: { 
     const stance = stanceNow(world, storyId);
     const foes = fighters.filter((f) => f.side !== fighters.find((x) => x.personId === person.id)?.side && stance.near.get(person.id)?.has(f.personId) && !stance.numb.has(f.personId));
     // "The owl doesn't provoke an Opportunity Attack when it flies out of an enemy's reach."
-    const leaves = stance.slips.has(person.id) || (wings && hasFeature(sheetIn(world, storyId, person.id).features, "flyby"))
+    const leaves = stance.slips.has(person.id) || slipsBy(world, storyId, person.id, wings !== undefined)
       ? []
       : foes.filter((f) => {
           const reach = strikesFar(world, storyId, f.personId);

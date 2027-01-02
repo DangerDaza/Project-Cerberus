@@ -14,8 +14,9 @@ import type { InspireRequest } from "../../shared/rulebook-inspire.ts";
 import type { OpponentsRequest } from "../../shared/rulebook-encounter.ts";
 import { QUICK_ATTACK, chainTicks, chainWhy, hasChain, isInvested } from "../../shared/rulebook-familiar.ts";
 import { OUTCOMES, TALK_MOST, ledBy, type FightRequest, type FightState, type Fighter, type Outcome, type Side } from "../../shared/rulebook-fight.ts";
+import { solidSays } from "../../shared/rulebook-traits.ts";
 import { canRun, canSlip, castWhy, hurtsSays, lastMoved, leapTo, spellFeet, standOf, strikePlan, waysOf, wayTo, type StrikePlan, type WalkRequest, type Way } from "../../shared/rulebook-board.ts";
-import { coverOf, SQUARE_FEET, feetApart, freeNear, keyOf, sameSquare, squaresApart, wideOf, type AreaAt, type Square, type Stand } from "../../shared/rulebook-map.ts";
+import { coverOf, SQUARE_FEET, feetApart, freeNear, keyOf, overlap, sameSquare, squaresApart, wideOf, type AreaAt, type Square, type Stand } from "../../shared/rulebook-map.ts";
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
 import { isPhantasm, phantasmOf, struckAlready } from "../../shared/rulebook-phantasm.ts";
 import { SLIP_FEET, UNBOUND, outOfReach, outside, unboundOf } from "../../shared/rulebook-wards.ts";
@@ -878,7 +879,22 @@ export function FightScreen({
     const runs = canRun(walk, slipping) && walk.dashed > walk.feet;
     return { w, own: waysOf(map.ground, w, walk.feet), run: runs ? waysOf(map.ground, w, walk.dashed) : null };
   }, [map, walk, slipping]);
-  const steps = canMove && !over && !held && !waits && !mending && !left.told && move === null && mark === 0;
+  const feetFree = canMove && !over && !held && !waits && !mending && !left.told;
+  const steps = feetFree && move === null && mark === 0;
+  /**
+   * The nearest square from which whoever walks is in somebody's space: among a swarm, or wherever a Trait of their own
+   * lets them stop (docs/rulebook.md R243). A press on the square itself means whoever stands there.
+   */
+  const among = (id: number): (() => void) | undefined => {
+    const to = placed(id);
+    if (!feetFree || !to || !walk || blinks || walk.personId === id || overlap(walk.walker, to)) return undefined;
+    const s = [...(ways?.own.any.values() ?? [])].filter((x) => !x.taken && !x.inside && x.from !== null && overlap({ ...x, size: walk.walker.size }, to)).sort((a, b) => a.feet - b.feet)[0];
+    return s && (() => {
+      setMove(null);
+      setMark(0);
+      setSpot({ x: s.x, y: s.y });
+    });
+  };
   const lit = useMemo(() => {
     const out = new Map<string, Lit>();
     if (!map || !walk || !steps) return out;
@@ -1928,7 +1944,7 @@ export function FightScreen({
             ? walk.cannot
             : !goes
               ? `Too far: ${walk.feet} feet are left${ways?.run ? `, and ${walk.dashed} with the Dash action${walk.sprint ? ", for their Bonus Action" : ""}` : ""}.`
-              : `${who} walks ${goes.feet} feet${far1 ? ` with the Dash action${walk.sprint ? ", for their Bonus Action" : ""}` : ""}, and has ${(far1 ? walk.dashed : walk.feet) - goes.feet} left.${goes.into.length > 0 ? ` That way goes into ${listOf([...new Set(goes.into.map((x) => areaOf(x.source)))])}.` : ""}${goes.hurts.length > 0 ? ` On that way they take ${hurtsSays(walk.areas, goes.hurts)}.` : ""}`;
+              : `${who} walks ${goes.feet} feet${far1 ? ` with the Dash action${walk.sprint ? ", for their Bonus Action" : ""}` : ""}, and has ${(far1 ? walk.dashed : walk.feet) - goes.feet} left.${goes.into.length > 0 ? ` That way goes into ${listOf([...new Set(goes.into.map((x) => areaOf(x.source)))])}.` : ""}${goes.hurts.length > 0 ? ` On that way they take ${hurtsSays(walk.areas, goes.hurts)}.` : ""}${(own1 ? ways?.own : ways?.run)?.any.get(keyOf(spot))?.inside ? ` ${solidSays}` : ""}`;
       return (
         <div className="fight-offer" role="group" aria-label="Walk" data-map-walk>
           <p aria-live="polite">
@@ -1952,6 +1968,7 @@ export function FightScreen({
       );
     }
     if (striking) {
+      const into = among(striking.personId);
       const verb = grabbing ? (grabbing === "help" ? "distract" : grabbing === "grapple" ? "grab" : "shove") : "attack";
       return (
         <div className="fight-offer" role="group" aria-label={`Attack ${striking.name}`} data-map-strike>
@@ -1963,6 +1980,11 @@ export function FightScreen({
             <Button look="primary" disabled={held || !!plan?.problem} onClick={doStrike} data-map-go>
               {plan?.way ? `Walk up and ${verb}` : `${verb[0]!.toUpperCase()}${verb.slice(1)} ${striking.name}`}
             </Button>
+            {into && (
+              <Button onClick={into} data-map-among>
+                Into their space
+              </Button>
+            )}
           </div>
         </div>
       );
@@ -1984,6 +2006,7 @@ export function FightScreen({
     }
     if (!looked) return null;
     const [me, to] = [placed(fight.turn), placed(looked.personId)];
+    const into = among(looked.personId);
     return (
       <div className="fight-offer" role="group" aria-label={looked.name} data-map-look>
         <p aria-live="polite">
@@ -1994,6 +2017,11 @@ export function FightScreen({
         </p>
         <div className="fight-moves">
           <Button onClick={unpress}>Close</Button>
+          {into && (
+            <Button onClick={into} data-map-among>
+              Into their space
+            </Button>
+          )}
         </div>
       </div>
     );

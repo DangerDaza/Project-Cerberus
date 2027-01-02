@@ -5,12 +5,14 @@
 // Each is a line of its own and nobody's doing, so "Take it back" passes over it.
 
 import { ACT_ID, readAct, type Act } from "../../shared/rulebook-acts.ts";
+import type { DamagePart } from "../../shared/rulebook-attack.ts";
 import { boardOf, standOf, type Board } from "../../shared/rulebook-board.ts";
+import { fits } from "../../shared/rulebook-map.ts";
 import { ledBy, type FightState } from "../../shared/rulebook-fight.ts";
 import { BURNS } from "../../shared/rulebook-fire.ts";
 import { heldBy, holding } from "../../shared/rulebook-grapple.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
-import { babble, babbleKept, babbleSays, glowSays, nearSays, traitOf, traitsOf, type Does, type Trait } from "../../shared/rulebook-traits.ts";
+import { babble, babbleKept, babbleSays, glowSays, nearSays, searsWhy, stuckWhy, traitOf, traitsOf, type Does, type Trait } from "../../shared/rulebook-traits.ts";
 import { squaresIn, standsAround, type AreaView } from "../../shared/rulebook-zone.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -19,7 +21,7 @@ import { useAct } from "./acts.ts";
 import { deals } from "./clings.ts";
 import { apart, dieOf } from "./dice.ts";
 import { fightNow } from "./fight.ts";
-import { rollCheckNow, sceneIds, standingNow } from "./full.ts";
+import { changeHitPoints, rollCheckNow, sceneIds, standingNow } from "./full.ts";
 import { kindOf } from "../../shared/rulebook-kind.ts";
 import { keptOff } from "./proof.ts";
 import { sheetIn } from "./shape.ts";
@@ -173,11 +175,44 @@ export function nearbyBegins(world: WorldDb, storyId: number, personId: number):
   }
 }
 
+/** Damage that a Trait of theirs deals for where somebody walks or stands, in a line of its own. */
+function harms(world: WorldDb, storyId: number, by: Person, to: Person, name: string, part: DamagePart, why: (dice: number[]) => string): void {
+  const dice = Array.from({ length: part.count }, () => dieOf(by.id, part.sides));
+  quietly(() => changeHitPoints(world, storyId, { personId: to.id, action: "damage", amount: dice.reduce((a, b) => a + b, part.plus), kind: part.kind }, { writing: false, why: [why(dice)], began: true, from: name }));
+}
+
+/** Whose space something that burns has been in this turn. */
+export function searedNow(world: WorldDb, storyId: number, by: number, name: string): number[] {
+  const out: number[] = [];
+  const lines = linesNow(world, storyId);
+  for (let i = lines.length - 1; i >= 0 && !lines[i]!.fight; i--) {
+    const e = lines[i]!.book;
+    if (e?.type === "damage" && e.from === name && e.personId !== by) out.push(e.personId);
+  }
+  return out;
+}
+
+/** It comes into somebody's space, and what it is made of gets to them (docs/rulebook.md R243). */
+export function sears(world: WorldDb, storyId: number, by: Person, trait: Trait & { does: Extract<Does, { is: "shares" }> }, personId: number): void {
+  const to = world.getPerson(personId);
+  const part = trait.does.sears;
+  if (to && part && standingNow(world, storyId, personId).state !== "dead") harms(world, storyId, by, to, trait.name, part, (dice) => searsWhy(trait.name, part, dice, by.name));
+}
+
+/** "It takes 5 (1d10) Force damage if it ends its turn inside an object." */
+function stuckIn(world: WorldDb, storyId: number, by: Person): void {
+  const trait = traitOf(sheetIn(world, storyId, by.id), "passes");
+  const board = trait && boardOf(linesNow(world, storyId));
+  const at = board && standOf(board, by.id);
+  if (trait && at && !fits(board.ground, at, at.size)) harms(world, storyId, by, by, trait.name, trait.does.part, (dice) => stuckWhy(trait.name, trait.does.part, dice));
+}
+
 /** A turn is about to pass: the heat of whoever's it was gets to those near them. */
 export function nearbyEnds(world: WorldDb, storyId: number, state: FightState): void {
   for (const id of [state.turn, ...ledBy(state, state.turn).map((f) => f.personId)]) {
     const by = world.getPerson(id);
     if (!by || !sceneIds(world, storyId).includes(id) || standingNow(world, storyId, id).state !== "up") continue;
+    stuckIn(world, storyId, by);
     for (const t of nearsOf(world, storyId, id)) {
       if (t.does.is !== "glows" || (t.does.idle && !canAct(world, storyId, id)) || cameNow(world, storyId, id, `${ACT_ID}${t.name}`)) continue;
       const foes = t.does.foes === true;

@@ -5,7 +5,7 @@
 import { gapOf } from "../../shared/rulebook-aloft.ts";
 import { bodiesOf, standOf, type Board } from "../../shared/rulebook-board.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
-import { coverOf, feetApart } from "../../shared/rulebook-map.ts";
+import { coverOf, feetApart, overlap } from "../../shared/rulebook-map.ts";
 import type { Reach, Reaches } from "../../shared/rulebook-reach.ts";
 import { outOfReach } from "../../shared/rulebook-wards.ts";
 import { areaWords, bestArea, isIn, squaresIn, standsAround } from "../../shared/rulebook-zone.ts";
@@ -34,6 +34,7 @@ export function reachesNow(world: WorldDb, storyId: number, person: { id: number
     if (board && from && to) {
       const feet = Math.max(feetApart(from, to), gapOf(on, from.personId, id));
       const name = nameOf(id);
+      if (r.space && !overlap(from, to)) return `${name} is not in the same space as ${nameOf(from.personId)}, and this is only for whoever is.`;
       if (feet > r.feet) return r.touch ? `${name} is ${feet} feet away, too far to touch. Walk up first.` : `${name} is ${feet} feet away${r.from === undefined ? "" : ` from ${nameOf(r.from)}`}, and this reaches ${r.feet} feet.`;
       if (r.around ? !standsAround(board, on, from, to, r.feet) : (r.touch || r.sees) && feet > 0 && coverOf(board.ground, from, to) === "total") return `Something solid stands between ${nameOf(from.personId)} and ${name}.`;
     }
@@ -42,7 +43,7 @@ export function reachesNow(world: WorldDb, storyId: number, person: { id: number
   return {
     far: (id, r) => {
       if (id === person.id) return "";
-      const key = `${id}/${r.feet}/${r.from ?? ""}/${r.touch ?? ""}${r.sees ?? ""}${r.around ?? ""}`;
+      const key = `${id}/${r.feet}/${r.from ?? ""}/${r.touch ?? ""}${r.sees ?? ""}${r.around ?? ""}${r.space ?? ""}`;
       if (!said.has(key)) said.set(key, farOf(id, r));
       return said.get(key)!;
     },

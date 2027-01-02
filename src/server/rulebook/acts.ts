@@ -54,6 +54,7 @@ import { reachesNow } from "./reaches.ts";
 import { sheetIn } from "./shape.ts";
 import { charge, d4sNow, lastingNow, turnLeftNow } from "./stance.ts";
 import { checkFor, evenOut } from "./throw.ts";
+import { traitOf, walksWebs } from "../../shared/rulebook-traits.ts";
 import { bodily, type Lot } from "./traits.ts";
 import { usesNow, vitalsNow } from "./used.ts";
 import { mustReach } from "./wards.ts";
@@ -163,6 +164,7 @@ export function actSpares(world: WorldDb, storyId: number, person: Person, act: 
     return "";
   }
   if (act.rusts && metalNow(world, storyId, target.id, on).length === 0) return `${target.name} wears and wields nothing of metal, or only magic things, and ${act.name} does nothing to them.`;
+  if (act.web && traitOf(sheetIn(world, storyId, target.id), "webs")) return walksWebs(target.name, act.name);
   if (who.down) {
     if (standingNow(world, storyId, target.id).hp > 0) return `${act.name} is for whoever has 0 Hit Points, and ${target.name} has more.`;
     if (UNLIVING.includes(kindOf(sheetIn(world, storyId, target.id)) ?? "")) return `${act.name} is for whoever lives, and ${target.name} does not.`;
@@ -192,7 +194,7 @@ const UNLIVING: readonly string[] = ["Undead", "Construct"];
 const metalNow = (world: WorldDb, storyId: number, id: number, on: readonly Given[]): string[] => rustable(sheetIn(world, storyId, id), (a) => honedOn(on, id, a) > 0);
 
 /** How far an action that is for one creature reaches, as the map measures it. */
-const reachOf = (act: Act): Reach | null => (act.who.is === "one" ? { feet: act.who.feet, ...(act.who.sees ? { sees: true as const } : {}) } : null);
+const reachOf = (act: Act): Reach | null => (act.who.is === "one" ? { feet: act.who.feet, ...(act.who.sees ? { sees: true as const } : {}), ...(act.who.space ? { space: true as const } : {}) } : null);
 
 /** What each of somebody's actions looks like on the screen where class features are used, and why one cannot be used now. */
 export function actViews(world: WorldDb, storyId: number, person: Person): ActionView[] {
@@ -234,7 +236,7 @@ export function actViews(world: WorldDb, storyId: number, person: Person): Actio
 
 /** What an action asks of the place it is used from, on a map (board.ts, `spotFor`). */
 export const actWants = ({ who }: Act): Wants =>
-  who.is === "one" ? { spell: { range: `${who.feet} feet`, ranged: false, area: 0 } } : who.is === "area" ? { spell: { range: who.most === null ? "Self" : `${who.most} feet`, ranged: false, area: who.area.feet } } : { spell: { range: "Self", ranged: false, area: 0 } };
+  who.is === "one" ? { spell: { range: `${who.feet} feet`, ranged: false, area: 0, ...(who.space ? { space: true as const } : {}) } } : who.is === "area" ? { spell: { range: who.most === null ? "Self" : `${who.most} feet`, ranged: false, area: who.area.feet } } : { spell: { range: "Self", ranged: false, area: 0 } };
 
 /**
  * Whom an action of somebody's would reach, aimed at these: everybody its area has in it, less whoever it does nothing

@@ -37,8 +37,9 @@ export type ActWho =
   /**
    * One creature. `sees`: one it can see. `size`: no larger than this. `with`: one that has any of these. `mine`: one
    * that has any of these from it. `willing`: or one that lets it. `down`: one that lives and has 0 Hit Points.
+   * `space`: one in its own space, where a map says who is, and otherwise whoever it is hand to hand with.
    */
-  | { is: "one"; feet: number; sees?: true; size?: CreatureSize; with?: GivenCondition[]; mine?: GivenCondition[]; willing?: true; down?: true }
+  | { is: "one"; feet: number; space?: true; sees?: true; size?: CreatureSize; with?: GivenCondition[]; mine?: GivenCondition[]; willing?: true; down?: true }
   /** Everyone it has hold of. */
   | { is: "held" }
   /** Everyone in a space it goes into (rulebook-engulf.ts). */
@@ -183,8 +184,8 @@ function whoOf(said: string): ActWho | undefined {
   const dying = / that has 0 Hit Points$/.test(rest);
   if (dying) rest = rest.replace(/ that has 0 Hit Points$/, "");
   if (dying !== living) return undefined;
-  // "one creature in the swarm's space": whoever it is on top of. On a map nobody stands where somebody else does, so it is whoever is beside it.
-  if (new RegExp(`^ in ${ITS} space$`).test(rest)) return { ...one, feet: 5 };
+  // "one creature in the swarm's space": whoever it is on top of (docs/rulebook.md R243).
+  if (new RegExp(`^ in ${ITS} space$`).test(rest)) return { ...one, feet: 5, space: true };
   let sees = false;
   rest = rest.replace(/ (?:that )?the [\w ]+? can see/, () => ((sees = true), ""));
   const feet = / within (\d+) feet/.exec(rest);

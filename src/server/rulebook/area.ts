@@ -33,6 +33,7 @@ import { changeHitPoints, hurtNow, requireFull, rollCheckNow, sceneIds, standing
 import { castingNow } from "./hold.ts";
 import { countedConditions } from "./light.ts";
 import { heldOff } from "./proof.ts";
+import { traitOf } from "../../shared/rulebook-traits.ts";
 import { sheetIn } from "./shape.ts";
 import { unseenNow } from "./sight.ts";
 import { charge, lastingNow, linesNow, stanceNow } from "./stance.ts";
@@ -277,6 +278,8 @@ function asMet(g: Given): Given {
 export function spared(world: WorldDb, storyId: number, g: Given, personId: number): boolean {
   // What lies on the ground does nothing to whoever is above it (docs/rulebook.md R159).
   if (passesOver(lastingNow(world, storyId), g.source, personId)) return true;
+  // "The spider ignores movement restrictions caused by webs" (docs/rulebook.md R243).
+  if (g.source === "Web" && traitOf(sheetIn(world, storyId, personId), "webs")) return true;
   // Nor does any area reach somebody on another plane, or shut in a sphere (R172).
   if (outside(lastingNow(world, storyId), personId)) return true;
   // Guardian of Faith: "Any enemy that moves to a space within 10 feet of the guardian".

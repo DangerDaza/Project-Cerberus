@@ -53,7 +53,8 @@ import { lastingSaves, unhealedBy, type Given, type Lift, type Settled } from ".
 import { BOND_PLUS, bondOf } from "../../shared/rulebook-wards.ts";
 import { lastingNow } from "./stance.ts";
 import { bodily, wakes } from "./traits.ts";
-import { mending } from "./mends.ts";
+import { isSwarm, mending } from "./mends.ts";
+import { swarmKeeps } from "../../shared/rulebook-traits.ts";
 import { inAura } from "./wards.ts";
 
 export function requireFull(world: WorldDb): void {
@@ -436,6 +437,7 @@ export function changeHitPoints(
       break;
     case "temp":
       if (!(amount >= 0 && amount <= DAMAGE_HIGH)) throw new UserError(`Temporary Hit Points should be a whole number from 0 to ${DAMAGE_HIGH}.`);
+      if (amount > 0 && isSwarm(world, storyId, person.id)) throw new UserError(swarmKeeps(who), 409);
       event = { type: "temp", personId: person.id, who, amount };
       break;
     case "set":

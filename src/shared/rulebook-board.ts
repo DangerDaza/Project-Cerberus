@@ -465,7 +465,8 @@ export function bestSpot(ways: Ways, w: Walks, good: (at: Stand) => number | nul
   for (const reach of risky ? [ways.clean, ways.safe, ways.any] : [ways.clean, ways.safe]) {
     if (best) break;
     for (const step of reach.values()) {
-      if (step.taken || (best && step.feet >= best.worth)) continue;
+      // Nobody ends up inside a wall unless somebody puts them there on purpose.
+      if (step.taken || step.inside || (best && step.feet >= best.worth)) continue;
       const less = good({ personId: w.walker.personId, size: w.walker.size, x: step.x, y: step.y });
       if (less === null || (best && step.feet + less >= best.worth)) continue;
       best = { step, worth: step.feet + less };

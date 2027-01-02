@@ -43,7 +43,21 @@ export type Does =
   /** Damage of this kind takes so many feet of their Speed until the end of their next turn. */
   | { is: "chills"; kind: string; feet: number }
   /** The ground this near them is Difficult Terrain. */
-  | { is: "mires"; feet: number };
+  | { is: "mires"; feet: number }
+  /** They give nobody an opening as they leave. */
+  | { is: "agile" }
+  /** They go through other creatures and through objects as through Difficult Terrain. A turn of theirs that ends inside an object deals them this. */
+  | { is: "passes"; part: DamagePart }
+  /** No web slows them or holds them. */
+  | { is: "webs" }
+  /**
+   * They can stop in another creature's space: an enemy's alone with `foes`. `swarm`: they are many, anybody can stop
+   * among them as well, and nothing gives them Hit Points back. `sears`: what it does to whoever's space they enter,
+   * the first time on a turn.
+   */
+  | { is: "shares"; foes?: true; swarm?: true; sears?: DamagePart }
+  /** Whoever they hold comes along at no cost. */
+  | { is: "hauls" };
 
 export interface Trait {
   /** Its name, without how often it can be used. */
@@ -126,6 +140,27 @@ const READS: readonly { says: RegExp; reads: (m: RegExpExecArray) => Does }[] = 
   },
   { says: new RegExp(`^If the ${IT} takes (\\w+) damage, its Speed decreases by (\\d+) feet until the end of its next turn\\.$`), reads: (m) => ({ is: "chills", kind: m[1]!, feet: Number(m[2]) }) },
   { says: new RegExp(`^The ground in a (\\d+)-foot Emanation originating from the ${IT} is Difficult Terrain\\.$`), reads: (m) => ({ is: "mires", feet: Number(m[1]) }) },
+  { says: new RegExp(`^The ${IT} doesn't provoke an Opportunity Attack when it moves out of an enemy's reach\\.$`), reads: () => ({ is: "agile" }) },
+  {
+    says: new RegExp(`^The ${IT} can move through other creatures and objects as if they were Difficult Terrain\\. It takes \\d+ \\((\\d+)d(\\d+)\\) (\\w+) damage if it ends its turn inside an object\\.$`),
+    reads: (m) => ({ is: "passes", part: partOf(m[1]!, m[2]!, m[3]!) }),
+  },
+  { says: new RegExp(`^The ${IT} ignores movement restrictions caused by webs, and (?:it|the ${IT}) knows the location of any other creature in contact with the same web\\.$`), reads: () => ({ is: "webs" }) },
+  {
+    says: new RegExp(`^The ${IT} can occupy another creature's space and vice versa, and the ${IT} can move through any opening large enough for a Tiny \\w+\\. The ${IT} can't regain Hit Points or gain Temporary Hit Points\\.$`),
+    reads: () => ({ is: "shares", swarm: true }),
+  },
+  {
+    says: new RegExp(`^The ${IT} can enter (a creature|an enemy)'s space and stop there\\. It can move through a space as narrow as 1 inch without expending extra movement to do so\\.$`),
+    reads: (m) => ({ is: "shares", ...(m[1] === "an enemy" ? { foes: true as const } : {}) }),
+  },
+  {
+    says: new RegExp(
+      `^The ${IT} can move through a space as narrow as 1 inch without expending extra movement to do so, and it can enter a creature's space and stop there\\. The first time it enters a creature's space on a turn, that creature takes \\d+ \\((\\d+)d(\\d+)\\) (\\w+) damage\\.$`,
+    ),
+    reads: (m) => ({ is: "shares", sears: partOf(m[1]!, m[2]!, m[3]!) }),
+  },
+  { says: new RegExp(`^The ${IT} needn't spend extra movement to move a creature it is grappling\\.$`), reads: () => ({ is: "hauls" }) },
 ];
 
 /** Reads one of them, or nothing when the app does not play it. */
@@ -178,5 +213,17 @@ export function babbleSays(who: string, d: number, wind: number): string {
   return `${head} They strike at somebody within their reach, whoever it is.`;
 }
 export const babbleKept = (who: string): string => `${who} keeps their head.`;
+
+/** What keeps a swarm from being healed, as the line that says so has it. */
+export const SWARM = "being a swarm";
+export const swarmKeeps = (who: string): string => `${who} gains no Temporary Hit Points: a swarm never does.`;
+export const walksWebs = (who: string, act: string): string => `${act} does nothing to ${who}: a web holds nobody who walks on webs.`;
+/** What entering somebody's space did to them, or ending a turn inside something solid to whoever did. */
+export const searsWhy = (name: string, part: DamagePart, dice: readonly number[], into: string): string =>
+  `${name}: ${into} comes into their space, ${part.count}d${part.sides} ${part.kind} damage, ${dice.join(" + ")}${dice.length > 1 ? ` = ${dice.reduce((a, b) => a + b, 0)}` : ""}.`;
+export const stuckWhy = (name: string, part: DamagePart, dice: readonly number[]): string =>
+  `${name}: their turn ends inside something solid, ${part.count}d${part.sides} ${part.kind} damage, ${dice.join(" + ")}${dice.length > 1 ? ` = ${dice.reduce((a, b) => a + b, 0)}` : ""}.`;
+/** What the screen says beside a square that something solid fills. */
+export const solidSays = "It is inside something solid: a turn that ends there hurts them.";
 
 export const burstSays = (who: string): string => `${who} bursts apart as they die.`;

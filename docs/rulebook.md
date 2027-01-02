@@ -15153,3 +15153,54 @@ Code: `src/shared/rulebook-trample.ts` and `src/shared/rulebook-song.ts` read th
 does the charge and the leap, `src/server/rulebook/mind.ts` the turns of whoever is under the song, and `settleHolds` in
 `src/server/rulebook/hold.ts` ends what nobody can hold any more. Tests: `tests/unit/rulebook-trample.test.ts`,
 `tests/unit/rulebook-song.test.ts` and `tests/e2e/13-rulebook-song.spec.ts`. With the stand-in only.
+
+## R243. How monsters move: through walls, over webs, and a swarm on top of you
+
+Five Traits that say how something gets about. Until now each was words on the sheet, and its monster walked like anybody
+else.
+
+**Agile** (Deer, Rat): “The deer doesn’t provoke an Opportunity Attack when it moves out of an enemy’s reach.” Nobody
+strikes as it goes, on a map or without one.
+
+**Incorporeal Movement** (Specter, Ghost, Wraith, Will-o’-Wisp, Avatar of Death): “The specter can move through other
+creatures and objects as if they were Difficult Terrain. It takes 5 (1d10) Force damage if it ends its turn inside an
+object.” A wall costs it double and does not stop it, so a closed door is no refuge.
+
+**Web Walker** (the spiders, the Ettercap, the Drider): “The spider ignores movement restrictions caused by webs”. The spell
+Web asks nothing of it and does not slow it, and another spider’s web does not hold it.
+
+**Swarm** (seven swarms): “The swarm can occupy another creature’s space and vice versa”, and “The swarm can’t regain Hit
+Points or gain Temporary Hit Points.” It stops on top of somebody, and somebody may walk in among it.
+
+**Air Form, Water Form and Fire Form** (Air, Water and Fire Elemental, Invisible Stalker): they stop in a space too, the
+Water Elemental and the stalker in an enemy’s alone. Of the Fire Elemental: “The first time it enters a creature’s space on
+a turn, that creature takes 5 (1d10) Fire damage.”
+
+With that, three actions are for exactly whom the book says. An Air Elemental’s Whirlwind, an Invisible Stalker’s Vortex and
+a Swarm of Ravens’ Cacophony are for one creature in its own space, and were for whoever stood within 5 feet. Now it comes
+over them first.
+
+**Abduct** (the two Bugbears): “The bugbear needn’t spend extra movement to move a creature it is grappling.”
+
+On the map two in one space are both drawn, smaller, and each can be pressed. A press on a swarm offers *Into their space*
+beside the attack.
+
+Where the book leaves it open:
+
+- Somebody on the player’s side who goes through walls may stop in one, and is told first what it costs. The app’s own never
+  stop there, and nobody goes off the ground that is drawn (pick 1551).
+- The app’s own Fire Elemental goes over people with what is left of its feet once its blows are struck, where nobody gets
+  an opening from it, and keeps out of its own side’s spaces. One on the player’s side burns friends it is walked over (pick
+  1552).
+- Healing that somebody casts at a swarm is spent, and its line says that it did nothing. Temporary Hit Points by hand are
+  refused (pick 1553).
+- Without a map there is no telling who shares a space. What is for somebody in it is for whoever is hand to hand with it
+  (pick 1554).
+- Whoever is pushed straight away from somebody on the very same square goes the way that has the most room (pick 1555).
+
+Not done: a spider “knows the location of any other creature in contact with the same web” is not told to anybody, and the
+app’s own ghosts do not hide in walls between two blows.
+
+Code: `src/shared/rulebook-traits.ts` reads the words, `src/shared/rulebook-map.ts` has what they do to a way (`through`,
+`shares`), `src/server/rulebook/board.ts` who walks so, and `src/server/rulebook/nearby.ts` the two kinds of damage. Tests:
+`tests/unit/rulebook-ways.test.ts` and `tests/e2e/13-rulebook-ways.spec.ts`. With the stand-in only.

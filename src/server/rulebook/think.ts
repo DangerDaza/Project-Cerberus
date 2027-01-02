@@ -46,6 +46,8 @@ import { UserError } from "../errors.ts";
 import { actReaches, actWants, actsSpent, spentWhy } from "./acts.ts";
 import { answersNow } from "./answer.ts";
 import { pressedBy } from "./attack.ts";
+import { traitOf } from "../../shared/rulebook-traits.ts";
+import { searedNow } from "./nearby.ts";
 import { boardNow, jumpSpot, landAt, spotFor, stepUp, strikesFar, walkOf, walkWay, wingsNow, writeMove, type Wants } from "./board.ts";
 import { areaCatches, castSpell, castingView } from "./cast.ts";
 import { isOver, oversFrom } from "./engulf.ts";
@@ -419,6 +421,7 @@ function deedsOf(m: Mind): Deed[] {
   };
   /** How likely somebody fails their saving throw against a spell of theirs. */
   const failOf = (s: SpellView, c: CastingView, at: number): number => {
+    if (s.name === "Web" && traitOf(sheets.get(at)!, "webs")) return 0;
     const ability = s.effect?.save;
     if (!ability) return 1;
     const plan = planCheck(sheets.get(at)!, conditions(at), {
@@ -566,7 +569,7 @@ function deedsOf(m: Mind): Deed[] {
 
   function healable(x: number): boolean {
     const state = stands.get(x)!.state;
-    return state !== "dead" && stands.get(x)!.hp < vitals.get(x)!.hpMax;
+    return state !== "dead" && stands.get(x)!.hp < vitals.get(x)!.hpMax && traitOf(sheets.get(x)!, "shares")?.does.swarm !== true;
   }
   function healSays(f: Fighter): string {
     const w = weigh(f.personId);
@@ -917,6 +920,17 @@ function deedsOf(m: Mind): Deed[] {
     }
   }
 
+  // A Fire Elemental goes into whoever's space it has not been in this turn, where the way there gives nobody an opening
+  // (docs/rulebook.md R243).
+  const burns = traitOf(sheet, "shares");
+  if (burns?.does.sears && board && feet && !feet.cannot && grips.length === 0) {
+    const [part, done] = [burns.does.sears, searedNow(world, storyId, id, burns.name)];
+    for (const at of enemies.filter((f) => !done.includes(f.personId))) {
+      const way = spotFor(world, storyId, id, at.personId, { spell: { range: `${SQUARE_FEET} feet`, ranged: false, area: 0, space: true } }, feet);
+      if (way && way.path.length > 0) add({ key: `sear/${at.personId}`, worth: harmWorth(weigh(at.personId), [{ chance: 1, deals: takenOf([part], at.personId) }]) - way.feet * 0.02, takes: "free", says: `${me.name} goes over ${at.name}.`, run: () => void walkWay(world, storyId, id, way) });
+    }
+  }
+
   // Whoever flies goes up out of the reach of every hand on what is left of their feet, once their blows are struck:
   // out of somebody's reach with Flyby alone, and otherwise where nobody stands by who would strike as they go
   // (docs/rulebook.md R236). No higher than that takes, so that they come down again the turn after.
@@ -956,7 +970,7 @@ function deedsOf(m: Mind): Deed[] {
       let best: { at: Stand; feet: number } | null = null;
       for (const s of ways.clean.values()) {
         const at = { ...from, x: s.x, y: s.y };
-        if (s.taken || s.from === null || (best && best.feet <= s.feet) || !behind(at) || !watch.some((f) => ((p) => p && feetApart(p, at) <= 60)(placeOf(f.personId)))) continue;
+        if (s.taken || s.inside || s.from === null || (best && best.feet <= s.feet) || !behind(at) || !watch.some((f) => ((p) => p && feetApart(p, at) <= 60)(placeOf(f.personId)))) continue;
         best = { at, feet: s.feet };
       }
       const way = best && wayTo(ways, feet, best.at);
@@ -982,7 +996,7 @@ function deedsOf(m: Mind): Deed[] {
       for (const s of ways.clean.values()) {
         const at = { ...placeOf(id)!, x: s.x, y: s.y };
         // They stay in the fight: near enough to somebody against them to do something about it next turn.
-        if (s.taken || s.from === null || !enemies.some((f) => ((p) => p && feetApart(p, at) <= 60)(placeOf(f.personId)))) continue;
+        if (s.taken || s.inside || s.from === null || !enemies.some((f) => ((p) => p && feetApart(p, at) <= 60)(placeOf(f.personId)))) continue;
         const gain = here - cost(at) - s.feet * 0.02;
         if (gain > (most?.gain ?? 0)) most = { to: at, gain };
       }

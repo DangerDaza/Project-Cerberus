@@ -27,8 +27,9 @@ import { SPEED_ZERO, lastingSprint, type Given } from "../../shared/rulebook-las
 import { listed } from "../../shared/rulebook-aura.ts";
 import { unboundOf } from "../../shared/rulebook-wards.ts";
 import { isIn, walkedGround, zonesOf, type Zone } from "../../shared/rulebook-zone.ts";
-import { SQUARE_FEET, costOf, coverOf, feetApart, freeNear, keyOf, reachOf, sameSquare, squaresApart, terrainAt, wideOf, type Ground, type Other, type Square, type Stand, type Step } from "../../shared/rulebook-map.ts";
+import { SQUARE_FEET, costOf, coverOf, feetApart, freeNear, keyOf, overlap, reachOf, sameSquare, squaresApart, terrainAt, wideOf, type Ground, type Other, type Square, type Stand, type Step } from "../../shared/rulebook-map.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
+import { traitOf } from "../../shared/rulebook-traits.ts";
 import { quickOf } from "../../shared/rulebook-quick.ts";
 import { slowedBy, tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
 import { feetLeft, hurriesOf, hurryCosts, stepFeet, type Cost, type Spends } from "../../shared/rulebook-turn.ts";
@@ -50,6 +51,7 @@ import { opening } from "./tell.ts";
 import { vitalsNow } from "./used.ts";
 import { wieldable } from "./wield.ts";
 import { areasFor, crossed, crossings, laidAgain, savesIn, settleAreas, zoneViews, zonesNow } from "./zones.ts";
+import { searedNow, sears } from "./nearby.ts";
 import { settleBursts } from "./traits.ts";
 
 const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
@@ -232,7 +234,9 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
   const held = holding(lasting, personId);
   // "the Grappled target moves with it, costing it no extra movement": a Shambling Mound's (docs/rulebook.md R235).
   const light = new Set(lasting.filter((g) => g.what === "swept" && g.light && g.by === personId).map((g) => g.personId));
-  const drags = held.length > light.size && dragCost(sizedSheet(world, storyId, personId), held.filter((h) => !light.has(h.personId)).map((h) => sizedSheet(world, storyId, h.personId)), ownDrags(classStateOf(sheetIn(world, storyId, personId)))) === 2;
+  // "The bugbear needn't spend extra movement to move a creature it is grappling."
+  const sheet = sheetIn(world, storyId, personId);
+  const drags = held.length > light.size && !traitOf(sheet, "hauls") && dragCost(sizedSheet(world, storyId, personId), held.filter((h) => !light.has(h.personId)).map((h) => sizedSheet(world, storyId, h.personId)), ownDrags(classStateOf(sheetIn(world, storyId, personId)))) === 2;
   // Whoever they drag goes along, and so does what clings to them, which slows nobody (docs/rulebook.md R222).
   const along = [...held.map((h) => h.personId), ...clingersOf(lasting, personId).map((g) => g.by)];
   const clings = clingsTo(lasting, personId);
@@ -270,6 +274,7 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
    * On wings that is done on the way, over anybody no larger than Medium who is on the ground: a square across and one
    * up are one step (docs/rulebook.md R236). With somebody in tow nobody does it.
    */
+  const space = traitOf(sheet, "shares")?.does;
   const over = (o: Stand): boolean => {
     const theirs = heightOf(lasting, o.personId);
     const gap = Math.abs(high - theirs);
@@ -279,11 +284,14 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
   const others: Other[] = board.stands
     .filter((s) => s.personId !== personId && !along.includes(s.personId) && !["dead", "gone"].includes(stateOf(s.personId)))
     .map((s) => ({ ...s, ally: fight.fighters.find((f) => f.personId === s.personId)?.side === me.side, helpless: !up(s.personId) || !actsNow(world, storyId, s.personId) }))
-    .map((o) => (over(o) ? { ...o, off: true as const } : o));
+    .map((o) => (over(o) ? { ...o, off: true as const } : o))
+    .map((o) => (traitOf(sheetIn(world, storyId, o.personId), "shares")?.does.swarm ? { ...o, swarm: true as const } : o))
+    // Where the app walks it, a Fire Elemental does not burn its own side.
+    .map((o) => (o.ally && space?.sears && me.side !== "with" ? { ...o, shut: true as const } : o));
   const blink = turn?.mine && up(personId) ? board.blinks.get(personId) : undefined;
   return {
     personId,
-    walker: { ...at, ...(prone ? { crawls: true } : {}), ...(high > 0 || wings || unboundOf(lasting, personId) ? { flies: true as const } : {}), ...(drags ? { drags: true } : {}), ...(fears.length > 0 ? { fears } : {}) },
+    walker: { ...at, ...(prone ? { crawls: true } : {}), ...(high > 0 || wings || unboundOf(lasting, personId) ? { flies: true as const } : {}), ...(drags ? { drags: true } : {}), ...(fears.length > 0 ? { fears } : {}), ...(traitOf(sheet, "passes") ? { through: true as const } : {}), ...(space ? { shares: space.foes ? ("foes" as const) : ("all" as const) } : {}) },
     others,
     feet,
     dashed,
@@ -308,6 +316,15 @@ export function strikesFar(world: WorldDb, storyId: number, personId: number): n
 }
 
 /**
+ * Whether somebody gives nobody an opening as they leave, by a Trait of theirs: on wings with Flyby, and a Deer or a Rat
+ * on its feet. monsters-a-z/deer: "The deer doesn't provoke an Opportunity Attack when it moves out of an enemy's reach."
+ */
+export function slipsBy(world: WorldDb, storyId: number, personId: number, wings: boolean): boolean {
+  const sheet = sheetIn(world, storyId, personId);
+  return (wings && hasFeature(sheet.features, "flyby")) || traitOf(sheet, "agile") !== undefined;
+}
+
+/**
  * Who would strike at somebody who leaves their reach. playing-the-game/combat/opportunity-attacks: "You can make an
  * Opportunity Attack when a creature that you can see leaves your reach", with a Reaction, which an Incapacitated
  * creature has none of.
@@ -319,7 +336,7 @@ function strikersAt(world: WorldDb, storyId: number, fight: FightState, me: Figh
   const unseen = stance.hidden.has(me.personId) || keyed(countedConditions(world, storyId, me.personId)).includes("invisible");
   // A Champion's step after a Critical Hit gives no opening, and neither does something that flies by: "The owl doesn't
   // provoke an Opportunity Attack when it flies out of an enemy's reach."
-  if (wings && hasFeature(sheetIn(world, storyId, me.personId).features, "flyby")) return [];
+  if (slipsBy(world, storyId, me.personId, wings)) return [];
   if (unseen || stance.slips.has(me.personId) || (turn && stepFeet(turn.left, speed) > 0) || sheetOf(world, me.personId).companion?.flyby) return [];
   const lasting = lastingNow(world, storyId);
   const familiars = familiarLinks(world);
@@ -500,6 +517,7 @@ function goesWay(world: WorldDb, storyId: number, personId: number, way: Way, ho
       const mine = standsIn(lastingNow(world, storyId), personId).find((g) => g.by === h.by && g.source === h.source);
       if (mine && !squareHurt(world, storyId, mine, n + 1, stings.length)) stopped = true;
     });
+    for (const x of path.length > 0 ? touched : []) if (x.step === to - 1) sears(world, storyId, { id: personId, name: me.name }, burns!, x.personId);
     // What it dealt may have ended the spell of whoever walks, and with it the area: the rest of the way is over the
     // ground as it is then.
     const still = stings.length > 0 && path.length > 0 ? walkOf(world, storyId, personId) : null;
@@ -521,7 +539,12 @@ function goesWay(world: WorldDb, storyId: number, personId: number, way: Way, ho
   // met on the first of its squares.
   // Whoever waits for them to come within reach does it on the square where they do.
   const waits = ready ? metOn(world, storyId, board, { id: personId, name: me.name }, way.path) : [];
-  const breaks = [...new Set([...past.map((p) => p.step), ...waits.map((x) => x.step), ...onto, ...stings.map((h) => h.step + 1), way.path.length])].sort((a, b) => a - b);
+  // "The first time it enters a creature's space on a turn, that creature takes 5 (1d10) Fire damage."
+  const burns = traitOf(sheetIn(world, storyId, personId), "shares");
+  const seared = burns?.does.sears ? searedNow(world, storyId, personId, burns.name) : [];
+  const touched = !burns?.does.sears || how.leaps ? [] : way.path.flatMap((to, step) => v.others.filter((o) => !o.off && !seared.includes(o.personId) && overlap({ ...v.walker, ...to }, o) && !overlap({ ...v.walker, ...(way.path[step - 1] ?? {}) }, o)).map((o) => ({ step, personId: o.personId })))
+    .filter((x, n, all) => all.findIndex((y) => y.personId === x.personId) === n);
+  const breaks = [...new Set([...past.map((p) => p.step), ...waits.map((x) => x.step), ...onto, ...stings.map((h) => h.step + 1), ...touched.map((x) => x.step + 1), way.path.length])].sort((a, b) => a - b);
   for (const at of breaks) {
     const opens = past.filter((p) => p.step === at);
     if ((at > done || first === undefined) && (at > done || opens.length > 0)) there = goes(at, at === way.path.length) && (at === way.path.length || able());
@@ -671,7 +694,7 @@ export function coveredNow(world: WorldDb, storyId: number, personId: number): b
 // ---- where to strike from
 
 /** What somebody wants to do from a place: strike with an attack, or cast a spell that reaches so many feet. */
-export type Wants = { attack: Attack } | { spell: { range: string; ranged: boolean; area: number } };
+export type Wants = { attack: Attack } | { spell: { range: string; ranged: boolean; area: number; /** Only from the same space (docs/rulebook.md R243). */ space?: true } };
 
 /** Somebody beside them spoils a shot, and long range does: worth this many feet of going elsewhere. */
 const SPOILT = 40;
@@ -701,6 +724,7 @@ export function spotFor(world: WorldDb, storyId: number, personId: number, targe
   const gap = rise ? Math.abs(rise.to - heightOf(on, targetId)) : gapOf(on, personId, targetId);
   const good = (at: Stand): number | null => {
     if (personId === targetId) return 0;
+    if ("spell" in wants && wants.spell.space && !overlap(at, target)) return null;
     const aim = aimAt(board.ground, at, target, { span: "attack" in wants ? wants.attack.span : "" }, ranged || "spell" in wants ? "ranged" : "melee", v.bodies, names, gap);
     if (aim.problem || (most !== null && aim.feet > most + ("spell" in wants ? wants.spell.area : 0))) return null;
     // A spell that goes out from its caster reaches as far as its area does.
@@ -768,7 +792,7 @@ export function windWay(board: Board, v: WalkView, wind: number, feet: number): 
   const [dx, dy] = ([[0, -1], [1, 0], [0, 1], [-1, 0]] as const)[wind - 1] ?? [0, -1];
   let best: Step | undefined;
   const far = (s: Square): number => (at ? (s.x - at.x) * dx + (s.y - at.y) * dy : 0);
-  for (const s of ways.any.values()) if (!s.taken && far(s) > 0 && (!best || far(s) > far(best) || (far(s) === far(best) && s.feet < best.feet))) best = s;
+  for (const s of ways.any.values()) if (!s.taken && !s.inside && far(s) > 0 && (!best || far(s) > far(best) || (far(s) === far(best) && s.feet < best.feet))) best = s;
   return best ? wayTo(ways, v, best) : null;
 }
 
@@ -783,7 +807,7 @@ export function nearerWay(board: Board, v: WalkView, target: Stand, feet: number
     const d = from ? worth(b) - worth(a) : worth(a) - worth(b);
     return d < 0 || (d === 0 && a.feet < b.feet);
   };
-  for (const s of (risky ? ways.any : ways.clean).values()) if (!s.taken && (!from || worth(s) < Number.POSITIVE_INFINITY) && (!best || better(s, best))) best = s;
+  for (const s of (risky ? ways.any : ways.clean).values()) if (!s.taken && !s.inside && (!from || worth(s) < Number.POSITIVE_INFINITY) && (!best || better(s, best))) best = s;
   if (!best || best.from === null) return null;
   return wayTo(ways, v, best);
 }

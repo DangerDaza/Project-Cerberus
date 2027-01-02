@@ -81,7 +81,8 @@ import { AFFINITIES, blastIsFor, fartherBy, hurtsBy, spearRange } from "../../sh
 import { againCost, isLong, missing, cantripCost, reaimed, spellCost, warcastCost, type Cost, type Turned } from "../../shared/rulebook-turn.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { bodily } from "./traits.ts";
-import { mending } from "./mends.ts";
+import { isSwarm, mending } from "./mends.ts";
+import { swarmKeeps, traitOf, walksWebs } from "../../shared/rulebook-traits.ts";
 import { fillsArea, passedWhy, turnedWhy, wardOn, wardSave } from "./ward.ts";
 import { imageKept, imageOn, imageThrow, unfooled } from "./image.ts";
 import { unfooledWhy } from "../../shared/rulebook-image.ts";
@@ -1151,6 +1152,12 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     if (over.length > 0 && !laid) throw new UserError(`${over.map((t) => world.getPerson(t)?.name ?? "").join(" and ")} ${over.length === 1 ? "is" : "are"} up in the air, and ${entry.name} lies on the ground.`, 409);
     targetIds = targetIds.filter((t) => !over.includes(t));
   }
+  // Nor is whoever walks on webs caught in one (docs/rulebook.md R243).
+  if (entry.name === "Web" && r.plain !== true) {
+    const walks = targetIds.filter((t) => traitOf(sheetIn(world, storyId, t), "webs"));
+    if (walks.length > 0 && !laid) throw new UserError(walksWebs(walks.map((t) => world.getPerson(t)?.name ?? "").join(" and "), entry.name), 409);
+    targetIds = targetIds.filter((t) => !walks.includes(t));
+  }
   // Guardian of Faith: "Any enemy that moves to a space within 10 feet of the guardian". Nobody else stands in it.
   const wards = stays ? spellLeaves(entry.name)?.leaves.find((l) => l.foes) : undefined;
   // With no map, those of the caster's own side who are named are within its reach unharmed: whoever comes at them comes into it.
@@ -2149,7 +2156,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     } else if (its?.temp?.shared) {
       const all = its.temp.amount + (its.temp.more ?? 0) * Math.max(0, slot - entry.level);
       const amount = Math.floor(all / each.length) + (results.length < all % each.length ? 1 : 0);
-      if (amount > before.temp && before.state !== "dead") event = { type: "temp", personId: target.id, who: target.name, amount };
+      if (isSwarm(world, storyId, target.id)) saying(result, swarmKeeps(target.name));
+      else if (amount > before.temp && before.state !== "dead") event = { type: "temp", personId: target.id, who: target.name, amount };
       else saying(result, `${target.name} keeps the ${before.temp} Temporary Hit Points they have.`);
     } else if (its?.dice && how !== "again") {
       event = undefined;
@@ -2191,7 +2199,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
       // spells/spell-descriptions/heroism: Temporary Hit Points "at the start of each of its turns". Outside a fight
       // nobody waits for a turn: they have them with the casting. In a fight the turn's own line gives them (heldon.ts).
       const amount = Math.max(0, modifier);
-      if (amount > before.temp && before.state !== "dead") event = { type: "temp", personId: target.id, who: target.name, amount };
+      if (isSwarm(world, storyId, target.id)) saying(result, swarmKeeps(target.name));
+      else if (amount > before.temp && before.state !== "dead") event = { type: "temp", personId: target.id, who: target.name, amount };
     } else if (isSpare(entry.name) && r.plain !== true && how !== "again" && before.state === "dying") {
       // spells/spell-descriptions/spare-the-dying: "The creature becomes Stable."
       event = { type: "aid", personId: target.id, who: target.name, by: entry.name };

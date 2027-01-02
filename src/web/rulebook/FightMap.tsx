@@ -149,6 +149,9 @@ interface View {
 /** Where on the one that swallowed them each of them is drawn, in halves of it. */
 const CORNERS = [[0.6, 0.6], [-0.6, 0.6], [0.6, -0.6], [-0.6, -0.6], [0, 0.8], [0, -0.8]] as const;
 
+/** Two of a size on the same squares, a swarm and whoever it is on: each is drawn smaller, to one side and the other. */
+const SHARED = [[-0.42, -0.36], [0.42, 0.36], [0.42, -0.36], [-0.42, 0.36]] as const;
+
 const clamp = (n: number, low: number, high: number): number => Math.max(low, Math.min(high, n));
 
 export function FightMap({
@@ -213,10 +216,17 @@ export function FightMap({
   const inside = pictured ? dungeon : null;
   const looks = inside ? looksIn(inside) : null;
 
+  const lying = tokens.flatMap((t) => (t.down ? [t.personId] : [])).join(",");
   const placeOf = useCallback((id: number): { x: number; y: number; r: number } | null => {
     const mid = (s: Stand) => ({ x: s.x + wideOf(s.size) / 2, y: s.y + wideOf(s.size) / 2, r: wideOf(s.size) / 2 });
     const s = stands.find((x) => x.personId === id);
-    if (s) return mid(s);
+    if (s) {
+      const both = stands.filter((x) => sameSquare(x, s) && wideOf(x.size) === wideOf(s.size) && !lying.split(",").includes(String(x.personId)));
+      const n = both.length > 1 ? both.indexOf(s) : -1;
+      if (n < 0) return mid(s);
+      const [c, [dx, dy]] = [mid(s), SHARED[n % SHARED.length]!];
+      return { x: c.x + dx * c.r, y: c.y + dy * c.r, r: c.r * 0.62 };
+    }
     // Whoever has been swallowed is drawn small, on the one that did it, in a corner of their own.
     const into = swallowed?.find((x) => x.personId === id);
     const by = into && stands.find((x) => x.personId === into.by);
@@ -224,7 +234,7 @@ export function FightMap({
     const [c, n] = [mid(by), swallowed!.filter((x) => x.by === into.by).indexOf(into)];
     const [dx, dy] = CORNERS[n % CORNERS.length]!;
     return { x: c.x + dx * c.r, y: c.y + dy * c.r, r: Math.max(0.34, c.r * 0.42) };
-  }, [stands, swallowed]);
+  }, [stands, swallowed, lying]);
   /** A view with the edge of the ground no farther in than the middle of the window. */
   const kept = useCallback((v: View): View => {
     const [w, h] = [size.w / v.cell, size.h / v.cell];
@@ -354,7 +364,10 @@ export function FightMap({
       const c = tokens.some((t) => t.personId === s.personId) ? placeOf(s.personId) : null;
       return c && Math.hypot(c.x - x, c.y - y) <= c.r * 0.9;
     });
-    const who = within ?? on.find((s) => !tokens.find((t) => t.personId === s.personId)!.down) ?? on[0];
+    // Of two in the same space it is the smaller one, and of two as large as each other whoever is drawn nearer.
+    const offTo = (s: Stand): number => ((c) => (c ? Math.hypot(c.x - x, c.y - y) : 0))(placeOf(s.personId));
+    const up = on.filter((s) => !tokens.find((t) => t.personId === s.personId)!.down).sort((a, b) => wideOf(a.size) - wideOf(b.size) || offTo(a) - offTo(b));
+    const who = within ?? up[0] ?? on[0];
     if (aiming && !(who && aiming.people)) return aiming.onPoint?.({ x: clamp(x, 0, wide), y: clamp(y, 0, high) });
     if (who) return onPerson(who.personId);
     if (lit.has(`${square.x},${square.y}`)) return onSquare(square);
@@ -395,6 +408,7 @@ export function FightMap({
   };
 
   // ---- the drawing -----------------------------------------------------------------------
+  const wide1 = (t: Token): number => ((s) => (s ? wideOf(s.size) : 0))(stands.find((s) => s.personId === t.personId));
   const isInside = (t: Token): boolean => swallowed?.some((s) => s.personId === t.personId) === true;
   const { cell } = at;
   const px = (x: number): number => x * cell;
@@ -477,7 +491,7 @@ export function FightMap({
             );
           })}
           {[...tokens]
-            .sort((a, b) => Number(b.down) - Number(a.down) || Number(isInside(a)) - Number(isInside(b)))
+            .sort((a, b) => Number(b.down) - Number(a.down) || Number(isInside(a)) - Number(isInside(b)) || wide1(b) - wide1(a))
             .map((t) => {
               const p = placeOf(t.personId);
               return p && <Piece key={t.personId} t={t} x={px(p.x)} y={px(p.y)} r={px(p.r) * 0.78} square={standOf(map, t.personId)!} foot={looks?.has(t.personId) === true && !isInside(t)} />;
