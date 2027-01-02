@@ -43,7 +43,7 @@ const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger
 export const readiedNow = (world: WorldDb, storyId: number): Map<number, Readied> => readiedOf(linesNow(world, storyId));
 
 /** Whether somebody is on their feet and nothing keeps them from acting. */
-function able(world: WorldDb, storyId: number, personId: number): boolean {
+export function able(world: WorldDb, storyId: number, personId: number): boolean {
   return canAct(standingNow(world, storyId, personId)) && !countedConditions(world, storyId, personId).some((c) => ATTACK_EFFECTS[bookCondition(c.name)?.key ?? ""]?.noAction);
 }
 

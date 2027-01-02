@@ -26,12 +26,13 @@ import { classLevel } from "./rulebook-multi.ts";
  * - "action", and "magic" for one that Action Surge cannot pay for
  * - "attack": one attack of the Attack action, which is begun with the first
  * - "strike": one of the Unarmed Strikes that Flurry of Blows gives
+ * - "given": the one attack that a Rampage gives, with the attack it names (rulebook-rushes.ts)
  * - "nick" and "horde": the one attack more a turn that the second of two Light weapons, or a Hunter's Horde Breaker, gives
  * - "cleave": the one attack more a turn that Cleave gives, against somebody beside who was hit
  * - "haste": the one attack that the action Haste gives is for
  * - "slot": a spell slot was spent, and one is the most a turn may spend
  */
-export type Cost = "action" | "magic" | "bonus" | "reaction" | "attack" | "strike" | "nick" | "horde" | "cleave" | "haste" | "slot";
+export type Cost = "action" | "magic" | "bonus" | "reaction" | "attack" | "strike" | "given" | "nick" | "horde" | "cleave" | "haste" | "slot";
 
 export interface Spends {
   personId: number;
@@ -50,8 +51,9 @@ export interface Spends {
   /** Their Speed is 0 until the turn ends: Steady Aim. */
   still?: boolean;
   /** What it gave: an action (Action Surge), Unarmed Strikes (Flurry of Blows), an action spell for a Bonus Action (Quickened Spell), half their Speed to move (Tactical Shift), and
-   * the same at once and with no opening for anyone (`step`: Remarkable Athlete). */
-  gives?: { action?: number; attacks?: number; strikes?: number; quick?: boolean; half?: boolean; step?: boolean };
+   * the same at once and with no opening for anyone (`step`: Remarkable Athlete). `feet`: so many feet to move on top of
+   * their Speed (a Troll's Charge). `blow`: one attack with the attack of this name (a gnoll's Rampage). */
+  gives?: { action?: number; attacks?: number; strikes?: number; quick?: boolean; half?: boolean; step?: boolean; feet?: number; blow?: string };
   /**
    * What it had a companion do in this turn: strike so often, run, or something else, with its action or with its own
    * Bonus Action. `reaction`: a familiar's attack in place of one of its Warlock's, which takes the familiar's Reaction
@@ -123,6 +125,8 @@ export interface TurnLeft {
   magic: boolean;
   slot: boolean;
   strikes: number;
+  /** The attack a Rampage gave one more of, by its name. Empty when none is left. */
+  blow: string;
   quick: boolean;
   /** The Light weapon they attacked with this turn, by the attack's name, and whether they attacked at all. */
   light: string;
@@ -145,6 +149,8 @@ export interface TurnLeft {
   dashes: number;
   /** Times half their Speed was given on top of it, and whether their Speed is 0 for the rest of the turn. */
   halves: number;
+  /** Feet they were given on top of their Speed. */
+  more: number;
   still: boolean;
   /** The last thing they did was a Critical Hit that lets them move half their Speed at once. */
   step: boolean;
@@ -164,7 +170,7 @@ export interface TurnLeft {
   turned?: { kind: Turned["kind"]; name: string; from: number[]; slot?: number };
 }
 
-const FRESH: TurnLeft = { acted: false, actions: 1, attacks: 0, multi: [], bonus: true, reaction: true, magic: false, slot: false, strikes: 0, quick: false, light: "", attacked: false, last: null, shot: [], nick: false, horde: false, cleave: null, cleaved: false, gotUp: false, hasted: false, haste: false, feet: 0, dashes: 0, halves: 0, still: false, step: false, justBonus: false, hurtBy: [], missedBy: [], late: false, kept: true };
+const FRESH: TurnLeft = { acted: false, actions: 1, attacks: 0, multi: [], bonus: true, reaction: true, magic: false, slot: false, strikes: 0, blow: "", quick: false, light: "", attacked: false, last: null, shot: [], nick: false, horde: false, cleave: null, cleaved: false, gotUp: false, hasted: false, haste: false, feet: 0, dashes: 0, halves: 0, more: 0, still: false, step: false, justBonus: false, hurtBy: [], missedBy: [], late: false, kept: true };
 
 /** What takes an action, or is part of one that begins with it. */
 const ACTION_COSTS: ReadonlySet<Cost> = new Set(["action", "magic", "haste", "attack"]);
@@ -265,7 +271,7 @@ export const slowWords = (slow: NonNullable<TurnLeft["slow"]>): string => `${slo
  * `plain`. A Reaction is no part of what a turn holds, and stays.
  */
 function heldCommand(plain: TurnLeft, source: string, word: string): TurnLeft {
-  return { ...plain, actions: 0, haste: false, attacks: 0, bonus: false, quick: false, strikes: 0, still: true, told: { source, word, plain } };
+  return { ...plain, actions: 0, haste: false, attacks: 0, bonus: false, quick: false, strikes: 0, blow: "", still: true, told: { source, word, plain } };
 }
 
 /** Whether a line fits the turn of someone who follows a command: nothing that takes a move, an action or a Bonus Action does. Answers with why not, or nothing. */
@@ -284,7 +290,7 @@ export function toldMissing(left: TurnLeft, s: { costs: readonly Cost[]; feet?: 
  * strikes a Bonus Action gave. Their move is theirs, and so is a Reaction, which is no part of what a turn holds.
  */
 function heldNone(plain: TurnLeft, source: string): TurnLeft {
-  return { ...plain, actions: 0, haste: false, attacks: 0, bonus: false, quick: false, strikes: 0, none: { source, plain } };
+  return { ...plain, actions: 0, haste: false, attacks: 0, bonus: false, quick: false, strikes: 0, blow: "", none: { source, plain } };
 }
 
 /** Why the turn of someone who can take no action and no Bonus Action does not hold this. */
@@ -340,6 +346,7 @@ function spend(left: TurnLeft, s: Spends): TurnLeft {
     if (cost === "bonus") now.bonus = false;
     if (cost === "reaction") now.reaction = false;
     if (cost === "strike") now.strikes -= 1;
+    if (cost === "given") now.blow = "";
     if (cost === "nick") now.nick = true;
     if (cost === "horde") now.horde = true;
     if (cost === "haste") now.haste = false;
@@ -366,6 +373,8 @@ function spend(left: TurnLeft, s: Spends): TurnLeft {
     now.strikes += s.gives.strikes ?? 0;
     if (s.gives.quick !== undefined) now.quick = s.gives.quick;
     if (s.gives.half) now.halves += 1;
+    now.more += s.gives.feet ?? 0;
+    if (s.gives.blow) now.blow = s.gives.blow;
   }
   now.actions = Math.max(0, now.actions);
   return now;
@@ -520,6 +529,8 @@ export function attackCost(left: TurnLeft, mine: boolean, sheet: Sheet, attack: 
   const light = weaponOf(attack)?.light === true;
   const own = ownBonusStrike(classStateOf(sheet), attack.name);
   if ((bare || own) && left.strikes > 0) return { costs: ["strike"] };
+  // "and it makes one Rend attack": it is there at once, before what the turn held already.
+  if (left.blow === attack.name) return { costs: ["given"] };
   if (own) {
     if (own.second && left.last?.name !== own.second) return { problem: `${own.name} comes right after an attack with ${own.second}, in the same turn.` };
     return left.bonus ? { costs: ["bonus"] } : { problem: "Their Bonus Action is used this turn." };
@@ -561,7 +572,10 @@ export function attackCost(left: TurnLeft, mine: boolean, sheet: Sheet, attack: 
  */
 export function actCost(left: TurnLeft, mine: boolean, sheet: Sheet, name: string): Omit<Spends, "personId"> | { problem: string } {
   if (!mine) return { problem: "It is not their turn yet." };
-  const ways = readMultiattack(sheet.multiattack, sheet.attacks ?? [], actsOf(sheet));
+  const acts = actsOf(sheet);
+  // Printed among its Bonus Actions, it is no part of a Multiattack (docs/rulebook.md R227).
+  if (acts.find((a) => a.name === name)?.bonus) return left.bonus ? { costs: ["bonus"] } : { problem: "Their Bonus Action is used this turn." };
+  const ways = readMultiattack(sheet.multiattack, sheet.attacks ?? [], acts);
   const fits = ways.filter((c) => holds([c], left.attacks > 0 ? [...left.multi, name] : [name]));
   const takes = (c: Combination | undefined): Cost[] => Array.from({ length: c?.for.includes(name) ? (c.per ?? 1) : 1 }, () => "attack" as const);
   if (left.attacks > 0 && left.multi.length > 0) {
@@ -609,18 +623,19 @@ export function missing(left: TurnLeft, mine: boolean, costs: readonly Cost[]): 
 
 /**
  * What of a turn could each pay for a Dash or a Disengage action, in the order it is taken (docs/rulebook.md R203). Each
- * of the two takes one of them for itself. `quick`: a Rogue's Cunning Action or a Monk's own, which take either as a
- * Bonus Action. Haste's action is for both of them too, and is kept for last.
+ * of the two takes one of them for itself. `quick`: a Rogue's Cunning Action, a Monk's own or a spy's, which take either
+ * as a Bonus Action. Haste's action is for both of them too, and is kept for last.
  */
 export const hurriesOf = (left: Pick<TurnLeft, "actions" | "bonus" | "haste">, quick: boolean): Cost[] => [...(quick && left.bonus ? (["bonus"] as const) : []), ...Array.from({ length: Math.max(0, left.actions) }, () => "action" as const), ...(left.haste ? (["haste"] as const) : [])];
 
 /**
  * What running and slipping away take of a turn together, one thing each. Null when it does not hold them. `ways`: from
- * `hurriesOf`. `sprint`: Expeditious Retreat, whose Bonus Action is for the run alone.
+ * `hurriesOf`. `sprint`: Expeditious Retreat, whose Bonus Action is for the run alone. `slinks`: a goblin's Nimble Escape,
+ * whose Bonus Action is for slipping away alone (docs/rulebook.md R227).
  */
-export function hurryCosts(ways: readonly Cost[], how: { dash?: boolean; slips?: boolean }, sprint: boolean): Cost[] | null {
+export function hurryCosts(ways: readonly Cost[], how: { dash?: boolean; slips?: boolean }, sprint: boolean, slinks = false): Cost[] | null {
   const from = [...ways];
-  const costs: Cost[] = [...(how.slips ? from.splice(0, 1) : []), ...(how.dash ? (sprint ? (["bonus"] as const) : from.splice(0, 1)) : [])];
+  const costs: Cost[] = [...(how.slips ? (slinks ? (["bonus"] as const) : from.splice(0, 1)) : []), ...(how.dash ? (sprint && !(how.slips && slinks) ? (["bonus"] as const) : from.splice(0, 1)) : [])];
   return costs.length < (how.slips ? 1 : 0) + (how.dash ? 1 : 0) ? null : costs;
 }
 
@@ -749,5 +764,5 @@ export const stepFeet = (left: TurnLeft, speed: number): number => (left.step &&
 export function feetLeft(left: TurnLeft, speed: number): number {
   if (left.still) return 0;
   const now = left.hasted ? speed * 2 : speed;
-  return stepFeet(left, speed) + Math.max(0, now * (1 + left.dashes) + Math.floor(now / 2) * left.halves - (left.gotUp ? Math.floor(now / 2) : 0) - left.feet);
+  return stepFeet(left, speed) + Math.max(0, now * (1 + left.dashes) + Math.floor(now / 2) * left.halves + left.more - (left.gotUp ? Math.floor(now / 2) : 0) - left.feet);
 }

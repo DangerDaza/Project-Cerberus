@@ -50,8 +50,10 @@ export interface Fighter {
   twice?: true;
   /** They act in this person's turn and have none of their own, unless that person is kept from acting: a companion. */
   of?: number;
-  /** They rolled nothing and act on their own turn, right after this person's: a spirit a spell called. */
+  /** They rolled nothing and act on their own turn, right after this person's: a spirit a spell called, or the other half of an ooze. */
   after?: number;
+  /** They came apart from whoever they act after. */
+  half?: true;
   /** Each thing that changed the roll, in plain words, for the screen. */
   because: string[];
 }
@@ -425,7 +427,7 @@ export function fightLine(e: FightEvent): string {
 /** One person's Initiative roll with its numbers: "Sarah: d20 12 + 3 = 15". */
 export function initiativeNumbers(f: Fighter): string {
   if (f.of !== undefined && f.dice.length === 0) return `${f.name}: none of their own`;
-  if (f.after !== undefined && f.dice.length === 0) return `${f.name}: ${f.total}, as whoever called it`;
+  if (f.after !== undefined && f.dice.length === 0) return `${f.name}: ${f.total}, as ${f.half ? "what it came apart from" : "whoever called it"}`;
   const used = f.mode === "advantage" ? Math.max(...f.dice) : f.mode === "disadvantage" ? Math.min(...f.dice) : (f.dice[0] ?? 0);
   const two = f.dice.length === 2 ? ` (the ${f.mode === "advantage" ? "higher" : "lower"} of ${f.dice[0]} and ${f.dice[1]})` : "";
   const net = f.bonus - f.penalty;

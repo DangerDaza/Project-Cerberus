@@ -45,6 +45,7 @@ export function givenShort(g: Given): string {
   if (g.what === "ac-least") return `Armor Class at least ${g.amount ?? 0}`;
   if (g.what === "hp-max") return `Hit Point maximum ${signed(g.amount ?? 0)}`;
   if (g.what === "eaten") return allEaten(g) ? `no ${g.word} left` : `${g.word} ${signed(-eatenTo(g.word ?? "", g.amount ?? 0).by)}`;
+  if (g.what === "split") return `${(g.amount ?? 1) > 1 ? `${g.amount} sizes` : "one size"} smaller`;
   if (g.what === "drained") return `${ABILITY_NAME[g.ability as Ability] ?? ""} ${signed(g.amount ?? 0)}`;
   if (g.what === "duplicates") return `${g.amount ?? 0} duplicate${g.amount === 1 ? "" : "s"}`;
   if (g.what === "berries") return `holds ${g.amount ?? 0} ${g.amount === 1 ? "berry" : "berries"}`;
