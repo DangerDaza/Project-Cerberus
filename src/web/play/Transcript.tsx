@@ -7,6 +7,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSPr
 import { speakersIn } from "../../shared/blocks.ts";
 import { OLDEST_AGE } from "../../shared/keep.ts";
 import { withoutGoodsTags } from "../../shared/rulebook-goods.ts";
+import { withoutPlaceTag } from "../../shared/dungeon-make.ts";
 import { withoutFightTag } from "../../shared/rulebook-call.ts";
 import { foldFights } from "../../shared/rulebook-fight.ts";
 import { withoutCheckTag } from "../../shared/rulebook-play.ts";
@@ -704,7 +705,7 @@ const NarratorMessage = memo(function NarratorMessage({
   const asks = book?.narratorAsks === true;
   // The same goes for the line that calls a fight, in a world played the Full way.
   const fights = book?.standing !== undefined;
-  const written = liveText !== null && fights ? withoutSpellTags(withoutFightTag(liveText)) : liveText;
+  const written = liveText !== null && fights ? withoutSpellTags(withoutFightTag(withoutPlaceTag(liveText))) : liveText;
   const text = written === null ? m.text : asks ? withoutCheckTag(withoutGoodsTags(written)) : written;
   const failure = v?.failure ?? null;
   const failed = v?.status === "failed";
