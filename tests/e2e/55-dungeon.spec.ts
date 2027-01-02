@@ -35,6 +35,8 @@ async function goIn(page: Page, request: APIRequestContext) {
   await json(await request.post(`${url}/dungeon`, { data: { do: "enter", dungeon: "crypt", party: [sarah] } }));
   await page.goto(`/#/world/${story.worldId}/story/${story.storyId}/dungeon`);
   await expect(map(page)).toHaveAttribute("data-ready", "");
+  // The wipe between pages covers the map for a moment longer, and takes what is pressed.
+  await expect(page.locator(".wipe")).toHaveCount(0);
   return story;
 }
 
