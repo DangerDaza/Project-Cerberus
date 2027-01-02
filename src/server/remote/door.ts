@@ -9,6 +9,7 @@
 import type { Server } from "node:http";
 import { serve } from "@hono/node-server";
 import type { Door } from "./remote.ts";
+import { keepIdleOpen } from "../keepalive.ts";
 
 type Fetch = (request: Request) => Response | Promise<Response>;
 
@@ -26,6 +27,7 @@ export class OutsideDoor implements Door {
     if (this.server) return Promise.resolve("");
     return new Promise((resolve) => {
       const server = serve({ fetch: this.fetch, port: this.port, hostname: "127.0.0.1" }) as Server;
+      keepIdleOpen(server);
       server.once("listening", () => {
         this.server = server;
         resolve("");
