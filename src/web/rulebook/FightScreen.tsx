@@ -673,7 +673,7 @@ export function FightScreen({
   const how = howOf(attack, thrown ? "ranged" : "melee");
   const spent = left.actions <= 0 && left.attacks <= 0 && left.blow === "";
   const loose = unboundOf(lasting, fight.turn) !== undefined;
-  const pinned = outside(lasting, fight.turn) || (book.counted[fight.turn] ?? []).some((c) => SPEED_ZERO.has(bookCondition(c)?.key ?? ""));
+  const pinned = (outside(lasting, fight.turn) && !climb) || (book.counted[fight.turn] ?? []).some((c) => SPEED_ZERO.has(bookCondition(c)?.key ?? ""));
   // What Exhaustion takes off their Speed: 5 feet for each level (docs/rulebook.md R126).
   const tired = tiredFeet(book.counted[fight.turn] ?? []);
   const walks = vitalsOf(sheet).speed - tired + ((book.uses ?? []).some((u) => u.personId === fight.turn && u.on.some((o) => o.id === "large-form")) ? 10 : 0) + ownGiven(classStateOf(sheet), (book.uses ?? []).find((u) => u.personId === fight.turn)?.on.map((o) => o.id) ?? []).speed + lastingAmount(lasting, fight.turn, "speed");

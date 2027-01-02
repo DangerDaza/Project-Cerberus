@@ -14340,7 +14340,7 @@ player. Now it reads these as well, and plays them: 119 of the 134 the book has.
   it, by hand only (pick 1464), and what is left of the web is kept for the next blow. Told to the
   narrator, “I cut Sarah free” does the same, and the people the app plays do it by themselves.
 
-Not done: what swallows somebody or takes them inside itself (a Gelatinous Cube, a Kraken, a Water
+What swallows somebody whole is in R234. Not done: what takes them inside itself (a Gelatinous Cube, a Water
 Elemental), a Harpy’s song, a Ghost’s possession, a Bulette’s leap and a wound that goes on
 bleeding; a spell or a shot aimed at a web; and Reactions that are no attack.
 Bonus Actions are in R227. A fight does not stop for a Reaction to a breath as it does for one to a blow: it is
@@ -14435,7 +14435,7 @@ saving throw.
   (pick 1472). A wisp bends over anybody who has fallen within its reach (pick 1473). In a world where
   enemies fight plainly they strike and do no more.
 
-Not done: a Shadow’s, which hides only “While in Dim Light or Darkness”; what swallows somebody; a
+Not done: a Shadow’s, which hides only “While in Dim Light or Darkness”; a
 Nalfeshnee’s Horror Nimbus and a Centaur Trooper’s Trampling Charge; and changes of shape. The spells
 some cast as a Bonus Action are in R228. Leaps, teleports, a Clay Golem’s Hasten, and what follows a
 blow, such as a gnoll’s Rampage, are in R229. What a spirit called by a spell does by its caster’s own
@@ -14706,3 +14706,68 @@ Code: `src/shared/rulebook-split.ts` says when and how much, `src/server/ruleboo
 has an enemy’s come by itself, and `halfJoins` in `src/server/rulebook/fight.ts` puts it into the fight. Tests:
 `tests/unit/rulebook-split.test.ts`, `tests/e2e/13-rulebook-split.spec.ts`. With the stand-in only: no real AI has
 told a fight with one of these.
+
+## R234. Swallowed whole
+
+Seven monsters have an action that swallows whoever they hold: the Giant Frog, the Giant Toad, the Behir, the
+Kraken, the Purple Worm, the Remorhaz and the Tarrasque. Each is read from its own words, and the numbers
+differ.
+
+The toad’s goes: “The toad swallows a Medium or smaller target it is grappling. While swallowed, the target
+isn’t Grappled but has the Blinded and Restrained conditions, and it has Total Cover against attacks and other
+effects outside the toad.” It asks no saving throw, and neither does the frog’s. The five great ones ask one,
+and the Kraken’s prey keeps its eyes. The Behir, the worm, the Remorhaz and the Tarrasque do it as a Bonus
+Action, straight after the blow that got hold of them.
+
+**What it does to them.** The toad’s acid comes “at the end of each of the toad’s turns”, the one in which it
+swallowed them among them. Most of the great ones hurt them as their own turn begins, and the Kraken “at the
+start of each of its turns”, which is the turn of whoever is inside. The frog does it once, “At the end of the
+frog’s next turn”, and “If that damage doesn’t kill it, the frog disgorges it, causing it to exit Prone.”
+Somebody who is down and not dead comes out dying.
+
+**Who gets at whom (pick 1499).** Nobody outside reaches anybody inside, with a blow, a spell or a friend’s
+healing, and nobody inside reaches out. They can strike at what swallowed them, with the Disadvantage of what
+they are under, and at each other. What swallowed them has its own acid for them and no blow.
+
+**Spells with an area (pick 1500).** One cast from inside goes off in there: on what swallowed them, on whoever
+else is in there, and on its caster too where it would catch them in the open. One cast from outside leaves them
+be. An Emanation, such as a Paladin’s aura, goes neither in nor out.
+
+**Its mouth is full.** A toad or a frog “can’t use Bite while it has a swallowed target”, and there is a number
+of people each of the seven has room for: one, and up to six for the Tarrasque.
+
+**Hurt from inside.** “If the behir takes 30 damage or more on a single turn from the swallowed creature”, it
+makes a Constitution saving throw as that turn ends, and gives them up if that fails. The app adds up what one
+of those inside did to it in one turn, whoever’s turn it is. The worm, the Remorhaz, the Kraken and the
+Tarrasque let go of everybody at once.
+
+**Once it is dead** nothing in there hurts anybody, they are “no longer Restrained”, and can climb out for 5 to
+20 feet of their movement, “exiting with the Prone condition”. That is a button, *Climb out of Giant Toad (5
+feet)*, and breaking free of it told to the narrator does the same. The people the app plays do it as their turn
+begins. Down counts as dead here, for a monster that the world spares too (pick 1501). Whoever is in no state to
+move is pulled out of it, which the book does not say (pick 1502): nobody could reach them otherwise. In the
+last of a fight there is nothing to climb out of, since what a fight leaves on somebody ends with it.
+
+**Other ways out (pick 1503).** A Druid who swallowed somebody in a toad’s shape and leaves it lets go of them,
+and so does whatever is sent to another plane or shut in a sphere. Whoever can teleport gets out like that, but
+the Tarrasque’s prey “can’t teleport”. *Misty Step* goes “to an unoccupied space you can see”, so the app does
+not let anybody who is Blinded cast it, in there or anywhere else: that leaves it to the Kraken’s.
+
+**Who dies in there** stays in there until it falls (pick 1504). It can bite again, and has room for another.
+
+**On a map** whoever is inside takes no square. They are where it is, are drawn small on it, and go where it
+goes. They come out on the free square nearest to it (pick 1505).
+
+**The app’s own monsters** do it by themselves. A toad that has somebody in its jaws weighs what its acid does
+against another bite, and with one inside it strikes at whoever is left. In a world where enemies fight plainly
+none of them does it.
+
+*Take it back* takes the swallowing back as it does any action, and a climb.
+
+Not done: a spell that stays, such as *Web*, cast from inside, is laid on the ground where the monster stands.
+
+Code: `src/shared/rulebook-swallow.ts` and `src/shared/rulebook-acts.ts` (reading),
+`src/shared/rulebook-lasting.ts` and `src/shared/rulebook-wards.ts` (what lasts, and who reaches whom),
+`src/server/rulebook/swallow.ts` (as turns end, and the ways out), `Board.inside` in
+`src/shared/rulebook-board.ts`. Tests: `tests/unit/rulebook-swallow.test.ts`,
+`tests/e2e/13-rulebook-swallow.spec.ts`. With the stand-in only: no real AI has told a fight with one of these.

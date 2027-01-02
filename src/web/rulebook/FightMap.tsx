@@ -145,7 +145,7 @@ interface View {
 }
 
 /** Where on the one that swallowed them each of them is drawn, in halves of it. */
-const CORNERS = [[0.5, 0.5], [-0.5, 0.5], [0.5, -0.5], [-0.5, -0.5], [0, 0.6], [0, -0.6]] as const;
+const CORNERS = [[0.6, 0.6], [-0.6, 0.6], [0.6, -0.6], [-0.6, -0.6], [0, 0.8], [0, -0.8]] as const;
 
 const clamp = (n: number, low: number, high: number): number => Math.max(low, Math.min(high, n));
 
@@ -211,7 +211,7 @@ export function FightMap({
     if (!into || !by) return null;
     const [c, n] = [mid(by), inside!.filter((x) => x.by === into.by).indexOf(into)];
     const [dx, dy] = CORNERS[n % CORNERS.length]!;
-    return { x: c.x + dx * c.r, y: c.y + dy * c.r, r: Math.max(0.34, c.r * 0.45) };
+    return { x: c.x + dx * c.r, y: c.y + dy * c.r, r: Math.max(0.34, c.r * 0.42) };
   }, [stands, inside]);
   /** A view with the edge of the ground no farther in than the middle of the window. */
   const kept = useCallback((v: View): View => {
