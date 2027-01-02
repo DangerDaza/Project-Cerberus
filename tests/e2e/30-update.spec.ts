@@ -83,6 +83,7 @@ test("Settings looks for a newer version, fetches it, and switches to another br
   // The phone switches branch too. It is warned off a branch it could not leave again, and not off one it could.
   await onAPhone(async (away, there) => {
     await expect(there.locator('[data-update="in-use"]')).toContainText("Cerberus is on another-branch");
+    await there.locator('[data-update="builders"] > summary').click();
     await there.getByRole("combobox").selectOption("phone-branch");
     await there.getByRole("button", { name: "Switch", exact: true }).click();
     await expect(there.locator('[data-update="asking"]')).toContainText("Switch Cerberus to phone-branch?");
