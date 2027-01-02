@@ -9,14 +9,16 @@ import { listed } from "../../shared/rulebook-aura.ts";
 import { standOf } from "../../shared/rulebook-board.ts";
 import type { ActionView, UseRoll } from "../../shared/rulebook-classes.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
+import { feetApart, overlap, type Stand } from "../../shared/rulebook-map.ts";
+import { ETHEREAL, walksThere } from "../../shared/rulebook-wards.ts";
 import { missing, type Cost } from "../../shared/rulebook-turn.ts";
-import { veiledBy, veilsOf, veilSays, type Veil } from "../../shared/rulebook-veils.ts";
+import { isToggle, veiledBy, veilsOf, veilSays, type Veil } from "../../shared/rulebook-veils.ts";
 import { isIn, laidSquares } from "../../shared/rulebook-zone.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { actsSpent, askedOf, spentWhy } from "./acts.ts";
-import { boardNow } from "./board.ts";
+import { boardNow, jumpSpot, walkOf } from "./board.ts";
 import { beginRoll, writeRoll } from "./dice.ts";
 import { fightNow } from "./fight.ts";
 import { sceneIds, standingNow } from "./full.ts";
@@ -26,6 +28,9 @@ import { charge, lastingNow, turnLeftNow } from "./stance.ts";
 import { withinOf } from "./zones.ts";
 
 type Person = { id: number; name: string };
+
+/** How far a free space is looked for when somebody stands where they come back. */
+const FAR_FEET = 30;
 
 const askedFor = (raw: unknown): string => ((id) => (typeof id === "string" && id.startsWith(ACT_ID) ? id.slice(ACT_ID.length) : ""))((raw as { action?: unknown } | null)?.action);
 const costsOf = (veil: Veil): Cost[] => [veil.bonus ? "bonus" : "action"];
@@ -41,7 +46,7 @@ function veilWhy(world: WorldDb, storyId: number, person: Person, veil: Veil): s
   const spent = spentWhy(veil, actsSpent(world, storyId, person.id));
   if (spent) return spent;
   if (!fightNow(world, storyId)) return "It is for a fight. Outside one the story tells it.";
-  if (veiledBy(lastingNow(world, storyId), person.id, veil)) return `${veil.name} is about them already.`;
+  if (!isToggle(veil.does) && veiledBy(lastingNow(world, storyId), person.id, veil)) return `${veil.name} is about them already.`;
   const turn = turnLeftNow(world, storyId, person.id);
   return turn ? missing(turn.left, turn.mine, costsOf(veil)) : "";
 }
@@ -72,6 +77,20 @@ function darkness(world: WorldDb, storyId: number, person: Person, name: string,
   return [lays, ...there.flatMap((s) => withinOf(world, storyId, lays, { id: s.personId, name: world.getPerson(s.personId)?.name ?? "" }))];
 }
 
+/** Whoever comes back out of the Ethereal Plane where somebody stands by now is in the nearest free space instead. */
+function roomFor(world: WorldDb, storyId: number, personId: number): Stand | undefined {
+  const board = boardNow(world, storyId);
+  const v = board && walkOf(world, storyId, personId, board);
+  if (!board || !v) return undefined;
+  const on = lastingNow(world, storyId);
+  const others = board.stands
+    .filter((s) => s.personId !== personId && !walksThere(on, s.personId) && standingNow(world, storyId, s.personId).state !== "dead")
+    .map((s) => ({ ...s, ally: false, helpless: false }));
+  const here: Stand = { personId, size: v.walker.size, x: v.walker.x, y: v.walker.y };
+  if (!others.some((o) => overlap(o, here))) return undefined;
+  return jumpSpot(board, { ...v, others }, FAR_FEET, (at) => -feetApart(at, here))?.at;
+}
+
 /** Somebody uses one of them. `{ personId, action }`. */
 export function useVeil(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
   const { scene, person, sheet } = askedOf(world, storyId, raw, opts);
@@ -84,15 +103,20 @@ export function useVeil(world: WorldDb, storyId: number, raw: unknown, opts: { w
   if (proof) throw new UserError(keptOffWhy(person.name, "invisible", proof), 409);
 
   beginRoll("use", raw);
+  const own = { personId: person.id, who: person.name, by: person.id, source: veil.name, until: "fight" as const };
+  const back = isToggle(does) && veiledBy(lastingNow(world, storyId), person.id, veil);
   const gives: Given[] =
-    does.is === "darkens"
-      ? darkness(world, storyId, person, veil.name, does.feet)
-      : [{ what: "invisible", personId: person.id, who: person.name, by: person.id, source: veil.name, until: "fight", shows: true, spoils: does.spoils, spell: veil.name }];
+    back ? []
+    : does.is === "darkens" ? darkness(world, storyId, person, veil.name, does.feet)
+    : does.is === "crosses" ? [{ ...own, what: "gone", word: ETHEREAL }]
+    : does.is === "burns" ? [{ ...own, what: "glows", glow: { bright: does.bright, dim: does.dim } }]
+    : [{ ...own, what: "invisible", shows: true, spoils: does.spoils, spell: veil.name }];
+  const spot = back && does.is === "crosses" ? roomFor(world, storyId, person.id) : undefined;
   const others = gives.filter((g) => g.what === "within" && g.personId !== person.id).map((g) => g.who);
-  const says = [veilSays(person.name, does), ...(others.length > 0 ? [`${listed(others)} ${others.length === 1 ? "is" : "are"} ${inArea(veil.name)} now.`] : [])].join(" ");
-  const use: UseRoll = { personId: person.id, who: person.name, action: `${ACT_ID}${veil.name}`, name: veil.name, spent: [], notes: [], sings: veil.name };
+  const says = [veilSays(person.name, does, back), ...(others.length > 0 ? [`${listed(others)} ${others.length === 1 ? "is" : "are"} ${inArea(veil.name)} now.`] : [])].join(" ");
+  const use: UseRoll = { personId: person.id, who: person.name, action: `${ACT_ID}${veil.name}`, name: veil.name, spent: [], notes: [], ...(isToggle(does) ? {} : { sings: veil.name }) };
   const paid = charge(world, storyId, person, ({ left, mine }) => ((lacks) => (lacks ? { problem: lacks } : { costs: costsOf(veil) }))(missing(left, mine, costsOf(veil))));
-  const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...paid, gives };
+  const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...paid, ...(back ? { lifts: [{ personId: person.id, by: person.id, source: veil.name }] } : { gives }), ...(spot ? { board: { stands: [spot] } } : {}) };
   writeRoll(world, { storyId, sceneId: scene.id, text: `Special action. ${person.name} uses ${veil.name}. ${says}`, data: roll });
   return roll;
 }

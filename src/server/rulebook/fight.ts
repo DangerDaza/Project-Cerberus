@@ -482,6 +482,12 @@ const WAITS = "\u0000waits";
 function playTurn(world: WorldDb, storyId: number, sceneId: number, really: FightState, opts: { writing: boolean; pick?: Mind["pick"]; /** Only says what the best of it would be worth, and does nothing. */ weighs?: (worth: number) => void }): void {
   // Whoever is ruled fights for the side of whoever rules them (src/shared/rulebook-mind.ts, docs/rulebook.md R163).
   const minds = lastingNow(world, storyId);
+  /** Whether one is somewhere the other does not get at, as things stand now: a Phase Spider comes back in the middle of its own turn. */
+  const asOf = { at: world.db.version(), on: minds };
+  const offFrom = (by: number, target: number): boolean => {
+    if (asOf.at !== world.db.version()) Object.assign(asOf, { at: world.db.version(), on: lastingNow(world, storyId) });
+    return outOfReach(asOf.on, { id: by, name: "" }, { id: target, name: "" }) !== "";
+  };
   // Whoever is berserk has no side: everybody else is somebody to strike, and the nearest of them is next (raves.ts; docs/rulebook.md R250).
   const wild = raves(minds, really.turn);
   const sided = sidesNow(minds, really.fighters);
@@ -502,7 +508,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
   // rules-glossary/rules-definitions/charmed-condition: "You can't attack the charmer". Whoever has them charmed is
   // passed over when the app picks whom they strike.
   const dear = charmersNow(world, storyId, me.personId);
-  const free = (id: number): boolean => up(id) && !dear.includes(id) && !atPeace(minds, me.personId, id, sideOf) && !outOfReach(minds, { id: me.personId, name: "" }, { id, name: "" });
+  const free = (id: number): boolean => up(id) && !dear.includes(id) && !atPeace(minds, me.personId, id, sideOf) && !offFrom(me.personId, id);
   // rules-glossary/rules-definitions/restrained-condition: "Your Speed is 0 and can't increase." Whoever cannot move
   // strikes only who is within their reach (docs/rulebook.md R106). With nobody there, only what reaches from where
   // they stand is tried: a shot or a spell, and failing those the action goes on breaking free of what holds them.
@@ -622,7 +628,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
     for (const c of ledBy(state, me!.personId)) {
       for (let n = 0; n < 4 && up(c.personId); n++) {
         const blow = attacksOf(sheetIn(world, storyId, c.personId))[0]!;
-        const its = onMap ? (id: number): boolean => up(id) && !atPeace(minds, c.personId, id, sideOf) && !outOfReach(minds, { id: c.personId, name: "" }, { id, name: "" }) && !!spotFor(world, storyId, c.personId, id, { attack: blow }) : (id: number): boolean => up(id) && !atPeace(minds, c.personId, id, sideOf) && !outOfReach(minds, { id: c.personId, name: "" }, { id, name: "" });
+        const its = onMap ? (id: number): boolean => up(id) && !atPeace(minds, c.personId, id, sideOf) && !offFrom(c.personId, id) && !!spotFor(world, storyId, c.personId, id, { attack: blow }) : (id: number): boolean => up(id) && !atPeace(minds, c.personId, id, sideOf) && !outOfReach(minds, { id: c.personId, name: "" }, { id, name: "" });
         const at = pickTarget(state, c.personId, its, lastStruckBy(world, storyId, c.personId), null);
         if (!at) {
           const next = onMap && n === 0 ? pickTarget(state, c.personId, up, lastStruckBy(world, storyId, c.personId), null) : undefined;
@@ -691,7 +697,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
       }
     }
     if (lost) return `${me!.name} is not here.`;
-    const falling = state.fighters.find((f) => f.side === me!.side && f.personId !== id && here.includes(f.personId) && stands(f.personId).state === "dying" && !outOfReach(minds, { id, name: "" }, { id: f.personId, name: "" }));
+    const falling = state.fighters.find((f) => f.side === me!.side && f.personId !== id && here.includes(f.personId) && stands(f.personId).state === "dying" && !offFrom(id, f.personId));
     const heals = falling ? castable(world, storyId, id, "heal").sort((a, b) => a.level - b.level) : [];
     // An enemy's spell is stopped at as a hit is, for whoever has a Reaction to it (docs/rulebook.md R148).
     const done = (): string => (answersNow(world, storyId) ? WAITS : "");

@@ -87,12 +87,17 @@ export const hopeWhy = (who: string): string => `${HOPE}: every healing die coun
 export const goneFrom = (on: readonly Given[], personId: number): Given | undefined => has(on, "gone", personId);
 export const enclosedIn = (on: readonly Given[], personId: number): Given | undefined => has(on, "enclosed", personId);
 
+/** Whether that is the Ethereal Plane, which lies over this one: a Blink, or a Phase Spider's Ethereal Jaunt (docs/rulebook.md R256). */
+const ethereal = (g: Pick<Given, "source" | "word"> | undefined): boolean => g?.source === BLINK || g?.word === ETHEREAL;
+/** What "gone" says of whoever went there by themselves, and walks there as they like. */
+export const ETHEREAL = "ethereal";
+export const walksThere = (on: readonly Given[], personId: number): boolean => goneFrom(on, personId)?.word === ETHEREAL;
 /** "is in the Ethereal Plane": where somebody who is gone is. */
-export const whereGone = (source: string): string => (source === BLINK ? "in the Ethereal Plane" : source === MAZE ? "lost in a maze on another plane" : "on another plane");
+export const whereGone = ({ source, word }: Pick<Given, "source" | "word">): string => (ethereal({ source, word }) ? "in the Ethereal Plane" : source === MAZE ? "lost in a maze on another plane" : "on another plane");
 
 /**
  * Why nothing somebody does gets to somebody else, or nothing said when it does. Whoever is on another plane can neither
- * touch nor be touched, unless both are where a Blink takes people; and "Nothing [...] can pass through the barrier, in
+ * touch nor be touched, unless both are in the Ethereal Plane; and "Nothing [...] can pass through the barrier, in
  * or out" of a Resilient Sphere. Whoever has been swallowed "has Total Cover against attacks and other effects outside
  * the toad" (docs/rulebook.md R234): they are in reach of whoever else is in there, and have the one that did it in
  * theirs.
@@ -100,8 +105,8 @@ export const whereGone = (source: string): string => (source === BLINK ? "in the
 export function outOfReach(on: readonly Given[], by: { id: number; name: string }, target: { id: number; name: string }): string {
   if (by.id === target.id) return "";
   const [away, off] = [goneFrom(on, by.id), goneFrom(on, target.id)];
-  if (off && !(away?.source === BLINK && off.source === BLINK)) return `${target.name} is ${whereGone(off.source)}, and nothing done here gets there (${off.source}).`;
-  if (away && !off) return `${by.name} is ${whereGone(away.source)}, and nothing done there gets here (${away.source}).`;
+  if (off && !(ethereal(away) && ethereal(off))) return `${target.name} is ${whereGone(off)}, and nothing done here gets there (${off.source}).`;
+  if (away && !off) return `${by.name} is ${whereGone(away)}, and nothing done there gets here (${away.source}).`;
   const [into, other] = [swallowedIn(on, by.id), swallowedIn(on, target.id)];
   if (other && into?.by !== other.by) return `${target.name} has been ${taken(other)}, and nothing outside gets to them.`;
   if (into && !other && into.by !== target.id) return `${by.name} has been ${taken(into)}, and gets at nothing outside.`;

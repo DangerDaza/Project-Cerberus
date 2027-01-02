@@ -11,7 +11,7 @@
 import { ownDoes } from "./rulebook-own-now.ts";
 import { DAMAGE_TYPES } from "./rulebook-full.ts";
 import { armorNamed, eatenTo } from "./rulebook-armor.ts";
-import { BOND_PLUS, bondOf, bondShared, outside, owesFor, shieldBurns, takenIn, unboundOf, wardSpent, whereGone } from "./rulebook-wards.ts";
+import { BOND_PLUS, ETHEREAL, bondOf, bondShared, outside, owesFor, shieldBurns, takenIn, unboundOf, wardSpent, whereGone } from "./rulebook-wards.ts";
 import { RIDES } from "./rulebook-mind.ts";
 import { isSung } from "./rulebook-song.ts";
 import { breakAsks, breakRule } from "./rulebook-breakfree.ts";
@@ -521,6 +521,8 @@ export interface Given {
   tight?: true;
   /** What holds them has an Armor Class and Hit Points of its own, and it is over once those are gone: `hp` is what is left of them (a Giant Spider's Web; src/server/rulebook/acts.ts). */
   web?: { ac: number; hp: number; vulnerable: readonly string[]; immune: readonly string[] };
+  /** For "glows": the light of their own they give, when no lamp and no spell says how much. */
+  glow?: { bright: number; dim: number };
   /**
    * For "charged": Basic Poison on a weapon, by the name of the attack it is made with. "Once applied, the poison
    * retains potency for 1 minute or until its damage is dealt": a hit uses it up. `flies`: it is on that many pieces
@@ -879,7 +881,7 @@ function stillInside(on: Kept[], l: LastingLine): Kept[] {
 /** The conditions that say "Your Speed is 0 and can't increase" (rules-glossary/rules-definitions). */
 export const SPEED_ZERO: ReadonlySet<string> = new Set(["grappled", "paralyzed", "petrified", "restrained", "unconscious"]);
 /** Whether something left on somebody holds their Speed at 0. Prone is then not got rid of: "If your Speed is 0, you can't right yourself." */
-export const pinned = (on: readonly Given[], personId: number): boolean => on.some((g) => g.personId === personId && (SPEED_ZERO.has(g.what) || g.what === "gone" || g.what === "enclosed" || (g.what === "speed" && (g.amount ?? 0) <= -200 && !(g.cast && unboundOf(on, personId)))));
+export const pinned = (on: readonly Given[], personId: number): boolean => on.some((g) => g.personId === personId && (SPEED_ZERO.has(g.what) || (g.what === "gone" && g.word !== ETHEREAL) || g.what === "enclosed" || (g.what === "speed" && (g.amount ?? 0) <= -200 && !(g.cast && unboundOf(on, personId)))));
 
 /** Every light that was set down, in the hand of whoever did it, and of each kind no more than one. */
 const handedBack = (on: readonly Kept[]): Kept[] =>
@@ -1446,7 +1448,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   hallowed: (g) => `${g.who} has Advantage on saving throws, attack rolls against them have Disadvantage, and a Fiend or an Undead that hits them by hand can be Blinded`,
   unbound: (g) => `nothing slows ${g.who}: no Difficult Terrain and no spell, and none leaves them Paralyzed or Restrained`,
   hopeful: (g) => `${g.who} has Advantage on Wisdom and Death Saving Throws, and all healing restores the most it can`,
-  gone: (g) => `${g.who} is ${whereGone(g.source)}`,
+  gone: (g) => `${g.who} is ${whereGone(g)}`,
   enclosed: (g) => `${g.who} is shut in a sphere that nothing passes through`,
   fended: (g) => `attack rolls against ${g.who} are ${diceOf(g)} less`,
   rattled: (g) => `${g.who}'s next saving throw is ${diceOf(g)} less`,

@@ -12,7 +12,7 @@ import { heightOf } from "../../shared/rulebook-aloft.ts";
 import { ACT_ID, actsNamed, actsOf, legendsOf } from "../../shared/rulebook-acts.ts";
 import { bloodOn, rushesOf } from "../../shared/rulebook-rushes.ts";
 import { chargeAt } from "./rushes.ts";
-import { veiledBy, veilsOf } from "../../shared/rulebook-veils.ts";
+import { isToggle, veiledBy, veilsOf } from "../../shared/rulebook-veils.ts";
 import { bestOf, holds, readMultiattack } from "../../shared/rulebook-multiattack.ts";
 import { canSlip, rangeOf, standOf, wayTo, waysOf, type Way } from "../../shared/rulebook-board.ts";
 import { coverOf, drawnTo, feetApart, SQUARE_FEET, type Stand } from "../../shared/rulebook-map.ts";
@@ -123,6 +123,8 @@ const RUST_WORTH = 1;
 const AGED_WORTH = 1.2;
 /** Coming nearer for a Legendary Action, with nobody there to strike yet: better than letting it go by, and no more than that. */
 const NEARER_WORTH = 0.5;
+/** Setting itself ablaze where it is dark is worth a Bonus Action that is good for nothing else. */
+const BLAZE_WORTH = 1;
 /** Having had enough is not weighed against one more blow. */
 const HAD_ENOUGH = 1000;
 
@@ -1056,6 +1058,23 @@ function deedsOf(m: Mind): Deed[] {
   // keeps it from being spread; and what takes a Bonus Action and ends with a blow of its own comes after the action.
   for (const veil of veilsOf(sheet)) {
     const { does } = veil;
+    const press = (): void => void useFeature(world, storyId, { personId: id, action: `${ACT_ID}${veil.name}` }, { writing: false });
+    // Out of the Ethereal Plane to strike, and into it again once the blows are struck, out of reach of everybody's. And what
+    // can burn does, where it is not light already (docs/rulebook.md R256).
+    if (isToggle(does)) {
+      const on = veiledBy(lasting, id, veil);
+      if (!free([veil.bonus ? "bonus" : "action"])) continue;
+      const key = `veil/${veil.name}`;
+      if (does.is === "burns") {
+        if (!on && inGloom(world, storyId, id)) add({ key, worth: BLAZE_WORTH, takes: "bonus", says: `${me.name} lights up the dark.`, run: press });
+      } else if (on) {
+        if (enemies.length > 0) add({ key, first: true, worth: HAD_ENOUGH, takes: "bonus", says: `${me.name} comes out of nowhere.`, run: press });
+      } else if (spent && left.blow === "") {
+        const here = dealt(incomingOf(id));
+        if (here > 1) add({ key, worth: here, takes: "bonus", says: `${me.name} is gone from beside them.`, run: press });
+      }
+      continue;
+    }
     if (!free([veil.bonus ? "bonus" : "action"]) || spentWhy(veil, actSpent) || veiledBy(lasting, id, veil) || (heldNow(world, storyId).some((h) => h.by === id))) continue;
     if (does.is === "vanishes" && ((veil.bonus && !spent) || lasting.some((g) => g.personId === id && g.what === "invisible"))) continue;
     const blind = (x: number): boolean => ((s) => !s.all && !(does.is === "darkens" && s.dark))(sightOf(world, storyId, x));

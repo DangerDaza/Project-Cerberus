@@ -93,6 +93,8 @@ export function lightsOf(world: WorldDb, storyId: number, board: Board): LightHe
     const lamp = g.what === "glows" && !g.cast ? lampNamed(g.source) : undefined;
     const at: Square & { size?: Stand["size"] } | undefined = g.lies ?? standOf(board, g.personId);
     if (!at) continue;
+    // Flames of their own are out once they are dead.
+    if (g.glow && standingIn(world, storyId, g.personId).standing.state === "dead") continue;
     if (!lamp) {
       const glow = glowOf(g);
       if (glow) add([{ at, bright: glow.bright, dim: glow.dim, ...(glow.sun ? { sun: true as const } : {}) }], [], spell);

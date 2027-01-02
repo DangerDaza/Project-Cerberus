@@ -27,7 +27,7 @@ import { isDungeonGround } from "../../shared/dungeon.ts";
 import { groundHere } from "../dungeon/visit.ts";
 import { SPEED_ZERO, lastingSprint, type Given } from "../../shared/rulebook-lasting.ts";
 import { listed } from "../../shared/rulebook-aura.ts";
-import { unboundOf } from "../../shared/rulebook-wards.ts";
+import { unboundOf, walksThere } from "../../shared/rulebook-wards.ts";
 import { isIn, walkedGround, zonesOf, type Zone } from "../../shared/rulebook-zone.ts";
 import { SQUARE_FEET, costOf, coverOf, feetApart, freeNear, keyOf, overlap, reachOf, sameSquare, squaresApart, terrainAt, wideOf, type Ground, type Other, type Square, type Stand, type Step } from "../../shared/rulebook-map.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
@@ -316,8 +316,10 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
     if (gap > 0 && gap >= wideOf(high < theirs ? at.size : o.size) * SQUARE_FEET) return true;
     return wings && held.length === 0 && theirs <= high && wideOf(o.size) === 1;
   };
+  // Whoever walks in the Ethereal Plane is in nobody's way here, and nobody here in theirs (docs/rulebook.md R256).
+  const there = walksThere(lasting, personId);
   const others: Other[] = board.stands
-    .filter((s) => s.personId !== personId && !along.includes(s.personId) && !["dead", "gone"].includes(stateOf(s.personId)))
+    .filter((s) => s.personId !== personId && !along.includes(s.personId) && !["dead", "gone"].includes(stateOf(s.personId)) && walksThere(lasting, s.personId) === there)
     .map((s) => ({ ...s, ally: fight.fighters.find((f) => f.personId === s.personId)?.side === me.side, helpless: !up(s.personId) || !actsNow(world, storyId, s.personId) }))
     .map((o) => (over(o) ? { ...o, off: true as const } : o))
     .map((o) => (traitOf(sheetIn(world, storyId, o.personId), "shares")?.does.swarm ? { ...o, swarm: true as const } : o))
@@ -374,6 +376,7 @@ function strikersAt(world: WorldDb, storyId: number, fight: FightState, me: Figh
   if (slipsBy(world, storyId, me.personId, wings)) return [];
   // "The unicorn moves up to half its Speed without provoking Opportunity Attacks" (docs/rulebook.md R252).
   if (turn?.left.legend?.quiet) return [];
+  if (walksThere(lastingNow(world, storyId), me.personId)) return [];
   if (unseen || stance.slips.has(me.personId) || (turn && stepFeet(turn.left, speed) > 0) || sheetOf(world, me.personId).companion?.flyby) return [];
   const lasting = lastingNow(world, storyId);
   const familiars = familiarLinks(world);

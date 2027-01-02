@@ -15636,3 +15636,28 @@ What the book leaves open, and what was picked:
 
 Code: `selfCasting` in `src/shared/rulebook-picks.ts`, `selfGift` and `castSpell` in `src/server/rulebook/cast.ts`. No new kind of
 event. Tests: `tests/unit/rulebook-selfcast.test.ts`, `tests/e2e/13-rulebook-selfcast.spec.ts`. With the stand-in only.
+
+## R256. In and out of the Ethereal Plane, and a Magmin on fire
+
+Two more Bonus Actions of stat blocks that are switched on and off again. They need no Concentration.
+
+- A Phase Spider’s Ethereal Jaunt: “The spider teleports from the Material Plane to the Ethereal Plane or vice versa.” While it is
+  there nothing done here gets to it, and nothing it does gets here, as the book says of *Etherealness*: “you can affect and be
+  affected only by creatures, objects, and effects on that plane.” It still moves with its own Speed, goes through whoever stands in
+  its way, and gives nobody an Opportunity Attack. It can attack again in the same turn that it comes back.
+- A Magmin’s Ignited Illumination: “While ablaze, the magmin sheds Bright Light in a 10-foot radius and Dim Light for an additional
+  10 feet.” The light goes with it on the map and counts for everybody who stands in it, as a torch does (R245). Dead, it gives none.
+
+A Phase Spider the app plays bites, and is gone while somebody can still hurt it. On its next turn it comes back where it can bite,
+and bites again. A Magmin the app plays sets itself ablaze where it is dim or dark.
+
+What the book leaves open, and what was picked:
+
+- A Magmin begins a fight unlit: its stat block does not say (pick 1610).
+- A Phase Spider that comes back where somebody stands is in the nearest free space within 30 feet, and takes no damage for it. The
+  spell *Etherealness* deals damage then; the stat block says nothing of it (pick 1611).
+- Two in the Ethereal Plane at once get at each other, and stand in each other’s way (pick 1612).
+- It stays there for as long as it likes, and the fight goes on meanwhile (pick 1613).
+
+Code: `crosses` and `burns` in `src/shared/rulebook-veils.ts`, `src/server/rulebook/veils.ts`, `walksThere` in
+`src/shared/rulebook-wards.ts`. No new kind of event. Tests: `tests/unit/rulebook-jaunt.test.ts`. With the stand-in only.

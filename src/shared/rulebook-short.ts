@@ -126,7 +126,7 @@ export function givenShort(g: Given): string {
     emanates: `with ${areaOf(g.source)} around them`,
     lays: `keeps ${areaOf(g.source)}`,
     lit: "outlined, easier to hit",
-    glows: g.cast ? `sheds light, ${g.source}` : g.word === "down" ? `lit ${g.source.toLowerCase()} set down` : `holds a lit ${g.source.toLowerCase()}${g.word === "low" ? ", hood lowered" : ""}`,
+    glows: g.glow ? "ablaze" : g.cast ? `sheds light, ${g.source}` : g.word === "down" ? `lit ${g.source.toLowerCase()} set down` : `holds a lit ${g.source.toLowerCase()}${g.word === "low" ? ", hood lowered" : ""}`,
     darksight: `sees ${g.amount ?? 0} feet in the dark`,
     seared: "seared, burns each turn",
     burning: "on fire",

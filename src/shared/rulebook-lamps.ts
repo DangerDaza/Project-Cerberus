@@ -123,7 +123,7 @@ export const SPELL_GLOWS: Readonly<Record<string, SpellGlow>> = {
 };
 /** What a spell leaves on somebody that lights them up, whatever else it does to them. */
 const LIGHTS_UP: ReadonlySet<string> = new Set(["glows", "lit", "flames"]);
-export const glowOf = (g: Pick<Given, "what" | "source">): SpellGlow | undefined => (LIGHTS_UP.has(g.what) ? SPELL_GLOWS[g.source] : undefined);
+export const glowOf = (g: Pick<Given, "what" | "source" | "glow">): SpellGlow | undefined => g.glow ?? (LIGHTS_UP.has(g.what) ? SPELL_GLOWS[g.source] : undefined);
 
 /** What keeps somebody from being unseen, whatever hides them: the light that clings to them. Nothing where there is none. */
 export const shownBy = (on: readonly Given[], personId: number): string | undefined => on.find((g) => g.personId === personId && glowOf(g)?.shows)?.source;
@@ -163,7 +163,8 @@ const feet = (g: Glow): string =>
 export const glowWords = (g: Glow, cone?: boolean): string => (cone ? `${feet(g)}, in a Cone` : feet(g));
 
 /** What somebody has who has a light about them, for the lists. */
-export function glowsWords(g: Pick<Given, "who" | "source" | "word" | "what" | "cast">): string {
+export function glowsWords(g: Pick<Given, "who" | "source" | "word" | "what" | "cast" | "glow">): string {
+  if (g.glow) return `${g.who} is ablaze, and gives light: ${g.source}`;
   const lamp = g.cast ? undefined : lampNamed(g.source);
   if (!lamp) return `${g.who} sheds light (${g.source}): ${glowWords(SPELL_GLOWS[g.source] ?? { bright: 0, dim: 0 })}`;
   const held = heldOf(g);

@@ -43,7 +43,7 @@ describe("what the book says", () => {
     expect(says(WISP, "Vanish")).toBe(
       "The wisp and its light have the Invisible condition until the wisp's Concentration ends on this effect, which ends early immediately after the wisp makes an attack roll or uses Consume Life.",
     );
-    expect(book.ofKind("creature").flatMap((c) => veilsOf(beast(plain(c.name))).map((v) => `${plain(c.name)}: ${v.name}`))).toEqual(["Darkmantle: Darkness Aura", `${WISP}: Vanish`]);
+    expect(book.ofKind("creature").flatMap((c) => veilsOf(beast(plain(c.name))).map((v) => `${plain(c.name)}: ${v.name}`))).toEqual(["Darkmantle: Darkness Aura", "Magmin: Ignited Illumination", "Phase Spider: Ethereal Jaunt", `${WISP}: Vanish`]);
     expect(veilsOf(beast("Darkmantle"))[0]).toMatchObject({ name: "Darkness Aura", limit: { is: "day", times: 1 }, does: { is: "darkens", feet: 15 } });
     expect(veilsOf(beast(WISP))[0]).toMatchObject({ name: "Vanish", bonus: true, does: { is: "vanishes", spoils: "Consume Life", light: true } });
   });
