@@ -36,6 +36,15 @@ describe("what the book says of each spell on the list", () => {
   /** The sentence of each spell that says what it leaves, and for how long. */
   const SAID: Record<string, string[]> = {
     "Ray of Frost": ["On a hit, it takes 1d8 Cold damage, and its Speed is reduced by 10 feet until the start of your next turn."],
+    Polymorph: [
+      "The target must succeed on a Wisdom saving throw or shape-shift into a Beast form for the duration.",
+      "The target gains a number of Temporary Hit Points equal to the Hit Points of the Beast form. These Temporary Hit Points vanish if any remain when the spell ends. The spell ends early on the target if it has no Temporary Hit Points left.",
+    ],
+    "True Polymorph": [
+      "The transformation lasts for the duration or until the target dies or is destroyed, but if you maintain Concentration on this spell for the full duration, the spell lasts until dispelled.",
+    ],
+    Shapechange: ["You shape-shift into another creature for the duration or until you take a Magic action to shape-shift into a different eligible form."],
+    "Animal Shapes": ["Each target shape-shifts into a Large or smaller Beast of your choice that has a Challenge Rating of 4 or lower.", "The transformation lasts for the duration or until the target ends it as a Bonus Action."],
     "Chill Touch": ["On a hit, the target takes 1d10 Necrotic damage, and it can't regain Hit Points until the end of your next turn."],
     "Shocking Grasp": ["On a hit, the target takes 1d8 Lightning damage, and it can't make Opportunity Attacks until the start of its next turn."],
     "Vicious Mockery": ["The target must succeed on a Wisdom saving throw or take 1d6 Psychic damage and have Disadvantage on the next attack roll it makes before the end of its next turn."],

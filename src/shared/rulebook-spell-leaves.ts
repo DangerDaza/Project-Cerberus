@@ -18,6 +18,7 @@ import { UNTIL_DISPELLED } from "./rulebook-lamps.ts";
 import { GIVEN_CONDITIONS, givenWords, type GivenId } from "./rulebook-lasting.ts";
 import { givenFrom, type Leaves } from "./rulebook-leaves.ts";
 import { ALTERS, ALTER_KEEPS, ALTER_SELF, AQUATIC } from "./rulebook-alter.ts";
+import { SHAPERS, keepsOfShaper, shapeLeaves } from "./rulebook-polymorph.ts";
 import { DISPEL_EVIL, DISPEL_KEEPS, DISPEL_KINDS } from "./rulebook-dismiss.ts";
 import { GUARDED_KINDS } from "./rulebook-kind.ts";
 import { FLY, FLY_FEET, FLY_KEEPS, LEVITATE, LEVITATE_KEEPS, LIFT_FEET } from "./rulebook-aloft.ts";
@@ -231,6 +232,13 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // "You can target one additional creature for each spell slot level above 2." Cast on nobody, it is its caster's.
   // "You alter your physical form. Choose one of the following options."
   [ALTER_SELF]: { on: "self", leaves: alterLeaves(), choice: { what: "form", options: ALTERS, leaves: alterLeaves }, says: ALTER_KEEPS },
+  // "The target must succeed on a Wisdom saving throw or shape-shift into a Beast form for the duration." Which form is
+  // chosen with the casting, out of the book's own creatures (src/server/rulebook/reshape.ts), and so is that of the
+  // three that follow: "The creature shape-shifts into a different creature", "You shape-shift into another creature for
+  // the duration", and "Each target shape-shifts into a Large or smaller Beast of your choice".
+  ...Object.fromEntries(
+    SHAPERS.map((s) => [s.spell, { on: s.again === "self" ? "self" : s.again ? "target" : "fail", leaves: shapeLeaves(s)(), ...(s.again ? {} : { most: 1 }), choice: { what: "form", options: [], leaves: shapeLeaves(s) }, says: keepsOfShaper[s.spell]! } satisfies SpellLeaves]),
+  ),
   "Enhance Ability": { on: "target", leaves: enhanceLeaves(), most: 1, more: true, choice: { what: "ability", options: ENHANCES, leaves: enhanceLeaves }, says: ENHANCE_KEEPS },
   "Mirror Image": { on: "self", leaves: [minute("duplicates", { amount: 3 })] },
   // "A silvery beam of pale light shines down in a 5-foot-radius, 40-foot-high Cylinder centered on a point within

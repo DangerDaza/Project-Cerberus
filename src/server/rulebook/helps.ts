@@ -62,8 +62,8 @@ export interface Knows {
 }
 
 /** What somebody would deal in a turn if nothing kept them from it, whoever it is at: for one who lies there, or sleeps. */
-export function mightOf(k: Knows, x: number): number {
-  const sheet = k.sheet(x);
+export const mightOf = (k: Knows, x: number): number => mightOfSheet(k.sheet(x));
+export function mightOfSheet(sheet: Sheet): number {
   const all = attacksOf(sheet);
   const worth = (a: Attack): number => a.damage.reduce((n, d) => n + averageOf(d), 0) * 0.6;
   const ways = bestOf(readMultiattack(sheet.multiattack, sheet.attacks ?? []), (name) => ((a) => (a ? worth(a) : 0))(all.find((a) => a.name === name)));

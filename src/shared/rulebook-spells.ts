@@ -990,6 +990,8 @@ export interface CastRoll {
   off?: string[];
   /** What was chosen with the casting, where the spell's words ask for a choice: Guidance's skill, Resistance's damage type, Hex's ability. */
   choice?: string;
+  /** For Animal Shapes: a form of their own for some of those it is cast on, by person. */
+  choices?: Record<number, string>;
   /** The familiar that came with it, and the form it was given (src/shared/rulebook-familiar.ts). */
   familiar?: { personId: number; form: string };
   /** No casting and no roll: the spell, held already, is put on another creature (Hex, Hunter's Mark). */
@@ -1393,7 +1395,16 @@ export interface SpellView {
    * with nothing chosen, and these are the form's words for that; the app asks only when the choice is open (which
    * of several conditions a Lesser Restoration ends).
    */
-  choice?: { what: string; options: string[]; none?: string };
+  choice?: {
+    what: string;
+    options: string[];
+    none?: string;
+    /** For a form somebody takes: the Challenge Rating of each option, and the highest each person here can be given (docs/rulebook.md R289). */
+    ratings?: string[];
+    limits?: Record<number, number>;
+    /** Each it is cast on can have one of their own (`CastRequest.choices`). */
+    each?: true;
+  };
   /** The app keeps it for as long as it is held, in a fight or out of one (src/shared/rulebook-held.ts). */
   held?: true;
   /** Held, and put on a new creature when the one it is on drops to 0 Hit Points: a Hex, a Hunter's Mark. */

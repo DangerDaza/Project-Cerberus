@@ -27,6 +27,7 @@ import { inSun } from "./lit.ts";
 import { keptOff } from "./proof.ts";
 import { shapeNow, sheetIn } from "./shape.ts";
 import { charge, lastingNow, turnLeftNow } from "./stance.ts";
+import { trueFormWhy } from "./trueform.ts";
 
 type Person = { id: number; name: string };
 
@@ -47,6 +48,8 @@ export function shiftWhy(world: WorldDb, storyId: number, person: Person, shift:
   // monsters-a-z/vampire: "If the vampire isn't in sunlight or running water"
   if (shift.shaded && inSun(world, storyId, person.id)) return "Not in sunlight.";
   if (shift.shaded && runsOver(world, storyId, person.id)) return "Not in running water.";
+  const shown = trueFormWhy(world, storyId, person);
+  if (shown) return shown;
   const turn = turnLeftNow(world, storyId, person.id);
   return turn ? missing(turn.left, turn.mine, costsOf(shift)) : "";
 }

@@ -47,9 +47,9 @@ import { alone, ask, fightOn, inPlainWords, newestLine } from "./fightask.ts";
 import { changeHitPoints, rollCheckNow, standingView } from "./full.ts";
 import { changeGoods, goodsOf } from "./goods.ts";
 import { selfIn } from "./curses.ts";
-import { bookDice, countedConditions, ownProof, sheetOf } from "./light.ts";
+import { bookDice, countedConditions, sheetOf } from "./light.ts";
 import { inGloom } from "./lit.ts";
-import { lastingNow, turnLeftNow } from "./stance.ts";
+import { lastingNow, proofOf, turnLeftNow } from "./stance.ts";
 import { vitalsNow } from "./used.ts";
 import { buildTellPrompt, readTell, type Deed, type Outcome, type TellPerson } from "./tellwords.ts";
 import { carriedNamed } from "../../shared/rulebook-carried.ts";
@@ -127,7 +127,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
   const mine = now?.side === "with";
   const speed = now ? Math.max(0, vitalsNow(world, storyId, now.personId).speed - slowedBy(stance, now.personId)) : 0;
   /** The conditions somebody's own sheet keeps off them (docs/rulebook.md R115). */
-  const sheetKeeps = (id: number): readonly string[] => ownProof(world, id);
+  const sheetKeeps = proofOf(world, lasting);
   const left = turnsLeft(lines.map((l) => l.roll), sheetKeeps)(state.turn);
   // Running for a Bonus Action is a Rogue's Cunning Action, a Monk's Step of the Wind and a spy's own
   // (src/shared/rulebook-quick.ts). For everyone else it is the action.

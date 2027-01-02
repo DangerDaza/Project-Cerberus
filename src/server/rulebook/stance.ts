@@ -20,6 +20,8 @@ import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { holding } from "../../shared/rulebook-grapple.ts";
 import { ownAims, ownBeside, ownPlain } from "../../shared/rulebook-subplay.ts";
+import { reshapedOf } from "../../shared/rulebook-polymorph.ts";
+import { creatureNamed } from "./creatures.ts";
 import { ownProof } from "./light.ts";
 import { usesNow } from "./used.ts";
 import { sheetIn } from "./shape.ts";
@@ -79,7 +81,7 @@ export function lastingNow(world: WorldDb, storyId: number, /** A line about to 
       continue;
     }
     if (m.kind !== "dice" || !m.data) continue;
-    if (i < from && !whole && !m.data.includes('"minutes"') && !m.data.includes('"rest":true') && !(lines.length > 0 && m.data.includes('"rest"'))) continue;
+    if (i < from && !whole && !m.data.includes('"minutes"') && !m.data.includes('"lasts":true') && !m.data.includes('"rest":true') && !(lines.length > 0 && m.data.includes('"rest"'))) continue;
     const d = JSON.parse(m.data) as DiceRoll;
     if (i < from && (d.gives ?? []).some(endsByDoing)) whole = true;
     lines.push(d);
@@ -94,7 +96,13 @@ export function lastingNow(world: WorldDb, storyId: number, /** A line about to 
  * affect you in any way." The lines that give a condition leave it out themselves and say why (proof.ts); this is
  * for a line that did not, so that nothing the app reads counts it (docs/rulebook.md R115).
  */
-const taking = (world: WorldDb, on: Given[]): Given[] => takingHold(on, (id) => ownProof(world, id));
+const taking = (world: WorldDb, on: Given[]): Given[] => takingHold(on, proofOf(world, on));
+
+/** The conditions that never take hold of somebody: their own sheet's, or the creature's whose shape a spell gave them (R289). */
+export const proofOf = (world: WorldDb, on: readonly Given[]) => (id: number): readonly string[] => {
+  const g = reshapedOf(on, id);
+  return g ? (creatureNamed(g.word ?? "")?.sheet.vitals?.proof ?? []) : ownProof(world, id);
+};
 
 /** Whether something that lasts by the minute can be ended by what a later line does: then no line after it may be left unread. */
 const endsByDoing = (g: Given): boolean => g.minutes !== undefined && (WARDS.has(g.what) || !!(g.hurt || g.allies || g.shows || g.fades || g.bound || g.save));
@@ -218,7 +226,7 @@ export function turnLeftNow(
   const fight = fightIn(lines);
   const me = fight?.fighters.find((f) => f.personId === personId);
   if (!fight || !me) return null;
-  const left = turnsLeft(lines, (id) => ownProof(world, id), (id) => traitOf(sheetIn(world, storyId, id), "reactive") !== undefined)(personId);
+  const left = turnsLeft(lines, proofOf(world, lastingNow(world, storyId)), (id) => traitOf(sheetIn(world, storyId, id), "reactive") !== undefined)(personId);
   // A companion acts in the turn of whoever it belongs to.
   const holder = me.of !== undefined && fight.turn === me.of ? fight.fighters.find((f) => f.personId === me.of) : undefined;
   const numb = lastingOf(lines).some((g) => g.what === "no-reaction" && g.personId === personId);

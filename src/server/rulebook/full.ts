@@ -28,6 +28,7 @@ import {
 } from "../../shared/rulebook-full.ts";
 import { bondOn, bondTold } from "../../shared/rulebook-bonds.ts";
 import { formTold } from "../../shared/rulebook-forms.ts";
+import { reshapedTold } from "../../shared/rulebook-polymorph.ts";
 import { possessedTold } from "../../shared/rulebook-possess.ts";
 import { turnedNow } from "../../shared/rulebook-curses.ts";
 import { HARM_ABILITIES } from "../../shared/rulebook-harm.ts";
@@ -541,6 +542,7 @@ export function hurtLines(world: WorldDb, storyId: number): string {
   // And whoever has somebody else in their body (docs/rulebook.md R276).
   for (const g of lasting) if (g.what === "possessed" && sceneIds(world, storyId).includes(g.personId)) lines.push(`- ${world.getPerson(g.personId)?.name ?? g.who}: ${possessedTold(g.as ?? "Something")}.`);
   // And whoever is in another shape of theirs (docs/rulebook.md R274).
+  for (const g of lasting) if (g.what === "reshaped" && sceneIds(world, storyId).includes(g.personId)) lines.push(`- ${world.getPerson(g.personId)?.name ?? g.who}: ${reshapedTold(g)}.`);
   for (const g of lasting) if (g.what === "formed" && sceneIds(world, storyId).includes(g.personId)) lines.push(`- ${world.getPerson(g.personId)?.name ?? g.who}: ${formTold(g)}.`);
   // A familiar that was struck down is in no scene, but the scene's own list still names it: the narrator is told it is gone.
   lines.push(...vanished(world, storyId).map((v) => `- ${v.name}: ${familiarGone(v.holder)}.`));

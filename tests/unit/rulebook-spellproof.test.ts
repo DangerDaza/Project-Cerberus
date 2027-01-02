@@ -153,7 +153,7 @@ describe("a Tarrasque's shell", () => {
 describe("a golem", () => {
   it("is given no other shape", async () => {
     await facing("Stone Golem");
-    const save = f.cast("Polymorph", [f.walter]).cast!.results[0]!.save!;
+    const save = f.cast("Polymorph", [f.walter], { choice: "Frog" }).cast!.results[0]!.save!;
     expect(save).toMatchObject({ dice: [], success: true });
     expect(save.because).toContain("Immutable Form: nothing gives it another shape, and it succeeds without a roll.");
   });

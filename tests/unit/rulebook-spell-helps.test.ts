@@ -7,10 +7,13 @@ import { heartenedBy } from "../../src/shared/rulebook-held.ts";
 import { feetApart } from "../../src/shared/rulebook-map.ts";
 import type { DiceRoll } from "../../src/shared/types.ts";
 import { boardNow } from "../../src/server/rulebook/board.ts";
+import { fightDo } from "../../src/server/rulebook/fight.ts";
 import { heldNow } from "../../src/server/rulebook/hold.ts";
 import { changeHitPoints, standingNow } from "../../src/server/rulebook/full.ts";
 import { goodsOf, setGoods } from "../../src/server/rulebook/goods.ts";
+import { setSheet } from "../../src/server/rulebook/light.ts";
 import { lastingNow } from "../../src/server/rulebook/stance.ts";
+import { personId } from "../helpers/app.ts";
 import { blow, spellFight, vitals, type SpellFight } from "../helpers/spellfight.ts";
 
 const quiet = { writing: false };
@@ -206,5 +209,37 @@ describe("a Misty Step", () => {
     expect(cast(lines)).toEqual(["Misty Step"]);
     expect(has(f.sarah, "grappled")).toBe(false);
     expect(feetApart(at(f.sarah), at(f.walter))).toBeGreaterThan(15);
+  });
+});
+
+describe("Polymorph, cast by somebody the app plays", () => {
+  const SEVENTH = [4, 3, 3, 1];
+
+  it("gives a friend who is in danger the mightiest shape they can have", async () => {
+    await knows(["Polymorph"], { slots: SEVENTH, sam: { attacks: [blow("Battleaxe", 10, "Slashing")], vitals: vitals(40, { hitDice: { count: 7, die: 10 } }) } });
+    hurt(f.sam, 25);
+    f.until(f.sarah);
+    const lines = plays();
+    expect(why(lines)).toEqual(["Sarah gives Sam Calloway the shape of the Giant Ape."]);
+    expect(cast(lines)).toEqual(["Polymorph"]);
+    expect(standingNow(f.t.world, f.storyId, f.sam)).toMatchObject({ hp: 15, temp: 168 });
+  });
+
+  it("makes something harmless of the worst of several enemies, and lets it be while there is another", async () => {
+    await knows(["Polymorph"], { slots: SEVENTH, sam: { vitals: vitals(200, { hitDice: { count: 1, die: 10 } }), attacks: [blow("Battleaxe", 10, "Slashing")] }, sarah: { vitals: vitals(200, { hitDice: { count: 1, die: 8 } }) }, walter: { challenge: { rating: "8", xp: 3900 } } });
+    const callum = personId(f.t.world, "Callum Reyes");
+    setSheet(f.t.world, callum, { scores: WISE, proficiency: 2, vitals: vitals(60), attacks: [blow("Cudgel", 6, "Bludgeoning")] } as never);
+    f.t.world.setCastMember(f.t.world.currentScene(f.storyId)!.id, callum, true, "");
+    fightDo(f.t.world, f.storyId, { do: "join", fighter: { personId: callum, side: "against", surprised: false } }, quiet);
+    f.put(callum, 6, 10);
+    f.until(f.sarah);
+    const lines = plays();
+    expect(why(lines)[0]).toMatch(/^Sarah means to make a [A-Z][a-z ]+ of Walter Brask, and have them out of the fight\.$/);
+    expect(has(f.walter, "reshaped")).toBe(true);
+    // Nobody of theirs touches it: the next turns go at the other one.
+    f.until(f.sam);
+    f.until(f.sarah);
+    plays();
+    expect(has(f.walter, "reshaped")).toBe(true);
   });
 });

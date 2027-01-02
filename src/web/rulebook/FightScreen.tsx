@@ -88,6 +88,7 @@ import { FightForm } from "./Fight.tsx";
 import { isDungeonGround } from "../../shared/dungeon.ts";
 import { FightMap, GroundForm, LightForm, shortNames, type Lit, type Token } from "./FightMap.tsx";
 import { useSpellWords } from "./spellWords.ts";
+import { ChoiceSelect, EachChoice, choiceFor, choicesFor } from "./SpellChoice.tsx";
 import { MASTERY_WORDS, selfCastWhy } from "../../shared/rulebook-picks.ts";
 
 /** Whether a finger does the pressing. */
@@ -248,6 +249,7 @@ export function FightScreen({
   const [picked, setPicked] = useState<number[]>([]);
   // What a spell's words have its caster choose: Guidance's skill, Resistance's damage type, Hex's ability.
   const [chosen, setChosen] = useState("");
+  const [each, setEach] = useState<Record<number, string>>({});
   const [words, setWords] = useState("");
   /** The turn the app could not play, so that it is not tried over and over. */
   const [stuck, setStuck] = useState("");
@@ -361,6 +363,7 @@ export function FightScreen({
     setSlot(0);
     setMetaOn([]);
     setChosen("");
+    setEach({});
     setWalkerId(0);
   }, [turnKey]);
   const unpress = useCallback((): void => {
@@ -825,7 +828,7 @@ export function FightScreen({
   /** Eyebite turned on somebody else, who is one of the three as the first was (docs/rulebook.md R164). */
   const looking = repeating && plainName(spell.name) === EYEBITE;
   const needsChoice = !!spell?.choice && !moving && (!repeating || looking);
-  const choiceNow = needsChoice && spell.choice!.options.includes(chosen) ? chosen : "";
+  const choiceNow = needsChoice ? choiceFor(spell.choice, chosen, picked) : "";
   const pointed = !!spell && !moving && !steering && !repeating && forPoints(spell);
   const free = !!spell && !moving && !steering && !repeating && onFree(spell) && !pointed;
   const bySlot = !!spell && takesSlot(spell);
@@ -870,7 +873,7 @@ export function FightScreen({
         free,
         ...(divine ? { divine: true } : {}),
         ...(moving || steering || repeating ? { again: true } : {}),
-        ...(choiceNow ? { choice: choiceNow } : {}),
+        ...(choiceNow ? { choice: choiceNow, ...choicesFor(spell.choice, each, targets) } : {}),
         ...(pointed ? { points: true } : {}),
         ...(spell.storm !== undefined && !repeating ? { storm: inStorm } : {}),
         ...(turns && turned ? { turned: true } : {}),
@@ -885,6 +888,7 @@ export function FightScreen({
         setThroughOn("");
         // What was chosen was for that casting: the next one says its own.
         setChosen("");
+        setEach({});
       }
       setPicked([]);
       setByPoints(false);
@@ -1784,14 +1788,10 @@ export function FightScreen({
                 </select>
               )}
               {needsChoice && (
-                <select aria-label={`The ${spell.choice!.what} it is for`} value={choiceNow} onChange={(e) => setChosen(e.target.value)} data-cast-choice>
-                  <option value="">{spell.choice!.none ?? `Choose the ${spell.choice!.what}`}</option>
-                  {spell.choice!.options.map((o) => (
-                    <option key={o} value={o}>
-                      {o}
-                    </option>
-                  ))}
-                </select>
+                <>
+                  <ChoiceSelect choice={spell.choice!} value={choiceNow} onChange={setChosen} aimed={picked} empty={`Choose the ${spell.choice!.what}`} label={spell.choice!.ratings ? "The form they take" : `The ${spell.choice!.what} it is for`} />
+                  <EachChoice choice={spell.choice!} each={each} onChange={setEach} aimed={picked} nameOf={nameOf} />
+                </>
               )}
               {!atOnce && !area && (
                 <Button look="primary" disabled={held || castStops !== "" || (!!strike && hitWaits(spell) !== "") || (!strike && !onSelf && (!!rolls || !!spell.named) && picked.length === 0 && !(repeating && (heated || isBead(spell.name) || isPhantasm(spell.name)))) || (moving ? picked.length !== 1 : !strike && most > 0 && picked.length > most) || (needsChoice && !choiceNow && !spell.choice!.none) || !!meta?.problem} onClick={() => castAt(strike ? [] : picked)}>

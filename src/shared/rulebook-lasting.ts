@@ -334,6 +334,10 @@ export const GIVEN_IDS = [
   "breathes",
   /** Their Alter Self: `word` is the option they have now (src/shared/rulebook-alter.ts; docs/rulebook.md R285). It is no condition. */
   "altered",
+  /** A spell has made something else of them: `word` is what, by the book's name (Polymorph and its like; src/shared/rulebook-polymorph.ts; docs/rulebook.md R289). It is no condition. */
+  "reshaped",
+  /** A moonbeam shows them as they are: no shape but their own for as long as they are in it (docs/rulebook.md R292). It is no condition. */
+  "trueform",
   /** They are inside whoever did it, who swallowed them whole (docs/rulebook.md R234): nothing outside gets to them, and they at nothing outside. It is no condition; what goes with it rides on it. */
   "swallowed",
   /** Whoever did it is inside them and has their body (a Ghost's Possession; src/shared/rulebook-possess.ts; docs/rulebook.md R276). `as`: that one's name. It is no condition; Incapacitated rides on it. */
@@ -570,6 +574,10 @@ export interface Given {
   coat?: { with: string; left: number; flies?: true };
   /** For "commanded": the word they follow, one of the book's five. For "honed": the weapon it is on, by the book's name. For "heated": the weapon or the armor. */
   word?: string;
+  /** For "reshaped": it is over once they have no Temporary Hit Points left. */
+  frail?: true;
+  /** For "reshaped": held for as long as it can be, it lasts until it is dispelled. */
+  endures?: true;
   /** For "formed": what that is in words ("a wolf"). For "possessed": the name of whoever has their body. */
   as?: string;
   /** For "eaten": nothing is left of it with this, and it was among what they carry, where it is one less from then on. */
@@ -670,6 +678,12 @@ export interface Lift {
   lies?: Square;
 }
 
+/** What was held for as long as it can be, and is nobody's to hold any longer: it lasts until something ends it. */
+function lastsOn(g: Kept): Kept {
+  const { minutes: _hour, spell: _held, since: _began, endures: _whole, rested: _rested, ...on } = g;
+  return { ...on, lasts: true };
+}
+
 interface Kept extends Given {
   /** For what ends with a turn: that turn has begun. */
   begun: boolean;
@@ -699,6 +713,8 @@ export interface Settled {
   by: number;
   /** For what goes on by the day: how many more of them this line deals with (src/server/rulebook/curses.ts). */
   days?: number;
+  /** For "reshaped": the spell, which is over for them, and the line gives them their own shape (src/server/rulebook/reshape.ts). */
+  source?: string;
 }
 
 export interface LastingLine extends Blow {
@@ -988,6 +1004,9 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
     const rest = l.rest ? (l.rest.lasted ?? REST_MINUTES[l.rest.kind ?? ""] ?? 0) : 0;
     if (rest > 0) {
       for (const g of on) if (g.minutes !== undefined) g.rested = (g.rested ?? 0) + rest;
+      // spells/spell-descriptions/true-polymorph: held for its whole hour, "the spell lasts until dispelled". A Long Rest
+      // is slept through, and nobody holds a spell asleep.
+      if (l.rest?.kind !== "long") on = on.map((g) => (g.endures && g.rested! >= g.minutes! ? lastsOn(g) : g));
       on = on.filter((g) => g.minutes === undefined || (g.rested ?? 0) < g.minutes);
     }
     // "When you finish the rest": one that was broken off was never finished.
@@ -1097,6 +1116,9 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
       }
       // monsters-a-z/incubus: "the target is cursed for 24 hours or until the incubus dies."
       on = on.filter((g) => !(g.mortal && diesIn(l, g.by)));
+      // spells/spell-descriptions/true-polymorph: "until the target dies or is destroyed".
+      // rules-glossary/rules-definitions/shape-shifting: "You revert to your true form if you die." A mimic's is the blob.
+      on = on.filter((g) => !((g.what === "reshaped" || (g.what === "formed" && g.word !== "blob")) && diesIn(l, g.personId)));
       // monsters-a-z/werewolf: "If the cursed target drops to 0 Hit Points, it instead becomes a Werewolf".
       for (const b of blowsOf(l)) if (b.stood?.after.turned) for (const g of on) if (g.personId === b.book?.personId && g.curse?.into) g.turned = true;
       if (l.settled?.days) for (const g of on) if (g.what === l.settled.what && g.personId === l.settled.personId && g.by === l.settled.by) g.days = (g.days ?? 0) + l.settled.days;
@@ -1107,11 +1129,11 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
         const more = owesFor(g, l);
         if (more.length > 0) g.owed = [...(g.owed ?? []), ...more];
         if (l.settled && g.owed && l.settled.what === g.what && l.settled.personId === g.personId && l.settled.by === g.by) g.owed = g.owed.slice(1);
-        if (g.what !== "barbed") continue;
+        if (g.what !== "barbed" && !g.frail) continue;
         // Barbs are there for as long as the Temporary Hit Points are, and the blow that took the last of them is answered yet.
         for (const b of blowsOf(l)) if (b.book?.personId === g.personId && b.stood?.after.temp !== undefined) g.bare = b.stood.after.temp === 0;
       }
-      on = on.filter((g) => !(((g.what === "barbed" && g.bare) || g.loose) && (g.owed?.length ?? 0) === 0));
+      on = on.filter((g) => !((((g.what === "barbed" || g.frail) && g.bare) || g.loose) && (g.owed?.length ?? 0) === 0));
       // The oil burns once, and so does what burns whoever touched it: the line that says so is Fire damage as well, and sets off nothing more.
       if (l.settled?.what === "oiled" || l.settled?.what === "stung") on = on.filter((g) => !(g.what === l.settled!.what && g.personId === l.settled!.personId && g.by === l.settled!.by));
       // Dominate: "Whenever the target takes damage, it repeats the save", once for each time.
@@ -1186,7 +1208,7 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
     const gone = g.minutes !== undefined && hours && g.since ? hours(g.since) : null;
     return gone !== null && gone * 60 > g.minutes!;
   };
-  return on.filter((g) => !over(g)).map(({ begun: _begun, round: _round, rested: _rested, ...g }) => g);
+  return on.map((g) => (g.endures && over(g) ? lastsOn(g) : g)).filter((g) => !over(g)).map(({ begun: _begun, round: _round, rested: _rested, ...g }) => g);
 }
 
 /** A saving throw someone has to make again as their turn ends: what a success lifts, and what a failure puts in its place. */
@@ -1562,6 +1584,8 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   breath: (g) => `${g.who} holds their breath, which lasts to the end of round ${g.amount ?? 0}`,
   breathes: (g) => `${g.who} breathes under water`,
   altered: (g) => (g.word === AQUATIC ? `${g.who} breathes under water and swims as fast as they walk` : g.word === LOOKS ? `${g.who} looks like somebody else` : `${g.who} has ${(g.word ?? "claws").toLowerCase()} to strike with`),
+  trueform: (g) => `${g.who} cannot shape-shift`,
+  reshaped: (g) => `${g.who} is ${/^[aeiou]/i.test(g.word ?? "") ? "an" : "a"} ${g.word ?? "something else"}`,
   eaten: (g) => (allEaten(g) ? `nothing is left of ${g.who}'s ${g.word}` : `${g.who}'s ${g.word} gives ${eatenTo(g.word ?? "", g.amount ?? 0).by} less to ${armorNamed(g.word ?? "") ? "their Armor Class" : "its attack rolls"}`),
   split: (g) => `${g.who} came apart, and is ${(g.amount ?? 1) > 1 ? `${g.amount} sizes` : "one size"} smaller`,
   limbs: (g) => `${g.who} is short of ${(g.amount ?? 1) > 1 ? `${g.amount} limbs` : "a limb"}, with a level of Exhaustion for ${(g.amount ?? 1) > 1 ? "each" : "it"}`,

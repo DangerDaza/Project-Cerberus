@@ -61,6 +61,7 @@ import { BookWords } from "./BookWords.tsx";
 import { useSpellWords } from "./spellWords.ts";
 import { MetaTicks } from "./Metamagic.tsx";
 import { HeldNote, Told } from "./Told.tsx";
+import { ChoiceSelect, EachChoice, choiceFor, choicesFor } from "./SpellChoice.tsx";
 
 // ---- the Cast screen, and the same form on a fight's screen --------------------------
 
@@ -117,6 +118,7 @@ export function CastForm({
   const again = spell?.lent === "roll" || ((asksAgain ?? going?.waits === true) && !divine && spell?.lent !== "aim");
   // What the spell's words have the caster choose: Guidance's skill, Resistance's damage type, Hex's ability.
   const [choice, setChoice] = useState("");
+  const [each, setEach] = useState<Record<number, string>>({});
   const [over, setOver] = useState(false);
   const [gifted, setGifted] = useState(false);
   const [byPoints, setByPoints] = useState(false);
@@ -204,7 +206,6 @@ export function CastForm({
   const steers = !!spell?.steers && !!fight && caster.holding === spell.name;
   // Eyebite turned on somebody else is one of the three as the first was (docs/rulebook.md R164).
   const needsChoice = !!spell?.choice && (!again || spell.name === EYEBITE) && !plain;
-  const chosen = spell?.choice?.options.includes(choice) ? choice : "";
   // A spell cast as a blow lands names nobody: it is for the one who was hit (docs/rulebook.md R134).
   const strike = spell && !again && !plain ? onHit(spell.name) : undefined;
   // A Reaction spell set off by damage is for whoever dealt it, and with one to name nobody has to be (R148).
@@ -216,6 +217,7 @@ export function CastForm({
   const noneLeft = !!spell && spell.how === "day" && spell.left <= 0 && !again;
   // Metamagic changes a spell as it is cast: there is none for one cast before.
   const metaView = !again ? caster.meta : undefined;
+  const chosen = choiceFor(spell?.choice, choice, aimed);
   const others = aimed.filter((t) => t !== caster.personId);
   const meta = metaView && spell ? metaAsked(metaView, metaAsk, { ...(spell.unfit ? { unfit: spell.unfit } : {}), rolls: !!effect, aimed: others, kinds: dice.damage.map((p) => p.kind) }) : null;
   // What will be rolled, in words: with the damage type Transmuted Spell makes it.
@@ -258,7 +260,7 @@ export function CastForm({
       ...(divine ? { divine: true } : {}),
       plain,
       again: again && !plain,
-      ...(needsChoice && chosen ? { choice: chosen } : {}),
+      ...(needsChoice && chosen ? { choice: chosen, ...choicesFor(spell.choice, each, aimed) } : {}),
       advantage: edge === "advantage",
       disadvantage: edge === "disadvantage",
       ...(points ? { points: true } : {}),
@@ -401,15 +403,9 @@ export function CastForm({
               </p>
             )}
             {needsChoice && (
-              <Field label={`The ${spell.choice!.what} it is for`}>
-                <select value={chosen} onChange={(e) => setChoice(e.target.value)} data-cast-choice>
-                  <option value="">{spell.choice!.none ?? "Choose one"}</option>
-                  {spell.choice!.options.map((o) => (
-                    <option key={o} value={o}>
-                      {o}
-                    </option>
-                  ))}
-                </select>
+              <Field label={spell.choice!.ratings ? "The form they take" : `The ${spell.choice!.what} it is for`}>
+                <ChoiceSelect choice={spell.choice!} value={chosen} onChange={setChoice} aimed={aimed} empty="Choose one" />
+                <EachChoice choice={spell.choice!} each={each} onChange={setEach} aimed={aimed} nameOf={(id) => people.find((p) => p.personId === id)?.name ?? ""} />
               </Field>
             )}
             {effect && !effect.sure && (

@@ -38,6 +38,8 @@ import { settleBeads } from "./bead.ts";
 import { settleFalls } from "./height.ts";
 import { settleLights } from "./lamps.ts";
 import { settleHolds } from "./hold.ts";
+import { settleTrueForms } from "./trueform.ts";
+import { roomsNow, settleShapes } from "./reshape.ts";
 import { settleDoused } from "./water.ts";
 import { chained, chainedSays } from "../../shared/rulebook-spills.ts";
 
@@ -175,6 +177,9 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
   newest = tape ? { id: row.id, tape } : null;
   const turned = theirChoice(world, line.storyId, { id: row.id, roll: tape ? { ...data, tape } : data })?.before === true;
   if ((shoved.length > 0 || (line.data.use && (line.data.board?.stands?.length || line.data.gives?.some((g) => g.what === "possessed")))) && !turned && !answersNow(world, line.storyId)) settleAreas(world, line.storyId);
+  // Whoever the line made another size takes up as much of the map (docs/rulebook.md R291).
+  const rooms = roomsNow(world, line.storyId);
+  if (rooms.length > 0) world.setMessageData(row.id, { ...data, board: { ...data.board, stands: [...(data.board?.stands ?? []).filter((s) => !rooms.some((x) => x.personId === s.personId)), ...rooms] } });
   // An ooze it got at comes apart (docs/rulebook.md R233).
   if (!turned && !answersNow(world, line.storyId)) settleSplits(world, line.storyId);
   // An octopus it hurt under water lets out its ink (docs/rulebook.md R287).
@@ -186,6 +191,10 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
   if (!could && !turned && !answersNow(world, line.storyId)) {
     // Whoever it left unable to act holds no spell any longer (R242), and so what follows a spell's end comes after it.
     settleHolds(world, line.storyId);
+    // Whoever a moonbeam shows as they are loses any other shape (R292).
+    settleTrueForms(world, line.storyId);
+    // Whoever a spell had made something else of has their own shape again once it is over (R289).
+    settleShapes(world, line.storyId);
     // Magical Darkness and the light of a spell end one another where they meet (R245).
     settleLights(world, line.storyId);
     // What a ward answers a blow with (R168, R169).

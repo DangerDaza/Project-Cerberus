@@ -58,6 +58,7 @@ import { quickOf } from "../../shared/rulebook-quick.ts";
 import { shotCount } from "../../shared/rulebook-shots.ts";
 import { DARK } from "../../shared/rulebook-sight.ts";
 import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
+import { harmlessShape, letBe, mightyShape } from "./shapehelps.ts";
 import { castingOf, effectDice, pickSlot, type CastRequest, type CastingView, type SpellView } from "../../shared/rulebook-spells.ts";
 import { sizesOver } from "../../shared/rulebook-grapple.ts";
 import { actCost, attackCost, attacksWith, limitMissing, missing, spellCost, againCost, type Cost } from "../../shared/rulebook-turn.ts";
@@ -360,9 +361,12 @@ function deedsOf(m: Mind): Deed[] {
 
   // ---- whom to go for
 
-  const could = enemies.filter((f) => m.foe(f.personId));
+  const reached = enemies.filter((f) => m.foe(f.personId));
+  // Whom a friend's spell has made something harmless of is let be, while there is anybody else (docs/rulebook.md R290).
+  const wild = reached.filter((f) => !letBe({ lasting, fighters: state.fighters, me }, f.personId));
+  const could = wild.length > 0 ? wild : reached;
   // Whoever the player pointed out, while they can be got at at all.
-  const ordered = could.find((f) => f.personId === m.told);
+  const ordered = reached.find((f) => f.personId === m.told);
   const lastBy = turnsOn(world, storyId, id);
   /** Whom a beast or a thing without a mind goes for: nobody else comes into it. */
   const prey = ((): Fighter | undefined => {
@@ -654,6 +658,18 @@ function deedsOf(m: Mind): Deed[] {
       continue;
     }
     if (!after) continue;
+    if (SHAPING.has(s.name)) {
+      for (const f of mine) {
+        const shape = m.spellSpot(f.personId, s.name) ? mightyShape(k, s.name, f.personId, lasts) : undefined;
+        if (shape) add({ ...base, key: `shape/${s.name}/${f.personId}`, worth: shape.worth * heldShare(s) - cost, says: f.personId === id ? `${me.name} takes another shape: the ${shape.form}.` : `${me.name} gives ${f.name} the shape of the ${shape.form}.`, run: () => casts(s, [f.personId], { ...more, choice: shape.form }) });
+      }
+      // One of several is as good as gone for as long as nobody touches them; the last one would only be waited for.
+      for (const at of could.length > 1 ? targets : []) {
+        const shape = m.spellSpot(at.personId, s.name) ? harmlessShape(k, s.name, at.personId) : undefined;
+        if (shape) add({ ...base, key: `shape/${s.name}/${at.personId}`, worth: failOf(s, casting, at.personId) * 0.9 * outputOf(at.personId) * (lasts / 2) * heldShare(s) - cost, says: `${me.name} means to make a ${shape} of ${at.name}, and have them out of the fight.`, run: () => casts(s, [at.personId], { ...more, choice: shape }) });
+      }
+      continue;
+    }
     if (after.on === "fail" && e?.save && !after.byHp) {
       const wide = areaOf(s);
       for (const at of targets) {

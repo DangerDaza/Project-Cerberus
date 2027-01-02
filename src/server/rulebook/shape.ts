@@ -25,7 +25,7 @@ import { bodyOf, inBody } from "../../shared/rulebook-possess.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { srd } from "./library.ts";
-import { selfIn, turnedSheet } from "./curses.ts";
+import { isReshaped, madeSheet, selfIn } from "./curses.ts";
 import { fightNow } from "./fight.ts";
 import { packFor } from "./goods.ts";
 import { listSheets, sheetOf } from "./light.ts";
@@ -75,7 +75,8 @@ export function sheetIn(world: WorldDb, storyId: number, personId: number, event
   const form = druid(own) ? shapeNow(world, storyId, personId, events) : null;
   // In a Beast's form nothing of what they wear counts, and it is as it was when they have their own again.
   const taken = takes(world, storyId);
-  const now = weakened(form ? shapedSheet(own, form) : headed(torchIn(eatenAway(inForm(own, taken, personId), eatenOf(taken, personId, (thing) => hasAnother(world, storyId, personId, thing))), taken, personId), taken, personId), drainedOf(taken, personId));
+  // Nor in a shape a spell gave them (docs/rulebook.md R289).
+  const now = weakened(form ? shapedSheet(own, form) : isReshaped(world, storyId, personId) ? own : headed(torchIn(eatenAway(inForm(own, taken, personId), eatenOf(taken, personId, (thing) => hasAnother(world, storyId, personId, thing))), taken, personId), taken, personId), drainedOf(taken, personId));
   // Whoever has somebody's body has its Strength, Dexterity and Constitution (docs/rulebook.md R276).
   const body = bodyOf(taken, personId);
   return body ? inBody(now, sheetIn(world, storyId, body.personId, events)) : now;
@@ -116,11 +117,11 @@ export function sheetsIn(world: WorldDb, storyId: number): Record<number, Sheet>
   const sheets = listSheets(world);
   const lower = takes(world, storyId);
   for (const [id, plain] of Object.entries(sheets)) {
-    const now = turnedSheet(world, storyId, Number(id));
+    const now = madeSheet(world, storyId, Number(id));
     const own = now ?? plain;
     if (now) sheets[Number(id)] = now;
     const form = druid(own) ? shapeNow(world, storyId, Number(id)) : null;
-    if (form || lower.length > 0 || shiftOf(own)) sheets[Number(id)] = weakened(form ? shapedSheet(own, form) : headed(torchIn(eatenAway(inForm(own, lower, Number(id)), eatenOf(lower, Number(id), (thing) => hasAnother(world, storyId, Number(id), thing))), lower, Number(id)), lower, Number(id)), drainedOf(lower, Number(id)));
+    if (form || lower.length > 0 || shiftOf(own)) sheets[Number(id)] = weakened(form ? shapedSheet(own, form) : isReshaped(world, storyId, Number(id)) ? own : headed(torchIn(eatenAway(inForm(own, lower, Number(id)), eatenOf(lower, Number(id), (thing) => hasAnother(world, storyId, Number(id), thing))), lower, Number(id)), lower, Number(id)), drainedOf(lower, Number(id)));
   }
   for (const g of lower) if (g.what === "possessed" && sheets[g.by] && sheets[g.personId]) sheets[g.by] = inBody(sheets[g.by]!, sheets[g.personId]!);
   return sheets;

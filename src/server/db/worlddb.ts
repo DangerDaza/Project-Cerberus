@@ -724,6 +724,11 @@ export class WorldDb {
     this.db.set("Message", id, { text });
   }
 
+  /** What a line holds, written anew while the line is still being made. */
+  setMessageData(id: number, data: unknown): void {
+    this.db.set("Message", id, { data: JSON.stringify(data) });
+  }
+
   markMessageUndone(id: number): void {
     this.db.set("Message", id, { undone_at: now() });
   }

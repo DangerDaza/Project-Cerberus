@@ -85,8 +85,10 @@ import { isRaise, raiseViews, useRaise } from "./raises.ts";
 import { dryViews, isDry, useDry } from "./slime.ts";
 import { isRush, rushViews, useRush } from "./rushes.ts";
 import { isShift, shiftViews, useShift } from "./forms.ts";
+import { trueFormWhy } from "./trueform.ts";
 import { isLeave, leaveViews, useLeave } from "./possess.ts";
 import { alterViews, isAlter, useAlter } from "./alter.ts";
+import { isReshape, meldedNow, reshapeViews, useReshape } from "./reshape.ts";
 import { dismissViews, isDismiss, useDismiss } from "./dismiss.ts";
 import { cryViews, isCry, useCry } from "./cries.ts";
 import { isVeil, useVeil, veilViews } from "./veils.ts";
@@ -313,7 +315,7 @@ export function usesView(world: WorldDb, storyId: number, only?: number, hands =
     const person = world.getPerson(personId);
     const uses = usesNow(world, storyId, personId, used) ?? (hands ? handsFor(world, storyId, personId, scene, fight, events) : null);
     // What a stat block lets them do, which the Druid who took a beast's form has as well (acts.ts; docs/rulebook.md R225).
-    const acts = person ? [...actViews(world, storyId, person), ...rushViews(world, storyId, person), ...raiseViews(world, storyId, person), ...veilViews(world, storyId, person), ...cryViews(world, storyId, person), ...shiftViews(world, storyId, person), ...leaveViews(world, storyId, person), ...dismissViews(world, storyId, person), ...alterViews(world, storyId, person), ...retortViews(world, storyId, person), ...dryViews(world, storyId, person)] : [];
+    const acts = person ? [...actViews(world, storyId, person), ...rushViews(world, storyId, person), ...raiseViews(world, storyId, person), ...veilViews(world, storyId, person), ...cryViews(world, storyId, person), ...shiftViews(world, storyId, person), ...leaveViews(world, storyId, person), ...dismissViews(world, storyId, person), ...alterViews(world, storyId, person), ...reshapeViews(world, storyId, person), ...retortViews(world, storyId, person), ...dryViews(world, storyId, person)] : [];
     if (person && !uses && acts.length > 0) out.push({ personId, name: person.name, own: personId === story.player_id, title: "", counted: [], on: [], actions: acts });
     if (!person || !uses) continue;
     const sheet = selfIn(world, storyId, personId);
@@ -326,6 +328,10 @@ export function usesView(world: WorldDb, storyId: number, only?: number, hands =
     // In a fight, what the turn has no room for says so before it is pressed.
     const actions = actionsOf(uses.cls, now).map((a) => (a.why !== "" || !turn ? a : { ...a, why: turnLacks(world, storyId, personId, a.id, turn, costsOf(uses.cls, a.id, a.takes, turn.left).costs) })).concat(acts);
     if (actions.length === 0 && uses.resources.length === 0) continue;
+    const melded = meldedNow(world, storyId, person);
+    const shown = trueFormWhy(world, storyId, person);
+    if (shown) for (const [i, a] of actions.entries()) if (a.id === "wild-shape") actions[i] = { ...a, why: shown };
+    if (melded) for (const [i, a] of actions.entries()) if (a.id.startsWith(CARRIED_ID)) actions[i] = { ...a, why: melded };
     const shape = uses.state.on.includes("wild-shape") ? shapeNow(world, storyId, personId, used) : null;
     const once = hitsOf(world, storyId).used(personId).filter((id) => id.startsWith(OWN));
     out.push({
@@ -395,7 +401,7 @@ function ordered(world: WorldDb, storyId: number, o: NonNullable<UseOutcome["ord
 export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): DiceRoll {
   // What it writes stands or falls together: a companion who comes with it, and the line that says so.
   const act = typeof (raw as { action?: unknown } | null)?.action === "string" && (raw as { action: string }).action.startsWith(ACT_ID);
-  return world.db.transaction(() => (act ? (isBurst(world, storyId, raw) ? useBurst : isNearby(world, raw, storyId) ? useNearby : isRush(world, storyId, raw) ? useRush : isRaise(world, storyId, raw) ? useRaise : isVeil(world, storyId, raw) ? useVeil : isCry(world, storyId, raw) ? useCry : isShift(world, storyId, raw) ? useShift : isLeave(world, storyId, raw) ? useLeave : isDismiss(world, storyId, raw) ? useDismiss : isAlter(world, storyId, raw) ? useAlter : isRetort(world, storyId, raw) ? useRetort : isDry(world, storyId, raw) ? useDry : useAct)(world, storyId, raw, opts) : useOnce(world, storyId, raw, opts)));
+  return world.db.transaction(() => (act ? (isBurst(world, storyId, raw) ? useBurst : isNearby(world, raw, storyId) ? useNearby : isRush(world, storyId, raw) ? useRush : isRaise(world, storyId, raw) ? useRaise : isVeil(world, storyId, raw) ? useVeil : isCry(world, storyId, raw) ? useCry : isShift(world, storyId, raw) ? useShift : isLeave(world, storyId, raw) ? useLeave : isDismiss(world, storyId, raw) ? useDismiss : isAlter(world, storyId, raw) ? useAlter : isReshape(world, storyId, raw) ? useReshape : isRetort(world, storyId, raw) ? useRetort : isDry(world, storyId, raw) ? useDry : useAct)(world, storyId, raw, opts) : useOnce(world, storyId, raw, opts)));
 }
 
 /** What the line of a use begins with: whether it came of somebody's training or out of their pack. */
@@ -423,6 +429,11 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
   if (!person) throw new UserError("That person isn't in this world.", 404);
   const inScene = sceneIds(world, storyId);
   if (!inScene.includes(person.id)) throw new UserError(`${person.name} is not in the scene.`);
+  const shown = r.action === "wild-shape" ? trueFormWhy(world, storyId, person) : "";
+  if (shown) throw new UserError(shown, 409);
+  // What they carry has melded into a shape a spell gave them (docs/rulebook.md R289).
+  const melded = typeof r.action === "string" && r.action.startsWith(CARRIED_ID) ? meldedNow(world, storyId, person) : "";
+  if (melded) throw new UserError(melded, 409);
   // Getting somebody out of a rope is one more thing done with the hands, in a fight or out of one (breakfree.ts; docs/rulebook.md R270).
   if (r.action === UNTIE_ID || r.action === SLIP_ID) return breakFree(world, storyId, { personId: person.id, targetId: r.action === SLIP_ID ? person.id : whole(r.target), does: "break" }, { writing: opts.writing });
   const sheet = selfIn(world, storyId, person.id);

@@ -56,7 +56,7 @@ const AC_SHARE = 0.08;
 const ENDS_SOON: ReadonlySet<string> = new Set(["turn", "start", "end", "their-start", "their-end"]);
 
 /** How much less likely they go down with this many Hit Points more before the next blows, and what that is worth. */
-const spares = (w: Weighed, more: number): number => Math.max(0, dangerOf(w) - fellChance(w.hp + more, w.incoming)) * lossOf(w) + more * (w.hp * 2 <= w.max ? TEMP_SHARE : dealt(w.incoming) > 1 ? TEMP_SHARE / 2 : 0.05);
+export const spares = (w: Weighed, more: number): number => Math.max(0, dangerOf(w) - fellChance(w.hp + more, w.incoming)) * lossOf(w) + more * (w.hp * 2 <= w.max ? TEMP_SHARE : dealt(w.incoming) > 1 ? TEMP_SHARE / 2 : 0.05);
 
 /** How much of what the enemies deal is of these kinds of damage. */
 function shareOf(k: Knows, x: number, kinds: readonly string[]): number {

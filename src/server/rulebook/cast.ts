@@ -138,6 +138,8 @@ import {
   type MetaView,
 } from "../../shared/rulebook-metamagic.ts";
 import { AID, aidAmount, ridersOf, dashesSays, spellKeeps, spellLeaves, spellMost } from "../../shared/rulebook-spell-leaves.ts";
+import { ANIMAL_SHAPES, becomesSays, mutedWhy, reshapedOf, shapeLeaves, shaperBy, shaperOf, type ShapeForm } from "../../shared/rulebook-polymorph.ts";
+import { shapeTemp, shapeView, shapesAsked } from "./reshape.ts";
 import { DISPEL, DISPEL_KEEPS, UNCURSE, UNCURSE_KEEPS } from "../../shared/rulebook-dispel.ts";
 import { MENDING, MENDING_KEEPS, madeWhole, nothingToMend, stings } from "../../shared/rulebook-eaten.ts";
 import { AURA, BOND, MAZE, SPHERE, UNBOUND, enclosedIn, hopeMore, hopeWhy, outOfReach, outside, wardSays } from "../../shared/rulebook-wards.ts";
@@ -251,6 +253,8 @@ function wordView(entry: SpellEntry): Pick<SpellView, "choice"> {
   // And Darkness can be on a thing that is carried off, in place of somewhere on the ground (docs/rulebook.md R249).
   if (castOnThing(entry.name)) return { choice: { what: "place", options: [CARRIED], none: "In one place" } };
   const its = ownDoes(entry.name);
+  // What somebody can become hangs on who is there (shapeView).
+  if (shaperOf(entry.name)) return {};
   const asks = spellLeaves(entry.name)?.choice ?? its?.choice ?? (its?.calls ? { what: its.calls.what, options: its.calls.forms.map((f) => f.name) } : undefined);
   return asks ? { choice: { what: asks.what, options: [...asks.options] } } : {};
 }
@@ -291,6 +295,9 @@ const spanOf = (spell: string): string | undefined => {
   const entry = spellNamed(spell);
   return entry && !entry.concentration ? entry.duration : undefined;
 };
+/** The same for a creature's own Shapechange as well, which it does not concentrate on (docs/rulebook.md R291). */
+const spanNow = (on: readonly Given[], by: number) => (spell: string): string | undefined =>
+  spanOf(spell) ?? (on.some((g) => g.what === "reshaped" && g.by === by && g.source === spell && !g.spell && !g.lasts) ? spellNamed(spell)?.duration.replace(/^Concentration, up to /i, "") : undefined);
 /** The spell whose caster lives on what it deals. */
 const SIPS = "Vampiric Touch";
 /** Whether a spell of the world's own is on one weapon of somebody's. */
@@ -413,6 +420,8 @@ function wayNow(world: WorldDb, storyId: number, person: { id: number }, entry: 
  */
 function noCasting(world: WorldDb, storyId: number, caster: { id: number; name: string }, sheet: Sheet, events?: UseEvent[]): string {
   if (isOn(world, storyId, caster.id, "rage", events)) return `${caster.name} is raging, and no spell is cast in a Rage. End the Rage under Features first.`;
+  const shape = reshapedOf(lastingNow(world, storyId), caster.id);
+  if (shape && !shaperOf(shape.source)?.keeps.casts) return mutedWhy(caster.name, shape.word ?? "");
   const untrained = hindersOf(sheet).untrained;
   if (untrained) return `${caster.name} wears ${untrained}, and no spell is cast in it. Change what they wear on their sheet first.`;
   if (classLevel(sheet.character, "druid") < 18 && formSpells(sheet).length === 0 && isOn(world, storyId, caster.id, "wild-shape", events)) return `${caster.name} is in a Beast's form, and casts no spell in it. Leave the form under Features first.`;
@@ -567,7 +576,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         meta: metaOf(quick ? { ...entry, castingTime: quickTime(quick, entry.castingTime) } : entry, reachFor(sheet, entry)),
         castingTime: quick ? quickTime(quick, entry.castingTime) : isFamiliarSpell(entry.name) ? familiarTime(cls, entry.castingTime) : entry.castingTime,
         section: entry.section,
-        concentration: entry.concentration,
+        concentration: entry.concentration && !shaperBy(entry.name, sheet)?.plain,
         freeFrom: concentrationFreeFrom(entry),
         ritual: entry.ritual,
         how,
@@ -585,6 +594,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         ...heldView(entry),
         ...formsView(entry, cls),
         ...wordView(entry),
+        ...shapeView(world, storyId, person, entry.name),
         ...endsView(entry),
         ...spareView(entry),
         ...weaponView(entry, weapons),
@@ -608,7 +618,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
       meta: metaOf(entry, reachFor(sheet, entry)),
       castingTime: entry.castingTime,
       section: entry.section,
-      concentration: entry.concentration,
+      concentration: entry.concentration && !shaperBy(entry.name, sheet)?.plain,
       freeFrom: concentrationFreeFrom(entry),
       ritual: entry.ritual,
       left: 0,
@@ -622,6 +632,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
       ...heldView(entry),
       ...formsView(entry, cls),
       ...wordView(entry),
+      ...shapeView(world, storyId, person, entry.name),
       ...endsView(entry),
       ...spareView(entry),
       ...weaponView(entry, weapons),
@@ -645,7 +656,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
     }
     const divine = counted?.resources.some((x) => x.id === DIVINE) && divineWaits(counted.state.spent) === 0 ? divineSpells(levelIn(counted.cls, "cleric"), allSpells()).map((e) => beside(e, { ...ofCleric, how: e.level === 0 ? "cantrip" : "will", asLevel: e.level, castingTime: "Action", ritual: false })) : [];
     spells.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
-    const ends = endable(lasting, personId, spanOf);
+    const ends = endable(lasting, personId, spanNow(lasting, personId));
     out.push({
       personId,
       name: person.name,
@@ -879,7 +890,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   // spells/casting-spells/duration: "you can dismiss it (no action required) if you don't have the Incapacitated condition."
   if (typeof r.dismiss === "string" && r.dismiss !== "") {
     const on = lastingNow(world, storyId);
-    const spell = endable(on, caster.id, spanOf).find((n) => plainName(n) === plainName(r.dismiss as string));
+    const spell = endable(on, caster.id, spanNow(on, caster.id)).find((n) => plainName(n) === plainName(r.dismiss as string));
     if (!spell) throw new UserError(`${caster.name} has no spell of that name going that they could end.`, 409);
     const still = own.state !== "up" ? "Unconscious" : countedConditions(world, storyId, caster.id).map((c) => c.name).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
     if (still) throw new UserError(`${still.trim()}: ${caster.name} cannot end a spell before its time.`, 409);
@@ -1355,7 +1366,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   if (how !== "again" && r.plain !== true) {
     // "You touch another creature that is willing", and "You touch a willing creature."
     if (entry.name === BOND && targets.some((t) => t.id === caster.id)) throw new UserError(`${BOND} is between ${caster.name} and another: say whom.`);
-    const unwilling = entry.name === BOND || entry.name === UNBOUND ? targets.find((t) => fightNow(world, storyId) && !sideWith(world, storyId, caster.id, t.id)) : undefined;
+    const unwilling = entry.name === BOND || entry.name === UNBOUND || entry.name === ANIMAL_SHAPES ? targets.find((t) => fightNow(world, storyId) && !sideWith(world, storyId, caster.id, t.id)) : undefined;
     if (unwilling) throw new UserError(`${unwilling.name} is not willing: ${entry.name} is for somebody who is.`, 409);
     // "encloses a Large or smaller creature".
     const big = entry.name === SPHERE ? targets.find((t) => !largeOrSmaller(sizedSheet(world, storyId, t.id))) : undefined;
@@ -1512,6 +1523,9 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
       if (!choice) throw new UserError(`Say which ${rule.choice.what} ${entry.name} is for.`);
     }
   }
+  // What a spell that gives another shape makes of each it is cast on (docs/rulebook.md R289).
+  const shaper = kept ? shaperBy(entry.name, sheet) : undefined;
+  const shapes = new Map<number, ShapeForm>();
   // What the spell leaves hangs on a choice made with the casting (Command's word): asked for before a die is thrown.
   // Eyebite rolled again is its caster looking at somebody else, who is one of the three as the first was (R164).
   const looks = how === "again" && kept !== undefined && entry.name === EYEBITE;
@@ -1531,7 +1545,10 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
       ownWeapon = which.weapon;
     }
   } else if (ownChoice) choice = [...linesNow(world, storyId)].reverse().find((l) => l.cast?.personId === caster.id && l.cast.spell === entry.name && l.cast.choice)?.cast?.choice ?? "";
-  else if (kept?.choice && (how !== "again" || looks)) {
+  else if (shaper && how !== "again") {
+    for (const [id, form] of shapesAsked(world, storyId, shaper, targets.length > 0 ? targets : [caster], r)) shapes.set(id, form);
+    choice = [...new Set([...shapes.values()].map((form) => form.name))].join(" and ");
+  } else if (kept?.choice && (how !== "again" || looks)) {
     const asked = typeof r.choice === "string" ? r.choice.trim().toLowerCase() : "";
     choice = kept.choice.options.find((o) => o.toLowerCase() === asked) ?? "";
     if (!choice) throw new UserError(`Say which ${kept.choice.what} ${entry.name} gives: ${kept.choice.options.join(", ")}.`);
@@ -1908,7 +1925,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   const free = concentrationFreeFrom(entry);
   // Bestow Curse from a level 5 spell slot: "the spell doesn't require Concentration" (src/shared/rulebook-mind.ts).
   const lasts = spellLeaves(entry.name)?.lasts?.(slot);
-  const concentration = entry.concentration && how !== "again" && !(free > 0 && slot >= free) && !lasts?.free;
+  const concentration = entry.concentration && how !== "again" && !(free > 0 && slot >= free) && !lasts?.free && !shaper?.plain;
   // "You lose Concentration on an effect the moment you start casting a spell that requires Concentration": should the
   // new spell hurt its own caster, it is the new one that their saving throw keeps.
   const spellsNow: SpellEvent[] = concentration ? [...spellsSoFar, { type: "cast", personId: caster.id, spell: entry.name, how, slot, concentration, ...(bent("extended-spell") ? { extended: true as const } : {}) }] : spellsSoFar;
@@ -2417,6 +2434,13 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
       if (says) result.more = says;
       if (gain === 0) saying(result, `${target.name} has as much from it already, and is no hardier for this.`);
     }
+    const shaped = shapes.get(target.id);
+    if (shaped && !event && before.state !== "dead" && (kept?.on !== "fail" || result.save?.success === false)) {
+      // "The target gains a number of Temporary Hit Points equal to the Hit Points of the Beast form." They are not added
+      // to what somebody has already, and whoever has more keeps those.
+      saying(result, becomesSays(target.name, shaped.name));
+      if (shapeTemp(shaped) > before.temp) event = { type: "temp", personId: target.id, who: target.name, amount: shapeTemp(shaped) };
+    }
     if (event) {
       event = bodily(world, storyId, target, before, onceEndured(endured, before, event), swapped ?? result.damage);
       const stood: Stood = { before, after: applyEvent(before, event), max: eventMax };
@@ -2460,6 +2484,15 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
       ownStood = { before: ownBefore, after: applyEvent(ownBefore, ownEvent), max: ownMax };
     }
     ownWhy.push(`${SIPS}: ${sipped} Hit Points for ${caster.name}, half the Necrotic damage it dealt.${ownBefore.hp < ownMax ? "" : " They are not hurt, so it does nothing for them."}`);
+  }
+  // Shapechange is its caster's own, and so is an Animal Shapes cast on nobody.
+  const selfShape = targets.length === 0 ? shapes.get(caster.id) : undefined;
+  if (selfShape) {
+    ownWhy.push(becomesSays(caster.name, selfShape.name));
+    if (!shaper?.plain && shapeTemp(selfShape) > ownBefore.temp) {
+      ownEvent = { type: "temp", personId: caster.id, who: caster.name, amount: shapeTemp(selfShape) };
+      ownStood = { before: ownBefore, after: applyEvent(ownBefore, ownEvent), max: ownMax };
+    }
   }
   // Aid cast on nobody is its caster's own: the same Hit Points, kept beside the casting in its line.
   if (aiding && targets.length === 0) {
@@ -2542,9 +2575,11 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     const spell = { held: how === "again" ? entry.concentration && state.holding === entry.name : concentration, dc, above: entry.level > 0 ? Math.max(0, slot - entry.level) : 0 };
     // Extended Spell doubles a minute: more rounds than the app counts, so what it leaves lasts the fight.
     const chosen = its ? ownLeavesAt(its, slot, choice) : kept.choice && choice ? kept.choice.leaves(choice) : kept.leaves;
-    const leaves = lasting(bent("extended-spell") ? longer(chosen) : chosen, how === "again" ? undefined : lasts);
+    const leavesWith = (list: readonly Leaves[]): readonly Leaves[] => lasting(bent("extended-spell") ? longer(list) : list, how === "again" ? undefined : lasts);
+    const leaves = leavesWith(chosen);
     const hold = (p: { id: number; name: string }): void => {
-      const takes = kept.byHp ? kept.byHp(hpWas.get(p.id) ?? 0) : leaves;
+      const shape = shapes.get(p.id);
+      const takes = kept.byHp ? kept.byHp(hpWas.get(p.id) ?? 0) : shaper && shape ? leavesWith(shapeLeaves(shaper)(shape.name)) : leaves;
       // A heightened spell's target makes its saving throws again with Disadvantage as well.
       const theirs = save && harder === p.id ? { ...save, worse: true as const } : save;
       // What they cannot have does not take hold of them (docs/rulebook.md R94), in a fight or out of one.

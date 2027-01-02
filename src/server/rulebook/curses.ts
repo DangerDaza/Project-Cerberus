@@ -16,7 +16,7 @@ import { kindOf } from "../../shared/rulebook-kind.ts";
 import { lastingAmount, type Given } from "../../shared/rulebook-lasting.ts";
 import { ABILITY_NAME, type Sheet } from "../../shared/rulebook-play.ts";
 import type { RiderDoes } from "../../shared/rulebook-rider.ts";
-import { sheetFromStatBlock } from "../../shared/rulebook-sheet.ts";
+import { reshapedSheet, shaperOf } from "../../shared/rulebook-polymorph.ts";
 import { hoursBetween } from "../../shared/time.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -24,7 +24,8 @@ import { tells } from "./clings.ts";
 import { dieOf } from "./dice.ts";
 import { fateOf, sceneIds, standingNow } from "./full.ts";
 import { roll } from "./grapple.ts";
-import { srd } from "./library.ts";
+import { creatureNamed } from "./creatures.ts";
+import { settleShapes } from "./reshape.ts";
 import { getSetting, sheetOf } from "./light.ts";
 import { keptOff, keptOffWhy } from "./proof.ts";
 import { sheetIn } from "./shape.ts";
@@ -32,18 +33,7 @@ import { lastingNow } from "./stance.ts";
 
 type Person = { id: number; name: string };
 
-/** The creatures of the book people can become, each read once: the book does not change while the app runs. */
-const forms = new Map<string, Sheet | null>();
-
-function formNamed(name: string): Sheet | null {
-  const had = forms.get(name);
-  if (had !== undefined) return had;
-  const entry = srd().ofKind("creature").find((e) => e.name.toLowerCase() === name.toLowerCase());
-  const view = entry && srd().entry(entry.id);
-  const sheet = view?.entry.kind === "creature" && view.statBlock ? sheetFromStatBlock(view.entry, view.statBlock).sheet : null;
-  forms.set(name, sheet);
-  return sheet;
-}
+const formNamed = (name: string): Sheet | null => creatureNamed(name)?.sheet ?? null;
 
 /** Who has become what, as a story stands. Most stories have nobody, and are then not read any further than that. */
 const turned = new WeakMap<WorldDb, { at: number; storyId: number; of: ReadonlyMap<number, Sheet> }>();
@@ -66,12 +56,37 @@ function allTurned(world: WorldDb, storyId: number): ReadonlyMap<number, Sheet> 
 /** The sheet of what somebody's curse has made of them, or nothing while they are themselves. */
 export const turnedSheet = (world: WorldDb, storyId: number, personId: number): Sheet | undefined => allTurned(world, storyId).get(personId);
 
+/** Whom a spell has made something else of (docs/rulebook.md R289), as a story stands. */
+const changed = new WeakMap<WorldDb, { at: number; storyId: number; of: ReadonlyMap<number, Sheet> }>();
+
+function allChanged(world: WorldDb, storyId: number): ReadonlyMap<number, Sheet> {
+  const at = world.db.version();
+  const had = changed.get(world);
+  if (had && had.at === at && had.storyId === storyId) return had.of;
+  const of = new Map<number, Sheet>();
+  if (world.listMessages(storyId).some((m) => m.kind === "dice" && m.data?.includes('"what":"reshaped"'))) {
+    // The last of them to take hold is the one they are.
+    for (const g of lastingNow(world, storyId)) {
+      const shaper = g.what === "reshaped" ? shaperOf(g.source) : undefined;
+      const form = shaper && creatureNamed(g.word ?? "");
+      if (shaper && form) of.set(g.personId, reshapedSheet(turnedSheet(world, storyId, g.personId) ?? sheetOf(world, g.personId), form, shaper));
+    }
+  }
+  changed.set(world, { at, storyId, of });
+  return of;
+}
+
+/** The sheet of what a spell or a curse has made of somebody, or nothing while they are themselves. */
+export const madeSheet = (world: WorldDb, storyId: number, personId: number): Sheet | undefined => allChanged(world, storyId).get(personId) ?? turnedSheet(world, storyId, personId);
+/** Whether a spell has made something else of them. */
+export const isReshaped = (world: WorldDb, storyId: number, personId: number): boolean => allChanged(world, storyId).has(personId);
+
 /** What somebody's curse has made of them, by its name ("Werewolf"), or nothing while they are themselves. */
 export const becameOf = (world: WorldDb, storyId: number, personId: number): string | undefined =>
   turnedSheet(world, storyId, personId) ? lastingNow(world, storyId).find((g) => g.personId === personId && g.turned)?.curse?.into?.name : undefined;
 
-/** Somebody's sheet as the one they are in this story: their own, or that of what they have become. Of what they wear, and of a Beast's form, `sheetIn` knows more. */
-export const selfIn = (world: WorldDb, storyId: number, personId: number): Sheet => turnedSheet(world, storyId, personId) ?? sheetOf(world, personId);
+/** Somebody's sheet as the one they are in this story: their own, or that of what a curse or a spell has made of them. Of what they wear, and of a Beast's form, `sheetIn` knows more. */
+export const selfIn = (world: WorldDb, storyId: number, personId: number): Sheet => madeSheet(world, storyId, personId) ?? sheetOf(world, personId);
 
 /** "under the GM's control": whoever has become something else is no longer the player's to play, nor on their side. */
 export function underTheCurse(world: WorldDb, storyId: number, state: FightState | null): FightState | null {
@@ -202,6 +217,8 @@ function goesOn(world: WorldDb, storyId: number, g: Given, times: number): void 
  */
 export function settleDays(world: WorldDb, storyId: number): void {
   if (getSetting(world).mode !== "full") return;
+  // A spell's shape goes with its hours (docs/rulebook.md R289).
+  settleShapes(world, storyId);
   const clock = world.currentScene(storyId)?.storyTime ?? "";
   const here = sceneIds(world, storyId);
   for (const g of lastingNow(world, storyId)) {

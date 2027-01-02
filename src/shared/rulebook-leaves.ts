@@ -116,6 +116,9 @@ export interface Leaves {
   near?: number;
   /** It is theirs for as long as they are in the same spell's area. */
   rides?: true;
+  /** For "reshaped": how it ends before its time, or does not end at all (`Given.frail`, `Given.endures`). */
+  frail?: true;
+  endures?: true;
   /** For "charged": it is used up by a hit, or by the shot (Basic Poison; `Given.coat`). */
   coat?: Given["coat"];
 }
@@ -186,6 +189,8 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     ...(l.shows ? { shows: true as const } : {}),
     ...(l.minutes !== undefined ? { minutes: l.minutes } : {}),
     ...(l.lasts ? { lasts: true as const } : {}),
+    ...(l.frail ? { frail: true as const } : {}),
+    ...(l.endures ? { endures: true as const } : {}),
     ...(l.rounds !== undefined ? { rounds: l.rounds } : {}),
     ...(l.word !== undefined ? { word: l.word } : {}),
     ...(l.kinds !== undefined ? { kinds: [...l.kinds] } : {}),

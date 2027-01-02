@@ -108,8 +108,10 @@ import { nearestTo, raves } from "./raves.ts";
 import { settleBursts, wakes } from "./traits.ts";
 import { nearbyEnds } from "./nearby.ts";
 import { settleBeads } from "./bead.ts";
+import { settleShapes } from "./reshape.ts";
 import { liesProne, settleFalls } from "./height.ts";
 import { settleHolds } from "./hold.ts";
+import { settleTrueForms } from "./trueform.ts";
 import { breathsAtTurnEnd, settleDoused } from "./water.ts";
 import { ownGrounds } from "./grounds.ts";
 
@@ -310,6 +312,8 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   settleBursts(world, storyId);
   settleSwallows(world, storyId);
   settleHolds(world, storyId);
+  settleTrueForms(world, storyId);
+  settleShapes(world, storyId);
   // And the bead of a Delayed Blast Fireball whose spell a blow ended while a roll of that could still be mended (R154).
   settleWards(world, storyId);
   settleBeads(world, storyId);

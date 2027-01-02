@@ -9438,10 +9438,7 @@ read by `dealtBy`. A line with `check` can now carry `book`, `stood`
 and `held` at its top, as a line of damage does: whatever reads Hit
 Points from the lines reads them there already.
 
-**Not done.** "if the creature is shape-shifted (as a result of the
-Polymorph spell, for example), it reverts to its true form and can't
-shape-shift until it leaves the Cylinder": the app leaves that to the
-player. Dim Light in the beam.
+**Not done.** What the beam does to somebody shape-shifted came with R292.
 The beam brought down or moved where nobody stands: the app has no map
 to keep an empty Cylinder on. Somebody pushed, dragged or carried into
 or out of the beam. A Moonbeam cast outside a fight, or before one
@@ -12540,8 +12537,8 @@ code that follows it, and `tests/unit/rulebook-map.test.ts` finds each in
   more** (803).
 - **One creature to a square**, even a Tiny one, where the book lets four
   share (804).
-- **A size is read as somebody is put on the map** (805). A Goliath who
-  takes Large Form in the middle of a fight keeps the space they had.
+- **A size is read as somebody is put on the map** (805). Since R291 it is
+  read again whenever somebody grows or shrinks.
 - **A wall and a large tree fill their space; furniture and boulders are
   Difficult Terrain with cover; rubble, undergrowth and shallow water are
   Difficult Terrain without** (806).
@@ -16537,9 +16534,98 @@ Picks:
 - 1753: a Rakshasa that wants a spell on it, from its own side, lets it happen.
 - 1754: “other magical effects” are counted here as they are for Magic Resistance: spells.
 
-Not done: what *Polymorph* makes of somebody is still the story’s, and only its saving throw is played; the burst of an *Ice Knife* beside a
+Not done: what *Polymorph* makes of somebody came with R289; the burst of an *Ice Knife* beside a
 Tarrasque it was thrown at; and that no spell finds out a Rakshasa’s thoughts or its kind, which stays with the story.
 
 Code: `greater-magic-resistance` in `src/shared/rulebook-features.ts`, `succeeds` in `src/shared/rulebook-play.ts`, `reflects` and `fixed` in
 `src/shared/rulebook-traits.ts`, `src/server/rulebook/cast.ts`. Tests: `tests/unit/rulebook-spellproof.test.ts`,
 `tests/e2e/13-rulebook-ink.spec.ts` for all three. With the stand-in only, all of R286 to R288.
+
+## R289. Polymorph and True Polymorph
+
+Both asked their saving throw and left the rest to the story. Now the app plays what they make of somebody.
+
+- *Polymorph* (level 4): “The target must succeed on a Wisdom saving throw or shape-shift into a Beast form for the duration.” The form is any
+  Beast of the book “that has a Challenge Rating equal to or less than the target’s (or the target’s level if it doesn’t have a Challenge
+  Rating).” Both casting forms list them with their Challenge Ratings, and leave out those that are too mighty for whoever is picked.
+- From then on they have the Beast’s numbers, attacks, senses, Speeds and immunities, and its size on the map, and “retains its alignment,
+  personality, creature type, Hit Points, and Hit Point Dice.” What they wear and carry does nothing for them: “The target’s gear melds into the
+  new form.” And “it can’t speak or cast spells.” A spell they hold already they can still hold, and let go of.
+- “The target gains a number of Temporary Hit Points equal to the Hit Points of the Beast form.” Once they are gone the spell is over, what
+  was left of that blow is on their own Hit Points, and with nobody under it its caster holds it no longer. Should it end before that,
+  “These Temporary Hit Points vanish if any remain when the spell ends.”
+- *True Polymorph* (level 9) makes any creature of the book of them, within the same limit. It goes on with no Temporary Hit Points left, and
+  “if you maintain Concentration on this spell for the full duration, the spell lasts until dispelled.” It is then in no one’s head, and goes
+  over fights, scenes and days until *Dispel Magic* ends it.
+- A friend is willing and makes no saving throw. Whoever dies has their own shape again. The narrator is told what they are now, and that they
+  know who their friends are.
+- What keeps a condition off them is the form’s own: somebody Poisoned who becomes a golem is not, for as long as they are one.
+
+Picks:
+
+- 1755: the forms are the creatures the book gives a stat block, with no swarm among them, since a swarm is no single creature.
+- 1756: Temporary Hit Points they had already stay when they are the more, since “Temporary Hit Points can’t be added together”; the shape then ends
+  when those are gone.
+- 1757: Temporary Hit Points that somebody else gave them later are not the spell’s, and stay when it ends.
+- 1758: whoever has neither a Challenge Rating nor a level on their sheet counts as 0, as a commoner does.
+- 1759: their own traits and features rest while they are something else, as a Druid’s do not in Wild Shape.
+
+Code: `src/shared/rulebook-polymorph.ts` (what each spell keeps, and the sheet it makes), `src/server/rulebook/reshape.ts`,
+`src/server/rulebook/creatures.ts`, `madeSheet` in `src/server/rulebook/curses.ts`, `src/web/rulebook/SpellChoice.tsx`. Tests:
+`tests/unit/rulebook-polymorph.test.ts`.
+
+## R290. Who the app plays, and Polymorph
+
+- A companion or an enemy with *Polymorph* or *True Polymorph* weighs two uses of it: the mightiest form a friend of theirs can have, when its
+  Temporary Hit Points and its blows are worth more than what the friend does now, and a harmless one for the worst of several enemies.
+- Whomever somebody of a side has made harmless, the rest of that side lets be, for as long as there is anybody else to go for: a blow would
+  only bring back what it was. Whom the player points out they still go for.
+
+Picks:
+
+- 1760: they give nobody a form that hardly walks, a whale on a meadow, and use neither under water.
+- 1761: with one enemy left nobody makes a goat of it. It would only be waited for.
+
+Code: `src/server/rulebook/shapehelps.ts`. Tests: `tests/unit/rulebook-spell-helps.test.ts`.
+
+## R291. Shapechange, Animal Shapes, and room on the map
+
+- *Shapechange* (level 9) is for its caster alone: any creature of the book of a Challenge Rating no higher than theirs or their level, but “it
+  can’t be a Construct or an Undead.” They keep their Intelligence, Wisdom and Charisma, their proficiencies, their speech and their spells.
+  *Another shape*, under *Features*, is the Magic action that gives them a different form, and the Temporary Hit Points of the first are all
+  there are.
+- *Animal Shapes* (level 8) is for as many as are willing, a form for each: “a Large or smaller Beast of your choice that has a Challenge Rating
+  of 4 or lower.” It asks for no Concentration and lasts a day. Its caster changes them again with *Another shape*, and each of them ends it for
+  themselves with a Bonus Action, *Own shape again*.
+- A creature of the book that casts *Shapechange* does it by its stat block: “Beast or Humanoid form only, no Temporary Hit Points gained from
+  the spell, and no Concentration or Temporary Hit Points required to maintain the spell”. That is a Deva, a Couatl and every metallic dragon.
+- Whoever is another size now takes up as much of the map: these four, Wild Shape, *Enlarge/Reduce* and a Goliath’s Large Form. They grow where
+  they stand or within 5 feet of it, and keep the space they had where there is no room, until there is. That goes past pick 805, which read a size only once.
+
+Picks:
+
+- 1762: *Another shape* gives all whom it is used on at once the same form. Another form for another of them is another Magic action.
+- 1763: a golem is given no form by these two either.
+- 1764: what a caster of *Shapechange* wears and carries changes with them. “you determine whether your equipment drops to the ground or changes
+  in size and shape to fit the new form”, and the app takes the second.
+- 1765: nobody the app plays casts these two.
+- 1766: the book does not say what becomes of somebody who grows where there is no room. They have the new size in everything but the space
+  they stand in.
+
+Not done: *True Polymorph* on an object, or that makes an object of somebody, which stays with the story; the spells in the stat block of a
+form, which nobody casts; and *Gaseous Form*, which the app does not play yet.
+
+Code: as in R289, and `roomsNow` in `src/server/rulebook/reshape.ts`. Tests: `tests/unit/rulebook-polymorph.test.ts`.
+
+## R292. A moonbeam shows what somebody is
+
+- *Moonbeam*: “if the creature is shape-shifted (as a result of the *Polymorph* spell, for example), it reverts to its true form and can’t
+  shape-shift until it leaves the Cylinder.” Whoever fails its saving throw in another shape loses it, in a line of its own: a spell’s shape, a
+  Druid’s Wild Shape, a Werewolf’s or a Vampire’s. Until they are out of the light no feature, action or spell gives them another, and the
+  button says why.
+- And “You revert to your true form if you die”: a Werewolf that dies as a wolf is a person again.
+
+Pick 1767: somebody who fails it in their own shape loses nothing, and can still change afterwards. The book bars only whoever it has changed
+back.
+
+Code: `src/server/rulebook/trueform.ts`. Tests: `tests/unit/rulebook-polymorph.test.ts`. With the stand-in only, all of R289 to R292.

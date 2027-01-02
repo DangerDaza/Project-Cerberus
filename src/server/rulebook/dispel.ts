@@ -54,8 +54,9 @@ export function spellsOn(world: WorldDb, storyId: number, personId: number): OnT
     if (g.personId !== personId || !g.cast || PLACES.has(g.what)) continue;
     const entry = spellNamed(g.source);
     if (!entry || /^instantaneous/i.test(entry.duration)) continue;
-    // What a held spell leaves behind when it is over is the spell's no more: Prone in a Sleet Storm.
-    if (entry.concentration && !g.spell && !spellLeaves(g.source)?.lasts) continue;
+    // What a held spell leaves behind when it is over is the spell's no more: Prone in a Sleet Storm. A True Polymorph
+    // held for its whole hour is, "until dispelled".
+    if (entry.concentration && !g.spell && g.what !== "reshaped" && !spellLeaves(g.source)?.lasts) continue;
     add(g.by, g.source);
   }
   const fighting = fightNow(world, storyId) !== null;
@@ -77,7 +78,7 @@ export function spellsOn(world: WorldDb, storyId: number, personId: number): OnT
 }
 
 /** One of them ends on somebody. */
-function endsOn(world: WorldDb, storyId: number, personId: number, x: OnThem): Pick<Endings, "lifts" | "stops"> {
+export function endsOn(world: WorldDb, storyId: number, personId: number, x: OnThem): Pick<Endings, "lifts" | "stops"> {
   const held = heldNow(world, storyId).find((h) => h.by === x.by && h.spell === x.spell);
   const others = held && (held.on.some((id) => id !== personId && spellsOn(world, storyId, id).some((o) => o.by === x.by && o.spell === x.spell)) || lastingNow(world, storyId).some((g) => g.by === x.by && g.spell === x.spell && g.personId !== personId));
   return { lifts: [{ personId, by: x.by, source: x.spell }], stops: held && !others ? [x.by] : [] };
