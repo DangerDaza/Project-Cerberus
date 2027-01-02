@@ -14,6 +14,7 @@ import type { Prompt } from "../ai/types.ts";
 import { edited } from "../edited.ts";
 import { passageSection, peopleSection, sourceOf, type PassagePiece } from "../memory/notetaker.ts";
 import { tidy } from "./bonds.ts";
+import { NEW_PLACE_RULES, NEW_PLACE_RULES_LABEL, placeCalled, readNewPlaces, type FoundPlace } from "./newplaces.ts";
 
 export const LINK_RULES_LABEL = "The rules for keeping links";
 export const LINK_START_RULES_LABEL = "The rules for a world's first links";
@@ -105,7 +106,9 @@ Answer with one JSON object and nothing else. Leave out whatever is empty.
 export interface LinksInput {
   people: { id: number; name: string }[];
   playerId: number;
-  places: { id: number; name: string }[];
+  places: { id: number; name: string; formerly?: readonly string[] }[];
+  /** Where the scene is, with what that is in. Given when places the story makes up are asked for too. */
+  newPlaces?: { at: string };
   factions: { id: number; name: string }[];
   /** What stands for whoever is in the passage, one line each. */
   standing: string[];
@@ -118,10 +121,14 @@ export function buildLinksPrompt(input: LinksInput): Prompt {
     input.places.length > 0 ? `# Places\n${input.places.map((p) => `- ${p.name}`).join("\n")}` : "",
     input.factions.length > 0 ? `# Factions\n${input.factions.map((f) => `- ${f.name}`).join("\n")}` : "",
     `# What already stands\n${input.standing.length > 0 ? input.standing.map((l) => `- ${l}`).join("\n") : "Nothing yet for the people in this passage."}`,
+    input.newPlaces?.at ? `# Where the scene is\n${input.newPlaces.at}` : "",
     passageSection(input),
   ].filter(Boolean);
   return {
-    system: [{ label: LINK_RULES_LABEL, text: edited("links", LINK_RULES), cache: true }],
+    system: [
+      { label: LINK_RULES_LABEL, text: edited("links", LINK_RULES), cache: true },
+      ...(input.newPlaces ? [{ label: NEW_PLACE_RULES_LABEL, text: edited("newplaces", NEW_PLACE_RULES), cache: true }] : []),
+    ],
     messages: [{ role: "user", parts: [{ label: "The passage", text: sections.join("\n\n") }] }],
   };
 }
@@ -153,8 +160,8 @@ export function buildLinkStartPrompt(input: StartInput): Prompt {
 
 // ---- what is believed ---------------------------------------------------------------------
 
-/** One end as the answer named it: someone or somewhere the world has, or a faction it may not have yet. */
-export type NamedEnd = { kind: "person" | "place" | "faction"; id: number } | { kind: "faction"; name: string };
+/** One end as the answer named it: someone or somewhere the world has, or a faction or a place it may not have yet. */
+export type NamedEnd = { kind: "person" | "place" | "faction"; id: number } | { kind: "faction" | "place"; name: string };
 
 export interface FoundLink {
   type: BondType;
@@ -167,6 +174,8 @@ export interface FoundLink {
 }
 
 export interface FoundLinks {
+  /** Places the world does not have. Not all of them are kept: see newplaces.ts. */
+  places: FoundPlace[];
   factions: { name: string; about: string }[];
   links: FoundLink[];
   ended: Omit<FoundLink, "words">[];
@@ -211,12 +220,13 @@ function typeOf(from: NamedEnd, to: NamedEnd, kind: string): BondType | null {
  */
 function read(
   answer: string,
-  have: { people: { id: number; name: string }[]; places: { id: number; name: string }[]; factions: { id: number; name: string }[] },
+  have: { people: { id: number; name: string }[]; places: LinksInput["places"]; factions: { id: number; name: string }[] },
   quoteIn: (quote: string) => number | null | undefined,
+  newIn?: string,
 ): FoundLinks | null {
   const raw = parse(answer);
   if (!raw) return null;
-  const found: FoundLinks = { factions: [], links: [], ended: [], things: [], gone: [], deaths: [] };
+  const found: FoundLinks = { places: [], factions: [], links: [], ended: [], things: [], gone: [], deaths: [] };
 
   const person = (v: unknown): number | null => {
     const name = bare(tidy(v, LINK_LIMITS.name));
@@ -230,11 +240,13 @@ function read(
     const name = tidy(v, LINK_LIMITS.name);
     const id = person(name);
     if (id !== null) return { kind: "person", id };
-    const place = have.places.find((p) => bare(p.name) === bare(name));
+    const place = have.places.find((p) => bare(p.name) === bare(name)) ?? (faction ? undefined : placeCalled(have.places, name));
     const known = have.factions.find((f) => bare(f.name) === bare(name));
     // A guild can be a place's name as well; which is meant, the kind of link says.
     if (known && (faction || !place)) return { kind: "faction", id: known.id };
     if (place && !(faction && !known && found.factions.some((f) => bare(f.name) === bare(name)))) return { kind: "place", id: place.id };
+    const fresh = faction ? undefined : placeCalled(found.places, name);
+    if (fresh) return { kind: "place", name: fresh.name };
     return name && faction && !/[[\]{}]/.test(name) ? { kind: "faction", name } : null;
   };
   const quoted = (v: unknown): { quote: string; messageId: number | null } | null => {
@@ -242,6 +254,8 @@ function read(
     const at = quote ? quoteIn(quote) : undefined;
     return at === undefined ? null : { quote, messageId: at };
   };
+
+  if (newIn !== undefined) found.places = readNewPlaces(list(raw.places).slice(0, 40), have, newIn, quoted);
 
   for (const f of list(raw.factions).slice(0, 40)) {
     const name = tidy(f.name, LINK_LIMITS.name);
@@ -295,7 +309,7 @@ function read(
 }
 
 export function readLinks(answer: string, input: LinksInput): FoundLinks | null {
-  const found = read(answer, input, (q) => sourceOf(q, input.passage) ?? undefined);
+  const found = read(answer, input, (q) => sourceOf(q, input.passage) ?? undefined, input.newPlaces ? input.passage.map((p) => p.text).join("\n") : undefined);
   // A faction is made only by a link to it, never named for its own sake, once a story is under way.
   if (found) found.factions = [];
   return found;

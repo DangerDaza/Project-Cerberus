@@ -27,7 +27,8 @@ const smoke = (page: Page) => page.getByRole("dialog", { name: "An offer out of 
 const offers = (page: Page) => page.locator(".bargain-offer");
 
 test.afterEach(async ({ request }) => {
-  await request.put("/api/heads", { data: { on: false, evilWait: 4, evilDice: 0, chaosWait: 3, bargains: true } });
+  // After a longer test the server may just have closed the connection this would go over: then once more, over a new one.
+  await request.put("/api/heads", { data: { on: false, evilWait: 4, evilDice: 0, chaosWait: 3, bargains: true }, maxRetries: 2 });
 });
 
 for (const [size, viewport] of [["a PC", { width: 1280, height: 760 }], ["a phone", { width: 390, height: 844 }]] as const) {

@@ -166,7 +166,9 @@ const SHIFTS: readonly [number, string][] = [
  * Sets a clock right that read the story wrongly, by more or less time and
  * never by a date. A clock kept in words has nothing to add to.
  */
-export function ClockShift({ at, busy, onMove }: { at: string; busy: boolean; onMove: (storyTime: string) => void }) {
+export function ClockShift({ at, busy, onMove }: { at: string; busy: boolean; onMove: (storyTime: string) => Promise<unknown> }) {
+  // Each press counts from the clock on the page, so the next waits until that one is there.
+  const [moving, setMoving] = useState(false);
   if (!isStoryDate(at.trim())) return null;
   const steps = SHIFTS.filter(([minutes]) => hasClock(at) || minutes === 1440);
   const moved = (minutes: number): string => (hasClock(at) ? addHours(at, minutes / 60) : addHours(at, minutes / 60).slice(0, 10));
@@ -177,7 +179,17 @@ export function ClockShift({ at, busy, onMove }: { at: string; busy: boolean; on
         <div key={way} className="row" role="group" aria-label={way === 1 ? "More time passed" : "Less time passed"}>
           <span className="fine">{way === 1 ? "More time passed:" : "Less time passed:"}</span>
           {steps.map(([minutes, words]) => (
-            <Button key={minutes} small look="quiet" disabled={busy} aria-label={`${words} ${way === 1 ? "more" : "less"}`} onClick={() => onMove(moved(way * minutes))}>
+            <Button
+              key={minutes}
+              small
+              look="quiet"
+              disabled={busy || moving}
+              aria-label={`${words} ${way === 1 ? "more" : "less"}`}
+              onClick={() => {
+                setMoving(true);
+                void onMove(moved(way * minutes)).finally(() => setMoving(false));
+              }}
+            >
               {words}
             </Button>
           ))}
@@ -188,7 +200,7 @@ export function ClockShift({ at, busy, onMove }: { at: string; busy: boolean; on
 }
 
 /** The facts of the scene, and the fields of the world's own that are kept for it. */
-export function TrackFacts({ now, busy, actions, onClock }: { now: SceneNow; busy: boolean; actions: TrackActions; onClock: (storyTime: string) => void }) {
+export function TrackFacts({ now, busy, actions, onClock }: { now: SceneNow; busy: boolean; actions: TrackActions; onClock: (storyTime: string) => Promise<unknown> }) {
   const value = (fact: SceneFact): TrackedValue => {
     const text = fact === "time" ? now.storyTime : fact === "place" ? now.place : now.weather;
     const quote = now.moved[fact] ?? "";
