@@ -196,7 +196,7 @@ export function startCalledFight(world: WorldDb, storyId: number, id: number, op
   if (opts.writing) throw new UserError("The narrator is still writing. Wait for it to finish, or press Stop.", 409);
   const story = world.getStory(storyId);
   if (!story) throw new UserError("That story doesn't exist in this world.", 404);
-  const { against, beside, surprised, why } = call.body;
+  const { against, beside, surprised, why, light } = call.body;
 
   world.db.transaction(() => {
     const own = world.getPerson(story.player_id);
@@ -272,6 +272,6 @@ export function startCalledFight(world: WorldDb, storyId: number, id: number, op
       return { personId, side: s, surprised: caught.some((n) => n === oneOf(name) || n === first(name) || isOneOf(world.getPerson(personId)?.name ?? "", n)) };
     });
     // On a ground drawn from what was told, unless the world's last fight was told to go without a map.
-    fightDo(world, storyId, { do: "start", fighters, ground: groundBefore(world) === NO_GROUND ? NO_GROUND : STORY_GROUND }, { ...opts, called: { id, why } });
+    fightDo(world, storyId, { do: "start", fighters, ground: groundBefore(world) === NO_GROUND ? NO_GROUND : STORY_GROUND, ...(light ? { light } : {}) }, { ...opts, called: { id, why } });
   });
 }

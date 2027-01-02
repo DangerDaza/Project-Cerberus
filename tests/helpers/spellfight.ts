@@ -6,6 +6,8 @@
 import type { RuleBlock } from "../../src/shared/rulebook.ts";
 import type { Attack, DamagePart } from "../../src/shared/rulebook-attack.ts";
 import type { Given } from "../../src/shared/rulebook-lasting.ts";
+import type { LightPick } from "../../src/shared/rulebook-lit.ts";
+import type { CreatureSize } from "../../src/shared/rulebook-play.ts";
 import type { SpellView } from "../../src/shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../src/shared/types.ts";
 import { attackWith } from "../../src/server/rulebook/attack.ts";
@@ -46,10 +48,10 @@ export interface SpellFight {
   /** The sheets, before `begin`. */
   sheet(who: "sam" | "sarah" | "walter", more: Record<string, unknown>): void;
   story(): Promise<number>;
-  /** A fight with Sam and Sarah against Walter Brask, on Sam's turn. They act in that order. */
-  begin(ground?: string): Promise<number>;
+  /** A fight with Sam and Sarah against Walter Brask, on Sam's turn. They act in that order. `light`: how light it is there, when not as the hour has it. */
+  begin(ground?: string, light?: LightPick): Promise<number>;
   /** On a map: where somebody stands from here on. */
-  put(who: number, x: number, y: number): void;
+  put(who: number, x: number, y: number, size?: CreatureSize): void;
   /** "Take it back", as the fight screen does it. */
   takeBack(): void;
   cast(name: string, targets?: number[], more?: Record<string, unknown>, by?: number): DiceRoll;
@@ -93,14 +95,14 @@ export function spellFight(spells: readonly string[], own: readonly OwnSpell[] =
     storyId: 0,
     sheet: (who, more) => void setSheet(t.world, ids[who], { scores: plain, proficiency: 3, vitals: vitals(who === "walter" ? 200 : 60), attacks: [fists], ...(who === "sam" ? { casting } : {}), ...more } as never),
     story: async () => (f.storyId = await startStory(t, ["Sarah", "Walter Brask"])),
-    begin: async (ground) => {
+    begin: async (ground, light) => {
       await f.story();
-      fightDo(t.world, f.storyId, { do: "start", ...(ground ? { ground } : {}), fighters: [{ personId: ids.sam, side: "with", surprised: false }, { personId: ids.sarah, side: "with", surprised: false }, { personId: ids.walter, side: "against", surprised: false }] }, quiet);
+      fightDo(t.world, f.storyId, { do: "start", ...(ground ? { ground } : {}), ...(light ? { light } : {}), fighters: [{ personId: ids.sam, side: "with", surprised: false }, { personId: ids.sarah, side: "with", surprised: false }, { personId: ids.walter, side: "against", surprised: false }] }, quiet);
       f.until(ids.sam);
       return f.storyId;
     },
-    put: (who, x, y) => {
-      const data: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, board: { stands: [{ personId: who, size: "medium", x, y }] } };
+    put: (who, x, y, size = "medium") => {
+      const data: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, board: { stands: [{ personId: who, size, x, y }] } };
       t.world.addMessage({ storyId: f.storyId, sceneId: t.world.currentScene(f.storyId)!.id, turnId: null, role: "event", kind: "dice", text: "They stand elsewhere.", data });
     },
     takeBack: () => {

@@ -3,12 +3,12 @@
 // src/shared/rulebook-reach.ts.
 
 import { gapOf } from "../../shared/rulebook-aloft.ts";
-import { standOf, type Board } from "../../shared/rulebook-board.ts";
+import { bodiesOf, standOf, type Board } from "../../shared/rulebook-board.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
-import { coverOf, feetApart } from "../../shared/rulebook-map.ts";
+import { coverOf, feetApart, overlap } from "../../shared/rulebook-map.ts";
 import type { Reach, Reaches } from "../../shared/rulebook-reach.ts";
 import { outOfReach } from "../../shared/rulebook-wards.ts";
-import { areaWords, bestArea, isIn, squaresIn, standsAround } from "../../shared/rulebook-zone.ts";
+import { areaWords, bestArea, isCaught, squaresIn, standsAround } from "../../shared/rulebook-zone.ts";
 import { listed } from "../../shared/rulebook-aura.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { boardNow } from "./board.ts";
@@ -34,6 +34,7 @@ export function reachesNow(world: WorldDb, storyId: number, person: { id: number
     if (board && from && to) {
       const feet = Math.max(feetApart(from, to), gapOf(on, from.personId, id));
       const name = nameOf(id);
+      if (r.space && !overlap(from, to)) return `${name} is not in the same space as ${nameOf(from.personId)}, and this is only for whoever is.`;
       if (feet > r.feet) return r.touch ? `${name} is ${feet} feet away, too far to touch. Walk up first.` : `${name} is ${feet} feet away${r.from === undefined ? "" : ` from ${nameOf(r.from)}`}, and this reaches ${r.feet} feet.`;
       if (r.around ? !standsAround(board, on, from, to, r.feet) : (r.touch || r.sees) && feet > 0 && coverOf(board.ground, from, to) === "total") return `Something solid stands between ${nameOf(from.personId)} and ${name}.`;
     }
@@ -42,7 +43,7 @@ export function reachesNow(world: WorldDb, storyId: number, person: { id: number
   return {
     far: (id, r) => {
       if (id === person.id) return "";
-      const key = `${id}/${r.feet}/${r.from ?? ""}/${r.touch ?? ""}${r.sees ?? ""}${r.around ?? ""}`;
+      const key = `${id}/${r.feet}/${r.from ?? ""}/${r.touch ?? ""}${r.sees ?? ""}${r.around ?? ""}${r.space ?? ""}`;
       if (!said.has(key)) said.set(key, farOf(id, r));
       return said.get(key)!;
     },
@@ -52,7 +53,7 @@ export function reachesNow(world: WorldDb, storyId: number, person: { id: number
       if (!board || !stands) return null;
       const me = { ...stands, ...(from ? { x: from.x, y: from.y } : {}) };
       const here = sceneIds(world, storyId);
-      const bodies = board.stands.filter((s) => s.personId !== person.id && here.includes(s.personId) && standingNow(world, storyId, s.personId).state !== "dead" && !outOfReach(on, person, { id: s.personId, name: "" }));
+      const bodies = bodiesOf(board).filter((s) => s.personId !== person.id && here.includes(s.personId) && standingNow(world, storyId, s.personId).state !== "dead" && !outOfReach(on, person, { id: s.personId, name: "" }));
       // Whoever has no place on the map is where the player says they are.
       const placed = named.filter((id) => id === person.id || standOf(board, id) !== undefined);
       const must = placed.flatMap((id) => standOf(board, id) ?? []);
@@ -61,7 +62,7 @@ export function reachesNow(world: WorldDb, storyId: number, person: { id: number
       const at = bestArea(board.ground, me, area, most, must, bodies.filter((s) => side(s.personId) !== side(person.id)), bodies.filter((s) => side(s.personId) === side(person.id)));
       if (!at) return { problem: `It is ${areaWords(area)}${most === null ? "" : ` within ${most} feet`}, and from where ${person.name} stands none catches ${listed(placed.map(nameOf))}${placed.length === 2 ? " together" : placed.length > 2 ? " all at once" : ""}.` };
       const squares = squaresIn(board.ground, at);
-      return { ids: [...named.filter((id) => !placed.includes(id)), ...bodies.filter((s) => isIn(squares, s)).map((s) => s.personId)] };
+      return { ids: [...named.filter((id) => !placed.includes(id)), ...bodies.filter((s) => isCaught(at, squares, s, person.id)).map((s) => s.personId)] };
     },
   };
 }

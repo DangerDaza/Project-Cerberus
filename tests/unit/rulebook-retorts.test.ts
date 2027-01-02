@@ -30,14 +30,14 @@ describe("what the book says", () => {
   );
 
   it("is read for every creature that turns a blow aside with a weapon, and for no other", () => {
-    const all = book.ofKind("creature").flatMap((c) => retortsOf(beast(c.name)).map((r) => `${c.name}: ${r.name} ${r.guard}`)).sort();
+    const all = book.ofKind("creature").flatMap((c) => retortsOf(beast(c.name)).flatMap((r) => (r.does.is === "parries" ? [`${c.name}: ${r.name} ${r.does.guard}`] : []))).sort();
     expect(all).toEqual(["Bandit Captain: Parry 2", "Erinyes: Parry 4", "Gladiator: Parry 3", "Knight: Parry 2", "Marilith: Parry 5", "Noble: Parry 2", "Pirate Captain: Riposte 3", "Warrior Veteran: Parry 2"]);
     expect(printed.filter((p) => p.name === "Parry" || p.name === "Riposte")).toHaveLength(all.length);
   });
 
   const each: readonly [string, string, string, Partial<Retort>][] = [
-    ["Knight", "Parry", "Trigger: The knight is hit by a melee attack roll while holding a weapon. Response: The knight adds 2 to its AC against that attack, possibly causing it to miss.", { guard: 2 }],
-    ["Pirate Captain", "Riposte", "Trigger: The pirate is hit by a melee attack roll while holding a weapon. Response: The pirate adds 3 to its AC against that attack, possibly causing it to miss. On a miss, the pirate makes one Rapier attack against the triggering creature if within range.", { guard: 3, blow: "Rapier" }],
+    ["Knight", "Parry", "Trigger: The knight is hit by a melee attack roll while holding a weapon. Response: The knight adds 2 to its AC against that attack, possibly causing it to miss.", { does: { is: "parries", guard: 2 } }],
+    ["Pirate Captain", "Riposte", "Trigger: The pirate is hit by a melee attack roll while holding a weapon. Response: The pirate adds 3 to its AC against that attack, possibly causing it to miss. On a miss, the pirate makes one Rapier attack against the triggering creature if within range.", { does: { is: "parries", guard: 3, blow: "Rapier" } }],
   ];
   it.each(each)("%s: %s", (creature, name, sentence, is) => {
     expect(printed.find((p) => p.creature === creature && p.name === name)!.text).toBe(sentence);

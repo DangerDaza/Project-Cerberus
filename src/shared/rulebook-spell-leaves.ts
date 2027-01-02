@@ -14,6 +14,7 @@ import { ownDoes, ownLeaves } from "./rulebook-own-now.ts";
 import { COMMAND_KEEPS, COMMANDS, commandLeaves } from "./rulebook-command.ts";
 import { GUARDIAN_KEEPS, areaKeeps, aroundKeeps, beginsKeeps, fallsKeeps, standsKeeps, standsOnly, steersKeeps, walksKeeps } from "./rulebook-area.ts";
 import { hiddenKeeps, hidesKeeps, isObscured } from "./rulebook-sight.ts";
+import { UNTIL_DISPELLED } from "./rulebook-lamps.ts";
 import { GIVEN_CONDITIONS, givenWords, type GivenId } from "./rulebook-lasting.ts";
 import { givenFrom, type Leaves } from "./rulebook-leaves.ts";
 import { GUARDED_KINDS } from "./rulebook-kind.ts";
@@ -153,6 +154,18 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // as the spell is held: ten minutes at most, so it outlasts the fight.
   "Expeditious Retreat": { on: "self", leaves: [long("sprints", 10)], dashes: true },
   "Faerie Fire": { on: "fail", leaves: [minute("lit")] },
+  // The spells that give light (docs/rulebook.md R245): what each sheds is in rulebook-lamps.ts. "You touch one Large or
+  // smaller object that isn't being worn or carried by someone else": it is on something of their own, and goes with them.
+  Light: { on: "self", leaves: [long("glows", 60)] },
+  "Continual Flame": { on: "self", leaves: [long("glows", UNTIL_DISPELLED)] },
+  // "A flickering flame appears in your hand and remains there for the duration." Ten minutes.
+  "Produce Flame": { on: "self", leaves: [long("glows", 10)] },
+  // "You evoke a fiery blade in your free hand." "it lasts for the duration": as long as it is held, ten minutes at most.
+  "Flame Blade": { on: "self", leaves: [long("glows", 10)] },
+  // "until the end of your next turn, it emits Dim Light in a 10-foot radius and can't benefit from the Invisible condition"
+  "Starry Wisp": { on: "hit", leaves: [{ what: "glows", until: "end" }] },
+  // "For the duration, a willing creature you touch has Darkvision with a range of 150 feet." 8 hours.
+  Darkvision: { on: "target", leaves: [long("darksight", 8 * 60, { amount: 150 })], most: 1 },
   // "Ten berries appear in your hand and are infused with magic for the duration." They are their caster's to hold
   // for the spell's 24 hours, and what is left of the ten is the count (src/shared/rulebook-berries.ts).
   Goodberry: { on: "self", leaves: [long("berries", 24 * 60, { amount: 10 })] },

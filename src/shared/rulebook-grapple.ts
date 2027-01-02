@@ -8,6 +8,7 @@
 // Who holds whom is read back from the lines like everything else a fight leaves on somebody (rulebook-lasting.ts):
 // `escape` on what was given says that it is a grip, and what getting out of it is rolled against.
 
+import { inHand } from "./rulebook-lamps.ts";
 import { firesOf } from "./rulebook-wield.ts";
 import { martialArtsEnded, type Worn } from "./rulebook-armor.ts";
 import { weaponOf } from "./rulebook-mastery.ts";
@@ -94,21 +95,23 @@ export const holding = (on: readonly Given[], personId: number): Given[] => on.f
 
 // ---- hands ---------------------------------------------------------------------------------------
 
-const freeHands = (worn: Worn | undefined, on: readonly Given[], personId: number): number => 2 - (worn?.shield ? 1 : 0) - holding(on, personId).filter((g) => g.source === GRAPPLE).length;
+/** A shield takes a hand, and so does everybody they hold and every light they carry (docs/rulebook.md R245). */
+export const freeHands = (worn: Worn | undefined, on: readonly Given[], personId: number): number => 2 - (worn?.shield ? 1 : 0) - holding(on, personId).filter((g) => g.source === GRAPPLE).length - inHand(on, personId).length;
 
-/** Why somebody has no hand for a weapon while they hold somebody, or nothing. A blow with the body needs none. */
+/** Why somebody has no hand for a weapon while they hold somebody or a light, or nothing. A blow with the body needs none. */
 export function handsWhy(sheet: Pick<Sheet, "worn">, on: readonly Given[], personId: number, attack: Pick<Attack, "name" | "damage">, how: "melee" | "ranged"): string {
   // What clings to somebody, or has closed around them, can make no such attack meanwhile (docs/rulebook.md R222).
   const tied = tiedUp(on, personId, attack.name);
   if (tied) return tied;
   const held = holding(on, personId).filter((g) => g.source === GRAPPLE);
+  const lamps = inHand(on, personId);
   const weapon = weaponOf(attack);
-  if (held.length === 0 || !weapon) return "";
+  if ((held.length === 0 && lamps.length === 0) || !weapon) return "";
   // A shot takes both: "you need a free hand to load a one-handed weapon" (R81).
   const needs = twoHands(attack, how) || firesOf(attack, how) ? 2 : 1;
   const free = freeHands(sheet.worn, on, personId);
   if (needs <= free) return "";
-  return `${attack.name} takes ${needs === 2 ? "two hands" : "a hand"}, and ${free <= 0 ? "none is" : "only one is"} free while they hold ${held.map((g) => g.who).join(" and ")}. Let go first, or use something else.`;
+  return `${attack.name} takes ${needs === 2 ? "two hands" : "a hand"}, and ${free <= 0 ? "none is" : "only one is"} free while they hold ${[...held.map((g) => g.who), ...lamps.map((g) => (g.cast ? g.source : `a lit ${g.source.toLowerCase()}`))].join(" and ")}. ${held.length > 0 ? "Let go first" : lamps[0]!.cast ? "End it first" : "Set it down first"}, or use something else.`;
 }
 
 /** Why a Grapple or a Shove cannot be tried on somebody, or nothing. */

@@ -8,9 +8,10 @@ import { classStateOf } from "../../shared/rulebook-classes.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
 import { gazedBy, type Given } from "../../shared/rulebook-lasting.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
-import { blindedWhy, hidWhy, invisibleWhy, obscuring, unseenIn, unseenWhy, type Sight, type Unseen } from "../../shared/rulebook-sight.ts";
+import { DARK, blindedWhy, hidWhy, invisibleWhy, obscuring, unseenIn, unseenWhy, type Sight, type Unseen } from "../../shared/rulebook-sight.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { countedConditions, getSetting, sheetOf } from "./light.ts";
+import { darkHides, darkvisionOf } from "./lit.ts";
 import { keptOff } from "./proof.ts";
 import { sheetIn } from "./shape.ts";
 import { lastingNow, stanceNow } from "./stance.ts";
@@ -28,7 +29,8 @@ export function sightOf(world: WorldDb, storyId: number, personId: number): Sigh
     close,
     // A sheet that says "Blindsight or Truesight" and no more has one or the other, and either sees in Darkness. With
     // a Blindsight of 10 feet beside it, it is that Blindsight, which reaches no farther.
-    dark: (hasFeature(features, "true-senses") && !close) || invocations.includes("devils-sight"),
+    // And a devil's Darkvision, "unimpeded by magical Darkness".
+    dark: (hasFeature(features, "true-senses") && !close) || invocations.includes("devils-sight") || darkvisionOf(world, storyId, personId).magic === true,
   };
 }
 
@@ -73,10 +75,13 @@ export function cannotSee(world: WorldDb, storyId: number, looker: { id: number;
 export function unseenNow(world: WorldDb, storyId: number, looker: number, seen: number, opts: { close?: boolean; lasting?: readonly Given[]; own?: boolean } = {}): Unseen | undefined {
   if (looker === seen || getSetting(world).mode !== "full") return undefined;
   const on = opts.lasting ?? lastingNow(world, storyId);
-  // Neither stands in such an area: the usual case, and no sheet is read for it.
-  if (obscuring(on, looker).length === 0 && obscuring(on, seen).length === 0) return undefined;
+  let eyes: Sight | undefined;
+  const sight = (): Sight => (eyes ??= sightOf(world, storyId, looker));
+  const dark = darkHides(world, storyId, looker, seen, sight);
+  // Neither stands in such an area or in the dark: the usual case, and no sheet is read for it.
+  if (!dark && obscuring(on, looker).length === 0 && obscuring(on, seen).length === 0) return undefined;
   const eye = opts.own ? undefined : gazedBy(on, looker);
   if (eye && unseenNow(world, storyId, eye.personId, seen, { lasting: on, own: true }) === undefined) return undefined;
   const close = opts.close ?? stanceNow(world, storyId).near.get(looker)?.has(seen) === true;
-  return unseenIn(on, looker, seen, sightOf(world, storyId, looker), close);
+  return unseenIn(on, looker, seen, sight(), close) ?? (dark ? { source: DARK, inside: "seen" } : undefined);
 }

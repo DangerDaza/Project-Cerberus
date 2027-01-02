@@ -29,7 +29,8 @@ describe("what the book says", () => {
     const all = printed.filter((p) => /\bcasts\b/.test(p.text));
     const read = book.ofKind("creature").flatMap((c) => {
       const casting = beast(c.name).casting;
-      return (casting?.quick ?? []).map((q) => `${c.name}: ${q.name}, ${quickOften(q) || "every turn"}: ${casting!.spells.filter((s) => s.quick === q.name).map((s) => `${s.name}${s.asLevel ? ` ${s.asLevel}` : ""}`).join(", ")}`);
+      // A Reaction that casts a spell is read the same way, and rulebook-counters.test.ts has those.
+      return (casting?.quick ?? []).filter((q) => !q.reaction).map((q) => `${c.name}: ${q.name}, ${quickOften(q) || "every turn"}: ${casting!.spells.filter((s) => s.quick === q.name).map((s) => `${s.name}${s.asLevel ? ` ${s.asLevel}` : ""}`).join(", ")}`);
     });
     expect(read.sort()).toEqual([
       "Archmage: Misty Step, 3 times a day: Misty Step",
@@ -199,6 +200,9 @@ describe("in a fight", () => {
 
   it("the sheet on their own page says so as well", () => {
     f.sheet("walter", as("Mage"));
-    expect(sheetOf(f.t.world, f.walter).casting!.quick).toEqual([{ name: "Misty Step", day: 3 }]);
+    expect(sheetOf(f.t.world, f.walter).casting!.quick).toEqual([
+      { name: "Misty Step", day: 3 },
+      { name: "Protective Magic", day: 3, reaction: true },
+    ]);
   });
 });
