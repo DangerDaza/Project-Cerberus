@@ -103,7 +103,7 @@ describe("in a fight", () => {
     expect(handsWhy({ worn: { armor: "", shield: true } }, lastingNow(f.t.world, f.storyId), f.sam, sword, "melee")).toBe("Longsword takes a hand, and none is free while they hold Produce Flame. End it first, or use something else.");
     f.next();
     f.until(f.sam);
-    expect(() => f.cast("Flame Blade")).toThrow("Sam Calloway has no hand free, and Flame Blade is held in one.");
+    expect(() => f.cast("Flame Blade")).toThrow("Flame Blade takes a free hand, and Sam Calloway has none while they hold a shield and Produce Flame.");
     castSpell(f.t.world, f.storyId, { personId: f.sam, spell: "", dismiss: "Produce Flame" }, quiet);
     f.cast("Flame Blade");
     expect(f.holding(f.sam)).toBe("Flame Blade");

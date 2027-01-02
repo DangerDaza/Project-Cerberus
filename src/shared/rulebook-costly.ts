@@ -172,6 +172,9 @@ function leftOf(name: string, copper: number): string | undefined {
   return m && copper > 0 ? `${name.slice(0, m.index)}${m[2] === undefined ? `worth ${coinWords(copper)}` : coinWords(copper)}${name.slice(m.index + m[0].length)}` : undefined;
 }
 
+/** A thing's name without what it says it is worth: "Diamond dust" of one worth 500 GP. */
+const bareName = (name: string): string => name.replace(SAID, "").replace(/[\s,(]*\b(?:worth|of)\b[\s)]*$/i, "").replace(/[\s,()]+$/, "").trim() || name;
+
 // ---- whether they have it ------------------------------------------------------------------------------
 
 /** What somebody has for a spell. */
@@ -246,10 +249,11 @@ export function provide(who: string, spell: string, asks: readonly Ask[], goods:
       const n = picked.filter((p) => p.name === name).length;
       return n > 1 ? `${n} ${name}` : name;
     });
-    says.push(`${names.join(" and ")}${a.uses ? ", used up" : ""}`);
+    // Of a dust or an oil that was worth more than it takes, what goes is that much of it.
+    const goes = a.uses && picked.some((p) => p.rest) ? [`${coinWords(a.worth)} worth of ${[...new Set(picked.map((p) => bareName(p.name)))].join(" and ")}`] : names;
+    says.push(`${goes.join(" and ")}${a.uses ? ", used up" : ""}`);
     if (!a.uses) continue;
-    // Of a dust or an oil that was worth more than it takes, what went is that much of it.
-    gone.push(...(picked.some((p) => p.rest) ? [`${coinWords(a.worth)} worth of ${names.join(" and ")}`] : names));
+    gone.push(...goes);
     for (const p of picked) {
       const one = takesOne(held.things, p.name);
       if (one.opens) opened.push(one.opens);

@@ -1793,11 +1793,17 @@ export function FightScreen({
           )}
           <WhatEachDoes
             words={[
-              ...spells.map((s) => [s.name, `${s.meta} ${spellWords.get(s.name) ?? ""}`] as const),
+              // What keeps them from it now comes first: on a phone there is no pointer to rest on the button.
+              ...spells.map((s) => [s.name, `${!caster?.barred && s.barred && !s.reacts && !movesNow(s) && !castAlready(s) ? `Not now: ${s.barred} ` : ""}${s.meta} ${spellWords.get(s.name) ?? ""}`] as const),
               ...(atOnce && gift ? [[gift.name, gift.says] as const] : []),
               ...metaQuick.map((o) => [o.name, o.does] as const),
             ]}
           />
+          {spell?.asks && !castAlready(spell) && !movesNow(spell) && (
+            <p className="fine fight-keeps" data-cast-asks>
+              It takes: {spell.asks}.
+            </p>
+          )}
           {spell?.keeps && (
             <p className="fine fight-keeps" data-cast-keeps>
               {spell.keeps}

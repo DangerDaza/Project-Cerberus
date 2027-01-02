@@ -87,7 +87,7 @@ describe("whether they have it", () => {
 
   it("takes no more of a dust than it asks for, and puts smaller ones together", () => {
     expect(left("Diamond dust worth 500 GP", "Stoneskin")).toEqual(["1 Diamond dust worth 400 GP"]);
-    expect(gives("Stoneskin", "Diamond dust worth 500 GP").gone).toEqual(["100 GP worth of Diamond dust worth 500 GP"]);
+    expect(gives("Stoneskin", "Diamond dust worth 500 GP").gone).toEqual(["100 GP worth of Diamond dust"]);
     expect(left("3 Powdered diamond worth 40 GP", "Greater Restoration")).toEqual(["1 Powdered diamond worth 20 GP"]);
     expect(left("3 diamonds worth 10,000 GP", "True Resurrection")).toEqual([]);
     expect(gives("True Resurrection", "2 diamonds worth 10,000 GP").why).toContain("is worth too little");
@@ -248,6 +248,22 @@ describe("in a fight", () => {
     expect(() => f.cast("Chromatic Orb", [f.walter], { meta: ["subtle-spell"], kind: "Fire" })).toThrow(/diamond/);
     f.cast("Fireball", [], { area: { x: 12, y: 9 }, meta: ["subtle-spell"] });
     expect(f.last().dice.cast!.spell).toBe("Fireball");
+  });
+
+  it("is asked for in the story as well, and the line says what is missing", async () => {
+    await f.story();
+    setGoods(f.t.world, f.sam, "Component Pouch");
+    const told = async (): Promise<string[]> => {
+      const before = f.t.world.listMessages(f.storyId).length;
+      f.t.play.send(f.t.world, f.storyId, { text: "This is cast: Stoneskin at Sarah.", note: "" });
+      await f.t.play.settled(f.t.world, f.storyId);
+      return f.t.world.listMessages(f.storyId).slice(before).map((m) => m.text);
+    };
+    expect((await told()).join(" ")).toContain("Stoneskin asks for diamond dust worth 100 GP or more, and uses it up, and Sam Calloway has none.");
+    expect(carries(f.sam)).toEqual(["1 Component Pouch"]);
+    setGoods(f.t.world, f.sam, "Diamond dust worth 100 GP");
+    expect((await told()).join(" ")).toContain("It uses up what Sam Calloway had for it: Diamond dust worth 100 GP.");
+    expect(carries(f.sam)).toEqual([]);
   });
 
   describe("a Silence", () => {

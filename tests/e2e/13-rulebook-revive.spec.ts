@@ -25,7 +25,7 @@ const casting = (spells: string[]) => ({ ability: "wis", level: 5, slots: [4, 3,
 
 const S = "Revivify";
 const KEEPS =
-  "The app brings whoever it is cast on back to life with 1 Hit Point. It is for somebody who died within the last minute: in this scene, with no rest since, and in a fight no more than ten rounds ago. The diamond it uses up is not counted: take it off their gear yourself.";
+  "The app brings whoever it is cast on back to life with 1 Hit Point. It is for somebody who died within the last minute: in this scene, with no rest since, and in a fight no more than ten rounds ago. It uses up a diamond worth 300 GP, which the app takes from what its caster carries, once their belongings are written down.";
 const REFUSED = "Walter Brask is not dead, and Revivify is for a creature that has died within the last minute.";
 const DONE = "Sarah is brought back to life.";
 

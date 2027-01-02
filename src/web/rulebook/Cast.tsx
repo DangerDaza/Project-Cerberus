@@ -613,6 +613,11 @@ export function CastForm({
               {spell.ends}{" "}
             </span>
           )}
+          {spell.asks && !again && (
+            <span className="fine" data-cast-asks>
+              It takes: {spell.asks}.{" "}
+            </span>
+          )}
           {spell.keeps && !plain && (
             <span className="fine" data-cast-keeps>
               {spell.held ? "" : "In a fight the app keeps what it leaves and ends it by itself. "}
@@ -649,7 +654,7 @@ export function CastForm({
               {aimed.length > 0 && `, at ${aimed.map((t) => people.find((p) => p.personId === t)?.name).join(", ")}`}
             </p>
           )}
-          {spell && barred && <p className="muted">It cannot be cast: the reason stands above.</p>}
+          {spell && barred && <p className="muted" data-cast-why>It cannot be cast: {barred}</p>}
         </div>
         <div className="row">
         <Button look="primary" type="submit" disabled={working || reading === "asking" || !ready}>

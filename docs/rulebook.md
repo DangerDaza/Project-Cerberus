@@ -1607,7 +1607,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
 280. Distant Spell and Subtle Spell change nothing the app counts, which has
     no map and holds no components. The points are spent, the line says
     what the range became, and the narrator is told in a sentence that the
-    spell reaches further or was cast with no word and no gesture.
+    spell reaches further or was cast with no word and no gesture. Since
+    R267 to R269 Subtle Spell does without the voice, the hand and the focus.
 281. Quickened Spell's rule about a spell of level 1 or higher is held for a
     turn of a fight. Outside a fight nothing is a turn: the points are
     spent and the line says it was cast as a Bonus Action. A cantrip is
@@ -1661,7 +1662,7 @@ What people carry, fights with company, and ending a scene (R45, R46):
     spell is cast either way.
 293. From level 18, a spell is refused in a form when the text of its
     Material component names a price in GP, SP or CP or says it is
-    consumed. The app holds no components otherwise (R74).
+    consumed. Out of a form the app asks for components since R267.
 294. The Beast's size is taken with its numbers, so what goes by size (who
     can be pushed or grappled) goes by the Beast's.
 295. An Unarmed Strike in a form goes by the Beast's Strength, as every
@@ -11083,9 +11084,8 @@ as well.
 answers how long ago somebody died, or null for the living;
 `deathAge` is its pure half. Nothing of `gives` or `lifts` changed.
 
-**Not done.** "a diamond worth 300+ GP, which the spell consumes": a
-sheet keeps no gold and no gems, so the diamond is not counted, and
-the form says so. "This spell can't revive a creature that has died
+**Not done.** "a diamond worth 300+ GP, which the spell consumes" was
+not counted here; it is asked for and used up since R267. "This spell can't revive a creature that has died
 of old age, nor does it restore any missing body parts.": the app
 knows neither. Within a scene and outside a fight no time is counted,
 so somebody who died there a while ago is still within the minute
@@ -12329,8 +12329,8 @@ changes: none of the three is an area.
 
 **Not done.** "You touch", and "willing": no spell of Touch is held to
 reach, and nobody is asked whether they are willing. Stoneskin's
-diamond dust, "which the spell consumes", is not kept, as no component
-with a price is. The line that halves damage says "Resists Poison
+diamond dust, "which the spell consumes", was not kept here; it is asked
+for and used up since R267. The line that halves damage says "Resists Poison
 damage: halved." and not which spell gave the Resistance; the card
 does. A saving throw the narrator asks for without saying what it is
 against has the Advantage only when the tick on its card is set. Other
@@ -15949,3 +15949,70 @@ first aid (pick 1658), and enemies are offered it for nobody but their own.
 
 Code: `src/server/rulebook/flasks.ts`, `handsNow` in `src/server/rulebook/used.ts`, `handsFor` in `src/server/rulebook/uses.ts`. No new
 kind of event. Tests: `tests/unit/rulebook-throws.test.ts`. With the stand-in only.
+
+## R267. What a spell asks for is there, and is used up where the book says so
+
+Until now nothing a spell is cast with was looked at. Somebody with empty pockets brought a friend back with Revivify, and could do it again.
+The book: “If the spellcaster can’t provide one or more of a spell’s components, the spellcaster can’t cast the spell.”
+
+**With a price.** Fifty-eight spells of the book name a price for a Material component, or use one up. Each asks for its thing among what its caster
+carries. Where it is not there, the app says which thing it is, what it has to be worth, and who has none. A spell of a world’s own is read the
+same way from its own words.
+
+- What the spell uses up is gone once it is cast, and the line says so. What it only asks for stays. A line that is taken back gives the thing back.
+- A spell that comes to nothing uses nothing up: countered, or lost to a Slow (pick 1659). A readied spell takes its thing as it is cast, and letting it
+  go takes no second one (pick 1660).
+- The cheapest that is enough goes first. Of a dust, an incense, an ink or an oil only as much goes as the spell asks for, and the rest stays
+  with what it is worth now written beside it (pick 1661). True Resurrection takes several diamonds together.
+- A thing has to say its worth, in its name: *Diamond worth 300 GP*. Where the book has a price for the thing itself, that counts when the
+  name says nothing. A plain *Diamond* is not taken for one of 300 GP: the app says that nothing tells what it is worth, and how to write it
+  (pick 1662).
+- Create Undead asks for one stone, since the app does not know how many corpses there are (pick 1663).
+
+**With none.** “If a spell doesn’t consume its materials and doesn’t specify a cost for them, a spellcaster can use a Component Pouch” or a
+Spellcasting Focus. So a caster has a Component Pouch, a focus of any class of theirs (pick 1664), or the very thing the spell names. A
+Wizard’s spellbook is one, and a Warlock with Pact of the Blade or Pact of the Tome always has one (pick 1665).
+
+**Who is not asked.** Whoever has had no belongings written down, as with ammunition (R62): what a story alone has put in somebody’s hands is no
+such list (pick 1666). Whoever casts from a stat block, which asks for no Material components, and whoever has a save DC written on the sheet by hand counts
+as one (pick 1667). Divine Intervention, and what an action of a creature casts “requiring no spell components”. And a Sorcerer of level 18 who summons
+a dragon.
+
+**In the story.** A casting the narrator tells of goes by the same: where the thing is not there, the line says what is missing and the spell is not cast.
+
+**On the screens.** The cast panel and the fight screen say what goes with a spell before it is cast, and the panel says at its foot what is missing. In a fight a spell that cannot be cast says *Not
+now*, and the list of what each spell does begins with the reason. What somebody carries says how a price is written.
+
+Code: `src/shared/rulebook-costly.ts`, `src/server/rulebook/components.ts`, `packKept` in `src/server/rulebook/goods.ts`. No new kind of event: what
+is used up goes in `goods` on the line of the casting. Tests: `tests/unit/rulebook-costly.test.ts`. With the stand-in only.
+
+## R268. No spell is spoken in a Silence, and nobody in one hears
+
+“Any creature or object entirely inside the Sphere has Immunity to Thunder damage, and creatures have the Deafened condition while entirely inside
+it. Casting a spell that includes a Verbal component is impossible there.” All three hold now, on a map, for whoever has every square of theirs inside.
+A large creature with one square outside still speaks and hears.
+
+- Subtle Spell casts there, for it does without the voice.
+- Suggestion and Mass Suggestion reach nobody who is Deafened, since the one they are for has to hear them (pick 1668).
+- Whoever the app plays and who fights with spells walks out of a Silence before anything else, to where somebody can be cast at from, and then
+  casts. Before the walk nothing is given away by it: a way that lets somebody strike at them is not taken (pick 1669).
+- Whoever else can walk two ways takes the one around it.
+- The app casts none by itself (pick 1655 stands).
+- Outside a fight there is no map, so who is in a Silence is for the story to say (pick 1670).
+
+One more thing came to light with it. Somebody the app plays who could get at others only with a spell, once they had walked, was taken to have nobody to strike
+at. A spell that gets there counts as a blow does now.
+
+Code: `src/server/rulebook/hush.ts`, `hush` in `src/server/rulebook/think.ts`, `clear` in `src/server/rulebook/fight.ts`. Tests: the same file.
+
+## R269. A hand is free for a spell that takes one
+
+“A spellcaster must use at least one of their hands to perform these movements.” And “To use a Component Pouch, you must have a hand free to
+reach into it”. So a spell with a Somatic or a Material component is refused to whoever has both hands full, and the app names what fills them.
+
+- What fills a hand is a shield, somebody they hold on to, and a light they carry. A weapon does not: it can be put away or held in the other hand as they
+  cast (pick 1671). So a cleric with a mace and a shield casts as ever.
+- A Holy Symbol on a shield is not told apart from any other (pick 1672).
+- Subtle Spell needs no hand.
+
+Code: `src/server/rulebook/components.ts`. Tests: the same file. With the stand-in only.
