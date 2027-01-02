@@ -75,7 +75,8 @@ test("Settings lists what runs in the background, and offers to stay for other d
   apps.push(app);
 
   await win.goto("http://127.0.0.1:42302/#/settings/services");
-  const section = win.locator("section", { has: win.getByRole("heading", { name: "Running in the background" }) });
+  // The address leads to the part itself, under Backups and updates.
+  const section = win.locator("#settings-services");
   await expect(section).toContainText("Cerberus is this one window.");
   await expect(section.locator('[data-service="server"]')).toContainText("running");
   await expect(section.locator('[data-service="server"]')).toContainText("http://localhost:42302");
@@ -116,22 +117,18 @@ test("a story server that dies is started again, and the window comes back to th
   apps.push(app);
   const first = note(data)!;
   await win.getByRole("link", { name: "Settings" }).first().click();
-  // A small screen gives a small window, where Settings is its list first: a part is picked from it.
-  const parts = win.getByRole("navigation", { name: "Parts of Settings" });
-  const narrator = parts.getByRole("link", { name: "The narrator" });
-  // A part stands under its group, which a narrow window opens with a press.
-  await expect(parts).toBeVisible();
-  if (!(await narrator.isVisible())) await parts.getByRole("button", { name: "How the story is written" }).click();
-  await narrator.click();
-  await win.getByRole("heading", { name: "The narrator" }).waitFor();
+  // A small screen gives a small window, where Settings is its list first: a section is picked from it.
+  const sections = win.getByRole("navigation", { name: "Sections of Settings" });
+  await sections.getByRole("link", { name: "Writing", exact: true }).click();
+  await win.getByRole("heading", { name: "Writing", level: 1 }).waitFor();
   const page = win.url().slice(`http://127.0.0.1:${port}`.length);
-  expect(page).toBe("/#/settings/narrator");
+  expect(page).toBe("/#/settings/writing");
 
   process.kill(first.pid);
 
   expect(await until(() => (note(data)?.instance ?? first.instance) !== first.instance), "a new story server took over").toBe(true);
   await win.waitForURL(`http://127.0.0.1:${note(data)!.port}${page}`);
-  await win.getByRole("heading", { name: "The narrator" }).waitFor();
+  await win.getByRole("heading", { name: "Writing", level: 1 }).waitFor();
   expect(note(data)!.port).toBe(port);
   expect(app.windows()).toHaveLength(1);
 });
