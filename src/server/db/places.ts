@@ -4,7 +4,7 @@
 
 import { PLACE_SIZES, type Place, type PlaceSize } from "../../shared/types.ts";
 
-export type PlaceRow = Omit<Place, "size" | "inside" | "part" | "formerly"> & { size: string; formerly: string; run_id: number | null };
+export type PlaceRow = Omit<Place, "size" | "inside" | "part" | "formerly"> & { size: string; formerly: string; found_in: string };
 
 const MOST_NAMES = 20;
 
@@ -15,6 +15,11 @@ export function namesIn(kept: string): string[] {
   } catch {
     return [];
   }
+}
+
+/** The readings a place was found in. Empty for one made or changed by hand, which always counts. */
+export function runsIn(kept: string): number[] {
+  return kept.split(",").filter(Boolean).map(Number);
 }
 
 /** The names a place had, once it is given another: without the one it has now, the latest last. */

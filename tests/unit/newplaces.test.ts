@@ -66,12 +66,22 @@ describe("a place a story makes up", () => {
     const first = called(LANTERN)!.id;
     t.play.regenerate(t.world, s);
     await t.play.settled(t.world, s);
-    const again = t.world.allPlaces().filter((p) => p.name === LANTERN);
-    expect(again).toHaveLength(1);
-    expect(again[0]!.id).not.toBe(first);
+    expect(t.world.allPlaces().filter((p) => p.name === LANTERN).map((p) => p.id)).toEqual([first]);
     t.play.chooseVariant(t.world, s, t.world.listMessages(s).findLast((m) => m.role === "narrator")!.id, 0);
     await t.play.settled(t.world, s);
     expect(t.world.allPlaces().filter((p) => p.name === LANTERN).map((p) => p.id)).toEqual([first]);
+  });
+
+  it("is the same place when its reply is edited, so that later links to it hold", async () => {
+    const s = await startStory(t);
+    await say(s, `We are at ${LANTERN}.`);
+    const first = called(LANTERN)!.id;
+    const reply = t.world.listMessages(s).findLast((m) => m.role === "narrator")!.id;
+    await say(s, `Sarah lives at ${LANTERN}.`);
+    t.play.editMessage(t.world, s, reply, "The room is quiet.");
+    await t.play.settled(t.world, s);
+    expect(called(LANTERN)?.id).toBe(first);
+    expect(allBonds(t.world).filter((b) => b.type === "HOME" && !b.ended).map((b) => b.to.name)).toEqual([LANTERN]);
   });
 
   it("stays deleted", async () => {

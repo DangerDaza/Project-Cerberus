@@ -33,7 +33,7 @@ import { openWorldGraph } from "./graphworld.ts";
 import { RulesDb, Scrambler } from "./rulesdb.ts";
 import { runCounts } from "./live.ts";
 import { now } from "./sqlite.ts";
-import { namesIn, renamed, sizeOf, upFrom, withInside, type PlaceRow } from "./places.ts";
+import { namesIn, renamed, runsIn, sizeOf, upFrom, withInside, type PlaceRow } from "./places.ts";
 import { UserError } from "../errors.ts";
 import { TrackDb } from "./trackdb.ts";
 
@@ -375,11 +375,17 @@ export class WorldDb {
     return this.getPerson(id);
   }
 
+  /** Whether a place counts: one a story made up does while a reply it was found in stands. */
+  private stands(p: PlaceRow): boolean {
+    const runs = runsIn(p.found_in);
+    return runs.length === 0 || runs.some((r) => runCounts(this.db, r));
+  }
+
   /** Every place of this world, whatever its size. One that a reply made up counts while that reply stands. */
   allPlaces(): Place[] {
     const gone = this.deletedIds("places");
     const links = this.db.all<{ id: number; inside: number }>("MATCH (a:Place)-[:INSIDE]->(b:Place) RETURN a.id AS id, b.id AS inside");
-    return withInside(this.db.things<PlaceRow>("Place").filter((p) => !gone.has(p.id) && runCounts(this.db, p.run_id)), links);
+    return withInside(this.db.things<PlaceRow>("Place").filter((p) => !gone.has(p.id) && this.stands(p)), links);
   }
 
   /**
@@ -391,10 +397,24 @@ export class WorldDb {
     return this.allPlaces().filter((p) => p.size === "" || p.description.trim() !== "");
   }
 
-  /** The message a place was first told in, for one that a story made up. */
-  placeFrom(id: number): number | null {
-    const run = this.db.thing<PlaceRow>("Place", id)?.run_id ?? null;
-    return run === null ? null : (this.db.thing<{ id: number; message_id: number | null }>("NoteRun", run)?.message_id ?? null);
+  /** The messages a place was found in, for one that a story made up. */
+  placeFrom(id: number): number[] {
+    return runsIn(this.db.thing<PlaceRow>("Place", id)?.found_in ?? "").flatMap((run) => this.db.thing<{ id: number; message_id: number | null }>("NoteRun", run)?.message_id ?? []);
+  }
+
+  /**
+   * A place that one reading of a reply found. Was it found before, in a reply
+   * that was undone or in another version of this one, then it is that place
+   * again, so that whatever was linked to it still is.
+   */
+  foundPlace(p: PlaceInput, runId: number): Place {
+    return this.db.transaction(() => {
+      const gone = this.deletedIds("places");
+      const before = this.db.things<PlaceRow>("Place").find((x) => !gone.has(x.id) && !this.stands(x) && x.name.toLowerCase() === p.name.trim().toLowerCase());
+      if (!before) return this.createPlace(p, runId);
+      this.db.set("Place", before.id, { found_in: [...runsIn(before.found_in), runId].join(","), description: p.description.trim() || before.description, size: sizeOf(p.size) || before.size });
+      return this.allPlaces().find((x) => x.id === before.id)!;
+    });
   }
 
   /** The names of the places that were deleted, each with those it had before. */
@@ -418,7 +438,7 @@ export class WorldDb {
   /** `runId` is the reading of a reply that found it, for a place a story made up. */
   createPlace(p: PlaceInput, runId: number | null = null): Place {
     return this.db.transaction(() => {
-      const id = this.db.create("Place", { name: p.name.trim(), description: p.description.trim(), area: (p.area ?? "").trim(), size: sizeOf(p.size), run_id: runId, created_at: now() });
+      const id = this.db.create("Place", { name: p.name.trim(), description: p.description.trim(), area: (p.area ?? "").trim(), size: sizeOf(p.size), found_in: runId === null ? "" : String(runId), created_at: now() });
       if (p.inside != null) this.putInside(id, p.inside);
       return this.allPlaces().find((x) => x.id === id)!;
     });
@@ -432,7 +452,7 @@ export class WorldDb {
       if (!was) return undefined;
       const name = p.name.trim();
       const kept = this.db.thing<PlaceRow>("Place", id)!.formerly;
-      this.db.set("Place", id, { formerly: name === was.name ? kept : renamed(kept, was.name, name), name, description: p.description.trim(), area: (p.area ?? was.area).trim(), size: p.size === undefined ? was.size : sizeOf(p.size), ...(opts.byApp ? {} : { run_id: null }) });
+      this.db.set("Place", id, { formerly: name === was.name ? kept : renamed(kept, was.name, name), name, description: p.description.trim(), area: (p.area ?? was.area).trim(), size: p.size === undefined ? was.size : sizeOf(p.size), ...(opts.byApp ? {} : { found_in: "" }) });
       if (p.inside !== undefined && p.inside !== was.inside) this.putInside(id, p.inside);
       return this.allPlaces().find((x) => x.id === id);
     });

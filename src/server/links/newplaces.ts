@@ -120,7 +120,7 @@ export function keepNewPlaces(world: WorldDb, storyId: number, runId: number, fo
     const at = flatten(scenePlace).replace(/^the /, "");
     const here = f.here || at === bare(f.name) || at.startsWith(`${bare(f.name)},`);
     if (!here && timesNamed(world, storyId, f.name) < NAMED_IN) continue;
-    made.set(bare(f.name), world.createPlace({ name: f.name, description: f.about, size: f.size }, runId).id);
+    made.set(bare(f.name), world.foundPlace({ name: f.name, description: f.about, size: f.size }, runId).id);
     kept.push(f);
   }
   for (const f of kept) {

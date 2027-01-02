@@ -118,7 +118,7 @@ export function linksInput(world: WorldDb, storyId: number, passage: PassagePiec
     .map(listed);
   // Read once more, a reply is read as if it had made nothing up yet, or the places it did would go with the reading before.
   const here = new Set(passage.flatMap((p) => (p.messageId === null ? [] : [p.messageId])));
-  const places = world.allPlaces().filter((p) => !here.has(world.placeFrom(p.id) ?? 0)).map((p) => ({ id: p.id, name: p.name, formerly: p.formerly }));
+  const places = world.allPlaces().filter((p) => !world.placeFrom(p.id).some((m) => here.has(m))).map((p) => ({ id: p.id, name: p.name, formerly: p.formerly }));
   return { people, playerId: story.player_id, places, factions: listFactions(world), standing, passage, ...(opts.newPlaces ? { newPlaces: { at: whereNow(world, scene?.id ?? null, storyId) } } : {}) };
 }
 

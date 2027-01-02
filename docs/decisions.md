@@ -7103,7 +7103,8 @@ How each works is a pick made while building.
   must stand in the passage. "The Lantern" is "The Crooked Lantern", but "Old
   Dunholt" is not "Dunholt". Someone can be linked to it in the same reply.
 - **We19. It goes with the reply that made it.** Undo and another version
-  take it back, and redo brings it again. Once somebody changes it by hand it
+  take it back, and redo brings it again. Found again, it is the same place,
+  with whoever was linked to it. Once somebody changes it by hand it
   is theirs and stays. A deleted one is never made again.
 - **We20. Where stories have been already is a list to tick.** Nothing of it
   is added by itself, because old stories hold many names nobody wants kept.
