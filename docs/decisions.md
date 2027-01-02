@@ -7070,6 +7070,28 @@ How each works is a pick made while building.
   on Revenge as of the same hour, and who was in which open story. A sealed or
   deleted story is not there, by name or by number, and neither is anyone
   known only from it; nothing says that something was left out.
+- **We12. Every place is inside the next bigger one, up to the world.**
+  2027-01-02. Asked for by the owner: a sick room in its guild's hall, the
+  hall in its city, then the region, the continent and the world. It is a link
+  in the graph, drawn on the web and changed on the *Places* page or on the
+  web itself. A place is in one other at most, a level may be skipped, and
+  nothing can go round in a ring. The world is drawn but is not a place.
+- **We13. Word still goes round a city, and not a region.** What is near is
+  the city a place is in, or the outermost place below a region. The line of
+  text that said it before counts only for a place that is in no other.
+- **We14. A place that only holds others is not told to the narrator.** A
+  city or a region with nothing written about it adds nothing to a prompt,
+  and "an alley in Dunmarch" is not taken for Dunmarch. Describe it and the
+  narrator knows it like any other place.
+- **We15. An AI reports where places lie, and code decides.** One request for
+  a world that has places and none inside another, after a copy of the world
+  was kept, or whenever the button on *Places* is pressed. A name must be in
+  what is written, and a place somebody has put somewhere is never moved. A
+  region and a continent nobody named are called "Unnamed region" and
+  "Unnamed continent" until they are renamed.
+- **We16. A place keeps its past when it is renamed.** Stories keep the name
+  they used, so the place remembers the names it had and answers to them,
+  unless another place has that name by now.
 - **Not yet done.** Never played with a real AI. A feeling that grows slowly
   is only caught when a reply shows it plainly.
 

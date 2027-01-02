@@ -299,9 +299,25 @@ export interface Place {
    * so a world that never uses this is a single neighbourhood.
    */
   area: string;
+  /** How big it is. Empty for an ordinary one: a room, a street, a building. */
+  size: PlaceSize;
+  /** The number of the place it is inside. Null when it lies in the world itself. */
+  inside: number | null;
+  /**
+   * What counts as its neighbourhood, for how fast word travels. Worked out,
+   * never written: the city it is in, or else `area`. See places.ts.
+   */
+  part: string;
+  /** What it was called before. Stories keep a place by the name it had, so this is how what happened there stays with it. */
+  formerly: string[];
 }
 
-export type PlaceInput = Omit<Place, "id" | "area"> & { area?: string };
+/** From a street up to a continent. A place has only bigger ones, or one of its own size, around it. */
+export const PLACE_SIZES = ["", "site", "city", "region", "continent"] as const;
+export type PlaceSize = (typeof PLACE_SIZES)[number];
+
+/** Whatever is left out stays as it is, or starts empty. */
+export type PlaceInput = Pick<Place, "name" | "description"> & { area?: string; size?: PlaceSize; inside?: number | null };
 
 export interface StorySummary {
   id: number;

@@ -3,6 +3,8 @@
 // story of the world alike. The kinds are here because the screens name them,
 // the reader is told them and the code decides by them.
 
+import type { Place } from "./types.ts";
+
 /** The six sorts of link a player can see and mend, by the two things each is between. */
 export const BOND_TYPES = ["TIE", "MEMBER", "HOME", "HOLDS", "SIDE", "SEAT"] as const;
 export type BondType = (typeof BOND_TYPES)[number];
@@ -137,7 +139,9 @@ export interface DeathView {
 
 export interface WebView {
   people: { id: number; name: string; summary: string; picture: string; dead: boolean }[];
-  places: { id: number; name: string; area: string }[];
+  places: Pick<Place, "id" | "name" | "area" | "size" | "inside">[];
+  /** What the world is called. Whatever is inside nothing else is in it. */
+  name: string;
   factions: { id: number; name: string; about: string }[];
   items: { id: number; name: string; sort: string }[];
   /** Everything that holds, and what is over, marked so. */

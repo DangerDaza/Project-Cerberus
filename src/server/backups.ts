@@ -159,6 +159,11 @@ export class Backups {
     console.error(`The world ${id} could not be backed up: ${w.problem}`);
   }
 
+  /** Keeps a copy of a world as it is now, before something changes much of it. Throws when it can't. */
+  keep(world: WorldDb): void {
+    this.copy(world.id, world);
+  }
+
   /** Copies one world, unless the newest copy already is what it is now. */
   private copy(id: string, world: WorldDb): void {
     const bytes = this.d.worlds.backup(id)!.bytes;
