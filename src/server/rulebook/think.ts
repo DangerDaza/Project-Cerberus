@@ -8,12 +8,13 @@
 //
 // No AI is asked. The first thing done is said why, in one short sentence with no number in it.
 
+import { heightOf } from "../../shared/rulebook-aloft.ts";
 import { ACT_ID, actsOf } from "../../shared/rulebook-acts.ts";
 import { bloodOn, rushesOf } from "../../shared/rulebook-rushes.ts";
 import { chargeAt } from "./rushes.ts";
 import { bestOf, holds, readMultiattack } from "../../shared/rulebook-multiattack.ts";
 import { canSlip, rangeOf, standOf, wayTo, waysOf, type Way } from "../../shared/rulebook-board.ts";
-import { coverOf, drawnTo, feetApart, type Stand } from "../../shared/rulebook-map.ts";
+import { coverOf, drawnTo, feetApart, SQUARE_FEET, type Stand } from "../../shared/rulebook-map.ts";
 import { reachFeet } from "../../shared/rulebook-area.ts";
 import { ATTACK_EFFECTS, PLAIN_ATTACK, attacksOf, averageOf, conditionsFor, planAttack, type Attack, type DamagePart } from "../../shared/rulebook-attack.ts";
 import { breakable, breakRule, freeable, midst } from "../../shared/rulebook-breakfree.ts";
@@ -45,11 +46,13 @@ import { UserError } from "../errors.ts";
 import { actReaches, actWants, actsSpent, spentWhy } from "./acts.ts";
 import { answersNow } from "./answer.ts";
 import { pressedBy } from "./attack.ts";
-import { boardNow, jumpSpot, landAt, spotFor, stepUp, walkOf, walkWay, writeMove, type Wants } from "./board.ts";
+import { boardNow, jumpSpot, landAt, spotFor, stepUp, strikesFar, walkOf, walkWay, wingsNow, writeMove, type Wants } from "./board.ts";
 import { areaCatches, castSpell, castingView } from "./cast.ts";
 import { isOver, oversFrom } from "./engulf.ts";
 import { fightDo, spellWants, turnsOn } from "./fight.ts";
 import { changeHitPoints, rollCheckNow, sceneIds, standingIn } from "./full.ts";
+import { toHeight } from "./height.ts";
+import { readyView } from "./ready.ts";
 import { changeGoods, goodsOf } from "./goods.ts";
 import { bestWay, grab } from "./grapple.ts";
 import { hideSpot } from "./hide.ts";
@@ -196,7 +199,7 @@ function deedsOf(m: Mind): Deed[] {
   const nature = me.side === "against" ? natureOf(sheets.get(id)!) : null;
   const near = (list: readonly Fighter[]): Fighter | undefined => {
     const from = placeOf(id);
-    const feet = (f: Fighter): number => ((to) => (from && to ? feetApart(from, to) : 0))(placeOf(f.personId));
+    const feet = (f: Fighter): number => ((to) => Math.max(from && to ? feetApart(from, to) : 0, Math.abs(highOf(f.personId) - highOf(id))))(placeOf(f.personId));
     return list.reduce<Fighter | undefined>((b, f) => (b && feet(b) <= feet(f) ? b : f), undefined);
   };
 
@@ -256,18 +259,20 @@ function deedsOf(m: Mind): Deed[] {
   /** What may land on one of theirs before their next turn: whoever holds or struck an enemy last is who it turns on. */
   const board = m.onMap ? boardNow(world, storyId) : null;
   const placeOf = (x: number): Stand | undefined => (board ? standOf(board, x) : undefined);
-  /** On a map: whether an attack of somebody's gets to a place before their turn is over, walking first. */
-  const gets = (by: number, a: Attack, to: Stand | undefined): boolean => {
+  const highOf = (x: number): number => once(`high ${x}`, () => heightOf(lasting, x));
+  /** Whether an attack of somebody's gets that high before their turn is over, and on a map to a place, walking first. */
+  const gets = (by: number, a: Attack, to: Stand | undefined, high: number): boolean => {
+    if (a.reach !== "ranged" && Math.abs(high - highOf(by)) > reachFeet(a.span) + (vitals.get(by)!.fly?.feet ?? 0)) return false;
     const from = placeOf(by);
     if (!from || !to) return true;
     const feet = feetApart(from, to);
     if (a.reach === "ranged") return feet <= (rangeOf(a.span)?.long ?? 60);
     return feet <= reachFeet(a.span) + (heldBy(lasting, by).length > 0 ? 0 : vitals.get(by)!.speed);
   };
-  const incomingOf = (x: number, at: Stand | undefined = placeOf(x)): Blow[] =>
+  const incomingOf = (x: number, at: Stand | undefined = placeOf(x), high: number = highOf(x)): Blow[] =>
     enemies.filter((f) => acts(f.personId)).flatMap((f) => {
       // On a map they go for whoever they get at, before anybody they would have to run to.
-      const inReach = mine.filter((y) => y.personId !== x && attacksOf(sheets.get(f.personId)!).some((a) => gets(f.personId, a, placeOf(y.personId)))).map((y) => y.personId);
+      const inReach = mine.filter((y) => y.personId !== x && attacksOf(sheets.get(f.personId)!).some((a) => gets(f.personId, a, placeOf(y.personId), highOf(y.personId)))).map((y) => y.personId);
       const mayBe = (y: number): boolean => up(y) && (y === x || !board || inReach.includes(y));
       const goes = once(`goes ${f.personId} ${x}`, () => pickTarget(state, f.personId, mayBe, turnsOn(world, storyId, f.personId))?.personId);
       const others = board ? inReach.length : mine.length - 1;
@@ -277,8 +282,8 @@ function deedsOf(m: Mind): Deed[] {
       // Behind something a shot finds less of them. Whoever walks up to them is stopped by nothing they stand behind.
       const from = placeOf(f.personId);
       const cover = at && from ? { none: 1, half: 0.8, "three-quarters": 0.55, total: 0.25 }[coverOf(board!.ground, from, at)] : 1;
-      const hand = turnOf(f.personId, x, (a) => a.reach !== "ranged" && gets(f.personId, a, at)).map((a) => blowOf(f.personId, x, a));
-      const shot = turnOf(f.personId, x, (a) => a.reach === "ranged" && gets(f.personId, a, at)).map((a) => blowOf(f.personId, x, a)).map((b) => ({ ...b, chance: b.chance * cover }));
+      const hand = turnOf(f.personId, x, (a) => a.reach !== "ranged" && gets(f.personId, a, at, high)).map((a) => blowOf(f.personId, x, a));
+      const shot = turnOf(f.personId, x, (a) => a.reach === "ranged" && gets(f.personId, a, at, high)).map((a) => blowOf(f.personId, x, a)).map((b) => ({ ...b, chance: b.chance * cover }));
       return (dealt(shot) > dealt(hand) ? shot : hand).map((b) => ({ ...b, chance: b.chance * share }));
     });
   const weighed = new Map<number, Weighed>();
@@ -813,6 +818,14 @@ function deedsOf(m: Mind): Deed[] {
       } });
     }
   }
+  // Nobody is to be got at, and somebody up in the air comes down to strike: a blow is ready for when they do
+  // (docs/rulebook.md R215, R236).
+  if (free(["action"]) && left.reaction && !deeds.some((d) => d.key.startsWith("attack/"))) {
+    const comes = could.filter((f) => highOf(f.personId) > highOf(id) && acts(f.personId) && attacksOf(sheets.get(f.personId)!).some((a) => a.reach !== "ranged" && gets(f.personId, a, placeOf(id), highOf(id))));
+    const hands = comes.length > 0 ? (readyView(world, storyId, id)?.attacks ?? []).filter((a) => a.how === "melee").flatMap((a) => attacksOf(sheet).find((x) => x.name === a.name) ?? []) : [];
+    const best = comes.flatMap((f) => hands.map((a) => ({ f, a, worth: 0.6 * harmWorth(weigh(f.personId), [blowOf(id, f.personId, a)]) }))).sort((a, b) => b.worth - a.worth)[0];
+    if (best) add({ key: "wait", worth: best.worth, takes: "action", says: `${me.name} waits for ${best.f.name} to come down.`, run: () => void grab(world, storyId, { personId: id, targetId: id, does: "ready", on: "near", attack: best.a.name, how: "melee" }, { writing: false }) });
+  }
   // ---- somebody they have lost sight of
 
   // Whoever is hidden is looked for once nobody in sight is left to go for (docs/rulebook.md R202, R210).
@@ -900,6 +913,18 @@ function deedsOf(m: Mind): Deed[] {
         landAt(world, storyId, { id, name: me.name }, gain.at);
       } });
     }
+  }
+
+  // Whoever flies goes up out of the reach of every hand on what is left of their feet, once their blows are struck:
+  // out of somebody's reach with Flyby alone, and otherwise where nobody stands by who would strike as they go
+  // (docs/rulebook.md R236). No higher than that takes, so that they come down again the turn after.
+  const wings = spent && left.blow === "" && grips.length === 0 ? wingsNow(world, storyId, id) : undefined;
+  if (wings && wings.feet > 0) {
+    const watched = feet ? feet.strikers.some((f) => feetApart(f, feet.walker) <= f.reach) : (stance.near.get(id)?.size ?? 0) > 0;
+    const hands = enemies.filter((f) => acts(f.personId)).map((f) => highOf(f.personId) + strikesFar(world, storyId, f.personId));
+    const to = Math.floor(Math.max(0, ...hands) / SQUARE_FEET) * SQUARE_FEET + SQUARE_FEET;
+    const gain = to > wings.height && to - wings.height <= wings.feet ? dealt(incomingOf(id)) - dealt(incomingOf(id, placeOf(id), to)) : 0;
+    if (gain > 0 && (!watched || hasFeature(sheet.features, "flyby"))) add({ key: "off", worth: gain * 0.8, takes: "free", says: `${me.name} is up in the air again, out of their reach.`, run: () => void toHeight(world, storyId, { personId: id, feet: to }, { writing: false }) });
   }
 
   // Whoever hides for a Bonus Action does it once their blows are struck: what comes at them has Disadvantage until

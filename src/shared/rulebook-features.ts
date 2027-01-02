@@ -224,6 +224,14 @@ export const FEATURES = [
     full: true,
   },
   {
+    id: "flyby",
+    name: "Flyby",
+    from: "A stat block's trait",
+    section: "",
+    does: "It gives nobody an Opportunity Attack when it flies out of their reach.",
+    full: true,
+  },
+  {
     id: "corrosive",
     name: "Corrosive Form",
     from: "A stat block's trait",
@@ -344,6 +352,8 @@ export function featuresFromStatBlock(block: { sections: readonly { title?: stri
   if (names.has("Pack Tactics")) out.push("pack-tactics");
   // "The dragon can breathe air and water." "The shark can breathe only underwater."
   if (["Amphibious", "Limited Amphibiousness", "Water Breathing"].some((n) => names.has(n))) out.push("breathes-water");
+  // "The owl doesn't provoke an Opportunity Attack when it flies out of an enemy's reach."
+  if (names.has("Flyby")) out.push("flyby");
   // monsters-a-z/black-pudding and gray-ooze. Only the pudding's says what touching it does: "A creature that hits the
   // pudding with a melee attack roll takes 4 (1d8) Acid damage."
   if (names.has("Corrosive Form")) out.push("corrosive");

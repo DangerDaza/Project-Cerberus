@@ -7,7 +7,7 @@
 // feature itself, because a rest, an attack and a casting each need to know
 // how things stand.
 
-import { withWings } from "../../shared/rulebook-aloft.ts";
+import { flightOf, goesBy } from "../../shared/rulebook-aloft.ts";
 import { ENDURE, GIANT, GIVEN_INSPIRATION, INSPIRATION, RESIST, backWords, classStateOf, leftOf, resourcesOf, usesOf, type ClassState, type Resource, type UseEvent, type UseState } from "../../shared/rulebook-classes.ts";
 import { PAGE } from "../../shared/rulebook-page.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -205,14 +205,19 @@ export function vitalsNow(world: WorldDb, storyId: number, personId: number, eve
   // times your Exhaustion level." Never below 0 (the line that answers).
   const tired = tiredFeet(counted.map((c) => c.name));
   const walks = vitals.speed + (on.includes("large-form") ? 10 : 0) + own.speed + lastingAmount(given, personId, "speed") - tired;
-  // spells/spell-descriptions/fly: "a Fly Speed of 60 feet". They go by whichever takes them farther, on the ground or off it.
-  const speed = held ? 0 : withWings(given, personId, walks, lastingAmount(given, personId, "speed") - tired);
+  // rules-glossary/rules-definitions/fly-speed. They go by whichever takes them farther, on the ground or off it
+  // (docs/rulebook.md R236). Held, they have wings still, and no feet to go on them.
+  const flight = flightOf(given, personId, vitals.fly, on, vitals.speed, walks - vitals.speed);
+  const by = goesBy(walks, flight);
+  const speed = held ? 0 : by.speed;
+  const fly = flight && { ...flight, feet: held ? 0 : flight.feet };
+  const afoot = held ? 0 : by.afoot;
   const weak = own.vulnerable.filter((kind) => !vitals.vulnerable.includes(kind));
   // spells/spell-descriptions/aid: "Each target's Hit Point maximum and current Hit Points increase by 5 for the duration."
   // And a Specter's Life Drain takes from it.
   const hpMax = vitals.hpMax + moved(vitals.hpMax, given, personId);
-  return added.length > 0 || weak.length > 0 || speed !== vitals.speed || ac !== vitals.ac || hpMax !== vitals.hpMax
-    ? { ...vitals, hpMax, ac, speed: Math.max(0, speed), resist: [...vitals.resist, ...added], vulnerable: [...vitals.vulnerable, ...weak] }
+  return added.length > 0 || weak.length > 0 || speed !== vitals.speed || ac !== vitals.ac || hpMax !== vitals.hpMax || fly || vitals.fly
+    ? { ...vitals, hpMax, ac, speed, ...(fly ? { fly } : {}), ...(afoot !== speed ? { afoot } : {}), resist: [...vitals.resist, ...added], vulnerable: [...vitals.vulnerable, ...weak] }
     : vitals;
 }
 

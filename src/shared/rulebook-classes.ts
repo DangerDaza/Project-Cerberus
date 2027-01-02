@@ -3253,7 +3253,7 @@ const ACTIONS: readonly ActionDef[] = [
     takes: "bonus",
     says: () => "A Bonus Action: draconic wings and a Fly Speed of 60 feet, for an hour or until they dismiss them.",
     blocked: (_s, now) => (now.on.includes("dragon-wings") ? "They have their wings already." : ""),
-    run: ({ now }) => ({ on: "dragon-wings", line: `Draconic wings unfold from ${now.who}'s back (Dragon Wings): for the next hour they can fly.`, notes: ["They last an hour: the app ends them with a rest, or when you end them."] }),
+    run: ({ now }) => ({ on: "dragon-wings", line: `Draconic wings unfold from ${now.who}'s back (Dragon Wings): for the next hour they can fly.`, notes: ["In a fight they go by them, up and down as well. They last an hour: the app ends them with a rest, or when you end them."] }),
   },
   {
     id: "dragon-wings-end",
@@ -3567,7 +3567,7 @@ const ACTIONS: readonly ActionDef[] = [
     run: ({ now }) => ({
       on: "draconic-flight",
       line: `${now.who} sprouts spectral wings on their back: for ten minutes, or until they retract them or cannot act, they can fly as fast as they walk.`,
-      notes: ["It ends with a rest or a new scene, or when you end it. The book also ends it if they have the Incapacitated condition: end it then."],
+      notes: ["In a fight they go by them, up and down as well. It ends with a rest or a new scene, when they cannot act, or when you end it."],
     }),
   },
   {

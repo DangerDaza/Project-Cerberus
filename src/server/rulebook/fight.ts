@@ -90,11 +90,11 @@ import { usesNow, vitalsNow } from "./used.ts";
 import { searchOut, searchView } from "./search.ts";
 import { sheetIn } from "./shape.ts";
 import { wieldable } from "./wield.ts";
-import { NO_GROUND, beginsOn, boardNow, groundAsked, groundBefore, joinsAt, mapView, runsNearer, setGround, spotFor, stepUp, walkOf, walkWay } from "./board.ts";
+import { NO_GROUND, beginsOn, boardNow, groundAsked, groundBefore, joinsAt, mapView, risesFor, runsNearer, setGround, spotFor, stepUp, walkOf, walkWay } from "./board.ts";
 import { areaFeet, type OnMap } from "../../shared/rulebook-board.ts";
 import { settleAreas } from "./zones.ts";
 import { settleBeads } from "./bead.ts";
-import { settleFalls } from "./height.ts";
+import { liesProne, settleFalls } from "./height.ts";
 import { ownGrounds } from "./grounds.ts";
 
 /** Everything a fight has done in a story as it stands, oldest first. A new scene ends a fight. */
@@ -295,7 +295,13 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   // A companion that was told nothing does no more than Dodge.
   const guards = [...ledBy(state, state.turn).filter((f) => noTurn(f.personId) === "led" && (turnLeftNow(world, storyId, f.personId)?.left.actions ?? 0) > 0).map((f) => ({ personId: f.personId, who: f.name })), ...also];
   const had = lastingNow(world, storyId);
-  write(world, storyId, sceneId, { type: "turn", ...next, note, ...(guards.length > 0 ? { guards } : {}) }, next.turn);
+  // rules-glossary/rules-definitions/prone-condition: "half your Speed (round down)", which is what they have on their
+  // feet, whatever they fly (docs/rulebook.md R236).
+  const rises = [next.turn, ...ledBy(state, next.turn).map((f) => f.personId)].flatMap((id) => {
+    const afoot = heightOf(had, id) > 0 ? undefined : vitalsNow(world, storyId, id).afoot;
+    return afoot && liesProne(world, storyId, id) ? [{ personId: id, feet: Math.floor(afoot / 2) }] : [];
+  });
+  write(world, storyId, sceneId, { type: "turn", ...next, note, ...(guards.length > 0 ? { guards } : {}), ...(rises.length > 0 ? { rises } : {}) }, next.turn);
   // A Banishment held for its whole minute keeps some for good (R172).
   banishedForGood(world, storyId, had);
 }
@@ -480,7 +486,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
   const safe = others.some((f) => !fells(f.personId));
   const barred = !stuck && others.length > 0 && !safe ? fells(others[0]!.personId) : undefined;
   // Whoever is up in the air is left alone by whoever has nothing that gets there, while somebody else can be reached (docs/rulebook.md R159).
-  const touches = (a: Attack, at: number): boolean => a.reach === "ranged" || !tooHigh(lastingNow(world, storyId), me.personId, { id: at, name: "" }, reachFeet(a.span));
+  const touches = (a: Attack, at: number): boolean => a.reach === "ranged" || !tooHigh(lastingNow(world, storyId), me.personId, { id: at, name: "" }, reachFeet(a.span)) || !!risesFor(world, storyId, me.personId, at, reachFeet(a.span));
   const high = (id: number): boolean => heightOf(lastingNow(world, storyId), id) !== heightOf(lastingNow(world, storyId), me.personId) && !attacksOf(sheetIn(world, storyId, me.personId)).some((a) => touches(a, id)) && castable(world, storyId, me.personId, "harm").length === 0;
   const low = others.some((f) => !high(f.personId));
   const picked = (id: number): boolean => free(id) && (!low || !high(id)) && (!close || near.has(id)) && (!open || !guarded(id)) && (!safe || !fells(id));

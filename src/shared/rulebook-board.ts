@@ -242,13 +242,16 @@ export interface Aim {
 /** What the map says of an attack from one place at another. `bodies`: everyone else who could stand in the way. */
 export function aimAt(ground: Ground, from: Stand, to: Stand, attack: { span: string }, how: "melee" | "ranged", bodies: readonly Stand[], names: { target: string }, gap = 0): Aim {
   // How much higher one of them is than the other counts as far as the squares between them do (rulebook-aloft.ts).
-  const feet = Math.max(feetApart(from, to), gap);
+  const flat = feetApart(from, to);
+  const feet = Math.max(flat, gap);
   const cover = coverOf(ground, from, to, bodies.filter((b) => b.personId !== from.personId && b.personId !== to.personId));
   const range = how === "ranged" ? rangeOf(attack.span) : null;
   const most = how === "melee" ? reachFeet(attack.span) : (range?.long ?? Number.POSITIVE_INFINITY);
   const problem =
     feet > most
-      ? how === "melee"
+      ? how === "melee" && flat <= most
+        ? `${names.target} is ${gap} feet higher or lower, and this strikes ${most} feet far. A blow can be got ready for when they come within reach.`
+        : how === "melee"
         ? `${names.target} is ${feet} feet away, and this strikes ${most} feet far. Walk up first.`
         : `${names.target} is ${feet} feet away, and this reaches ${most} feet at the most.`
       : cover === "total"
@@ -303,6 +306,25 @@ export interface WalkView {
   areas: AreaMet[];
   /** How many feet away they may appear, after a jump in a blink. */
   blink?: Blink;
+  /** How high up they are, and how many feet they have to go up or come down with. Left out for whoever does not fly. */
+  wings?: Wings;
+}
+
+export interface Wings {
+  height: number;
+  feet: number;
+}
+
+/**
+ * How high somebody who flies goes to get at another with so many feet of reach, by the fewest feet: no farther than
+ * it takes. Null when they have not the feet for it, and nothing when they get at them from where they are.
+ */
+export function riseTo(wings: Wings, at: number, reach: number): { to: number; feet: number } | null | undefined {
+  const far = Math.floor(reach / SQUARE_FEET) * SQUARE_FEET;
+  if (Math.abs(wings.height - at) <= reach) return undefined;
+  const to = wings.height < at ? at - far : at + far;
+  const feet = Math.abs(to - wings.height);
+  return feet > wings.feet ? null : { to, feet };
 }
 
 /** Whether a walk can take the Dash action now, beside the Disengage action where it slips away as well. */
@@ -349,6 +371,8 @@ export interface Way {
    * every square of such an area it comes onto, whether from outside it or from another square of it.
    */
   hurts: { by: number; source: string; step: number }[];
+  /** How high they are to be when they get there, on wings of their own or a spell's, and the feet that takes besides (docs/rulebook.md R236). */
+  rise?: { to: number; feet: number };
 }
 
 type Walks = Pick<WalkView, "walker" | "others" | "strikers"> & Partial<Pick<WalkView, "areas" | "feet">>;
@@ -565,10 +589,10 @@ export function ranAt(lines: readonly ((BoardLine & { tell?: { moved?: { personI
 }
 
 /** The line of a walk. `beside`: who of the other side they end beside. `feet`: what it cost them, where that is more than the way is long. */
-export function walkWords(who: string, long: number, beside: readonly string[], how: { dash?: boolean; crawls?: boolean; drags?: readonly string[]; feet?: number; /** Into and out of which areas it takes them. */ ends?: readonly string[] } = {}): string {
+export function walkWords(who: string, long: number, beside: readonly string[], how: { dash?: boolean; crawls?: boolean; /** On wings (docs/rulebook.md R236). */ flies?: boolean; drags?: readonly string[]; feet?: number; /** Into and out of which areas it takes them. */ ends?: readonly string[] } = {}): string {
   const list = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
-  const goes = how.crawls ? "crawls" : how.dash ? "runs" : "walks";
-  const cost = (how.feet ?? 0) > long ? ` (${how.feet} feet of movement)` : "";
+  const goes = how.crawls ? "crawls" : how.flies ? "flies" : how.dash ? "runs" : "walks";
+  const cost = (how.feet ?? 0) > long ? ` (${how.feet} feet of movement)` : how.flies && how.dash ? " at full speed" : "";
   return `${who} ${goes} ${long} feet${cost}${how.drags?.length ? `, dragging ${list(how.drags)} along` : ""}${how.ends?.length ? `, ${how.ends.join(" and ")}` : ""}${beside.length > 0 ? `, and stands beside ${list(beside)}` : ""}.`;
 }
 

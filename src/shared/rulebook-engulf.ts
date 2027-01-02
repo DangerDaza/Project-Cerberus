@@ -101,7 +101,8 @@ export function swathsOf(ground: Ground, w: Walks, feet: number, over: Over, roo
   const walked = walkedGround(ground, w.areas ?? []);
   const me = { ...w.walker, x: from.x, y: from.y };
   // Nobody keeps it out of their space by standing there, as an enemy would anybody else.
-  const met: Other[] = w.others.map((o) => ({ ...o, helpless: true }));
+  // Whoever is up over its top is out of its way (docs/rulebook.md R236).
+  const met: Other[] = w.others.filter((o) => !o.off).map((o) => ({ ...o, helpless: true }));
   const meets = (at: Square): Other[] => met.filter((o) => overlap({ ...me, ...at }, o));
   interface State { at: Square; feet: number; path: Square[]; caught: number[] }
   const open: State[] = [{ at: { x: me.x, y: me.y }, feet: 0, path: [], caught: [] }];

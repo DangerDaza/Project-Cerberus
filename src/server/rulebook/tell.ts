@@ -52,6 +52,7 @@ import { sheetIn } from "./shape.ts";
 import { wieldable } from "./wield.ts";
 import { boardNow, walkOf, walkWay } from "./board.ts";
 import { bestSpot, standOf, waysOf, type Way } from "../../shared/rulebook-board.ts";
+import { hasFeature } from "../../shared/rulebook-features.ts";
 import { squaresApart } from "../../shared/rulebook-map.ts";
 
 const TELL_MS = 60_000;
@@ -265,7 +266,8 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     const leaves = mover && read.feet > 0 && !(read.near === null && read.feet <= 5) ? beside.filter((id) => !near.includes(id)) : [];
     const moved = mover && read.feet > 0 ? { moved: { personId: mover.personId, left: leaves, near } } : {};
     const slips = now && read.slips ? { slips: { personId: now.personId, who: name } } : {};
-    const flies = other !== undefined && sheetOf(world, other.personId).companion?.flyby === true;
+    // "The owl doesn't provoke an Opportunity Attack when it flies out of an enemy's reach."
+    const flies = (other !== undefined && sheetOf(world, other.personId).companion?.flyby === true) || (mover !== undefined && hasFeature(sheetIn(world, storyId, mover.personId).features, "flyby"));
     // "A creature that you can see": whoever is Invisible gives nobody an opening as they leave.
     const unseen = mover !== undefined && countedConditions(world, storyId, mover.personId).some((c) => bookCondition(c.name)?.key === "invisible");
     // Nor to somebody who cannot see them through the fog one of them stands in (docs/rulebook.md R116).

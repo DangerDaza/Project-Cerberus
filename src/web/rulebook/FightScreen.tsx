@@ -6,7 +6,7 @@
 
 import { DOUSE, douseDoes, onFire } from "../../shared/rulebook-fire.ts";
 import { COMPULSION, DRIVES, EYEBITE, sizeNow, sleepOf } from "../../shared/rulebook-mind.ts";
-import { gapOf, heightOf, HIGHEST, LIFT_FEET, liftedAlready, liftedBy, wingsOf, withWings } from "../../shared/rulebook-aloft.ts";
+import { gapOf, heightOf, HIGHEST, LIFT_FEET, liftedAlready, liftedBy, flightOf, goesBy } from "../../shared/rulebook-aloft.ts";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { UNARMED, attacksOf, damageWords, howOf, type Attack, type AttackRequest } from "../../shared/rulebook-attack.ts";
 import { classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
@@ -604,13 +604,12 @@ export function FightScreen({
     });
   // Up in the air (docs/rulebook.md R159): whoever flies goes up and down on their feet, and whoever holds Levitate moves whom they have up.
   const floats = liftedBy(lasting, fight.turn);
-  const airs = [...(wingsOf(lasting, fight.turn) && floats?.personId !== fight.turn ? [{ id: fight.turn, wings: true }] : []), ...(floats ? [{ id: floats.personId, wings: false }] : [])];
   const [heights, setHeights] = useState<Record<number, number>>({});
   const airWhy = (id: number, wings: boolean): string => (wings ? "" : liftedAlready(lines.map((m) => m.dice), fight.turn) ? "It has moved them this turn already." : id === fight.turn ? "" : missing(left, true, ["action"]));
   /** The heights they can be at after it, highest first. */
   const airTo = (id: number, wings: boolean): number[] => {
     const at = heightOf(lasting, id);
-    const far = wings ? feetLeft(left, pace) : LIFT_FEET;
+    const far = wings ? feetLeft(left, pinned ? 0 : Math.max(0, (flight?.feet ?? 0) - slowedBy(stance, fight.turn))) : LIFT_FEET;
     const out: number[] = [];
     for (let h = Math.min(HIGHEST, at + far); h >= Math.max(0, at - far); h--) if (h % 5 === 0 && h !== at) out.push(h);
     return out;
@@ -681,9 +680,12 @@ export function FightScreen({
   const pinned = (outside(lasting, fight.turn) && !climb) || (book.counted[fight.turn] ?? []).some((c) => SPEED_ZERO.has(bookCondition(c)?.key ?? ""));
   // What Exhaustion takes off their Speed: 5 feet for each level (docs/rulebook.md R126).
   const tired = tiredFeet(book.counted[fight.turn] ?? []);
-  const walks = vitalsOf(sheet).speed - tired + ((book.uses ?? []).some((u) => u.personId === fight.turn && u.on.some((o) => o.id === "large-form")) ? 10 : 0) + ownGiven(classStateOf(sheet), (book.uses ?? []).find((u) => u.personId === fight.turn)?.on.map((o) => o.id) ?? []).speed + lastingAmount(lasting, fight.turn, "speed");
+  const turnedOn = (book.uses ?? []).find((u) => u.personId === fight.turn)?.on.map((o) => o.id) ?? [];
+  const walks = vitalsOf(sheet).speed - tired + (turnedOn.includes("large-form") ? 10 : 0) + ownGiven(classStateOf(sheet), turnedOn).speed + lastingAmount(lasting, fight.turn, "speed");
   // Whoever flies has the feet of that, as the app counts them (src/server/rulebook/used.ts).
-  const pace = pinned ? 0 : Math.max(0, withWings(lasting, fight.turn, walks, lastingAmount(lasting, fight.turn, "speed") - tired) - slowedBy(stance, fight.turn));
+  const flight = flightOf(lasting, fight.turn, vitalsOf(sheet).fly, turnedOn, vitalsOf(sheet).speed, walks - vitalsOf(sheet).speed);
+  const pace = pinned ? 0 : Math.max(0, goesBy(walks, flight).speed - slowedBy(stance, fight.turn));
+  const airs = [...(flight && !grounded(fight.turn) && floats?.personId !== fight.turn ? [{ id: fight.turn, wings: true }] : []), ...(floats ? [{ id: floats.personId, wings: false }] : [])];
   const feet = feetLeft(left, pace);
   /** Expeditious Retreat is on them and their Bonus Action is there: that takes the Dash action (docs/rulebook.md R144). */
   const sprint = left.bonus && (lastingSprint(lasting, fight.turn) || quickOf(sheet).dash);

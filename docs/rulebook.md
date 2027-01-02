@@ -10717,8 +10717,8 @@ may carry `dashes: true`, a walk on a map `sprint: true`.
 **Not done.** (Off a map, running and slipping away told in one breath
 take one thing of the turn each since R203.) A Rogue's or a Monk's run told to the narrator takes what the narrator
 writes for it, the action unless it writes the Bonus Action (R56). The
-Dash action with a Fly Speed or a Swim Speed in place of their Speed.
-The app's own fighters do not cast the spell by themselves.
+Dash action with a Swim Speed in place of their Speed (with a Fly Speed it
+is one since R236). The app's own fighters do not cast the spell by themselves.
 
 Tests: `tests/unit/rulebook-expeditious-retreat.test.ts` (24),
 `tests/unit/rulebook-spell-leaves.test.ts`,
@@ -14239,8 +14239,8 @@ of Smothering. Now a fight keeps who clings to whom.
   “While Grappled, the target has the Restrained condition and can’t be targeted by the crocodile’s Tail.”
 
 Not done: holding one’s breath before it runs out, since all of these take it at once; a party
-member who acts alone pulls nothing off a friend yet; a Stirge flies and a Darkmantle too, and the
-app has them go by the Speed on their sheet.
+member who acts alone pulls nothing off a friend yet. (A Stirge flies and a Darkmantle too: they do
+since R236.)
 
 Code: `src/shared/rulebook-clings.ts`, `src/server/rulebook/clings.ts`, `attached` and `choking` in
 `src/shared/rulebook-lasting.ts`, `clings` and `smothers` in `src/shared/rulebook-rider.ts`, `sure`
@@ -14840,3 +14840,69 @@ Code: `src/shared/rulebook-engulf.ts` (reading, the way it takes, what it leaves
 (going there), `src/server/rulebook/acts.ts` (the action), `src/server/rulebook/breakfree.ts` (getting out). Tests:
 `tests/unit/rulebook-engulf.test.ts`, `tests/e2e/13-rulebook-engulf.spec.ts`. With the stand-in only: no real AI
 has told a fight with one of these.
+
+## R236. Wings of their own
+
+112 creatures of the book have a Fly Speed, and until now they walked. Now they go by it, and so do a Dragonborn
+with *Draconic Flight* and a Sorcerer with *Dragon Wings*, as somebody under *Fly* did already (R159).
+
+**On a sheet.** A Fly Speed stands beside the Speed, with whether they can hover: a stat block brings its own, a
+form of Wild Shape has the beast’s, and the sheet has a box and a tick for both. Three stat blocks have one only
+now and then: the Giant Insect (a wasp), the Otherworldly Steed (at a higher spell slot) and the Swarm of Insects
+(climbing or flying). Theirs is not guessed at. The sheet is made without it and says so, and whoever plays them
+writes it in (pick 1512).
+
+**How far.** “If you have more than one speed, choose which one to use when you move”. The app chooses whichever
+takes them farther, and the wings where both take them as far (pick 1513): an owl with 5 feet on foot and 60 in
+the air has 60. “If an effect increases or decreases your Speed for a time, any special speed you have increases
+or decreases by an equal amount for the same duration.” So what slows one slows the other. *Dragon Wings* gives
+“a Fly Speed of 60 feet”, and a Dragonborn has “a Fly Speed equal to your Speed.”
+
+**Over the ground and over heads.** On wings no square is Difficult Terrain. They pass over anybody no larger than
+Medium, and over anybody else as soon as they are as high above them as that one’s space is high. Nobody ends
+their way over somebody else’s head (picks 1514 and 1515). The line says that they fly.
+
+**Up and down** costs the feet it takes, out of the same turn, with *Fly there* on the fight’s screen. Somebody
+whose reach they leave by it strikes first. Walking up to somebody in the air goes up to them, and to somebody
+on the ground comes down to them, no farther than the reach of what they strike with asks. Going up comes before
+the way across and coming down after it (pick 1516). With somebody in their grip nobody goes up or down that way
+by themselves, since whom they hold would be left behind (pick 1517).
+
+**The fall.** “While flying, you fall if you have the Incapacitated or Prone condition or your Fly Speed is
+reduced to 0. You can stay aloft in those circumstances if you can hover.” So whoever is knocked over, held or
+struck down in the air falls at once: 1d6 for every 10 feet, and then they lie Prone. From less than 10 feet
+there is no die to roll, so it hurts nobody and leaves nobody on the ground (pick 1518). Somebody who hovers stays
+where they are. Whoever dies up there comes down, hovering or not. A Stirge that clings to somebody is held up by
+that, and somebody swallowed in the air is where the other one is.
+
+**Prone** on the ground they crawl, on what they have on their feet, and getting up costs half of that: a Giant
+Owl gets up for 2 feet and has the rest of its wings (pick 1519).
+
+**Flyby.** “The owl doesn’t provoke an Opportunity Attack when it flies out of an enemy’s reach.” Seven stat
+blocks have it, each in the same words: the Flying Snake, Gargoyle, Giant Owl, Giant Wasp, Hippogriff, Owl and
+Pteranodon. It holds for walking on the map, for going up, and for a way told to the narrator.
+
+**The app’s own fliers** come up after somebody who flies when they have the feet for it. Once their blows are
+struck they go up out of the reach of every hand, 5 feet higher than the longest of them, if that spares them
+something: with Flyby from beside anybody, and without it only where nobody would strike as they go (pick 1520).
+The turn after they come down again. Something without a mind, as the Gargoyle is, stays where it struck. So does
+everybody in a world where enemies fight plainly.
+
+**Waiting for them.** A blow got ready (R215) for when somebody comes within reach falls as they come down, and
+before their own. One that waits for them to attack falls before they are up again. People on the player’s side
+who think for themselves get a blow ready by themselves when there is nobody they can get at and somebody in the
+air who will come down to strike, and so do the app’s own enemies, but for beasts and things without a mind
+(pick 1521). Somebody too high up to be struck is said to be higher or lower, and that a blow can be got ready.
+
+*Take it back* takes off a rise and a walk like any other.
+
+Not done: a way across *Grease* or *Spike Growth* on wings is still on the ground unless they go up 5 feet first;
+carrying off whoever is held, as a Roc does; the wings of an Imp, a Quasit or a Vampire in another shape;
+Swim, Climb and Burrow Speeds; the 40 feet a familiar can have from *Investment of the Chain Master*, which can be
+written on its sheet; how high a room is; going only part of the way up to somebody out of reach.
+
+Code: `flightOf`, `goesBy` and `fallsNow` in `src/shared/rulebook-aloft.ts`, `readFly` in
+`src/shared/rulebook-full.ts`, `vitalsNow` in `src/server/rulebook/used.ts`, `src/server/rulebook/height.ts`
+(up, down and the fall), `walkOf`, `walkWay` and `spotFor` in `src/server/rulebook/board.ts`, `metHigher` in
+`src/server/rulebook/ready.ts`. Tests: `tests/unit/rulebook-wings.test.ts`,
+`tests/e2e/13-rulebook-wings.spec.ts`. With the stand-in only: no real AI has told a fight with a flier.

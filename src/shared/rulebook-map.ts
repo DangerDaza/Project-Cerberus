@@ -94,6 +94,8 @@ export interface Other extends Stand {
   ally: boolean;
   /** They have the Incapacitated condition, whether by a blow or by a spell. */
   helpless: boolean;
+  /** Whoever goes past them on wings, or they themselves, is high enough over the other to touch nothing of them (docs/rulebook.md R236). */
+  off?: true;
 }
 
 export interface Walker extends Stand {
@@ -134,7 +136,7 @@ export function stepCost(g: Ground, me: Walker, others: readonly Other[], from: 
   // Past the corner of what fills its space nobody cuts across: both ways round it have to be open.
   if (from.x !== to.x && from.y !== to.y && (!fits(g, { x: to.x, y: from.y }, me.size) || !fits(g, { x: from.x, y: to.y }, me.size))) return null;
   const here: Space = { ...to, size: me.size };
-  const met = others.filter((o) => overlap(here, o));
+  const met = others.filter((o) => !o.off && overlap(here, o));
   if (met.some((o) => !passes(me, o))) return null;
   // rules-glossary/rules-definitions/frightened-condition: "You can't willingly move closer to the source of fear."
   if ((me.fears ?? []).some((f) => squaresApart(here, f) < squaresApart({ ...from, size: me.size }, f))) return null;

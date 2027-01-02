@@ -200,7 +200,7 @@ export type FightEvent =
       why?: string;
     }
   /** The turn passes to `turn`, for the second time this round when `again`. `fresh` when that began a new round. `note` says why the one before did nothing, when the app played them. */
-  | { type: "turn"; turn: number; who: string; round: number; fresh: boolean; skipped: Skipped[]; note: string; again?: true; /** The companions of whoever had the turn before that were told nothing in it: they do no more than guard themselves. */ guards?: { personId: number; who: string }[] }
+  | { type: "turn"; turn: number; who: string; round: number; fresh: boolean; skipped: Skipped[]; note: string; again?: true; /** The companions of whoever had the turn before that were told nothing in it: they do no more than guard themselves. */ guards?: { personId: number; who: string }[]; /** What getting up from the ground takes, in feet, for whoever goes by wings: half of what they have on their feet, and not of what they fly (docs/rulebook.md R236). */ rises?: { personId: number; feet: number }[] }
   /** Someone joins a fight that is on, with their own roll. */
   | { type: "join"; fighter: Fighter }
   /** Someone is out of it: fled, yielded, taken away. `turn` and `round` are how it stands afterwards; `over` when that left nobody to fight, `ran` when they turned their back and ran. */

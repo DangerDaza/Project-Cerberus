@@ -81,8 +81,15 @@ export interface Vitals {
   hpMax: number;
   /** playing-the-game/d20-tests/attack-rolls/armor-class. */
   ac: number;
-  /** Walking speed, in feet. */
+  /** Walking speed, in feet. As it is now (`vitalsNow`): what they go by, which is their wings' where those take them farther. */
   speed: number;
+  /**
+   * rules-glossary/rules-definitions/fly-speed: "A Fly Speed can be used to travel through the air." In feet, and
+   * whether they can hover. A stat block prints it behind the walking Speed: "5 ft., Fly 40 ft. (hover)".
+   */
+  fly?: FlySpeed;
+  /** As it is now: what they have on their feet, where they go by another speed. Never kept on a sheet. */
+  afoot?: number;
   /** What they add to an Initiative roll: the Dexterity modifier unless a stat block prints another. */
   initiative: number;
   /** playing-the-game/damage-and-healing/resistance-and-vulnerability: damage of these types is halved. */
@@ -109,6 +116,14 @@ export interface Vitals {
    * spends none.
    */
   hitDice?: HitDice;
+}
+
+/** So many feet on the wing, and whether they stay up with nothing to keep them there. */
+export interface FlySpeed {
+  feet: number;
+  hover?: true;
+  /** As it is now: a spell gave it to them (Fly), and it is no wings of theirs. Never kept on a sheet. */
+  spell?: true;
 }
 
 /** So many Hit Point Dice of one size, as "5d8". */
@@ -203,7 +218,8 @@ export function ownVitals(sheet: Sheet): Vitals {
 export function vitalsOf(sheet: Sheet): Vitals {
   const vitals = ownVitals(sheet);
   const slower = hindersOf(sheet).slower;
-  return slower > 0 ? { ...vitals, speed: Math.max(0, vitals.speed - slower) } : vitals;
+  // rules-glossary/rules-definitions/speed: what takes from a Speed takes as much from every special one.
+  return slower > 0 ? { ...vitals, speed: Math.max(0, vitals.speed - slower), ...(vitals.fly ? { fly: { ...vitals.fly, feet: Math.max(0, vitals.fly.feet - slower) } } : {}) } : vitals;
 }
 
 /**
@@ -218,6 +234,8 @@ export function readVitals(raw: unknown): { vitals: Vitals } | { problem: string
   if (!whole(r.initiative, INITIATIVE_LOW, INITIATIVE_HIGH)) {
     return { problem: `The Initiative bonus should be a whole number from ${INITIATIVE_LOW} to ${INITIATIVE_HIGH}.` };
   }
+  const wings = (r.fly && typeof r.fly === "object" ? r.fly : null) as Record<string, unknown> | null;
+  if (wings && !whole(wings.feet, 0, SPEED_HIGH)) return { problem: `Fly Speed should be a whole number of feet from 0 to ${SPEED_HIGH}.` };
   const dice = readHitDice(r.hitDice);
   if ("problem" in dice) return dice;
   const types = (v: unknown): DamageType[] => {
@@ -231,6 +249,7 @@ export function readVitals(raw: unknown): { vitals: Vitals } | { problem: string
       hpMax: r.hpMax,
       ac: r.ac,
       speed: r.speed,
+      ...(wings && (wings.feet as number) > 0 ? { fly: { feet: wings.feet as number, ...(wings.hover === true ? { hover: true as const } : {}) } } : {}),
       initiative: r.initiative,
       resist: types(r.resist),
       immune: types(r.immune),
@@ -245,7 +264,7 @@ export function readVitals(raw: unknown): { vitals: Vitals } | { problem: string
 /** Vitals in a sentence or two, for a list of sheets. */
 export function vitalsWords(v: Vitals): string {
   return [
-    `Hit Points ${v.hpMax}, Armor Class ${v.ac}, speed ${v.speed} feet, Initiative ${signed(v.initiative)}.`,
+    `Hit Points ${v.hpMax}, Armor Class ${v.ac}, speed ${v.speed} feet${v.fly ? `, ${flyWords(v.fly)}` : ""}, Initiative ${signed(v.initiative)}.`,
     v.resist.length > 0 ? `Resists ${v.resist.join(", ")}.` : "",
     v.immune.length > 0 ? `Immune to ${v.immune.join(", ")}.` : "",
     v.vulnerable.length > 0 ? `Vulnerable to ${v.vulnerable.join(", ")}.` : "",
@@ -257,6 +276,9 @@ export function vitalsWords(v: Vitals): string {
     .join(" ");
 }
 
+/** "Fly Speed 40 feet (hover)", for a sheet's own lines. */
+export const flyWords = (fly: FlySpeed): string => `Fly Speed ${fly.feet} feet${fly.hover ? " (hover)" : ""}`;
+
 /** "Conditions that never take hold: Exhaustion, Poisoned", for a sheet's own lines. */
 export const proofWords = (keys: readonly string[]): string => `Conditions that never take hold: ${keys.map(conditionName).join(", ")}`;
 
@@ -267,11 +289,23 @@ export type StatBlockVitals = Pick<CreatureEntry, "name" | "abilities" | "fields
 const within = (n: number, low: number, high: number): number => Math.min(high, Math.max(low, Math.round(n)));
 
 /**
+ * The Fly Speed a stat block prints: "10 ft., Fly 40 ft.", "5 ft., Fly 40 ft. (hover)". One that depends on something
+ * else ("Fly 40 ft. (Wasp only)", "Climb or Fly 20 ft.") is none, and is answered as `partly`.
+ */
+export function readFly(speed: string): { fly?: FlySpeed; partly?: string } {
+  const m = /(^|, |\bor )Fly (\d+) ft\.(?: \(([^)]*)\))?/.exec(speed);
+  if (!m) return {};
+  const said = (m[3] ?? "").trim();
+  if (m[1] === "or " || (said !== "" && said !== "hover")) return { partly: /(?:\w+ or )?Fly[^,]*/.exec(speed)![0].trim() };
+  return { fly: { feet: within(Number(m[2]), 0, SPEED_HIGH), ...(said === "hover" ? { hover: true as const } : {}) } };
+}
+
+/**
  * The vitals a stat block prints. A handful of creatures that a spell calls
  * up have numbers that depend on the spell or on whoever cast it; for those
  * the sheet starts at the lowest the book's line allows and a note says so.
- * Only the walking speed is kept: flying, swimming and the rest stay in the
- * book.
+ * Of the speeds the walking one and the Fly Speed are kept: swimming,
+ * climbing and burrowing stay in the book.
  */
 export function vitalsFromStatBlock(block: StatBlockVitals): { vitals: Vitals; notes: string[] } {
   const notes: string[] = [];
@@ -298,6 +332,10 @@ export function vitalsFromStatBlock(block: StatBlockVitals): { vitals: Vitals; n
 
   const walking = /^\s*(\d+)\s*ft/.exec(block.fields.Speed ?? "")?.[1];
   const speed = within(walking ? Number(walking) : COMMONER_SPEED, 0, SPEED_HIGH);
+  const flies = readFly(block.fields.Speed ?? "");
+  if (flies.partly) {
+    notes.push(`The rule book gives ${block.name} a Fly Speed that depends on something else (“${flies.partly}”). This sheet leaves it out: write it under “Fly Speed” when it holds.`);
+  }
   const hitDice = hitDiceFromStatBlock(block);
   // "Immunities Poison; Exhaustion, Poisoned": the damage types, and the conditions that never take hold of it.
   const conditions = readConditions(block.fields.Immunities ?? "");
@@ -310,6 +348,7 @@ export function vitalsFromStatBlock(block: StatBlockVitals): { vitals: Vitals; n
       hpMax,
       ac,
       speed,
+      ...(flies.fly ? { fly: flies.fly } : {}),
       initiative,
       resist: readDamageTypes(block.fields.Resistances ?? ""),
       immune: readDamageTypes(block.fields.Immunities ?? ""),
