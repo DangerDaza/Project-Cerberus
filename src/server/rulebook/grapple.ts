@@ -12,6 +12,7 @@ import { climbsOut } from "./swallow.ts";
 import { settleAreas } from "./zones.ts";
 import { douse } from "./fire.ts";
 import { cutWeb } from "./web.ts";
+import { stanch } from "./wound.ts";
 import { giveOrder, shakeAwake } from "./mind.ts";
 import { sizeNow } from "../../shared/rulebook-mind.ts";
 import { UNARMED, ATTACK_EFFECTS, attacksOf, conditionsFor, PLAIN_ATTACK, planAttack } from "../../shared/rulebook-attack.ts";
@@ -127,6 +128,8 @@ export function grab(world: WorldDb, storyId: number, raw: unknown, opts: { writ
   if (r.does === "wake") return shakeAwake(world, storyId, raw, opts);
   // And putting out a fire on somebody (fire.ts): an action, with no die in it.
   if (r.does === "douse") return douse(world, storyId, raw, opts);
+  // And closing a wound that bleeds on (wound.ts): an action and a Wisdom (Medicine) check.
+  if (r.does === "stanch") return stanch(world, storyId, raw, opts);
   // And an attack at the web that holds somebody (web.ts).
   if (r.does === "cut") return cutWeb(world, storyId, raw, opts);
   if (r.does === "height") return toHeight(world, storyId, raw, opts);

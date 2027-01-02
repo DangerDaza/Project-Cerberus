@@ -12,6 +12,7 @@ import { useSaveLine, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { outCame, outTries, stingWhy } from "../../shared/rulebook-engulf.ts";
 import { ledBy } from "../../shared/rulebook-fight.ts";
 import { BURNING } from "../../shared/rulebook-fire.ts";
+import { WOUND } from "../../shared/rulebook-wound.ts";
 import { feebleDie, feebleDamageWhy, lastingFeeble, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { ABILITY_NAME, bookCondition } from "../../shared/rulebook-play.ts";
 import { damageTypeFrom, eventLine } from "../../shared/rulebook-full.ts";
@@ -239,12 +240,16 @@ function hurtAtStart(world: WorldDb, storyId: number, g: Given): void {
   const dice = Array.from({ length: starts.count }, () => dieOf(g.by, starts.sides));
   // A fire's damage is its own, and nobody's who lit it (docs/rulebook.md R219).
   const fire = g.what === "burning";
-  const feeble = fire ? undefined : lastingFeeble(lastingNow(world, storyId), g.by);
+  // And what a wound takes is no damage, of nobody's: whoever has no Hit Points left has none to lose (docs/rulebook.md R262).
+  const bled = g.what === "bleeding";
+  if (bled && standingNow(world, storyId, g.personId).hp <= 0) return;
+  const name = fire ? BURNING : bled ? WOUND : g.source;
+  const feeble = fire || bled ? undefined : lastingFeeble(lastingNow(world, storyId), g.by);
   const off = feeble ? dieOf(g.by, feebleDie(feeble)) : 0;
   const amount = Math.max(0, dice.reduce((a, b) => a + b, starts.plus ?? 0) - off);
-  const why = [startsWhy(fire ? BURNING : g.source, dice, starts.sides, starts.plus), ...(feeble ? [feebleDamageWhy(feeble, off)] : [])];
+  const why = [startsWhy(name, dice, starts.sides, starts.plus), ...(feeble ? [feebleDamageWhy(feeble, off)] : [])];
   try {
-    if (amount > 0) changeHitPoints(world, storyId, { personId: g.personId, action: "damage", amount, kind: starts.kind }, { writing: false, why, began: true, from: fire ? BURNING : g.source });
+    if (amount > 0) changeHitPoints(world, storyId, { personId: g.personId, action: "damage", amount, kind: starts.kind }, { writing: false, why, began: true, from: name, bled });
     else writeRoll(world, { storyId, sceneId: scene.id, text: `${why.join(" ")} It does ${g.who} no harm.`, data: { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, began: true, tell: { who: "", you: "", says: `${why.join(" ")} It does ${g.who} no harm.` } } });
   } catch (err) {
     // Whoever is dead already, or no longer in the scene, takes nothing, and the turn goes on.

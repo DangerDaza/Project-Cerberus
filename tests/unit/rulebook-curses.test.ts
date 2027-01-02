@@ -369,6 +369,91 @@ describe("a lamia's touch", () => {
   });
 });
 
+describe("a poison that doesn't pass by itself", () => {
+  const sick = (x: SpellFight) => x.held(x.sarah).filter((g) => g.what === "poisoned");
+
+  it("is a Death Dog's, which a saving throw a day throws off and a failed one makes worse", async () => {
+    const x = await against("Death Dog");
+    x.hit(x.walter, x.sarah, "Bite");
+    expect(x.last().text).toContain("Saving throw for Sarah, Constitution: d20 rolled 10, total 10 against 12. Failed. Sarah is sick with it, and it will not pass by itself.");
+    expect(sick(x)).toMatchObject([{ lasts: true, curse: { sick: true, keeps: true } }]);
+    // Bitten again: what asked for a first failure asks for the next.
+    x.until(x.sam);
+    x.until(x.walter);
+    x.hit(x.walter, x.sarah, "Bite");
+    expect(x.last().text).toContain("It goes deeper into Sarah, and more of their life goes with it.");
+    expect(sick(x)).toHaveLength(1);
+    expect(maxOf(x, x.sarah)).toBe(58);
+    over(x);
+    rest(x, "long", [x.sarah]);
+    expect([maxOf(x, x.sarah), x.hp(x.sarah)]).toEqual([58, 58]);
+    later(x, 16);
+    x.d20s(8, 15);
+    settleDays(x.t.world, x.storyId);
+    expect(x.last().text).toBe("Bite. A day has gone by. Saving throw for Sarah, Constitution: d20 rolled 8, total 8 against 12. Failed. It takes more of Sarah's life.");
+    expect(maxOf(x, x.sarah)).toBe(56);
+    later(x, 48);
+    settleDays(x.t.world, x.storyId);
+    expect(x.last().text).toBe("Bite. 2 days have gone by. Saving throw for Sarah, Constitution: d20 rolled 15, total 15 against 12. Succeeded. Sarah is over it.");
+    expect(sick(x)).toEqual([]);
+    // And what it took comes back with the next Long Rest.
+    expect(maxOf(x, x.sarah)).toBe(56);
+    rest(x, "long", [x.sarah]);
+    expect(maxOf(x, x.sarah)).toBe(60);
+  });
+
+  it("is an Otyugh's, which asks for one each morning and gives all of it back as it ends", async () => {
+    const x = await against("Otyugh");
+    x.hit(x.walter, x.sarah, "Bite");
+    expect(x.last().text).toContain("Sarah is sick with it, and it will not pass by itself.");
+    expect(sick(x)).toHaveLength(1);
+    over(x);
+    rest(x, "long", [x.sarah]);
+    expect(x.last().text).toBe("Bite. The night is over. Saving throw for Sarah, Constitution: d20 rolled 10, total 10 against 15. Failed. It takes more of Sarah's life.");
+    expect([maxOf(x, x.sarah), x.hp(x.sarah)]).toEqual([58, 58]);
+    later(x, 20);
+    rest(x, "long", [x.sarah]);
+    expect(maxOf(x, x.sarah)).toBe(56);
+    later(x, 20);
+    x.d20s(18);
+    rest(x, "long", [x.sarah]);
+    expect(x.last().text).toContain("Succeeded. Sarah is over it.");
+    expect(sick(x)).toEqual([]);
+    expect(maxOf(x, x.sarah)).toBe(60);
+  });
+
+  it("is no curse, and is cured as any poison is", async () => {
+    const x = await against("Otyugh", {}, ["Remove Curse", "Lesser Restoration"]);
+    x.hit(x.walter, x.sarah, "Bite");
+    over(x);
+    rest(x, "long", [x.sarah]);
+    expect(maxOf(x, x.sarah)).toBe(58);
+    x.cast("Remove Curse", [x.sarah]);
+    expect(x.last().text).toContain("No curse is on Sarah, and nothing ends.");
+    expect(sick(x)).toHaveLength(1);
+    x.cast("Lesser Restoration", [x.sarah]);
+    expect(sick(x)).toEqual([]);
+    expect(maxOf(x, x.sarah)).toBe(60);
+  });
+
+  it("does nothing to whoever cannot be Poisoned", async () => {
+    const x = await against("Otyugh", { sarah: { vitals: vitals(60, { proof: ["poisoned"] }) } });
+    x.hit(x.walter, x.sarah, "Bite");
+    expect(sick(x)).toEqual([]);
+  });
+
+  it("kills whoever has nothing of their maximum left", async () => {
+    const x = await against("Death Dog", { sarah: { vitals: vitals(5) } });
+    x.hit(x.walter, x.sarah, "Bite");
+    heal(x, x.sarah, 4);
+    over(x);
+    later(x, 24 * 5);
+    settleDays(x.t.world, x.storyId);
+    expect(x.last().text).toContain("Bite. Sarah has wasted away, and dies of it.");
+    expect(standingIn(x.t.world, x.storyId, x.sarah).standing.state).toBe("dead");
+  });
+});
+
 describe("what keeps the good of a rest from them", () => {
   it("is a rakshasa's touch, for both rests, until it is lifted", async () => {
     const x = await against("Rakshasa", { sarah: { vitals: vitals(60, { hitDice: { count: 5, die: 8 } }) } });

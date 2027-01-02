@@ -278,6 +278,8 @@ const STEPS: readonly Step[] = [
   step(`${T} has the (${MANY}) conditions? until the end of its turn`, (m, now) => void now.leaves.push(...conditionsIn(m[1]!).map((what) => ({ what, until: "turn" as const })))),
   step(`${T} has the (${MANY}) conditions? for 1 hour`, (m, now) => void now.leaves.push(...conditionsIn(m[1]!).map((what) => ({ what, until: "fight" as const, minutes: 60 })))),
   step(`${T} is cursed for 1 hour\\. Until the curse ends, the target has the (${MANY}) conditions?`, (m, now) => void now.leaves.push(...conditionsIn(m[1]!).map((what) => ({ what, until: "fight" as const, minutes: 60, cursed: true as const })))),
+  // A Horned Devil's Infernal Tail (docs/rulebook.md R262).
+  step(`(?:and )?the target receives an infernal wound if it doesn't have one\\. While wounded, the target loses \\d+ \\((\\d+)d(\\d+)\\) Hit Points at the start of each of its turns\\. The wound closes after 1 minute, after a spell restores Hit Points to the target, or after the target or a creature within 5 feet of it takes an action to stanch the wound, doing so by succeeding on a DC (\\d+) Wisdom \\(Medicine\\) check`, (m, now) => void now.leaves.push({ what: "bleeding", until: "minute", starts: { count: Number(m[1]), sides: Number(m[2]), kind: "" }, stanch: Number(m[3]) })),
   step(`${T} has the (${MANY}) conditions? and repeats the save at the end of its next turn if it is still (?:${CONDITION}), ending the effect on itself on a success`, (m, now) => void now.leaves.push(...conditionsIn(m[1]!).map((what) => ({ what, until: "their-end" as const, again: true as const })))),
   step(`${T} has the (${MANY}) conditions?(?: and ${AGAIN}|\\. At the end of each of its turns, the target repeats the save, ending the effect on itself on a success\\. After 1 minute, it succeeds automatically)`, (m, now) => void now.leaves.push(...conditionsIn(m[1]!).map((what) => ({ what, until: "minute" as const, again: true as const })))),
   step(`The target has Disadvantage on Strength-based D20 Tests and subtracts \\d+ \\((\\d+)d(\\d+)\\) from its damage rolls\\. It ${AGAIN}`, (m, now) => void now.leaves.push({ what: "enfeebled", until: "minute", again: true, dice: { count: Number(m[1]), sides: Number(m[2]) } })),
@@ -432,8 +434,8 @@ export function readAct(act: ActWords): Act | undefined {
   if (either !== undefined) {
     const drains = failOf(either)?.read.drains;
     if (drains) read.drains = { ...drains, either: true };
-    // "Being underwater doesn't grant Resistance to this Fire damage": the app knows no water.
-    else yours.push(either);
+    // "Being underwater doesn't grant Resistance to this Fire damage": nobody here has it for that, so there is nothing to say.
+    else if (!/^Being underwater doesn[\u2019']t grant Resistance to this \w+ damage\.?$/.test(either)) yours.push(either);
   }
   const success = said.get("Success") ?? "";
   const half = /^Half damage(?: only)?\.$/.test(success);

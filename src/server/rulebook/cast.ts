@@ -104,7 +104,7 @@ import { droppedThisTurn, heldMost, heldRule, isMark, markStrike, plainName } fr
 import { freeHands, sizesOver } from "../../shared/rulebook-grapple.ts";
 import { dismissSays, endable, fireInHand, goesOn, goneOut, laterWhy, noHandFor } from "../../shared/rulebook-goes-on.ts";
 import { tellLine } from "../../shared/rulebook-tell.ts";
-import { swallowedIn } from "../../shared/rulebook-swallow.ts";
+import { tetheredIn, tetheredWhy } from "../../shared/rulebook-swallow.ts";
 import { shareShots, shotCount, shotsWords, spellShots } from "../../shared/rulebook-shots.ts";
 import {
   META_WORDS,
@@ -1301,7 +1301,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   const now = lastingNow(world, storyId);
   for (const t of targets) if (!(entry.name === DISPEL && enclosedIn(now, t.id) && !outOfReach(now, caster, { ...t, id: -1 }))) mustReach(world, storyId, caster, t);
   // monsters-a-z/tarrasque: "A swallowed creature has the Blinded and Restrained conditions and can't teleport".
-  if (how !== "again" && blinksWith(entry.name) && swallowedIn(now, caster.id)?.stays) throw new UserError(`${caster.name} is inside ${world.getPerson(swallowedIn(now, caster.id)!.by)?.name ?? "what swallowed them"}, and cannot teleport out of it.`, 409);
+  const tether = how !== "again" && blinksWith(entry.name) ? tetheredIn(now, caster.id) : undefined;
+  if (tether) throw new UserError(tetheredWhy(caster.name, world.getPerson(tether.by)?.name ?? "What holds them", tether), 409);
   // spells/spell-descriptions/misty-step: "you teleport up to 30 feet to an unoccupied space you can see."
   if (how !== "again" && entry.name === "Misty Step") {
     const why = cannotSee(world, storyId, caster, { id: -1, name: "" });
@@ -1335,6 +1336,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   if (comes.length > 1) throw new UserError(`${DOOR} takes one other creature along, and no more.`);
   if (comes[0] && !opts.again) {
     const other = comes[0];
+    const fast = tetheredIn(now, other.id);
+    if (fast) throw new UserError(tetheredWhy(other.name, world.getPerson(fast.by)?.name ?? "What holds them", fast), 409);
     if (fightNow(world, storyId) && !sideWith(world, storyId, caster.id, other.id)) throw new UserError(`${other.name} is not willing: ${DOOR} takes along only somebody who is.`, 409);
     const at = board && standOf(board, other.id);
     if ((stand && at && feetApart(stand, at) > SQUARE_FEET) || gapOf(lastingNow(world, storyId), caster.id, other.id) > SQUARE_FEET) throw new UserError(`${other.name} is more than 5 feet from ${caster.name}, too far to come along.`, 409);

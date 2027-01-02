@@ -46,7 +46,7 @@ describe("what is read", () => {
     // Fifteen of them are Bonus Actions (rulebook-bonus.test.ts), seven swallow somebody
     // (rulebook-swallow.test.ts), four go over whoever is in the way (rulebook-engulf.test.ts and
     // rulebook-trample.test.ts), and one is sung (rulebook-song.test.ts).
-    expect(all).toBe(141);
+    expect(all).toBe(142);
     const left = printed.filter((p) => !read.get(p.creature)!.some((a) => p.name.startsWith(a.name)));
     expect(left.length + all).toBe(printed.length);
     for (const p of left) {

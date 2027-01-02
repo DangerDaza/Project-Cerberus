@@ -23,7 +23,7 @@ import { bookPartSpells, playViewSpells } from "./cast.ts";
 import { fightNow } from "./fight.ts";
 import { bookEvents, hitDiceLeftIn, requireFull, sceneIds, standingNow } from "./full.ts";
 import { spellEvents } from "./hold.ts";
-import { idleIn, selfIn, settleDays } from "./curses.ts";
+import { idleIn, selfIn, settleDays, settleNight } from "./curses.ts";
 import { lastingNow } from "./stance.ts";
 import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
 import { hpRaised, restBrings, useEvents, usesNow, vitalsNow } from "./used.ts";
@@ -454,7 +454,9 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
   const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, rest, ...(stops.length > 0 ? { stops } : {}), ...(cards.length > 0 ? { cards } : {}), ...(named.length > 0 ? { named } : {}) };
   writeRoll(world, { storyId, sceneId: scene.id, text: said.join(" "), data: roll });
   for (const f of fading) feyLeaves(world, storyId, f);
-  // A day more may have gone by with it, for whoever is cursed by the day.
+  // A poison that asks for its saving throw as they finish a Long Rest (docs/rulebook.md R261), and then the day that
+  // may have gone by with it, for whoever has something in them that goes by the day.
+  if (kind === "long") settleNight(world, storyId, rest.people ?? []);
   settleDays(world, storyId);
   return roll;
 }

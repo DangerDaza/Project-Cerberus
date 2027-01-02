@@ -28,6 +28,7 @@ import { ABILITY_NAME, abilityModifier, bookCondition, incapacitated, planCheck,
 import type { Reach } from "../../shared/rulebook-reach.ts";
 import { followsAlready, notSung, withstood } from "../../shared/rulebook-song.ts";
 import { leavesSays, stateSays } from "../../shared/rulebook-rider.ts";
+import { woundSays, woundedAlready } from "../../shared/rulebook-wound.ts";
 import { honedOn } from "../../shared/rulebook-spell-weapons.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
 import { swallowGives, swallowSays, swallowedBy } from "../../shared/rulebook-swallow.ts";
@@ -569,8 +570,10 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
     };
     const fits = (size: Sheet["size"]): boolean => size === undefined || sizesOver(sizedSheet(world, storyId, target.id), { size }) <= 0;
     const lays = (all: readonly Leaves[]): void => {
-      // Nobody is set on fire twice.
-      const { leaves, said: why } = heldOff(world, storyId, target, all.filter((l) => l.what !== "burning" || !on.some((g) => g.what === "burning" && g.personId === target.id)), person!.id);
+      // Nobody is set on fire twice, and nobody has two wounds that bleed on.
+      const twice = (what: Given["what"]): boolean => (what === "burning" || what === "bleeding") && on.some((g) => g.what === what && g.personId === target.id);
+      const { leaves, said: why } = heldOff(world, storyId, target, all.filter((l) => !twice(l.what)), person!.id);
+      if (all.some((l) => l.what === "bleeding" && twice(l.what))) says.push(woundedAlready(target.name));
       says.push(...why);
       const keeps = fighting ? leaves : leaves.filter((l) => l.minutes !== undefined);
       if (keeps.length < leaves.length) notes.push("No fight is on, so no turns count how long it lasts: give the card by hand if it should.");
@@ -669,6 +672,7 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
 
 const SAID: Partial<Record<string, (who: string) => string>> = {
   speed: (who) => `${who} is slowed.`,
+  bleeding: woundSays,
   lured: (who) => `${who} will walk to where the song comes from.`,
   enfeebled: (who) => `The strength goes out of ${who}.`,
   either: (who) => `${who} can manage only half of what they would in a turn.`,

@@ -8,7 +8,7 @@
 // control and has 10 Hit Points." Nothing is written on their sheet: who they are now is read back from the story like
 // everything else, so lifting the curse, or taking the blow back, gives them their own again.
 
-import { DAY_HOURS, curseSays, wasteEnds, wasteStays, wastesSays, type Curse } from "../../shared/rulebook-curses.ts";
+import { DAY_HOURS, curseSays, dayWords, sickGoes, sickSays, sickerSays, wasteEnds, wasteStays, wastesSays, type Curse } from "../../shared/rulebook-curses.ts";
 import { useSaveLine } from "../../shared/rulebook-classes.ts";
 import type { FightState } from "../../shared/rulebook-fight.ts";
 import { applyEvent, vitalsOf, type BookEvent } from "../../shared/rulebook-full.ts";
@@ -18,6 +18,7 @@ import { ABILITY_NAME, type Sheet } from "../../shared/rulebook-play.ts";
 import type { RiderDoes } from "../../shared/rulebook-rider.ts";
 import { sheetFromStatBlock } from "../../shared/rulebook-sheet.ts";
 import { hoursBetween } from "../../shared/time.ts";
+import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { tells } from "./clings.ts";
 import { dieOf } from "./dice.ts";
@@ -25,6 +26,7 @@ import { fateOf, sceneIds, standingNow } from "./full.ts";
 import { roll } from "./grapple.ts";
 import { srd } from "./library.ts";
 import { getSetting, sheetOf } from "./light.ts";
+import { keptOff, keptOffWhy } from "./proof.ts";
 import { sheetIn } from "./shape.ts";
 import { lastingNow } from "./stance.ts";
 
@@ -101,14 +103,94 @@ export function takesRoot(world: WorldDb, storyId: number, by: Person, them: Per
   if (does.humanoid && (kindOf(sheet) ?? "Humanoid") !== "Humanoid") return { gives: [], says: "" };
   const same = (c: Curse | undefined): boolean => c !== undefined && JSON.stringify(c) === JSON.stringify(does.curse);
   // The days of one that is in them already go on as they were. One that has its hours begins them anew.
-  if (!does.minutes && on.some((g) => g.personId === them.id && same(g.curse))) return { gives: [], says: does.save ? "" : `${them.name} is cursed already.` };
+  if (!does.minutes && !does.curse.sick && on.some((g) => g.personId === them.id && same(g.curse))) return { gives: [], says: does.save ? "" : `${them.name} is cursed already.` };
   if (does.day && on.some((g) => g.what === "unmoved" && g.personId === them.id && g.by === by.id && g.source === thrownOff(source))) return { gives: [], says: `${them.name} has thrown off ${by.name}'s curse, and it does nothing to them today.` };
   const since = world.currentScene(storyId)?.storyTime;
+  if (does.curse.sick) return sickens(world, storyId, by, them, does, source, on.find((g) => g.personId === them.id && same(g.curse)), since);
   const base = { personId: them.id, who: them.name, by: by.id, source, until: "fight" as const, ...(since ? { since } : {}) };
   const save = does.save && roll(world, storyId, them, "save", does.save.dc, "", by.id, [{ ability: does.save.ability, skill: "" }]);
   const says = save ? `${useSaveLine(save, ABILITY_NAME[save.ability])} ` : "";
   if (save?.success) return { gives: does.day ? [{ ...base, source: thrownOff(source), what: "unmoved", minutes: DAY_HOURS * 60 }] : [], says: `${says}${them.name} throws the curse off${does.day ? ", and it does nothing to them for a day" : ""}.` };
   return { gives: [{ ...base, what: "accursed", curse: does.curse, ...(does.minutes ? { minutes: does.minutes } : { lasts: true as const }), ...(does.mortal ? { mortal: true as const } : {}) }], says: `${says}${curseSays(does.curse, them.name, does.minutes ? `for a day${does.mortal ? `, or until ${by.name} dies` : ""}` : undefined)}` };
+}
+
+/**
+ * A poison that no turn and no hour ends (docs/rulebook.md R261). A Death Dog's bite asks for the saving throw first, and
+ * whoever has it already and fails once more is the worse for it: "*Subsequent Failures:* The Poisoned target's Hit Point
+ * maximum decreases by 5 (1d10)." An Otyugh's asks for none until they have slept.
+ */
+function sickens(world: WorldDb, storyId: number, by: Person, them: Person, does: Extract<RiderDoes, { does: "curses" }>, source: string, had: Given | undefined, since: string | null | undefined): { gives: Given[]; says: string } {
+  const off = had ? undefined : keptOff(world, storyId, them.id, "poisoned", by.id);
+  if (off) return { gives: [], says: keptOffWhy(them.name, "poisoned", off) };
+  if (had && !does.save) return { gives: [], says: `${them.name} is sick with it already.` };
+  const save = does.save && roll(world, storyId, them, "save", does.save.dc, "poisoned", by.id, [{ ability: does.save.ability, skill: "" }]);
+  const says = save ? `${useSaveLine(save, ABILITY_NAME[save.ability])}` : "";
+  if (save?.success) return { gives: [], says };
+  const base = { personId: them.id, who: them.name, by: by.id, source, until: "fight" as const };
+  if (!had) return { gives: [{ ...base, what: "poisoned", curse: does.curse, lasts: true, ...(since ? { since } : {}) }], says: `${says} ${sickSays(them.name)}`.trim() };
+  const dice = does.curse.each!.dice;
+  const lost = Array.from({ length: dice.count }, () => dieOf(them.id, dice.sides)).reduce((n, d) => n + d, 0);
+  return { gives: [lowers(had, lost)], says: `${says} ${sickerSays(them.name)}` };
+}
+
+/** So much off their maximum, for as long as the book has it stay: until a Long Rest gives it back, or only until the poison that took it is out of them. */
+const lowers = (g: Given, lost: number): Given => ({
+  what: "hp-max",
+  personId: g.personId,
+  who: g.who,
+  by: g.by,
+  source: g.source,
+  until: "fight",
+  amount: -lost,
+  // "and doesn't return to normal until the Poisoned condition ends on the target"
+  ...(g.curse?.each?.when === "rest" ? { lasts: true as const, upon: "poisoned" as const } : { rest: true as const }),
+});
+
+/** What is left of somebody's Hit Point maximum, which can come to nothing and less: the number beside their name never does. */
+const maximumLeft = (world: WorldDb, storyId: number, personId: number): number => vitalsOf(selfIn(world, storyId, personId)).hpMax + lastingAmount(lastingNow(world, storyId), personId, "hp-max");
+
+/**
+ * playing-the-game/damage-and-healing: "A creature dies if its Hit Point maximum reaches 0." Said after the line that
+ * took the last of it, of whoever it took it from.
+ */
+export function settleWasted(world: WorldDb, storyId: number, line: Pick<DiceRoll, "gives">): void {
+  for (const g of line.gives ?? []) {
+    if (g.what !== "hp-max" || (g.amount ?? 0) >= 0 || maximumLeft(world, storyId, g.personId) > 0 || fateOf(world, storyId, g.personId) === "spared") continue;
+    const before = standingNow(world, storyId, g.personId);
+    if (before.state === "dead") continue;
+    const ends: BookEvent = { type: "dead", personId: g.personId, who: g.who };
+    tells(world, storyId, wasteEnds(g.who, g.source), { book: ends, stood: { before, after: applyEvent(before, ends), max: 1 } });
+  }
+}
+
+/** The nights: whoever finished a Long Rest with a poison in them that asks for a saving throw then. */
+export function settleNight(world: WorldDb, storyId: number, people: readonly number[]): void {
+  for (const g of lastingNow(world, storyId)) if (g.curse?.each?.when === "rest" && people.includes(g.personId)) goesOn(world, storyId, g, 1);
+}
+
+/** So many days of a poison, or the night of one, each with its saving throw until one of them ends it. All in one line. */
+function goesOn(world: WorldDb, storyId: number, g: Given, times: number): void {
+  const each = g.curse!.each!;
+  const says = [`${g.source}. ${dayWords(times, each.when === "rest")}`];
+  const had = maximumLeft(world, storyId, g.personId);
+  const spares = fateOf(world, storyId, g.personId) === "spared";
+  let lost = 0;
+  let over = false;
+  for (let n = 0; n < times && !over && (lost < had || spares); n += 1) {
+    const save = roll(world, storyId, { id: g.personId, name: g.who }, "save", each.save!.dc, "poisoned", g.by, [{ ability: each.save!.ability, skill: "" }]);
+    says.push(useSaveLine(save, ABILITY_NAME[save.ability]));
+    over = save.success;
+    if (!over) lost += Array.from({ length: each.dice.count }, () => dieOf(g.personId, each.dice.sides)).reduce((a, d) => a + d, 0);
+  }
+  if (spares) lost = Math.min(lost, Math.max(0, had - 1));
+  // What goes with the poison as it leaves them was never more than the poison's.
+  const gives = lost > 0 && !(over && each.when === "rest") ? [lowers(g, lost)] : [];
+  tells(world, storyId, [...says, sickGoes(g.who, over)].join(" "), {
+    gives,
+    ...(over ? { lifts: [{ personId: g.personId, what: g.what, by: g.by, source: g.source }] } : {}),
+    ...(each.when === "day" ? { settled: { what: g.what, personId: g.personId, by: g.by, days: times } } : {}),
+  });
+  settleWasted(world, storyId, { gives });
 }
 
 /**
@@ -128,8 +210,12 @@ export function settleDays(world: WorldDb, storyId: number): void {
     const days = Math.floor((hoursBetween(g.since, clock) ?? 0) / DAY_HOURS) - (g.days ?? 0);
     const before = standingNow(world, storyId, g.personId);
     if (days <= 0 || before.state === "dead") continue;
+    if (each.save) {
+      goesOn(world, storyId, g, days);
+      continue;
+    }
     const lost = Array.from({ length: each.dice.count * days }, () => dieOf(g.personId, each.dice.sides)).reduce((n, d) => n + d, 0);
-    const had = vitalsOf(selfIn(world, storyId, g.personId)).hpMax + lastingAmount(lastingNow(world, storyId), g.personId, "hp-max");
+    const had = maximumLeft(world, storyId, g.personId);
     const spared = lost >= had && fateOf(world, storyId, g.personId) === "spared";
     // Whoever a world spares is left with one, and the days have nothing more to take.
     if (spared && had <= 1) continue;

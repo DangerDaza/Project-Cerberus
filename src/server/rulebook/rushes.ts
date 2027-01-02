@@ -10,6 +10,7 @@ import { standOf, straightWay, type Way } from "../../shared/rulebook-board.ts";
 import type { ActionView, UseRoll } from "../../shared/rulebook-classes.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
 import { bloodOn, rushesOf, type Rush } from "../../shared/rulebook-rushes.ts";
+import { tetheredIn, tetheredWhy } from "../../shared/rulebook-swallow.ts";
 import type { Apart } from "../../shared/rulebook-tell.ts";
 import { feetLeft, missing, type Spends } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -123,6 +124,8 @@ export function useRush(world: WorldDb, storyId: number, raw: unknown, opts: { w
     mustReach(world, storyId, person, target);
     if (!marks(world, storyId, person, rush).includes(target.id)) throw new UserError(does.is === "charges" ? `${person.name} cannot run straight at ${target.name} from where they are.` : `${target.name} is not held by ${person.name}'s ${does.by}, or is more than ${does.within} feet away.`, 409);
   }
+  const tether = does.is === "teleports" ? tetheredIn(lastingNow(world, storyId), person.id) : undefined;
+  if (tether) throw new UserError(tetheredWhy(person.name, world.getPerson(tether.by)?.name ?? "What holds them", tether), 409);
 
   beginRoll("use", raw);
   const use: UseRoll = { personId: person.id, who: person.name, action: `${ACT_ID}${rush.name}`, name: rush.name, spent: [], notes: rush.yours ? [`For the story to tell: ${rush.yours}`] : [] };

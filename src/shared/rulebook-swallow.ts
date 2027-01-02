@@ -35,6 +35,13 @@ export interface Swallows {
 }
 
 /** Whoever swallowed somebody, by what it left on them. `slain` on it says that one is down, and they can climb out. */
+/**
+ * What keeps them from teleporting: a Tarrasque that has swallowed them, or has them in its jaws. monsters-a-z/tarrasque:
+ * "A swallowed creature has the Blinded and Restrained conditions and can't teleport" and "Until the grapple ends, the
+ * target has the Restrained condition and can't teleport."
+ */
+export const tetheredIn = (on: readonly Given[], personId: number): Given | undefined => on.find((g) => g.stays === true && g.personId === personId && (g.what === "swallowed" || g.what === "grappled"));
+export const tetheredWhy = (who: string, by: string, g: Pick<Given, "what">): string => (g.what === "swallowed" ? `${who} is inside ${by}, and cannot teleport out of it.` : `${by} has hold of ${who}, who cannot teleport until they are free.`);
 export const swallowedIn = (on: readonly Given[], personId: number): Given | undefined => on.find((g) => g.what === "swallowed" && g.personId === personId);
 /** Everybody somebody has inside, alive. */
 export const swallowedBy = (on: readonly Given[], personId: number): Given[] => on.filter((g) => g.what === "swallowed" && g.by === personId && !g.eaten);

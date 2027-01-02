@@ -15789,3 +15789,75 @@ All of it is read back from the lines, so *Undo* on the blow undoes the curse an
 
 Code: `src/shared/rulebook-curses.ts`, `src/server/rulebook/curses.ts`, and the shapes in `src/shared/rulebook-rider.ts`. No new kind
 of event. Tests: `tests/unit/rulebook-curses.test.ts`. With the stand-in only.
+
+## R261. Poisons that don’t pass by themselves
+
+Two monsters leave a poison with no end written to it, and both were left to whoever played. They go by the day, as a curse does,
+and they are no curse: *Remove Curse* does nothing to them, and *Lesser Restoration* cures them.
+
+**A Death Dog.** “While Poisoned, the target’s Hit Point maximum doesn’t return to normal when finishing a Long Rest, and it repeats
+the save every 24 hours that elapse, ending the effect on itself on a success.”
+
+- The saving throw is made for every day the story’s clock has gone on, one after the other, until one succeeds (pick 1633). Each
+  that fails is a further failure: “The Poisoned target’s Hit Point maximum decreases by 5 (1d10).”
+- Another bite while the poison is on them, and a failed saving throw against it, is a further failure too, whichever dog it was
+  (pick 1634).
+- Once they are over it, what it took of the maximum comes back with the next Long Rest, as the rules for a lowered maximum have it.
+
+**An Otyugh.** “Whenever the Poisoned target finishes a Long Rest, it is subjected to the following effect.” The saving throw stands
+on a line of its own after the night’s, and a failed one takes 1d10 off the maximum. It “doesn’t return to normal until the Poisoned
+condition ends on the target”, and then all of it is there again at once. A second bite does nothing more to somebody who has it
+already (pick 1635).
+
+Both are counted for whoever is in the scene, as the curses are (pick 1628), and a maximum of 0 kills as it does there, or leaves 1
+to somebody the world spares (pick 1636).
+
+Code: `src/shared/rulebook-curses.ts` (`sick`), `settleNight`, `goesOn` and `settleWasted` in `src/server/rulebook/curses.ts`. No new
+kind of event. Tests: `tests/unit/rulebook-curses.test.ts`. With the stand-in only.
+
+## R262. A wound that bleeds on
+
+A Bearded Devil’s Infernal Glaive and a Horned Devil’s Infernal Tail open a wound that does not close: “While wounded, the target
+loses 5 (1d10) Hit Points at the start of each of its turns.”
+
+- The first asks for a Constitution saving throw on top of its hit, and the second opens it with the saving throw the tail asks for.
+  Whoever has such a wound already gets no second one, whoever gave it (pick 1637).
+- It is a loss and no damage (pick 1638). Nothing resists it, Temporary Hit Points do not take it, no spell has to be held through
+  it, no Reaction answers it, and a sleeper is not woken by it. Whoever it brings to 0 Hit Points falls as they would otherwise.
+- At 0 Hit Points there is nothing to lose: it takes none, and counts as no failed Death Saving Throw (pick 1639).
+- “The wound closes after 1 minute, after a spell restores Hit Points to the target, or after the target or a creature within 5 feet
+  of it takes an action to stanch the wound”. A spell closes it at once. A potion, a feature and a Hit Point given by hand do not,
+  since none of them is a spell (pick 1640).
+- *Stanch the wound* stands among the moves of whoever bleeds, and *Stanch the wound on* with their name among a friend’s. It takes
+  the action and a Wisdom (Medicine) check against the devil’s number, 12 or 17. On a map the friend has to be beside them. Told to
+  the narrator, *I stanch the wound* does the same.
+- It is over with the fight, as a fire is (pick 1641).
+
+Left for later: companions and enemies the app plays do not stanch a wound by themselves yet.
+
+Code: `src/shared/rulebook-wound.ts`, `src/server/rulebook/wound.ts`, `hurtAtStart` in `src/server/rulebook/breakfree.ts`, and `bled`
+on a damage event, which is an optional field on one there already. No new kind of event. Tests:
+`tests/unit/rulebook-wound.test.ts`. With the stand-in only.
+
+## R263. The last hits of the book
+
+Four more hits stood as words for somebody to see to.
+
+- **A Pit Fiend’s Bite.** “While Poisoned, the target can’t regain Hit Points and takes 21 (6d6) Poison damage at the start of each of
+  its turns, and it repeats the save at the end of each of its turns, ending the effect on itself on a success.” It lasts a minute at
+  most. Another bite that gets through begins the same poison anew, and there are never two (pick 1642).
+- **An Ice Devil’s Ice Spear.** “Until the end of its next turn, the target can’t take a Bonus Action or Reaction, its Speed decreases
+  by 10 feet, and it can move or take one action on its turn, not both.” Three spears in one turn leave the same as one: the Speed
+  does not go down by 30 (pick 1643). The turn says which of the two is gone once the other is had.
+- **A Tarrasque’s Bite** held them already. Now “the target has the Restrained condition and can’t teleport” is kept to the end of the
+  sentence: no *Misty Step* and its like, no Cloud’s Jaunt and no Teleport of a creature’s own gets somebody out of its jaws, as none
+  gets them out of its belly (R234), and no *Dimension Door* of a friend’s takes them along.
+- **A Dragon Turtle’s** “Being underwater doesn’t grant Resistance to this Fire damage” has nothing to take from anybody, since nobody
+  here is given Resistance for being under water. It is no longer put to you after every bite (pick 1644).
+
+What is left of every attack in the book is four sentences: a Shadow that “rises from the corpse 1d4 hours later”, the body a
+Gibbering Mouther takes in, a Roper’s tentacle, which can be cut through, and the Half-Dragon’s claw, whose type is filled in as the
+creature is brought into the fight (R258). A test counts them.
+
+Code: the shapes in `src/shared/rulebook-rider.ts`, `tetheredIn` in `src/shared/rulebook-swallow.ts`, `numbed` in
+`src/shared/rulebook-turn.ts`. No new kind of event. Tests: `tests/unit/rulebook-last-hits.test.ts`. With the stand-in only.

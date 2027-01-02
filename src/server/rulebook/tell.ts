@@ -6,6 +6,7 @@
 
 import { letsPass } from "../../shared/rulebook-mind.ts";
 import { webOn } from "../../shared/rulebook-web.ts";
+import { woundOn } from "../../shared/rulebook-wound.ts";
 import { moveFirst, standsIn } from "../../shared/rulebook-area.ts";
 import { attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { classStateOf, fastHands, levelIn } from "../../shared/rulebook-classes.ts";
@@ -103,6 +104,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
       hidden: stance.hidden.has(f.personId),
       burning: onFire(lasting, f.personId),
       webbed: webOn(lasting, f.personId) !== undefined,
+      bleeding: woundOn(lasting, f.personId) !== undefined,
       clung: clingersOf(lasting, f.personId).flatMap((g) => state.fighters.find((x) => x.personId === g.by)?.name ?? []),
       clings: clingsTo(lasting, f.personId)?.who ?? "",
       inside: amid(f.personId) ? "" : into(f.personId),

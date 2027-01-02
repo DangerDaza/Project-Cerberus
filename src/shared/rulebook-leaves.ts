@@ -54,6 +54,8 @@ export interface Leaves {
   against?: string;
   /** For "enhanced": the ability their checks have Advantage with, by key. */
   ability?: string;
+  /** An action and a Wisdom (Medicine) check against this closes it (src/shared/rulebook-wound.ts). */
+  stanch?: number;
   /** An action and a Strength (Athletics) check against the spell save DC of whoever did it ends it (src/shared/rulebook-breakfree.ts). A number is the DC itself: a Net's 10. */
   breaks?: true | number;
   /**
@@ -177,6 +179,7 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     ...(l.kinds !== undefined ? { kinds: [...l.kinds] } : {}),
     ...(l.against !== undefined ? { against: l.against } : {}),
     ...(l.ability !== undefined ? { ability: l.ability } : {}),
+    ...(l.stanch ? { stanch: l.stanch } : {}),
     ...(l.breaks ? { breaks: l.breaks === true ? (spell?.dc ?? save?.dc ?? 0) : l.breaks } : {}),
     ...(l.coat ? { coat: { ...l.coat } } : {}),
     ...(l.starts

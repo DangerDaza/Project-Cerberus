@@ -492,6 +492,8 @@ export type BookEvent =
       kind: DamageType | "";
       /** As taken, after Immunity, Resistance and Vulnerability. */
       taken: number;
+      /** Hit Points they lose to a wound, which is no damage: nothing resists it, and Temporary Hit Points don't take it (docs/rulebook.md R262). */
+      bled?: true;
       /** From a Critical Hit: at 0 Hit Points it costs two Death Saving Throw failures. */
       crit: boolean;
       /** The attacker chose to knock them out rather than bring them to 0 (rules-glossary/rules-definitions/knocking-out-a-creature). */
@@ -646,7 +648,7 @@ function wouldDie(s: Standing, fate: Fate): Standing {
  */
 export function endures(s: Standing, e: BookEvent): boolean {
   if (e.type !== "damage" || (e.endure !== true && e.page === undefined && e.ward !== true) || e.knockOut || s.state === "dead" || s.hp <= 0) return false;
-  const left = e.taken - Math.min(s.temp, e.taken);
+  const left = e.bled ? e.taken : e.taken - Math.min(s.temp, e.taken);
   // A Death Ward asks nothing about being killed outright: they would drop to 0, and drop to 1 instead.
   if (e.ward) return left >= s.hp;
   // "The target dies if it is reduced to 0 Hit Points by this attack": that is killed outright.
@@ -723,7 +725,7 @@ function harmed(s: Standing, e: Extract<BookEvent, { type: "damage" }>): Standin
   // more Hit Points than that (Aid: the increase is "for the duration"), and the damage comes off what was left.
   if (e.max >= 1 && s.hp > e.max) s = { ...s, hp: e.max };
   // "If you have Temporary Hit Points and take damage, those points are lost first."
-  const fromTemp = Math.min(s.temp, e.taken);
+  const fromTemp = e.bled ? 0 : Math.min(s.temp, e.taken);
   const left = e.taken - fromTemp;
   const temp = s.temp - fromTemp;
   // A Shadow's Draining Swipe: "The target dies if this reduces that score to 0", however many Hit Points they have.
@@ -940,7 +942,7 @@ export function eventLine(e: BookEvent, stood: Stood): string {
       // What a Trait of theirs drinks in: "regains a number of Hit Points equal to the Lightning damage dealt".
       const drunk = !e.drinks || after.hp <= 0 ? "" : ` ${e.drinks.name}: ${e.who} drinks the ${e.drinks.kind} in${after.hp > before.hp || (e.taken > 0 && e.drinks.amount > 0) ? ", and it mends them" : ""}.`;
       if (e.taken <= 0) return `${e.who} takes ${what} and is not harmed by it at all.${drunk} ${e.who} is ${now}.`;
-      const head = `${e.who} takes ${what}: ${blowWords(e.taken, max)}${e.crit ? ", from a Critical Hit" : ""}.${e.because.length > 0 ? ` ${e.because.join(" ")}` : ""}${drunk}${e.firm ? ` ${e.firm.name}. ${e.firm.says}` : ""}`;
+      const head = `${e.bled ? `${e.who} bleeds` : `${e.who} takes ${what}`}: ${blowWords(e.taken, max)}${e.crit ? ", from a Critical Hit" : ""}.${e.because.length > 0 ? ` ${e.because.join(" ")}` : ""}${drunk}${e.firm ? ` ${e.firm.name}. ${e.firm.says}` : ""}`;
       // Asked before "no worse than before": someone held at 1 Hit Point who was at 1 already has still spent what held them.
       if (enduredBy(before, e) === "ward") return `${head} It should have brought ${e.who} down, and it does not: Death Ward holds them at the last of their strength, and is over. ${e.who} is now ${now}.`;
       if (endures(before, e) && e.page) {
@@ -1011,7 +1013,7 @@ export function eventNumbers(e: BookEvent, stood: Stood): string {
   const left = after.state === "dead" ? "" : `${after.hp} of ${max} Hit Points${after.temp > 0 ? `, ${after.temp} temporary` : ""}`;
   const saves = after.state === "dying" ? `Death Saving Throws: ${after.successes} succeeded, ${after.failures} failed` : "";
   let did = "";
-  if (e.type === "damage") did = `${e.taken === e.amount ? `${e.taken} damage` : `${e.amount} dealt, ${e.taken} taken`}${!endures(stood.before, e) ? "" : e.page ? `. Gift of the Protectors: 1 Hit Point instead of 0, and the page's magic is spent until ${e.page.who} finishes a Long Rest` : ". Relentless Endurance: 1 Hit Point instead of 0, and it is spent until a Long Rest"}`;
+  if (e.type === "damage") did = `${e.bled ? `${e.taken} Hit Points lost` : e.taken === e.amount ? `${e.taken} damage` : `${e.amount} dealt, ${e.taken} taken`}${!endures(stood.before, e) ? "" : e.page ? `. Gift of the Protectors: 1 Hit Point instead of 0, and the page's magic is spent until ${e.page.who} finishes a Long Rest` : ". Relentless Endurance: 1 Hit Point instead of 0, and it is spent until a Long Rest"}`;
   else if (e.type === "heal") did = e.barred ? `No healing: ${e.barred}` : e.raised ? `Hit Points and their maximum ${e.raised} higher` : `${e.amount} healed`;
   else if (e.type === "temp") did = `${e.amount} Temporary Hit Points`;
   return [did, left, saves].filter(Boolean).join(". ");

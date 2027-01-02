@@ -12,6 +12,8 @@ import type { Ability } from "./rulebook.ts";
 
 /** What it does for as long as it is in them. */
 export interface Curse {
+  /** It is no curse but a poison they have until it is thrown off or cured, so nothing that lifts curses does anything for it (docs/rulebook.md R261). */
+  sick?: true;
   /** In place of dropping to 0 Hit Points they become this creature of the book, with so many Hit Points. */
   into?: { name: string; hp: number };
   /** They regain no Hit Points. */
@@ -47,6 +49,16 @@ export const curseDoes = (c: Curse): string => (c.into ? `brought to 0 Hit Point
 
 /** In two or three words, beside their name. */
 export const curseShort = (c: Curse | undefined, turned: boolean): string => (turned && c?.into ? `${c.into.name} now` : "cursed");
+
+/** What is said as a poison takes hold that no turn and no hour ends, and as it goes further into somebody who has it already. */
+export const sickSays = (who: string): string => `${who} is sick with it, and it will not pass by itself.`;
+export const sickerSays = (who: string): string => `It goes deeper into ${who}, and more of their life goes with it.`;
+/** What ends it, for the player: "until they throw it off, with a saving throw every 24 hours". */
+export const sickUntil = (c: Curse): string => `until they throw it off, with a saving throw ${c.each?.when === "rest" ? "as they finish a Long Rest" : "every 24 hours"}`;
+/** How a day or a night of it went, after the saving throws. */
+export const sickGoes = (who: string, over: boolean): string => (over ? `${who} is over it.` : `It takes more of ${who}'s life.`);
+/** The time that went by with it. */
+export const dayWords = (days: number, rest: boolean): string => (rest ? "The night is over." : days > 1 ? `${days} days have gone by.` : "A day has gone by.");
 
 /** What is said as it takes hold of them, with what ends it in `until`. The narrator reads it, so it holds no number of Hit Points. */
 export function curseSays(c: Curse, who: string, until = "until the curse is lifted"): string {

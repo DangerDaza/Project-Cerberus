@@ -115,7 +115,7 @@ export function dispels(world: WorldDb, storyId: number, caster: { id: number; n
 /** The curses on somebody: the spells whose own words call them one, what a monster's touch left in them (curses.ts), and the cards that do. */
 export function cursesOn(world: WorldDb, storyId: number, personId: number): { spells: OnThem[]; cards: { id: number; name: string }[]; touches: Given[] } {
   return {
-    touches: lastingNow(world, storyId).filter((g) => (g.what === "accursed" || g.curse !== undefined) && g.personId === personId),
+    touches: lastingNow(world, storyId).filter((g) => (g.what === "accursed" || (g.curse !== undefined && !g.curse.sick)) && g.personId === personId),
     spells: spellsOn(world, storyId, personId).filter((x) => isCurse(x.spell)),
     cards: allConditions(world, storyId, personId).flatMap((c) => (c.id !== undefined && !bookCondition(c.name) && /\bcurse/i.test(c.name) ? [{ id: c.id, name: c.name }] : [])),
   };

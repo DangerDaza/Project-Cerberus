@@ -9,6 +9,7 @@
 // The rules are in src/shared/rulebook-classes.ts. This file gives them the
 // story: who is in the scene, how they stand, and what the dice roll.
 
+import { tetheredIn, tetheredWhy } from "../../shared/rulebook-swallow.ts";
 import { rollLean } from "./lean.ts";
 import { ATTACK_EFFECTS, conditionsFor } from "../../shared/rulebook-attack.ts";
 import {
@@ -392,6 +393,9 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
   const sheet = selfIn(world, storyId, person.id);
   const uses = usesNow(world, storyId, person.id);
   if (!uses) throw new UserError(`${person.name}'s sheet does not say which class they are. Give them a class on their own page first.`, 409);
+
+  const tether = r.action === "clouds-jaunt" ? tetheredIn(lastingNow(world, storyId), person.id) : undefined;
+  if (tether) throw new UserError(tetheredWhy(person.name, world.getPerson(tether.by)?.name ?? "What holds them", tether), 409);
 
   const events = bookEvents(world, storyId);
   // Their Hit Point maximum as it is now: what a spell added to it counts (Aid).

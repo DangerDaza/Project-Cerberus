@@ -323,8 +323,10 @@ function damageTo(
   before: Standing,
   amount: number,
   kind: DamageType | "",
-  more: { why?: readonly string[]; from?: string; crit?: boolean; knockOut?: boolean; beside?: { amount: number; kind: DamageType | "" } },
+  more: { why?: readonly string[]; from?: string; crit?: boolean; knockOut?: boolean; bled?: boolean; beside?: { amount: number; kind: DamageType | "" } },
 ): BookEvent {
+  // Hit Points lost to a wound are no damage: nothing of theirs resists them, and no Trait answers them (docs/rulebook.md R262).
+  if (more.bled) return { type: "damage", personId: person.id, who: person.name, amount, kind: "", taken: amount, bled: true, crit: false, knockOut: false, max: vitals.hpMax, fate: fateOf(world, storyId, person.id), because: [...(more.why ?? [])], ...(more.from ? { from: more.from } : {}), ...endureOf(world, storyId, person.id) };
   const dealt = damageAgainst(vitals, amount, kind);
   // Resistance held on them takes 1d4 off damage of the type chosen with it (src/shared/rulebook-held.ts).
   const ease = kind ? easeNow(world, storyId, person, [{ sides: 0, kind, plus: amount, dice: [], total: amount }], dealt.taken) : null;
@@ -386,6 +388,8 @@ export function changeHitPoints(
     from?: string;
     /** What a ward owed that this answers (wards.ts). */
     settled?: Settled;
+    /** For damage: Hit Points they lose to a wound, which is no damage (wound.ts). */
+    bled?: boolean;
   },
   was?: DiceRoll,
 ): DiceRoll {
@@ -431,7 +435,7 @@ export function changeHitPoints(
         if (!named) throw new UserError(`"${r.kind}" is not one of the rule book's damage types.`);
         kind = named;
       }
-      event = damageTo(world, storyId, person, vitals, before, amount, kind, { ...(opts.why ? { why: opts.why } : {}), ...(opts.from ? { from: opts.from } : {}), crit: r.crit === true, knockOut: r.knockOut === true });
+      event = damageTo(world, storyId, person, vitals, before, amount, kind, { ...(opts.why ? { why: opts.why } : {}), ...(opts.from ? { from: opts.from } : {}), crit: r.crit === true, knockOut: r.knockOut === true, ...(opts.bled ? { bled: true } : {}) });
       break;
     }
     case "heal":
@@ -475,7 +479,7 @@ export function changeHitPoints(
   const after = applyEvent(before, event);
   const stood = { before, after, max };
   // Hurt, down or dead while concentrating on a spell: what becomes of it, in the same line.
-  const held = holdCheck(world, storyId, person, event.type === "damage" ? event.taken : 0, after);
+  const held = holdCheck(world, storyId, person, event.type === "damage" && !event.bled ? event.taken : 0, after);
   const roll: DiceRoll = { label: "", sides: rolled > 0 ? 20 : 0, rolled, bonus: off === 0 ? 0 : -off, total: rolled - off, book: event, stood, ...(held ? { held } : {}), ...(opts.settled ? { settled: opts.settled } : {}), ...(opts.began ? { began: true as const } : {}) };
   writeRoll(world, { storyId, sceneId: scene.id, text: `${eventLine(event, stood)}${held ? ` ${heldLine(held)}` : ""}`, data: roll });
   return roll;

@@ -101,6 +101,7 @@ import { sheetIn } from "./shape.ts";
 import { useFeature } from "./uses.ts";
 import { roll as grabRoll, sizedSheet } from "./grapple.ts";
 import { takesRoot } from "./curses.ts";
+import { woundOn, woundSays, woundedAlready } from "../../shared/rulebook-wound.ts";
 import { cannotWalkUp } from "../../shared/rulebook-breakfree.ts";
 import { reachFeet, standsIn, walkFirst } from "../../shared/rulebook-area.ts";
 import { shotWhy } from "../../shared/rulebook-wield.ts";
@@ -1180,7 +1181,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     if (does.most !== undefined && mine.length >= does.most) return "";
     const slips = off("grappled");
     if (slips) return slips;
-    gives.push({ ...base, what: "grappled", bound: true, escape: does.escape!, ...(does.bars ? { bars: does.bars } : {}) });
+    gives.push({ ...base, what: "grappled", bound: true, escape: does.escape!, ...(does.bars ? { bars: does.bars } : {}), ...(does.stays ? { stays: true as const } : {}) });
     // Held all the same where only the Restrained condition is kept off them.
     if (does.restrained && !off("restrained")) gives.push({ ...base, what: "restrained", bound: true, escape: does.escape! });
     return `${attacker!.name} has hold of ${target!.name}, who cannot move away.`;
@@ -1261,6 +1262,14 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       gives.push({ ...poison, what: "unhealed", upon: "poisoned" });
       return `Nothing heals ${them.name} while the poison lasts.`;
     }
+    if (does.does === "wounds") {
+      if (woundOn(lastingHere, them.id)) return woundedAlready(them.name);
+      const save = grabRoll(world, storyId, them, "save", does.save.dc, "", me.id, [{ ability: does.save.ability, skill: "" }]);
+      const says = useSaveLine(save, ABILITY_NAME[save.ability]);
+      if (save.success) return says;
+      gives.push({ ...base, what: "bleeding", until: "minute", starts: { ...does.starts, kind: "" }, stanch: does.stanch });
+      return `${says} ${woundSays(them.name)}`;
+    }
     if (does.does === "burns") {
       if (lastingHere.some((g) => g.what === "burning" && g.personId === them.id)) return `${them.name} is still on fire.`;
       gives.push({ ...base, what: "burning", until: "fight", single: true, starts: { ...BURNS } });
@@ -1291,6 +1300,12 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     if (does.does === "slows") {
       gives.push({ ...base, what: "speed", until: "their-end", amount: -does.feet });
       return `${them.name} has ${does.feet} feet less Speed until their next turn ends.`;
+    }
+    if (does.does === "numbs") {
+      // An Ice Devil's spear, one cold at a time: another of them before it wears off makes it no worse.
+      const held = { ...base, until: "their-end" as const };
+      gives.push({ ...held, what: "numbed" }, { ...held, what: "no-reaction" }, { ...held, what: "speed", amount: -does.feet });
+      return `The cold goes deep into ${them.name}. Until their next turn ends they can take no Reaction and no Bonus Action, have ${does.feet} feet less Speed, and move or take an action, not both.`;
     }
     if (does.does === "stills") {
       gives.push({ ...base, what: "no-reaction", until: "start" });
@@ -1337,6 +1352,14 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       const worse: Given[] = keptOff(world, storyId, them.id, what, me.id) ? [] : [{ ...base, what, until: "fight", minutes }];
       for (const key of takes) gives.push({ ...base, what: key, until: does.until, save: { ability: save.ability, dc: save.dc }, ...(worse.length > 0 ? { then: worse } : {}) });
       return `${rolled_}${stateSays(takes, them.name, me.name)}. As their next turn ends they make the saving throw again${worse.length > 0 ? `, and a failed one is worse: ${stateSays([what], them.name, me.name)} for a day` : ""}.`;
+    }
+    // A Pit Fiend's Bite: "While Poisoned, the target can't regain Hit Points and takes 21 (6d6) Poison damage at the start
+    // of each of its turns, and it repeats the save at the end of each of its turns".
+    if (does.wastes && save) {
+      const held = { ...base, until: "minute" as const, save: { ability: save.ability, dc: save.dc } };
+      for (const [i, key] of takes.entries()) gives.push({ ...held, what: key, ...(i === 0 ? { starts: { ...does.wastes } } : {}) });
+      gives.push({ ...held, what: "unhealed", upon: takes[0]! });
+      return `${rolled_}${stateSays(takes, them.name, me.name)}. It eats at them as each of their turns begins, nothing heals them, and they make the saving throw again as each of their turns ends, for a minute at most.`;
     }
     for (const key of takes) gives.push({ ...base, what: key, until: does.until });
     return [`${rolled_}${leavesSays(takes, does.until, them.name, me.name)}`, ...not].join(" ");

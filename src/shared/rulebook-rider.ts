@@ -8,7 +8,7 @@
 
 import type { Ability } from "./rulebook.ts";
 import type { DamagePart } from "./rulebook-attack.ts";
-import { DAMAGE_TYPES } from "./rulebook-full.ts";
+import { DAMAGE_TYPES, type DamageType } from "./rulebook-full.ts";
 import { ABILITY_NAME, CREATURE_SIZES, type CreatureSize } from "./rulebook-play.ts";
 import type { Curse } from "./rulebook-curses.ts";
 import { riderDone } from "./rulebook-grapple.ts";
@@ -43,17 +43,19 @@ export type RiderDoes =
    * many minutes. `deep`: a saving throw failed by so much leaves the same for a minute, and another with it that any
    * damage ends.
    */
-  | { does: "leaves"; what: GivenCondition[]; until: Until; save?: { ability: Ability; dc: number }; spares?: ("Undead" | "elf")[]; again?: { what: GivenCondition; minutes: number }; deep?: { by: number; what: GivenCondition } }
+  | { does: "leaves"; what: GivenCondition[]; until: Until; save?: { ability: Ability; dc: number }; spares?: ("Undead" | "elf")[]; again?: { what: GivenCondition; minutes: number }; deep?: { by: number; what: GivenCondition }; wastes?: { count: number; sides: number; kind: DamageType } }
   /** For as long as the poisoning the same hit gave, they regain no Hit Points. */
   | { does: "festers" }
   /**
    * Something is in them that goes on for days (docs/rulebook.md R260). `humanoid`: in nobody else. `save`: behind a saving
    * throw, and with `day` a success keeps this one's off them for 24 hours. `minutes` and `mortal`: how long it is there,
-   * and that it goes with whoever did it. `as`: it is a condition of theirs, and no curse.
+   * and that it goes with whoever did it. One that is `sick` is no curse but the Poisoned condition (R261).
    */
-  | { does: "curses"; curse: Curse; humanoid?: true; save?: { ability: Ability; dc: number }; day?: true; minutes?: number; mortal?: true; as?: "poisoned" }
+  | { does: "curses"; curse: Curse; humanoid?: true; save?: { ability: Ability; dc: number }; day?: true; minutes?: number; mortal?: true }
   /** They are on fire. */
   | { does: "burns" }
+  /** They bleed from it, one wound at a time, behind a saving throw: what goes as each of their turns begins, and what the check that closes it is against. */
+  | { does: "wounds"; save: { ability: Ability; dc: number }; starts: { count: number; sides: number }; stanch: number }
   /** Their Hit Point maximum is lower by the damage they took, or by what they took of one type. */
   | { does: "drains"; kind?: string }
   /** Their score of an ability is lower by these dice, and they die where that leaves nothing of it. */
@@ -68,6 +70,8 @@ export type RiderDoes =
   /** The next attack roll against them has Advantage; they are slower; their own next attack roll has Disadvantage; they can take no Reaction. */
   | { does: "opens" }
   | { does: "slows"; feet: number }
+  /** Until their next turn ends: no Bonus Action, no Reaction, less Speed, and a move or an action, not both (an Ice Devil's Ice Spear). */
+  | { does: "numbs"; feet: number }
   | { does: "hinders"; feet?: number }
   | { does: "stills" }
   /** The attacker's own next attack roll in this turn has Advantage. */
@@ -167,6 +171,14 @@ const SHAPES: readonly { says: RegExp; reads: (m: RegExpExecArray) => RiderDoes 
     },
   },
   {
+    // A Pit Fiend's Bite (docs/rulebook.md R263): a poison that eats at them, and a saving throw as each of their turns ends.
+    says: /If the target is a creature, it must make the following saving throw\. (\w+) Saving Throw: DC (\d+)\. Failure: The target has the (\w+) condition\. While \3, the target can[\u2019']t regain Hit Points and takes \d+ \((\d+)d(\d+)\) (\w+) damage at the start of each of its turns, and it repeats the save at the end of each of its turns, ending the effect on itself on a success\. After 1 minute, it succeeds automatically\./,
+    reads: (m) => {
+      const [what, ability] = [conditionsOf(m[3]!), abilityOf(m[1])];
+      return what && ability && (DAMAGE_TYPES as readonly string[]).includes(m[6]!) ? { does: "leaves", what, until: "minute", save: { ability, dc: Number(m[2]) }, wastes: { count: Number(m[4]), sides: Number(m[5]), kind: m[6] as DamageType } } : null;
+    },
+  },
+  {
     // A Homunculus's Bite.
     says: new RegExp(String.raw`And the target is subjected to the following effect\. (\w+) Saving Throw: DC (\d+)\. Failure: The target has the (\w+) condition until the (start|end) of ${WHOSE} next turn\. Failure by (\d+) or More: The target has the \3 condition for 1 minute\. While \3, the target has the (\w+) condition, which ends early if the target takes any damage\.`),
     reads: (m) => {
@@ -194,6 +206,32 @@ const SHAPES: readonly { says: RegExp; reads: (m: RegExpExecArray) => RiderDoes 
         ...(m[4] ? { each: { when: "day" as const, dice: { count: Number(m[4]), sides: Number(m[5]) } } } : {}),
       },
     }),
+  },
+  {
+    // A Death Dog's Bite: a poison of days (docs/rulebook.md R261).
+    says: /If the target is a creature, it is subjected to the following effect\. (\w+) Saving Throw: DC (\d+)\. First Failure: The target has the Poisoned condition\. While Poisoned, the target[\u2019']s Hit Point maximum doesn[\u2019']t return to normal when finishing a Long Rest, and it repeats the save every 24 hours that elapse, ending the effect on itself on a success\. Subsequent Failures: The Poisoned target[\u2019']s Hit Point maximum decreases by \d+ \((\d+)d(\d+)\)\./,
+    reads: (m) => {
+      const ability = abilityOf(m[1]);
+      if (!ability) return null;
+      const save = { ability, dc: Number(m[2]) };
+      return { does: "curses", curse: { sick: true, keeps: true, each: { when: "day", dice: { count: Number(m[3]), sides: Number(m[4]) }, save } }, save };
+    },
+  },
+  {
+    // An Otyugh's.
+    says: /And the target has the Poisoned condition\. Whenever the Poisoned target finishes a Long Rest, it is subjected to the following effect\. (\w+) Saving Throw: DC (\d+)\. Failure: The target[\u2019']s Hit Point maximum decreases by \d+ \((\d+)d(\d+)\) and doesn[\u2019']t return to normal until the Poisoned condition ends on the target\. Success: The Poisoned condition ends\./,
+    reads: (m) => {
+      const ability = abilityOf(m[1]);
+      return ability ? { does: "curses", curse: { sick: true, each: { when: "rest", dice: { count: Number(m[3]), sides: Number(m[4]) }, save: { ability, dc: Number(m[2]) } } } } : null;
+    },
+  },
+  {
+    // A Bearded Devil's Infernal Glaive (docs/rulebook.md R262).
+    says: /If the target is a creature and doesn[\u2019']t already have an infernal wound, it is subjected to the following effect\. (\w+) Saving Throw: DC (\d+)\. Failure: The target receives an infernal wound\. While wounded, the target loses \d+ \((\d+)d(\d+)\) Hit Points at the start of each of its turns\. The wound closes after 1 minute, after a spell restores Hit Points to the target, or after the target or a creature within 5 feet of it takes an action to stanch the wound, doing so by succeeding on a DC (\d+) Wisdom \(Medicine\) check\./,
+    reads: (m) => {
+      const ability = abilityOf(m[1]);
+      return ability ? { does: "wounds", save: { ability, dc: Number(m[2]) }, starts: { count: Number(m[3]), sides: Number(m[4]) }, stanch: Number(m[5]) } : null;
+    },
   },
   {
     // An Incubus's Restless Touch.
@@ -228,6 +266,9 @@ const SHAPES: readonly { says: RegExp; reads: (m: RegExpExecArray) => RiderDoes 
   },
   { says: /Ability checks made to escape this grapple have Disadvantage\./, reads: () => ({ does: "tight" }) },
   { says: new RegExp(String.raw`And the next attack roll made against the target before the start of ${WHOSE} next turn has Advantage\.`), reads: () => ({ does: "opens" }) },
+  { says: /Until the end of its next turn, the target can[\u2019']t take a Bonus Action or Reaction, its Speed decreases by (\d+) feet, and it can move or take one action on its turn, not both\./, reads: (m) => ({ does: "numbs", feet: Number(m[1]) }) },
+  // A Dragon Turtle's Bite. Nobody here has Resistance to fire for being under water, so there is nothing to take from them.
+  { says: /Being underwater doesn[\u2019']t grant Resistance to this \w+ damage\./, reads: () => ({ does: "returns" }) },
   { says: /(?:If the target is a creature, its|And the target[\u2019']s) Speed decreases by (\d+) feet until the end of its next turn\./, reads: (m) => ({ does: "slows", feet: Number(m[1]) }) },
   {
     says: /And the target (?:is pushed up to (\d+) feet straight away from the [\w ]+? and )?has Disadvantage on the next attack roll it makes before the end of its next turn\./,

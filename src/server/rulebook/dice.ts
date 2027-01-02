@@ -12,6 +12,7 @@
 // die added to it, or the saving throw made again (src/shared/rulebook-mend.ts).
 
 import { settleSplits } from "./split.ts";
+import { settleWasted } from "./curses.ts";
 import { settleSwallows } from "./swallow.ts";
 import { settleWards } from "./wards.ts";
 import { settleMinds } from "./mind.ts";
@@ -168,6 +169,8 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
   if ((shoved.length > 0 || (line.data.use && line.data.board?.stands?.length)) && !turned && !answersNow(world, line.storyId)) settleAreas(world, line.storyId);
   // An ooze it got at comes apart (docs/rulebook.md R233).
   if (!turned && !answersNow(world, line.storyId)) settleSplits(world, line.storyId);
+  // Whoever has nothing left of their Hit Point maximum dies of it (docs/rulebook.md R261).
+  if (!turned) settleWasted(world, line.storyId, line.data);
   // The bead of a Delayed Blast Fireball whose spell the line ended explodes (docs/rulebook.md R154), once nothing of
   // the line can keep the spell after all.
   if (!could && !turned && !answersNow(world, line.storyId)) {

@@ -8,6 +8,7 @@
 //
 // No AI is asked. The first thing done is said why, in one short sentence with no number in it.
 
+import { tetheredIn } from "../../shared/rulebook-swallow.ts";
 import { heightOf } from "../../shared/rulebook-aloft.ts";
 import { ACT_ID, actsNamed, actsOf, legendsOf } from "../../shared/rulebook-acts.ts";
 import { raisesOf } from "../../shared/rulebook-raises.ts";
@@ -1013,7 +1014,7 @@ function deedsOf(m: Mind): Deed[] {
       }
       continue;
     }
-    if (held || !board || !feet || (feet.cannot && does.is !== "teleports")) continue;
+    if (held || !board || !feet || (feet.cannot && does.is !== "teleports") || (does.is === "teleports" && tetheredIn(lasting, id))) continue;
     const from = placeOf(id)!;
     /** What their blows come to at somebody they get at from there, with so many feet still to walk. Nothing when they do not. */
     const worthFrom = (at: number, there: Stand, walks: number): number =>

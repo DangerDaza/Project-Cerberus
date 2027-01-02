@@ -35,6 +35,7 @@ export function afterWords(stood: Stood): string {
 export function didWords(e: BookEvent): string {
   if (e.type === "heal") return e.barred ? "cannot be healed" : e.raised ? `Hit Points and their maximum ${e.raised} higher` : `${e.amount} healed`;
   if (e.type !== "damage") return "";
+  if (e.bled) return `${e.taken} Hit Points lost`;
   return `${e.taken <= 0 ? "no harm" : `${e.taken}${e.kind ? ` ${e.kind}` : ""} damage`}${e.from ? ` from ${e.from}` : ""}`;
 }
 
@@ -117,6 +118,7 @@ export function givenShort(g: Given): string {
     hushed: "no Verbal spells",
     sundered: "next attack against them +5",
     "one-thing": "one thing a turn",
+    numbed: "numb with cold",
     slowed: "slowed",
     either: "an action or a Bonus Action",
     unmoved: `proof against ${g.source}`,
@@ -133,6 +135,7 @@ export function givenShort(g: Given): string {
     darksight: `sees ${g.amount ?? 0} feet in the dark`,
     seared: "seared, burns each turn",
     burning: "on fire",
+    bleeding: "bleeding",
     oiled: "covered in oil",
     attached: "something clings to them",
     swallowed: g.slain ? "inside what swallowed them, and can climb out" : g.breaks !== undefined ? "engulfed" : "swallowed whole",

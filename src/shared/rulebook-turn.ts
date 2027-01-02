@@ -94,7 +94,7 @@ export interface TurnLeft {
    * They are held to one of the three on their turns (a Paladin's Abjure Foes), by what; which they have had this
    * turn; and the turn as it stood before the other two were taken out of it.
    */
-  one?: { source: string; had: TurnThing[]; plain: TurnLeft };
+  one?: { source: string; had: TurnThing[]; plain: TurnLeft; two?: true };
   /**
    * They are held to an action or a Bonus Action on their turns, not both, and to one attack with an Attack action
    * (Slow), by what; and the turn as it stood before that was taken out of it.
@@ -203,8 +203,10 @@ export const thingsHad = (left: TurnLeft): TurnThing[] => [...(left.feet > 0 || 
 export const thingsOf = (s: { costs: readonly Cost[]; feet?: number }): TurnThing[] => [...((s.feet ?? 0) > 0 ? (["move"] as const) : []), ...(s.costs.some((c) => ACTION_COSTS.has(c)) ? (["action"] as const) : []), ...(s.costs.includes("bonus") ? (["bonus"] as const) : [])];
 
 /** The turn of someone held to one of the three: once one is had, the other two are not there. A Reaction is none of them. */
-function heldToOne(plain: TurnLeft, source: string, had: TurnThing[] = thingsHad(plain)): TurnLeft {
-  const one = { source, had, plain };
+function heldToOne(plain: TurnLeft, source: string, had: TurnThing[] = thingsHad(plain), two = false): TurnLeft {
+  // Where a Bonus Action is none of them, one they had before is not what their turn went to.
+  if (two) had = had.filter((x) => x !== "bonus");
+  const one = { source, had, plain, ...(two ? { two: true as const } : {}) };
   if (had.length === 0) return { ...plain, one };
   const moved = had.includes("move");
   const acted = had.includes("action");
@@ -224,7 +226,7 @@ function heldToOne(plain: TurnLeft, source: string, had: TurnThing[] = thingsHad
 
 /** Why the turn of someone held to one of the three does not hold this. `takes`: what the line asked for would take. */
 export function oneWhy(one: NonNullable<TurnLeft["one"]>, takes: readonly TurnThing[] = []): string {
-  const head = `${one.source}: on their turn they can only move, take an action or take a Bonus Action, one of the three`;
+  const head = one.two ? `${one.source}: on their turn they can move or take an action, and not both` : `${one.source}: on their turn they can only move, take an action or take a Bonus Action, one of the three`;
   const had = one.had[0];
   if (had === undefined) return takes.length > 1 ? `${head}, and this is two of them.` : `${head}.`;
   return `${head}, and ${had === "move" ? (one.plain.feet > 0 ? "they have moved" : "getting up from the ground was their move") : had === "action" ? "they have taken an action" : "they have taken a Bonus Action"}.`;
@@ -238,7 +240,8 @@ export function oneMissing(left: TurnLeft, s: { costs: readonly Cost[]; feet?: n
 }
 
 /** The same for the screen, in a few words. */
-export const oneWords = (one: NonNullable<TurnLeft["one"]>): string => `${one.source}: only one of the action, the Bonus Action and the move`;
+export const oneWords = (one: NonNullable<TurnLeft["one"]>): string => (one.two ? `${one.source}: the action or the move, not both, and no Bonus Action` : `${one.source}: only one of the action, the Bonus Action and the move`);
+const numbedWhy = (source: string): string => `${source}: they can take no Bonus Action.`;
 
 // ---- an action or a Bonus Action, and one attack ---------------------------------------------
 // spells/spell-descriptions/slow: "On its turns, it can take either an action or a Bonus Action, not both, and it can
@@ -500,7 +503,7 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; legend?: Legend
   // What limits a turn is read from what lasts on them now: held to one of the three (Abjure Foes), slowed (Slow),
   // a Haste that has run out with its minute, which the lines above do not see, a command they follow this turn, and
   // a turn that holds no action and no Bonus Action (Stinking Cloud).
-  const limits: ReadonlySet<string> = new Set(["one-thing", "slowed", "either", "hasted", "commanded", "no-action", "confused", "cowed"]);
+  const limits: ReadonlySet<string> = new Set(["one-thing", "numbed", "slowed", "either", "hasted", "commanded", "no-action", "confused", "cowed"]);
   const lasting = lines.some((l) => ((l as LastingLine | null)?.gives ?? []).some((g) => limits.has(g.what))) ? lastingIn(lines).filter((g) => limits.has(g.what)) : [];
   const on = (personId: number, what: string): Given | undefined => lasting.find((g) => g.what === what && g.personId === personId);
   return (personId) => {
@@ -517,6 +520,9 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; legend?: Legend
     if (either && !slowed) now = heldSlow(now, either.source, true);
     const one = on(personId, "one-thing");
     if (one) now = heldToOne(now, one.source, had);
+    // An Ice Devil's spear: the move or the action, and the third is not there at all.
+    const numbed = one ? undefined : on(personId, "numbed");
+    if (numbed) now = heldLess(heldToOne(now, numbed.source, had, true), "bonus", numbedWhy(numbed.source));
     // A command is on them for the one turn it is for: until then it waits, and limits nothing.
     const none = on(personId, "no-action");
     if (none) now = heldNone(now, none.source);
