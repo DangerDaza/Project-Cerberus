@@ -34,6 +34,7 @@ import { Services } from "./services.ts";
 import { BuiltinVoice, engineFrom } from "./voice/builtin.ts";
 import { codeVersion, keepBeforeNewVersion } from "./keptcopy.ts";
 import { Updater } from "./update.ts";
+import { keepIdleOpen } from "./keepalive.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 // From src/server (run directly) or dist/server (built), the project is two folders up.
@@ -109,6 +110,7 @@ type Fetch = (request: Request) => Response | Promise<Response>;
 function listen(fetch: Fetch, port: number, hostname: string): Promise<Server> {
   return new Promise((done, failed) => {
     const server = serve({ fetch, port, hostname }) as Server;
+    keepIdleOpen(server);
     server.once("listening", () => done(server));
     server.once("error", failed);
   });
