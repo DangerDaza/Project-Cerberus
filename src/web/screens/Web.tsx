@@ -627,13 +627,16 @@ export function Web({ world, onWorld }: { world: WorldDetail; onWorld: (w: World
     ...web.stories.map((s) => ({ kind: "story" as const, id: s.id, name: s.title })),
   ];
   const one = everyone.find((e) => nodeKey(e) === chosen) ?? null;
-  const theirs = one ? lines.filter((l) => nodeKey(l.from) === chosen || nodeKey(l.to) === chosen) : [];
+  // Where a place lies comes first, before all that lies in it.
+  const lies = (l: Line): number => (l.sort === "inside" && nodeKey(l.from) === chosen ? 0 : 1);
+  const theirs = one ? lines.filter((l) => nodeKey(l.from) === chosen || nodeKey(l.to) === chosen).sort((a, b) => lies(a) - lies(b)) : [];
   const about = one?.kind === "person" ? web.people.find((p) => p.id === one.id)?.summary : one?.kind === "faction" ? web.factions.find((f) => f.id === one.id)?.about : "";
   const dead = one?.kind === "person" && web.people.find((p) => p.id === one.id)?.dead;
   const bound = new Set(nodesOf(lines.filter((l) => !l.ended && l.sort !== "has" && l.sort !== "told" && l.sort !== "inside")).map(nodeKey));
   const alone = own.filter((p) => !bound.has(`person-${p.id}`));
   const others = nodesOf(fits).filter((n) => nodeKey(n) !== chosen).sort((a, b) => a.name.localeCompare(b.name));
-  const any = lines.length > 0;
+  // Places that each lie in the world and nowhere else are no web yet.
+  const any = lines.some((l) => l.sort !== "inside" || l.to.kind !== "world");
   const place = world.places.find((p) => p.id === placing);
 
   async function work(): Promise<void> {
