@@ -30,6 +30,7 @@ import {
   readGoodsTags,
   shortOf,
   sumGoods,
+  thingKey,
   withoutGoodsTags,
   type Goods,
   type GoodsChange,
@@ -38,6 +39,8 @@ import {
   type RawGoods,
 } from "../../shared/rulebook-goods.ts";
 import { backgroundEntry } from "../../shared/rulebook-background.ts";
+import { bitten } from "../../shared/rulebook-eaten.ts";
+import type { Given } from "../../shared/rulebook-lasting.ts";
 import { makerPlan } from "../../shared/rulebook-maker.ts";
 import type { RulebookPlay } from "../../shared/rulebook-play.ts";
 import { toolOf } from "../../shared/rulebook-play.ts";
@@ -99,6 +102,8 @@ function changes(world: WorldDb): GoodsChange[] {
     for (const r of roll?.rest?.results ?? []) if (r.gone) out.push({ personId: r.personId, who: r.name, things: r.gone.map((name) => ({ name, count: -1 })), copper: 0 });
     // A shot took one piece of ammunition: the attack's line is the change.
     if (roll?.attack?.shot) out.push({ personId: roll.attack.personId, who: roll.attack.who, things: [{ name: roll.attack.shot, count: -1 }], copper: 0 });
+    // Armor or a weapon that acid or rust left nothing of (docs/rulebook.md R226).
+    for (const g of roll?.gives ?? []) if (g.what === "eaten" && g.gone && g.word) out.push({ personId: g.personId, who: g.who, things: [{ name: g.word, count: -1 }], copper: 0 });
   }
   const offers = new Map(world.rules.open.list<OfferBody>(OFFER).map((e) => [e.id, e.body]));
   for (const a of world.rules.open.list<AnswerBody>(ANSWER)) {
@@ -143,6 +148,13 @@ export function packFor(world: WorldDb, personId: number, book?: Rulebook): Pack
   return pack ? { kept: true, things: heldGoods(pack.sum).things } : { kept: false, things: [] };
 }
 
+/** What acid or rust does to one thing of somebody's (src/shared/rulebook-eaten.ts). One that falls apart goes from what they carry too, where it is written down there. */
+export function eats(world: WorldDb, who: { id: number; name: string }, thing: string, on: readonly Given[], by: number, source: string): { says: string; given: Given } {
+  const bit = bitten(who, thing, on, by, source);
+  const listed = bit.gone && packFor(world, who.id).things.some((t) => thingKey(t.name) === thingKey(thing));
+  return { says: bit.says, given: { ...bit.given, ...(listed ? { gone: true as const } : {}) } };
+}
+
 /** How often someone has used each thing that wears out, in any story of the world that still stands: a Healer's Kit has ten uses. */
 export function kitsUsed(world: WorldDb, personId: number): Record<string, number> {
   const out: Record<string, number> = {};
@@ -167,7 +179,7 @@ function shotLines(world: WorldDb, storyId: number): ShotLine[] {
     const roll = parseJson<DiceRoll>(m.data);
     if (roll?.fight?.type === "start") lines.push({ type: "start" });
     else if (roll?.fight?.type === "end" || (roll?.fight?.type === "leave" && roll.fight.over)) lines.push({ type: "end" });
-    if (roll?.attack?.shot) lines.push({ type: "shot", personId: roll.attack.personId, thing: roll.attack.shot });
+    if (roll?.attack?.shot && !roll.attack.shotGone) lines.push({ type: "shot", personId: roll.attack.personId, thing: roll.attack.shot });
     if (roll?.goods?.gathered) lines.push({ type: "gathered", personId: roll.goods.personId });
   }
   return lines;

@@ -46,7 +46,7 @@ import { castingNow, heldNow, holdCheck } from "./hold.ts";
 import { easeNow } from "./heldon.ts";
 import { markOf, markStrike } from "../../shared/rulebook-held.ts";
 import { countedConditions, getSetting, sheetOf, withDice } from "./light.ts";
-import { hindersOf } from "../../shared/rulebook-armor.ts";
+import { armorNamed, hindersOf } from "../../shared/rulebook-armor.ts";
 import { askedOf, lessenedBy, type Drawn, type HitAnswer } from "../../shared/rulebook-answers.ts";
 import { againWords } from "../../shared/rulebook-inspire.ts";
 import { heldLine, slotsLeft } from "../../shared/rulebook-spells.ts";
@@ -61,6 +61,7 @@ import { hitDieHeals } from "../../shared/rulebook-rest.ts";
 import { QUICK_ATTACK, chainCost, chainForgone, chainFree, chainKind, chainQuick, chainTurned, chainTurns, castAgain, hasChain, hasInvestment, isChainTick, isInvested, noAttack } from "../../shared/rulebook-familiar.ts";
 import { ABILITY_NAME, abilityModifier, bookCondition, largeOrSmaller, planCheck } from "../../shared/rulebook-play.ts";
 import { droppedFor, droppedWhy, pickedUpWhy } from "../../shared/rulebook-heat-metal.ts";
+import { CORROSIVE, eatable, shotGoneSays, stings } from "../../shared/rulebook-eaten.ts";
 import { DIVINE_FAVOR, honedOn, spelledAttack } from "../../shared/rulebook-spell-weapons.ts";
 import { SWAPS, canSwap, masteryOf, modifierWith, riderOpen, type Mastery, type MasteryDone } from "../../shared/rulebook-mastery.ts";
 import type { Stance } from "../../shared/rulebook-tell.ts";
@@ -85,7 +86,7 @@ import { SNEAK, packWhy, sneakWhy } from "../../shared/rulebook-sneak.ts";
 import { isCrossbow, isRangedWeapon, propertiesOf, weaponOf } from "../../shared/rulebook-mastery.ts";
 import { attackFor, checkFor, evenOut } from "./throw.ts";
 import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
-import { ENFEEBLED_DIE, chargeWhy, feebleDamageWhy, feebleRollWhy, lastingCharge, lastingFeeble, lastingPlus, type Given, type GivenCondition, type Lift } from "../../shared/rulebook-lasting.ts";
+import { feebleDie, chargeWhy, feebleDamageWhy, feebleRollWhy, lastingCharge, lastingFeeble, lastingPlus, type Given, type GivenCondition, type Lift } from "../../shared/rulebook-lasting.ts";
 import { FOLLOW, STAGGERED_WHY, STAGGERING, brutalDone, isBrutalTick, type BrutalId } from "../../shared/rulebook-brutal.ts";
 import { slowedBy } from "../../shared/rulebook-tell.ts";
 import { ownBolts, ownPoint, ownShot, ownSoaks, ownFury, ownRethrows, pierced, rethrown, rethrownWhy, OWN, strikeOrders, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
@@ -99,6 +100,8 @@ import { cannotWalkUp } from "../../shared/rulebook-breakfree.ts";
 import { reachFeet, standsIn, walkFirst } from "../../shared/rulebook-area.ts";
 import { shotWhy } from "../../shared/rulebook-wield.ts";
 import { wieldingNow } from "./wield.ts";
+import { eats } from "./goods.ts";
+import { isMagic } from "../../shared/rulebook-spell-weapons.ts";
 import { aimAt, ranAt, standOf, type Aim } from "../../shared/rulebook-board.ts";
 import { feetApart } from "../../shared/rulebook-map.ts";
 import { boardNow } from "./board.ts";
@@ -809,9 +812,9 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // attack's damage dice, and this is none of them. "A fixed damage amount that doesn't use a roll"
   // (playing-the-game/damage-and-healing/damage-rolls) is no damage roll, and nothing comes off it.
   if (enfeebled && rolled.some((d) => d.dice.length > 0)) {
-    const off = dieOf(attacker.id, ENFEEBLED_DIE);
+    const off = dieOf(attacker.id, feebleDie(enfeebled));
     rolled = lessDamage(rolled, off);
-    ownWhy.push(feebleDamageWhy(enfeebled.source, off));
+    ownWhy.push(feebleDamageWhy(enfeebled, off));
   }
   if (thrown.hit && wither) ownWhy.push(witherWhy(wither.source));
   if (thrown.hit && larger) ownWhy.push(largerWhy(larger.source));
@@ -1064,8 +1067,17 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const upright = turn ? undefined : keptOff(world, storyId, target.id, "prone");
   const fell = !smote?.prone ? "" : turn ? layOn({ what: "prone", size: "huge" }) : stands && sizesOver(sizedSheet(world, storyId, target.id), { size: "huge" }) <= 0 ? (upright ? keptOffWhy(target.name, "prone", upright) : `${target.name} is knocked to the ground.`) : "";
   const away: Apart[] = [];
-  const riderSays = [laid ? layOn(laid.does) : "", ...(thrown.hit && turn ? parts.map((p) => (p.does ? bears(p.does) : "")) : []), fell].filter((x) => x !== "").join(" ");
-  if (riderSays) made.lays = riderSays;
+  const riderSays = [laid ? layOn(laid.does) : "", ...(thrown.hit ? parts.map((p) => (p.does && (turn || p.does.does === "eats") ? bears(p.does) : "")) : []), fell].filter((x) => x !== "").join(" ");
+  // What the thing it struck does to the weapon, and to whoever came that near (a Gray Ooze, a Black Pudding).
+  const skin = (id: "corrosive" | "stinging"): boolean => thrown.hit && hasFeature(worn.features, id);
+  const metal = skin("corrosive") && dealtAny && !wield.shot ? eatable(onSheet, honedOn(lastingHere, attacker.id, onSheet) > 0) : undefined;
+  const pits = metal ? eats(world, attacker, metal, lastingHere, target.id, CORROSIVE) : undefined;
+  if (pits) gives.push(pits.given);
+  if (skin("stinging") && how === "melee") gives.push(stings(attacker, target.id));
+  const dissolved = skin("corrosive") && dealtAny && wield.shot !== undefined && !isMagic({ name: wield.shot.thing });
+  if (dissolved) made.shotGone = true;
+  const laysSays = [riderSays, pits?.says ?? "", dissolved ? shotGoneSays(target.name) : ""].filter((x) => x !== "").join(" ");
+  if (laysSays) made.lays = laysSays;
   const done: OwnDone["done"] = [];
   for (const x of riders) {
     const says: string[] = [];
@@ -1179,6 +1191,14 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
         if (took <= 0) return "";
         gives.push({ ...base, what: "hp-max", until: "fight", amount: -took, rest: true });
         return `Part of ${them.name}'s life goes with the blow: until they finish a Long Rest they can be healed only so far.`;
+      }
+      if (does.does === "eats") {
+        // Only armor the sheet says they wear, and none of it in a Beast's form (docs/rulebook.md R226).
+        const armor = armorNamed(worn.worn?.armor ?? "");
+        if (!armor) return "";
+        const bit = eats(world, them, armor.name, lastingHere, me.id, onSheet!.name);
+        gives.push(bit.given);
+        return bit.says;
       }
       if (does.does === "weakens" && lower > 0) {
         gives.push({ ...base, what: "drained", until: "fight", ability: does.ability, amount: -lower, rest: true });
@@ -1334,7 +1354,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // What the blow ended, told the same way: a hiding the attack roll gave up, a charm its damage broke (docs/rulebook.md R101).
   const endsSays = [...showsSays(world, storyId, attacker), ...(dealtAny ? breaksSays(world, storyId, attacker.id, target) : [])].join(" ");
   if (endsSays) made.lays = made.lays ? `${made.lays} ${endsSays}` : endsSays;
-  const text = `${chance || opts.lashes ? `${chance || opts.lashes} ` : ""}${attackLine(made)}${did?.name === "Graze" ? ` ${did.says}` : ""}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${did?.says && did.name !== "Graze" ? ` ${did.says}` : ""}${gift ? ` ${gift.says}` : ""}${riderSays ? ` ${riderSays}` : ""}${ownSays ? ` ${ownSays}` : ""}${brutalSays ? ` ${brutalSays}` : ""}${drankSays ? ` ${drankSays}` : ""}${made.step ? ` ${made.step}` : ""}${endsSays ? ` ${endsSays}` : ""}${held ? ` ${heldLine(held)}` : ""}`;
+  const text = `${chance || opts.lashes ? `${chance || opts.lashes} ` : ""}${attackLine(made)}${did?.name === "Graze" ? ` ${did.says}` : ""}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${did?.says && did.name !== "Graze" ? ` ${did.says}` : ""}${gift ? ` ${gift.says}` : ""}${laysSays ? ` ${laysSays}` : ""}${ownSays ? ` ${ownSays}` : ""}${brutalSays ? ` ${brutalSays}` : ""}${drankSays ? ` ${drankSays}` : ""}${made.step ? ` ${made.step}` : ""}${endsSays ? ` ${endsSays}` : ""}${held ? ` ${heldLine(held)}` : ""}`;
   const roll: DiceRoll = {
     label: "",
     sides: 20,
@@ -1376,13 +1396,13 @@ function sweep(world: WorldDb, storyId: number, sceneId: number, by: { id: numbe
   const dice = Array.from({ length: x.dice!.count }, () => dieOf(by.id, x.dice!.sides));
   // It is a damage roll of its own: someone enfeebled takes their d8 off it as well.
   const feeble = lastingFeeble(lastingNow(world, storyId), by.id);
-  const off = feeble ? dieOf(by.id, ENFEEBLED_DIE) : 0;
+  const off = feeble ? dieOf(by.id, feebleDie(feeble)) : 0;
   const amount = Math.max(0, dice.reduce((a, b) => a + b, 0) + x.dice!.plus - off);
   const { taken, because } = damageAgainst(v, amount, kind);
   const event: BookEvent = { type: "damage", personId: second.id, who: second.name, amount, kind, taken, crit: false, knockOut: false, max: v.hpMax, fate: fateOf(world, storyId, second.id), because, ...endureOf(world, storyId, second.id) };
   const stood = { before, after: applyEvent(before, event), max: v.hpMax };
   const held = holdCheck(world, storyId, second, taken, stood.after, undefined, [], by.id);
-  start(`${by.name}'s swing carries on into ${second.name}. ${feeble ? `${feebleDamageWhy(feeble.source, off)} ` : ""}${eventLine(event, stood)}${held ? ` ${heldLine(held)}` : ""}`, [{ book: event, stood, ...(held ? { held } : {}) }], dice, amount);
+  start(`${by.name}'s swing carries on into ${second.name}. ${feeble ? `${feebleDamageWhy(feeble, off)} ` : ""}${eventLine(event, stood)}${held ? ` ${heldLine(held)}` : ""}`, [{ book: event, stood, ...(held ? { held } : {}) }], dice, amount);
 }
 
 /**

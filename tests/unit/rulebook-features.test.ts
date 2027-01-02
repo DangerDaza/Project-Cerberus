@@ -91,6 +91,8 @@ const SENTENCES: Record<FeatureId, string> = {
   "powerful-build": "***Powerful Build.*** You have Advantage on any ability check you make to end the Grappled condition.",
   "magic-resistance": "",
   "pack-tactics": "",
+  corrosive: "",
+  stinging: "",
   "true-senses": "A creature is unaffected by this spell if it has the Blinded condition, Blindsight, or Truesight.",
   blindsight: "Within that range, you can see anything that isn't behind Total Cover even if you have the Blinded condition or are in Darkness.",
   "blindsight-close": "If you have Blindsight, you can see within a specific range without relying on physical sight.",
@@ -98,12 +100,12 @@ const SENTENCES: Record<FeatureId, string> = {
 
 describe("what the book says of each feature", () => {
   it("has the sentence the code follows, in the section the feature names", () => {
-    expect(all).toHaveLength(26);
-    expect(FEATURES_MOST).toBe(26);
-    expect(new Set(all.map((f) => f.id)).size).toBe(26);
+    expect(all).toHaveLength(28);
+    expect(FEATURES_MOST).toBe(28);
+    expect(new Set(all.map((f) => f.id)).size).toBe(28);
     for (const f of all) {
       // Printed in each stat block that has it, which the next test but one reads.
-      if (f.id === "magic-resistance" || f.id === "pack-tactics") continue;
+      if (["magic-resistance", "pack-tactics", "corrosive", "stinging"].includes(f.id)) continue;
       expect(words(f.section), f.name).toContain(SENTENCES[f.id as FeatureId]);
       expect(f.does.length, f.name).toBeGreaterThan(10);
     }
