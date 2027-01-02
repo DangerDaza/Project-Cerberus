@@ -69,6 +69,7 @@ import { breaksSays, charmedWhy, charmersNow, showsSays } from "./charmed.ts";
 import { bookEvents, endureOf, fateOf, hitDiceLeftIn, requireFull, sceneIds, standingIn, standingNow } from "./full.ts";
 import { beginRoll, dieOf, noTape, writeRoll } from "./dice.ts";
 import { giftDamage, giftDone, giftIdle, giftReady } from "./gift.ts";
+import { quickFor, quickUsed, quickView, quickWhy } from "./quickcast.ts";
 import { heldNow, holdCheck, spellEvents } from "./hold.ts";
 import { easeNow } from "./heldon.ts";
 import { allSpells, spellNamed, spellText, srd } from "./library.ts";
@@ -493,6 +494,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
     const state = castingOf(events, personId);
     const heldOn = held.find((h) => h.by === personId && h.on.length > 0);
     const spells: SpellView[] = [];
+    const quickSpent = casting.quick ? quickUsed(world, storyId, personId, casting.quick) : new Map<string, number>();
     const cls = classStateOf(sheet);
     const purse = cls && statesOf(cls).some((p) => p.own) ? purseNow(world, storyId, personId) : null;
     const counted = usesNow(world, storyId, personId, uses);
@@ -502,12 +504,13 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
     for (const s of casting.spells) {
       const entry = spellNamed(s.name);
       if (!entry) continue;
+      const quick = s.quick ? casting.quick?.find((q) => q.name === s.quick) : undefined;
       const how: SpellView["how"] = entry.level === 0 ? "cantrip" : s.per === -1 ? "will" : s.per > 0 ? "day" : "slot";
       spells.push({
         name: entry.name,
         level: entry.level,
-        meta: metaOf(entry, reachFor(sheet, entry)),
-        castingTime: isFamiliarSpell(entry.name) ? familiarTime(cls, entry.castingTime) : entry.castingTime,
+        meta: metaOf(quick ? { ...entry, castingTime: "Bonus Action" } : entry, reachFor(sheet, entry)),
+        castingTime: quick ? "Bonus Action" : isFamiliarSpell(entry.name) ? familiarTime(cls, entry.castingTime) : entry.castingTime,
         section: entry.section,
         concentration: entry.concentration,
         freeFrom: concentrationFreeFrom(entry),
@@ -535,7 +538,8 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         ...reactView(setOffNow(world, storyId, person, entry.name)),
         ...(purse && how === "slot" ? pointsView(purse, entry) : {}),
         ...unfitView(metaView, entry, casting.level),
-        ...(shaped && notInForm(entry, person.name, sheet) ? { barred: notInForm(entry, person.name, sheet) } : {}),
+        ...(quick ? { quick: quickView(quick, quickSpent) } : {}),
+        ...(shaped && notInForm(entry, person.name, sheet) ? { barred: notInForm(entry, person.name, sheet) } : quick && quickWhy(quick, quickSpent) ? { barred: quickWhy(quick, quickSpent) } : {}),
       });
     }
     /** A spell that is not one of those on their sheet, as it is cast all the same. */
@@ -826,7 +830,13 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   const form = calls ? formAsked(classStateOf(sheet), r.choice) : undefined;
   if (calls && !form) throw new UserError(`Say which form ${caster.name}'s familiar takes.`);
   // "As part of the same action, you cast that spell": whatever its own casting time is, it takes that one Magic action.
-  const castTime = divine ? "Action" : calls ? familiarTime(classStateOf(sheet), entry.castingTime) : entry.castingTime;
+  // A stat block's Bonus Action casts a spell as one, whatever the spell itself takes (docs/rulebook.md R228).
+  const quick = r.again === true || divine || lent ? undefined : quickFor(world, caster.id, known);
+  if (quick && !opts.releases) {
+    const spent = quickWhy(quick, quickUsed(world, storyId, caster.id));
+    if (spent) throw new UserError(spent, 409);
+  }
+  const castTime = quick ? "Bonus Action" : divine ? "Action" : calls ? familiarTime(classStateOf(sheet), entry.castingTime) : entry.castingTime;
 
   // What a spell of the world's own does, by its file (docs/rulebook.md R200).
   const its = r.plain === true ? undefined : ownDoes(entry.name);
@@ -1166,6 +1176,9 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   }
   // spells/spell-descriptions/holy-aura: "you emit an aura in a 30-foot Emanation": its caster is in it, always.
   if (entry.name === AURA && how !== "again" && r.plain !== true && !targetIds.includes(caster.id)) targetIds.unshift(caster.id);
+  // "The oni casts Invisibility on itself", and the unicorn "touches another creature with its horn".
+  if (quick?.on === "self" && targetIds.length === 0) targetIds.push(caster.id);
+  if (quick?.on && targetIds.some((t) => (t === caster.id) !== (quick.on === "self"))) throw new UserError(quick.on === "self" ? `${caster.name} casts ${entry.name} on themselves, and on nobody else.` : `${quick.name} is for another creature, and not for ${caster.name}.`, 409);
   if (targetIds.length > CAST_TARGETS_MOST) throw new UserError(`A casting takes at most ${CAST_TARGETS_MOST} targets at once.`);
   const targets = targetIds.map((t) => {
     const person = world.getPerson(t);
@@ -1480,7 +1493,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   const die = (sides: number): number => dieOf(caster.id, sides);
   const chose = (pick: string, option: string): boolean => (theirs?.picks?.[pick] ?? []).includes(option);
   /** What the caster's class did to this casting, a line each, for the player's screen. */
-  const ownWhy: string[] = [];
+  const ownWhy: string[] = quick?.yours ? [`For the story to tell: ${quick.yours}`] : [];
   // spells/spell-descriptions/slow: "If it casts a spell with a Somatic component, there is a 25 percent chance the
   // spell fails as a result of the target making the spell's gestures too slowly." A d100 for whoever is slowed. The
   // spell was cast all the same: what it took of the turn, the spell slot and the Sorcery Points are spent, and a
@@ -1489,7 +1502,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   // Subtle Spell casts "without any Verbal, Somatic, or Material components", so there is nothing to make too slowly.
   // rules-glossary/rules-definitions/hide-action: hidden until "you cast a spell with a Verbal component". A spell
   // that has none, or is cast with Subtle Spell, is said by its line to be one: whoever was hidden stays so.
-  const silent = !entry.components.verbal || bent("subtle-spell") || opts.releases ? { silent: true as const } : {};
+  const silent = { ...(!entry.components.verbal || bent("subtle-spell") || opts.releases ? { silent: true as const } : {}), ...(quick ? { quick: quick.name } : {}) };
   const slowedBy = how !== "again" && !opts.releases && entry.components.somatic && !bent("subtle-spell") ? lastingNow(world, storyId).find((g) => g.what === "slowed" && g.personId === caster.id) : undefined;
   if (slowedBy) {
     const gestures = die(100);

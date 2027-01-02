@@ -120,8 +120,8 @@ export const eyeAgain = (who: string): string => `${who} has withstood this cast
 
 /** The spells whose sleep somebody else ends: "if another creature takes an action to shake it awake" (Eyebite), and Sleep's own words for the same. */
 export const SHAKEN: readonly string[] = ["Sleep", EYEBITE];
-/** Whoever sleeps by one of them. */
-export const sleepOf = (on: readonly Given[], personId: number): Given | undefined => on.find((g) => g.personId === personId && SHAKEN.includes(g.source) && (g.what === "unconscious" || g.what === "incapacitated"));
+/** Whoever sleeps by one of them, or by a stat block's own doing that says the same. */
+export const sleepOf = (on: readonly Given[], personId: number): Given | undefined => on.find((g) => g.personId === personId && (SHAKEN.includes(g.source) || g.shakes === true) && (g.what === "unconscious" || g.what === "incapacitated"));
 export const shakeSays = (who: string, sleeper: string): string => `${who} shakes ${sleeper} awake.`;
 
 // ---- Calm Emotions ----------------------------------------------------------------------------

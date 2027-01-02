@@ -35,7 +35,7 @@ const quiet = { writing: false };
 /** Every action of the book that asks for a saving throw and is no attack, by creature. */
 const printed = book.ofKind("creature").flatMap((c) =>
   (book.entry(c.id)!.statBlock?.sections ?? [])
-    .filter((s) => s.title === "Actions")
+    .filter((s) => s.title === "Actions" || s.title === "Bonus Actions")
     .flatMap((s) => s.entries.filter((e) => /Saving Throw:/.test(e.text) && !/Attack Roll:/.test(e.text)).map((e) => ({ creature: c.name, name: plain(e.name), text: plain(e.text) }))),
 );
 
@@ -43,7 +43,8 @@ describe("what is read", () => {
   it("is nearly all of them, and each that is not is named in the notes of the sheet", () => {
     const read = new Map(book.ofKind("creature").map((c) => [c.name, actsOf(beast(c.name))]));
     const all = [...read.values()].reduce((n, acts) => n + acts.length, 0);
-    expect(all).toBe(119);
+    // Ten of them are Bonus Actions (rulebook-bonus.test.ts).
+    expect(all).toBe(129);
     const left = printed.filter((p) => !read.get(p.creature)!.some((a) => p.name.startsWith(a.name)));
     expect(left.length + all).toBe(printed.length);
     for (const p of left) {
@@ -74,7 +75,7 @@ describe("what is read", () => {
     for (const c of book.ofKind("creature")) {
       for (const a of actsOf(beast(c.name))) {
         const name = printed.find((p) => p.creature === c.name && p.name.replace(/ \(.*$/, "") === a.name)!.name;
-        const again = /\(Recharge (\d)(?:-6)?/.exec(name);
+        const again = /\(Recharge ?(\d)(?:-6)?/.exec(name);
         const day = /\((\d+)\/Day/.exec(name);
         expect(a.limit, `${c.name}: ${name}`).toEqual(again ? { is: "recharge", from: Number(again[1]) } : day ? { is: "day", times: Number(day[1]) } : undefined);
       }

@@ -32,6 +32,8 @@ export interface Moment {
   kinds: readonly string[];
   /** The spell it was, when it was one. */
   spell?: string;
+  /** It was an attack made by hand, not from a distance. */
+  melee?: true;
 }
 
 /** Whoever would take the Reaction, as far as the words need them. */
@@ -44,6 +46,8 @@ export interface Reactor {
   /** The saving throw their spell asks for, and what it does with the slot it would be cast with. */
   dc?: number;
   damage?: string;
+  /** What their stat block's Reaction adds to their Armor Class, where they hold a weapon to do it with. */
+  guard?: number;
 }
 
 export interface ReactionRule {
@@ -52,7 +56,8 @@ export interface ReactionRule {
   on: Trigger;
   /** Whoever it was done to, anybody on their side, or whoever a familiar serves. */
   who: "target" | "side" | "holder";
-  is: "spell" | "feature";
+  /** "act": a Reaction of their stat block by this name (rulebook-retorts.ts). */
+  is: "spell" | "feature" | "act";
   /**
    * When it comes. "before": what set it off is made again with the Reaction in it, on the same dice. "after": what
    * set it off stands, and whoever it brought down takes no Reaction.
@@ -72,7 +77,25 @@ export interface ReactionRule {
   back?: true;
   fits?(m: Moment, r: Reactor): boolean;
   would(m: Moment, r: Reactor): string;
+  /**
+   * What it is worth to somebody the app plays, in Hit Points saved or taken, or 0 when they let the moment go by
+   * (docs/rulebook.md R230). Left out: the app does not choose it by itself.
+   */
+  worth?(m: Moment, r: Reactor): number;
 }
+
+/** A blow that misses after all does no damage, and nothing else of it happens either. */
+const turned = (m: Moment, by: number): number => (m.hits.length > 0 && m.hits.every((h) => shieldWould(h, by).misses) ? m.dealt + 1 : 0);
+
+const PARRIES: Pick<ReactionRule, "on" | "who" | "is" | "order" | "spells" | "fits" | "would"> = {
+  on: "hit",
+  who: "target",
+  is: "act",
+  order: "before",
+  spells: "never",
+  fits: (m, r) => m.melee === true && r.guard !== undefined && m.hits.length > 0,
+  would: (m, r) => shieldWould(m.hits[0]!, r.guard).words,
+};
 
 /** What Shield would do to all that hit them. */
 function shielded(m: Moment): string {
@@ -82,14 +105,22 @@ function shielded(m: Moment): string {
   return off === 0 ? `All ${m.hits.length} would still hit.` : off === m.hits.length ? `All ${off} would miss.` : `${off} of the ${m.hits.length} that hit would miss.`;
 }
 
+/** What the die of Cutting Words is likely to save, where it is more likely than not to turn the attack. */
+function cuts(m: Moment, r: Reactor): number {
+  const [hit, die] = [m.hits[0], bardicDie(r.level)];
+  if (!hit || hit.rolled20) return 0;
+  const odds = Math.max(0, die - (hit.total - hit.ac)) / die;
+  return odds >= 0.5 ? odds * m.dealt : 0;
+}
+
 /** In the order they are offered in. */
 export const REACTIONS: readonly ReactionRule[] = [
-  { id: "shield", name: "Shield", on: "hit", who: "target", is: "spell", order: "before", would: shielded },
-  { id: "uncanny-dodge", name: "Uncanny Dodge", on: "hit", who: "target", is: "feature", order: "before", sees: true, harm: true, would: (m) => `Its ${m.dealt} damage would be halved, to ${Math.floor(m.dealt / 2)}.` },
-  { id: "deflect-attacks", name: "Deflect Attacks", on: "hit", who: "target", is: "feature", order: "before", harm: true, fits: (m, r) => deflects(m.kinds, r.monk), would: (m, r) => `1d10 ${signed(r.dex + r.monk)} would come off its ${m.dealt} damage.` },
-  { id: "superior-hunters-defense", name: "Superior Hunter's Defense", on: "hurt", who: "target", is: "feature", order: "before", spells: "after", harm: true, would: (m) => `Resistance against its ${m.dealt} damage, which halves it.` },
-  { id: "stones-endurance", name: "Stone's Endurance", on: "hurt", who: "target", is: "feature", order: "before", spells: "after", would: (m, r) => `1d12 ${signed(r.con)} would come off its ${m.dealt} damage.` },
-  { id: "storms-thunder", name: "Storm's Thunder", on: "hurt", who: "target", is: "feature", order: "after", feet: 60, would: (m) => `The ${m.spell ? "damage" : "hit"} stands, and ${m.by} takes 1d8 Thunder damage.` },
+  { id: "shield", name: "Shield", on: "hit", who: "target", is: "spell", order: "before", would: shielded, worth: (m) => turned(m, 5) },
+  { id: "uncanny-dodge", name: "Uncanny Dodge", on: "hit", who: "target", is: "feature", order: "before", sees: true, harm: true, would: (m) => `Its ${m.dealt} damage would be halved, to ${Math.floor(m.dealt / 2)}.`, worth: (m) => Math.ceil(m.dealt / 2) },
+  { id: "deflect-attacks", name: "Deflect Attacks", on: "hit", who: "target", is: "feature", order: "before", harm: true, fits: (m, r) => deflects(m.kinds, r.monk), would: (m, r) => `1d10 ${signed(r.dex + r.monk)} would come off its ${m.dealt} damage.`, worth: (m, r) => Math.min(m.dealt, 5.5 + r.dex + r.monk) },
+  { id: "superior-hunters-defense", name: "Superior Hunter's Defense", on: "hurt", who: "target", is: "feature", order: "before", spells: "after", harm: true, would: (m) => `Resistance against its ${m.dealt} damage, which halves it.`, worth: (m) => Math.ceil(m.dealt / 2) },
+  { id: "stones-endurance", name: "Stone's Endurance", on: "hurt", who: "target", is: "feature", order: "before", spells: "after", would: (m, r) => `1d12 ${signed(r.con)} would come off its ${m.dealt} damage.`, worth: (m, r) => (m.dealt >= 5 ? Math.min(m.dealt, 6.5 + r.con) : 0) },
+  { id: "storms-thunder", name: "Storm's Thunder", on: "hurt", who: "target", is: "feature", order: "after", feet: 60, would: (m) => `The ${m.spell ? "damage" : "hit"} stands, and ${m.by} takes 1d8 Thunder damage.`, worth: () => 4.5 },
   {
     id: "hellish-rebuke",
     name: "Hellish Rebuke",
@@ -103,10 +134,14 @@ export const REACTIONS: readonly ReactionRule[] = [
     grows: true,
     back: true,
     would: (m, r) => `The ${m.spell ? "damage" : "hit"} stands, and ${m.by} takes ${r.damage ?? "Fire"} damage, half with a Dexterity saving throw of ${r.dc}.`,
+    worth: () => 8,
   },
   { id: "chain-resistance", name: "Investment of the Chain Master", on: "hurt", who: "holder", is: "feature", order: "before", spells: "never", harm: true, would: (m) => `${m.to} would have Resistance against its ${m.dealt} damage, which halves it.` },
-  { id: "cutting-words", name: "Cutting Words", on: "hit", who: "side", is: "feature", order: "before", sees: true, feet: 60, would: (m, r) => `A d${bardicDie(r.level)} would come off the attack roll of ${m.hits[0]?.total}, which needs ${m.hits[0]?.ac}.` },
+  { id: "cutting-words", name: "Cutting Words", on: "hit", who: "side", is: "feature", order: "before", sees: true, feet: 60, would: (m, r) => `A d${bardicDie(r.level)} would come off the attack roll of ${m.hits[0]?.total}, which needs ${m.hits[0]?.ac}.`, worth: cuts },
   { id: "counterspell", name: "Counterspell", on: "cast", who: "side", is: "spell", order: "before", sees: true, feet: 60, back: true, would: (m, r) => `${m.by} makes a Constitution saving throw of ${r.dc}. Failed, ${m.spell} comes to nothing.` },
+  { id: "parry", name: "Parry", ...PARRIES, worth: (m, r) => turned(m, r.guard ?? 0) },
+  // And a blow of their own, where it misses for that.
+  { id: "riposte", name: "Riposte", ...PARRIES, worth: (m, r) => 2 * turned(m, r.guard ?? 0) },
 ];
 
 export const reactionNamed = (id: string): ReactionRule | undefined => REACTIONS.find((r) => r.id === id);
