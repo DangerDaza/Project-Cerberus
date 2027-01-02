@@ -60,3 +60,25 @@ test("a wrong clock is set right by more or less time, never by a date", async (
   await expect.poll(at).not.toBe(before);
   if (process.env.CERBERUS_PICTURES) await page.screenshot({ path: `${process.env.CERBERUS_PICTURES}/clock-desktop.png` });
 });
+
+test("a press on the clock counts where the page asked for the story just before it was kept", async ({ page, request }) => {
+  const { worldId, storyId, url } = await newStory(request);
+  const at = async (): Promise<string> => (await json<PlayState>(await request.get(`/api/worlds/${worldId}/stories/${storyId}`))).scene.storyTime;
+  const before = await at();
+  await page.goto(url);
+  await expect(page.locator(".wipe")).toHaveCount(0);
+  await openElse(page, "Who is here");
+  const shift = page.locator("[data-clock-shift]");
+  await shift.locator("summary").click();
+  // The page asks for the whole story once more, as when a phone finds its signal again, and is answered before this is.
+  await page.route("**/scene", async (route) => {
+    const asked = page.waitForResponse((r) => r.url().endsWith(`/stories/${storyId}`));
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await asked;
+    await route.continue();
+  });
+  await shift.getByRole("button", { name: "1 day more" }).click();
+  await expect.poll(at).not.toBe(before);
+  await shift.getByRole("button", { name: "1 day less" }).click();
+  await expect.poll(at).toBe(before);
+});
