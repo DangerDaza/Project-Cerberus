@@ -70,8 +70,9 @@ export function usePlay(worldId: string, storyId: number): PlayHandle {
   const liveRef = useRef<LiveInfo | null>(null);
   liveRef.current = live;
 
-  const use = useCallback((n: number, next: PlayState): void => {
-    if (n <= used.current) return;
+  /** Whether it was used: not, where something asked for later has been answered and used before it. */
+  const use = useCallback((n: number, next: PlayState): boolean => {
+    if (n <= used.current) return false;
     used.current = n;
     // A story comes whole every time. Whatever in it says what it said before is kept
     // as the very thing held before, so that only what changed is drawn again.
@@ -79,6 +80,7 @@ export function usePlay(worldId: string, storyId: number): PlayHandle {
     stateRef.current = kept;
     setState(kept);
     if (!next.live) setLive(null);
+    return true;
   }, []);
 
   const again = useRef<number | undefined>(undefined);
@@ -322,7 +324,8 @@ export function usePlay(worldId: string, storyId: number): PlayHandle {
       const before = (stateRef.current?.live ?? liveRef.current)?.variantId ?? null;
       try {
         const next = await request();
-        use(n, next);
+        // What was asked for later may have been read before this was kept. Then neither is how the story stands now.
+        if (!use(n, next)) await reload();
         if (next.live && next.live.variantId !== before) setAsked({ messageId: next.live.messageId, variantId: next.live.variantId });
         setNotice(null);
         return true;
@@ -331,27 +334,27 @@ export function usePlay(worldId: string, storyId: number): PlayHandle {
         return false;
       }
     },
-    [use],
+    [use, reload],
   );
 
   const undo = useCallback(async (from?: number, since?: number): Promise<TakenBack | null> => {
     const n = ++sent.current;
     try {
       const result = from === undefined ? await api.undo(worldId, storyId, since) : await api.cut(worldId, storyId, from);
-      use(n, result.state);
+      if (!use(n, result.state)) await reload();
       setNotice(null);
       return result.restored;
     } catch (err) {
       setNotice(messageOf(err));
       return null;
     }
-  }, [worldId, storyId, use]);
+  }, [worldId, storyId, use, reload]);
 
   const redo = useCallback(async (): Promise<{ text: string; note: string } | null> => {
     const n = ++sent.current;
     try {
       const result = await api.redo(worldId, storyId);
-      use(n, result.state);
+      if (!use(n, result.state)) await reload();
       setNotice(null);
       return result.line;
     } catch (err) {
