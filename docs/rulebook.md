@@ -14249,6 +14249,47 @@ in `src/shared/rulebook-breakfree.ts`. Tests: `tests/unit/rulebook-clinging.test
 `tests/e2e/13-rulebook-clinging.spec.ts`. With the stand-in only: no real AI has told a fight with
 one of these.
 
+## R223. A fight on a map opens with its doors
+
+The owner's words, 1 January 2027: "Dungeon doors creaking open. When you enter
+the map. Yeah, that would be good." The look asked for with it: mostly black,
+with striking colours here and there.
+
+Two black doors with a hound of three heads over the seam. Fire stands behind
+them. Something strikes them from inside, they give and stick, give and stick,
+then go all at once, and you walk through onto the map. Three and a half
+seconds.
+
+- **Once for each fight**, the first time its screen is opened (1600). Gone back
+  to, or opened afresh in the browser, the fight is simply there. A fight
+  without a map has no doors.
+- **A press hurries them, a second is enough of them** (1601). Esc, Enter and
+  the space bar do the same, and do nothing else while the doors stand there.
+- **Nobody takes their turn behind them** (1602): an enemy or a companion who
+  acts first waits until they are open.
+- **Less motion** (the device's, or Comfort's) means no doors at all (1603), as
+  with the red between pages.
+- **They are only ever looked at.** The fight is under them from the start, and a
+  screen reader reads that. A device that cannot draw them, or takes more than
+  seven seconds over them, goes straight in.
+- **No sound** (1604).
+
+**How they are drawn.** The doors, the wall and the floor are pictures made with
+Pixel Lab, on one sheet (`doors.png`: the gate 256 wide, the wall 196, the floor
+256, all 256 high). In the gate the light in the seam is black and the eyes are
+pure magenta: the shader puts both in. All that moves is worked out on the
+graphics card in coarse squares, one to a square of the picture: for each, a line
+is followed into a small place with a wall, a floor and two doors on hinges, and
+how much of the fire reaches what it meets is asked of the doors as they stand
+at that moment. `momentAt` in `stage.ts` says where everything is at any time.
+
+Not done: a real phone has not been tried, only a phone's size in a browser.
+
+Code: `src/web/rulebook/doors/` (`Doors.tsx`, `stage.ts`, `shader.ts`), shown by
+`src/web/play/Play.tsx`. Tests: `tests/unit/fight-doors.test.ts`,
+`tests/e2e/55-fight-doors.spec.ts`. In a browser test that presses the map by
+place, or uses a key, wait for `doorsOpen(page)` first.
+
 ## R224. Healed to all their Hit Points, nobody stays Hurt
 
 The note-taker gives somebody the Hurt tag when the story wounds them, and ended it only when the
@@ -14262,3 +14303,100 @@ could have all their Hit Points back while the narrator was still told that they
   given by hand stays until it is ended by hand or by the story (my pick): it may stand for a wound
   that no spell mends.
 - Only in a world played the Full way, where the app counts Hit Points.
+
+## R225. What a monster does that is no attack
+
+A stat block’s Actions are not all attack rolls: a dragon breathes, a spider throws a web, a lion
+roars, a snake closes its coils. The app read the attacks and left the rest on the screen for the
+player. Now it reads these as well, and plays them: 119 of the 134 the book has.
+
+- **Read off the words.** The book prints each the same way: “Dexterity Saving Throw: DC 12, each
+  creature in a 15-foot Cone. Failure: 17 (5d6) Fire damage. Success: Half damage.” The sheet keeps
+  the words, and the app makes of them whom it reaches, what it rolls and what a failure leaves. One
+  with a part the app cannot do is left out whole, and the notes of the sheet name it (pick 1461).
+- **A button.** Whoever has one finds it under *Features* in their turn, whether the app plays them
+  or the player does. On a map the area is laid where it catches whoever was pressed, and it catches
+  everybody else in it too; with no map the player says whom.
+- **Used up.** “At the start of each of the monster’s turns, roll 1d6. If the roll is within the
+  number range given in the notation (represented by X–Y), the monster regains the use of that part”.
+  The app rolls that d6 by itself as the turn begins and says so when it comes back. Outside a fight
+  nobody’s turns are counted, and it is there again with the next one (pick 1462). What is printed by
+  the day comes back with a Long Rest.
+- **Part of a Multiattack.** “The lion makes two Rend attacks. It can replace one attack with a use
+  of Roar.” So a roar takes one of the two, and the other is still to be made. Where a Multiattack
+  has no room for it, it takes the action.
+- **What it leaves.** Conditions for as long as the book says, a grip with its escape DC, a shove or
+  a pull, a Hit Point maximum that is lower until a Long Rest, sleep “which ends early if the target
+  takes damage”. Somebody with few enough Hit Points falls at once: “If the target has 20 Hit Points
+  or fewer, it drops to 0 Hit Points.” And “The target is immune to this ghost’s Horrific Visage for
+  24 hours” holds for whoever withstood it.
+- **Enemies use them by themselves.** One that thinks (R210) weighs a breath against its blows by
+  whom it would catch, what it would do to them and what it would keep them from, walks to where it
+  catches the most, and counts its own side against it (pick 1463). In a world where enemies fight
+  plainly they strike and do no more.
+- **Cutting a web.** A Giant Spider’s holds somebody “until the web is destroyed (AC 10; HP 5;
+  Vulnerability to Fire damage; Immunity to Poison and Psychic damage)”. *Cut the web* is an attack
+  roll at the web in place of one at somebody, by whoever is in it, with the Disadvantage of being
+  Restrained, or by a friend beside them. The app takes the attack of theirs that does the most to
+  it, by hand only (pick 1464), and what is left of the web is kept for the next blow. Told to the
+  narrator, “I cut Sarah free” does the same, and the people the app plays do it by themselves.
+
+Not done: what swallows somebody or takes them inside itself (a Gelatinous Cube, a Kraken, a Water
+Elemental), a Harpy’s song, a Ghost’s possession, a Bulette’s leap and a wound that goes on
+bleeding; a spell or a shot aimed at a web; Bonus Actions and Reactions that
+are no attack. A fight does not stop for a Reaction to a breath as it does for one to a blow: it is
+there to be pressed until their own turn begins.
+
+Code: `src/shared/rulebook-acts.ts` (reading), `src/server/rulebook/acts.ts` (doing),
+`src/shared/rulebook-web.ts`, `src/server/rulebook/web.ts`, `Sheet.acts`, `DiceRoll.recharged`,
+`web`, `unmoved` and `either` in `src/shared/rulebook-lasting.ts`, `uses` in
+`src/shared/rulebook-multiattack.ts`, the choosing in `src/server/rulebook/think.ts`. Tests:
+`tests/unit/rulebook-acts.test.ts`, `tests/e2e/13-rulebook-acts.spec.ts`. With the stand-in only: no
+real AI has told a fight with one of these.
+
+## R226. Armor and weapons eaten away, and mended
+
+A Gray Ooze, a Black Pudding and a Rust Monster do their worst to what somebody wears and wields. The
+app dealt the damage and left the rest on the screen for the player. Now it keeps it.
+
+- **Armor.** “Nonmagical armor worn by the target takes a −1 penalty to the AC it offers. The armor
+  is destroyed if the penalty reduces its AC to 10.” So Chain Mail gives out at the sixth blow and
+  Leather Armor at the first, and whoever wore it has the Armor Class they would have without it.
+  Only armor the sheet says they wear counts: an Armor Class typed in with no armor named is left
+  alone.
+- **Weapons.** “Any nonmagical weapon takes a cumulative −1 penalty to attack rolls immediately after
+  dealing damage to the ooze and coming into contact with it. The weapon is destroyed if the penalty
+  reaches −5.” A blow that does it no harm costs the blade nothing. A weapon that is magic, or that a
+  *Magic Weapon* is on, is safe.
+- **Ammunition.** “Nonmagical ammunition is destroyed immediately after hitting the ooze and dealing
+  any damage.” It is not among what is found again after the fight; what missed is.
+- **By hand.** “A creature that hits the pudding with a melee attack roll takes 4 (1d8) Acid damage.”
+  The app rolls it as soon as the blow is done, for a weapon, for fists and for a spell’s melee attack.
+- **A Rust Monster’s Antennae.** The saving throw is made by whoever has the thing, and the thing is
+  the worse for it where they fail. They are at one thing of metal: whoever plays the monster says
+  which, and the app has it go for the armor first (pick 1465). What is of metal is the same list as
+  for *Heat Metal* (R167), since the book names no weapon’s material. “The rust monster makes one
+  Bite attack and uses Antennae twice”, and it does.
+- **Gone.** What is destroyed leaves the list of what they carry, where it was on it. Another of its
+  kind among their things is the one they wield from then on, and it is whole; another suit is put on
+  once the fight is over, since the lightest takes a minute (pick 1466).
+- ***Mending*.** “The penalty can be removed by casting the *Mending* spell on the armor.” Cast on
+  somebody it makes one thing whole: their armor first, and otherwise the weapon that is the worst off
+  (pick 1467). It takes a minute, so never in a fight; no rest does it, and what is destroyed cannot
+  be mended. The spell’s page names what is eaten away now. Cast on nobody it mends something else,
+  which is for the story to tell.
+
+It is a story’s own: the sheet on somebody’s page is not changed, another story of the same world has
+the armor whole, and Undo gives it back. In a Beast’s form none of it counts. What was destroyed is
+gone from what they carry in every story, as an arrow is (R81).
+
+Not done: a shield, which adds 2 and has no Armor Class of its own to fall to 10 (pick 1468); an
+opponent’s own armor, which a stat block does not name; a Rust Monster’s Reflexive Antennae, which is
+a Reaction; its Destroy Metal and an ooze’s way through a door, which are for the story; and a party
+member the app plays casting *Mending* by themselves.
+
+Code: `src/shared/rulebook-eaten.ts`, `holdsOut` and `eatenTo` in `src/shared/rulebook-armor.ts`, the
+Given ids `eaten` and `stung` in `src/shared/rulebook-lasting.ts`, `AttackRoll.shotGone`, `eats` in
+`src/server/rulebook/goods.ts`, `hasAnother` in `src/server/rulebook/shape.ts`. Tests:
+`tests/unit/rulebook-eaten.test.ts`, `tests/e2e/13-rulebook-eaten.spec.ts`. With the stand-in only: no
+real AI has told a fight with one of these.

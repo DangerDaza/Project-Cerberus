@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FullWord } from "../full.tsx";
 import { spanWords } from "../../shared/time.ts";
-import type { Person, PlayState, SinceScene } from "../../shared/types.ts";
+import type { Person, PlayState, SinceScene, TakenBack } from "../../shared/types.ts";
 import { sameSquare } from "../../shared/rulebook-map.ts";
 import { api, ApiError } from "../api.ts";
 import { Frame, go, href, PageError, useApp, worldPageOf, type IndexWord, type StorySection } from "../App.tsx";
@@ -35,6 +35,7 @@ import { AttackForm } from "../rulebook/Attack.tsx";
 import { CastForm } from "../rulebook/Cast.tsx";
 import { FightCalled, FightForm, FightNow } from "../rulebook/Fight.tsx";
 import { FightScreen, type FightActions } from "../rulebook/FightScreen.tsx";
+import { Doors } from "../rulebook/doors/Doors.tsx";
 import { RestForm } from "../rulebook/Rest.tsx";
 import { InspireStrip } from "../rulebook/Inspire.tsx";
 import { MendStrip } from "../rulebook/Mend.tsx";
@@ -278,6 +279,21 @@ function PlayPages({
     if (!fighting && section === "fight") go(href.story(worldId, storyId, inDungeon ? "dungeon" : undefined));
   }, [fighting, inDungeon, section, worldId, storyId]);
 
+  // A fight on a map is gone into through its doors, once: the first time its screen is opened. One that was open
+  // already as the page began, or is gone back to, is simply there. Less motion asked for: no doors.
+  const onMap = !!state?.rulebook?.map;
+  const wentIn = useRef(section === "fight");
+  const [doors, setDoors] = useState(false);
+  useLayoutEffect(() => {
+    if (fighting === null) return;
+    if (!fighting) wentIn.current = false;
+    if (section !== "fight") setDoors(false);
+    if (!fighting || section !== "fight" || wentIn.current) return;
+    wentIn.current = true;
+    if (onMap && !lessMotionNow()) setDoors(true);
+  }, [fighting, section, onMap]);
+  const openDoors = useCallback(() => setDoors(false), []);
+
   const fightActions = useMemo<FightActions>(
     () => ({
       // A turn that has passed already was played by another device: what is wanted then is the fight as it stands.
@@ -387,14 +403,14 @@ function PlayPages({
   /** Undo, or Delete when it is given a line. */
   const undoFrom = play.undo;
   const takeBack = useCallback(
-    (from?: number): void => {
-      void undoFrom(from).then((restored) => {
+    (from?: number, since?: number): Promise<TakenBack | null> =>
+      undoFrom(from, since).then((restored) => {
         // Hand back what was written, unless something newer is already on the line.
         if (restored && (restored.text || restored.note) && !draftRef.current.text) {
           setDraft({ text: restored.text, note: restored.note || draftRef.current.note });
         }
-      });
-    },
+        return restored;
+      }),
     [undoFrom, setDraft],
   );
 
@@ -411,7 +427,7 @@ function PlayPages({
           if (ok && note) setDraft({ ...draftRef.current, note: "" });
         });
       },
-      undo: () => takeBack(),
+      undo: () => void takeBack(),
       cut: (messageId) => setCutting(messageId),
       saveEdit: (messageId, text) => act(() => api.editMessage(worldId, storyId, messageId, text)),
       chooseVersion: (messageId, index) => void act(() => api.chooseVersion(worldId, storyId, messageId, index)),
@@ -534,7 +550,8 @@ function PlayPages({
     const shown = fightShown ? { state, book: book!, fight: fightShown } : lastFight.current;
     return shown ? (
       <RulebookContext.Provider value={shown.book}>
-        <FightScreen worldId={worldId} {...shown} busy={busy || !fightShown} storyHref={href.story(worldId, storyId)} actions={fightActions} notices={toasts} />
+        <FightScreen worldId={worldId} {...shown} busy={busy || !fightShown} storyHref={href.story(worldId, storyId)} actions={fightActions} notices={toasts} shut={doors} />
+        {doors && <Doors onOpen={openDoors} />}
       </RulebookContext.Provider>
     ) : (
       <main className="page page-alone">
@@ -559,7 +576,8 @@ function PlayPages({
         onDraft={(text) => setDraft({ ...draft, text })}
         onSend={send}
         onStop={play.stop}
-        onUndo={() => takeBack()}
+        onUndo={(since) => takeBack(undefined, since)}
+        onPutBack={putBack}
         act={(input) => act(() => api.dungeon(worldId, storyId, input))}
         toStory={() => go(href.story(worldId, storyId))}
         notices={toasts}

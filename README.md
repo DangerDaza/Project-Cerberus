@@ -2641,6 +2641,7 @@ npm run pick-test    the same close calls in a fight given to different companio
 npm run dungeon-test a walk through the crypt: how the party sounds, and whether the narrator keeps to the map (decision Du1)
 npm run full-test    the rule book's fight test: whether the narrator tells the fight the app kept, and adds no blow of its own (see The rule book)
 npm run talk-test    one scene three ways, counting how long the sentences are that people speak (decisions Ta1 and Ta2)
+npm run faces-test   one scene among strangers two ways, counting who speaks inside the narration instead of in a row of their own (decision Sp1)
 npm run reply-test   one scene at two lengths, counting the words of each reply and the openings that were cut (decisions Le1 and Ec1)
 npm run scenes       the five test scenes, set beside the run before (see The test scenes)
 npm run healing-test a short scene of four lines after a fight: is what is healed in the story really cast (see The rule book)

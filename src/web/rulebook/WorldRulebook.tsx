@@ -850,6 +850,8 @@ function SheetPage({
   const [attacks, setAttacks] = useState<Attack[]>(start.attacks ?? []);
   // How many of them one Multiattack is, as a stat block says it.
   const [multiattack, setMultiattack] = useState(start.multiattack ?? "");
+  // What else its Actions let it do: a breath, a web, a roar.
+  const [acts, setActs] = useState(start.acts ?? []);
   // The armour they wear and whether they carry a Shield, once it is said.
   const [worn, setWorn] = useState<Worn | undefined>(start.worn);
   // Their spellcasting, the same way: kept as it is in a world played Light.
@@ -945,6 +947,7 @@ function SheetPage({
       setAttacks(sheet.attacks);
       setMultiattack(sheet.multiattack ?? "");
     }
+    if (sheet.attacks || sheet.acts) setActs(sheet.acts ?? []);
     // A class's starting equipment says what they wear. A stat block's Armor Class is its own, and says nothing of it.
     if (sheet.worn) setWorn(sheet.worn);
     else if (sheet.challenge) setWorn(undefined);
@@ -1040,6 +1043,7 @@ function SheetPage({
     }
     if (attacks.length > 0) sheet.attacks = attacks;
     if (multiattack) sheet.multiattack = multiattack;
+    if (acts.length > 0) sheet.acts = acts;
     if (worn) sheet.worn = worn;
     if (casting) sheet.casting = casting;
     if (features.length > 0) sheet.features = features;
@@ -1677,6 +1681,11 @@ function SheetPage({
                 Multiattack: {multiattack}
               </p>
             )}
+            {acts.map((a) => (
+              <p key={a.name} className="fine" data-sheet-act={a.name}>
+                {a.name}: {a.text}
+              </p>
+            ))}
             <SheetCasting
               casting={casting}
               cls={madeFrom.cls?.name}
