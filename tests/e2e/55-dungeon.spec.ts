@@ -31,7 +31,7 @@ async function goIn(page: Page, request: APIRequestContext) {
   await json(await request.put(`/api/worlds/${story.worldId}/rulebook`, { data: { mode: "full" } }));
   // The crypt stands in no story until somebody has been there.
   const url = `/api/worlds/${story.worldId}/stories/${story.storyId}`;
-  const sarah = (await json<PlayState>(await request.get(url))).cast.find((c) => c.name === "Sarah")!.personId;
+  const sarah = (await json<PlayState>(await request.get(url))).people.find((p) => p.name === "Sarah")!.id;
   await json(await request.post(`${url}/dungeon`, { data: { do: "enter", dungeon: "crypt", party: [sarah] } }));
   await page.goto(`/#/world/${story.worldId}/story/${story.storyId}/dungeon`);
   await expect(map(page)).toHaveAttribute("data-ready", "");
@@ -327,7 +327,7 @@ test("a dungeon is there to go into when the story comes to it, and it is made f
   const { plan } = await now(request, story);
   await expect(page.locator(".dungeon-log [data-deed=room]")).toContainText(`(Stand-in) As they come into ${plan.rooms[0]!.name}`);
   await stands(page, `${plan.begins.x},${plan.begins.y}`);
-  await page.getByRole("button", { name: "Leave" }).first().click();
+  await json(await request.post(`${url}/dungeon`, { data: { do: "leave" } }));
   await expect.poll(async () => (await json<PlayState>(await request.get(url))).dungeon!.ready).toMatchObject([{ name: "The Salt Cave", again: true }]);
   expect(errors).toEqual([]);
 });

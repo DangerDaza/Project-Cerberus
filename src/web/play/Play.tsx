@@ -265,8 +265,8 @@ function PlayPages({
   // when it is over it comes back. A story opened with a fight already on stays where it was opened: the way there is on it.
   const fighting = state ? !!state.rulebook?.fight : null;
   const inDungeon = !!state?.dungeon?.now;
-  /** Dungeons the story has brought them to, and that they stand before now. */
-  const places = state?.dungeon?.ready ?? [];
+  /** The dungeon the story has brought them to, if they stand before one now. */
+  const place = state?.dungeon?.ready[0];
   const wasFighting = useRef<boolean | null>(null);
   useEffect(() => {
     if (fighting === null) return;
@@ -602,10 +602,10 @@ function PlayPages({
             </a>
           </p>
         )}
-        {!inDungeon && !book?.fight && !busy && places.length > 0 && (
+        {!inDungeon && !book?.fight && !busy && place && (
           <p className="row dungeon-on">
             <a className="btn btn-primary" href={href.story(worldId, storyId, "dungeon")}>
-              Go into {places.length === 1 ? places[0]!.name : "a dungeon"}
+              Go into {place.name}
             </a>
           </p>
         )}
@@ -656,7 +656,7 @@ function PlayPages({
       offer(true, "Edit", () => setEditing(lastNarrator.id));
       offer(true, "Continue", transcriptActions.continueStory);
     }
-    offer(places.length > 0 && !inDungeon && !book?.fight, "Go into a dungeon", () => go(href.story(worldId, storyId, "dungeon")), { opens: true });
+    offer(!!place && !inDungeon && !book?.fight, "Go into a dungeon", () => go(href.story(worldId, storyId, "dungeon")), { opens: true });
     offer(state.canUndo && state.messages.length > 0, "Undo", transcriptActions.undo);
     offer(state.canRedo, "Put it back", putBack);
     offer(state.messages.some((m) => m.role === "narrator"), "End the scene", () => setEnding(true), {

@@ -167,11 +167,21 @@ describe("in a story", () => {
     await say("This comes to a dungeon: salt crypt.");
     expect(view().ready).toMatchObject([{ id, again: true }]);
     await say("This comes to a dungeon: The Wolf Den; who=beasts ground=cave.");
-    expect(view().ready.map((r) => r.name)).toEqual(["The Wolf Den", "The Salt Crypt"]);
+    expect(view().ready.map((r) => r.name)).toEqual(["The Wolf Den"]);
     await say("What now?");
     const heard = standinHeard.findLast((h) => h.all.includes("What now?") && h.all.includes("<dungeons>"))!.all;
     expect(heard).toContain("The Salt Crypt (they have been inside)");
     expect(heard).toContain("The Wolf Den (nobody has gone in yet)");
+  });
+
+  it("is offered no more once they have been at other things for a while", async () => {
+    await say(COMES);
+    for (const n of [1, 2, 3]) await say(`We wait, ${n}.`);
+    expect(view().ready).toHaveLength(1);
+    await say("We go home.");
+    expect(view().ready).toEqual([]);
+    await say(COMES);
+    expect(view().ready).toHaveLength(1);
   });
 
   it("is offered no more once the story has moved on to another scene", async () => {

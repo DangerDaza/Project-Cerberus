@@ -59,25 +59,42 @@ export function keepWords(world: WorldDb, id: string, words: DungeonWords): void
 
 const plain = (name: string): string => name.toLowerCase().replace(/^(?:the|an?)\s+/, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
-const entersOf = (messages: readonly MessageRow[]): { id: string; sceneId: number | null }[] =>
-  messages.flatMap((m) => {
-    const deed = m.kind === "dungeon" ? parseJson<DungeonDeed>(m.data) : null;
-    return deed?.do === "enter" ? [{ id: deed.dungeon, sceneId: m.scene_id }] : [];
-  });
+/** For how many replies they still stand at the way in, when nobody goes in and the narrator does not bring them there anew. */
+const STAYS = 4;
 
-/** Every dungeon this story has come to, and whether its people stand at it now. The newest comes first. */
+/** Every dungeon this story has come to, the newest first, and whether its people stand at the way into it now: that is never more than one. */
 export function placesIn(world: WorldDb, storyId: number, messages: readonly MessageRow[] = world.listMessages(storyId)): { d: Dungeon; here: boolean; been: boolean }[] {
   const scene = world.currentScene(storyId)?.id;
-  const byId = new Map(messages.map((m) => [m.id, m]));
-  const told = world.rules.open.list<PlaceBody>(PLACE, { storyId }).flatMap((e) => {
-    const m = byId.get(e.body.messageId);
-    return m && m.active_variant_id === e.body.variantId ? [{ id: e.body.dungeon, sceneId: m.scene_id, at: m.id }] : [];
-  });
-  const entered = entersOf(messages);
-  const all = [...entered.map((x) => ({ ...x, at: 0 })), ...told];
-  return [...new Set(all.map((x) => x.id).reverse())].flatMap((id) => {
+  const told = new Map(world.rules.open.list<PlaceBody>(PLACE, { storyId }).map((e) => [`${e.body.messageId}/${e.body.variantId}`, e.body.dungeon]));
+  const been = new Set<string>();
+  const met = new Set<string>();
+  /** Where they stand, and how many replies ago they came there or came out again. */
+  let [at, since, inside] = ["", 0, ""];
+  const come = (id: string): void => {
+    met.delete(id);
+    met.add(id);
+    [at, since] = [id, 0];
+  };
+  for (const m of messages) {
+    const deed = m.kind === "dungeon" ? parseJson<DungeonDeed>(m.data) : null;
+    if (deed?.do === "enter") {
+      been.add(deed.dungeon);
+      come((inside = deed.dungeon));
+    }
+    if (deed?.do === "leave") {
+      if (inside) come(inside);
+      inside = "";
+    }
+    if (m.role === "narrator") {
+      const id = told.get(`${m.id}/${m.active_variant_id}`);
+      since++;
+      if (id) come(id);
+    }
+    if (m.scene_id !== scene || since >= STAYS) at = "";
+  }
+  return [...met].reverse().flatMap((id) => {
     const d = planOf(world, id);
-    return d ? [{ d, here: all.some((x) => x.id === id && x.sceneId === scene), been: entered.some((x) => x.id === id) }] : [];
+    return d ? [{ d, here: id === at, been: been.has(id) }] : [];
   });
 }
 
@@ -110,5 +127,5 @@ Some places are not told but walked: the player moves through them on a map, roo
 - who: who holds it now, whichever of these is nearest: dead, goblins, outlaws, beasts.
 - size: small, middling or large. Take small unless the story has made more of it.
 - Between the marks: why anyone would go in, in under twenty words. If there is something in there that they came for, name it.
-Write up to the way in and stop there. Do not take anyone inside, and do not tell what is in there, even when the player writes that they go in: the line is how they go in. Write it again each time the story comes back to the way in.
+Write up to the way in and stop there. Do not take anyone inside, and do not tell what is in there, even when the player writes that they go in: the line is how they go in. Write it again each time the story comes back to the way in, and each time somebody means to go in.
 Only a place they stand before gets the line. One that is only spoken of or seen far off does not, and neither does a house, a shop, a street or a cellar where nothing waits. Never write the line in a fight, or while they are in a dungeon.`;

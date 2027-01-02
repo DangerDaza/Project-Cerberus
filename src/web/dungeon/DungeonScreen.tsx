@@ -1,5 +1,5 @@
 // A dungeon on its own screen: the map, and beside it (on a phone under it) what was found and said, with the line to
-// talk on. Where nobody is in a dungeon yet, it asks which one, and who comes along.
+// talk on. Where nobody is in one yet, it tells of the one the story has come to, and asks who comes along.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { parseBlocks } from "../../shared/blocks.ts";
@@ -52,7 +52,6 @@ export function DungeonScreen(props: DungeonScreenProps) {
 
 function GoingIn({ state, busy, act, storyHref, notices }: DungeonScreenProps) {
   const view = state.dungeon;
-  const [picked, setPicked] = useState(view?.ready[0]?.id ?? "");
   const [party, setParty] = useState<number[]>(() => (view?.could ?? []).slice(0, PARTY_MOST).map((w) => w.personId));
   const [going, setGoing] = useState(false);
   if (!view) {
@@ -65,8 +64,8 @@ function GoingIn({ state, busy, act, storyHref, notices }: DungeonScreenProps) {
       </main>
     );
   }
-  const only = view.ready.length === 1 ? view.ready[0]! : null;
-  if (view.ready.length === 0) {
+  const place = view.ready[0];
+  if (!place) {
     return (
       <main className="page page-alone">
         {notices}
@@ -77,24 +76,12 @@ function GoingIn({ state, busy, act, storyHref, notices }: DungeonScreenProps) {
     );
   }
   const full = party.length >= PARTY_MOST;
-  const told = (x: (typeof view.ready)[number]): string => `${/[.!?]$/.test(x.about) ? x.about : `${x.about}.`}${x.again ? " You were in there before, and it is as you left it." : ""}`.replace(/^\p{L}/u, (c) => c.toUpperCase());
+  const told = `${/[.!?]$/.test(place.about) ? place.about : `${place.about}.`}${place.again ? " You were in there before, and it is as you left it." : ""}`.replace(/^\p{L}/u, (c) => c.toUpperCase());
   return (
     <main className="page page-alone dungeon-going">
       {notices}
-      <h1>{only ? only.name : "Go into a dungeon"}</h1>
-      {only && <p>{told(only)}</p>}
-      <fieldset hidden={only !== null}>
-        <legend>Which one</legend>
-        {view.ready.map((x) => (
-          <label key={x.id} className="dungeon-pick">
-            <input type="radio" name="dungeon" checked={picked === x.id} onChange={() => setPicked(x.id)} />
-            <span>
-              <b>{x.name}</b>
-              <small>{told(x)}</small>
-            </span>
-          </label>
-        ))}
-      </fieldset>
+      <h1>{place.name}</h1>
+      <p>{told}</p>
       <fieldset>
         <legend>Who comes along, {PARTY_MOST} at most</legend>
         {view.could.length === 0 && <p className="fine">Nobody else is in the scene, so you would go alone. You can bring someone into the scene from the story first.</p>}
@@ -117,7 +104,7 @@ function GoingIn({ state, busy, act, storyHref, notices }: DungeonScreenProps) {
           disabled={busy || going}
           onClick={() => {
             setGoing(true);
-            void act({ do: "enter", dungeon: view.ready.find((x) => x.id === picked)?.id ?? view.ready[0]!.id, party }).then(() => setGoing(false));
+            void act({ do: "enter", dungeon: place.id, party }).then(() => setGoing(false));
           }}
         >
           Go in

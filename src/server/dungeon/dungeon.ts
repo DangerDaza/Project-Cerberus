@@ -142,11 +142,11 @@ export function saidOnMap(world: WorldDb, history: readonly MessageRow[]): boole
 function knownLines(world: WorldDb, storyId: number, history: readonly MessageRow[]): string {
   const known = placesIn(world, storyId, history);
   if (known.length === 0 || getSetting(world).mode !== "full") return "";
-  const at = known.filter((p) => p.here).map((p) => p.d.name);
+  const at = known.find((p) => p.here)?.d.name;
   return [
     "<dungeons>",
     `Places of this story that are walked on the map, by their names: ${known.map((p) => `${p.d.name} (${p.been ? "they have been inside" : "nobody has gone in yet"})`).join("; ")}.`,
-    at.length > 0 ? `They are at the way into ${at.join(", and ")} now, and the player can go in whenever they like. What is in there is not yours to tell.` : "",
+    at ? `They are at the way into ${at} now, and the player can go in whenever they like. What is in there is not yours to tell.` : "",
     "</dungeons>",
   ]
     .filter(Boolean)
