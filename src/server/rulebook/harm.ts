@@ -17,7 +17,7 @@ import { UserError } from "../errors.ts";
 import { changeHitPoints, hurtNow, rollCheckNow, sceneIds, standingIn } from "./full.ts";
 import { bookDice, countedConditions, sheetOf } from "./light.ts";
 import { conditionsFor } from "../../shared/rulebook-attack.ts";
-import { enclosedIn, goneFrom, outside } from "../../shared/rulebook-wards.ts";
+import { outside, outsideWhy } from "../../shared/rulebook-wards.ts";
 import { sheetIn } from "./shape.ts";
 import { lastingNow } from "./stance.ts";
 import { totalLevel } from "../../shared/rulebook-multi.ts";
@@ -77,7 +77,7 @@ export function doHarm(world: WorldDb, storyId: number, call: RawHarmCall, find:
   // Whoever is on another plane or shut in a Resilient Sphere is not reached by it (docs/rulebook.md R172).
   const on = lastingNow(world, storyId);
   const reached = living.filter((p) => !outside(on, p.id));
-  for (const p of living) if (!reached.includes(p)) say(`${call.by[0]!.toUpperCase()}${call.by.slice(1)} does not reach ${p.name}: ${(goneFrom(on, p.id) ?? enclosedIn(on, p.id))!.source}.`);
+  for (const p of living) if (!reached.includes(p)) say(`${call.by[0]!.toUpperCase()}${call.by.slice(1)} does not reach ${p.name}: ${outsideWhy(on, p.id)}.`);
 
   // One thing that comes down on several is rolled once for all of them, as the book rolls a spell. Levels set how many dice are used.
   const pool: number[] = [];

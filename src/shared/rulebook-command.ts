@@ -69,9 +69,10 @@ export const COMMAND = "Command";
 /** The same for a turn something else holds: a suggestion, somebody who rules them, a panic, a muddle. */
 const heldTo = (word: string | undefined): string => {
   const w = commandWord(word);
+  if (w === "Approach") return "They go to whoever draws them by the shortest way, until they are within 5 feet.";
   return w === "Flee" ? "They go away from the caster as far as they can, with the Dash action." : w ? HOLDS[w] : "";
 };
-const BRIEF: Readonly<Record<CommandWord, string>> = { Approach: "goes to the caster", Drop: "drops what they hold", Flee: "runs from the caster", Grovel: "lies down", Halt: "stands still", Wander: "wanders off", Lash: "strikes at whoever is near" };
+const BRIEF: Readonly<Record<CommandWord, string>> = { Approach: "goes to whoever draws them", Drop: "drops what they hold", Flee: "runs from the caster", Grovel: "lies down", Halt: "stands still", Wander: "wanders off", Lash: "strikes at whoever is near" };
 /** The line that says what they did in such a turn. */
 function ownWords(word: CommandWord, name: string, caster: string, how: Obeyed): string {
   const went = `${how.feet ?? 0} feet${COMMAND_MOVES[word].dash && how.dash !== false ? " with the Dash action" : ""}`;

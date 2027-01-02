@@ -1,6 +1,6 @@
 // The Bonus Actions of a stat block that move somebody, or that follow a blow with another: a Blink Dog's Teleport, a
-// Bulette's Leap, a Troll's Charge, a gnoll's Rampage, an Ettercap's Reel, a Clay Golem's Hasten (docs/rulebook.md
-// R229). None asks for a saving throw, so none is among the actions of rulebook-acts.ts. They are kept on the sheet
+// Bulette's Leap, a Troll's Charge, a gnoll's Rampage, an Ettercap's Reel, a Clay Golem's Hasten, a Weretiger's Prowl
+// (docs/rulebook.md R229, R257). None asks for a saving throw, so none is among the actions of rulebook-acts.ts. They are kept on the sheet
 // beside those, by their words, and share what those have: the button, what a turn pays for it, and how often.
 
 import { limitOf, words, type ActLimit, type ActWords } from "./rulebook-actwords.ts";
@@ -18,7 +18,14 @@ export type Does =
   /** Somebody held by what another of their actions left is drawn toward them. */
   | { is: "reels"; within: number; feet: number; by: string }
   /** The Dash and the Disengage action, both at once. */
-  | { is: "hastens" };
+  | { is: "hastens" }
+  /** Their whole Speed to move with no opening for anyone, and the Hide action at the end of it. */
+  | { is: "prowls" }
+  /** Everybody they have hold of is drawn toward them: an action, and one of those a Multiattack holds (a Roper's Reel; docs/rulebook.md R273). */
+  | { is: "hauls"; feet: number };
+
+/** Whether it is an action, and no Bonus Action. */
+export const isHaul = (rush: Pick<Rush, "does">): boolean => rush.does.is === "hauls";
 
 export interface Rush {
   /** Its name, without how often it can be used. */
@@ -50,12 +57,21 @@ const READS: readonly { says: RegExp; reads: (m: RegExpExecArray) => { does: Doe
     reads: (m) => ({ does: { is: "reels", within: Number(m[1]), by: m[2]!, feet: Number(m[3]) } }),
   },
   { says: new RegExp(`^The ${IT} takes the Dash and Disengage actions\\.$`), reads: () => ({ does: { is: "hastens" } }) },
+  {
+    says: new RegExp(`^The ${IT} moves up to its Speed without provoking Opportunity Attacks\\. At the end of this movement, the ${IT} can take the Hide action\\.$`),
+    reads: () => ({ does: { is: "prowls" } }),
+  },
 ];
+
+const HAULS = new RegExp(`^The ${IT} pulls each creature Grappled by it up to (\\d+) feet straight toward it\\.$`);
 
 /** Reads one of them, or nothing when the app does not play it. */
 export function readRush(act: ActWords): Rush | undefined {
-  if (!act.bonus) return undefined;
   const text = words(act.text);
+  if (!act.bonus) {
+    const m = act.trait || act.legend || act.reaction ? null : HAULS.exec(text);
+    return m ? { ...limitOf(act.name), does: { is: "hauls", feet: Number(m[1]) }, yours: "", text } : undefined;
+  }
   for (const { says, reads } of READS) {
     const m = says.exec(text);
     if (!m) continue;

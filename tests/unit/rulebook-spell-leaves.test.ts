@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { givenWords, lastingAmount, lastingDice, lastingLean, lastingOf, savesDue, type Given, type LastingLine } from "../../src/shared/rulebook-lasting.ts";
 import { givenFrom } from "../../src/shared/rulebook-leaves.ts";
 import { givenShort } from "../../src/shared/rulebook-short.ts";
+import { UNTIL_DISPELLED } from "../../src/shared/rulebook-lamps.ts";
 import { SPELL_LEAVES, spellKeeps, spellLeaves, spellMost } from "../../src/shared/rulebook-spell-leaves.ts";
 import type { SpellEntry } from "../../src/shared/rulebook.ts";
 import type { DiceRoll, PlayState } from "../../src/shared/types.ts";
@@ -89,6 +90,11 @@ describe("what the book says of each spell on the list", () => {
     "Gust of Wind": [
       "Each creature in the Line must succeed on a Strength saving throw or be pushed 15 feet away from you in a direction following the Line. A creature that ends its turn in the Line must make the same save.",
       "As a Bonus Action on your later turns, you can change the direction in which the Line blasts from you.",
+    ],
+    "Flaming Sphere": [
+      "Any creature that ends its turn within 5 feet of the sphere makes a Dexterity saving throw, taking 2d6 Fire damage on a failed save or half as much damage on a successful one.",
+      "As a Bonus Action, you can move the sphere up to 30 feet, rolling it along the ground.",
+      "The damage increases by 1d6 for each spell slot level above 2.",
     ],
     Moonbeam: [
       "When the Cylinder appears, each creature in it makes a Constitution saving throw. On a failed save, a creature takes 2d10 Radiant damage",
@@ -235,6 +241,12 @@ describe("what the book says of each spell on the list", () => {
     Maze: ["The target remains there for the duration or until it escapes the maze.", "it makes a DC 20 Intelligence (Investigation) check. If it succeeds, it escapes, and the spell ends."],
     "Bestow Curse": ["You touch a creature, which must succeed on a Wisdom saving throw or become cursed for the duration."],
     "Enlarge/Reduce": ["If the target is an unwilling creature, it can make a Constitution saving throw. On a successful save, the spell has no effect."],
+    Light: ["You touch one Large or smaller object that isn't being worn or carried by someone else. Until the spell ends, the object sheds Bright Light in a 20-foot radius and Dim Light for an additional 20 feet."],
+    "Continual Flame": ["A flame springs from an object that you touch.", "casts Bright Light in a 20-foot radius and Dim Light for an additional 20 feet"],
+    "Produce Flame": ["A flickering flame appears in your hand and remains there for the duration.", "it sheds Bright Light in a 20-foot radius and Dim Light for an additional 20 feet."],
+    "Flame Blade": ["You evoke a fiery blade in your free hand.", "it lasts for the duration", "The flaming blade sheds Bright Light in a 10-foot radius and Dim Light for an additional 10 feet."],
+    "Starry Wisp": ["until the end of your next turn, it emits Dim Light in a 10-foot radius and can't benefit from the Invisible condition."],
+    Darkvision: ["For the duration, a willing creature you touch has Darkvision with a range of 150 feet."],
     "Hold Monster": [
       "Choose a creature that you can see within range. The target must succeed on a Wisdom saving throw or have the Paralyzed condition for the duration.",
       "At the end of each of its turns, the target repeats the save, ending the spell on itself on a success.",
@@ -249,6 +261,7 @@ describe("what the book says of each spell on the list", () => {
   it("lasts as long as the spell's Duration: a minute for a spell of up to a minute, and its own minutes for a longer one", () => {
     // "Concentration, up to 10 minutes", "1 hour", "8 hours", in minutes.
     const minutesOf = (duration: string): number => {
+      if (duration === "Until dispelled") return UNTIL_DISPELLED;
       const m = /(\d+) (minute|hour)s?$/.exec(duration) ?? fail(`no time in ${duration}`);
       return Number(m[1]) * (m[2] === "hour" ? 60 : 1);
     };

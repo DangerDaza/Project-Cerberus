@@ -1,6 +1,6 @@
 // The Bonus Actions of a stat block that move somebody, or follow a blow with another (src/shared/rulebook-rushes.ts;
 // docs/rulebook.md R229): a Blink Dog's Teleport, a Bulette's Leap, a Troll's Charge, a gnoll's Rampage, an Ettercap's
-// Reel, a Clay Golem's Hasten. Each is a button beside the actions of acts.ts and makes one line, which pays for it and
+// Reel, a Clay Golem's Hasten, a Weretiger's Prowl. A Roper's Reel is an action of its Multiattack, and is here with them (R273). Each is a button beside the actions of acts.ts and makes one line, which pays for it and
 // says what it gives. Where it moves somebody on a map, the steps are walked and the reach they leave is struck at as
 // for any walk (board.ts).
 
@@ -8,10 +8,12 @@ import { ACT_ID } from "../../shared/rulebook-acts.ts";
 import { attacksOf } from "../../shared/rulebook-attack.ts";
 import { standOf, straightWay, type Way } from "../../shared/rulebook-board.ts";
 import type { ActionView, UseRoll } from "../../shared/rulebook-classes.ts";
-import { bookCondition } from "../../shared/rulebook-play.ts";
-import { bloodOn, rushesOf, type Rush } from "../../shared/rulebook-rushes.ts";
+import { bookCondition, type Sheet } from "../../shared/rulebook-play.ts";
+import { bloodOn, isHaul, rushesOf, type Rush } from "../../shared/rulebook-rushes.ts";
+import { tetheredIn, tetheredWhy } from "../../shared/rulebook-swallow.ts";
+import { listed } from "../../shared/rulebook-rest.ts";
 import type { Apart } from "../../shared/rulebook-tell.ts";
-import { feetLeft, missing, type Spends } from "../../shared/rulebook-turn.ts";
+import { actCost, feetLeft, missing, type Spends, type TurnLeft } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
@@ -49,6 +51,13 @@ export function chargeAt(world: WorldDb, storyId: number, person: Person, half: 
   return straightWay(board.ground, v, target, chargeFeet(vitalsNow(world, storyId, person.id).speed, half));
 }
 
+/** What one of them takes of a turn, or why it cannot be paid. */
+const costOf = (left: TurnLeft, mine: boolean, sheet: Sheet, rush: Rush): Omit<Spends, "personId"> | { problem: string } =>
+  isHaul(rush) ? actCost(left, mine, sheet, rush.name) : ((lacks) => (lacks ? { problem: lacks } : { costs: ["bonus"] as const }))(missing(left, mine, ["bonus"]));
+
+/** Whom they have hold of. */
+const heldNow = (world: WorldDb, storyId: number, by: number): number[] => [...new Set(lastingNow(world, storyId).filter((g) => g.what === "grappled" && g.by === by).map((g) => g.personId))];
+
 /** Whoever one of these can be used on now: nobody, where it is for nobody else. */
 function marks(world: WorldDb, storyId: number, person: Person, rush: Rush): number[] {
   const { does } = rush;
@@ -73,8 +82,9 @@ function rushWhy(world: WorldDb, storyId: number, person: Person, rush: Rush): s
   const spent = spentWhy(rush, actsSpent(world, storyId, person.id));
   if (spent) return spent;
   const turn = turnLeftNow(world, storyId, person.id);
-  const lacks = turn ? missing(turn.left, turn.mine, ["bonus"]) : "";
-  if (lacks) return lacks;
+  const cost = turn ? costOf(turn.left, turn.mine, sheetIn(world, storyId, person.id), rush) : undefined;
+  if (cost && "problem" in cost) return cost.problem;
+  if (does.is === "hauls") return heldNow(world, storyId, person.id).length > 0 ? "" : "They have hold of nobody.";
   const { speed } = vitalsNow(world, storyId, person.id);
   if (does.is === "leaps" || does.is === "charges") {
     if (countedConditions(world, storyId, person.id).some((c) => bookCondition(c.name)?.key === "prone")) return `They are on the ground, and ${does.is === "leaps" ? "do not jump" : "charge nobody"} from there.`;
@@ -85,7 +95,8 @@ function rushWhy(world: WorldDb, storyId: number, person: Person, rush: Rush): s
     if (!attacksOf(sheetIn(world, storyId, person.id)).some((a) => a.name === does.attack)) return `Their sheet has no ${does.attack}.`;
     if (!turn || bloodOn(linesNow(world, storyId), person.id) === undefined) return "It comes right after they damage somebody who was Bloodied already.";
   }
-  if (does.is === "hastens" && !turn) return "It is for a fight, where feet are counted.";
+  if (does.is === "prowls" && turn && (speed <= 0 || turn.left.still)) return "They cannot move from where they are.";
+  if ((does.is === "hastens" || does.is === "prowls") && !turn) return "It is for a fight, where feet are counted.";
   if (does.is === "charges" && marks(world, storyId, person, rush).length === 0) return "There is no enemy they can see and run straight at.";
   if (does.is === "reels" && marks(world, storyId, person, rush).length === 0) return `Nobody within ${does.within} feet of them is held by their ${does.by}.`;
   return "";
@@ -100,8 +111,8 @@ export function rushViews(world: WorldDb, storyId: number, person: Person): Acti
       name: rush.name,
       feature: rush.name,
       says: rush.text,
-      takes: "bonus",
-      costs: "a Bonus Action",
+      takes: isHaul(rush) ? "action" : "bonus",
+      costs: isHaul(rush) ? "" : "a Bonus Action",
       asks: aims ? [{ kind: "target", label: rush.does.is === "charges" ? "Who they run at" : "Who they pull closer", self: false, others: true, only: marks(world, storyId, person, rush) }] : [],
       why: rushWhy(world, storyId, person, rush),
     };
@@ -122,6 +133,8 @@ export function useRush(world: WorldDb, storyId: number, raw: unknown, opts: { w
     mustReach(world, storyId, person, target);
     if (!marks(world, storyId, person, rush).includes(target.id)) throw new UserError(does.is === "charges" ? `${person.name} cannot run straight at ${target.name} from where they are.` : `${target.name} is not held by ${person.name}'s ${does.by}, or is more than ${does.within} feet away.`, 409);
   }
+  const tether = does.is === "teleports" ? tetheredIn(lastingNow(world, storyId), person.id) : undefined;
+  if (tether) throw new UserError(tetheredWhy(person.name, world.getPerson(tether.by)?.name ?? "What holds them", tether), 409);
 
   beginRoll("use", raw);
   const use: UseRoll = { personId: person.id, who: person.name, action: `${ACT_ID}${rush.name}`, name: rush.name, spent: [], notes: rush.yours ? [`For the story to tell: ${rush.yours}`] : [] };
@@ -147,12 +160,19 @@ export function useRush(world: WorldDb, storyId: number, raw: unknown, opts: { w
   } else if (does.is === "reels") {
     away.push({ personId: target!.id, near: person.id, feet: does.feet });
     says = `${person.name} pulls ${target!.name} up to ${does.feet} feet closer.`;
+  } else if (does.is === "hauls") {
+    const held = heldNow(world, storyId, person.id);
+    for (const id of held) away.push({ personId: id, near: person.id, feet: does.feet });
+    says = `${person.name} pulls ${listed(held.map((id) => world.getPerson(id)?.name ?? ""))} up to ${does.feet} feet closer.`;
+  } else if (does.is === "prowls") {
+    spends = { costs: ["bonus"], gives: { prowl: true } };
+    says = `${person.name} prowls: up to their whole Speed at once, with no opening for anyone, and out of sight at the end of it where there is somewhere to hide.`;
   } else {
     use.what = "Disengage";
     spends = { costs: ["bonus"], dash: true };
     says = `${person.name} moves twice as fast, and nobody gets an opening at them.`;
   }
-  const paid = charge(world, storyId, person, ({ left, mine }) => ((lacks) => (lacks ? { problem: lacks } : spends))(missing(left, mine, ["bonus"])));
+  const paid = charge(world, storyId, person, ({ left, mine }) => ((cost) => ("problem" in cost || isHaul(rush) ? cost : spends))(costOf(left, mine, sheet, rush)));
   const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...paid, ...(away.length > 0 ? { away } : {}) };
   const first = writeRoll(world, { storyId, sceneId: scene.id, text: `Special action. ${person.name} uses ${rush.name}. ${says}`, data: roll }).id;
   if (way) {

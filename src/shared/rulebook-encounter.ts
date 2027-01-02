@@ -12,6 +12,7 @@
 // story: it says how the fight that has been set up reads by the book, so
 // that how hard a fight is does not rest on the narrator's good will.
 
+import { namedChoice } from "./rulebook-gm-choice.ts";
 import type { Sheet } from "./rulebook-play.ts";
 
 /** What a sheet keeps of a stat block's Challenge line: the rating as printed, and the XP it is worth. */
@@ -298,7 +299,8 @@ export const OPPONENTS_MOST = 12;
 
 /** What is asked for when opponents are brought in: a stat block of the book's, and how many of it. */
 export interface OpponentsRequest {
-  list: { id: string; count: number }[];
+  /** `choice`: what was picked of what the stat block leaves open (rulebook-gm-choice.ts). Left out, the app picks. */
+  list: { id: string; count: number; choice?: string }[];
 }
 
 /** One line an AI read out of the story: a stat block of the book's, how many, and who in the story they stand for. */
@@ -333,6 +335,8 @@ export interface PickedOpponent {
   count: number;
   /** Set on a line the AI filled in from the story: who they stand for, in its words. Empty when it gave none. */
   why?: string;
+  /** What was picked of what the stat block leaves open (rulebook-gm-choice.ts). */
+  choice?: string;
 }
 
 /** Names as a sentence reads them: "Bandit", "Bandit and Wolf", "Bandit, Wolf and Ogre". */
@@ -359,7 +363,8 @@ export function withFilled(picked: readonly PickedOpponent[], filled: OpponentsF
     if (count < f.count) over = true;
     if (count < 1) continue;
     room -= count;
-    list.push({ id: f.id, name: f.name, challenge: f.challenge, count, why: f.why });
+    const choice = namedChoice(f.id, f.why);
+    list.push({ id: f.id, name: f.name, challenge: f.challenge, count, why: f.why, ...(choice ? { choice } : {}) });
   }
   return { list, kept, over };
 }

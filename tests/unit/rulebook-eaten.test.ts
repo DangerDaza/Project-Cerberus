@@ -248,7 +248,7 @@ describe("in a fight", () => {
 
   it("what is destroyed cannot be mended, and Undo brings it back", async () => {
     await begun("Gray Ooze", { worn: { armor: "Leather Armor", shield: false }, vitals: vitals(200, { ac: 11 }) });
-    setGoods(f.t.world, f.sam, "Leather Armor");
+    setGoods(f.t.world, f.sam, "Leather Armor\nComponent Pouch");
     f.d20s(18);
     f.until(f.walter);
     f.hit(f.walter, f.sam, "Pseudopod");

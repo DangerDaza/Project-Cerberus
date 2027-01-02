@@ -10,8 +10,12 @@ import { SIZE_DIE, WITHERS, largerWhy, smallerWhy, witherOf, witherWhy } from ".
 import { theirAnswer } from "./answer.ts";
 import { inAura, mustReach } from "./wards.ts";
 import { gapOf, tooHigh } from "../../shared/rulebook-aloft.ts";
+import { bodyOf } from "../../shared/rulebook-possess.ts";
 import { outside } from "../../shared/rulebook-wards.ts";
 import { fightNow } from "./fight.ts";
+import { stuckBy } from "./forms.ts";
+import { barredWhy } from "../../shared/rulebook-forms.ts";
+import { sticksSays } from "../../shared/rulebook-traits.ts";
 import { rollLean } from "./lean.ts";
 import {
   ATTACK_EFFECTS,
@@ -46,9 +50,10 @@ import { beginRoll, diceSoFar, dieOf, noTape, withMend, writeRoll } from "./dice
 import { castingNow, heldNow, holdCheck } from "./hold.ts";
 import { easeNow } from "./heldon.ts";
 import { markOf, markStrike } from "../../shared/rulebook-held.ts";
-import { countedConditions, getSetting, sheetOf, withDice } from "./light.ts";
+import { selfIn } from "./curses.ts";
+import { countedConditions, getSetting, withDice } from "./light.ts";
 import { armorNamed, hindersOf } from "../../shared/rulebook-armor.ts";
-import { askedOf, lessenedBy, type Drawn, type HitAnswer } from "../../shared/rulebook-answers.ts";
+import { askedOf, lessenedBy, meantWhy, type Drawn, type HitAnswer } from "../../shared/rulebook-answers.ts";
 import { againWords } from "../../shared/rulebook-inspire.ts";
 import { heldLine, slotsLeft } from "../../shared/rulebook-spells.ts";
 import { BURNS } from "../../shared/rulebook-fire.ts";
@@ -71,15 +76,20 @@ import { GIANT, classStateOf, levelIn, retaliates, saveTotal, useSaveLine, type 
 import { STRIKES, attackCost, attacksWith, barelyWhy, cantripCost, critStep, loadingWhy, missing, lastStriker, reaimed, spellCost, spent as loadSpent, type Spends } from "../../shared/rulebook-turn.ts";
 import { madeWith } from "../../shared/rulebook-on-hit.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, openingNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
+import { bodily, type Firm } from "./traits.ts";
 import { mending } from "./mends.ts";
 import { metComing, readiedNow, settleReady } from "./ready.ts";
 import { comesOver, reachInside, walkIn } from "./area.ts";
 import { markTell } from "./fight.ts";
 import { breaksSays, charmedWhy, charmersNow, showsSays } from "./charmed.ts";
+import { strayWhy } from "./raves.ts";
 import { passedWhy, turnedAttack, wardOn, wardSave } from "./ward.ts";
 import { imageKept, imageOn, imageThrow, unfooled, type ImageThrown } from "./image.ts";
 import { unfooledWhy } from "../../shared/rulebook-image.ts";
 import { hitsOf } from "./hits.ts";
+import { limbsCut } from "./web.ts";
+import { willRise } from "./remains.ts";
+import type { Rising } from "../../shared/rulebook-remains.ts";
 import { GREAT, RECKLESS, SAVAGE, featsOf, greatWeapon, greatWhy, heldTicks, savage, strengthKnown, twoHands, wildAgainst, withStrength } from "../../shared/rulebook-hits.ts";
 import { freeTicks, strikeTicks } from "../../shared/rulebook-strikes.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
@@ -91,12 +101,15 @@ import { feebleDie, chargeWhy, feebleDamageWhy, feebleRollWhy, lastingCharge, la
 import { FOLLOW, STAGGERED_WHY, STAGGERING, brutalDone, isBrutalTick, type BrutalId } from "../../shared/rulebook-brutal.ts";
 import { slowedBy } from "../../shared/rulebook-tell.ts";
 import { ownBolts, ownPoint, ownShot, ownSoaks, ownFury, ownRethrows, pierced, rethrown, rethrownWhy, OWN, strikeOrders, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
+import { limpWhy } from "./possess.ts";
 import { keptOff, keptOffWhy } from "./proof.ts";
 import { unseenNow } from "./sight.ts";
 import { noOpeningAsked, unseenAttackerWhy, unseenTargetWhy } from "../../shared/rulebook-sight.ts";
 import { sheetIn } from "./shape.ts";
 import { useFeature } from "./uses.ts";
 import { roll as grabRoll, sizedSheet } from "./grapple.ts";
+import { takesRoot } from "./curses.ts";
+import { woundOn, woundSays, woundedAlready } from "../../shared/rulebook-wound.ts";
 import { cannotWalkUp } from "../../shared/rulebook-breakfree.ts";
 import { reachFeet, standsIn, walkFirst } from "../../shared/rulebook-area.ts";
 import { shotWhy } from "../../shared/rulebook-wield.ts";
@@ -105,6 +118,7 @@ import { eats } from "./goods.ts";
 import { isMagic } from "../../shared/rulebook-spell-weapons.ts";
 import { aimAt, ranAt, standOf, type Aim } from "../../shared/rulebook-board.ts";
 import { feetApart } from "../../shared/rulebook-map.ts";
+import { chained } from "../../shared/rulebook-spills.ts";
 import { boardNow } from "./board.ts";
 
 const id = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
@@ -137,7 +151,7 @@ function allyBeside(world: WorldDb, storyId: number, stance: Stance, personId: n
       standingNow(world, storyId, f.personId, events).state === "up" &&
       !countedConditions(world, storyId, f.personId).some((c) => ATTACK_EFFECTS[bookCondition(c.name)?.key ?? ""]?.noAction) &&
       // Nor one somewhere else for now, or high above them (docs/rulebook.md R172, R159).
-      !outside(on, f.personId) &&
+      (!outside(on, f.personId) || bodyOf(on, f.personId) !== undefined) &&
       gapOf(on, f.personId, targetId) <= 5,
   );
 }
@@ -257,15 +271,18 @@ function attackOnce(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // An enemy it landed on answers it at once, with a Reaction of its own (answer.ts; docs/rulebook.md R230). One that
   // comes before the blow has it made again, and that is the blow then.
   const answer = theirAnswer(world, storyId, { id: line.id, roll: (line.data ? (JSON.parse(line.data) as DiceRoll) : null) ?? roll }, raw, opts);
-  if (answer?.before) return answer.take();
+  const turned = answer?.before ? answer.take() : null;
+  if (turned) return turned;
   out.then?.();
-  answer?.take();
+  if (!answer?.before) answer?.take();
   // What the line holds: the attack, and what the writing put with it (how a roll of it was mended).
   return (line.data ? (JSON.parse(line.data) as DiceRoll) : null) ?? roll;
 }
 
 export interface AttackOpts {
   writing: boolean;
+  /** For a spell that is made again with a Reaction's answer in it (answer.ts): it was let go of, and not cast (cast.ts). */
+  releases?: { slot: number; why: string };
   /** An Opportunity Attack the app makes for someone, and why. */
   chance?: string;
   /** `chance` is no Opportunity Attack: what they had ready happens now, in hand or from a distance (ready.ts; docs/rulebook.md R215). */
@@ -318,6 +335,9 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   if (attacker.id === target.id) throw new UserError("Nobody attacks themselves. Deal that damage from \"Hit Points\".");
   // rules-glossary/rules-definitions/charmed-condition: "You can't attack the charmer".
   if (charmersNow(world, storyId, attacker.id).includes(target.id)) throw new UserError(charmedWhy(attacker.name, target.name, "attack them"), 409);
+  // monsters-a-z/clay-golem: "On each of its turns while berserk, the golem attacks the nearest creature it can see."
+  const stray = strayWhy(world, storyId, attacker, target.id);
+  if (stray) throw new UserError(stray, 409);
 
   const sheet = sheetIn(world, storyId, attacker.id);
   // spells/spell-descriptions/find-familiar: "A familiar can't attack, but it can take other actions as normal."
@@ -330,6 +350,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   if (chain?.cannot) throw new UserError(chain.cannot, 409);
   const wanted = typeof r.attack === "string" ? r.attack.trim().toLowerCase() : "";
   const onSheet = attacksOf(sheet).find((a) => a.name.toLowerCase() === wanted);
+  const barred = onSheet ? "" : barredWhy(selfIn(world, storyId, attacker.id), lastingNow(world, storyId), attacker, wanted);
+  if (barred) throw new UserError(barred, 409);
   if (!onSheet) throw new UserError(`${attacker.name} has no attack by that name. Their attacks are on their sheet, which opens from their own page under Characters.`);
 
   const has = usesNow(world, storyId, attacker.id);
@@ -488,7 +510,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const aim = mapAim(world, storyId, attacker.id, target, onSheet, how);
   const behind = how === "ranged" ? stance.places.get(target.id)?.cover : undefined;
   const cover = aim ? (aim.problem ? "none" : aim.cover) : (COVERS.find((c) => c.id === r.cover)?.id ?? behind ?? "none");
-  const lean = leanNow(world, storyId, attacker.id, target.id, target.name, stance);
+  const lean = leanNow(world, storyId, attacker.id, target.id, target.name, stance, how);
   // What their class adds: Rage Damage, Sneak Attack and the like, each a tick of the panel.
   const theirs = usesNow(world, storyId, attacker.id);
   // Hex and Hunter's Mark: the creature their held spell is on takes more from every hit of theirs (src/shared/rulebook-held.ts).
@@ -498,7 +520,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // A Pact Magic slot that is left: what an Eldritch Smite is paid with (docs/rulebook.md R89).
   const pactSlot = sheet.casting ? slotsLeft(sheet.casting, spellsNow).find((x) => x.pact && x.left > 0)?.level : undefined;
   // Their Hit Point Dice that are left: what Lifedrinker's healing is paid with (docs/rulebook.md R93).
-  const hitPointDice = vitalsOf(sheetOf(world, attacker.id)).hitDice;
+  const hitPointDice = vitalsOf(selfIn(world, storyId, attacker.id)).hitDice;
   const dicePool = hitPointDice && hitDiceLeftIn(world, storyId, attacker.id, hitPointDice);
   const hitDice = dicePool?.left ?? 0;
   const strikeScene = { how, kind: onSheet.damage[0]?.kind ?? "", targetHurt: before.hp < max, attack: onSheet.name, hitDice, ...(pactSlot !== undefined ? { pactSlot } : {}), holding: spellsNow.holding, markKnown: markOf(heldAll, attacker.id) !== undefined, trueStrike: knowsTrue, shillelagh, casterLevel: sheet.casting?.level, fighting: !!turn } as const;
@@ -573,6 +595,12 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     });
     evenOut(world, storyId, attacker.id, made);
     made.because.push(...unheeded);
+    // A Goblin Boss's Redirect Attack: the roll was made before this one was its target (docs/rulebook.md R232).
+    for (const a of opts.again?.answers ?? []) {
+      if (!a.meant) continue;
+      made.mode = a.meant.mode;
+      made.because.push(meantWhy(a));
+    }
     return made;
   };
   let plan = planned();
@@ -585,6 +613,9 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     plan = planned();
   }
   if (plan.cannot) throw new UserError(plan.cannot, 409);
+  // In somebody's body they strike with it, for as long as it can move (docs/rulebook.md R276).
+  const limp = limpWhy(world, storyId, attacker.id);
+  if (limp) throw new UserError(limp, 409);
   // On another plane, or behind a sphere nothing passes through (docs/rulebook.md R172).
   mustReach(world, storyId, attacker, target);
   if (aim?.problem && !close) throw new UserError(aim.problem, 409);
@@ -944,6 +975,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const perishes = sapped !== undefined && lower >= score;
   /** What of it they took of one type, for a hit that goes by that (a Clay Golem's Acid). */
   let tookOf: (kind: string) => number = () => 0;
+  const firm: Firm = {};
   const struck = (all: readonly DamageRolled[]): { event: BookEvent; stood: Stood } => {
     const soaked = ownSoaks(classStateOf(worn), hindersOf(worn).heavy !== "", all);
     const rolls = soaked.rolls;
@@ -960,7 +992,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     const taken = ease.taken;
     const because = [...(soaked.why ? [soaked.why] : []), ...(through_.why ? [through_.why] : []), ...through.because, ...ease.because];
     const kinds = new Set(rolls.map((d) => d.kind));
-    const event: BookEvent = {
+    const made: BookEvent = {
       type: "damage",
       personId: target.id,
       who: target.name,
@@ -973,11 +1005,13 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       max,
       fate: fateOf(world, storyId, target.id),
       because,
-      ...(felled ? { at0: felled.at0 } : {}),
+      ...(felled ? { at0: felled.at0, ...("gone" in felled && felled.gone ? { gone: felled.gone } : {}) } : {}),
       ...(perishes ? { spent: true as const } : {}),
       ...endureOf(world, storyId, target.id),
       ...(ease.eased > 0 ? { eased: ease.eased } : {}),
     };
+    // What their own Traits make of it (traits.ts).
+    const event = bodily(world, storyId, target, before, made, rolls, firm);
     return { event, stood: { before, after: applyEvent(before, event), max } };
   };
   if (hurt.length > 0) ({ event, stood } = struck(hurt));
@@ -1013,6 +1047,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     if (!at.hit || !at.stands || name === "Nick") return undefined;
     // equipment/weapons/mastery-properties/push: "if it is Large or smaller".
     if (name === "Push" && !largeOrSmaller(sheetIn(world, storyId, target!.id))) return undefined;
+    // And where no hunting trap has them on its chain (docs/rulebook.md R238).
+    if (name === "Push" && chained(lastingNow(world, storyId), target!.id)) return undefined;
     if (name === "Push") return { name, says: `Push: ${target!.name} is driven 10 feet back.` };
     if (name === "Sap") return { name, says: `Sap: ${target!.name} has Disadvantage on their next attack.` };
     if (name === "Topple") {
@@ -1065,7 +1101,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     const own = standingNow(world, storyId, attacker.id);
     if (own.hp >= ownMax) made.because.push(`Lifedrinker: ${attacker.name} is at their Hit Point maximum, and no Hit Point Die is spent.`);
     else {
-      const con = abilityModifier(sheetOf(world, attacker.id).scores.con);
+      const con = abilityModifier(selfIn(world, storyId, attacker.id).scores.con);
       const die = dieOf(attacker.id, dicePool.die);
       const amount = hitDieHeals(die, con);
       const healed: BookEvent = mending(world, storyId, attacker, amount, ownMax);
@@ -1080,16 +1116,21 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const upright = turn ? undefined : keptOff(world, storyId, target.id, "prone");
   const fell = !smote?.prone ? "" : turn ? layOn({ what: "prone", size: "huge" }) : stands && sizesOver(sizedSheet(world, storyId, target.id), { size: "huge" }) <= 0 ? (upright ? keptOffWhy(target.name, "prone", upright) : `${target.name} is knocked to the ground.`) : "";
   const away: Apart[] = [];
-  const riderSays = [laid ? layOn(laid.does) : "", ...(thrown.hit ? parts.map((p) => (p.does && (turn || p.does.does === "eats") ? bears(p.does) : "")) : []), fell].filter((x) => x !== "").join(" ");
+  // Who will rise out of whom they killed is on the line, and not in its words (docs/rulebook.md R273).
+  const rises: Rising[] = [];
+  const riderSays = [laid ? layOn(laid.does) : "", ...(thrown.hit ? parts.map((p) => (p.does && (turn || p.does.does === "eats" || p.does.does === "curses") ? bears(p.does) : "")) : []), fell].filter((x) => x !== "").join(" ");
   // What the thing it struck does to the weapon, and to whoever came that near (a Gray Ooze, a Black Pudding).
   const skin = (id: "corrosive" | "stinging"): boolean => thrown.hit && hasFeature(worn.features, id);
   const metal = skin("corrosive") && dealtAny && !wield.shot ? eatable(onSheet, honedOn(lastingHere, attacker.id, onSheet) > 0) : undefined;
   const pits = metal ? eats(world, attacker, metal, lastingHere, target.id, CORROSIVE) : undefined;
   if (pits) gives.push(pits.given);
   if (skin("stinging") && how === "melee") gives.push(stings(attacker, target.id));
+  // And what sticks to whoever lays a hand on it (docs/rulebook.md R274).
+  const stuck = turn && thrown.hit && how === "melee" && !weaponOf(onSheet) ? stuckBy(world, storyId, attacker, target) : undefined;
+  if (stuck) gives.push(stuck);
   const dissolved = skin("corrosive") && dealtAny && wield.shot !== undefined && !isMagic({ name: wield.shot.thing });
   if (dissolved) made.shotGone = true;
-  const laysSays = [riderSays, pits?.says ?? "", dissolved ? shotGoneSays(target.name) : ""].filter((x) => x !== "").join(" ");
+  const laysSays = [riderSays, pits?.says ?? "", dissolved ? shotGoneSays(target.name) : "", stuck ? sticksSays(attacker.name, target.name) : ""].filter((x) => x !== "").join(" ");
   if (laysSays) made.lays = laysSays;
   const done: OwnDone["done"] = [];
   for (const x of riders) {
@@ -1155,13 +1196,16 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     }
     const mine = holding(lastingHere, attacker!.id).filter((g) => g.source === onSheet!.name);
     if (mine.some((g) => g.personId === target!.id)) return `${attacker!.name} still holds ${target!.name}.`;
-    if (does.most !== undefined && mine.length >= does.most) return "";
+    // Of a Roper's six tentacles the ones that were destroyed since its last turn hold nobody (docs/rulebook.md R273).
+    if (does.most !== undefined && mine.length + (does.limb ? limbsCut(world, storyId, attacker!.id) : 0) >= does.most) return "";
     const slips = off("grappled");
     if (slips) return slips;
-    gives.push({ ...base, what: "grappled", bound: true, escape: does.escape!, ...(does.bars ? { bars: does.bars } : {}) });
+    gives.push({ ...base, what: "grappled", bound: true, escape: does.escape!, ...(does.limb ? { web: { ac: does.limb.ac, hp: does.limb.hp, vulnerable: [], immune: does.limb.immune, limb: does.limb.name } } : {}), ...(does.bars ? { bars: does.bars } : {}), ...(does.stays ? { stays: true as const } : {}) });
     // Held all the same where only the Restrained condition is kept off them.
     if (does.restrained && !off("restrained")) gives.push({ ...base, what: "restrained", bound: true, escape: does.escape! });
-    return `${attacker!.name} has hold of ${target!.name}, who cannot move away.`;
+    const not = does.also && off(does.also);
+    if (does.also && !not) gives.push({ ...base, what: does.also, upon: "grappled" });
+    return `${attacker!.name} has hold of ${target!.name}, who cannot move away${does.also && !not ? ` and is ${does.also} for as long` : ""}.${not ? ` ${not}` : ""}`;
   }
   /** What is over somebody's face for as long as something clings to them or holds them so: what of it takes hold (docs/rulebook.md R222). */
   function covers(what: readonly GivenCondition[], chokes: boolean, upon: "attached" | "grappled"): { blinded: boolean; chokes: boolean } {
@@ -1213,6 +1257,11 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
         gives.push(bit.given);
         return bit.says;
       }
+      if (does.does === "curses") {
+        const took = takesRoot(world, storyId, me, them, does, onSheet!.name);
+        gives.push(...took.gives);
+        return took.says;
+      }
       if (does.does === "weakens" && lower > 0) {
         gives.push({ ...base, what: "drained", until: "fight", ability: does.ability, amount: -lower, rest: true });
         return `The strength goes out of ${them.name}: their ${ABILITY_NAME[does.ability]} is ${lower} lower until they finish a Long Rest.`;
@@ -1225,6 +1274,11 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
         return `The poison works on in ${them.name} for an hour: until it passes ${stateSays([does.what], "they", me.name)}, whoever wakes them.`;
       }
     }
+    if (does.does === "rises") {
+      const will = willRise(world, storyId, me, them, does, event, stood);
+      if (will) rises.push(will);
+      return "";
+    }
     // Nothing more is done to somebody the blow took from their feet.
     if (!stands) return "";
     if (does.does === "festers") {
@@ -1233,6 +1287,14 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       if (!poison) return "";
       gives.push({ ...poison, what: "unhealed", upon: "poisoned" });
       return `Nothing heals ${them.name} while the poison lasts.`;
+    }
+    if (does.does === "wounds") {
+      if (woundOn(lastingHere, them.id)) return woundedAlready(them.name);
+      const save = grabRoll(world, storyId, them, "save", does.save.dc, "", me.id, [{ ability: does.save.ability, skill: "" }]);
+      const says = useSaveLine(save, ABILITY_NAME[save.ability]);
+      if (save.success) return says;
+      gives.push({ ...base, what: "bleeding", until: "minute", starts: { ...does.starts, kind: "" }, stanch: does.stanch });
+      return `${says} ${woundSays(them.name)}`;
     }
     if (does.does === "burns") {
       if (lastingHere.some((g) => g.what === "burning" && g.personId === them.id)) return `${them.name} is still on fire.`;
@@ -1264,6 +1326,12 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     if (does.does === "slows") {
       gives.push({ ...base, what: "speed", until: "their-end", amount: -does.feet });
       return `${them.name} has ${does.feet} feet less Speed until their next turn ends.`;
+    }
+    if (does.does === "numbs") {
+      // An Ice Devil's spear, one cold at a time: another of them before it wears off makes it no worse.
+      const held = { ...base, until: "their-end" as const };
+      gives.push({ ...held, what: "numbed" }, { ...held, what: "no-reaction" }, { ...held, what: "speed", amount: -does.feet });
+      return `The cold goes deep into ${them.name}. Until their next turn ends they can take no Reaction and no Bonus Action, have ${does.feet} feet less Speed, and move or take an action, not both.`;
     }
     if (does.does === "stills") {
       gives.push({ ...base, what: "no-reaction", until: "start" });
@@ -1310,6 +1378,14 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       const worse: Given[] = keptOff(world, storyId, them.id, what, me.id) ? [] : [{ ...base, what, until: "fight", minutes }];
       for (const key of takes) gives.push({ ...base, what: key, until: does.until, save: { ability: save.ability, dc: save.dc }, ...(worse.length > 0 ? { then: worse } : {}) });
       return `${rolled_}${stateSays(takes, them.name, me.name)}. As their next turn ends they make the saving throw again${worse.length > 0 ? `, and a failed one is worse: ${stateSays([what], them.name, me.name)} for a day` : ""}.`;
+    }
+    // A Pit Fiend's Bite: "While Poisoned, the target can't regain Hit Points and takes 21 (6d6) Poison damage at the start
+    // of each of its turns, and it repeats the save at the end of each of its turns".
+    if (does.wastes && save) {
+      const held = { ...base, until: "minute" as const, save: { ability: save.ability, dc: save.dc } };
+      for (const [i, key] of takes.entries()) gives.push({ ...held, what: key, ...(i === 0 ? { starts: { ...does.wastes } } : {}) });
+      gives.push({ ...held, what: "unhealed", upon: takes[0]! });
+      return `${rolled_}${stateSays(takes, them.name, me.name)}. It eats at them as each of their turns begins, nothing heals them, and they make the saving throw again as each of their turns ends, for a minute at most.`;
     }
     for (const key of takes) gives.push({ ...base, what: key, until: does.until });
     return [`${rolled_}${leavesSays(takes, does.until, them.name, me.name)}`, ...not].join(" ");
@@ -1384,6 +1460,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     ...(gives.length > 0 ? { gives } : {}),
     ...(lifts.length > 0 ? { lifts } : {}),
     ...(away.length > 0 ? { away } : {}),
+    ...(rises.length > 0 ? { rises } : {}),
     ...(held ? { held } : {}),
   };
   // The same swing against somebody beside them, when the roll would have hit them too. It follows the attack's own line.
@@ -1412,7 +1489,8 @@ function sweep(world: WorldDb, storyId: number, sceneId: number, by: { id: numbe
   const off = feeble ? dieOf(by.id, feebleDie(feeble)) : 0;
   const amount = Math.max(0, dice.reduce((a, b) => a + b, 0) + x.dice!.plus - off);
   const { taken, because } = damageAgainst(v, amount, kind);
-  const event: BookEvent = { type: "damage", personId: second.id, who: second.name, amount, kind, taken, crit: false, knockOut: false, max: v.hpMax, fate: fateOf(world, storyId, second.id), because, ...endureOf(world, storyId, second.id) };
+  const made: BookEvent = { type: "damage", personId: second.id, who: second.name, amount, kind, taken, crit: false, knockOut: false, max: v.hpMax, fate: fateOf(world, storyId, second.id), because, ...endureOf(world, storyId, second.id) };
+  const event = bodily(world, storyId, second, before, made, [{ kind, total: amount }]);
   const stood = { before, after: applyEvent(before, event), max: v.hpMax };
   const held = holdCheck(world, storyId, second, taken, stood.after, undefined, [], by.id);
   start(`${by.name}'s swing carries on into ${second.name}. ${feeble ? `${feebleDamageWhy(feeble, off)} ` : ""}${eventLine(event, stood)}${held ? ` ${heldLine(held)}` : ""}`, [{ book: event, stood, ...(held ? { held } : {}) }], dice, amount);
