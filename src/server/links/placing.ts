@@ -34,11 +34,13 @@ Only what is written, or what follows from it without a doubt. A place whose tex
 
 Always name the nearest one around it: a sick room in a guild's hall is inside the hall, not inside the city. Where a place lies outside every town, name the region, or leave "inside" empty.
 
+One room of a building is not the building. When rooms are said to be in the Foundry and only "The Foundry, common hall" is listed, the Foundry itself is a new place, and the common hall is inside it like the rest.
+
 # Sizes
 
 - site: a building, its grounds, or a quarter, when other places are inside it
 - city: a town, a city, a village, a station or a ship that people live on
-- region: a land, a province, a stretch of country
+- region: a whole land or province, with towns of its own in it. A wood, a bog, a moor, a hill, a road or a river is never a region, however large, and no town is inside one: leave its size empty
 - continent
 Leave "size" empty for an ordinary place: a room, a street, a building with nothing listed inside it.
 
