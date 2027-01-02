@@ -19,7 +19,10 @@ export interface Box extends Square {
 }
 
 /** What something in a dungeon looks like: a name on the sheet of pictures. */
-export type ThingLook = "chest" | "tomb" | "pots" | "bones" | "mound" | "statue" | "lectern" | "brazier" | "blood" | "stairs";
+export type ThingLook = "chest" | "tomb" | "pots" | "bones" | "mound" | "statue" | "lectern" | "brazier" | "blood" | "stairs" | "crates" | "sacks" | "campfire" | "mushrooms";
+
+/** What a dungeon is built of: the sheet its floor and walls are drawn from. */
+export type DungeonStone = "crypt" | "cave";
 
 export interface DungeonRoom extends Box {
   id: string;
@@ -58,8 +61,14 @@ export interface DungeonDoor extends Square {
 }
 
 /** What an enemy is drawn as: a sheet of pictures. */
-export const BEASTS = ["skeleton", "ghoul", "wight"] as const;
+export const BEASTS = ["skeleton", "ghoul", "wight", "goblin", "ogre", "bandit", "captain", "wolf", "spider"] as const;
 export type Beast = (typeof BEASTS)[number];
+/** How many squares wide what is drawn so stands: the stat blocks behind it are Large, or no larger than a square. */
+export const beastWide = (look: string): number => (look === "ogre" || look === "spider" ? 2 : 1);
+export const squaresOfBeast = (at: Square & { look: string }): Square[] => {
+  const wide = beastWide(at.look);
+  return Array.from({ length: wide * wide }, (_, i) => ({ x: at.x + (i % wide), y: at.y + Math.floor(i / wide) }));
+};
 
 /** One enemy of a plan: its stat block in the rule book, what it looks like, and where it waits. */
 export interface FoePlan extends Square {
@@ -137,6 +146,8 @@ export interface Dungeon {
   name: string;
   /** One line on it, for whoever decides to go in. */
   about: string;
+  /** Left out: hewn and laid stone. */
+  stone?: DungeonStone;
   wide: number;
   high: number;
   rooms: DungeonRoom[];
@@ -400,8 +411,9 @@ export function faultsOf(d: Dungeon): string[] {
   for (const f of d.foes) {
     if (!d.rooms.some((r) => r.id === f.room)) out.push(`enemies wait in ${f.room}, which is no room`);
     for (const group of f.groups) {
-      if (new Set(group.map(keyOf)).size !== group.length) out.push(`two enemies share a square in ${f.room}`);
-      for (const x of group) if (solidAt(groundNow(d, { open: [] }), x) || roomAt(d, x)?.id !== f.room) out.push(`an enemy of ${f.room} stands where nobody can`);
+      const all = group.flatMap(squaresOfBeast);
+      if (new Set(all.map(keyOf)).size !== all.length) out.push(`two enemies share a square in ${f.room}`);
+      for (const x of all) if (solidAt(groundNow(d, { open: [] }), x) || roomAt(d, x)?.id !== f.room) out.push(`an enemy of ${f.room} stands where nobody can`);
     }
   }
   const ids = [...d.rooms, ...d.doors, ...d.things, ...d.traps].map((x) => x.id);
@@ -465,7 +477,7 @@ export interface DungeonView {
   ready: { id: string; name: string; about: string; /** They were down there before in this story, and it is as they left it. */ again?: true }[];
   /** Who could come along: everyone in the scene but the player's own character. */
   could: Walks[];
-  now: (DungeonRun & { at: Square; walks: Walks[]; foes: FoeSeen[]; /** What everyone of the party and every enemy met so far looks like, for the map of a fight: whoever leads the party first. */ looks: { personId: number; look: Figure | Beast }[] }) | null;
+  now: (DungeonRun & { plan: Dungeon; at: Square; walks: Walks[]; foes: FoeSeen[]; /** What everyone of the party and every enemy met so far looks like, for the map of a fight: whoever leads the party first. */ looks: { personId: number; look: Figure | Beast }[] }) | null;
 }
 
 /** How many can come along with the player's own character. */

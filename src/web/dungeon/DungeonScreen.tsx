@@ -1,10 +1,9 @@
 // A dungeon on its own screen: the map, and beside it (on a phone under it) what was found and said, with the line to
-// talk on. Where nobody is in a dungeon yet, it asks which one, and who comes along.
+// talk on. Where nobody is in one yet, it tells of the one the story has come to, and asks who comes along.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { parseBlocks } from "../../shared/blocks.ts";
-import { dungeonOf } from "../../shared/dungeon-crypt.ts";
-import { PARTY_MOST, roomAt, type DungeonRequest } from "../../shared/dungeon.ts";
+import { PARTY_MOST, roomAt, type Dungeon, type DungeonRequest } from "../../shared/dungeon.ts";
 import type { ColourGround } from "../../shared/personcolour.ts";
 import type { LiveInfo, PlayState, TakenBack } from "../../shared/types.ts";
 import { fitHeight } from "../lib.ts";
@@ -13,6 +12,7 @@ import { StoryText } from "../play/StoryText.tsx";
 import { DungeonTold, EventMessage, isTold } from "../play/Transcript.tsx";
 import { Button } from "../ui.tsx";
 import { DungeonMap, type Bubble, type MapHandle } from "./DungeonMap.tsx";
+import { planNow } from "./plan.ts";
 
 /** How much of a reply fits over a head. The whole of it is in the chat. */
 const BUBBLE_MOST = 110;
@@ -45,15 +45,13 @@ export interface DungeonScreenProps {
 
 export function DungeonScreen(props: DungeonScreenProps) {
   const now = props.state.dungeon?.now ?? null;
-  const d = now && dungeonOf(now.dungeon);
-  return now && d ? <Inside {...props} now={now} d={d} /> : <GoingIn {...props} />;
+  return now ? <Inside {...props} now={now} d={planNow(now.plan)} /> : <GoingIn {...props} />;
 }
 
 // ---- before going in ---------------------------------------------------------------------------
 
 function GoingIn({ state, busy, act, storyHref, notices }: DungeonScreenProps) {
   const view = state.dungeon;
-  const [picked, setPicked] = useState(view?.ready[0]?.id ?? "");
   const [party, setParty] = useState<number[]>(() => (view?.could ?? []).slice(0, PARTY_MOST).map((w) => w.personId));
   const [going, setGoing] = useState(false);
   if (!view) {
@@ -66,23 +64,24 @@ function GoingIn({ state, busy, act, storyHref, notices }: DungeonScreenProps) {
       </main>
     );
   }
+  const place = view.ready[0];
+  if (!place) {
+    return (
+      <main className="page page-alone">
+        {notices}
+        <h1>No dungeon here</h1>
+        <p>The story has not brought you to one just now. When it does, the way in stands under the story.</p>
+        <a href={storyHref}>Back to the story</a>
+      </main>
+    );
+  }
   const full = party.length >= PARTY_MOST;
+  const told = `${/[.!?]$/.test(place.about) ? place.about : `${place.about}.`}${place.again ? " You were in there before, and it is as you left it." : ""}`.replace(/^\p{L}/u, (c) => c.toUpperCase());
   return (
     <main className="page page-alone dungeon-going">
       {notices}
-      <h1>Go into a dungeon</h1>
-      <fieldset>
-        <legend>Which one</legend>
-        {view.ready.map((x) => (
-          <label key={x.id} className="dungeon-pick">
-            <input type="radio" name="dungeon" checked={picked === x.id} onChange={() => setPicked(x.id)} />
-            <span>
-              <b>{x.name}</b>
-              <small>{x.about}{x.again && " You were down there before, and it is as you left it."}</small>
-            </span>
-          </label>
-        ))}
-      </fieldset>
+      <h1>{place.name}</h1>
+      <p>{told}</p>
       <fieldset>
         <legend>Who comes along, {PARTY_MOST} at most</legend>
         {view.could.length === 0 && <p className="fine">Nobody else is in the scene, so you would go alone. You can bring someone into the scene from the story first.</p>}
@@ -102,10 +101,10 @@ function GoingIn({ state, busy, act, storyHref, notices }: DungeonScreenProps) {
       <p className="row">
         <Button
           look="primary"
-          disabled={busy || going || !picked}
+          disabled={busy || going}
           onClick={() => {
             setGoing(true);
-            void act({ do: "enter", dungeon: picked, party }).then(() => setGoing(false));
+            void act({ do: "enter", dungeon: place.id, party }).then(() => setGoing(false));
           }}
         >
           Go in
@@ -119,7 +118,7 @@ function GoingIn({ state, busy, act, storyHref, notices }: DungeonScreenProps) {
 
 // ---- inside ------------------------------------------------------------------------------------
 
-function Inside({ worldId, state, live, busy, colours, storyHref, fightHref, draft, onDraft, onSend, onStop, onUndo, onPutBack, act, toStory, notices, now, d }: DungeonScreenProps & { now: NonNullable<NonNullable<PlayState["dungeon"]>["now"]>; d: NonNullable<ReturnType<typeof dungeonOf>> }) {
+function Inside({ worldId, state, live, busy, colours, storyHref, fightHref, draft, onDraft, onSend, onStop, onUndo, onPutBack, act, toStory, notices, now, d }: DungeonScreenProps & { now: NonNullable<NonNullable<PlayState["dungeon"]>["now"]>; d: Dungeon }) {
   const map = useRef<MapHandle>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
