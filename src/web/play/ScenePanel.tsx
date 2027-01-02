@@ -47,7 +47,7 @@ export function ScenePanel({ state, busy, actions, said }: { state: PlayState; b
   const absent = withoutEnemies(people).filter((p) => !hereIds.has(p.id));
   const facts = [scene.storyTime ? formatStoryTime(scene.storyTime) : "", scene.weather].filter(Boolean);
 
-  const setClock = (storyTime: string): void => void actions.updateScene({ place: scene.place, weather: scene.weather, storyTime });
+  const setClock = (storyTime: string): Promise<boolean> => actions.updateScene({ place: scene.place, weather: scene.weather, storyTime });
 
   async function bringIn(person: Person): Promise<void> {
     const before = cast.find((c) => c.personId === person.id);
