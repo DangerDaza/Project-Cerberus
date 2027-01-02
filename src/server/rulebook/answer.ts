@@ -33,7 +33,8 @@ import { apart, noTape, withDice, writeRoll } from "./dice.ts";
 import { fightNow, markTell } from "./fight.ts";
 import { bookEvents, requireFull, standingNow } from "./full.ts";
 import { spellNamed } from "./library.ts";
-import { countedConditions, familiarLinks, getSetting, sheetOf } from "./light.ts";
+import { selfIn } from "./curses.ts";
+import { countedConditions, familiarLinks, getSetting } from "./light.ts";
 import { feetNow } from "./react.ts";
 import { marksNow, retortNow } from "./retorts.ts";
 import { sheetIn } from "./shape.ts";
@@ -241,7 +242,7 @@ function waysOf(world: WorldDb, storyId: number, waits: Waiting, fighters: reado
     // One that comes before is taken as they stood before; by the time of one that comes after, it has landed.
     if (!(order === "before" ? wasUp(personId) : usable(world, storyId, personId)) || !free(personId)) return;
     if ((rule.harm && m.dealt <= 0) || (rule.sees && !sees(personId)) || (rule.feet !== undefined && !near(personId, rule.feet))) return;
-    const sheet = sheetOf(world, personId);
+    const sheet = selfIn(world, storyId, personId);
     const level = rule.id === "cutting-words" ? classLevel(sheet.character, "bard") || 1 : totalLevel(sheet.character);
     const me: Reactor = { level, monk: classLevel(sheet.character, "monk"), dex: abilityModifier(sheet.scores.dex), con: abilityModifier(sheet.scores.con) };
     // A stat block's, by its name.
@@ -299,7 +300,7 @@ function waysOf(world: WorldDb, storyId: number, waits: Waiting, fighters: reado
   }
   // What a subclass of the world's own has for a blow like this one: whatever its use says can be used now, on whoever took it.
   for (const f of side === "with" ? ours : []) {
-    const theirs = ownAnswerUses(classStateOf(sheetOf(world, f.personId)));
+    const theirs = ownAnswerUses(classStateOf(selfIn(world, storyId, f.personId)));
     const actions = theirs.length > 0 ? (uses.find((u) => u.personId === f.personId)?.actions ?? []) : [];
     for (const { id, reaction } of theirs) {
       // A spell that hurt several of them is not one blow: then nobody is asked for whom.

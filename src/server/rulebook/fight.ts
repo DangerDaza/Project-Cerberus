@@ -24,6 +24,7 @@ import { answersNow } from "./answer.ts";
 import { couldFell, reachInside, walksOut, waysIn } from "./area.ts";
 import { commandNow, obey } from "./command.ts";
 import { turnBegins } from "./breakfree.ts";
+import { underTheCurse } from "./curses.ts";
 import { grab } from "./grapple.ts";
 import { areaOf, reachFeet, standsIn, staysOff, walkInFeet } from "../../shared/rulebook-area.ts";
 import { breakable } from "../../shared/rulebook-breakfree.ts";
@@ -81,7 +82,8 @@ import { spellNamed, spellText } from "./library.ts";
 // callfight.ts reads this file as well. Neither calls the other while it is being loaded.
 import { openFightCall } from "./callfight.ts";
 import { companionNow } from "./companion.ts";
-import { bookDice, calledLinks, companionLinks, countedConditions, familiarLinks, getSetting, sheetOf } from "./light.ts";
+import { selfIn } from "./curses.ts";
+import { bookDice, calledLinks, companionLinks, countedConditions, familiarLinks, getSetting } from "./light.ts";
 import { familiarGuards } from "../../shared/rulebook-familiar.ts";
 import { hindersOf } from "../../shared/rulebook-armor.ts";
 import { beginRoll, writeRoll } from "./dice.ts";
@@ -134,7 +136,7 @@ export function sidesBefore(world: WorldDb): Record<number, Side> {
 /** The fight that is on in a story, or null. */
 export function fightNow(world: WorldDb, storyId: number): FightState | null {
   if (getSetting(world).mode !== "full") return null;
-  return fightIn(linesNow(world, storyId));
+  return underTheCurse(world, storyId, fightIn(linesNow(world, storyId)));
 }
 
 /** Why someone takes no turn, as things stand: gone from the scene, dead, or down and not dying. */
@@ -428,7 +430,7 @@ interface Castable {
 
 /** The spells someone could cast with an action now that the app rolls for: those that harm, or those that heal. */
 function castable(world: WorldDb, storyId: number, personId: number, kind: "harm" | "heal"): Castable[] {
-  const casting = sheetOf(world, personId).casting;
+  const casting = selfIn(world, storyId, personId).casting;
   const view = castingView(world, storyId).find((c) => c.personId === personId);
   // In a Rage, in armour they lack training with or in a Beast's form no new spell is cast.
   if (!casting || !view || view.barred) return [];

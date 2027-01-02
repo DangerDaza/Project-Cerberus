@@ -8,6 +8,7 @@
 import type { ArmorEntry, ClassEntry, CreatureEntry, SpeciesEntry } from "./rulebook.ts";
 import { BOOK_CONDITIONS, abilityModifier, signed, type Sheet } from "./rulebook-play.ts";
 import { hindersOf } from "./rulebook-armor.ts";
+import { turnsSays } from "./rulebook-curses.ts";
 import { DARKVISION_HIGH, darkvisionWords, readDarkvision, type Darkvision } from "./rulebook-lit.ts";
 
 // ---- damage types -----------------------------------------------------------------
@@ -536,6 +537,8 @@ export type BookEvent =
        * Fortitude, "On a successful save, the zombie drops to 1 Hit Point instead" (docs/rulebook.md R239). `says`: the roll.
        */
       firm?: { name: string; ok: boolean; says: string };
+      /** A curse in them answers 0 Hit Points: "it instead becomes a Werewolf under the GM's control and has 10 Hit Points" (docs/rulebook.md R260). `source`: what cursed them. */
+      turns?: { into: string; hp: number; max: number; source: string };
       /** A Trait gives them as many Hit Points as they were dealt damage of this kind: a Flesh Golem's Lightning Absorption. */
       drinks?: { name: string; kind: string; amount: number };
       /** 0 Hit Points alone do not kill them: a Troll's Regeneration has them up again as their turn comes, or else they die then. `stops`: the damage that keeps it from them. */
@@ -591,7 +594,8 @@ export type BookEvent =
   | { type: "dead"; personId: number; who: string; fate?: "spared" }
   | { type: "revive"; personId: number; who: string; hp: number; max: number }
   /** A Long Rest finished: all lost Hit Points back, Temporary Hit Points gone. */
-  | { type: "rest"; personId: number; who: string; max: number };
+  /** With `barred`, the name of what kept them from regaining any Hit Points, as with a healing (docs/rulebook.md R260). */
+  | { type: "rest"; personId: number; who: string; max: number; barred?: string };
 
 /**
  * How someone stands:
@@ -614,6 +618,8 @@ export interface Standing {
   failures: number;
   /** The dice would have killed them, and the world kept them alive. */
   spared: boolean;
+  /** What the blow just now turned them into in place of bringing them down, by its name (docs/rulebook.md R260). */
+  turned?: string;
 }
 
 export function freshStanding(max: number): Standing {
@@ -732,6 +738,8 @@ function harmed(s: Standing, e: Extract<BookEvent, { type: "damage" }>): Standin
     if (endures(s, e)) return { ...s, temp, hp: 1 };
     // Undead Fortitude: "On a successful save, the zombie drops to 1 Hit Point instead."
     if (e.firm?.ok) return { ...s, temp, hp: 1 };
+    // "If the cursed target drops to 0 Hit Points, it instead becomes a Werewolf": however hard the blow, it never drops.
+    if (e.turns) return { ...s, temp, hp: e.turns.hp, turned: e.turns.into };
     // "The troll dies only if it starts its turn with 0 Hit Points and doesn't regenerate." Until then it lies there.
     if (e.lasts) return down({ ...s, temp }, { state: "stable", spared: false });
     // A hit that says how it ends (docs/rulebook.md R219): "The target dies if it is reduced to 0 Hit Points by this
@@ -757,6 +765,11 @@ function harmed(s: Standing, e: Extract<BookEvent, { type: "damage" }>): Standin
  * is a sentence of playing-the-game/damage-and-healing.
  */
 export function applyEvent(s: Standing, e: BookEvent): Standing {
+  // Said once, of the blow that did it: what became of them since is read from the lines (rulebook-lasting.ts).
+  if (s.turned) {
+    const { turned: _turned, ...rest } = s;
+    s = rest;
+  }
   if (e.type === "revive") return { hp: Math.min(e.max, Math.max(1, e.hp)), temp: 0, state: "up", successes: 0, failures: 0, spared: false };
   // "A dead creature has no Hit Points and can't regain them unless it is first revived."
   if (s.state === "dead") return s;
@@ -808,7 +821,7 @@ export function applyEvent(s: Standing, e: BookEvent): Standing {
       // Point", and at its end "You regain all lost Hit Points". Temporary Hit Points "last until
       // they're depleted or you finish a Long Rest".
       if (s.hp < 1) return s;
-      return { ...s, hp: e.max, temp: 0, state: "up", successes: 0, failures: 0, spared: false };
+      return { ...s, hp: e.barred ? Math.min(s.hp, e.max) : e.max, temp: 0, state: "up", successes: 0, failures: 0, spared: false };
   }
 }
 
@@ -817,8 +830,8 @@ export function applyEvent(s: Standing, e: BookEvent): Standing {
  * much of `max` something that lasts on them gave (Aid): they began the story without it, and the line that gave it
  * carries the Hit Points that came with it.
  */
-export function standingOf(events: readonly BookEvent[], personId: number, max: number, raised = 0): Standing {
-  let s = freshStanding(max - raised);
+export function standingOf(events: readonly BookEvent[], personId: number, max: number, raised = 0, /** What they had uninjured as the story began, where that is another number: whoever has become something else since. */ began = max - raised): Standing {
+  let s = freshStanding(began);
   let touched = false;
   for (const e of events) {
     if (e.personId !== personId) continue;
@@ -935,6 +948,7 @@ export function eventLine(e: BookEvent, stood: Stood): string {
       }
       if (endures(before, e)) return `${head} It should have brought ${e.who} down, and it does not: Relentless Endurance holds them at the last of their strength, once until they have had a long rest. ${e.who} is now ${now}.`;
       if (e.firm?.ok && after.state === "up") return `${head} It should have brought ${e.who} down, and it does not: they stay on their feet, at the last of their strength. ${e.who} is now ${now}.`;
+      if (after.turned && e.turns) return `${head} ${turnsSays(e.who, e.turns.into)}`;
       if (e.lasts && after.state === "stable") {
         const { name, stops } = e.lasts;
         const ends = `${stops.join(" or ")} damage`;
@@ -985,13 +999,15 @@ export function eventLine(e: BookEvent, stood: Stood): string {
     case "revive":
       return `${e.who} is brought back to life. ${e.who} is now ${now}.`;
     case "rest":
+      if (e.barred) return `${e.who} has rested, and their wounds are as they were: ${e.barred} keeps them open. ${e.who} is ${now}.`;
       return before.state === "out" ? `${e.who} has slept it off and come round. ${e.who} is now ${now}.` : `${e.who} is rested and whole again. ${e.who} is now ${now}.`;
   }
 }
 
 /** The numbers of an event, for the player's screen only. */
 export function eventNumbers(e: BookEvent, stood: Stood): string {
-  const { after, max } = stood;
+  const { after } = stood;
+  const max = after.turned && e.type === "damage" && e.turns ? e.turns.max : stood.max;
   const left = after.state === "dead" ? "" : `${after.hp} of ${max} Hit Points${after.temp > 0 ? `, ${after.temp} temporary` : ""}`;
   const saves = after.state === "dying" ? `Death Saving Throws: ${after.successes} succeeded, ${after.failures} failed` : "";
   let did = "";

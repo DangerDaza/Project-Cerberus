@@ -68,6 +68,7 @@ import { hideSpot } from "./hide.ts";
 import { dieOf } from "./dice.ts";
 import { heldNow, spellEvents } from "./hold.ts";
 import { spellNamed, spellText } from "./library.ts";
+import { selfIn } from "./curses.ts";
 import { countedConditions, getSetting, sheetOf } from "./light.ts";
 import { lampTurned, lampsNow } from "./lamps.ts";
 import { inGloom } from "./lit.ts";
@@ -404,7 +405,7 @@ function deedsOf(m: Mind): Deed[] {
   const casting = castingView(world, storyId).find((c) => c.personId === id);
   const barred = !casting || !!casting.barred;
   const slotState = casting ? castingOf(spellEvents(world, storyId), id) : null;
-  const book = sheetOf(world, id).casting;
+  const book = selfIn(world, storyId, id).casting;
   /** What a spell would cost them now and the level it is cast at, or nothing when they cannot cast it this turn. */
   const priceOf = (s: SpellView): { level: number; slot: boolean; free: boolean; takes: "action" | "bonus" | "free" } | null => {
     if (barred || !book || !slotState || s.barred || s.reacts || s.bookOnly || s.lent) return null;

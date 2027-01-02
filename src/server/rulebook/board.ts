@@ -44,7 +44,8 @@ import { requireFull, sceneIds, standingIn, standingView } from "./full.ts";
 import { liesProne, toHeight } from "./height.ts";
 import { ownDrags } from "../../shared/rulebook-subplay.ts";
 import { sizedSheet } from "./grapple.ts";
-import { countedConditions, familiarLinks, sheetOf } from "./light.ts";
+import { selfIn } from "./curses.ts";
+import { countedConditions, familiarLinks } from "./light.ts";
 import { sheetIn } from "./shape.ts";
 import { lightView } from "./lit.ts";
 import { sightOf, unseenNow } from "./sight.ts";
@@ -387,7 +388,7 @@ function strikersAt(world: WorldDb, storyId: number, fight: FightState, me: Figh
   // "The unicorn moves up to half its Speed without provoking Opportunity Attacks" (docs/rulebook.md R252).
   if (turn?.left.legend?.quiet) return [];
   if (walksThere(lastingNow(world, storyId), me.personId)) return [];
-  if (unseen || stance.slips.has(me.personId) || sheetOf(world, me.personId).companion?.flyby) return [];
+  if (unseen || stance.slips.has(me.personId) || selfIn(world, storyId, me.personId).companion?.flyby) return [];
   const lasting = lastingNow(world, storyId);
   const familiars = familiarLinks(world);
   return fight.fighters.flatMap((f) => {

@@ -13,7 +13,8 @@ import { fightIn } from "../../shared/rulebook-legends.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { sceneIds, standingIn } from "./full.ts";
-import { allConditions, getSetting, sheetOf } from "./light.ts";
+import { selfIn } from "./curses.ts";
+import { allConditions, getSetting } from "./light.ts";
 import { lastingNow, linesNow } from "./stance.ts";
 
 /** In a fight that is on, who fights on the other side from someone: no ally of theirs, whatever was said. */
@@ -53,7 +54,7 @@ export function aurasNow(world: WorldDb, storyId: number, lines: readonly DiceRo
   const here = sceneIds(world, storyId);
   const out: Aura[] = [];
   for (const by of here) {
-    const sheet = sheetOf(world, by);
+    const sheet = selfIn(world, storyId, by);
     const cls = classStateOf(sheet);
     const keeps = auraKeeps(cls);
     if (!cls || !keeps.paladin || levelIn(cls, "paladin") < AURA_LEVEL) continue;

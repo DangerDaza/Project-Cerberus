@@ -47,7 +47,8 @@ import { eats } from "./goods.ts";
 import { sizedSheet } from "./grapple.ts";
 import { heldNow, holdCheck, spellEvents } from "./hold.ts";
 import { rollLean } from "./lean.ts";
-import { countedConditions, sheetOf } from "./light.ts";
+import { selfIn } from "./curses.ts";
+import { countedConditions } from "./light.ts";
 import { quickUsed } from "./quickcast.ts";
 import { mending } from "./mends.ts";
 import { heldOff, keptOff, keptOffWhy } from "./proof.ts";
@@ -123,7 +124,7 @@ export function actsBegin(world: WorldDb, storyId: number, personId: number): vo
   const person = world.getPerson(personId);
   const spent = person ? actsSpent(world, storyId, personId).recharge : null;
   // And for each spell a stat block casts as a Bonus Action and waits for (docs/rulebook.md R228).
-  const quick = (person && sheetOf(world, personId).casting?.quick?.filter((q) => q.from)) || [];
+  const quick = (person && selfIn(world, storyId, personId).casting?.quick?.filter((q) => q.from)) || [];
   const cast = quick.length > 0 ? quickUsed(world, storyId, personId, quick) : null;
   if (!scene || !person || !spent || spent.size + (cast?.size ?? 0) === 0 || standingNow(world, storyId, personId).state !== "up") return;
   const back: { name: string; n: number }[] = [];

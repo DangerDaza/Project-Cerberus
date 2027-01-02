@@ -23,6 +23,8 @@ export interface Leaves {
   tries?: "hurt" | "move" | "start";
   /** Damage to them ends it. */
   hurt?: true;
+  /** It is a curse's, which Remove Curse lifts (docs/rulebook.md R260). A Lamia: "the target is cursed for 1 hour. Until the curse ends, the target has the Charmed and Poisoned conditions." */
+  cursed?: true;
   /** So does somebody within 5 feet who takes an action to wake them (a stat block's own sleep). */
   shakes?: true;
   /** Damage to them from whoever did it, or from someone on that one's side of a fight, ends it. */
@@ -165,6 +167,7 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     ...(l.banishes ? { banishes: { ability: l.banishes, dc: spell?.dc ?? save?.dc ?? 0 } } : {}),
     ...(l.tries ? { tries: { ability: save?.ability ?? "wis", dc: spell?.dc ?? save?.dc ?? 0, when: l.tries } } : {}),
     ...(l.hurt ? { hurt: true as const } : {}),
+    ...(l.cursed ? { curse: {} } : {}),
     ...(l.shakes ? { shakes: true as const } : {}),
     ...(l.allies ? { allies: true as const } : {}),
     ...(l.bound ? { bound: true as const } : {}),

@@ -5,6 +5,7 @@
 // Nothing here is sent to an AI: what the narrator reads is the line itself, unchanged.
 
 import { headCount } from "./rulebook-heads.ts";
+import { curseShort } from "./rulebook-curses.ts";
 import type { AttackRoll } from "./rulebook-attack.ts";
 import { areaOf, inArea } from "./rulebook-area.ts";
 import { commandShort } from "./rulebook-command.ts";
@@ -23,6 +24,7 @@ export function afterWords(stood: Stood): string {
   if (after.state === "dead") return before.state === "dead" ? "is dead" : "dies";
   // Somebody dying whom first aid or Spare the Dying reached: still down, and making no more Death Saving Throws.
   if (before.state === "dying" && after.state === "stable") return "is Stable, no longer dying";
+  if (after.turned) return `does not fall, and is ${/^[aeiou]/i.test(after.turned) ? "an" : "a"} ${after.turned} now`;
   if (after.state !== "up") return before.state === "up" ? "goes down" : after.state === "dying" ? "is down and dying" : "is down";
   const how = after.hp >= max ? "unhurt" : bloodied(after, max) ? "badly hurt" : "hurt";
   if (before.state === "dead") return `comes back to life, ${how}`;
@@ -47,6 +49,7 @@ export function givenShort(g: Given): string {
   if (g.what === "hp-max") return `Hit Point maximum ${signed(g.amount ?? 0)}`;
   if (g.what === "eaten") return allEaten(g) ? `no ${g.word} left` : `${g.word} ${signed(-eatenTo(g.word ?? "", g.amount ?? 0).by)}`;
   if (g.what === "split") return `${(g.amount ?? 1) > 1 ? `${g.amount} sizes` : "one size"} smaller`;
+  if (g.what === "accursed") return curseShort(g.curse, g.turned === true);
   if (g.what === "aged") return `exhaustion ${g.amount ?? 1}`;
   if (g.what === "limbs") return `${(g.amount ?? 1) > 1 ? `${g.amount} limbs` : "a limb"} short, exhaustion ${g.amount ?? 1}`;
   if (g.what === "heads") return `${headCount(g.amount ?? 1)} head${g.amount === 1 ? "" : "s"}`;

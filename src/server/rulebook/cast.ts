@@ -75,7 +75,9 @@ import { quickFor, quickTime, quickUsed, quickView, quickWhy } from "./quickcast
 import { heldNow, holdCheck, spellEvents } from "./hold.ts";
 import { easeNow } from "./heldon.ts";
 import { allSpells, spellNamed, spellText, srd } from "./library.ts";
-import { allConditions, countedConditions, getSetting, sheetOf } from "./light.ts";
+import { selfIn } from "./curses.ts";
+import { selfAgain } from "../../shared/rulebook-curses.ts";
+import { allConditions, countedConditions, getSetting } from "./light.ts";
 import { armorNamed, hindersOf } from "../../shared/rulebook-armor.ts";
 import { SUBCLASS_LEVEL, classKeyOf, classStateOf, leftOf, resourcesOf, type ClassState, type UseEvent, type UseRoll, levelIn, stateIn, statesOf } from "../../shared/rulebook-classes.ts";
 import { AFFINITIES, blastIsFor, dimCastWhy, fartherBy, hurtsBy, selfCasting, selfCastWhy, spearRange } from "../../shared/rulebook-picks.ts";
@@ -519,7 +521,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
   const out: CastingView[] = [];
   for (const personId of here) {
     const person = world.getPerson(personId);
-    const sheet = sheetOf(world, personId);
+    const sheet = selfIn(world, storyId, personId);
     const casting = sheet.casting;
     if (!person || !casting) continue;
     const state = castingOf(events, personId);
@@ -727,7 +729,7 @@ const ownNumbers = (sheet: Sheet, ability: Ability): NonNullable<SpellView["own"
 
 /**
  * What the play screen needs: Light's, Hit Points, the fight, and everyone's spellcasting, with what a spell left on
- * anyone by the minute and the Armor Class everyone has for it now.
+ * anyone by the minute, a curse that is there until it is lifted, and the Armor Class everyone has for it now.
  */
 export function playViewSpells(world: WorldDb, storyId: number): RulebookPlay | null {
   const view = playViewFight(world, storyId);
@@ -736,7 +738,7 @@ export function playViewSpells(world: WorldDb, storyId: number): RulebookPlay | 
   // A base Armor Class is said with the Dexterity modifier as it is now, on a line from before it was kept as well.
   // And what acid and rust left of somebody's things, whichever fight it was in: one that is gone is told until they have another.
   const lasting = lastingNow(world, storyId)
-    .filter((g) => g.minutes !== undefined || (g.what === "eaten" && !(allEaten(g) && hasAnother(world, storyId, g.personId, g.word ?? ""))))
+    .filter((g) => g.minutes !== undefined || (g.lasts && g.what !== "hp-max") || (g.what === "eaten" && !(allEaten(g) && hasAnother(world, storyId, g.personId, g.word ?? ""))))
     .map((g) => (g.what === "ac-base" ? { ...g, dex: abilityModifier(sheetIn(world, storyId, g.personId, events).scores.dex) } : g));
   const acNow: Record<number, number> = {};
   for (const s of view.standing ?? []) acNow[s.personId] = vitalsNow(world, storyId, s.personId, events).ac;
@@ -818,7 +820,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   if (!scene || !caster) throw new UserError("Say who casts the spell.", 404);
   const here = sceneIds(world, storyId);
   if (!here.includes(caster.id)) throw new UserError(`${caster.name} is not in the scene.`);
-  const sheet = sheetOf(world, caster.id);
+  const sheet = selfIn(world, storyId, caster.id);
   const casting = sheet.casting;
   if (!casting) throw new UserError(`${caster.name} has no spellcasting on their sheet. A class that casts spells brings it: their sheet opens from their own page under Characters.`);
 
@@ -1512,9 +1514,9 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     const has = allConditions(world, storyId, touched.id).map((c) => bookCondition(c.name)?.key ?? "");
     if (restores.ends.includes("curse")) {
       const cursed = cursesOn(world, storyId, touched.id);
-      if (cursed.spells.length + cursed.cards.length > 0) has.push("curse");
+      if (cursed.touches.length + cursed.spells.length + cursed.cards.length > 0) has.push("curse");
       // What a hit took until a Long Rest (docs/rulebook.md R219).
-      for (const [key, what] of Object.entries(TAKEN)) if (lastingNow(world, storyId).some((g) => g.personId === touched.id && g.what === what && g.rest)) has.push(key);
+      for (const [key, what] of Object.entries(TAKEN)) if (lastingNow(world, storyId).some((g) => g.personId === touched.id && g.what === what && (g.rest || g.lasts))) has.push(key);
     }
     const which = endsWhich(entry.name, touched.name, has, restores.ends.length > 1 && typeof r.choice === "string" ? r.choice : "");
     if ("problem" in which) throw new UserError(which.problem, 409);
@@ -2564,7 +2566,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   // them. What rides on a poisoning goes with it by itself (src/shared/rulebook-lasting.ts). The spell that gave it is
   // not ended: its caster holds it still, on nobody.
   // What ends on them by Dispel Magic or Remove Curse, or by the curse Greater Restoration lifts (dispel.ts).
-  let lifted: (Endings & { cards?: { id: number; name: string }[] }) | undefined;
+  let lifted: (Endings & { cards?: { id: number; name: string }[]; was?: string }) | undefined;
   if (how !== "again" && r.plain !== true && entry.name === DISPEL) lifted = dispels(world, storyId, caster, targets[0]!, by.ability, slot);
   if (how !== "again" && r.plain !== true && entry.name === UNCURSE) lifted = uncurses(world, storyId, targets[0]!, true);
   // Mending on somebody: armor or a weapon of theirs that acid or rust has been at (src/shared/rulebook-eaten.ts).
@@ -2683,6 +2685,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     }
     ownWhy.push(...lifted.says);
     if (!ending) ended.push(...lifted.says);
+    else if (lifted.was) ended.push(selfAgain(targets[0]!.name, lifted.was));
   }
   // A Black Pudding burns whoever hits it by hand, with a spell as with a blade (docs/rulebook.md R226).
   for (const res of results) if (effect?.attack === "melee" && res.attack?.hit && hasFeature(sheetIn(world, storyId, res.targetId).features, "stinging")) gives.push(stings(caster, res.targetId));

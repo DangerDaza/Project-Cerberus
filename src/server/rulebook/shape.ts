@@ -22,6 +22,7 @@ import { headsOf, withHeads } from "../../shared/rulebook-heads.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { srd } from "./library.ts";
+import { selfIn, turnedSheet } from "./curses.ts";
 import { fightNow } from "./fight.ts";
 import { packFor } from "./goods.ts";
 import { listSheets, sheetOf } from "./light.ts";
@@ -67,7 +68,7 @@ const druid = (sheet: Sheet): boolean => classLevel(sheet.character, "druid") >=
  * the Beast's stat block laid over it. Never save this one.
  */
 export function sheetIn(world: WorldDb, storyId: number, personId: number, events?: UseEvent[]): Sheet {
-  const own = sheetOf(world, personId);
+  const own = selfIn(world, storyId, personId);
   const form = druid(own) ? shapeNow(world, storyId, personId, events) : null;
   // In a Beast's form nothing of what they wear counts, and it is as it was when they have their own again.
   const taken = takes(world, storyId);
@@ -106,7 +107,10 @@ const takes = (world: WorldDb, storyId: number): Given[] =>
 export function sheetsIn(world: WorldDb, storyId: number): Record<number, Sheet> {
   const sheets = listSheets(world);
   const lower = takes(world, storyId);
-  for (const [id, own] of Object.entries(sheets)) {
+  for (const [id, plain] of Object.entries(sheets)) {
+    const now = turnedSheet(world, storyId, Number(id));
+    const own = now ?? plain;
+    if (now) sheets[Number(id)] = now;
     const form = druid(own) ? shapeNow(world, storyId, Number(id)) : null;
     if (form || lower.length > 0) sheets[Number(id)] = weakened(form ? shapedSheet(own, form) : headed(torchIn(eatenAway(own, eatenOf(lower, Number(id), (thing) => hasAnother(world, storyId, Number(id), thing))), lower, Number(id)), lower, Number(id)), drainedOf(lower, Number(id)));
   }

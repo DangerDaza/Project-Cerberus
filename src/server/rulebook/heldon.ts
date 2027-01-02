@@ -10,7 +10,7 @@ import type { WorldDb } from "../db/worlddb.ts";
 import { dieOf } from "./dice.ts";
 import { heldNow } from "./hold.ts";
 import { isSwarm } from "./mends.ts";
-import { sheetOf } from "./light.ts";
+import { selfIn } from "./curses.ts";
 import { linesNow } from "./stance.ts";
 import { abilityFor } from "../../shared/rulebook-spells.ts";
 
@@ -32,7 +32,7 @@ export function easeNow(world: WorldDb, storyId: number, target: { id: number },
 export function heartenAmount(world: WorldDb, storyId: number, personId: number, but: readonly number[] = []): number {
   const by = heartenedBy(heldNow(world, storyId), personId).filter((id) => !but.includes(id));
   return Math.max(0, ...by.map((id) => {
-    const sheet = sheetOf(world, id);
+    const sheet = selfIn(world, storyId, id);
     const ability = abilityFor(sheet, "Heroism");
     return ability ? abilityModifier(sheet.scores[ability]) : 0;
   }));

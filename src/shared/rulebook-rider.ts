@@ -10,6 +10,7 @@ import type { Ability } from "./rulebook.ts";
 import type { DamagePart } from "./rulebook-attack.ts";
 import { DAMAGE_TYPES } from "./rulebook-full.ts";
 import { ABILITY_NAME, CREATURE_SIZES, type CreatureSize } from "./rulebook-play.ts";
+import type { Curse } from "./rulebook-curses.ts";
 import { riderDone } from "./rulebook-grapple.ts";
 import { GIVEN_CONDITIONS, type GivenCondition, type Until } from "./rulebook-lasting.ts";
 
@@ -45,6 +46,12 @@ export type RiderDoes =
   | { does: "leaves"; what: GivenCondition[]; until: Until; save?: { ability: Ability; dc: number }; spares?: ("Undead" | "elf")[]; again?: { what: GivenCondition; minutes: number }; deep?: { by: number; what: GivenCondition } }
   /** For as long as the poisoning the same hit gave, they regain no Hit Points. */
   | { does: "festers" }
+  /**
+   * Something is in them that goes on for days (docs/rulebook.md R260). `humanoid`: in nobody else. `save`: behind a saving
+   * throw, and with `day` a success keeps this one's off them for 24 hours. `minutes` and `mortal`: how long it is there,
+   * and that it goes with whoever did it. `as`: it is a condition of theirs, and no curse.
+   */
+  | { does: "curses"; curse: Curse; humanoid?: true; save?: { ability: Ability; dc: number }; day?: true; minutes?: number; mortal?: true; as?: "poisoned" }
   /** They are on fire. */
   | { does: "burns" }
   /** Their Hit Point maximum is lower by the damage they took, or by what they took of one type. */
@@ -167,6 +174,31 @@ const SHAPES: readonly { says: RegExp; reads: (m: RegExpExecArray) => RiderDoes 
       const ability = abilityOf(m[1]);
       return what && more && ability ? { does: "leaves", what, until: untilOf(m[4], m[5]), save: { ability, dc: Number(m[2]) }, deep: { by: Number(m[6]), what: more[0]! } } : null;
     },
+  },
+  {
+    // A Werewolf's Bite, and every lycanthrope's.
+    says: /If the target is a Humanoid, it is subjected to the following effect\. (\w+) Saving Throw: DC (\d+)\. Failure: The target is cursed\. If the cursed target drops to 0 Hit Points, it instead becomes an? ([\w ]+?) under the GM[\u2019']s control and has (\d+) Hit Points\. Success: The target is immune to this [\w ]+?[\u2019']s curse for 24 hours\./,
+    reads: (m) => {
+      const ability = abilityOf(m[1]);
+      return ability ? { does: "curses", curse: { into: { name: m[3]!, hp: Number(m[4]) } }, humanoid: true, save: { ability, dc: Number(m[2]) }, day: true } : null;
+    },
+  },
+  {
+    // A Mummy's and a Mummy Lord's Rotting Fist, and a Rakshasa's Cursed Touch.
+    says: /If the target is a creature, it is cursed\. While cursed, (the target can[\u2019']t regain Hit Points, )?(?:(its Hit Point maximum doesn[\u2019']t return to normal when finishing a Long Rest)|(?:it|the target) gains no benefit from finishing a (Short or )?Long Rest)(?:, and its Hit Point maximum decreases by \d+ \((\d+)d(\d+)\) every 24 hours that elapse)?\./,
+    reads: (m) => ({
+      does: "curses",
+      curse: {
+        ...(m[1] ? { shuts: true as const } : {}),
+        ...(m[2] ? { keeps: true as const } : { idle: m[3] ? (["short", "long"] as const) : (["long"] as const) }),
+        ...(m[4] ? { each: { when: "day" as const, dice: { count: Number(m[4]), sides: Number(m[5]) } } } : {}),
+      },
+    }),
+  },
+  {
+    // An Incubus's Restless Touch.
+    says: /And the target is cursed for (\d+) hours or until the [\w ]+? dies\. Until the curse ends, the target gains no benefit from finishing (Short|Long) Rests\./,
+    reads: (m) => ({ does: "curses", curse: { idle: [m[2] === "Short" ? "short" : "long"] }, minutes: Number(m[1]) * 60, mortal: true }),
   },
   { says: /(?:Until this poison ends|While Poisoned), the target can[\u2019']t regain Hit Points\./, reads: () => ({ does: "festers" }) },
   { says: /If the target is a creature or a flammable object(?: that isn[\u2019']t being worn or carried)?, it starts burning\./, reads: () => ({ does: "burns" }) },
@@ -301,7 +333,7 @@ export function riderHolds(asks: RiderIf, scene: RiderScene): boolean | undefine
 export const riderPlayed = (does: RiderDoes, at: { fighting: boolean; map: boolean }): boolean => {
   const asks = does.does === "charge" ? { is: "charge" as const } : "if" in does ? does.if : undefined;
   if (asks) return asks.is === "charge" ? at.fighting && at.map : asks.is === "held" || asks.is === "opening" ? at.fighting : true;
-  return does.does === "returns" || at.fighting;
+  return does.does === "returns" || does.does === "eats" || does.does === "curses" || at.fighting;
 };
 
 /** A rider as the Attack panel says it beforehand: what the app sees to by itself, and what it leaves to whoever plays. */

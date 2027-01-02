@@ -46,7 +46,8 @@ import { beginRoll, diceSoFar, dieOf, noTape, withMend, writeRoll } from "./dice
 import { castingNow, heldNow, holdCheck } from "./hold.ts";
 import { easeNow } from "./heldon.ts";
 import { markOf, markStrike } from "../../shared/rulebook-held.ts";
-import { countedConditions, getSetting, sheetOf, withDice } from "./light.ts";
+import { selfIn } from "./curses.ts";
+import { countedConditions, getSetting, withDice } from "./light.ts";
 import { armorNamed, hindersOf } from "../../shared/rulebook-armor.ts";
 import { askedOf, lessenedBy, meantWhy, type Drawn, type HitAnswer } from "../../shared/rulebook-answers.ts";
 import { againWords } from "../../shared/rulebook-inspire.ts";
@@ -99,6 +100,7 @@ import { noOpeningAsked, unseenAttackerWhy, unseenTargetWhy } from "../../shared
 import { sheetIn } from "./shape.ts";
 import { useFeature } from "./uses.ts";
 import { roll as grabRoll, sizedSheet } from "./grapple.ts";
+import { takesRoot } from "./curses.ts";
 import { cannotWalkUp } from "../../shared/rulebook-breakfree.ts";
 import { reachFeet, standsIn, walkFirst } from "../../shared/rulebook-area.ts";
 import { shotWhy } from "../../shared/rulebook-wield.ts";
@@ -507,7 +509,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // A Pact Magic slot that is left: what an Eldritch Smite is paid with (docs/rulebook.md R89).
   const pactSlot = sheet.casting ? slotsLeft(sheet.casting, spellsNow).find((x) => x.pact && x.left > 0)?.level : undefined;
   // Their Hit Point Dice that are left: what Lifedrinker's healing is paid with (docs/rulebook.md R93).
-  const hitPointDice = vitalsOf(sheetOf(world, attacker.id)).hitDice;
+  const hitPointDice = vitalsOf(selfIn(world, storyId, attacker.id)).hitDice;
   const dicePool = hitPointDice && hitDiceLeftIn(world, storyId, attacker.id, hitPointDice);
   const hitDice = dicePool?.left ?? 0;
   const strikeScene = { how, kind: onSheet.damage[0]?.kind ?? "", targetHurt: before.hp < max, attack: onSheet.name, hitDice, ...(pactSlot !== undefined ? { pactSlot } : {}), holding: spellsNow.holding, markKnown: markOf(heldAll, attacker.id) !== undefined, trueStrike: knowsTrue, shillelagh, casterLevel: sheet.casting?.level, fighting: !!turn } as const;
@@ -1085,7 +1087,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     const own = standingNow(world, storyId, attacker.id);
     if (own.hp >= ownMax) made.because.push(`Lifedrinker: ${attacker.name} is at their Hit Point maximum, and no Hit Point Die is spent.`);
     else {
-      const con = abilityModifier(sheetOf(world, attacker.id).scores.con);
+      const con = abilityModifier(selfIn(world, storyId, attacker.id).scores.con);
       const die = dieOf(attacker.id, dicePool.die);
       const amount = hitDieHeals(die, con);
       const healed: BookEvent = mending(world, storyId, attacker, amount, ownMax);
@@ -1100,7 +1102,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const upright = turn ? undefined : keptOff(world, storyId, target.id, "prone");
   const fell = !smote?.prone ? "" : turn ? layOn({ what: "prone", size: "huge" }) : stands && sizesOver(sizedSheet(world, storyId, target.id), { size: "huge" }) <= 0 ? (upright ? keptOffWhy(target.name, "prone", upright) : `${target.name} is knocked to the ground.`) : "";
   const away: Apart[] = [];
-  const riderSays = [laid ? layOn(laid.does) : "", ...(thrown.hit ? parts.map((p) => (p.does && (turn || p.does.does === "eats") ? bears(p.does) : "")) : []), fell].filter((x) => x !== "").join(" ");
+  const riderSays = [laid ? layOn(laid.does) : "", ...(thrown.hit ? parts.map((p) => (p.does && (turn || p.does.does === "eats" || p.does.does === "curses") ? bears(p.does) : "")) : []), fell].filter((x) => x !== "").join(" ");
   // What the thing it struck does to the weapon, and to whoever came that near (a Gray Ooze, a Black Pudding).
   const skin = (id: "corrosive" | "stinging"): boolean => thrown.hit && hasFeature(worn.features, id);
   const metal = skin("corrosive") && dealtAny && !wield.shot ? eatable(onSheet, honedOn(lastingHere, attacker.id, onSheet) > 0) : undefined;
@@ -1232,6 +1234,11 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
         const bit = eats(world, them, armor.name, lastingHere, me.id, onSheet!.name);
         gives.push(bit.given);
         return bit.says;
+      }
+      if (does.does === "curses") {
+        const took = takesRoot(world, storyId, me, them, does, onSheet!.name);
+        gives.push(...took.gives);
+        return took.says;
       }
       if (does.does === "weakens" && lower > 0) {
         gives.push({ ...base, what: "drained", until: "fight", ability: does.ability, amount: -lower, rest: true });

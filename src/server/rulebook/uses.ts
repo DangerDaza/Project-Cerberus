@@ -91,6 +91,7 @@ import { FAMILIAR_FORMS, familiarComes } from "../../shared/rulebook-familiar.ts
 import { PAGE } from "../../shared/rulebook-page.ts";
 import { GAZE } from "../../shared/rulebook-classes.ts";
 import { playViewLevels } from "./levels.ts";
+import { selfIn } from "./curses.ts";
 import { countedConditions, getSetting, keptSheet, setSheet, sheetOf } from "./light.ts";
 import { spellNamed } from "./library.ts";
 import { bookPartRest } from "./rest.ts";
@@ -129,7 +130,7 @@ function peopleOf(world: WorldDb, storyId: number, events: readonly BookEvent[],
   for (const personId of sceneIds(world, storyId)) {
     const person = world.getPerson(personId);
     if (!person) continue;
-    const { hitDice: hd } = vitalsOf(sheetOf(world, personId));
+    const { hitDice: hd } = vitalsOf(selfIn(world, storyId, personId));
     // Their Hit Point maximum as it is now: what a spell added to it counts (Aid).
     const { hpMax: max, resist, immune, vulnerable } = vitalsNow(world, storyId, personId);
     const standing = standingNow(world, storyId, personId, events);
@@ -230,7 +231,7 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
 export function recoveredNow(world: WorldDb, storyId: number, person: { id: number; name: string }): Recovered[] {
   const uses = usesNow(world, storyId, person.id);
   if (!uses) return [];
-  return recoveries(uses.cls, nowOf(world, storyId, person, sheetOf(world, person.id), uses, bookEvents(world, storyId), linesNow(world, storyId)), fillSlots);
+  return recoveries(uses.cls, nowOf(world, storyId, person, selfIn(world, storyId, person.id), uses, bookEvents(world, storyId), linesNow(world, storyId)), fillSlots);
 }
 
 /** Who stands in a Paladin's aura, and whether the fight's map says so: what the use that says it reads. */
@@ -281,7 +282,7 @@ export function usesView(world: WorldDb, storyId: number): UsesView[] {
     const acts = person ? [...actViews(world, storyId, person), ...rushViews(world, storyId, person), ...raiseViews(world, storyId, person), ...veilViews(world, storyId, person), ...retortViews(world, storyId, person)] : [];
     if (person && !uses && acts.length > 0) out.push({ personId, name: person.name, own: personId === story.player_id, title: "", counted: [], on: [], actions: acts });
     if (!person || !uses) continue;
-    const sheet = sheetOf(world, personId);
+    const sheet = selfIn(world, storyId, personId);
     const now = nowOf(world, storyId, person, sheet, uses, events, lines);
     const auras = now.aura && now.aura.length > 0 ? aurasNow(world, storyId, lines) : [];
     const turn = turnLeftNow(world, storyId, personId);
@@ -388,7 +389,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
   if (!person) throw new UserError("That person isn't in this world.", 404);
   const inScene = sceneIds(world, storyId);
   if (!inScene.includes(person.id)) throw new UserError(`${person.name} is not in the scene.`);
-  const sheet = sheetOf(world, person.id);
+  const sheet = selfIn(world, storyId, person.id);
   const uses = usesNow(world, storyId, person.id);
   if (!uses) throw new UserError(`${person.name}'s sheet does not say which class they are. Give them a class on their own page first.`, 409);
 

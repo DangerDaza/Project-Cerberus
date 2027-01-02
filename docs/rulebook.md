@@ -15743,3 +15743,49 @@ book leaves open.
 Code: `src/shared/rulebook-gm-choice.ts`, `numbersOf` in `src/server/rulebook/opponents.ts`, `watersOf` in
 `src/server/rulebook/board.ts`, `douses` in `src/server/rulebook/nearby.ts`. No new kind of event. Tests:
 `tests/unit/rulebook-gm-choice.test.ts`. With the stand-in only.
+
+## R260. Curses that last
+
+Seven kinds of monster leave a curse in whoever they hit, and until now the book’s sentence stood after the hit for somebody to
+see to. Now it is played.
+
+**A werewolf, and every other lycanthrope.** “The target is cursed. If the cursed target drops to 0 Hit Points, it instead becomes
+a **Werewolf** under the GM’s control and has 10 Hit Points.”
+
+- Only a Humanoid has the saving throw to make, and only a failed one leaves the curse. “The target is immune to this werewolf’s
+  curse for 24 hours” once they made it.
+- Nothing is different about them until a blow would bring them to 0 Hit Points, in a fight or out of one. They do not fall then.
+  They are the book’s own Werewolf from that moment, with its Armor Class, its Hit Point maximum and its attacks, and nothing of
+  their own class or spells.
+- In a fight they stand against whoever they came with, and the app plays them. So it is with the player’s own character (pick
+  1623). Outside one the narrator is told who they are now and says what they do (pick 1624).
+- *Death Ward* and a blow meant to knock them out come first, since neither leaves them at 0 (pick 1625).
+- Whoever is brought down by the very bite is cursed, and does not turn by it: they had already fallen (pick 1626).
+- A Werewolf brought to 0 Hit Points once more falls as they would have: with Death Saving Throws, or spared (pick 1627).
+
+**A mummy.** “While cursed, the target can’t regain Hit Points, its Hit Point maximum doesn’t return to normal when finishing a
+Long Rest, and its Hit Point maximum decreases by 10 (3d6) every 24 hours that elapse.”
+
+- No spell, potion or feature heals them. A Short Rest spends no Hit Point Dice that would do nothing, and the line says why.
+- The days are counted by the story’s clock, from the hour of the touch. They are settled before each reply and after each rest,
+  for whoever is in the scene, with all the days since in one line (pick 1628).
+- “A creature dies if its Hit Point maximum reaches 0.” Whoever a world spares is left with 1 (pick 1629).
+- A second touch does not begin the days anew (pick 1630).
+- A Mummy Lord’s is the same, and “it gains no benefit from finishing a Long Rest” besides.
+
+**A rakshasa** leaves them without the good of any rest: “While cursed, the target gains no benefit from finishing a Short or Long
+Rest.” No dice, no slots and nothing of theirs comes back, and the line says so by name. **An incubus** does it for Short Rests,
+“for 24 hours or until the incubus dies”.
+
+**A Lamia’s** Corrupting Touch was played already. It is known for a curse now, so what lifts curses lifts it, with both of its
+conditions.
+
+What lifts one: “At your touch, all curses affecting one creature or object end.” *Remove Curse* ends every one of them, and
+*Greater Restoration* one, a monster’s before a spell’s (pick 1631). Whoever had turned has their own shape, side and Hit Point
+maximum again, with the Hit Points they had as a Werewolf, as far as their own maximum goes (pick 1632). What a mummy took of the
+maximum comes back with their next Long Rest.
+
+All of it is read back from the lines, so *Undo* on the blow undoes the curse and whatever came of it.
+
+Code: `src/shared/rulebook-curses.ts`, `src/server/rulebook/curses.ts`, and the shapes in `src/shared/rulebook-rider.ts`. No new kind
+of event. Tests: `tests/unit/rulebook-curses.test.ts`. With the stand-in only.

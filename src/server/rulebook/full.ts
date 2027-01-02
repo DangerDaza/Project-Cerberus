@@ -26,6 +26,7 @@ import {
   type Stood,
   DAMAGE_TYPES,
 } from "../../shared/rulebook-full.ts";
+import { turnedNow } from "../../shared/rulebook-curses.ts";
 import { HARM_ABILITIES } from "../../shared/rulebook-harm.ts";
 import { conditionsFor } from "../../shared/rulebook-attack.ts";
 import { auraPlus } from "../../shared/rulebook-aura.ts";
@@ -38,6 +39,7 @@ import { UserError } from "../errors.ts";
 import { heldLine, type Held } from "../../shared/rulebook-spells.ts";
 import { heldNow, holdCheck } from "./hold.ts";
 import { easeNow } from "./heldon.ts";
+import { becameOf, selfIn, turnsAt0 } from "./curses.ts";
 import { bookDice, bookPart, calledLinks, companionLinks, countedConditions, familiarLinks, getSetting, playView, rollCheck, sheetOf } from "./light.ts";
 import { familiarGone } from "../../shared/rulebook-familiar.ts";
 import { hpRaised, isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
@@ -114,9 +116,10 @@ export function fateOf(world: WorldDb, storyId: number, personId: number): Fate 
  * Rest. Spread into a damage event beside its `fate`; whether the blow is one
  * it answers is the shared rules' to say (`endures`).
  */
-export function endureOf(world: WorldDb, storyId: number, personId: number): { endure?: true; ward?: true; page?: { by: number; who: string } } {
+export function endureOf(world: WorldDb, storyId: number, personId: number): Pick<Extract<BookEvent, { type: "damage" }>, "endure" | "ward" | "page" | "turns"> {
   // Death Ward stands before both, and in any form (docs/rulebook.md R168).
-  const page = { ...pageOver(world, storyId, personId), ...(lastingNow(world, storyId).some((g) => g.what === "deathward" && g.personId === personId) ? { ward: true as const } : {}) };
+  const page: ReturnType<typeof endureOf> = { ...pageOver(world, storyId, personId), ...(lastingNow(world, storyId).some((g) => g.what === "deathward" && g.personId === personId) ? { ward: true as const } : {}) };
+  Object.assign(page, turnsAt0(lastingNow(world, storyId), personId));
   const now = usesNow(world, storyId, personId);
   // Nor in a Beast's form, which keeps no trait of a species (NOT_IN_FORM).
   if (!now || now.state.on.includes("wild-shape") || !now.resources.some((r) => r.id === ENDURE)) return page;
@@ -184,8 +187,8 @@ export function sceneIds(world: WorldDb, storyId: number): number[] {
 export function standingIn(world: WorldDb, storyId: number, personId: number, events = bookEvents(world, storyId)): { standing: Standing; max: number } {
   // What a spell added to their Hit Point maximum counts (Aid): they began the story without it.
   const raised = hpRaised(world, storyId, personId);
-  const max = vitalsOf(sheetOf(world, personId)).hpMax + raised;
-  return { standing: standingOf(events, personId, max, raised), max };
+  const max = vitalsOf(selfIn(world, storyId, personId)).hpMax + raised;
+  return { standing: standingOf(events, personId, max, raised, vitalsOf(sheetOf(world, personId)).hpMax), max };
 }
 
 /** How somebody stands now, with a Hit Point maximum a spell raised counted. Every line that asks goes through here. */
@@ -220,7 +223,7 @@ export function standingView(world: WorldDb, storyId: number): StandingView[] {
  * and your allies in the aura gain a bonus to saving throws".
  */
 export function rollDeathSave(world: WorldDb, storyId: number, person: { id: number; name: string }, /** The turn that is passing to them, when it is rolled for that: what ends with the one before is over by then. */ passing?: DiceRoll): Extract<BookEvent, { type: "death-save" }> {
-  const features = sheetOf(world, person.id).features;
+  const features = selfIn(world, storyId, person.id).features;
   let lucky = false;
   const d20 = d20For(world, storyId, person.id, []);
   const die = (): number => {
@@ -235,7 +238,7 @@ export function rollDeathSave(world: WorldDb, storyId: number, person: { id: num
   // spells/spell-descriptions/beacon-of-hope: "Advantage on Wisdom saving throws and Death Saving Throws"; and Holy
   // Aura's "Advantage on all saving throws".
   const better = [...lastingSaves(inAura(world, storyId, lastingNow(world, storyId)), person.id, undefined, "wis").better];
-  const dogged = ownPoint(classStateOf(sheetOf(world, person.id)), "dogged");
+  const dogged = ownPoint(classStateOf(selfIn(world, storyId, person.id)), "dogged");
   if (dogged) better.push(`${dogged}: Advantage.`);
   const dice = defy || better.length > 0 ? [die(), die()] : [die()];
   const high = Math.max(...dice);
@@ -511,6 +514,11 @@ export function hurtLines(world: WorldDb, storyId: number): string {
   const lines = standingView(world, storyId)
     .filter((s) => s.words !== "unhurt")
     .map((s) => `- ${s.name}: ${s.words}.`);
+  // Whoever a curse has made into something else is the narrator's to tell of: nobody else says what they do outside a fight.
+  lines.push(...standingView(world, storyId).flatMap((s) => {
+    const was = becameOf(world, storyId, s.personId);
+    return was ? [`- ${s.name}: ${turnedNow(was)}.`] : [];
+  }));
   // A familiar that was struck down is in no scene, but the scene's own list still names it: the narrator is told it is gone.
   lines.push(...vanished(world, storyId).map((v) => `- ${v.name}: ${familiarGone(v.holder)}.`));
   if (lines.length === 0) return "";

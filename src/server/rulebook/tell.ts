@@ -42,6 +42,7 @@ import { fightDo, fightNow, fightSoFar, markTell } from "./fight.ts";
 import { alone, ask, fightOn, inPlainWords, newestLine } from "./fightask.ts";
 import { changeHitPoints, rollCheckNow, standingView } from "./full.ts";
 import { changeGoods, goodsOf } from "./goods.ts";
+import { selfIn } from "./curses.ts";
 import { bookDice, countedConditions, ownProof, sheetOf } from "./light.ts";
 import { inGloom } from "./lit.ts";
 import { lastingNow, turnLeftNow } from "./stance.ts";
@@ -121,7 +122,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
   const left = turnsLeft(lines.map((l) => l.roll), sheetKeeps)(state.turn);
   // Running for a Bonus Action is a Rogue's Cunning Action, a Monk's Step of the Wind and a spy's own
   // (src/shared/rulebook-quick.ts). For everyone else it is the action.
-  const theirs = now ? classStateOf(sheetOf(world, now.personId)) : null;
+  const theirs = now ? classStateOf(selfIn(world, storyId, now.personId)) : null;
   const able = now ? quickOf(sheetIn(world, storyId, now.personId), inGloom(world, storyId, now.personId)) : { dash: false, slips: false, hides: false };
   const quick = able.dash && able.slips;
   const leftWords = (name: string): string =>

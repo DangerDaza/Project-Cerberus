@@ -21,6 +21,7 @@ import { isObscured } from "./rulebook-sight.ts";
 import { commandWords } from "./rulebook-command.ts";
 import { turnTakers } from "./rulebook-fight.ts";
 import { headCount } from "./rulebook-heads.ts";
+import { curseDoes, type Curse } from "./rulebook-curses.ts";
 import type { AreaAt, Square } from "./rulebook-map.ts";
 import { UNTIL_DISPELLED, glowsWords, sameLight } from "./rulebook-lamps.ts";
 
@@ -339,6 +340,9 @@ export const GIVEN_IDS = [
   "aged",
   /** A golem has gone berserk, and goes for whoever is nearest until it is no longer Bloodied. It is no condition. */
   "berserk",
+  // What a monster's touch leaves for days (docs/rulebook.md R260).
+  /** They are cursed: `curse` says what it does to them, and it is there until it is lifted. It is no condition. */
+  "accursed",
 ] as const;
 /** What stays after a fight and a scene without any time to run, and adds up when it is given again. */
 const STAYS: ReadonlySet<GivenId> = new Set(["eaten", "split"]);
@@ -505,6 +509,16 @@ export interface Given {
   digests?: { count: number; sides: number; plus?: number; kind: string; once?: true };
   /** For "swallowed": so much damage from inside in one turn, and whoever did it makes a Constitution saving throw against `dc` as that turn ends, or has to let everybody out. */
   spits?: { damage: number; dc: number };
+  /** What it does to them as the days go by (src/shared/rulebook-curses.ts; docs/rulebook.md R260). */
+  curse?: Curse;
+  /** Nothing but what lifts it ends it: it outlasts the fight, a new scene and every rest. */
+  lasts?: true;
+  /** It is over when whoever did it dies ("until the incubus dies"). */
+  mortal?: true;
+  /** For "accursed": they have become what the curse makes of them. Read from the lines, never written. */
+  turned?: true;
+  /** For what goes on by the day: how many days of it have been dealt with already. Read from the lines, never written. */
+  days?: number;
   /** For "swallowed": they "can't teleport" out of it (the Tarrasque's). */
   stays?: true;
   /** For "swallowed": how many feet of movement it takes to get out of whoever did it once that one is dead. */
@@ -645,7 +659,7 @@ const REST_MINUTES: Readonly<Record<string, number>> = { short: 60, long: 480 };
 /** A change to someone's Hit Points inside a line, and what became of a spell they held. */
 interface Blow {
   book?: { type: string; personId?: number; taken?: number; ward?: true; kind?: string };
-  stood?: { before: { state: string; hp?: number; temp?: number }; after: { state: string; hp?: number; temp?: number }; max?: number };
+  stood?: { before: { state: string; hp?: number; temp?: number }; after: { state: string; hp?: number; temp?: number; turned?: string }; max?: number };
   held?: { personId: number; kept: boolean; dice?: readonly number[] };
 }
 
@@ -654,6 +668,8 @@ export interface Settled {
   what: GivenId;
   personId: number;
   by: number;
+  /** For what goes on by the day: how many more of them this line deals with (src/server/rulebook/curses.ts). */
+  days?: number;
 }
 
 export interface LastingLine extends Blow {
@@ -912,7 +928,7 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
       // where it does not, only what lasts longer than an hour. What has ended stays ended, whatever a later clock says.
       const began = l === "scene" ? "" : l.newScene;
       on = on.filter((g) => {
-        if (g.rest || STAYS.has(g.what)) return true;
+        if (g.rest || g.lasts || STAYS.has(g.what)) return true;
         if (g.minutes === undefined || g.spell !== undefined) return false;
         const gone = hours && g.since && began ? hours(g.since, began) : null;
         return gone === null ? g.minutes > 60 : gone * 60 <= g.minutes;
@@ -925,7 +941,7 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
       continue;
     }
     const f = l.fight;
-    if (f?.type === "start" || f?.type === "end" || (f?.type === "leave" && f.over)) on = on.filter((g) => g.minutes !== undefined || g.rest || STAYS.has(g.what));
+    if (f?.type === "start" || f?.type === "end" || (f?.type === "leave" && f.over)) on = on.filter((g) => g.minutes !== undefined || g.rest || g.lasts || STAYS.has(g.what));
     // The map a light was set down on is gone with the fight, and whoever set it down has it in hand again.
     if (f?.type === "start" || f?.type === "end" || (f?.type === "leave" && f.over)) on = handedBack(on);
     if (f?.type === "start") fighting = true;
@@ -941,7 +957,9 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
     if (l.rest?.kind === "long" && !l.rest.broken) {
       const rests = l.rest.people ?? [];
       // rules-glossary/rules-definitions/exhaustion-condition: "Finishing a Long Rest removes 1 of your Exhaustion levels."
-      on = on.flatMap((g) => (!g.rest || !rests.includes(g.personId) ? [g] : g.what === "aged" && (g.amount ?? 1) > 1 ? [{ ...g, amount: g.amount! - 1 }] : []));
+      // A mummy's curse: "its Hit Point maximum doesn't return to normal when finishing a Long Rest".
+      const keeps = (id: number): boolean => on.some((g) => g.personId === id && g.curse?.keeps === true);
+      on = on.flatMap((g) => (!g.rest || !rests.includes(g.personId) || (g.what === "hp-max" && keeps(g.personId)) ? [g] : g.what === "aged" && (g.amount ?? 1) > 1 ? [{ ...g, amount: g.amount! - 1 }] : []));
     }
     // What something leaves behind as it ends: looked for once the line has ended what it ends.
     const leaving = on.filter((g) => g.after !== undefined);
@@ -1029,6 +1047,11 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
         const [gained, whole] = [gainedIn(l), wholeIn(l)];
         on = on.filter((g) => !(g.what === "limbs" && gained.includes(g.personId)) && !(g.what === "berserk" && whole.includes(g.personId)));
       }
+      // monsters-a-z/incubus: "the target is cursed for 24 hours or until the incubus dies."
+      on = on.filter((g) => !(g.mortal && diesIn(l, g.by)));
+      // monsters-a-z/werewolf: "If the cursed target drops to 0 Hit Points, it instead becomes a Werewolf".
+      for (const b of blowsOf(l)) if (b.stood?.after.turned) for (const g of on) if (g.personId === b.book?.personId && g.curse?.into) g.turned = true;
+      if (l.settled?.days) for (const g of on) if (g.what === l.settled.what && g.personId === l.settled.personId && g.by === l.settled.by) g.days = (g.days ?? 0) + l.settled.days;
       // Warding Bond: "The spell ends if you drop to 0 Hit Points".
       on = on.filter((g) => !(g.what === "bonded" && fell.includes(g.by)));
       for (const g of on) {
@@ -1062,8 +1085,8 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
     // The same thing given again by the same person with the same means takes the place of the first.
     {
       for (const g of l.gives ?? []) {
-        const adds = g.rest || STAYS.has(g.what);
-        if (!fighting && !FOR_A_ROLL.has(g.what) && g.what !== "stung" && g.minutes === undefined && !adds) continue;
+        const adds = g.rest || STAYS.has(g.what) || (g.lasts === true && g.what === "hp-max");
+        if (!fighting && !FOR_A_ROLL.has(g.what) && g.what !== "stung" && g.minutes === undefined && !g.lasts && !adds) continue;
         // What only a Long Rest gives back, or only mending, adds up, whoever took it.
         const before = adds ? on.find((x) => x.rest === g.rest && x.what === g.what && x.personId === g.personId && x.ability === g.ability && x.word === g.word) : undefined;
         if (before) {
@@ -1342,7 +1365,7 @@ export const lastingConditions = (on: readonly Given[], personId: number): Given
   ...new Set(on.filter((g) => g.personId === personId).flatMap((g) => GIVEN_CONDITIONS.filter((c) => c === g.what))),
 ];
 /** What keeps somebody from regaining Hit Points, by its name, or nothing. */
-export const unhealedBy = (on: readonly Given[], personId: number): string | undefined => on.find((g) => g.what === "unhealed" && g.personId === personId)?.source;
+export const unhealedBy = (on: readonly Given[], personId: number): string | undefined => on.find((g) => (g.what === "unhealed" || g.curse?.shuts === true) && g.personId === personId)?.source;
 /** How much lower their scores are than their sheet has them, by ability, until a Long Rest. */
 export function drainedOf(on: readonly Given[], personId: number): Readonly<Record<string, number>> {
   const out: Record<string, number> = {};
@@ -1477,6 +1500,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   limbs: (g) => `${g.who} is short of ${(g.amount ?? 1) > 1 ? `${g.amount} limbs` : "a limb"}, with a level of Exhaustion for ${(g.amount ?? 1) > 1 ? "each" : "it"}`,
   heads: (g) => `${g.who} has ${headCount(g.amount ?? 1)} head${g.amount === 1 ? "" : "s"}`,
   berserk: (g) => `${g.who} is berserk, and goes for the nearest creature they can see`,
+  accursed: (g) => (g.turned && g.curse?.into ? `${g.who} is ${/^[aeiou]/i.test(g.curse.into.name) ? "an" : "a"} ${g.curse.into.name} now, and the app plays them` : `${g.who} is cursed${g.curse ? `: ${curseDoes(g.curse)}` : ""}`),
   stung: (g) => `${g.who} is burned for ${diceOf(g)} ${g.kinds?.[0] ?? ""} damage`,
   drained: (g) => `${g.who}'s ${ABILITY_WORDS[g.ability ?? ""] ?? ""} is ${Math.abs(g.amount ?? 0)} lower`,
   berries: (g) => `${g.who} holds ${g.amount ?? 0} ${g.amount === 1 ? "berry" : "berries"} (eating one takes a Bonus Action and restores 1 Hit Point)`,
@@ -1583,7 +1607,7 @@ export function givenWords(g: Given): string {
   }
   // What is gone altogether is never whole again: whoever had it has to come by another.
   if (allEaten(g)) return `${what[0]!.toUpperCase()}${what.slice(1)}.`;
-  const s = `${what} ${condition === "prone" ? "until their next turn begins" : g.rest ? "until they finish a Long Rest" : g.what === "eaten" ? "until it is mended" : g.what === "split" ? "for good" : g.what === "limbs" ? "until they next regain Hit Points" : g.what === "berserk" ? "until they are no longer Bloodied" : g.minutes !== undefined ? (g.minutes >= UNTIL_DISPELLED ? "until it is dispelled" : minutesWords(g.minutes)) : UNTIL_WORDS[g.until]}${ends.length > 0 ? `, ${ends.join(", ")}` : ""}.`;
+  const s = `${what} ${condition === "prone" ? "until their next turn begins" : g.rest ? "until they finish a Long Rest" : g.what === "eaten" ? "until it is mended" : g.what === "split" ? "for good" : g.what === "limbs" ? "until they next regain Hit Points" : g.what === "berserk" ? "until they are no longer Bloodied" : g.lasts ? (g.what === "accursed" ? "until the curse is lifted" : "until it is ended") : g.minutes !== undefined ? (g.minutes >= UNTIL_DISPELLED ? "until it is dispelled" : minutesWords(g.minutes)) : UNTIL_WORDS[g.until]}${ends.length > 0 ? `, ${ends.join(", ")}` : ""}.`;
   return s[0]!.toUpperCase() + s.slice(1);
 }
 

@@ -21,7 +21,8 @@ import { tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
 import { castingOf, concentrationDc, heldSpells, type CastingState, type Held, type HeldSpell, type SpellEvent } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
-import { bookDice, countedConditions, sheetOf } from "./light.ts";
+import { selfIn } from "./curses.ts";
+import { bookDice, countedConditions } from "./light.ts";
 import { dieOf } from "./dice.ts";
 import { checkFor, evenOut } from "./throw.ts";
 import { d4sNow, lastingNow, linesNow } from "./stance.ts";
@@ -192,7 +193,7 @@ export function holdCheck(
   if (after.state !== "up") return { ...base, why: "fell", mode: "normal", dice: [], bonus: 0, penalty: 0, dc: 0, kept: false, because: [] };
   if (taken <= 0) return undefined;
   // classes/ranger/ranger-class-features/level-13-relentless-hunter: "Taking damage can't break your Concentration on Hunter's Mark."
-  const theirs = classStateOf(sheetOf(world, person.id));
+  const theirs = classStateOf(selfIn(world, storyId, person.id));
   if (levelIn(theirs, "ranger") >= 13 && spell.replace(/\u2019/g, "'").toLowerCase() === "hunter's mark") return undefined;
   // classes/warlock/eldritch-invocation-options/eldritch-mind: "You have Advantage on Constitution saving throws that
   // you make to maintain Concentration."

@@ -25,7 +25,8 @@ import { OWN, ownGiven, ownStates, type Purse } from "../../shared/rulebook-subp
 import { INCAPACITATING, abilityModifier, bookCondition, tiredFeet } from "../../shared/rulebook-play.ts";
 import { hoursBetween } from "../../shared/time.ts";
 import { traitOf } from "../../shared/rulebook-traits.ts";
-import { countedConditions, sheetOf } from "./light.ts";
+import { selfIn } from "./curses.ts";
+import { countedConditions } from "./light.ts";
 import { sheetIn } from "./shape.ts";
 import { lastingNow, openingNow } from "./stance.ts";
 import { shrinks } from "./tilts.ts";
@@ -126,7 +127,7 @@ export function keptDice(world: WorldDb, storyId: number, personId: number): Rec
 
 /** What one person has spent and switched on, now. Nothing for someone whose sheet names no class. */
 export function usesNow(world: WorldDb, storyId: number, personId: number, events = useEvents(world, storyId)): { state: UseState; resources: Resource[]; cls: ClassState } | null {
-  const cls = classStateOf(sheetOf(world, personId));
+  const cls = classStateOf(selfIn(world, storyId, personId));
   if (!cls) return null;
   const own = resourcesOf(cls);
   // Whoever is no Human counts Heroic Inspiration once somebody has given it to them.
@@ -153,7 +154,7 @@ export function isOn(world: WorldDb, storyId: number, personId: number, id: stri
  * `hpMax` already. Whoever works out a standing hands it to `standingOf` as well, since they began the story without
  * it (`standingIn` in full.ts does).
  */
-export const hpRaised = (world: WorldDb, storyId: number, personId: number): number => moved(vitalsOf(sheetOf(world, personId)).hpMax, lastingNow(world, storyId), personId);
+export const hpRaised = (world: WorldDb, storyId: number, personId: number): number => moved(vitalsOf(selfIn(world, storyId, personId)).hpMax, lastingNow(world, storyId), personId);
 /** It never goes under 1: whoever lost that much is at 0 Hit Points by the same blow. */
 const moved = (own: number, on: readonly Given[], personId: number): number => Math.max(1 - own, lastingAmount(on, personId, "hp-max"));
 

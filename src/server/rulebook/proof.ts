@@ -11,6 +11,7 @@ import { cardName, classProof, ragesMindless, refusal, sheetProof, type Proof } 
 import type { WorldDb } from "../db/worlddb.ts";
 import { standingIn } from "./full.ts";
 import { heldNow } from "./hold.ts";
+import { selfIn } from "./curses.ts";
 import { allConditions, getSetting, sheetOf } from "./light.ts";
 import { usesNow } from "./used.ts";
 import { auraProof } from "../../shared/rulebook-aura.ts";
@@ -43,7 +44,7 @@ export function proofNow(world: WorldDb, storyId: number, personId: number, raw:
   out.push(...auraProof(aurasNow(world, storyId), personId));
   // A stat block's own: "Immunities Poison; Exhaustion, Poisoned". In a Beast's form, the Beast's.
   out.push(...sheetProof(sheetIn(world, storyId, personId).vitals?.proof));
-  const cls = classStateOf(sheetOf(world, personId));
+  const cls = classStateOf(selfIn(world, storyId, personId));
   if (!cls) return out;
   // Asked only of those it can matter to: each reads the story's lines.
   const on = ragesMindless(cls) ? (usesNow(world, storyId, personId)?.state.on ?? []) : [];

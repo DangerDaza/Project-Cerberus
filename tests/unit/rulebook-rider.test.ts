@@ -84,7 +84,7 @@ describe("what the book says, and what the app reads in it", () => {
   });
 
   it("what the app cannot do whole is not half done", () => {
-    for (const [creature, attack] of [["Death Dog", "Bite"], ["Otyugh", "Bite"], ["Pit Fiend", "Bite"], ["Rakshasa", "Cursed Touch"]] as const) {
+    for (const [creature, attack] of [["Death Dog", "Bite"], ["Otyugh", "Bite"], ["Pit Fiend", "Bite"]] as const) {
       expect(does(creature, attack), creature).toEqual([]);
       expect(readRider(rider(creature, attack)).map((p) => p.words).join(" "), creature).toBe(rider(creature, attack));
     }
@@ -101,7 +101,7 @@ describe("what the book says, and what the app reads in it", () => {
         expect(read.map((p) => p.words).join(" "), `${c.name}: ${a.name}`).toBe(a.rider.trim());
       }
     }
-    expect(parts).toBe(99);
+    expect(parts).toBe(108);
   });
 
   it("the form says beforehand what the app sees to, and what is left to whoever plays", () => {
