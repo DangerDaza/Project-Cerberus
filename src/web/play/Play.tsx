@@ -36,6 +36,7 @@ import { AttackForm } from "../rulebook/Attack.tsx";
 import { CastForm } from "../rulebook/Cast.tsx";
 import { FightCalled, FightForm, FightNow } from "../rulebook/Fight.tsx";
 import { FightScreen, type FightActions } from "../rulebook/FightScreen.tsx";
+import { Doors } from "../rulebook/doors/Doors.tsx";
 import { RestForm } from "../rulebook/Rest.tsx";
 import { InspireStrip } from "../rulebook/Inspire.tsx";
 import { MendStrip } from "../rulebook/Mend.tsx";
@@ -278,6 +279,21 @@ function PlayPages({
     // One that began on a dungeon's map goes back to it.
     if (!fighting && section === "fight") go(href.story(worldId, storyId, inDungeon ? "dungeon" : undefined));
   }, [fighting, inDungeon, section, worldId, storyId]);
+
+  // A fight on a map is gone into through its doors, once: the first time its screen is opened. One that was open
+  // already as the page began, or is gone back to, is simply there. Less motion asked for: no doors.
+  const onMap = !!state?.rulebook?.map;
+  const wentIn = useRef(section === "fight");
+  const [doors, setDoors] = useState(false);
+  useLayoutEffect(() => {
+    if (fighting === null) return;
+    if (!fighting) wentIn.current = false;
+    if (section !== "fight") setDoors(false);
+    if (!fighting || section !== "fight" || wentIn.current) return;
+    wentIn.current = true;
+    if (onMap && !lessMotionNow()) setDoors(true);
+  }, [fighting, section, onMap]);
+  const openDoors = useCallback(() => setDoors(false), []);
 
   const fightActions = useMemo<FightActions>(
     () => ({
@@ -537,7 +553,8 @@ function PlayPages({
     const shown = fightShown ? { state, book: book!, fight: fightShown } : lastFight.current;
     return shown ? (
       <RulebookContext.Provider value={shown.book}>
-        <FightScreen worldId={worldId} {...shown} busy={busy || !fightShown} storyHref={href.story(worldId, storyId)} actions={fightActions} notices={toasts} />
+        <FightScreen worldId={worldId} {...shown} busy={busy || !fightShown} storyHref={href.story(worldId, storyId)} actions={fightActions} notices={toasts} shut={doors} />
+        {doors && <Doors onOpen={openDoors} />}
       </RulebookContext.Provider>
     ) : (
       <main className="page page-alone">

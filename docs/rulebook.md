@@ -14249,6 +14249,47 @@ in `src/shared/rulebook-breakfree.ts`. Tests: `tests/unit/rulebook-clinging.test
 `tests/e2e/13-rulebook-clinging.spec.ts`. With the stand-in only: no real AI has told a fight with
 one of these.
 
+## R223. A fight on a map opens with its doors
+
+The owner's words, 1 January 2027: "Dungeon doors creaking open. When you enter
+the map. Yeah, that would be good." The look asked for with it: mostly black,
+with striking colours here and there.
+
+Two black doors with a hound of three heads over the seam. Fire stands behind
+them. Something strikes them from inside, they give and stick, give and stick,
+then go all at once, and you walk through onto the map. Three and a half
+seconds.
+
+- **Once for each fight**, the first time its screen is opened (1600). Gone back
+  to, or opened afresh in the browser, the fight is simply there. A fight
+  without a map has no doors.
+- **A press hurries them, a second is enough of them** (1601). Esc, Enter and
+  the space bar do the same, and do nothing else while the doors stand there.
+- **Nobody takes their turn behind them** (1602): an enemy or a companion who
+  acts first waits until they are open.
+- **Less motion** (the device's, or Comfort's) means no doors at all (1603), as
+  with the red between pages.
+- **They are only ever looked at.** The fight is under them from the start, and a
+  screen reader reads that. A device that cannot draw them, or takes more than
+  seven seconds over them, goes straight in.
+- **No sound** (1604).
+
+**How they are drawn.** The doors, the wall and the floor are pictures made with
+Pixel Lab, on one sheet (`doors.png`: the gate 256 wide, the wall 196, the floor
+256, all 256 high). In the gate the light in the seam is black and the eyes are
+pure magenta: the shader puts both in. All that moves is worked out on the
+graphics card in coarse squares, one to a square of the picture: for each, a line
+is followed into a small place with a wall, a floor and two doors on hinges, and
+how much of the fire reaches what it meets is asked of the doors as they stand
+at that moment. `momentAt` in `stage.ts` says where everything is at any time.
+
+Not done: a real phone has not been tried, only a phone's size in a browser.
+
+Code: `src/web/rulebook/doors/` (`Doors.tsx`, `stage.ts`, `shader.ts`), shown by
+`src/web/play/Play.tsx`. Tests: `tests/unit/fight-doors.test.ts`,
+`tests/e2e/55-fight-doors.spec.ts`. In a browser test that presses the map by
+place, or uses a key, wait for `doorsOpen(page)` first.
+
 ## R224. Healed to all their Hit Points, nobody stays Hurt
 
 The note-taker gives somebody the Hurt tag when the story wounds them, and ended it only when the
