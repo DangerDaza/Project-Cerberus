@@ -8,6 +8,7 @@
 //
 // No AI is asked. The first thing done is said why, in one short sentence with no number in it.
 
+import { stormDice } from "../../shared/rulebook-storm.ts";
 import { tetheredIn } from "../../shared/rulebook-swallow.ts";
 import { heightOf } from "../../shared/rulebook-aloft.ts";
 import { ACT_ID, actsNamed, actsOf, legendsOf } from "../../shared/rulebook-acts.ts";
@@ -508,7 +509,7 @@ function deedsOf(m: Mind): Deed[] {
   /** What a casting of it does to one of those it is for. */
   const spellBlows = (s: SpellView, c: CastingView, at: number, level: number): Blow[] => {
     const e = s.effect!;
-    const dice = effectDice(e, { above: s.level > 0 ? level - s.level : 0, casterLevel: c.level, modifier: s.own?.modifier ?? c.modifier });
+    const dice = effectDice(e, { above: (s.level > 0 ? level - s.level : 0) + stormDice(s), casterLevel: c.level, modifier: s.own?.modifier ?? c.modifier });
     const deals = takenOf(dice.damage, at);
     const count = s.shots ? shotCount(s.shots, { level: s.level, slot: level, casterLevel: c.level }) : 1;
     const fails = failOf(s, c, at);
@@ -583,7 +584,7 @@ function deedsOf(m: Mind): Deed[] {
       continue;
     }
     if (e && e.when === "cast" && e.heal) {
-      const dice = effectDice(e, { above: s.level > 0 ? level - s.level : 0, casterLevel: casting.level, modifier: s.own?.modifier ?? casting.modifier });
+      const dice = effectDice(e, { above: (s.level > 0 ? level - s.level : 0) + stormDice(s), casterLevel: casting.level, modifier: s.own?.modifier ?? casting.modifier });
       const amount = dice.heal ? averageOf(dice.heal) : 0;
       const order = friends.filter((f) => healable(f.personId)).map((f) => ({ f, worth: healWorth(weigh(f.personId), amount) })).sort((a, b) => b.worth - a.worth);
       const many = /^Mass /.test(s.name) ? MASS_MOST : 1;

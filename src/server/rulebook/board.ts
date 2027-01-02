@@ -58,6 +58,7 @@ import { areasFor, crossed, crossings, laidAgain, savesIn, settleAreas, zoneView
 import { pursues, shrieksAt } from "./vanish.ts";
 import { douses, searedNow, sears } from "./nearby.ts";
 import { settleBursts } from "./traits.ts";
+import { skyOver, type Sky } from "../../shared/rulebook-storm.ts";
 
 const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
 
@@ -135,6 +136,14 @@ function placeWords(world: WorldDb, storyId: number, why: string): PlaceWords {
   const called = why || linesNow(world, storyId).flatMap((l) => (l.fight?.type === "start" ? [l.fight.why ?? ""] : [])).at(-1) || "";
   const told = world.listMessages(storyId).findLast((m) => m.role === "narrator")?.text ?? "";
   return { place: world.currentScene(storyId)?.place ?? "", why: called, told: told.slice(-1500) };
+}
+
+/** What is over whoever fights or casts here: a storm, a sky with none, or a roof (docs/rulebook.md R272). */
+export function skyNow(world: WorldDb, storyId: number): Sky {
+  const on = boardNow(world, storyId)?.ground;
+  const told = placeWords(world, storyId, "");
+  const kind = !on || on.id === STORY_GROUND ? placeKind(told) : isDungeonGround(on) ? "cave" : groundOf(on.id) ? on.id : placeKind({ place: on.name });
+  return skyOver({ kind, ...told, weather: world.currentScene(storyId)?.weather ?? "" });
 }
 
 /** The ground drawn from the story's words as they are now. Each time a story is drawn from, it is another drawing. */

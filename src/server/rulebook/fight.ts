@@ -6,6 +6,7 @@
 // reply written again need nothing more. A new scene ends whatever fight was
 // on.
 
+import { stormDice } from "../../shared/rulebook-storm.ts";
 import { settleSplits } from "./split.ts";
 import { climbsByItself, digestsAtTurnEnd, settleSwallows, spitsAtTurnEnd } from "./swallow.ts";
 import { banishedForGood, blinksAtTurnEnd, settleWards } from "./wards.ts";
@@ -453,7 +454,7 @@ function castable(world: WorldDb, storyId: number, personId: number, kind: "harm
       if ("problem" in slot) continue;
       level = slot.level;
     }
-    const dice = effectDice(effect, { above: s.level > 0 ? level - s.level : 0, casterLevel: view.level, modifier: view.modifier });
+    const dice = effectDice(effect, { above: (s.level > 0 ? level - s.level : 0) + stormDice(s), casterLevel: view.level, modifier: view.modifier });
     const hit = effect.save ? RESISTED + (effect.half ? (1 - RESISTED) / 2 : 0) : effect.attack ? LANDS : 1;
     const worth = kind === "heal" ? average(dice.heal ? [dice.heal] : []) : average(dice.damage) * hit;
     out.push({ spell: s.name, worth, costs: s.how === "slot" || s.how === "day", free, level });

@@ -151,7 +151,8 @@ import { hideView } from "./hide.ts";
 import { searchView } from "./search.ts";
 import { readiedNow, readyView, settleReady } from "./ready.ts";
 import { readyHeld, type Readied } from "../../shared/rulebook-ready.ts";
-import { boardNow } from "./board.ts";
+import { boardNow, skyNow } from "./board.ts";
+import { CALL_LIGHTNING, NO_SKY, stormDice, stormSays } from "../../shared/rulebook-storm.ts";
 import { DOOR, DOOR_KEEPS, areaFeet, bodiesOf, castWhy, insideOf, spellFeet, standOf, type Board } from "../../shared/rulebook-board.ts";
 import { SQUARE_FEET, coverFrom, feetApart, keyOf, type AreaAt, type Stand } from "../../shared/rulebook-map.ts";
 import { IGNITES } from "../../shared/rulebook-spills.ts";
@@ -580,6 +581,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         ...spareView(entry),
         ...weaponView(entry, weapons),
         ...heatView(entry, metal),
+        ...stormView(world, storyId, personId, entry, state.holding),
         ...beadView(entry),
         ...powerView(entry, worn),
         ...wayView(cls && statesOf(cls).some((p) => p.own) ? wayNow(world, storyId, person, entry) : null),
@@ -615,6 +617,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
       ...spareView(entry),
       ...weaponView(entry, weapons),
       ...heatView(entry, metal),
+      ...stormView(world, storyId, personId, entry, state.holding),
         ...beadView(entry),
         ...powerView(entry, worn),
       ...more,
@@ -660,6 +663,15 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
 }
 
 const wayView = (way: ReturnType<typeof wayNow>): Pick<SpellView, "way"> => (way ? { way } : {});
+
+/** Whether the Call Lightning they hold was cast in a storm (docs/rulebook.md R272). */
+const heldStorm = (world: WorldDb, storyId: number, personId: number): boolean => linesNow(world, storyId).findLast((l) => l.cast?.personId === personId && l.cast.spell === CALL_LIGHTNING && l.cast.how !== "again")?.cast?.storm === true;
+const stormView = (world: WorldDb, storyId: number, personId: number, entry: SpellEntry, holding: string): Pick<SpellView, "storm"> => {
+  if (entry.name !== CALL_LIGHTNING) return {};
+  if (holding === entry.name) return { storm: heldStorm(world, storyId, personId) };
+  const sky = skyNow(world, storyId);
+  return sky === "roof" ? {} : { storm: sky === "storm" };
+};
 
 /** A Reaction spell (docs/rulebook.md R148): the way it is cast now that something has set it off, or why it waits. */
 const reactView = (set: ReturnType<typeof setOffNow>): Pick<SpellView, "way" | "barred" | "reacts"> => (!set ? {} : set.way ? { way: set.way } : { barred: set.why, reacts: true });
@@ -1607,7 +1619,11 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   const bonus = spellAttackBonus(sheet, by);
   // A dart, ray or beam is its own roll, and its dice never grow: what a higher spell slot or level brings is one more of them.
   const shots = effect ? spellShots(entry.name) : undefined;
-  let dice = effect ? effectDice(effect, { above: entry.level > 0 && !shots ? slot - entry.level : 0, casterLevel: casting.level, modifier }) : { damage: [], heal: null };
+  // spells/spell-descriptions/call-lightning: "Under such conditions, the spell's damage increases by 1d10."
+  const sky = entry.name === CALL_LIGHTNING && how !== "again" ? skyNow(world, storyId) : undefined;
+  if (sky === "roof" && r.storm === true) throw new UserError(NO_SKY, 409);
+  const storm = entry.name === CALL_LIGHTNING && (how === "again" ? heldStorm(world, storyId, caster.id) : sky !== "roof" && (typeof r.storm === "boolean" ? r.storm : sky === "storm"));
+  let dice = effect ? effectDice(effect, { above: (entry.level > 0 && !shots ? slot - entry.level : 0) + stormDice({ storm }), casterLevel: casting.level, modifier }) : { damage: [], heal: null };
   if (its?.effect?.chosen && choice) dice = { ...dice, damage: dice.damage.map((p) => (p.kind === its.effect!.chosen ? { ...p, kind: choice as DamageType } : p)) };
   // Larger dice for somebody who is hurt already.
   const wounded = its?.effect?.hurtSides && targets.length === 1 ? standingNow(world, storyId, targets[0]!.id, events) : undefined;
@@ -1646,7 +1662,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   // Subtle Spell casts "without any Verbal, Somatic, or Material components", so there is nothing to make too slowly.
   // rules-glossary/rules-definitions/hide-action: hidden until "you cast a spell with a Verbal component". A spell
   // that has none, or is cast with Subtle Spell, is said by its line to be one: whoever was hidden stays so.
-  const silent = { ...(!entry.components.verbal || bent("subtle-spell") || opts.releases ? { silent: true as const } : {}), ...(quick ? { quick: quick.name, ...(quick.reaction ? { quickReaction: true as const } : quick.action ? { quickAction: true as const } : quick.legend ? { quickLegend: true as const } : {}) } : {}) };
+  if (storm && how !== "again") ownWhy.push(stormSays(caster.name));
+  const silent = { ...(storm ? { storm: true as const } : {}), ...(!entry.components.verbal || bent("subtle-spell") || opts.releases ? { silent: true as const } : {}), ...(quick ? { quick: quick.name, ...(quick.reaction ? { quickReaction: true as const } : quick.action ? { quickAction: true as const } : quick.legend ? { quickLegend: true as const } : {}) } : {}) };
   const slowedBy = how !== "again" && !opts.releases && entry.components.somatic && !bent("subtle-spell") ? lastingNow(world, storyId).find((g) => g.what === "slowed" && g.personId === caster.id) : undefined;
   if (slowedBy) {
     const gestures = die(100);

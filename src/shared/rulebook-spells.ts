@@ -940,6 +940,8 @@ export interface CastRoll {
   concentration: boolean;
   /** A boon of theirs left the slot unspent. */
   recalled?: true;
+  /** It was cast outdoors in a storm, and does more damage for as long as it lasts (Call Lightning). */
+  storm?: true;
   /** The Bonus Action of a stat block it was cast by: "Divine Aid". Or the Reaction: "Protective Magic". */
   quick?: string;
   quickReaction?: true;
@@ -1029,6 +1031,8 @@ export interface CastRequest {
   divine?: boolean;
   /** Spend the slot and roll nothing. */
   plain?: boolean;
+  /** Call Lightning: whether they are outdoors in a storm already. Left out, the app goes by what the story says (src/shared/rulebook-storm.ts). */
+  storm?: boolean;
   /** The spell is already cast: roll what it does once more, and spend nothing. */
   again?: boolean;
   advantage?: boolean;
@@ -1319,6 +1323,8 @@ export interface SpellView {
   /** Where it is in the rule book. */
   section: string;
   concentration: boolean;
+  /** Call Lightning, where there is a sky over them: whether it is a storm they cast it in, by what the story says, or cast it in when they hold it already. */
+  storm?: boolean;
   /** From this spell slot level up it needs no Concentration. 0 when it needs it at every level. */
   freeFrom: number;
   ritual: boolean;

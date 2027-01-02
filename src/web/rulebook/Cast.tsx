@@ -3,6 +3,7 @@
 // spellcasting part of a person's sheet. The app spends the slot and does the
 // rolling; this only asks for it and says what will be rolled beforehand.
 
+import { STORM_DOES, STORM_TICK, stormDice } from "../../shared/rulebook-storm.ts";
 import type { ClassKey } from "../../shared/rulebook-classkeys.ts";
 import { EYEBITE } from "../../shared/rulebook-mind.ts";
 import { isBead } from "../../shared/rulebook-bead.ts";
@@ -117,6 +118,7 @@ export function CastForm({
   const [gifted, setGifted] = useState(false);
   const [byPoints, setByPoints] = useState(false);
   const [turned, setTurned] = useState(false);
+  const [storm, setStorm] = useState<boolean | null>(null);
   // A Sorcerer's Metamagic for this casting: the options ticked, and what some of them ask besides.
   const [metaAsk, setMetaAsk] = useState<MetaAsk>(NO_META);
   const [edge, setEdge] = useState<"none" | "advantage" | "disadvantage">("none");
@@ -186,7 +188,9 @@ export function CastForm({
   /** It strikes nobody as it is cast: it is in their hand then. */
   const waits = later && goesOn(spell.name)?.waits === true;
   const effect = spell && !plain && !later ? spell.effect : null;
-  const dice = effect && spell ? effectDice(effect, { above: spell.level > 0 ? Math.max(0, slotLevel - spell.level) : 0, casterLevel: caster.level, modifier: (spell.own ?? caster).modifier }) : { damage: [], heal: null };
+  // Call Lightning: as the story has it, until whoever casts says otherwise (docs/rulebook.md R272).
+  const inStorm = spell?.storm === undefined ? false : again ? spell.storm : (storm ?? spell.storm);
+  const dice = effect && spell ? effectDice(effect, { above: (spell.level > 0 ? Math.max(0, slotLevel - spell.level) : 0) + stormDice({ storm: inStorm }), casterLevel: caster.level, modifier: (spell.own ?? caster).modifier }) : { damage: [], heal: null };
   // A subclass of the world's own can turn the damage of their spells into another type.
   const turns = caster.turns && dice.damage.length > 0 && !spell?.own ? caster.turns : undefined;
   // A spell the app keeps for as long as it is held (src/shared/rulebook-held.ts): a Hex or a Hunter's Mark is for
@@ -255,6 +259,7 @@ export function CastForm({
       advantage: edge === "advantage",
       disadvantage: edge === "disadvantage",
       ...(points ? { points: true } : {}),
+      ...(spell.storm !== undefined && !again ? { storm: inStorm } : {}),
       ...(turns && turned ? { turned: true } : {}),
       ...(overNow ? { overchannel: true } : {}),
       ...(gift && gifted ? { gift: true } : {}),
@@ -509,6 +514,15 @@ export function CastForm({
                 <span>
                   For {spell.points!.cost} of {spell.points!.name}, and no spell slot
                   <span className="field-hint">{spell.points!.left} left.</span>
+                </span>
+              </label>
+            )}
+            {spell.storm !== undefined && !again && !plain && (
+              <label className="check">
+                <input type="checkbox" checked={inStorm} onChange={(e) => setStorm(e.target.checked)} data-cast-storm />
+                <span>
+                  {STORM_TICK}
+                  <span className="field-hint">{STORM_DOES}.</span>
                 </span>
               </label>
             )}

@@ -4,6 +4,7 @@
 // the app, one after another, slowly enough to follow. The server rolls and
 // keeps everything; this only asks and shows.
 
+import { STORM_DOES, STORM_TICK } from "../../shared/rulebook-storm.ts";
 import { DOUSE, douseDoes, onFire } from "../../shared/rulebook-fire.ts";
 import { COMPULSION, DRIVES, EYEBITE, sizeNow, sleepOf } from "../../shared/rulebook-mind.ts";
 import { gapOf, heightOf, HIGHEST, LIFT_FEET, liftedAlready, liftedBy, flightOf, goesBy, passesOver } from "../../shared/rulebook-aloft.ts";
@@ -232,6 +233,7 @@ export function FightScreen({
   /** Whether the spell chosen goes on a spell slot though a casting without one is left. Null: as it usually does. */
   const [onSlot, setOnSlot] = useState<boolean | null>(null);
   const [turned, setTurned] = useState(false);
+  const [storm, setStorm] = useState<boolean | null>(null);
   /** The Metamagic options pressed for the spell about to be cast. */
   const [metaOn, setMetaOn] = useState<string[]>([]);
   /** A Warlock's Gaze of Two Minds: the turn in which the casting goes out from the other's space. */
@@ -825,6 +827,8 @@ export function FightScreen({
   /** One press on somebody casts it: a spell attack goes at one person. Every other spell gathers whom it is for first. */
   const atOnce = !!rolls?.attack;
   /** The most creatures the spell's own words let one casting take, with the slot chosen. 0 where they give no number. */
+  /** Call Lightning: as the story has it, until whoever casts says otherwise (docs/rulebook.md R272). */
+  const inStorm = spell?.storm !== undefined && (repeating ? spell.storm : (storm ?? spell.storm));
   /** The type the damage of their spells can be instead, where this one does damage. */
   const turns = rolls && rolls.damage.length > 0 && !spell?.own ? caster?.turns : undefined;
   // A Sorcerer's Metamagic: the options that need nothing said are pressed here, the others on the whole form.
@@ -856,6 +860,7 @@ export function FightScreen({
         ...(moving || steering || repeating ? { again: true } : {}),
         ...(choiceNow ? { choice: choiceNow } : {}),
         ...(pointed ? { points: true } : {}),
+        ...(spell.storm !== undefined && !repeating ? { storm: inStorm } : {}),
         ...(turns && turned ? { turned: true } : {}),
         ...(atOnce && giftOn ? { gift: true } : {}),
         ...(metaIds.length > 0 ? { meta: metaIds } : {}),
@@ -1703,6 +1708,12 @@ export function FightScreen({
             <button type="button" className="fight-choice" aria-pressed={free} onClick={() => setOnSlot(free)} data-cast-free>
               <b>{spell.freeBy ? spell.freeBy.feature : "Without a spell slot"}</b>
               <span>{spell.freeBy?.self ? "On themselves, no spell slot" : spell.freeBy ? `No spell slot, once before ${spell.freeBy.back}` : `${spell.free} left`}</span>
+            </button>
+          )}
+          {spell?.storm !== undefined && !repeating && (
+            <button type="button" className="fight-choice" aria-pressed={inStorm} onClick={() => setStorm(!inStorm)} data-cast-storm>
+              <b>{STORM_TICK}</b>
+              <span>{STORM_DOES}</span>
             </button>
           )}
           {turns && (
