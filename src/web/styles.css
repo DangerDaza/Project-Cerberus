@@ -5684,6 +5684,15 @@ button.fighter[aria-pressed="true"] {
 [data-pictured] .map-dim {
   opacity: 0.45;
 }
+/* Over a picture the light is a shadow, not lines. */
+[data-pictured] .map-dusk {
+  fill: var(--ground);
+  opacity: 0.28;
+}
+[data-pictured] .map-night {
+  fill: var(--ground);
+  opacity: 0.56;
+}
 .map-foot ellipse,
 .map-piece.map-foot path,
 .map-piece.map-foot[data-side="against"] path {

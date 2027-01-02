@@ -5,7 +5,6 @@
 // goblin's Nimble Escape is "takes the Disengage or Hide action", a spy's Cunning Action all three, a vampire's
 // Deathless Agility the first two. A sheet filled from a stat block has each ticked as a feature.
 
-import { actsOf } from "./rulebook-acts.ts";
 import { classStateOf, levelIn } from "./rulebook-classes.ts";
 import { hasFeature, type FeatureId } from "./rulebook-features.ts";
 import type { Sheet } from "./rulebook-play.ts";
@@ -16,16 +15,13 @@ export interface Quick {
   hides: boolean;
 }
 
-/** monsters-a-z/shadow: "While in Dim Light or Darkness, the shadow takes the Hide action." */
-const SHADOWY = /^While in Dim Light or Darkness, the [\w ]+? takes the Hide action\.$/;
-
 /** Which of the three somebody's sheet, as it is now, takes for a Bonus Action. `gloom`: they stand out of Bright Light (rulebook-lit.ts). */
 export function quickOf(sheet: Sheet, gloom = false): Quick {
   const s = classStateOf(sheet);
   const rogue = levelIn(s, "rogue") >= 2;
   const both = rogue || levelIn(s, "monk") >= 2;
   const own = (id: FeatureId): boolean => hasFeature(sheet.features, id);
-  return { dash: both || own("quick-dash"), slips: both || own("quick-slip"), hides: rogue || own("quick-hide") || (gloom && actsOf(sheet).some((a) => SHADOWY.test(a.text.trim()))) };
+  return { dash: both || own("quick-dash"), slips: both || own("quick-slip"), hides: rogue || own("quick-hide") || (gloom && own("gloom-hide")) };
 }
 
 /** "Running or slipping away takes only their Bonus Action, and so does hiding.", for the narrator. Empty for whoever has none of them. */

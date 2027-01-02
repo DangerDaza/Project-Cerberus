@@ -272,6 +272,14 @@ export const FEATURES = [
     full: true,
   },
   {
+    id: "gloom-hide",
+    name: "Hide as a Bonus Action, out of bright light",
+    from: "A Shadow's Shadow Stealth",
+    section: "",
+    does: "In a fight, they can take the Hide action for their Bonus Action while they are in dim light or darkness.",
+    full: true,
+  },
+  {
     id: "true-senses",
     name: "Blindsight or Truesight",
     from: "A stat block's Senses",
@@ -359,11 +367,13 @@ export function featuresFromStatBlock(block: { sections: readonly { title?: stri
   if (names.has("Corrosive Form")) out.push("corrosive");
   if (entries.some((e) => e.name === "Corrosive Form" && /takes \d+ \(1d8\) Acid damage/.test(e.text ?? ""))) out.push("stinging");
   // "The goblin takes the Disengage or Hide action." A Clay Golem's Hasten is both at once and has to come back, and a
-  // Shadow hides only out of the light: neither is this.
+  // Shadow hides only out of the light, which is the next: neither is this.
   const quick = (block?.sections ?? []).filter((s) => s.title === "Bonus Actions").flatMap((s) => s.entries).flatMap((e) => /^The [\w ]+? takes the ((?:Dash|Disengage|Hide|, | or |or )+) action\.$/.exec((e.text ?? "").trim())?.[1] ?? []).join(" ");
   if (quick.includes("Dash")) out.push("quick-dash");
   if (quick.includes("Disengage")) out.push("quick-slip");
   if (quick.includes("Hide")) out.push("quick-hide");
+  // monsters-a-z/shadow: "While in Dim Light or Darkness, the shadow takes the Hide action."
+  if (entries.some((e) => /^While in Dim Light or Darkness, the [\w ]+? takes the Hide action\.$/.test((e.text ?? "").trim()))) out.push("gloom-hide");
   if (/\b(?:Blindsight|Truesight)\b/.test(senses)) out.push("true-senses");
   // rules-glossary/rules-definitions/blindsight: "you can see within a specific range". The book's stat blocks have it
   // to 10, 30, 60 or 120 feet: the shortest is for whoever is within their reach (src/shared/rulebook-sight.ts).
